@@ -63,7 +63,7 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
   return (
     <section
       aria-labelledby="consent-title"
-      className="bg-card text-card-foreground w-full max-w-md space-y-5 rounded-2xl p-5 shadow-2xl sm:p-8"
+      className="w-full max-w-md space-y-5 rounded-2xl bg-card p-5 text-card-foreground shadow-2xl sm:p-8"
     >
       <h1
         id="consent-title"
@@ -75,15 +75,15 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
           ? t("auth.consent.title", { app: app.name })
           : t(`auth.consent.${answer ?? "errorTitle"}`)}
       </h1>
-      {answer && <p className="text-muted-foreground text-sm">{t("auth.consent.returnToApp")}</p>}
+      {answer && <p className="text-sm text-muted-foreground">{t("auth.consent.returnToApp")}</p>}
       {error && (
-        <p role="alert" className="text-muted-foreground text-sm">
+        <p role="alert" className="text-sm text-muted-foreground">
           {t(`auth.consent.${error}`)}
         </p>
       )}
       {app && (
         <>
-          <div className="text-muted-foreground space-y-1 text-sm [overflow-wrap:anywhere]">
+          <div className="space-y-1 text-sm [overflow-wrap:anywhere] text-muted-foreground">
             <p>{t("auth.consent.unverified")}</p>
             {app.clientHost && <p>{t("auth.consent.appHost", { host: app.clientHost })}</p>}
             {app.redirectHost !== app.clientHost && (
@@ -91,7 +91,7 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
             )}
             {app.localRedirect && <p>{t("auth.consent.localRedirect")}</p>}
           </div>
-          <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
+          <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground">
             {t("auth.consent.account", { email: app.email })}
           </p>
           {app.permissionKeys.length > 0 && (
@@ -115,7 +115,7 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
             </Button>
           </div>
           {pending && (
-            <p role="status" className="text-muted-foreground text-sm">
+            <p role="status" className="text-sm text-muted-foreground">
               {t("auth.consent.pending")}
             </p>
           )}

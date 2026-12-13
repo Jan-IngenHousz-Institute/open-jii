@@ -9,9 +9,9 @@ export function HowWeMeasure() {
   return (
     <Card padding="none" className="gap-2 px-6 py-5 text-sm">
       <h2 className="font-semibold">{t("howWeMeasure.title")}</h2>
-      <p className="text-muted-foreground max-w-prose">{t("howWeMeasure.states")}</p>
-      <p className="text-muted-foreground max-w-prose">{t("howWeMeasure.checks")}</p>
-      <p className="text-muted-foreground max-w-prose">{t("howWeMeasure.uptime")}</p>
+      <p className="max-w-prose text-muted-foreground">{t("howWeMeasure.states")}</p>
+      <p className="max-w-prose text-muted-foreground">{t("howWeMeasure.checks")}</p>
+      <p className="max-w-prose text-muted-foreground">{t("howWeMeasure.uptime")}</p>
     </Card>
   );
 }

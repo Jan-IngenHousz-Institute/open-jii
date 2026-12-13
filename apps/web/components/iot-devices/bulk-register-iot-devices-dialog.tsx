@@ -243,10 +243,10 @@ export function BulkRegisterIotDevicesDialog({
 
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
+        <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
           {summaryText()}
         </p>
-        {importError !== null && <p className="text-destructive text-xs">{importError}</p>}
+        {importError !== null && <p className="text-xs text-destructive">{importError}</p>}
         {isRegistryError && (
           <Button
             type="button"

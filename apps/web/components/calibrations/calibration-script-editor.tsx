@@ -21,7 +21,7 @@ export function CalibrationScriptEditor({
   // sign of the rest, and a reviewer reads the whole fit or none of it.
   return (
     <div className="group/script space-y-1.5">
-      <div className="border-border overflow-hidden rounded-md border">
+      <div className="overflow-hidden rounded-md border border-border">
         <CodeEditor
           value={script}
           onChange={canEdit ? onChange : undefined}
@@ -33,7 +33,7 @@ export function CalibrationScriptEditor({
 
       {/* Tab indents Python, so the way out has to be said while the editor holds focus. */}
       {canEdit && (
-        <p className="text-muted-foreground hidden text-xs group-focus-within/script:block">
+        <p className="hidden text-xs text-muted-foreground group-focus-within/script:block">
           {t("iot.calibration.fit.leaveEditor")}
         </p>
       )}

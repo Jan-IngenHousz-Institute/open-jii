@@ -31,7 +31,7 @@ export function DataTableErrorCell({ error, className }: ExperimentDataTableErro
             type="button"
             variant="ghost"
             size="sm"
-            className="text-destructive hover:text-destructive/80 gap-1.5"
+            className="gap-1.5 text-destructive hover:text-destructive/80"
             aria-label="View error details"
           >
             <AlertTriangle className="h-4 w-4" />

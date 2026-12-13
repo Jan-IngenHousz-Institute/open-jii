@@ -81,7 +81,7 @@ export function ExperimentLocationsSection({
               )}
             </>
           ) : (
-            <p className="text-muted-foreground text-sm italic">
+            <p className="text-sm text-muted-foreground italic">
               {t("details.location.noLocationsAdded")}
             </p>
           )}

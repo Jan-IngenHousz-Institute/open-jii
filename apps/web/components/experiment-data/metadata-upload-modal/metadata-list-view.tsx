@@ -76,16 +76,16 @@ export function MetadataListView({
       <DialogBody className="space-y-4">
         {isEmpty ? (
           <Card className="items-center justify-center gap-0 py-8">
-            <div className="bg-muted mb-3 flex h-16 w-16 items-center justify-center rounded-full">
-              <FileSpreadsheet className="text-muted-foreground h-8 w-8" />
+            <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+              <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
             </div>
-            <p className="text-muted-foreground text-center text-sm">
+            <p className="text-center text-sm text-muted-foreground">
               {t("uploadModal.metadata.noMetadata", { defaultValue: "No metadata uploaded yet." })}
             </p>
           </Card>
         ) : (
           <>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {records.length} metadata record{records.length !== 1 ? "s" : ""}
             </p>
             <ScrollArea className="max-h-[320px]">

@@ -92,13 +92,13 @@ export function DataByExperiment({
             <div className="w-full min-w-0 sm:flex-1">
               <EntityLink entity={row.entity} />
               {row.count === 0 && row.bound && (
-                <span className="text-status-stale-foreground ml-2 inline-flex items-center gap-1 text-xs">
+                <span className="ml-2 inline-flex items-center gap-1 text-xs text-status-stale-foreground">
                   <AlertTriangle className="h-3 w-3" />
                   {t("iot.devices.monitoring.boundButSilent")}
                 </span>
               )}
               {!row.bound && (
-                <span className="text-muted-foreground ml-2 text-xs">
+                <span className="ml-2 text-xs text-muted-foreground">
                   {t("iot.devices.monitoring.notBound")}
                 </span>
               )}
@@ -107,7 +107,7 @@ export function DataByExperiment({
               data-slot="experiment-row-metadata"
               className="flex w-full items-center justify-between gap-3 sm:contents"
             >
-              <span className="text-muted-foreground min-w-0 text-xs">
+              <span className="min-w-0 text-xs text-muted-foreground">
                 {row.lastBucketAt === null
                   ? t("iot.devices.monitoring.noData")
                   : formatRelativeTime(row.lastBucketAt, locale)}

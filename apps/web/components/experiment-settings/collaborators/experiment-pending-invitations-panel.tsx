@@ -43,13 +43,13 @@ export function ExperimentPendingInvitationsPanel({
   if (invitations.length === 0) {
     return (
       <div className="px-6 py-10 text-center">
-        <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+        <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Mail className="h-5 w-5" />
         </div>
-        <p className="text-foreground text-sm font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           {t("experimentSettings.noInvitations")}
         </p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-[280px] text-xs leading-relaxed">
+        <p className="mx-auto mt-1 max-w-[280px] text-xs leading-relaxed text-muted-foreground">
           {t("experimentSettings.noInvitationsHint")}
         </p>
       </div>
@@ -59,7 +59,7 @@ export function ExperimentPendingInvitationsPanel({
   return (
     <div
       role="list"
-      className="border-border divide-border divide-y overflow-hidden rounded-lg border"
+      className="divide-y divide-border overflow-hidden rounded-lg border border-border"
     >
       {invitations.map((invitation) => (
         <InvitationRow
@@ -89,17 +89,17 @@ function InvitationRow({
 
   return (
     <div role="listitem" className="flex items-center gap-3 px-3 py-2.5">
-      <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-        <Mail className="text-muted-foreground h-4 w-4" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
+        <Mail className="h-4 w-4 text-muted-foreground" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span
-          className="text-foreground truncate text-sm font-medium"
+          className="truncate text-sm font-medium text-foreground"
           title={invitation.email ?? undefined}
         >
           {invitation.email ?? t("experimentSettings.addressHidden")}
         </span>
-        <span className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
+        <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
           {inviter && (
             <>
               {t("experimentSettings.invitedBy")} <span>{inviter}</span>
@@ -115,7 +115,7 @@ function InvitationRow({
         </span>
         <StatusBadge tone="published">{t("experimentSettings.pendingInvite")}</StatusBadge>
       </div>
-      <span className="text-muted-foreground shrink-0 text-sm">
+      <span className="shrink-0 text-sm text-muted-foreground">
         {t(roleLabelKey(invitation.tier))}
       </span>
       <div className="flex shrink-0">

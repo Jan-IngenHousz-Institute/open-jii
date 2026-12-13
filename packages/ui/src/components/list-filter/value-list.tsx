@@ -54,13 +54,13 @@ export function ValueList({ filter, commandRef, onLeave }: ValueListProps) {
                 <span
                   aria-hidden="true"
                   data-state={isPicked ? "checked" : "unchecked"}
-                  className="border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground grid size-4 shrink-0 place-content-center rounded-[4px] border"
+                  className="grid size-4 shrink-0 place-content-center rounded-[4px] border border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                 >
                   {isPicked && <CheckIcon className="size-3.5" />}
                 </span>
                 {option.label}
                 {option.count !== undefined && (
-                  <span className="text-muted-foreground ml-auto tabular-nums">{option.count}</span>
+                  <span className="ml-auto text-muted-foreground tabular-nums">{option.count}</span>
                 )}
               </CommandItem>
             );

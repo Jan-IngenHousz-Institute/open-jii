@@ -93,14 +93,14 @@ export function DeviceConfigurationRail({
   function renderEndpoint() {
     if (config === null) {
       return (
-        <p className="text-muted-foreground text-xs italic">
+        <p className="text-xs text-muted-foreground italic">
           {t("iot.onboarding.rail.resolvedWhenIssued")}
         </p>
       );
     }
     return (
       <div className="flex items-start gap-1">
-        <p className="text-muted-foreground min-w-0 flex-1 break-all font-mono text-xs">
+        <p className="min-w-0 flex-1 font-mono text-xs break-all text-muted-foreground">
           {config.endpoint}
         </p>
         <CopyButton
@@ -126,7 +126,7 @@ export function DeviceConfigurationRail({
       <div key={experiment.experimentId} className="space-y-1">
         <p className="truncate text-sm font-medium">{experiment.experimentName}</p>
         <div className="flex items-start gap-1">
-          <p className="text-muted-foreground min-w-0 flex-1 break-all font-mono text-xs">
+          <p className="min-w-0 flex-1 font-mono text-xs break-all text-muted-foreground">
             {experiment.topicPrefix}
           </p>
           <CopyButton
@@ -136,16 +136,16 @@ export function DeviceConfigurationRail({
           />
         </div>
         {includeWorkbook ? (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("iot.onboarding.rail.procedureCounts", counts)}
             {experiment.workbookVersion !== null && (
-              <span className="bg-muted ml-1.5 rounded px-1.5 font-mono text-[11px]">
+              <span className="ml-1.5 rounded bg-muted px-1.5 font-mono text-[11px]">
                 {t("iot.onboarding.rail.workbookVersion", { version: experiment.workbookVersion })}
               </span>
             )}
           </p>
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("iot.onboarding.rail.workbookExcluded")}
           </p>
         )}
@@ -159,7 +159,7 @@ export function DeviceConfigurationRail({
     }
     if (previewExperiments.length === 0) {
       return (
-        <p className="text-muted-foreground text-xs">{t("iot.onboarding.rail.noExperiments")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.onboarding.rail.noExperiments")}</p>
       );
     }
     return previewExperiments.map((experiment) => (
@@ -172,7 +172,7 @@ export function DeviceConfigurationRail({
             </Badge>
           )}
         </p>
-        <p className="text-muted-foreground text-xs">{t("iot.onboarding.rail.topicsWhenIssued")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.onboarding.rail.topicsWhenIssued")}</p>
       </div>
     ));
   }
@@ -187,11 +187,11 @@ export function DeviceConfigurationRail({
       <CardContent className="space-y-4">
         {blockedNotice}
 
-        <div className="bg-muted/50 space-y-2 rounded-lg p-3">
+        <div className="space-y-2 rounded-lg bg-muted/50 p-3">
           <div>
             <p className="text-xs font-medium">{t("iot.onboarding.rail.thingName")}</p>
             <div className="flex items-start gap-1">
-              <p className="text-muted-foreground min-w-0 flex-1 break-all font-mono text-xs">
+              <p className="min-w-0 flex-1 font-mono text-xs break-all text-muted-foreground">
                 {device.thingName}
               </p>
               <CopyButton
@@ -210,14 +210,14 @@ export function DeviceConfigurationRail({
         <div className="space-y-3">{renderExperiments()}</div>
 
         {isIssued && (
-          <p className="text-muted-foreground text-xs">{t("iot.onboarding.rail.topicRule")}</p>
+          <p className="text-xs text-muted-foreground">{t("iot.onboarding.rail.topicRule")}</p>
         )}
 
         {requiredCount > 0 && (
           <div className="space-y-1 border-t pt-3">
             <div className="flex items-center gap-2">
               <Progress value={(answered / requiredCount) * 100} className="h-2 flex-1" />
-              <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                 {t("iot.onboarding.rail.answeredCount", {
                   answered,
                   required: requiredCount,
@@ -225,7 +225,7 @@ export function DeviceConfigurationRail({
               </span>
             </div>
             {missingAnswers.length > 0 && (
-              <p className="text-destructive text-xs">
+              <p className="text-xs text-destructive">
                 {t("iot.onboarding.rail.missing", { fields: missingAnswers.join(", ") })}
               </p>
             )}
@@ -249,13 +249,13 @@ export function DeviceConfigurationRail({
 
         {isIssued && (
           <Collapsible>
-            <CollapsibleTrigger className="text-muted-foreground flex items-center gap-1 text-xs underline underline-offset-4">
+            <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4">
               {t("iot.onboarding.rail.viewJson")}
               <ChevronDown className="size-3" aria-hidden />
             </CollapsibleTrigger>
             <CollapsibleContent>
               {/* Inspectable before download: the file is no longer a mystery payload. */}
-              <pre className="bg-muted/30 mt-2 max-h-64 overflow-auto rounded border p-2 font-mono text-xs">
+              <pre className="mt-2 max-h-64 overflow-auto rounded border bg-muted/30 p-2 font-mono text-xs">
                 {JSON.stringify(config, null, 2)}
               </pre>
             </CollapsibleContent>
@@ -263,12 +263,12 @@ export function DeviceConfigurationRail({
         )}
 
         <div className="space-y-2 border-t pt-3">
-          <p className="text-muted-foreground text-xs">{t("iot.onboarding.rail.memoryOnly")}</p>
+          <p className="text-xs text-muted-foreground">{t("iot.onboarding.rail.memoryOnly")}</p>
           <a
             href={`${env.NEXT_PUBLIC_DOCS_URL}/developers/device-integration`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground text-xs underline underline-offset-4"
+            className="text-xs text-muted-foreground underline underline-offset-4"
           >
             {t("iot.onboarding.rail.integrationGuide")}
           </a>

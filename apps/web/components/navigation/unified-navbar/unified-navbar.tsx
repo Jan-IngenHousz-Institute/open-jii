@@ -99,13 +99,13 @@ function UserMenu({
             <UserAvatar
               avatarUrl={avatarUrl}
               name={avatarName}
-              className="group-hover:bg-brand-chrome-accent h-6 w-6 text-xs transition-all duration-200 group-hover:shadow-[0_0_10px_var(--brand-accent)]"
+              className="h-6 w-6 text-xs transition-all duration-200 group-hover:bg-brand-chrome-accent group-hover:shadow-[0_0_10px_var(--brand-accent)]"
             />
           ) : (
-            <User className="group-hover:text-brand-accent h-4 w-4 transition-all duration-200 group-hover:drop-shadow-[0_0_10px_var(--brand-accent)]" />
+            <User className="h-4 w-4 transition-all duration-200 group-hover:text-brand-accent group-hover:drop-shadow-[0_0_10px_var(--brand-accent)]" />
           )}
           <ChevronDown
-            className={`group-hover:text-brand-accent h-4 w-4 transition-all duration-300 ${open ? "rotate-180" : "rotate-0"}`}
+            className={`h-4 w-4 transition-all duration-300 group-hover:text-brand-accent ${open ? "rotate-180" : "rotate-0"}`}
           />
         </Button>
       </DropdownMenuTrigger>
@@ -115,7 +115,7 @@ function UserMenu({
 
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-medium">{displayName}</span>
-            <span className="text-muted-foreground truncate text-xs">{session.user.email}</span>
+            <span className="truncate text-xs text-muted-foreground">{session.user.email}</span>
           </div>
         </div>
         <DropdownMenuSeparator />
@@ -125,7 +125,7 @@ function UserMenu({
             href={`/${locale}/platform/account`}
             className="flex w-full cursor-default items-center"
           >
-            <Avatar className="bg-muted mr-2 h-4 w-4">
+            <Avatar className="mr-2 h-4 w-4 bg-muted">
               <AvatarFallback className="rounded-lg">
                 <User className="h-4 w-4" />
               </AvatarFallback>
@@ -266,7 +266,7 @@ export function UnifiedNavbar({
       {/* Solid layer - brand chrome */}
       <div
         aria-hidden="true"
-        className={`bg-brand-chrome border-brand-chrome-border absolute inset-0 -z-10 border-b shadow-lg transition-opacity duration-300 ${showSolid ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 -z-10 border-b border-brand-chrome-border bg-brand-chrome shadow-lg transition-opacity duration-300 ${showSolid ? "opacity-100" : "opacity-0"}`}
       />
       {/* One base colour for the whole bar; the controls below inherit it. */}
       <nav
@@ -350,7 +350,7 @@ export function UnifiedNavbar({
                   aria-label={t("navigation.menu", "Navigation menu")}
                   className={`group ${chromeIconButton}`}
                 >
-                  <Menu className="group-hover:text-brand-accent h-4 w-4 transition-colors duration-200" />
+                  <Menu className="h-4 w-4 transition-colors duration-200 group-hover:text-brand-accent" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -386,7 +386,7 @@ export function UnifiedNavbar({
                       />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm font-medium">{displayName}</span>
-                        <span className="text-muted-foreground truncate text-xs">
+                        <span className="truncate text-xs text-muted-foreground">
                           {session.user.email}
                         </span>
                       </div>
@@ -397,7 +397,7 @@ export function UnifiedNavbar({
                         href={`/${locale}/platform/account`}
                         className="flex w-full cursor-default items-center"
                       >
-                        <Avatar className="bg-muted mr-2 h-4 w-4">
+                        <Avatar className="mr-2 h-4 w-4 bg-muted">
                           <AvatarFallback className="rounded-lg">
                             <User className="h-4 w-4" />
                           </AvatarFallback>

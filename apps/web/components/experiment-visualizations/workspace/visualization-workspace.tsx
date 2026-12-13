@@ -169,7 +169,7 @@ function VisualizationWorkspaceContent({
                 isInspectorOpen ? "workspace.inspector.collapse" : "workspace.inspector.expand",
               )}
               aria-expanded={isInspectorOpen}
-              className="bg-card text-muted-foreground hover:text-foreground gap-2"
+              className="gap-2 bg-card text-muted-foreground hover:text-foreground"
             >
               {isInspectorOpen ? (
                 <PanelRightClose className="size-4" />

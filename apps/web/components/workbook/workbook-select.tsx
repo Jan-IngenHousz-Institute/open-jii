@@ -113,7 +113,7 @@ export function WorkbookSelect({
             {showError ? (
               <div
                 role="alert"
-                className="text-destructive flex items-center justify-center py-6 text-sm"
+                className="flex items-center justify-center py-6 text-sm text-destructive"
               >
                 {t("experiments.workbookSearchFailed")}
               </div>
@@ -122,7 +122,7 @@ export function WorkbookSelect({
                 {isSearching && workbooks.length === 0 ? (
                   <div
                     role="status"
-                    className="text-muted-foreground flex items-center justify-center gap-2 py-6 text-sm"
+                    className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
                   >
                     <Loader2 className="h-4 w-4 animate-spin" />
                     {t("experiments.searchingWorkbooks")}

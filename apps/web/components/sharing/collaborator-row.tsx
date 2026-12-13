@@ -70,12 +70,12 @@ function assertNever(value: never): never {
 function OrgGroupRow({ name, count, tier }: { name: string; count: string; tier: string }) {
   return (
     <div role="listitem" className="flex items-center gap-3 px-3 py-2.5">
-      <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full border">
-        <Users className="text-muted-foreground h-4 w-4" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-muted">
+        <Users className="h-4 w-4 text-muted-foreground" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-foreground truncate text-sm font-medium">{name}</span>
-        <span className="text-muted-foreground truncate text-xs">{count}</span>
+        <span className="truncate text-sm font-medium text-foreground">{name}</span>
+        <span className="truncate text-xs text-muted-foreground">{count}</span>
       </div>
       <Badge variant="secondary" className="shrink-0 text-xs font-normal">
         {tier}
@@ -189,20 +189,20 @@ function PersonRow({
       <div className="flex w-full min-w-0 items-center gap-3 sm:contents">
         {isOrganization || isTeam ? (
           <>
-            <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full border">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-muted">
               {isTeam ? (
-                <Users className="text-muted-foreground h-4 w-4" />
+                <Users className="h-4 w-4 text-muted-foreground" />
               ) : (
-                <Building2 className="text-muted-foreground h-4 w-4" />
+                <Building2 className="h-4 w-4 text-muted-foreground" />
               )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
               <NameLine badges={badges}>
-                <span className="text-foreground truncate text-sm font-medium" title={displayName}>
+                <span className="truncate text-sm font-medium text-foreground" title={displayName}>
                   {displayName}
                 </span>
               </NameLine>
-              <span className="text-muted-foreground truncate text-xs">
+              <span className="truncate text-xs text-muted-foreground">
                 {isTeam
                   ? // The head count is the one thing a team row carries that a name does
                     // not: it is how many people this single grant actually admits.

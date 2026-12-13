@@ -134,7 +134,7 @@ export function MacroDetailsCard({
           />
           <div className="space-y-2">
             <h3 className="text-lg font-medium">{t("macroSettings.code")}</h3>
-            <p className="text-muted-foreground text-sm">{t("macroSettings.codeDescription")}</p>
+            <p className="text-sm text-muted-foreground">{t("macroSettings.codeDescription")}</p>
             <FormField
               control={form.control}
               name="code"

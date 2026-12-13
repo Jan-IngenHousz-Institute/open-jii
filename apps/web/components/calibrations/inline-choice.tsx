@@ -61,7 +61,7 @@ export function InlineChoice<T extends string>({
       <SelectItem key={option.value} value={option.value} className={cn(mono && "font-mono")}>
         {option.label ?? option.value}
         {option.hint !== undefined && (
-          <span className="text-muted-foreground ml-2 text-[11px]">{option.hint}</span>
+          <span className="ml-2 text-[11px] text-muted-foreground">{option.hint}</span>
         )}
       </SelectItem>
     );

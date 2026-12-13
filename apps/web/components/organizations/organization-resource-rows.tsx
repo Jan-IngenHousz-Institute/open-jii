@@ -148,11 +148,11 @@ export function OrganizationResourceRows({
         {/* Narrowing shortens the page; one screen of room keeps the toolbar where it was. */}
         <div className={isNarrowed ? "min-h-dvh" : undefined}>
           {visible.length === 0 ? (
-            <div className="border-border border-t py-10 text-center">
-              <p className="text-foreground text-sm font-semibold">
+            <div className="border-t border-border py-10 text-center">
+              <p className="text-sm font-semibold text-foreground">
                 {t("organizations.resources.noMatchesTitle")}
               </p>
-              <p className="text-muted-foreground mx-auto mt-1 max-w-[320px] text-xs leading-relaxed">
+              <p className="mx-auto mt-1 max-w-[320px] text-xs leading-relaxed text-muted-foreground">
                 {t("organizations.resources.noMatchesHint")}
               </p>
               {/* A reset that resets nothing is a dead control. */}
@@ -166,7 +166,7 @@ export function OrganizationResourceRows({
             <ul
               role="list"
               aria-label={t("organizations.resources.title")}
-              className="border-border border-t"
+              className="border-t border-border"
             >
               {visible.map((resource) => (
                 <ResourceRow
@@ -212,7 +212,7 @@ function ResourceRow({
   const transferableAs = onTransfer ? transferableType(resource.type) : null;
 
   return (
-    <li className="border-border/60 border-b py-3 last:border-b-0">
+    <li className="border-b border-border/60 py-3 last:border-b-0">
       <span className="flex min-w-0 items-center gap-1.5">
         <IntentLink
           href={`/${locale}/platform/${RESOURCE_SEGMENT[resource.type]}/${resource.id}`}
@@ -225,7 +225,7 @@ function ResourceRow({
           <Tooltip>
             <TooltipTrigger asChild>
               <span
-                className="text-muted-foreground shrink-0"
+                className="shrink-0 text-muted-foreground"
                 aria-label={t("resourceVisibility.privateStatus")}
               >
                 <Lock className="h-3 w-3" />
@@ -251,12 +251,12 @@ function ResourceRow({
       {/* Stripped, not rendered: a rich-editor description interpolated raw prints
           literal `<p>`. A device has no such column, hence the guard. */}
       {resource.description ? (
-        <p className="text-muted-foreground mt-1 truncate text-xs">
+        <p className="mt-1 truncate text-xs text-muted-foreground">
           {stripHtml(resource.description)}
         </p>
       ) : null}
 
-      <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5 whitespace-nowrap">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${RESOURCE_TYPE_COLOR[resource.type]}`}

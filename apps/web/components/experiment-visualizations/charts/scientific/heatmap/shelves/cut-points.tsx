@@ -136,7 +136,7 @@ function CutPointInput({ label, value, usedCuts, onCommit, onCancel, remove }: C
           }}
         />
         {error && (
-          <p id={errorId} role="alert" className="text-destructive mt-1 text-xs">
+          <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
             {error}
           </p>
         )}

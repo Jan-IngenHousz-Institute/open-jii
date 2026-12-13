@@ -59,9 +59,9 @@ export default function ExperimentVisualizationsDisplay({
         </div>
         <Card padding="none" className="shadow-none">
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <div className="bg-muted mb-4 flex h-24 w-24 items-center justify-center rounded-full">
+            <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-muted">
               <svg
-                className="text-muted-foreground h-12 w-12"
+                className="h-12 w-12 text-muted-foreground"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -110,7 +110,7 @@ export default function ExperimentVisualizationsDisplay({
                 {selectedVisualization ? (
                   <span className="text-base font-semibold">{selectedVisualization.name}</span>
                 ) : (
-                  <span className="text-muted-foreground text-base font-semibold">
+                  <span className="text-base font-semibold text-muted-foreground">
                     {t("selector.selectVisualization")}
                   </span>
                 )}
@@ -121,13 +121,13 @@ export default function ExperimentVisualizationsDisplay({
                     <div className="flex flex-col">
                       <span className="font-medium">{visualization.name}</span>
                       {visualization.description && (
-                        <span className="text-muted-foreground text-xs">
+                        <span className="text-xs text-muted-foreground">
                           {visualization.description.length > 60
                             ? `${visualization.description.substring(0, 60)}...`
                             : visualization.description}
                         </span>
                       )}
-                      <span className="text-muted-foreground text-xs capitalize">
+                      <span className="text-xs text-muted-foreground capitalize">
                         {t(`charts.types.${visualization.chartType}`, visualization.chartType)}
                       </span>
                     </div>

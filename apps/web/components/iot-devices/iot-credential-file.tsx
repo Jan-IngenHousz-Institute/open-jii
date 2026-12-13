@@ -71,12 +71,12 @@ export function IotCredentialFile({
 
   return (
     <div className="flex items-center gap-3 py-3">
-      <div className="bg-muted text-muted-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-foreground truncate text-sm font-medium">{label}</p>
-        <p className="text-muted-foreground truncate text-xs">{sublabel}</p>
+        <p className="truncate text-sm font-medium text-foreground">{label}</p>
+        <p className="truncate text-xs text-muted-foreground">{sublabel}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {copyable && (
@@ -90,7 +90,7 @@ export function IotCredentialFile({
             onClick={() => copy(content)}
           >
             {copied ? (
-              <Check className="text-status-active-foreground h-4 w-4" />
+              <Check className="h-4 w-4 text-status-active-foreground" />
             ) : (
               <Copy className="h-4 w-4" />
             )}

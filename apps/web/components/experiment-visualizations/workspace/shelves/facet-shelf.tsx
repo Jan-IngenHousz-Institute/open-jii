@@ -87,7 +87,7 @@ export function FacetShelf({ form, columns, flat = false }: FacetShelfProps) {
         </Select>
       </FormItem>
 
-      <p className="text-muted-foreground text-xs">{t("workspace.shelves.facetHelp")}</p>
+      <p className="text-xs text-muted-foreground">{t("workspace.shelves.facetHelp")}</p>
     </>
   );
 
@@ -100,7 +100,7 @@ export function FacetShelf({ form, columns, flat = false }: FacetShelfProps) {
       <section className="space-y-3">
         <CollapsibleTrigger className="flex w-full items-center gap-2 text-left">
           <h3 className="text-sm font-semibold">{t("workspace.shelves.facetDimension")}</h3>
-          {facetColumn && <span className="text-muted-foreground text-xs">({facetColumn})</span>}
+          {facetColumn && <span className="text-xs text-muted-foreground">({facetColumn})</span>}
           <ChevronDown
             className={cn(
               "text-muted-foreground ml-auto h-4 w-4 transition-transform",

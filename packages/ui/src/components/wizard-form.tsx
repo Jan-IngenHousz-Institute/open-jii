@@ -305,7 +305,7 @@ export function WizardForm<T extends FieldValues>({
               <div className="mb-4">
                 <h3 className="text-lg font-medium">{currentStep.title}</h3>
                 {currentStep.description && (
-                  <p className="text-muted-foreground mt-1 text-sm">{currentStep.description}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{currentStep.description}</p>
                 )}
               </div>
             )}

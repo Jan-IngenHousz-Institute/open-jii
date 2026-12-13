@@ -33,7 +33,7 @@ export function GroupAboutCard({
   const connectivityUnknownCount = members.filter((member) => member.connected === null).length;
 
   return (
-    <Card padding="none" className="shadow-xs rounded-xl p-5">
+    <Card padding="none" className="rounded-xl p-5 shadow-xs">
       <h2 className="text-lg font-semibold tracking-tight">
         {t("iot.devices.detail.about.title")}
       </h2>
@@ -50,7 +50,7 @@ export function GroupAboutCard({
             })}
           </span>
           {connectivityUnknownCount > 0 && (
-            <span className="text-muted-foreground block text-xs">
+            <span className="block text-xs text-muted-foreground">
               {t("iot.groups.overview.healthUnknown", { count: connectivityUnknownCount })}
             </span>
           )}
@@ -66,7 +66,7 @@ export function GroupAboutCard({
 
       <IntentLink
         href={`/${locale}/platform/devices/groups/${group.id}/monitoring`}
-        className="text-primary mt-4 inline-block text-sm font-medium hover:underline"
+        className="mt-4 inline-block text-sm font-medium text-primary hover:underline"
       >
         {t("iot.groups.overview.monitoringLink")}
       </IntentLink>
@@ -79,7 +79,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <dt className="text-sm font-medium">{label}</dt>
-      <dd className="text-muted-foreground min-w-0 text-sm">{children}</dd>
+      <dd className="min-w-0 text-sm text-muted-foreground">{children}</dd>
     </div>
   );
 }

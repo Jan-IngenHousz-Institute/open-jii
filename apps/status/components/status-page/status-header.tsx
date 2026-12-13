@@ -13,11 +13,11 @@ export function StatusHeader() {
   const { t } = useTranslation("status");
 
   return (
-    <header className="bg-brand-chrome text-brand-chrome-foreground border-brand-chrome-border border-b">
+    <header className="border-b border-brand-chrome-border bg-brand-chrome text-brand-chrome-foreground">
       <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
         <a
           href="https://openjii.org"
-          className="focus-visible:outline-brand-accent rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent"
         >
           <Image
             src="/openJII_logo_RGB_horizontal_yellow_transparentBG.png"

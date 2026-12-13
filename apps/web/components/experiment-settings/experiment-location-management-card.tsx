@@ -142,7 +142,7 @@ export function ExperimentLocationManagement({
     return (
       <div className="space-y-4">
         <div className="animate-pulse space-y-2">
-          <div className="bg-muted h-[460px] rounded"></div>
+          <div className="h-[460px] rounded bg-muted"></div>
         </div>
       </div>
     );
@@ -186,12 +186,12 @@ export function ExperimentLocationManagement({
 
       <div className="flex items-center justify-between">
         {editedLocations.length > 0 && (
-          <div className="text-muted-foreground text-sm">
+          <div className="text-sm text-muted-foreground">
             {t("settings.locations.editingCount", { count: editedLocations.length })}
           </div>
         )}
         {isSaving && (
-          <div className="text-muted-foreground text-sm">{t("experimentSettings.saving")}</div>
+          <div className="text-sm text-muted-foreground">{t("experimentSettings.saving")}</div>
         )}
       </div>
     </div>

@@ -33,20 +33,18 @@ describe("ExperimentDataOutboxWorker", () => {
   const created = new Date("2026-09-01T08:00:00.000Z");
 
   async function annotate(...rowIds: string[]): Promise<AnnotationRecord[]> {
-    const records = rowIds.map(
-      (rowId): AnnotationRecord => ({
-        id: faker.string.uuid(),
-        experimentId,
-        tableName: "raw_data",
-        rowId,
-        type: "comment",
-        contentText: "Leaf was wet",
-        flagType: null,
-        createdBy: userId,
-        createdAt: created,
-        updatedAt: created,
-      }),
-    );
+    const records = rowIds.map((rowId): AnnotationRecord => ({
+      id: faker.string.uuid(),
+      experimentId,
+      tableName: "raw_data",
+      rowId,
+      type: "comment",
+      contentText: "Leaf was wet",
+      flagType: null,
+      createdBy: userId,
+      createdAt: created,
+      updatedAt: created,
+    }));
     const repository = testApp.module.get(ExperimentAnnotationsRepository);
     const outbox = testApp.module.get(ExperimentDataOutboxRepository);
     assertSuccess(
@@ -304,17 +302,14 @@ describe("ExperimentDataOutboxWorker", () => {
 
   /** Sheets of about `bytes` each, saved with the copies they owe. */
   async function saveSheets(count: number, bytes: number): Promise<MetadataSheetRecord[]> {
-    const records = Array.from(
-      { length: count },
-      (_, index): MetadataSheetRecord => ({
-        id: faker.string.uuid(),
-        experimentId,
-        metadata: { name: `Plots ${index}`, notes: "x".repeat(bytes) },
-        createdBy: userId,
-        createdAt: created,
-        updatedAt: created,
-      }),
-    );
+    const records = Array.from({ length: count }, (_, index): MetadataSheetRecord => ({
+      id: faker.string.uuid(),
+      experimentId,
+      metadata: { name: `Plots ${index}`, notes: "x".repeat(bytes) },
+      createdBy: userId,
+      createdAt: created,
+      updatedAt: created,
+    }));
     const sheets = testApp.module.get(ExperimentMetadataRepository);
     const outbox = testApp.module.get(ExperimentDataOutboxRepository);
     assertSuccess(

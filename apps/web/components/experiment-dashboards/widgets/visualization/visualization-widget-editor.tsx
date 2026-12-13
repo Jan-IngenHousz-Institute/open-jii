@@ -22,11 +22,11 @@ export default function VisualizationWidgetEditor({
 
   if (!visualizationId) {
     return (
-      <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-        <div className="bg-muted/40 flex size-10 items-center justify-center rounded-full">
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
+        <div className="flex size-10 items-center justify-center rounded-full bg-muted/40">
           <BarChart3 className="size-5" />
         </div>
-        <div className="text-foreground text-sm font-medium">
+        <div className="text-sm font-medium text-foreground">
           {t("editor.visualizationConfig.pickVisualization")}
         </div>
         <p className="text-xs">{t("editor.visualizationConfig.pickHint")}</p>

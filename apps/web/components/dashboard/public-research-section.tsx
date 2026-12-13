@@ -52,7 +52,7 @@ export function PublicResearchSection() {
 
   if (isError) {
     return frame(
-      <div className="border-border text-muted-foreground flex min-h-32 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-center">
+      <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border p-4 text-center text-muted-foreground">
         <p>{t("dashboard.publicExperimentsLoadFailed")}</p>
         <Button variant="outline" size="sm" onClick={() => void refetch()}>
           {t("errors.tryAgain")}
@@ -97,11 +97,11 @@ export function PublicResearchSection() {
   return frame(
     <div className="space-y-3">
       {isStale ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("dashboard.publicExperimentsStale", { date: format.date(latestUpdate) })}{" "}
           <IntentLink
             href={`/${locale}${PUBLIC_EXPERIMENTS_HREF}`}
-            className="text-primary hover:text-primary/80 font-semibold"
+            className="font-semibold text-primary hover:text-primary/80"
           >
             {t("dashboard.browsePublicExperiments")}
           </IntentLink>

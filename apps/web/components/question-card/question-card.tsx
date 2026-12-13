@@ -50,9 +50,9 @@ export function QuestionCard({
   const { t } = useTranslation(["experiments"]);
 
   return (
-    <Card className="shadow-xs border-border bg-card hover:border-border group relative overflow-hidden border transition-all hover:shadow-lg">
+    <Card className="group relative overflow-hidden border border-border bg-card shadow-xs transition-all hover:border-border hover:shadow-lg">
       {/* Subtle accent line */}
-      <div className="from-primary to-primary/70 absolute left-0 top-0 h-full w-1 bg-gradient-to-b"></div>
+      <div className="absolute top-0 left-0 h-full w-1 bg-gradient-to-b from-primary to-primary/70"></div>
 
       <CardContent className="pl-8">
         {/* Question Input */}
@@ -70,10 +70,10 @@ export function QuestionCard({
         <div className="mb-6">
           <InsetPanel padding="lg" className="flex items-center justify-between">
             <div>
-              <p className="text-foreground text-sm font-medium">
+              <p className="text-sm font-medium text-foreground">
                 {t("questionCard.requiredLabel")}
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {t("questionCard.requiredDescription")}
               </p>
             </div>
@@ -89,8 +89,8 @@ export function QuestionCard({
         {/* Question Type Selection */}
         <div className="mb-6">
           <div className="mb-3 flex items-center gap-2">
-            <div className="bg-muted-foreground h-1 w-1 rounded-full"></div>
-            <span className="text-muted-foreground text-sm font-medium">
+            <div className="h-1 w-1 rounded-full bg-muted-foreground"></div>
+            <span className="text-sm font-medium text-muted-foreground">
               {t("questionCard.answerTypeLabel")}
             </span>
           </div>
@@ -105,7 +105,7 @@ export function QuestionCard({
                 <RadioGroupItem value={type} id={`answer-type-${type}`} />
                 <Label
                   htmlFor={`answer-type-${type}`}
-                  className="text-foreground cursor-pointer text-sm font-medium"
+                  className="cursor-pointer text-sm font-medium text-foreground"
                 >
                   {t(`questionCard.answerTypes.${type}`)}
                 </Label>

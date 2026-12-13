@@ -136,7 +136,7 @@ export function OrganizationTeamDetail({
   };
 
   if (isError) {
-    return <p className="text-destructive text-sm">{t("organizations.teams.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("organizations.teams.loadFailed")}</p>;
   }
 
   if (isPending) {
@@ -168,7 +168,7 @@ export function OrganizationTeamDetail({
     <div className="flex max-w-4xl flex-col gap-5">
       <IntentLink
         href={organizationTeamsPath(locale, organizationId)}
-        className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1.5 text-xs"
+        className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
         {t("organizations.teams.backToTeams")}
@@ -216,12 +216,12 @@ export function OrganizationTeamDetail({
               className="-mx-2 h-auto justify-start px-2 py-0.5 text-left"
             >
               <h2 className="truncate text-lg font-semibold tracking-tight">{team.name}</h2>
-              <Pencil className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             </Button>
           ) : (
             <h2 className="truncate text-lg font-semibold tracking-tight">{team.name}</h2>
           )}
-          <p className="text-muted-foreground mt-1.5 text-sm">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             {t("organizations.teams.memberCount", { count: team.members.length })}
           </p>
           <DocsHelpLink path="/guide/organizations/teams" className="mt-1" />
@@ -267,10 +267,10 @@ export function OrganizationTeamDetail({
 
       {team.members.length === 0 ? (
         <Card className="px-6 py-11 text-center">
-          <p className="text-foreground text-sm font-semibold">
+          <p className="text-sm font-semibold text-foreground">
             {t("organizations.teams.noMembersTitle")}
           </p>
-          <p className="text-muted-foreground mx-auto mt-1 max-w-[380px] text-xs leading-relaxed">
+          <p className="mx-auto mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
             {t("organizations.teams.noMembersHint")}
           </p>
         </Card>
@@ -279,7 +279,7 @@ export function OrganizationTeamDetail({
           padding="none"
           role="list"
           aria-label={t("organizations.members.title")}
-          className="divide-border divide-y overflow-hidden"
+          className="divide-y divide-border overflow-hidden"
         >
           {team.members.map((member) => {
             const person = { id: member.userId, ...member };
@@ -300,7 +300,7 @@ export function OrganizationTeamDetail({
                     aria-label={t("organizations.teams.removeLabel", {
                       name: personName(person, t),
                     })}
-                    className="text-muted-foreground hover:text-destructive shrink-0"
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -318,12 +318,12 @@ export function OrganizationTeamDetail({
       />
 
       {canManage && (
-        <section className="border-destructive/40 bg-destructive/5 flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center">
+        <section className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <span className="text-destructive block text-sm font-semibold">
+            <span className="block text-sm font-semibold text-destructive">
               {t("organizations.teams.deleteTitle")}
             </span>
-            <span className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
               {t("organizations.teams.deleteNote")}
             </span>
           </div>

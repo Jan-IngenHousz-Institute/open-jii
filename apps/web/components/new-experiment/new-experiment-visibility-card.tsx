@@ -74,7 +74,7 @@ export function NewExperimentVisibilityCard({ form }: NewExperimentVisibilityCar
               </SelectContent>
             </Select>
             {visibility === zExperimentVisibility.enum.public && (
-              <div className="text-muted-foreground pt-1 text-xs">
+              <div className="pt-1 text-xs text-muted-foreground">
                 {t("newExperiment.visibilityCannotBeChanged")}
               </div>
             )}
@@ -135,7 +135,7 @@ export function NewExperimentVisibilityCard({ form }: NewExperimentVisibilityCar
                   </div>
                 </FormControl>
                 {helperText && (
-                  <div className="text-muted-foreground pl-1 pt-1 text-xs">{helperText}</div>
+                  <div className="pt-1 pl-1 text-xs text-muted-foreground">{helperText}</div>
                 )}
                 <FormMessage />
               </FormItem>

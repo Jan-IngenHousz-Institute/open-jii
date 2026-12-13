@@ -156,20 +156,20 @@ export function DeleteAccountBlockers({
       )}
     >
       <div className="flex items-start gap-3">
-        <div className="bg-destructive/10 text-destructive flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
           <AlertTriangle className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-destructive font-medium">{t("dangerZone.delete.blockers.title")}</p>
+            <p className="font-medium text-destructive">{t("dangerZone.delete.blockers.title")}</p>
             <Badge
               variant="outline"
-              className="border-destructive/25 bg-background/80 text-destructive px-2 py-0.5 text-[11px] font-medium"
+              className="border-destructive/25 bg-background/80 px-2 py-0.5 text-[11px] font-medium text-destructive"
             >
               {selectedTransferCount}/{blockers.length}
             </Badge>
           </div>
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t("dangerZone.delete.blockers.description")}
           </p>
           <div
@@ -178,11 +178,11 @@ export function DeleteAccountBlockers({
             aria-valuemin={0}
             aria-valuenow={selectedTransferCount}
             aria-valuetext={`${selectedTransferCount}/${blockers.length}`}
-            className="bg-destructive/10 h-1.5 overflow-hidden rounded-full"
+            className="h-1.5 overflow-hidden rounded-full bg-destructive/10"
             role="progressbar"
           >
             <div
-              className="bg-destructive h-full rounded-full transition-[width] duration-200"
+              className="h-full rounded-full bg-destructive transition-[width] duration-200"
               style={{ width: `${selectionProgress}%` }}
             />
           </div>
@@ -192,7 +192,7 @@ export function DeleteAccountBlockers({
             type="button"
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-foreground -mr-1 -mt-1 h-7 w-7 shrink-0"
+            className="-mt-1 -mr-1 h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
             onClick={onToggleExpanded}
             aria-label={t(
               expanded
@@ -212,7 +212,7 @@ export function DeleteAccountBlockers({
 
       {blockers.length > 1 && (
         <InsetPanel padding="sm" className="space-y-2">
-          <p className="text-muted-foreground text-xs font-medium">
+          <p className="text-xs font-medium text-muted-foreground">
             {t("dangerZone.delete.blockers.applyToAllLabel")}
           </p>
           <TransferUserPicker
@@ -268,7 +268,7 @@ export function DeleteAccountBlockers({
                   href={resourceCollaboratorsPath(locale, blocker.resourceType, blocker.id)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-7 min-w-0 max-w-[46%] shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors sm:max-w-none"
+                  className="inline-flex h-7 max-w-[46%] min-w-0 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:max-w-none"
                 >
                   <span className="truncate">{t("dangerZone.delete.blockers.manageLink")}</span>
                   <ExternalLink className="h-3 w-3" />
@@ -285,7 +285,7 @@ export function DeleteAccountBlockers({
               />
 
               {blocker.candidates.length === 0 && !selectedUser && (
-                <p className="text-muted-foreground bg-muted/70 rounded-sm px-2 py-1.5 text-xs leading-relaxed">
+                <p className="rounded-sm bg-muted/70 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground">
                   {t("dangerZone.delete.blockers.noCandidatesHint")}
                 </p>
               )}
@@ -377,7 +377,7 @@ function TransferUserPicker({
               variant="outline"
               disabled={disabled}
               onClick={() => onSelect(candidateToUserProfile(candidate))}
-              className="hover:border-primary/30 hover:bg-secondary/60 h-auto max-w-full gap-1.5 rounded-full py-1 pl-1 pr-2.5 text-xs font-normal shadow-none"
+              className="h-auto max-w-full gap-1.5 rounded-full py-1 pr-2.5 pl-1 text-xs font-normal shadow-none hover:border-primary/30 hover:bg-secondary/60"
             >
               <UserAvatar
                 avatarUrl={candidate.avatarUrl}

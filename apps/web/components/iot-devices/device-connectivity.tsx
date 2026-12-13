@@ -25,7 +25,7 @@ export function ConnectivityDot({ connectivity, deviceType, className }: Connect
         className={cn("text-muted-foreground inline-flex items-center gap-1.5 text-xs", className)}
         title={t("iot.devices.connectivity.unknown")}
       >
-        <span className="border-border h-2 w-2 rounded-full border border-dashed" />
+        <span className="h-2 w-2 rounded-full border border-dashed border-border" />
         {t("iot.devices.connectivity.unknown")}
       </span>
     );
@@ -39,7 +39,7 @@ export function ConnectivityDot({ connectivity, deviceType, className }: Connect
           className,
         )}
       >
-        <span className="bg-status-active-foreground h-2 w-2 animate-pulse rounded-full" />
+        <span className="h-2 w-2 animate-pulse rounded-full bg-status-active-foreground" />
         {t("iot.devices.connectivity.connected")}
       </span>
     );
@@ -49,7 +49,7 @@ export function ConnectivityDot({ connectivity, deviceType, className }: Connect
     <span
       className={cn("text-muted-foreground inline-flex items-center gap-1.5 text-xs", className)}
     >
-      <span className="bg-border h-2 w-2 shrink-0 rounded-full" />
+      <span className="h-2 w-2 shrink-0 rounded-full bg-border" />
       {offlineLabel(connectivity, deviceType, t)}
     </span>
   );

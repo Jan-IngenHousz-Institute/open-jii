@@ -5,9 +5,9 @@ import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { Avatar } from "~/shared/ui/Avatar";
 import { Card } from "~/shared/ui/Card";
-import { Tag } from "~/shared/ui/Tag";
 import { experimentStatusLabelKey } from "~/shared/ui/experiment-status-label";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Tag } from "~/shared/ui/Tag";
 
 import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment.schema";
 
@@ -42,7 +42,7 @@ export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimen
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[15px] leading-[19px]"
+                className="min-w-0 shrink font-poppins-bold text-[15px] leading-[19px] text-on-surface"
                 numberOfLines={1}
               >
                 {experiment.name}
@@ -56,7 +56,7 @@ export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimen
               {statusKey ? <Tag>{t(statusKey)}</Tag> : null}
             </View>
             {meta ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]" numberOfLines={1}>
+              <Text className="mt-0.5 text-[12.5px] text-muted-body" numberOfLines={1}>
                 {meta}
               </Text>
             ) : null}

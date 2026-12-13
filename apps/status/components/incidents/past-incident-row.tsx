@@ -11,7 +11,7 @@ export function PastIncidentRow({ incident }: { incident: Incident }) {
   const latest = newestUpdatesFirst(incident).at(0);
 
   return (
-    <div className="border-border grid gap-3 border-t px-6 py-4 first:border-t-0 md:grid-cols-[9rem_1fr]">
+    <div className="grid gap-3 border-t border-border px-6 py-4 first:border-t-0 md:grid-cols-[9rem_1fr]">
       <p className="text-sm font-semibold">{format.shortDate(incident.startsAt)}</p>
       <div>
         <div className="flex flex-wrap items-center gap-2">
@@ -19,7 +19,7 @@ export function PastIncidentRow({ incident }: { incident: Incident }) {
           <h3 className="font-semibold">{incident.title}</h3>
         </div>
         {latest === undefined ? null : (
-          <p className="text-muted-foreground mt-1 text-sm">{latest.text}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{latest.text}</p>
         )}
       </div>
     </div>

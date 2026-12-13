@@ -86,7 +86,7 @@ export function FilterRow({
                   <ColumnName column={column} />
                   <Badge
                     variant="outline"
-                    className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                    className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                   >
                     {column.type_name}
                   </Badge>
@@ -113,7 +113,7 @@ export function FilterRow({
           type="button"
           variant="ghost"
           size="sm"
-          className="hover:bg-destructive/10 hover:text-destructive h-9 w-9 shrink-0 p-0"
+          className="h-9 w-9 shrink-0 p-0 hover:bg-destructive/10 hover:text-destructive"
           onClick={onRemove}
           aria-label={t("dataFilters.removeFilter")}
           title={t("dataFilters.removeFilter")}

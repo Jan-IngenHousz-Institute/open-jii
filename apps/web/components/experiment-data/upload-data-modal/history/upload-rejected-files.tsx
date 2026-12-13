@@ -35,8 +35,8 @@ export function UploadRejectedFiles({
   );
 
   return (
-    <div className="text-muted-foreground space-y-1 text-xs">
-      <p className="text-foreground inline-flex items-center gap-1 font-medium">
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <p className="inline-flex items-center gap-1 font-medium text-foreground">
         <FileWarning className="h-3 w-3" />
         {summary}
       </p>

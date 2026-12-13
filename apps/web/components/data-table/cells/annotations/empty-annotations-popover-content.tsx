@@ -45,14 +45,14 @@ export function EmptyAnnotationsPopoverContent({
         </div>
       </div>
       <div className="py-8 text-center">
-        <div className="text-muted-foreground mb-3 flex w-full items-center justify-center gap-3">
+        <div className="mb-3 flex w-full items-center justify-center gap-3 text-muted-foreground">
           <MessageSquare size={32} strokeWidth={1.5} />
           <Flag size={32} strokeWidth={1.5} />
         </div>
-        <p className="text-foreground mb-1 text-sm font-medium">
+        <p className="mb-1 text-sm font-medium text-foreground">
           {t(`experimentDataAnnotations.noAnnotations`)}
         </p>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t(`experimentDataAnnotations.noAnnotationsDescription`)}
         </p>
       </div>

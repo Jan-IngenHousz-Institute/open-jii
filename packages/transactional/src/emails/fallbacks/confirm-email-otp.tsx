@@ -22,11 +22,11 @@ export const ConfirmEmailOtp = ({
       host={host}
       baseUrl={baseUrl}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           Confirm your email address
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           Use the code below to confirm this email address for your openJII account.
         </Text>
         <Section className="mb-6 rounded-lg bg-gray-50 px-8 py-6 text-center">
@@ -34,7 +34,7 @@ export const ConfirmEmailOtp = ({
             {otp}
           </Text>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you did not ask for this, you can ignore this email.
         </Text>
       </Section>

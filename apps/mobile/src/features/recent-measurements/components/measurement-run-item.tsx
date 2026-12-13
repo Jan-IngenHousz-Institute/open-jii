@@ -100,7 +100,7 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
         {/* Bottom row: experiment name + run size on the left, time + status right */}
         <View className="flex-row items-center justify-between">
           <View className="mr-2 flex-1 flex-row items-center gap-1">
-            <Text className="text-muted-body shrink text-sm font-normal" numberOfLines={1}>
+            <Text className="shrink text-sm font-normal text-muted-body" numberOfLines={1}>
               {experimentName}
             </Text>
             {hasComment && <MessageCircleMore size={14} color={colors.inactive} />}
@@ -110,11 +110,11 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
             {/* Inverse of the row tint, so the pill stays visible collapsed or
                 expanded, in either scheme. */}
             <View className={cn("rounded-full px-2 py-0.5", expanded ? "bg-card" : "bg-surface")}>
-              <Text className="text-muted-body text-[11px] font-bold">
+              <Text className="text-[11px] font-bold text-muted-body">
                 {t("recentMeasurements:list.runMeasurementCount", { count })}
               </Text>
             </View>
-            <Text className="text-muted-body shrink-0 text-sm" numberOfLines={1}>
+            <Text className="shrink-0 text-sm text-muted-body" numberOfLines={1}>
               {formatTimeAgo(timestamp)}
             </Text>
             {STATUS_ICON[status](colors)}

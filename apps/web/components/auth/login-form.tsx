@@ -95,7 +95,7 @@ export function LoginForm({ callbackUrl, locale, termsData }: LoginFormProps) {
   return (
     // Height follows the content: the card is a page surface over the photo, not
     // a modal, and a fixed one left a tall empty box at 390px.
-    <div className="bg-card text-card-foreground flex w-full flex-col rounded-2xl p-5 shadow-2xl sm:p-6 md:p-10">
+    <div className="flex w-full flex-col rounded-2xl bg-card p-5 text-card-foreground shadow-2xl sm:p-6 md:p-10">
       {/* Title - hide when OTP shown because OTP view has its own title */}
       {!showOTP && (
         <h1 className="mb-4 text-left text-2xl font-bold">{t("auth.loginToAccount")}</h1>
@@ -114,9 +114,9 @@ export function LoginForm({ callbackUrl, locale, termsData }: LoginFormProps) {
       {/* Divider */}
       {!showOTP && oauthProviders.length > 0 && (
         <div className="my-8 flex items-center">
-          <div className="border-border flex-1 border-t" />
-          <span className="bg-card text-muted-foreground mx-2 px-2 text-sm">{t("auth.or")}</span>
-          <div className="border-border flex-1 border-t" />
+          <div className="flex-1 border-t border-border" />
+          <span className="mx-2 bg-card px-2 text-sm text-muted-foreground">{t("auth.or")}</span>
+          <div className="flex-1 border-t border-border" />
         </div>
       )}
 
@@ -141,7 +141,7 @@ export function LoginForm({ callbackUrl, locale, termsData }: LoginFormProps) {
 
       {/* Terms */}
       {!showOTP && (
-        <p className="text-accent-foreground text-left text-xs">
+        <p className="text-left text-xs text-accent-foreground">
           {t("auth.continueTermsPrefix")}{" "}
           <Dialog>
             <DialogTrigger asChild>

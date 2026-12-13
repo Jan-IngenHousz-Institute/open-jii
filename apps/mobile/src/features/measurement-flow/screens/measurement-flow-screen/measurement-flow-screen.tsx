@@ -60,14 +60,14 @@ export function MeasurementFlowScreen(_props: MeasurementFlowScreenProps = {}) {
   };
 
   return (
-    <View className="bg-background flex-1">
+    <View className="flex-1 bg-background">
       {isFocused && <StatusBar style={statusBarStyle} />}
 
       {hasActiveFlow ? (
         <>
           <Image
             source={HERO_IMAGE}
-            className="absolute left-0 right-0 top-0 h-[42%] w-full"
+            className="absolute top-0 right-0 left-0 h-[42%] w-full"
             resizeMode="cover"
           />
           {/* Brand-teal overlay covers the FULL photo area, not just the

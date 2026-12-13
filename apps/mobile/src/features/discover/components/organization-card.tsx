@@ -45,7 +45,7 @@ export function OrganizationCard({ organization, onPress }: OrganizationCardProp
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[15px] leading-[19px]"
+                className="min-w-0 shrink font-poppins-bold text-[15px] leading-[19px] text-on-surface"
                 numberOfLines={1}
               >
                 {organization.name}
@@ -55,7 +55,7 @@ export function OrganizationCard({ organization, onPress }: OrganizationCardProp
                 membershipStatus={organization.membershipStatus}
               />
             </View>
-            <Text className="text-muted-body mt-0.5 text-[12.5px]" numberOfLines={1}>
+            <Text className="mt-0.5 text-[12.5px] text-muted-body" numberOfLines={1}>
               {meta}
             </Text>
           </View>

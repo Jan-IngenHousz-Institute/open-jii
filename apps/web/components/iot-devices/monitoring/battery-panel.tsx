@@ -103,7 +103,7 @@ export function BatteryPanel({ monitoring }: BatteryPanelProps) {
             <TableBody>
               {points.map((point) => (
                 <TableRow key={point.bucketStart}>
-                  <TableCell className="text-muted-foreground text-xs">
+                  <TableCell className="text-xs text-muted-foreground">
                     {formatBucketLabel(point.bucketStart, monitoring.bucket, locale)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
@@ -122,7 +122,7 @@ export function BatteryPanel({ monitoring }: BatteryPanelProps) {
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-medium tabular-nums">{value}</p>
     </div>
   );

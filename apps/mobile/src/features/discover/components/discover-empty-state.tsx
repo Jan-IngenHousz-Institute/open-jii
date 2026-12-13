@@ -11,7 +11,7 @@ export function DiscoverEmptyState({ hasSearchTerm }: DiscoverEmptyStateProps) {
 
   return (
     <View className="items-center py-10">
-      <Text className="text-muted-body text-center">
+      <Text className="text-center text-muted-body">
         {hasSearchTerm ? t("search.noResults") : t("empty")}
       </Text>
     </View>

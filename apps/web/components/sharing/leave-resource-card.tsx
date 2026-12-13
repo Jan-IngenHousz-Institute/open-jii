@@ -54,10 +54,10 @@ export function LeaveResourceCard({
   };
 
   return (
-    <div className="border-border flex items-center justify-between gap-4 rounded-lg border p-4">
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
       <div className="space-y-1">
-        <p className="text-foreground text-sm font-semibold">{t("sharing.yourAccessTitle")}</p>
-        <p className="text-muted-foreground text-sm">{t("sharing.yourAccessDescription")}</p>
+        <p className="text-sm font-semibold text-foreground">{t("sharing.yourAccessTitle")}</p>
+        <p className="text-sm text-muted-foreground">{t("sharing.yourAccessDescription")}</p>
       </div>
       <Button variant="outline" onClick={() => setIsConfirmOpen(true)} disabled={disabled}>
         <LogOut className="h-4 w-4" />

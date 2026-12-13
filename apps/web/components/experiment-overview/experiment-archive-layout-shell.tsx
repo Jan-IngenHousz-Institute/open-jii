@@ -54,7 +54,7 @@ export function ExperimentArchiveLayoutShell({ children }: ExperimentArchiveLayo
         <div className="space-y-6">
           <div>
             <h3 className="text-lg font-medium">{tCommon("errors.accessDenied")}</h3>
-            <p className="text-muted-foreground text-sm">{t("noPermissionToAccess")}</p>
+            <p className="text-sm text-muted-foreground">{t("noPermissionToAccess")}</p>
           </div>
           <ErrorDisplay error={error} title={tCommon("errors.forbidden")} />
         </div>
@@ -66,7 +66,7 @@ export function ExperimentArchiveLayoutShell({ children }: ExperimentArchiveLayo
       <div className="space-y-6">
         <div>
           <h3 className="text-lg font-medium">{tCommon("errors.error")}</h3>
-          <p className="text-muted-foreground text-sm">{t("errorLoadingExperiment")}</p>
+          <p className="text-sm text-muted-foreground">{t("errorLoadingExperiment")}</p>
         </div>
         <ErrorDisplay error={error} />
       </div>
@@ -79,7 +79,7 @@ export function ExperimentArchiveLayoutShell({ children }: ExperimentArchiveLayo
       <div className="space-y-6">
         <div>
           <h3 className="text-lg font-medium">{tCommon("errors.notFound")}</h3>
-          <p className="text-muted-foreground text-sm">{t("experimentNotFound")}</p>
+          <p className="text-sm text-muted-foreground">{t("experimentNotFound")}</p>
         </div>
       </div>
     );

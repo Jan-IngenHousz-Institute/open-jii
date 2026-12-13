@@ -12,7 +12,7 @@ export default function AsyncApiDocsContactLicense({ info }: AsyncApiDocsContact
       <h2 id="contact--license" className="mb-4 text-2xl font-semibold">
         Contact &amp; License
       </h2>
-      <div className="border-fd-border bg-fd-card rounded-lg border px-4 py-3 text-sm">
+      <div className="rounded-lg border border-fd-border bg-fd-card px-4 py-3 text-sm">
         {info.contact?.name && (
           <p>
             <strong>Organization:</strong> {info.contact.name}

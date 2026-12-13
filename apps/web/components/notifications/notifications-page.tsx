@@ -177,7 +177,7 @@ export function NotificationsPage() {
         <ListPagination page={page} totalPages={totalPages} onPageChange={setPage} />
       )}
 
-      <p className="text-muted-foreground text-sm">{t("retention")}</p>
+      <p className="text-sm text-muted-foreground">{t("retention")}</p>
     </div>
   );
 }

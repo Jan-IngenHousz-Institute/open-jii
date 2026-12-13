@@ -37,15 +37,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <View className="bg-background flex-1 p-6">
-        <Text className="text-destructive mb-2 text-xl font-bold">Something broke</Text>
-        <Text className="text-muted-foreground mb-4 text-sm">{error.message}</Text>
+      <View className="flex-1 bg-background p-6">
+        <Text className="mb-2 text-xl font-bold text-destructive">Something broke</Text>
+        <Text className="mb-4 text-sm text-muted-foreground">{error.message}</Text>
         {/* Raw JS / component stacks are a privacy leak in production builds
             (they can expose source paths and internals to end users). Show
             them only in development; the full stack is always logged via
             componentDidCatch regardless. */}
         {__DEV__ ? (
-          <ScrollView className="bg-surface mb-4 max-h-96 rounded-lg p-3">
+          <ScrollView className="mb-4 max-h-96 rounded-lg bg-surface p-3">
             <Text className="text-onSurface text-xs" selectable>
               {error.stack}
             </Text>
@@ -56,7 +56,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             ) : null}
           </ScrollView>
         ) : null}
-        <Pressable className="bg-primary rounded-lg px-6 py-3" onPress={this.reset}>
+        <Pressable className="rounded-lg bg-primary px-6 py-3" onPress={this.reset}>
           <Text className="text-onPrimary text-center font-semibold">Try again</Text>
         </Pressable>
       </View>

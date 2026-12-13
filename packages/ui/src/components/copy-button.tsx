@@ -6,8 +6,10 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
-interface CopyButtonProps
-  extends Omit<React.ComponentProps<typeof Button>, "onClick" | "children"> {
+interface CopyButtonProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "onClick" | "children"
+> {
   /** The text placed on the clipboard. */
   value: string;
   /** Announced and shown on hover; also the copied-state label's stem. */

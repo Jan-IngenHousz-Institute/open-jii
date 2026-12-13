@@ -94,7 +94,7 @@ export function InlineEditableTitle({
             : "flex min-w-0 flex-1 basis-80 items-center gap-2"
         }
       >
-        {icon ? <span className="text-muted-foreground shrink-0">{icon}</span> : null}
+        {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}
         {isEditing ? (
           <div className="flex flex-1 items-center gap-2">
             <Input
@@ -141,7 +141,7 @@ export function InlineEditableTitle({
           >
             {name}
             {hasAccess && (
-              <Pencil className="text-muted-foreground ml-2 inline h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+              <Pencil className="ml-2 inline h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
             )}
           </CardTitle>
         )}

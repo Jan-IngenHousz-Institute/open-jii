@@ -58,9 +58,9 @@ export function Chart({ name, values }: ChartProps) {
   const numbers = safeValues?.filter((v): v is number => v !== null) ?? [];
   if (!safeValues || numbers.length === 0) {
     return (
-      <View className="border-border my-5 rounded-2xl border px-5 py-5">
-        <Text className="text-foreground mb-5 text-center text-xl font-bold">{name}</Text>
-        <Text className="text-foreground mt-5 text-center text-base">
+      <View className="my-5 rounded-2xl border border-border px-5 py-5">
+        <Text className="mb-5 text-center text-xl font-bold text-foreground">{name}</Text>
+        <Text className="mt-5 text-center text-base text-foreground">
           {t("measurementFlow:result.chart.noData")}
         </Text>
       </View>
@@ -100,10 +100,10 @@ export function Chart({ name, values }: ChartProps) {
   );
 
   return (
-    <View className="border-border bg-card my-5 rounded-2xl border px-5 py-5">
-      <Text className="text-on-surface mb-5 text-center text-xl font-bold">{name}</Text>
+    <View className="my-5 rounded-2xl border border-border bg-card px-5 py-5">
+      <Text className="mb-5 text-center text-xl font-bold text-on-surface">{name}</Text>
 
-      <View className="bg-background h-[280px] items-center justify-center rounded-xl p-4">
+      <View className="h-[280px] items-center justify-center rounded-xl bg-background p-4">
         <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
           {yTicks.map((tick) => {
             const y = toY(tick);

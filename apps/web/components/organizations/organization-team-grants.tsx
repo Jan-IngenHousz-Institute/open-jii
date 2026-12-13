@@ -67,7 +67,7 @@ export function OrganizationTeamGrants({
         <h3 id="organization-team-grants-title" className="text-sm font-semibold">
           {t("organizations.teams.grantsTitle")}
         </h3>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("organizations.teams.grantsDescription")}
         </p>
       </div>
@@ -78,9 +78,9 @@ export function OrganizationTeamGrants({
           <Skeleton className="h-10 w-full" />
         </div>
       ) : isError ? (
-        <p className="text-destructive text-sm">{t("organizations.teams.grantsLoadFailed")}</p>
+        <p className="text-sm text-destructive">{t("organizations.teams.grantsLoadFailed")}</p>
       ) : grants.length === 0 ? (
-        <Card className="text-muted-foreground bg-muted/40 px-5 py-6 text-center text-xs shadow-none">
+        <Card className="bg-muted/40 px-5 py-6 text-center text-xs text-muted-foreground shadow-none">
           {t("organizations.teams.grantsEmpty")}
         </Card>
       ) : (
@@ -88,14 +88,14 @@ export function OrganizationTeamGrants({
           padding="none"
           role="list"
           aria-labelledby="organization-team-grants-title"
-          className="bg-muted/40 divide-border divide-y overflow-hidden shadow-none"
+          className="divide-y divide-border overflow-hidden bg-muted/40 shadow-none"
         >
           {grants.map((grant) => {
             const Icon = RESOURCE_ICON[grant.resourceType];
             return (
               <div role="listitem" key={grant.id} className="flex items-center gap-3 px-5 py-2.5">
                 {/* Decorative: the row states the type in words on the right. */}
-                <Icon className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
+                <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 {/* The name is always populated — an unnamed device arrives carrying its
                     thing name — and the link routes on the id either way, so a device
                     with no name of its own is still reachable from here. */}
@@ -105,7 +105,7 @@ export function OrganizationTeamGrants({
                 >
                   {grant.resourceName}
                 </IntentLink>
-                <span className="text-muted-foreground shrink-0 text-xs">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {t(`organizations.delete.owned.${grant.resourceType}`, { count: 1 })}
                 </span>
                 <Badge variant="outline" className="shrink-0 text-xs font-normal">

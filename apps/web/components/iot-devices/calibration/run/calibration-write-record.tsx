@@ -25,9 +25,9 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     return (
       <li key={block} className="flex flex-wrap items-center gap-2 text-sm">
         {result.verified ? (
-          <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
+          <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden />
         ) : (
-          <XCircle className="text-destructive size-4 shrink-0" aria-hidden />
+          <XCircle className="size-4 shrink-0 text-destructive" aria-hidden />
         )}
         <span className="font-medium">{block}</span>
         <span className="text-muted-foreground">
@@ -36,7 +36,7 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
             : t("iot.calibration.write.failed")}
         </span>
         {result.error !== undefined && (
-          <span className="text-destructive font-mono text-xs">{result.error}</span>
+          <span className="font-mono text-xs text-destructive">{result.error}</span>
         )}
       </li>
     );
@@ -50,7 +50,7 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     const writtenAt = applied.writtenToDeviceAt;
     if (writtenAt === null) {
       return (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <CircleDashed className="size-4 shrink-0" aria-hidden />
           {t("iot.calibration.run.writeNever")}
         </p>
@@ -59,7 +59,7 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
 
     return (
       <div className="space-y-4">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("iot.calibration.run.writtenAt", {
             date: new Date(writtenAt).toLocaleString(locale),
           })}

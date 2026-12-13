@@ -102,7 +102,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
             setConfirming("reinstate");
           }}
         >
-          <ArchiveRestore className="text-muted-foreground mr-2 size-4" />
+          <ArchiveRestore className="mr-2 size-4 text-muted-foreground" />
           {t("iot.devices.actions.reinstate")}
         </DropdownMenuItem>
       );
@@ -113,7 +113,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
           setConfirming("retire");
         }}
       >
-        <Archive className="text-muted-foreground mr-2 size-4" />
+        <Archive className="mr-2 size-4 text-muted-foreground" />
         {t("iot.devices.actions.retire")}
       </DropdownMenuItem>
     );
@@ -156,9 +156,9 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
             onSelect={() => {
               setConfirming("delete");
             }}
-            className="focus:text-destructive focus:bg-destructive/10 group"
+            className="group focus:bg-destructive/10 focus:text-destructive"
           >
-            <Trash2 className="text-muted-foreground group-focus:text-destructive mr-2 size-4" />
+            <Trash2 className="mr-2 size-4 text-muted-foreground group-focus:text-destructive" />
             {t("iot.devices.remove.title")}
           </DropdownMenuItem>
         </DropdownMenuContent>

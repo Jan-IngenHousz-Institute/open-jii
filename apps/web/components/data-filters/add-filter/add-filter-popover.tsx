@@ -88,7 +88,7 @@ export function AddFilterPopover({
   const isFull = filterCount >= MAX_CHART_FILTERS;
   if (isFull) {
     return (
-      <p className="text-muted-foreground text-xs">
+      <p className="text-xs text-muted-foreground">
         {t("dataFilters.filterLimit", { max: MAX_CHART_FILTERS })}
       </p>
     );
@@ -101,7 +101,7 @@ export function AddFilterPopover({
           type="button"
           variant="outline"
           size="sm"
-          className="text-muted-foreground hover:text-foreground h-7 gap-1.5 border-dashed text-xs"
+          className="h-7 gap-1.5 border-dashed text-xs text-muted-foreground hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("dataFilters.addFilter")}

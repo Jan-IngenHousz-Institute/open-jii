@@ -84,7 +84,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
   };
 
   if (isError) {
-    return <p className="text-destructive text-sm">{t("organizations.teams.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("organizations.teams.loadFailed")}</p>;
   }
 
   return (
@@ -92,7 +92,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold tracking-tight">{t("organizations.teams.title")}</h2>
-          <p className="text-muted-foreground text-sm">{t("organizations.teams.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("organizations.teams.description")}</p>
           <DocsHelpLink path="/guide/organizations/teams" className="mt-1" />
         </div>
 
@@ -112,13 +112,13 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
         </div>
       ) : teams.length === 0 && !isCreateOpen ? (
         <Card className="px-6 py-11 text-center">
-          <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+          <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
             <Network className="h-5 w-5" aria-hidden />
           </div>
-          <p className="text-foreground text-sm font-semibold">
+          <p className="text-sm font-semibold text-foreground">
             {t("organizations.teams.emptyTitle")}
           </p>
-          <p className="text-muted-foreground mx-auto mt-1 max-w-[380px] text-xs leading-relaxed">
+          <p className="mx-auto mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
             {canManage
               ? t("organizations.teams.emptyManagerHint")
               : t("organizations.teams.emptyMemberHint")}
@@ -131,7 +131,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
           {canManage && isCreateOpen && (
             <Card
               padding="none"
-              className="border-primary bg-primary/5 border-dashed p-5 shadow-none"
+              className="border-dashed border-primary bg-primary/5 p-5 shadow-none"
             >
               <form
                 onSubmit={(e) => {
@@ -139,7 +139,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
                   void submitNewTeam();
                 }}
               >
-                <span className="text-primary mb-2.5 block text-[11px] font-semibold uppercase tracking-wider">
+                <span className="mb-2.5 block text-[11px] font-semibold tracking-wider text-primary uppercase">
                   {t("organizations.teams.createAction")}
                 </span>
                 <Input
@@ -185,7 +185,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
                   <span className="block truncate text-base font-semibold tracking-tight">
                     {team.name}
                   </span>
-                  <span className="text-muted-foreground mt-0.5 block text-xs">
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
                     {t("organizations.teams.memberCount", { count: team.members.length })}
                   </span>
                 </div>
@@ -194,7 +194,7 @@ export function OrganizationTeamsSurface({ organizationId }: { organizationId: s
 
                 {/* A count of zero is a claim about the team's reach, so an unread grant
                   list says so instead of making it. */}
-                <div className="text-muted-foreground flex items-center gap-1.5 border-t pt-3 text-xs">
+                <div className="flex items-center gap-1.5 border-t pt-3 text-xs text-muted-foreground">
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   {isGrantsPending ? (
                     <Skeleton className="h-3 w-24" />
@@ -232,11 +232,11 @@ function AvatarStack({ members }: { members: OrganizationTeamMember[] }) {
           key={member.userId}
           avatarUrl={member.avatarUrl}
           name={ownName(member) ?? ""}
-          className="ring-card -mr-1.5 h-7 w-7 ring-2"
+          className="-mr-1.5 h-7 w-7 ring-2 ring-card"
         />
       ))}
       {extra > 0 ? (
-        <span className="text-muted-foreground ml-3 text-[11px] tabular-nums">+{extra}</span>
+        <span className="ml-3 text-[11px] text-muted-foreground tabular-nums">+{extra}</span>
       ) : null}
     </div>
   );

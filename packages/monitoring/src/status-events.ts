@@ -402,24 +402,20 @@ function noticeEvents(document: StatusDocument, previous: Announced, stamp: Stam
 
   const posted = document.notices
     .filter((notice) => !told.has(notice.id))
-    .map(
-      (notice): StatusEvent => ({
-        ...stamp,
-        id: `notice.posted:${notice.id}:${previous.at}`,
-        type: "notice.posted",
-        notice,
-      }),
-    );
+    .map((notice): StatusEvent => ({
+      ...stamp,
+      id: `notice.posted:${notice.id}:${previous.at}`,
+      type: "notice.posted",
+      notice,
+    }));
   const removed = previous.notices
     .filter((notice) => !current.has(notice.id))
-    .map(
-      (notice): StatusEvent => ({
-        ...stamp,
-        id: `notice.removed:${notice.id}:${previous.at}`,
-        type: "notice.removed",
-        notice,
-      }),
-    );
+    .map((notice): StatusEvent => ({
+      ...stamp,
+      id: `notice.removed:${notice.id}:${previous.at}`,
+      type: "notice.removed",
+      notice,
+    }));
 
   return [...posted, ...removed];
 }

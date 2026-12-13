@@ -48,13 +48,13 @@ export function DeviceIdentity({ device, href, showSerial, className }: DeviceId
         <IntentLink
           href={href}
           onClick={(event) => event.stopPropagation()}
-          className="focus-visible:ring-primary/40 focus-visible:outline-hidden truncate text-sm font-medium hover:underline focus-visible:ring-2"
+          className="truncate text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
         >
           {label}
         </IntentLink>
       )}
       {showSerial === true && (
-        <span className="text-muted-foreground truncate font-mono text-xs">
+        <span className="truncate font-mono text-xs text-muted-foreground">
           {device.serialNumber}
         </span>
       )}
@@ -123,7 +123,7 @@ export function DeviceRow({
       />
 
       {hideFamily !== true && (
-        <span className="text-muted-foreground shrink-0 text-xs">
+        <span className="shrink-0 text-xs text-muted-foreground">
           {getSensorFamilyLabel(device.deviceType)}
         </span>
       )}

@@ -46,7 +46,7 @@ export function FilterPickerContent({ filters, labels }: FilterPickerContentProp
         <button
           type="button"
           onClick={back}
-          className="hover:bg-accent flex w-full items-center gap-2 border-b px-2 py-1.5 text-sm"
+          className="flex w-full items-center gap-2 border-b px-2 py-1.5 text-sm hover:bg-accent"
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
           {labels.back}

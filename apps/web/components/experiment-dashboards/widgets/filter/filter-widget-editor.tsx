@@ -46,11 +46,11 @@ export function FilterWidgetEditor({ widget, experimentId, widgetIndex }: Filter
 
   if (!tableName || !operator || !displayTitle) {
     return (
-      <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-        <div className="bg-muted/40 flex size-10 items-center justify-center rounded-full">
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
+        <div className="flex size-10 items-center justify-center rounded-full bg-muted/40">
           <Filter className="size-5" />
         </div>
-        <div className="text-foreground text-sm font-medium">
+        <div className="text-sm font-medium text-foreground">
           {t("editor.filterConfig.configureLabel")}
         </div>
         <p className="text-xs">{t("editor.filterConfig.configureHint")}</p>
@@ -62,7 +62,7 @@ export function FilterWidgetEditor({ widget, experimentId, widgetIndex }: Filter
     <div className="flex h-full flex-col gap-2 p-3">
       <div className="flex min-w-0 items-baseline gap-1.5">
         <span className="truncate text-sm font-medium">{displayTitle}</span>
-        <span className="text-muted-foreground shrink-0 text-xs">{operatorLabel}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{operatorLabel}</span>
       </div>
       <FilterValueInput
         column={column}
@@ -74,7 +74,7 @@ export function FilterWidgetEditor({ widget, experimentId, widgetIndex }: Filter
         errorMessageId={issue ? issueId : undefined}
       />
       {issue && <FilterIssueMessage id={issueId} issue={issue} />}
-      <p className="text-muted-foreground/80 text-[10px]">
+      <p className="text-[10px] text-muted-foreground/80">
         {t("editor.filterConfig.defaultValueHint")}
       </p>
     </div>

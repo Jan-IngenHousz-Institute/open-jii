@@ -34,7 +34,7 @@ export function CalibrationSetpointShape({ values, unit }: CalibrationSetpointSh
   // The span reads as this column's label, so it lines up with the one over the points.
   return (
     <div className="space-y-1">
-      <p className="text-muted-foreground text-xs tabular-nums">
+      <p className="text-xs text-muted-foreground tabular-nums">
         {t(
           unit === undefined
             ? "iot.calibration.procedure.sweepSpanPlain"

@@ -135,14 +135,14 @@ export function ResourceTransferDialog({
               {personal ? (
                 <>
                   {shared.length > 0 ? <SelectSeparator className="my-1.5" /> : null}
-                  <SelectGroup className="bg-muted/50 -mx-1 -mb-1 block border-t px-1 pb-1 pt-1">
+                  <SelectGroup className="-mx-1 -mb-1 block border-t bg-muted/50 px-1 pt-1 pb-1">
                     <SelectItem value={personal.id} className="py-2">
                       <span className="flex items-center gap-2">
                         <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         {t("organizations.picker.personal")}
                       </span>
                     </SelectItem>
-                    <p className="text-muted-foreground px-2 pb-1 text-xs leading-relaxed">
+                    <p className="px-2 pb-1 text-xs leading-relaxed text-muted-foreground">
                       {t("organizations.transfer.personalCaption")}
                     </p>
                   </SelectGroup>
@@ -151,19 +151,19 @@ export function ResourceTransferDialog({
             </SelectContent>
           </Select>
 
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t("organizations.transfer.membershipHint")}
           </p>
 
           {/* Only once chosen: the workspace is the one destination that removes everyone
               else, and that is worth saying at the moment it is picked. */}
           {isPersonalSelected ? (
-            <p className="bg-muted/40 text-muted-foreground rounded-md border px-3 py-2 text-xs leading-relaxed">
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               {t("organizations.transfer.personalNote")}
             </p>
           ) : null}
 
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t("organizations.transfer.note")}
           </p>
         </div>

@@ -153,7 +153,7 @@ function EmptyAnnotationsPopover({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground hover:text-foreground font-normal"
+          className="font-normal text-muted-foreground hover:text-foreground"
         >
           {t("common.add")}...
         </Button>

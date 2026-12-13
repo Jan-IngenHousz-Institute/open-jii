@@ -119,7 +119,7 @@ export default function DeviceFirmwarePage() {
   }
 
   function renderVersionChip(version: string) {
-    return <span className="bg-muted rounded-md px-2 py-1 font-mono text-sm">{version}</span>;
+    return <span className="rounded-md bg-muted px-2 py-1 font-mono text-sm">{version}</span>;
   }
 
   // Sequential guards rather than precomputed flags: each arm narrows the two
@@ -134,7 +134,7 @@ export default function DeviceFirmwarePage() {
     // saying "has not reported" for a warehouse error would be a lie.
     if (isHistoryError) {
       return (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <AlertTriangle className="h-4 w-4" aria-hidden />
           {t("iot.devices.firmware.versionUnavailable")}
         </p>
@@ -142,7 +142,7 @@ export default function DeviceFirmwarePage() {
     }
     if (installed === null) {
       return (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <HelpCircle className="h-4 w-4" aria-hidden />
           {t("iot.devices.firmware.unknownVersion")}
         </p>
@@ -157,7 +157,7 @@ export default function DeviceFirmwarePage() {
           {renderVersionChip(installed)}
           {latest !== null && !isCurrent && (
             <>
-              <ArrowRight className="text-muted-foreground size-4" aria-hidden />
+              <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
               {renderVersionChip(latest.version)}
               <StatusBadge tone="stale">
                 <AlertTriangle className="mr-1 size-3" aria-hidden />
@@ -172,7 +172,7 @@ export default function DeviceFirmwarePage() {
             </StatusBadge>
           )}
         </div>
-        <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.reportedCaption")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.devices.firmware.reportedCaption")}</p>
       </div>
     );
   }

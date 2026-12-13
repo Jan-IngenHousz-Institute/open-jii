@@ -74,7 +74,7 @@ export function ExperimentRequestToJoin({ experimentId }: ExperimentRequestToJoi
 
   if (pendingRequest) {
     return (
-      <div className="text-muted-foreground text-sm leading-relaxed">
+      <div className="text-sm leading-relaxed text-muted-foreground">
         <span>{t("experimentSettings.requestPendingDescription")}</span>{" "}
         <span>{t("experimentSettings.cancelRequestPrompt")}</span>{" "}
         <Button
@@ -91,7 +91,7 @@ export function ExperimentRequestToJoin({ experimentId }: ExperimentRequestToJoi
 
   return (
     <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
-      <div className="text-muted-foreground text-sm leading-relaxed">
+      <div className="text-sm leading-relaxed text-muted-foreground">
         <span>{t("experimentSettings.requestToJoinPrompt")}</span>{" "}
         <DialogTrigger asChild>
           <Button variant="link" className="h-auto p-0 align-baseline text-sm font-medium">

@@ -46,7 +46,7 @@ export function ProfileHardwareCard() {
 
   return (
     <View className="mb-4">
-      <Text className="text-muted-body mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
+      <Text className="mb-2 px-1 text-[12px] font-bold tracking-wider text-muted-body uppercase">
         {t("hardware.section")}
       </Text>
       <Card padded={false}>

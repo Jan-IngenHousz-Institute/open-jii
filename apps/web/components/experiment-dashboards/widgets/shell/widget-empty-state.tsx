@@ -16,12 +16,12 @@ interface WidgetEmptyStateProps {
  */
 export function WidgetEmptyState({ icon: Icon, title, description }: WidgetEmptyStateProps) {
   return (
-    <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <div className="bg-muted/40 flex size-12 items-center justify-center rounded-full">
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
+      <div className="flex size-12 items-center justify-center rounded-full bg-muted/40">
         <Icon className="size-6" />
       </div>
       <div className="space-y-1">
-        <div className="text-foreground text-sm font-medium">{title}</div>
+        <div className="text-sm font-medium text-foreground">{title}</div>
         {description && <p className="text-xs">{description}</p>}
       </div>
     </div>

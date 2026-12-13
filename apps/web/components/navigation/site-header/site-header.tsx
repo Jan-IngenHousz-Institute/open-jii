@@ -96,7 +96,7 @@ export function SiteHeader({ locale }: { locale: string }) {
 
   return (
     <header
-      className="bg-background before:bg-background sticky z-40 flex h-12 w-full shrink-0 items-center gap-2 border-b px-4 before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']"
+      className="sticky z-40 flex h-12 w-full shrink-0 items-center gap-2 border-b bg-background px-4 before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background before:content-['']"
       style={{
         top: "calc(var(--banner-offset, 0px) + var(--sidebar-inset-offset, 0px))",
       }}
@@ -108,7 +108,7 @@ export function SiteHeader({ locale }: { locale: string }) {
           {detailBreadcrumb ? (
             <DepartureLink
               href={best.url}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring truncate rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-2"
+              className="truncate rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               {label}
             </DepartureLink>
@@ -116,7 +116,7 @@ export function SiteHeader({ locale }: { locale: string }) {
             <h1 className="min-w-0 text-sm font-medium">
               <DepartureLink
                 href={best.url}
-                className="hover:text-foreground focus-visible:ring-ring block truncate rounded-sm focus-visible:outline-none focus-visible:ring-2"
+                className="block truncate rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {label}
               </DepartureLink>
@@ -124,13 +124,13 @@ export function SiteHeader({ locale }: { locale: string }) {
           )}
           {detailBreadcrumb && (
             <>
-              <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 max-w-48 text-sm font-medium md:max-w-80">
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="max-w-48 min-w-0 text-sm font-medium md:max-w-80">
                 <DepartureLink
                   href={detailBreadcrumb.href}
                   title={detailBreadcrumb.label}
                   aria-current="page"
-                  className="hover:text-foreground focus-visible:ring-ring block truncate rounded-sm focus-visible:outline-none focus-visible:ring-2"
+                  className="block truncate rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {detailBreadcrumb.label}
                 </DepartureLink>

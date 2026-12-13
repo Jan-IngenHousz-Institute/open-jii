@@ -93,14 +93,14 @@ export function OTPInput({
         return (
           <Pressable key={index} onPress={() => handleBoxPress(index)}>
             <View
-              className={`bg-surface h-14 w-12 items-center justify-center rounded-lg ${boxBorder}`}
+              className={`h-14 w-12 items-center justify-center rounded-lg bg-surface ${boxBorder}`}
             >
               <TextInput
                 ref={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
                 // textAlign stays inline: NativeWind 5 crashes when text-center + font-semibold are both classes here.
-                className="text-on-surface h-full w-full text-2xl font-semibold"
+                className="h-full w-full text-2xl font-semibold text-on-surface"
                 style={{ textAlign: "center" }}
                 value={digit}
                 onChangeText={(text) => handleChange(text, index)}

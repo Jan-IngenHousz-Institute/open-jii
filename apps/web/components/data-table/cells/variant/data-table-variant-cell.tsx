@@ -92,14 +92,14 @@ export function VariantExpandedContent({ data }: { data: string }) {
         size="sm"
         // right-10, not right-6: the p-4 wrapper plus the scrollbar take ~32px,
         // so 24px lands on the scrollbar. Outside the <pre>, so it stays put.
-        className="z-1 shadow-xs backdrop-blur-xs bg-card/90 hover:bg-card absolute right-10 top-6 h-7 border px-2"
+        className="absolute top-6 right-10 z-1 h-7 border bg-card/90 px-2 shadow-xs backdrop-blur-xs hover:bg-card"
         onClick={handleCopy}
         title={t("common.copy")}
       >
         {copied ? (
           <>
-            <Check className="text-status-active-foreground mr-1 h-3 w-3" />
-            <span className="text-status-active-foreground text-xs">{t("common.copied")}</span>
+            <Check className="mr-1 h-3 w-3 text-status-active-foreground" />
+            <span className="text-xs text-status-active-foreground">{t("common.copied")}</span>
           </>
         ) : (
           <>
@@ -108,7 +108,7 @@ export function VariantExpandedContent({ data }: { data: string }) {
           </>
         )}
       </Button>
-      <pre className="border-border bg-card max-h-96 w-full overflow-y-auto whitespace-pre-wrap break-words rounded border p-3 font-mono text-xs">
+      <pre className="max-h-96 w-full overflow-y-auto rounded border border-border bg-card p-3 font-mono text-xs break-words whitespace-pre-wrap">
         <code className="text-foreground">{formatted}</code>
       </pre>
     </div>

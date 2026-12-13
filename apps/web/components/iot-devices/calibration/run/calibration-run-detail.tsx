@@ -120,7 +120,7 @@ export function CalibrationRunDetail({
 
   function renderSkipped(entry: SkippedSeriesList[number]) {
     return (
-      <li key={entry.series} className="text-muted-foreground flex items-start gap-2 text-sm">
+      <li key={entry.series} className="flex items-start gap-2 text-sm text-muted-foreground">
         <SkipForward className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
           {t("iot.calibration.capture.skipped", { series: entry.series, reason: entry.reason })}
@@ -144,7 +144,7 @@ export function CalibrationRunDetail({
     }
     return (
       <div className="space-y-1">
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">{title}</p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
           {entries.map(renderInfoEntry)}
         </dl>
@@ -283,7 +283,7 @@ export function CalibrationRunDetail({
       <button
         type="button"
         onClick={onBack}
-        className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
+        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ChevronLeft className="size-4" aria-hidden />
         {t("iot.calibration.run.back")}

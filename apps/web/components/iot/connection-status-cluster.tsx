@@ -59,7 +59,7 @@ export function ConnectionStatusCluster({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-1 text-[12px] leading-[18px] xl:text-[13px] xl:leading-[21px]"
+              className="flex min-w-0 items-center gap-1 text-[12px] leading-[18px] text-muted-foreground hover:text-foreground xl:text-[13px] xl:leading-[21px]"
               data-testid="device-menu-trigger"
             >
               <span className="truncate">
@@ -68,7 +68,7 @@ export function ConnectionStatusCluster({
                   : (devices[0]?.primary ?? t("iot.protocolRunner.connected"))}
               </span>
               {devices.length === 1 && devices[0]?.secondary && (
-                <span className="text-muted-foreground hidden truncate text-[11px] xl:inline">
+                <span className="hidden truncate text-[11px] text-muted-foreground xl:inline">
                   · {devices[0].secondary}
                 </span>
               )}
@@ -87,10 +87,10 @@ export function ConnectionStatusCluster({
                 <span className="flex flex-col">
                   <span>{device.primary}</span>
                   {device.secondary && device.secondary !== device.primary && (
-                    <span className="text-muted-foreground text-[10px]">{device.secondary}</span>
+                    <span className="text-[10px] text-muted-foreground">{device.secondary}</span>
                   )}
                 </span>
-                <span className="text-muted-foreground text-[11px]">
+                <span className="text-[11px] text-muted-foreground">
                   {t("iot.protocolRunner.disconnect")}
                 </span>
               </DropdownMenuItem>
@@ -102,7 +102,7 @@ export function ConnectionStatusCluster({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="text-muted-foreground hidden text-[12px] leading-[18px] xl:inline xl:text-[13px] xl:leading-[21px]">
+        <span className="hidden text-[12px] leading-[18px] text-muted-foreground xl:inline xl:text-[13px] xl:leading-[21px]">
           {isConnecting ? t("iot.protocolRunner.connecting") : t("iot.workbookBar.disconnected")}
         </span>
       )}

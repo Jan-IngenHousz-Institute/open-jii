@@ -21,7 +21,7 @@ export function HistoryLegend() {
   return (
     <ul
       aria-label={t("history.legend")}
-      className="text-muted-foreground flex flex-wrap gap-4 text-xs"
+      className="flex flex-wrap gap-4 text-xs text-muted-foreground"
     >
       {HISTORY_LEGEND.map(renderState)}
     </ul>

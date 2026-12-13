@@ -119,7 +119,7 @@ export function IotCredentialsDialog({
               <CredentialsShowOnceBanner />
 
               <section className="space-y-1.5">
-                <h3 className="text-foreground text-sm font-semibold">
+                <h3 className="text-sm font-semibold text-foreground">
                   {t("iot.devices.credentials.sectionCertificate")}
                 </h3>
                 <div className={CARD}>
@@ -137,10 +137,10 @@ export function IotCredentialsDialog({
 
               <section className="space-y-2">
                 <div className="space-y-1">
-                  <h3 className="text-foreground text-sm font-semibold">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {t("iot.devices.credentials.sectionKeys")}
                   </h3>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     {t("iot.devices.credentials.keysDescription")}
                   </p>
                 </div>
@@ -169,16 +169,16 @@ export function IotCredentialsDialog({
 
               <section className="space-y-2">
                 <div className="space-y-1">
-                  <h3 className="text-foreground text-sm font-semibold">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {t("iot.devices.credentials.sectionRootCa")}
                   </h3>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     {t("iot.devices.credentials.rootCaDescription")}{" "}
                     <a
                       href={AMAZON_CA_DOCS}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-foreground inline-flex items-center gap-0.5 underline"
+                      className="inline-flex items-center gap-0.5 text-foreground underline"
                     >
                       {t("iot.devices.credentials.rootCaLearnMore")}
                       <ExternalLink className="h-3 w-3" />

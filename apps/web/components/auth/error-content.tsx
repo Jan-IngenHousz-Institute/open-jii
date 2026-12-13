@@ -17,15 +17,15 @@ export function ErrorContent({ locale, error, errorDescription }: ErrorContentPr
   const { t } = useTranslation();
 
   return (
-    <div className="bg-card text-card-foreground flex w-full flex-col rounded-2xl p-5 shadow-2xl sm:p-6 md:p-10">
+    <div className="flex w-full flex-col rounded-2xl bg-card p-5 text-card-foreground shadow-2xl sm:p-6 md:p-10">
       {/* Spacer to center content vertically */}
       <div className="flex-1" />
 
       <div className="flex flex-col items-center">
         {/* Error Icon */}
         <div className="mb-6 flex items-center justify-center">
-          <div className="bg-destructive/10 rounded-full p-4">
-            <AlertCircle className="text-destructive h-12 w-12" />
+          <div className="rounded-full bg-destructive/10 p-4">
+            <AlertCircle className="h-12 w-12 text-destructive" />
           </div>
         </div>
 
@@ -33,13 +33,13 @@ export function ErrorContent({ locale, error, errorDescription }: ErrorContentPr
         <h1 className="mb-3 text-center text-3xl font-bold">{t("auth.errorTitle")}</h1>
 
         {/* Description */}
-        <p className="text-muted-foreground mb-8 text-center text-sm">
+        <p className="mb-8 text-center text-sm text-muted-foreground">
           {errorDescription ?? t("auth.errorDescription")}
         </p>
 
         {/* Error Code (if available) */}
         {error && (
-          <p className="text-muted-foreground mb-6 text-center font-mono text-xs">Error: {error}</p>
+          <p className="mb-6 text-center font-mono text-xs text-muted-foreground">Error: {error}</p>
         )}
 
         {/* Action Buttons */}
@@ -54,12 +54,12 @@ export function ErrorContent({ locale, error, errorDescription }: ErrorContentPr
         </div>
 
         {/* Support Message */}
-        <p className="text-accent-foreground mt-6 text-center text-xs">{t("auth.errorSupport")}</p>
+        <p className="mt-6 text-center text-xs text-accent-foreground">{t("auth.errorSupport")}</p>
         <a
           href={env.NEXT_PUBLIC_STATUS_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary mt-2 text-center text-xs underline"
+          className="mt-2 text-center text-xs text-primary underline"
         >
           {t("auth.errorStatus")}
         </a>

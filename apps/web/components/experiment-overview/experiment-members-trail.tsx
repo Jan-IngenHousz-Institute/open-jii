@@ -47,7 +47,7 @@ export function ExperimentMembersTrail({
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className="ring-background bg-muted h-6 w-6 animate-pulse rounded-full ring-2"
+              className="h-6 w-6 animate-pulse rounded-full bg-muted ring-2 ring-background"
             />
           ))}
         </div>
@@ -58,13 +58,13 @@ export function ExperimentMembersTrail({
   // Checked before the zero: a failed read has no count, and rendering "none yet"
   // would state as fact something the server never answered.
   if (isError) {
-    return <p className="text-destructive text-sm">{t("sharing.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("sharing.loadFailed")}</p>;
   }
 
   // The count, not the faces, decides whether there is anything here: an org-owned
   // experiment can have collaborators and no creditable contributor among them.
   if (collaboratorCount === 0) {
-    return <p className="text-muted-foreground text-sm">{t("sharing.noCollaboratorsYet")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("sharing.noCollaboratorsYet")}</p>;
   }
 
   const visible = contributors.slice(0, MAX_VISIBLE_AVATARS);
@@ -74,7 +74,7 @@ export function ExperimentMembersTrail({
   return (
     <IntentLink
       href={href}
-      className="hover:bg-muted/50 group -mx-2 -my-1 flex items-center gap-3 rounded-md px-2 py-1 transition-colors"
+      className="group -mx-2 -my-1 flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-muted/50"
     >
       {/* No stack at all when nothing may be credited: a lone "+3" bubble beside no
           faces reads as three hidden people rather than as the total. */}
@@ -85,17 +85,17 @@ export function ExperimentMembersTrail({
               key={contributor.userId}
               avatarUrl={contributor.avatarUrl}
               name={ownName(contributor) ?? ""}
-              className="ring-background bg-muted h-6 w-6 text-[10px] ring-2"
+              className="h-6 w-6 bg-muted text-[10px] ring-2 ring-background"
             />
           ))}
           {remainder > 0 && (
-            <div className="ring-background bg-muted text-muted-foreground flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold ring-2">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-background">
               +{remainder}
             </div>
           )}
         </div>
       )}
-      <span className="text-muted-foreground group-hover:text-foreground text-sm transition-colors">
+      <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground">
         {t("sharing.collaboratorCount", { count: collaboratorCount })}
       </span>
     </IntentLink>

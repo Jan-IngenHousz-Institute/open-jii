@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";
 import { getCategoryMeta } from "~/features/release-notes/category";
 import { useTranslation } from "~/shared/i18n";
-import { Tag } from "~/shared/ui/Tag";
 import { CtfRichText } from "~/shared/ui/ctf-rich-text";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Tag } from "~/shared/ui/Tag";
 import { resolveExternalUrl } from "~/shared/utils/resolve-external-url";
 
 import type { ComponentReleaseNoteFieldsFragment as ReleaseNoteFields } from "@repo/cms/lib/__generated/sdk";
@@ -53,7 +53,7 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
   const releaseHref = linkBaseHref && entry.slug ? `${linkBaseHref}/${entry.slug}` : undefined;
 
   return (
-    <View className="border-border bg-card shadow-xs overflow-hidden rounded-xl border shadow-black/10">
+    <View className="overflow-hidden rounded-xl border border-border bg-card shadow-xs shadow-black/10">
       {showImage && media?.url && (
         <Image
           source={{ uri: `${media.url}?w=960&fm=webp&fit=fill` }}
@@ -68,7 +68,7 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
             {t(category.labelKey)}
           </Tag>
           {relativeTime ? (
-            <Text className="text-muted-body shrink text-right text-xs">{relativeTime}</Text>
+            <Text className="shrink text-right text-xs text-muted-body">{relativeTime}</Text>
           ) : null}
         </View>
 
@@ -80,7 +80,7 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
         </Text>
 
         {entry.summary ? (
-          <Text className="text-muted-body text-sm leading-5">{entry.summary}</Text>
+          <Text className="text-sm leading-5 text-muted-body">{entry.summary}</Text>
         ) : null}
 
         <View className="flex-row flex-wrap items-center gap-2 pt-1">
@@ -88,18 +88,18 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
             <Pressable
               onPress={() => void Linking.openURL(releaseHref)}
               hitSlop={6}
-              className="bg-primary flex-row items-center gap-1 rounded-lg px-3 py-1.5"
+              className="flex-row items-center gap-1 rounded-lg bg-primary px-3 py-1.5"
             >
-              <Text className="text-primary-foreground text-sm font-semibold">{t("showMore")}</Text>
+              <Text className="text-sm font-semibold text-primary-foreground">{t("showMore")}</Text>
               <ChevronRight size={14} color={themeColors.onPrimary} />
             </Pressable>
           ) : entry.body?.json ? (
             <Pressable
               onPress={() => setExpanded((prev) => !prev)}
               hitSlop={6}
-              className="bg-primary/10 flex-row items-center gap-1 rounded-lg px-3 py-1.5"
+              className="flex-row items-center gap-1 rounded-lg bg-primary/10 px-3 py-1.5"
             >
-              <Text className="text-primary text-sm font-semibold">
+              <Text className="text-sm font-semibold text-primary">
                 {expanded ? t("showLess") : t("showMore")}
               </Text>
               <ChevronRight size={14} color={themeColors.brand} />
@@ -110,16 +110,16 @@ export function ReleaseNoteEntry({ entry, linkBaseHref }: ReleaseNoteEntryProps)
             <Pressable
               onPress={() => void Linking.openURL(ctaHref)}
               hitSlop={6}
-              className="border-border bg-surface flex-row items-center gap-1 rounded-lg border px-3 py-1.5"
+              className="flex-row items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5"
             >
-              <Text className="text-on-surface text-sm font-semibold">{ctaLabel}</Text>
+              <Text className="text-sm font-semibold text-on-surface">{ctaLabel}</Text>
               <ChevronRight size={14} color={themeColors.onSurface} />
             </Pressable>
           ) : null}
         </View>
 
         {expanded && entry.body?.json ? (
-          <View className="border-border border-t pt-3">
+          <View className="border-t border-border pt-3">
             <CtfRichText json={entry.body.json} textClass="text-on-surface" />
           </View>
         ) : null}

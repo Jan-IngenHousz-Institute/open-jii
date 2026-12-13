@@ -34,7 +34,7 @@ export function CalibrationLiveSeries({ events, procedure }: CalibrationLiveSeri
     <section className="space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-mono text-sm font-medium">{live.series}</p>
-        <p className="text-muted-foreground text-xs tabular-nums">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {live.expected === null
             ? t("iot.calibration.capture.pointsTaken", { taken: live.taken })
             : t("iot.calibration.capture.pointsOf", {

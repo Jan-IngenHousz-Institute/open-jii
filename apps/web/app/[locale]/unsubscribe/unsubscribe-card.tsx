@@ -13,11 +13,11 @@ export function UnsubscribeCard({ heading, body, children }: UnsubscribeCardProp
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
-        <div className="bg-muted text-muted-foreground grid h-12 w-12 place-items-center rounded-full">
+        <div className="grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground">
           <Mail className="h-5 w-5" aria-hidden />
         </div>
         {heading && <h1 className="text-xl font-semibold">{heading}</h1>}
-        <p className="text-muted-foreground text-sm">{body}</p>
+        <p className="text-sm text-muted-foreground">{body}</p>
         <div className="flex flex-wrap justify-center gap-2">{children}</div>
       </CardContent>
     </Card>

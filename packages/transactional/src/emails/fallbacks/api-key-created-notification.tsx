@@ -24,11 +24,11 @@ export const ApiKeyCreatedNotification = ({
       host={host}
       baseUrl={baseUrl}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           A new API key was added
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           <strong>{keyName}</strong> was added to your account on openJII. If this was you, there is
           nothing to do. If it was not, open Account → API keys and remove it, then review your
           other sign-in methods.
@@ -41,7 +41,7 @@ export const ApiKeyCreatedNotification = ({
             Open API keys
           </Button>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you believe you received this email in error, please contact{" "}
           <Link href="mailto:openjii@jii.org">openjii@jii.org</Link>.
         </Text>

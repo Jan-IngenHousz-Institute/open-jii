@@ -73,15 +73,15 @@ export function EmptyWorkbookState({
     <div className="space-y-8">
       <div>
         <h4 className="text-lg font-medium">{t("flow.title")}</h4>
-        <p className="text-muted-foreground text-sm">{t("flow.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("flow.description")}</p>
       </div>
 
       <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-        <BookOpen className="text-muted-foreground mb-4 h-12 w-12" />
-        <p className="text-muted-foreground mb-1 text-sm font-medium">
+        <BookOpen className="mb-4 h-12 w-12 text-muted-foreground" />
+        <p className="mb-1 text-sm font-medium text-muted-foreground">
           {t("flow.noWorkbookLinked")}
         </p>
-        <p className="text-muted-foreground mb-6 text-xs">{t("flow.linkWorkbookPrompt")}</p>
+        <p className="mb-6 text-xs text-muted-foreground">{t("flow.linkWorkbookPrompt")}</p>
         {hasAccess && (
           <div className="flex flex-col items-center gap-4">
             <div className="flex items-center gap-2">
@@ -103,10 +103,10 @@ export function EmptyWorkbookState({
               </Button>
             </div>
 
-            <div className="text-muted-foreground flex items-center gap-3 text-xs uppercase">
-              <span className="bg-border h-px w-8" />
+            <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase">
+              <span className="h-px w-8 bg-border" />
               {t("flow.or")}
-              <span className="bg-border h-px w-8" />
+              <span className="h-px w-8 bg-border" />
             </div>
 
             <Button onClick={handleCreate} disabled={isCreating} variant="outline" size="sm">

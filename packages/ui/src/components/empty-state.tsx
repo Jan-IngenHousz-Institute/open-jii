@@ -43,7 +43,8 @@ const wellVariants = cva("flex items-center justify-center rounded-full [&_svg]:
 });
 
 interface EmptyStateProps
-  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title">,
+  extends
+    Omit<React.HTMLAttributes<HTMLDivElement>, "title">,
     VariantProps<typeof emptyStateVariants> {
   /** Glyph for the well. Hidden at `inline` size, where there is no room. */
   icon?: React.ReactNode;

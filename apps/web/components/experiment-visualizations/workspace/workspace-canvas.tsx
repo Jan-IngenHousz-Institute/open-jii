@@ -175,8 +175,8 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
           padding="none"
           className="flex h-[clamp(420px,60vh,640px)] flex-col items-center justify-center gap-3"
         >
-          <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground text-sm">{t("workspace.canvas.loading")}</span>
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">{t("workspace.canvas.loading")}</span>
         </InsetPanel>
       </ChartWithReadNotice>
     );
@@ -216,9 +216,9 @@ function CanvasPlaceholder({ title, body }: { title: string; body: string }) {
       padding="none"
       className="flex h-[clamp(420px,60vh,640px)] flex-col items-center justify-center gap-2 text-center"
     >
-      <BarChart3 className="text-muted-foreground/60 h-10 w-10" />
-      <div className="text-foreground font-medium">{title}</div>
-      <div className="text-muted-foreground text-sm">{body}</div>
+      <BarChart3 className="h-10 w-10 text-muted-foreground/60" />
+      <div className="font-medium text-foreground">{title}</div>
+      <div className="text-sm text-muted-foreground">{body}</div>
     </InsetPanel>
   );
 }

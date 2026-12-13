@@ -67,7 +67,7 @@ export function AddFilterDraftEditor({
         type="button"
         variant="ghost"
         size="xs"
-        className="text-muted-foreground hover:text-foreground font-normal"
+        className="font-normal text-muted-foreground hover:text-foreground"
         onClick={onBack}
       >
         <ArrowLeft className="h-3 w-3" />

@@ -44,7 +44,7 @@ export function StatusHeadline(props: HeadlineInput) {
       <div>
         <div role="status" aria-atomic="true">
           <p className="text-lg font-semibold">{title}</p>
-          {hasDescription ? <p className="text-muted-foreground text-sm">{description}</p> : null}
+          {hasDescription ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {hasContactLine ? <ContactLine i18nKey="headline.operational.help" /> : null}
       </div>

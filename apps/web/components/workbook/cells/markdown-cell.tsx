@@ -68,7 +68,7 @@ export function MarkdownCellComponent({
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-primary h-7 gap-1 px-2 text-xs"
+            className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-primary"
             onClick={toggleMode}
           >
             {isEditing ? (

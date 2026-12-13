@@ -143,13 +143,13 @@ export function InlineEditableDescription({
               onClick={handleClick}
             >
               {hasAccess && (
-                <Pencil className="text-muted-foreground absolute right-2 top-2 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                <Pencil className="absolute top-2 right-2 h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
               )}
               <RichTextRenderer content={description} />
             </div>
 
             {!isShort && !isExpanded && (
-              <div className="from-card pointer-events-none absolute bottom-0 left-0 right-0 -ml-2 h-16 bg-gradient-to-t to-transparent" />
+              <div className="pointer-events-none absolute right-0 bottom-0 left-0 -ml-2 h-16 bg-gradient-to-t from-card to-transparent" />
             )}
           </div>
 

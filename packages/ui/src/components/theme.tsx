@@ -60,8 +60,8 @@ export function ThemeToggle({
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
       <span aria-hidden="true" className="relative size-[18px] shrink-0">
-        <SunIcon className="absolute inset-0 size-[18px] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-        <MoonIcon className="absolute inset-0 size-[18px] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        <SunIcon className="absolute inset-0 size-[18px] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+        <MoonIcon className="absolute inset-0 size-[18px] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
       </span>
       {showLabel ? <span className="truncate">{labels?.toggle ?? "Toggle theme"}</span> : null}
     </Button>

@@ -42,7 +42,7 @@ export function FiltersShelf({
 
   const filterError = form.formState.errors.dataConfig?.filters?.message;
   const error = filterError ? (
-    <p role="alert" className="text-destructive text-xs">
+    <p role="alert" className="text-xs text-destructive">
       {filterError}
     </p>
   ) : null;
@@ -78,7 +78,7 @@ export function FiltersShelf({
         <CollapsibleTrigger className="flex w-full items-center gap-2 text-left">
           <h3 className="text-sm font-semibold">{t("workspace.shelves.filters")}</h3>
           {filters.length > 0 && (
-            <span className="text-muted-foreground text-xs">({filters.length})</span>
+            <span className="text-xs text-muted-foreground">({filters.length})</span>
           )}
           <ChevronDown
             className={cn(

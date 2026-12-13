@@ -55,9 +55,9 @@ export function CookieBanner() {
 
   return (
     <>
-      <div className="bg-card border-border fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-8px_24px_rgba(0,0,0,0.1)]">
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.1)]">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-muted-foreground text-sm sm:pr-6">
+          <p className="text-sm text-muted-foreground sm:pr-6">
             {t("cookieBanner.intro")}
             <DepartureLink
               href="/cookie-policy"
@@ -88,22 +88,22 @@ export function CookieBanner() {
           </DialogHeader>
 
           <DialogBody className="space-y-4">
-            <div className="border-border flex items-center justify-between rounded-md border p-4">
+            <div className="flex items-center justify-between rounded-md border border-border p-4">
               <div className="flex-1">
-                <h4 className="text-foreground font-medium">{t("cookieBanner.essentialTitle")}</h4>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <h4 className="font-medium text-foreground">{t("cookieBanner.essentialTitle")}</h4>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {t("cookieBanner.essentialDescription")}
                 </p>
               </div>
-              <div className="text-muted-foreground ml-4 text-sm font-medium">
+              <div className="ml-4 text-sm font-medium text-muted-foreground">
                 {t("cookieBanner.essentialAlways")}
               </div>
             </div>
 
-            <div className="border-border flex items-center justify-between rounded-md border p-4">
+            <div className="flex items-center justify-between rounded-md border border-border p-4">
               <div className="flex-1">
-                <h4 className="text-foreground font-medium">{t("cookieBanner.analyticsTitle")}</h4>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <h4 className="font-medium text-foreground">{t("cookieBanner.analyticsTitle")}</h4>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {t("cookieBanner.analyticsDescription")}
                 </p>
               </div>

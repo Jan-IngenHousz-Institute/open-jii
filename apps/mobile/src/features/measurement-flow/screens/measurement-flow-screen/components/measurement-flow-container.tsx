@@ -26,7 +26,7 @@ export function MeasurementFlowContainer() {
   // Picker — flat against the screen background.
   if (!experimentId) {
     return (
-      <View className="bg-background flex-1">
+      <View className="flex-1 bg-background">
         <ExperimentSelectionStep />
       </View>
     );
@@ -48,7 +48,7 @@ export function MeasurementFlowContainer() {
   if (isQuestionsSubmitPending) {
     return (
       <View
-        className="bg-card flex-1 rounded-t-[36px] pt-3"
+        className="flex-1 rounded-t-[36px] bg-card pt-3"
         style={{ paddingBottom: insets.bottom }}
       >
         <QuestionsOnlySubmitNode />
@@ -68,7 +68,7 @@ export function MeasurementFlowContainer() {
 
   return (
     <View
-      className="bg-card flex-1 rounded-t-[36px] pt-3"
+      className="flex-1 rounded-t-[36px] bg-card pt-3"
       style={{ paddingBottom: navButtonsCarryInset ? 0 : insets.bottom }}
     >
       <ActiveState currentNode={currentNode} />

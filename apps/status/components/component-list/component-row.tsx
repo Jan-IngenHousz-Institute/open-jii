@@ -45,22 +45,22 @@ export function ComponentRow({ component, incidents, generatedAt, isStale }: Com
     : t("history.uptimeSince", { uptime, date: format.date(checksBegan) });
 
   return (
-    <Collapsible className="border-border border-t px-6 py-5 first:border-t-0">
+    <Collapsible className="border-t border-border px-6 py-5 first:border-t-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <h3>
-            <CollapsibleTrigger className="text-foreground hover:text-primary group block hyphens-auto break-words text-left font-semibold">
+            <CollapsibleTrigger className="group block text-left font-semibold break-words hyphens-auto text-foreground hover:text-primary">
               {text("name")}
               <ChevronDown
-                className="text-muted-foreground ml-1.5 inline size-4 transition-transform group-data-[state=open]:rotate-180"
+                className="ml-1.5 inline size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
                 aria-hidden
               />
             </CollapsibleTrigger>
           </h3>
-          <p className="text-muted-foreground mt-0.5 text-sm">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {text("description")}
             {component.delayMinutes === undefined ? null : (
-              <span className="text-status-stale-foreground ml-1 font-medium">
+              <span className="ml-1 font-medium text-status-stale-foreground">
                 {t("component.delayNow", { minutes: component.delayMinutes })}
               </span>
             )}
@@ -93,10 +93,10 @@ export function ComponentRow({ component, incidents, generatedAt, isStale }: Com
           describedBy={`${badgeId} ${uptimeId}`}
         />
       </div>
-      <div className="text-muted-foreground mt-2 flex flex-wrap justify-between gap-y-1 text-xs">
+      <div className="mt-2 flex flex-wrap justify-between gap-y-1 text-xs text-muted-foreground">
         <span>{t("history.daysAgo", { days: dayCount })}</span>
         <span id={uptimeId} className="order-last basis-full sm:order-none sm:basis-auto">
-          <span className="text-foreground font-semibold">{uptimeLine}</span> ·{" "}
+          <span className="font-semibold text-foreground">{uptimeLine}</span> ·{" "}
           {t("history.degraded", { degraded: format.duration(component.degradedMinutes) })}
         </span>
         <span>{t("history.today")}</span>

@@ -84,18 +84,18 @@ export function SearchResultItem({
           {result.meta && (
             <Badge
               variant="outline"
-              className="text-muted-foreground shrink-0 px-1.5 py-0 text-[10px] font-medium"
+              className="shrink-0 px-1.5 py-0 text-[10px] font-medium text-muted-foreground"
             >
               {metaLabel(result.type, result.meta, t)}
             </Badge>
           )}
         </span>
         {result.parent && (
-          <span className="text-muted-foreground truncate text-xs">
+          <span className="truncate text-xs text-muted-foreground">
             {tNavigation("commandPalette.result.inParent", { title: result.parent.title })}
           </span>
         )}
-        {subtitle && <span className="text-muted-foreground truncate text-xs">{subtitle}</span>}
+        {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
       </div>
     </CommandItem>
   );

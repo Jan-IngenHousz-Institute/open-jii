@@ -28,7 +28,7 @@ export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
   const renderContent = () => {
     if (organizationsQuery.isPending) {
       return (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden />
           {t("settings.MemberOfCard.loading")}
         </div>
@@ -37,7 +37,7 @@ export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
 
     if (organizationsQuery.isError) {
       return (
-        <div className="text-destructive flex items-start gap-2 text-sm" role="alert">
+        <div className="flex items-start gap-2 text-sm text-destructive" role="alert">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{t("settings.MemberOfCard.loadFailed")}</span>
         </div>
@@ -57,7 +57,7 @@ export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
 
     if (organizations.length === 0) {
       return (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("settings.MemberOfCard.empty")}{" "}
           <Link
             href={`/${locale}/platform/organizations`}
@@ -81,7 +81,7 @@ export function MemberOfCard({ readOnly = false }: MemberOfCardProps) {
             />
           ))}
         </ul>
-        <p className="text-muted-foreground text-xs">{t("settings.MemberOfCard.help")}</p>
+        <p className="text-xs text-muted-foreground">{t("settings.MemberOfCard.help")}</p>
       </div>
     );
   };
@@ -135,12 +135,12 @@ function MemberOfRow({
           <Link
             id={nameId}
             href={`/${locale}/platform/organizations/${organization.id}`}
-            className="break-words text-sm font-medium hover:underline"
+            className="text-sm font-medium break-words hover:underline"
           >
             {organization.name}
           </Link>
           {isPrivate ? (
-            <p id={noteId} className="text-muted-foreground text-xs">
+            <p id={noteId} className="text-xs text-muted-foreground">
               {t("settings.MemberOfCard.privateNote")}
             </p>
           ) : null}
@@ -149,7 +149,7 @@ function MemberOfRow({
       <div className="flex shrink-0 items-center gap-3">
         <Badge variant="outline">{roleLabels[organization.role]}</Badge>
         <VisibilityBadge visibility={organization.visibility} privateOnly />
-        <label id={labelId} htmlFor={switchId} className="text-muted-foreground text-sm">
+        <label id={labelId} htmlFor={switchId} className="text-sm text-muted-foreground">
           {t("settings.MemberOfCard.showOnProfile")}
         </label>
         <Switch

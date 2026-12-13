@@ -95,7 +95,7 @@ export function UnsubscribeContent({ token, locale }: UnsubscribeContentProps) {
     <Card>
       <CardContent
         role="status"
-        className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm"
+        className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
       >
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
         {t("unsubscribe.working")}

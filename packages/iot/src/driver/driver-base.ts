@@ -92,8 +92,7 @@ export const DEFAULT_MAX_BUFFER_SIZE = 1024 * 1024;
  */
 export abstract class DeviceDriver<
   EventMap extends Record<string, unknown> = Record<string, unknown>,
-> implements IDeviceDriver
-{
+> implements IDeviceDriver {
   protected transport?: ITransportAdapter;
   protected initialized = false;
 

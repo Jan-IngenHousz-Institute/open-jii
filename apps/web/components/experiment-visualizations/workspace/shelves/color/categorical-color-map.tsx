@@ -134,13 +134,13 @@ export function CategoricalColorMap({ form, columns }: CategoricalColorMapProps)
 
   if (isLoading) {
     return (
-      <div className="text-muted-foreground text-xs">{t("workspace.shelves.colorMap.loading")}</div>
+      <div className="text-xs text-muted-foreground">{t("workspace.shelves.colorMap.loading")}</div>
     );
   }
 
   if (categories.length === 0) {
     return (
-      <div className="text-muted-foreground text-xs">{t("workspace.shelves.colorMap.empty")}</div>
+      <div className="text-xs text-muted-foreground">{t("workspace.shelves.colorMap.empty")}</div>
     );
   }
 
@@ -150,7 +150,7 @@ export function CategoricalColorMap({ form, columns }: CategoricalColorMapProps)
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="text-muted-foreground text-xs font-medium">
+        <div className="text-xs font-medium text-muted-foreground">
           {t("workspace.shelves.colorMap.title")}
         </div>
         {hasAnyOverride && (
@@ -158,7 +158,7 @@ export function CategoricalColorMap({ form, columns }: CategoricalColorMapProps)
             type="button"
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-foreground h-6 px-2 text-[11px]"
+            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
             onClick={clearAll}
           >
             {t("workspace.shelves.colorMap.resetAll")}
@@ -195,7 +195,7 @@ export function CategoricalColorMap({ form, columns }: CategoricalColorMapProps)
       )}
 
       {truncated && (
-        <p className="text-muted-foreground text-[11px] italic">
+        <p className="text-[11px] text-muted-foreground italic">
           {t("workspace.shelves.colorMap.truncated", { count: MAX_CATEGORIES })}
         </p>
       )}
@@ -234,7 +234,7 @@ function CategorySwatchList({
   const { t } = useTranslation("experimentVisualizations");
   return (
     <div className="space-y-1.5">
-      {heading && <div className="text-foreground text-xs font-semibold">{heading}</div>}
+      {heading && <div className="text-xs font-semibold text-foreground">{heading}</div>}
       <InsetPanel padding="sm" className="max-h-[220px] overflow-y-auto">
         <ul className="space-y-1">
           {categories.map((c, i) => {
@@ -249,14 +249,14 @@ function CategorySwatchList({
             return (
               <li key={mapKey} className="flex items-center gap-2 py-0.5">
                 <span
-                  className="text-foreground min-w-0 max-w-[40%] shrink-0 truncate text-xs font-medium"
+                  className="max-w-[40%] min-w-0 shrink-0 truncate text-xs font-medium text-foreground"
                   title={c.label}
                 >
                   {c.label}
                 </span>
                 <span
                   aria-hidden
-                  className="border-muted-foreground/25 min-w-3 flex-1 border-b border-dotted"
+                  className="min-w-3 flex-1 border-b border-dotted border-muted-foreground/25"
                 />
                 <FormColorInput
                   value={effective}
@@ -271,7 +271,7 @@ function CategorySwatchList({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground hover:text-foreground h-7 w-7 shrink-0 p-0"
+                    className="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:text-foreground"
                     onClick={() => onClear(mapKey)}
                     aria-label={t("workspace.shelves.colorMap.resetOne", { name: c.label })}
                   >
@@ -293,7 +293,7 @@ function PalettePreview() {
   const { t } = useTranslation("experimentVisualizations");
   return (
     <div>
-      <div className="text-muted-foreground mb-1 text-xs font-medium">
+      <div className="mb-1 text-xs font-medium text-muted-foreground">
         {t("workspace.shelves.preview")}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -302,12 +302,12 @@ function PalettePreview() {
           .map((color) => (
             <div
               key={color}
-              className="border-border h-4 w-4 rounded-sm border"
+              className="h-4 w-4 rounded-sm border border-border"
               style={{ background: color }}
             />
           ))}
       </div>
-      <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         {t("workspace.shelves.colorModeCategoricalHelp")}
       </p>
     </div>

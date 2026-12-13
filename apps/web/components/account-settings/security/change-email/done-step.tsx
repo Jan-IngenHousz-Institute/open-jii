@@ -25,7 +25,7 @@ export function ChangeEmailDoneStep({
   return (
     <>
       <DialogHeader className="items-center text-center sm:text-center">
-        <CircleCheck className="text-primary h-10 w-10" aria-hidden="true" />
+        <CircleCheck className="h-10 w-10 text-primary" aria-hidden="true" />
         <DialogTitle>{t("changeEmail.doneTitle")}</DialogTitle>
         <DialogDescription>
           {t("changeEmail.doneBody", { email: newEmail, previousEmail })}

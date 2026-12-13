@@ -12,7 +12,7 @@ export function UploadFailureNote({ reason }: Props) {
   const { t } = useTranslation("recentMeasurements");
 
   return (
-    <Text className="text-error mt-0.5 text-xs" numberOfLines={2}>
+    <Text className="mt-0.5 text-xs text-error" numberOfLines={2}>
       {t(uploadFailureMessageKey(reason))}
     </Text>
   );

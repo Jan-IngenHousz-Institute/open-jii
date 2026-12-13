@@ -157,7 +157,7 @@ export function MetadataTable({
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-destructive h-8 w-8 p-0"
+            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
             onClick={() => onDeleteRow(row.original._id)}
             aria-label="Delete row"
           >
@@ -192,7 +192,7 @@ export function MetadataTable({
   if (metaColumns.length === 0) {
     return (
       <div className="flex h-48 items-center justify-center rounded-lg border border-dashed">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           No metadata yet. Import data or add columns to get started.
         </p>
       </div>
@@ -231,7 +231,7 @@ export function MetadataTable({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="text-muted-foreground h-24 text-center"
+                  className="h-24 text-center text-muted-foreground"
                 >
                   No rows. Add a row to get started.
                 </TableCell>
@@ -265,7 +265,7 @@ export function MetadataTable({
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {rows.length} row{rows.length !== 1 ? "s" : ""}
           </p>
           <Pagination>

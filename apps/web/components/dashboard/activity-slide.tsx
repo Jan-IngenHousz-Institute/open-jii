@@ -17,12 +17,12 @@ interface ActivitySlideProps {
 export function ActivitySlide({ label, value, title, badge, notes, chart }: ActivitySlideProps) {
   return (
     <div className="flex h-full flex-col gap-1">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className="flex items-baseline gap-2" title={title}>
-        <span className="text-2xl font-bold tabular-nums tracking-tight">{value}</span>
+        <span className="text-2xl font-bold tracking-tight tabular-nums">{value}</span>
         {badge}
       </span>
-      <div className="text-muted-foreground flex flex-wrap gap-x-3.5 gap-y-0.5 text-xs">
+      <div className="flex flex-wrap gap-x-3.5 gap-y-0.5 text-xs text-muted-foreground">
         {notes}
       </div>
       {chart ? <div className="mt-auto pt-2">{chart}</div> : null}

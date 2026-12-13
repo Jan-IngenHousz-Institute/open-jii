@@ -16,11 +16,11 @@ import { showAlert } from "~/shared/ui/AlertDialog";
 import { Avatar } from "~/shared/ui/Avatar";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
-import { Tag } from "~/shared/ui/Tag";
 import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { OrganizationMembershipTags } from "~/shared/ui/organization-membership-tag";
 import { organizationTypeLabelKey } from "~/shared/ui/organization-type-label";
+import { Tag } from "~/shared/ui/Tag";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
 const ROW_CLASS = "border-divider mt-3 flex-row items-center justify-between border-t pt-2.5";
@@ -59,7 +59,7 @@ export function OrganizationDetailScreen() {
   if (!organization && (error || isPaused)) {
     return (
       <View className="flex-1 items-center gap-3 px-6 py-16">
-        <Text className="text-error text-center">
+        <Text className="text-center text-error">
           {t(
             isPaused && !error ? "organizations:detail.offline" : "organizations:detail.loadFailed",
           )}
@@ -103,7 +103,7 @@ export function OrganizationDetailScreen() {
 
   const websiteRow = website ? (
     <>
-      <Text className="text-muted-body text-[13px]">{t("organizations:detail.website")}</Text>
+      <Text className="text-[13px] text-muted-body">{t("organizations:detail.website")}</Text>
       <View className="ml-3 min-w-0 flex-row items-center gap-1.5">
         <Text
           className={cn("shrink text-[13px]", website.href ? "text-primary" : "text-on-surface")}
@@ -128,7 +128,7 @@ export function OrganizationDetailScreen() {
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[17px] leading-[22px]"
+                className="min-w-0 shrink font-poppins-bold text-[17px] leading-[22px] text-on-surface"
                 numberOfLines={2}
               >
                 {organization.name}
@@ -145,26 +145,26 @@ export function OrganizationDetailScreen() {
               </View>
             </View>
             {subtitle ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]">{subtitle}</Text>
+              <Text className="mt-0.5 text-[12.5px] text-muted-body">{subtitle}</Text>
             ) : null}
           </View>
         </View>
 
         <View className="mt-3 flex-row gap-2.5">
-          <View className="bg-surface flex-1 rounded-xl p-2.5">
-            <Text className="text-on-surface font-poppins-bold text-[16px] leading-[20px]">
+          <View className="flex-1 rounded-xl bg-surface p-2.5">
+            <Text className="font-poppins-bold text-[16px] leading-[20px] text-on-surface">
               {organization.memberCount}
             </Text>
-            <Text className="text-muted-body text-[11px]">
+            <Text className="text-[11px] text-muted-body">
               {t("organizations:detail.members", { count: organization.memberCount })}
             </Text>
           </View>
-          <View className="bg-surface flex-1 rounded-xl p-2.5">
-            <Text className="text-on-surface font-poppins-bold text-[16px] leading-[20px]">
+          <View className="flex-1 rounded-xl bg-surface p-2.5">
+            <Text className="font-poppins-bold text-[16px] leading-[20px] text-on-surface">
               {organization.resourceCount}
             </Text>
             {/* resourceCount is access-scoped: a non-member sees the public part. */}
-            <Text className="text-muted-body text-[11px]">
+            <Text className="text-[11px] text-muted-body">
               {isMember
                 ? t("organizations:detail.resources", { count: organization.resourceCount })
                 : t("organizations:detail.resourcesVisible", { count: organization.resourceCount })}
@@ -172,7 +172,7 @@ export function OrganizationDetailScreen() {
           </View>
         </View>
 
-        <Text className="text-on-surface mt-3 text-[13px] leading-5">
+        <Text className="mt-3 text-[13px] leading-5 text-on-surface">
           {description.length > 0 ? description : t("organizations:detail.noDescription")}
         </Text>
 
@@ -186,8 +186,8 @@ export function OrganizationDetailScreen() {
 
         {since ? (
           <View className={ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">{t("organizations:detail.since")}</Text>
-            <Text className="text-on-surface text-[13px]">{since}</Text>
+            <Text className="text-[13px] text-muted-body">{t("organizations:detail.since")}</Text>
+            <Text className="text-[13px] text-on-surface">{since}</Text>
           </View>
         ) : null}
 

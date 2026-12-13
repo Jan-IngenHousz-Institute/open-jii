@@ -140,14 +140,14 @@ export function ExperimentDevicesPanel({ experimentId }: { experimentId: string 
       <ExperimentDevicesStats overview={data} />
 
       {data.pipelineUnavailable && (
-        <p className="text-status-stale-foreground flex items-center gap-1.5 text-xs">
+        <p className="flex items-center gap-1.5 text-xs text-status-stale-foreground">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
           {t("iot.experimentDevices.pipelineUnavailable")}
         </p>
       )}
 
       {!onPage && offPage.isError && offPage.data === undefined && (
-        <p className="text-status-stale-foreground flex items-center gap-1.5 text-xs">
+        <p className="flex items-center gap-1.5 text-xs text-status-stale-foreground">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
           {t("iot.experimentDevices.selectedLookupError")}
           <Button
@@ -230,7 +230,7 @@ function ExperimentDevicesSkeleton() {
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="bg-card space-y-2 rounded-lg border p-3">
+          <div key={index} className="space-y-2 rounded-lg border bg-card p-3">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="h-5 w-10" />
           </div>
@@ -238,11 +238,11 @@ function ExperimentDevicesSkeleton() {
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <div className="border-border overflow-hidden rounded-lg border">
+        <div className="overflow-hidden rounded-lg border border-border">
           <div className="p-3">
             <Skeleton className="h-9 w-full" />
           </div>
-          <div className="border-border divide-y border-t">
+          <div className="divide-y border-t border-border">
             {Array.from({ length: 5 }, (_, index) => (
               <div key={index} className="flex items-center gap-2 px-3 py-2.5">
                 <div className="min-w-0 flex-1 space-y-1.5">

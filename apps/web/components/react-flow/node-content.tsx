@@ -55,7 +55,7 @@ export function NodeContent({
         dragging={dragging}
         nodeType={nodeType}
       />
-      <div className="flex items-center gap-3 py-3 pl-4 pr-3">
+      <div className="flex items-center gap-3 py-3 pr-3 pl-4">
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
           style={{
@@ -78,18 +78,18 @@ export function NodeContent({
               />
             )}
             <span
-              className="text-[10px] font-medium uppercase tracking-wider"
+              className="text-[10px] font-medium tracking-wider uppercase"
               style={{ color: accent, letterSpacing: "0.06em" }}
             >
               {typeLabel}
             </span>
           </div>
           <span
-            className="text-foreground line-clamp-2 break-words text-[13px] font-semibold leading-tight"
+            className="line-clamp-2 text-[13px] leading-tight font-semibold break-words text-foreground"
             title={title}
           >
             {title || (
-              <span className="text-muted-foreground font-normal italic">
+              <span className="font-normal text-muted-foreground italic">
                 {t("flow.untitledNode")}
               </span>
             )}

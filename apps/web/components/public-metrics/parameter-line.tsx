@@ -14,7 +14,7 @@ export function ParameterLine({ parameter, kind, locale }: ParameterLineProps) {
   const { t } = useTranslation("publicMetrics");
 
   return (
-    <p className="text-muted-foreground text-sm">
+    <p className="text-sm text-muted-foreground">
       <Trans
         t={t}
         i18nKey={kind === "derived" ? "parameter.derivedSentence" : "parameter.sensorSentence"}
@@ -28,7 +28,7 @@ export function ParameterLine({ parameter, kind, locale }: ParameterLineProps) {
             parameter.median,
           ),
         }}
-        components={{ em: <b className="text-primary font-semibold" /> }}
+        components={{ em: <b className="font-semibold text-primary" /> }}
       />
     </p>
   );

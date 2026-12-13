@@ -33,19 +33,19 @@ export const DataUploadPartlyCompletedNotification = ({
       baseUrl={baseUrl}
       unsubscribe={unsubscribe}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           Your upload is ready to query, with files left out
         </Text>
-        <Text className="mb-4 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-4 text-center text-[16px] leading-relaxed text-gray-600">
           The files you uploaded to <strong>{experimentName}</strong> on openJII have been added to
           their table, and the rows can now be queried from the experiment's Data tab.
         </Text>
-        <Text className="mb-0 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-0 text-center text-[16px] leading-relaxed text-gray-600">
           <strong>{skippedCount} of your files could not be used</strong>
         </Text>
         <LinesPanel lines={skippedFiles.split("\n")} />
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           Fix them and upload them again to the same table.
         </Text>
         <Section className="mb-6 text-center">
@@ -56,7 +56,7 @@ export const DataUploadPartlyCompletedNotification = ({
             Open Data tab
           </Button>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you believe you received this email in error, please contact{" "}
           <Link href="mailto:openjii@jii.org">openjii@jii.org</Link>.
         </Text>

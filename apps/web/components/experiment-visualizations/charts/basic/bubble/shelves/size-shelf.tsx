@@ -98,7 +98,7 @@ export function BubbleSizeShelf({ form, columns }: BubbleSizeShelfProps) {
         <CollapsibleTrigger className="flex w-full items-center gap-2 text-left">
           <h3 className="text-sm font-semibold">{t("workspace.shelves.sizeDimension")}</h3>
           {currentColumn && (
-            <span className="text-muted-foreground text-xs">({currentColumn})</span>
+            <span className="text-xs text-muted-foreground">({currentColumn})</span>
           )}
           <ChevronDown
             className={cn(
@@ -125,7 +125,7 @@ export function BubbleSizeShelf({ form, columns }: BubbleSizeShelfProps) {
                         <ColumnName column={column} />
                         <Badge
                           variant="outline"
-                          className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                          className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                         >
                           {column.type_name}
                         </Badge>

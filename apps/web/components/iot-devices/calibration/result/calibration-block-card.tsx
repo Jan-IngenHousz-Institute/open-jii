@@ -76,7 +76,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
       return null;
     }
     return (
-      <dd className="text-muted-foreground text-xs">
+      <dd className="text-xs text-muted-foreground">
         {t("iot.calibration.review.allowed", {
           min: bounds.min ?? "-∞",
           max: bounds.max ?? "∞",
@@ -97,11 +97,11 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
 
     return (
       <div key={coefficient} className="space-y-0.5">
-        <dt className="text-muted-foreground text-xs">{coefficient}</dt>
-        <dd className="break-words font-mono text-sm">{formatted}</dd>
+        <dt className="text-xs text-muted-foreground">{coefficient}</dt>
+        <dd className="font-mono text-sm break-words">{formatted}</dd>
         {renderBounds(coefficient)}
         {hasComparison && (
-          <dd className="text-muted-foreground text-xs">
+          <dd className="text-xs text-muted-foreground">
             {formattedBefore === null ? (
               t("iot.calibration.review.previousUnknown")
             ) : formattedBefore === formatted ? (
@@ -141,7 +141,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
           {isPassed ? t("iot.calibration.review.passed") : t("iot.calibration.review.failed")}
         </p>
         {(r2 !== null || nrmse !== null) && (
-          <p className="text-muted-foreground pl-5.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
+          <p className="flex flex-wrap gap-x-4 gap-y-0.5 pl-5.5 text-xs text-muted-foreground tabular-nums">
             {r2 !== null && <span>{t("iot.calibration.review.r2", { value: r2.toFixed(4) })}</span>}
             {nrmse !== null && (
               <span>{t("iot.calibration.review.nrmse", { value: (nrmse * 100).toFixed(2) })}</span>
@@ -157,7 +157,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
       return null;
     }
     return (
-      <ul className="text-destructive list-disc space-y-0.5 pl-4 text-xs">
+      <ul className="list-disc space-y-0.5 pl-4 text-xs text-destructive">
         {reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
@@ -172,7 +172,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
     }
     return (
       <Collapsible>
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group flex items-center gap-1 text-left text-xs">
+        <CollapsibleTrigger className="group flex items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
           <ChevronDown
             className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180"
             aria-hidden
@@ -182,7 +182,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
         <CollapsibleContent className="pt-2">
           <CalibrationResidualChart report={residuals} />
           {residuals.truncated && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("iot.calibration.review.residualsTruncated")}
             </p>
           )}
@@ -201,7 +201,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
       </div>
       {renderVerdict()}
       {block.reason !== undefined && (
-        <p className="text-muted-foreground text-sm">{block.reason}</p>
+        <p className="text-sm text-muted-foreground">{block.reason}</p>
       )}
       {renderReasons()}
       {block.coefficients !== undefined && (
@@ -211,7 +211,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
           the whole run picked by convention. */}
       <CalibrationBlockChart block={block} />
       {hasWorstPoint && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("iot.calibration.review.worstPoint", {
             stimulus: String(worstStimulus),
             percent: (worstFraction * 100).toFixed(2),

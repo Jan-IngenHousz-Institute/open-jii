@@ -105,7 +105,7 @@ export function ChangeEmailAddressStep({
                 <FormDescription>{t("changeEmail.help", { email: currentEmail })}</FormDescription>
                 <FormMessage />
                 {errorKey && (
-                  <p role="alert" className="text-destructive text-sm font-medium">
+                  <p role="alert" className="text-sm font-medium text-destructive">
                     {t(errorKey)}
                   </p>
                 )}

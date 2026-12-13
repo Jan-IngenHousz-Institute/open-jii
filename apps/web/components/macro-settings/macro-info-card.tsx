@@ -67,10 +67,10 @@ export function MacroInfoCard({ macroId, macro }: MacroInfoCardProps) {
 
       {isDeletionEnabled && (
         <div className="border-t pt-4">
-          <h5 className="text-destructive mb-2 text-base font-medium">
+          <h5 className="mb-2 text-base font-medium text-destructive">
             {t("macroSettings.dangerZone")}
           </h5>
-          <p className="text-muted-foreground mb-4 text-sm">{t("macroSettings.deleteWarning")}</p>
+          <p className="mb-4 text-sm text-muted-foreground">{t("macroSettings.deleteWarning")}</p>
 
           <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <DialogTrigger asChild>

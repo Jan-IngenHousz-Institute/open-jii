@@ -59,14 +59,14 @@ export function renderDataTable(data: unknown, options: RenderOptions): React.Re
     const objectRows = data.filter(isPlainObject);
     const keys = Array.from(new Set(objectRows.flatMap((row) => Object.keys(row))));
     return (
-      <div className="border-border overflow-hidden rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table className="text-xs">
           <TableHeader>
             <TableRow className="bg-muted">
               {keys.map((key) => (
                 <TableHead
                   key={key}
-                  className="text-foreground h-auto px-3 py-2 text-left text-xs font-semibold"
+                  className="h-auto px-3 py-2 text-left text-xs font-semibold text-foreground"
                 >
                   {key}
                 </TableHead>
@@ -77,7 +77,7 @@ export function renderDataTable(data: unknown, options: RenderOptions): React.Re
             {data.map((row, i) => (
               <TableRow key={i}>
                 {keys.map((key) => (
-                  <TableCell key={key} className="text-foreground px-3 py-2 align-top text-xs">
+                  <TableCell key={key} className="px-3 py-2 align-top text-xs text-foreground">
                     {renderCellValue(isPlainObject(row) ? row[key] : null, key, options)}
                   </TableCell>
                 ))}
@@ -92,20 +92,20 @@ export function renderDataTable(data: unknown, options: RenderOptions): React.Re
   if (isPlainObject(data)) {
     const entries = Object.entries(data);
     if (entries.length === 0)
-      return <p className="text-muted-foreground text-sm">{options.noDataLabel}</p>;
+      return <p className="text-sm text-muted-foreground">{options.noDataLabel}</p>;
     return (
-      <div className="border-border overflow-hidden rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table className="text-xs">
           <TableBody>
             {entries.map(([k, v]) => (
               <TableRow key={k}>
                 <TableHead
                   scope="row"
-                  className="bg-muted text-foreground h-auto whitespace-nowrap px-3 py-2 text-left align-top text-xs font-semibold"
+                  className="h-auto bg-muted px-3 py-2 text-left align-top text-xs font-semibold whitespace-nowrap text-foreground"
                 >
                   {k}
                 </TableHead>
-                <TableCell className="text-foreground px-3 py-2 align-top text-xs">
+                <TableCell className="px-3 py-2 align-top text-xs text-foreground">
                   {renderCellValue(v, k, options)}
                 </TableCell>
               </TableRow>
@@ -120,5 +120,5 @@ export function renderDataTable(data: unknown, options: RenderOptions): React.Re
     typeof data === "string" || typeof data === "number" || typeof data === "boolean"
       ? String(data)
       : JSON.stringify(data);
-  return <p className="text-foreground px-3 py-2 text-xs">{text}</p>;
+  return <p className="px-3 py-2 text-xs text-foreground">{text}</p>;
 }

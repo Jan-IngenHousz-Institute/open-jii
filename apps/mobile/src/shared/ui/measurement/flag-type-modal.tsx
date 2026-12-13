@@ -38,7 +38,7 @@ export function FlagTypeModal({ visible, selected, onSelect, onCancel }: FlagTyp
     >
       <BottomSheetView className="gap-2 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <View className="flex-row items-center justify-between pb-2">
-          <Text className="text-on-surface text-lg font-bold">
+          <Text className="text-lg font-bold text-on-surface">
             {t("recentMeasurements:flagModal.title")}
           </Text>
           <TouchableOpacity onPress={onCancel} className="p-1">
@@ -56,7 +56,7 @@ export function FlagTypeModal({ visible, selected, onSelect, onCancel }: FlagTyp
             )}
             activeOpacity={0.7}
           >
-            <Text className="text-on-surface text-base">
+            <Text className="text-base text-on-surface">
               {t(`recentMeasurements:flagType.${value}`)}
             </Text>
             {selected === value && <Check size={18} color={colors.onSurface} />}
@@ -69,7 +69,7 @@ export function FlagTypeModal({ visible, selected, onSelect, onCancel }: FlagTyp
             className="mt-1 items-center py-2"
             activeOpacity={0.7}
           >
-            <Text className="text-muted-foreground text-sm">
+            <Text className="text-sm text-muted-foreground">
               {t("recentMeasurements:flagModal.removeFlag")}
             </Text>
           </TouchableOpacity>

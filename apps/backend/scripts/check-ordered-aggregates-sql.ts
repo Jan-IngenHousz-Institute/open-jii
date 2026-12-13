@@ -68,15 +68,13 @@ function windowFunctions(column: string, partitioned: boolean): AggregateExpress
         ["at_ntz", "TIMESTAMP_NTZ", "ntz_seconds"],
         ["day", "DATE", "date_seconds"],
       ] as const
-    ).map(
-      ([column, valueType, alias]): AggregateExpression => ({
-        ...window,
-        column,
-        function: "change_from_previous",
-        valueType,
-        alias,
-      }),
-    ),
+    ).map(([column, valueType, alias]): AggregateExpression => ({
+      ...window,
+      column,
+      function: "change_from_previous",
+      valueType,
+      alias,
+    })),
   ];
 }
 
@@ -192,15 +190,13 @@ function comparisonStatement(): { statement: string; count: number } {
         ...(joined ? { join } : {}),
         aggregation: {
           groupBy: grouped ? [{ column: "station" }] : undefined,
-          functions: ["latest", "earliest"].map(
-            (fn): AggregateExpression => ({
-              column,
-              function: fn === "latest" ? "latest" : "earliest",
-              orderColumn: "timestamp",
-              tieBreaker: "id",
-              alias: `${fn}_value`,
-            }),
-          ),
+          functions: ["latest", "earliest"].map((fn): AggregateExpression => ({
+            column,
+            function: fn === "latest" ? "latest" : "earliest",
+            orderColumn: "timestamp",
+            tieBreaker: "id",
+            alias: `${fn}_value`,
+          })),
         },
       }),
       reference: referenceExtremes(joined ? "joined_reference" : "readings", column, grouped),

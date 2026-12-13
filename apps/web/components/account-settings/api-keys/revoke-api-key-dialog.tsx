@@ -40,7 +40,7 @@ export function RevokeApiKeyDialog({ keyId, keyName }: { keyId: string; keyName:
           size="icon"
           aria-label={t("apiKeys.revokeNamed", { name: keyName })}
         >
-          <Trash2 className="text-destructive h-4 w-4" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

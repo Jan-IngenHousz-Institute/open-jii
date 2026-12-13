@@ -24,11 +24,11 @@ function ExpiryStatus({ expiresAt }: { expiresAt: Date | string | null }) {
 
   const days = daysUntil(expiresAt);
   if (days <= 0) {
-    return <span className="text-destructive text-xs font-medium">{t("apiKeys.expired")}</span>;
+    return <span className="text-xs font-medium text-destructive">{t("apiKeys.expired")}</span>;
   }
   if (days <= EXPIRY_WARNING_DAYS) {
     return (
-      <span className="text-status-stale-foreground text-xs font-medium">
+      <span className="text-xs font-medium text-status-stale-foreground">
         {t("apiKeys.expiresInDays", { count: days })}
       </span>
     );
@@ -60,10 +60,10 @@ export function ApiKeysCard() {
         </div>
       ) : isError ? (
         <div
-          className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-sm"
+          className="flex flex-col items-center gap-3 py-8 text-sm text-muted-foreground"
           data-testid="api-keys-error"
         >
-          <CircleAlert className="text-destructive h-8 w-8" />
+          <CircleAlert className="h-8 w-8 text-destructive" />
           <p>{t("apiKeys.loadError")}</p>
           <Button
             type="button"
@@ -77,7 +77,7 @@ export function ApiKeysCard() {
           </Button>
         </div>
       ) : apiKeys.length === 0 ? (
-        <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-sm">
+        <div className="flex flex-col items-center gap-2 py-8 text-sm text-muted-foreground">
           <KeyRound className="h-8 w-8 opacity-50" />
           {t("apiKeys.empty")}
         </div>
@@ -85,17 +85,17 @@ export function ApiKeysCard() {
         <div className="divide-y rounded-lg border">
           {apiKeys.map((apiKey) => (
             <div key={apiKey.id} className="flex items-center gap-4 px-4 py-3.5">
-              <div className="bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <KeyRound className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{apiKey.name}</span>
-                  <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs">
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                     {apiKey.start ?? apiKey.prefix ?? ""}…
                   </code>
                 </div>
-                <p className="text-muted-foreground mt-0.5 text-xs">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {t("apiKeys.created")} {formatShortDate(apiKey.createdAt, locale)} ·{" "}
                   {t("apiKeys.lastUsed")}{" "}
                   {apiKey.lastRequest

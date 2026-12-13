@@ -10,7 +10,7 @@ export function DashboardCanvasEmptyState() {
   return (
     <div
       aria-hidden
-      className="text-muted-foreground pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center gap-2"
+      className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center gap-2 text-muted-foreground"
     >
       <LayoutGrid className="h-8 w-8 opacity-60" />
       <span className="text-sm font-medium">{t("ui.messages.emptyDashboard")}</span>
@@ -25,9 +25,9 @@ export function PlacementGhost() {
   return (
     <div
       aria-hidden
-      className="border-primary/70 bg-primary/15 pointer-events-none flex h-full w-full items-center justify-center rounded-md border-2 border-dashed"
+      className="pointer-events-none flex h-full w-full items-center justify-center rounded-md border-2 border-dashed border-primary/70 bg-primary/15"
     >
-      <div className="bg-primary/15 text-primary rounded px-2 py-0.5 text-xs font-medium">
+      <div className="rounded bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
         {t("editor.modebar.dropHint")}
       </div>
     </div>

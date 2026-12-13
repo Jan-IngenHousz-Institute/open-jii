@@ -130,7 +130,7 @@ export default function DashboardToolbar({ visible, experimentId }: DashboardToo
           <>
             <div
               aria-label={metaLabel}
-              className="bg-primary text-primary-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-full"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
             >
               <meta.icon className="size-4" />
             </div>
@@ -138,7 +138,7 @@ export default function DashboardToolbar({ visible, experimentId }: DashboardToo
             {hasSections && (
               <>
                 <Separator orientation="vertical" className="mx-0.5 h-5" />
-                <div className="bg-muted/60 inline-flex items-center rounded-full p-0.5">
+                <div className="inline-flex items-center rounded-full bg-muted/60 p-0.5">
                   {sections.map((section) => (
                     <SectionTab
                       key={section.key}
@@ -171,7 +171,7 @@ export default function DashboardToolbar({ visible, experimentId }: DashboardToo
                   variant="ghost"
                   size="icon"
                   aria-label={t("editor.inspector.more")}
-                  className="text-muted-foreground hover:text-foreground size-9 rounded-full"
+                  className="size-9 rounded-full text-muted-foreground hover:text-foreground"
                 >
                   <MoreHorizontal className="size-4" />
                 </Button>

@@ -132,7 +132,7 @@ const emailRichTextOptions = (links?: EmailRichTextInterface["links"]): Options 
       if (entry.__typename === "ComponentButton") {
         const button = entry as EmbeddedButton;
         return (
-          <div className="mb-10 mt-6 text-center">
+          <div className="mt-6 mb-10 text-center">
             <a
               href={button.url ?? "#"}
               target="_blank"
@@ -164,7 +164,7 @@ const emailRichTextOptions = (links?: EmailRichTextInterface["links"]): Options 
 
 export const EmailRichText = ({ json, links }: EmailRichTextInterface) => {
   return (
-    <div className="rounded-t-xl bg-white px-8 pb-8 pt-1">
+    <div className="rounded-t-xl bg-white px-8 pt-1 pb-8">
       {documentToReactComponents(json, emailRichTextOptions(links))}
     </div>
   );

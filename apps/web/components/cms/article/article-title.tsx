@@ -83,7 +83,7 @@ export const ArticleTile = ({
             className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t ${tileScrim}`}
           />
           <div
-            className={`inset-ring pointer-events-none absolute inset-0 -z-10 rounded-2xl ${tileRing}`}
+            className={`pointer-events-none absolute inset-0 -z-10 rounded-2xl inset-ring ${tileRing}`}
           />
 
           {/* CONTENT */}
@@ -109,7 +109,7 @@ export const ArticleTile = ({
 
             {title && (
               <h3
-                className={`mt-1 text-lg font-semibold leading-6 ${tileForeground}`}
+                className={`mt-1 text-lg leading-6 font-semibold ${tileForeground}`}
                 {...inspectorProps({ fieldId: "title" })}
               >
                 {title}
@@ -145,7 +145,7 @@ export const ArticleTile = ({
           className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t ${tileScrim}`}
         />
         <div
-          className={`inset-ring pointer-events-none absolute inset-0 -z-10 rounded-2xl ${tileRing}`}
+          className={`pointer-events-none absolute inset-0 -z-10 rounded-2xl inset-ring ${tileRing}`}
         />
 
         {/* CONTENT */}
@@ -158,7 +158,7 @@ export const ArticleTile = ({
           {/* TITLE */}
           {title && (
             <h3
-              className={`mt-1 text-xl font-semibold leading-6 ${tileForeground}`}
+              className={`mt-1 text-xl leading-6 font-semibold ${tileForeground}`}
               {...inspectorProps({ fieldId: "title" })}
             >
               {title}

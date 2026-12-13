@@ -96,15 +96,15 @@ export function WorkbookVersionHistoryDialog({
 
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : error ? (
-            <div className="text-destructive flex items-center gap-2 py-6 text-sm">
+            <div className="flex items-center gap-2 py-6 text-sm text-destructive">
               <XCircle className="h-4 w-4 shrink-0" />
               {t("flow.versionHistory.loadError")}
             </div>
           ) : versions.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">
+            <p className="py-6 text-center text-sm text-muted-foreground">
               {t("flow.versionHistory.empty")}
             </p>
           ) : (
@@ -125,7 +125,7 @@ export function WorkbookVersionHistoryDialog({
                           </Badge>
                         ) : null}
                       </div>
-                      <div className="text-muted-foreground text-xs">{formatDate(v.createdAt)}</div>
+                      <div className="text-xs text-muted-foreground">{formatDate(v.createdAt)}</div>
                     </div>
                     {canManage && !isCurrent ? (
                       <Button

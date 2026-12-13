@@ -33,18 +33,18 @@ export function DeleteAccountOrganizationBlockers({
   return (
     <InsetPanel tone="destructive" className="flex shrink-0 flex-col gap-3 text-sm">
       <div className="flex items-start gap-3">
-        <div className="bg-destructive/10 text-destructive flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
           <Building2 className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-destructive font-medium">
+          <p className="font-medium text-destructive">
             {t("dangerZone.delete.organizationBlockers.title")}
           </p>
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t("dangerZone.delete.organizationBlockers.description")}
           </p>
           {hasResourceBlockers && (
-            <p className="text-foreground text-xs font-medium leading-relaxed">
+            <p className="text-xs leading-relaxed font-medium text-foreground">
               {t("dangerZone.delete.organizationBlockers.alsoClearsResources")}
             </p>
           )}
@@ -55,14 +55,14 @@ export function DeleteAccountOrganizationBlockers({
         {organizations.map((organization) => (
           <li
             key={organization.id}
-            className="border-border bg-background flex items-center justify-between gap-2 rounded-md border p-3 shadow-sm"
+            className="flex items-center justify-between gap-2 rounded-md border border-border bg-background p-3 shadow-sm"
           >
             <span className="min-w-0 truncate font-medium">{organization.name}</span>
             <a
               href={`/${locale}/platform/organizations/${organization.id}/members`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-7 min-w-0 max-w-[46%] shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors sm:max-w-none"
+              className="inline-flex h-7 max-w-[46%] min-w-0 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:max-w-none"
             >
               <span className="truncate">
                 {t("dangerZone.delete.organizationBlockers.manageLink")}

@@ -45,7 +45,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
         {/* --- TOP TITLE SECTION --- */}
         <div className="max-w-4xl">
           <h1
-            className="text-foreground mt-2 text-pretty text-4xl font-semibold tracking-tight sm:text-5xl"
+            className="mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl"
             {...inspectorProps({ fieldId: "subtitle" })}
           >
             {currentMission.subtitle}
@@ -53,7 +53,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
 
           {currentMission.mission?.json && (
             <div
-              className="text-foreground mt-6 text-xl leading-8"
+              className="mt-6 text-xl leading-8 text-foreground"
               {...inspectorProps({ fieldId: "mission" })}
             >
               <CtfRichText
@@ -76,7 +76,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
           {/* --- LEFT COLUMN: SUBTITLE + MISSION --- */}
           <div className="lg:pr-8">
             <h2
-              className="text-foreground text-pretty text-3xl font-semibold tracking-tight"
+              className="text-3xl font-semibold tracking-tight text-pretty text-foreground"
               {...inspectorProps({ fieldId: "title" })}
             >
               {currentMission.title}
@@ -84,7 +84,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
 
             {currentMission.about?.json && (
               <div
-                className="text-muted-foreground mt-6 text-lg leading-7"
+                className="mt-6 text-lg leading-7 text-muted-foreground"
                 {...inspectorProps({ fieldId: "about" })}
               >
                 <CtfRichText
@@ -111,7 +111,7 @@ export const HomeAboutMission: React.FC<HomeAboutMissionProps> = ({
               {images.map((img, index) => (
                 <div
                   key={img?.sys.id}
-                  className={`outline-border aspect-square overflow-hidden rounded-xl shadow-xl outline outline-1 -outline-offset-1 ${index % 2 === 1 ? "-mt-8 lg:-mt-40" : ""} `}
+                  className={`aspect-square overflow-hidden rounded-xl shadow-xl outline outline-1 -outline-offset-1 outline-border ${index % 2 === 1 ? "-mt-8 lg:-mt-40" : ""} `}
                 >
                   {img && (
                     <CtfImage

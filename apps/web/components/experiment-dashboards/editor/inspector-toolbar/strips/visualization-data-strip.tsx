@@ -100,7 +100,7 @@ export function VisualizationDataStrip({
           disabled={isTablesLoading || tables.length === 0}
         >
           <SelectTrigger className="h-8 w-full gap-1.5">
-            {isTablesLoading && <Loader2 className="text-muted-foreground size-3 animate-spin" />}
+            {isTablesLoading && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
             <SelectValue
               placeholder={
                 isTablesLoading
@@ -113,11 +113,11 @@ export function VisualizationDataStrip({
           </SelectTrigger>
           <SelectContent>
             {isTablesUnavailable ? (
-              <div className="text-destructive px-2 py-1.5 text-xs">
+              <div className="px-2 py-1.5 text-xs text-destructive">
                 {tViz("workspace.inspector.failedToLoadTables")}
               </div>
             ) : tables.length === 0 ? (
-              <div className="text-muted-foreground px-2 py-1.5 text-xs">
+              <div className="px-2 py-1.5 text-xs text-muted-foreground">
                 {tViz("workspace.inspector.noTables")}
               </div>
             ) : (
@@ -291,7 +291,7 @@ function buildFieldItems(args: BuildFieldItemsArgs): StripOverflowItem[] {
 
 function NoticeBox({ text, icon }: { text: string; icon?: boolean }) {
   return (
-    <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed p-3 text-xs">
+    <div className="flex items-center gap-2 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
       {icon && <AlertCircle className="size-3.5 shrink-0" />}
       {text}
     </div>

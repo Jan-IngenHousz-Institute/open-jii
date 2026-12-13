@@ -39,7 +39,7 @@ function AmbitSeriesChart({ series }: { series: AmbitSeries }) {
         <span className="font-medium">
           {name}: {series.values[0]} {unit}
         </span>
-        <span className="text-muted-foreground ml-2">
+        <span className="ml-2 text-muted-foreground">
           {t("output.ambitSingleReading", { time: series.time[0] })}
         </span>
       </InsetPanel>
@@ -49,7 +49,7 @@ function AmbitSeriesChart({ series }: { series: AmbitSeries }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h5 className="text-sm font-medium">{name}</h5>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {t("output.ambitReadings", { count: series.values.length })}
         </span>
       </div>
@@ -136,7 +136,7 @@ export function OutputCellAmbitTimeseries({ data }: { data: unknown }) {
               {t("output.ambitTrace")} {trace.label}
             </h4>
             {trace.problems.map((problem, i) => (
-              <InsetPanel key={i} className="text-muted-foreground text-xs">
+              <InsetPanel key={i} className="text-xs text-muted-foreground">
                 {problem.series && <span className="font-medium">{problem.series}: </span>}
                 {t(`output.ambitProblems.${problem.reason}`)}
               </InsetPanel>
@@ -144,15 +144,15 @@ export function OutputCellAmbitTimeseries({ data }: { data: unknown }) {
             {fluorescence.status === "available" ? (
               <>
                 <AmbitSeriesChart series={fluorescence.series} />
-                <p className="text-muted-foreground text-xs">{t("output.ambitRatioExplanation")}</p>
+                <p className="text-xs text-muted-foreground">{t("output.ambitRatioExplanation")}</p>
                 {fluorescence.filledReferences > 0 && (
-                  <InsetPanel className="text-muted-foreground text-xs">
+                  <InsetPanel className="text-xs text-muted-foreground">
                     {t("output.ambitReferenceFilled", { count: fluorescence.filledReferences })}
                   </InsetPanel>
                 )}
               </>
             ) : optical.length > 0 ? (
-              <InsetPanel className="text-muted-foreground text-xs">
+              <InsetPanel className="text-xs text-muted-foreground">
                 {t(`output.ambitRatioUnavailable.${fluorescence.status}`)}
               </InsetPanel>
             ) : null}

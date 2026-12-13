@@ -163,8 +163,8 @@ export function ExperimentSidePanel({
       />
       <div
         className={
-          "bg-card fixed bottom-0 right-0 top-0 z-50 flex w-full flex-col rounded-none border-none shadow-none transition-transform duration-300 ease-in-out " +
-          "md:border-border md:w-[480px] md:rounded-bl-xl md:rounded-tl-xl md:border-l md:shadow-2xl" +
+          "fixed top-0 right-0 bottom-0 z-50 flex w-full flex-col rounded-none border-none bg-card shadow-none transition-transform duration-300 ease-in-out " +
+          "md:w-[480px] md:rounded-tl-xl md:rounded-bl-xl md:border-l md:border-border md:shadow-2xl" +
           (open && nodeType ? " translate-x-0" : " translate-x-full")
         }
       >
@@ -172,12 +172,12 @@ export function ExperimentSidePanel({
           <Button
             type="button"
             variant="ghost"
-            className="text-primary hover:text-primary/80 absolute right-6 top-6 h-auto p-0 text-xl font-bold hover:bg-transparent"
+            className="absolute top-6 right-6 h-auto p-0 text-xl font-bold text-primary hover:bg-transparent hover:text-primary/80"
             onClick={onClose}
           >
             &times;
           </Button>
-          <h2 className="text-primary mb-4 text-xl font-bold">
+          <h2 className="mb-4 text-xl font-bold text-primary">
             {displayNodeType
               ? displayNodeType.charAt(0) + displayNodeType.slice(1).toLowerCase()
               : ""}{" "}
@@ -192,14 +192,14 @@ export function ExperimentSidePanel({
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Info className="text-muted-foreground hover:text-foreground h-4 w-4" />
+                      <Info className="h-4 w-4 text-muted-foreground hover:text-foreground" />
                     </TooltipTrigger>
                     <TooltipContent side="right" className="max-w-xs">
                       <div className="space-y-1">
                         <p className="font-medium">{t("flow.questionTooltip.title")}</p>
                         <p className="text-xs">
                           {t("flow.questionTooltip.description")}
-                          <span className="bg-foreground text-background ml-1 rounded px-1 font-mono text-xs">
+                          <span className="ml-1 rounded bg-foreground px-1 font-mono text-xs text-background">
                             {currentTitle
                               ? formatNodeLabelAsColumnName(currentTitle)
                               : t("flow.questionTooltip.defaultColumnName")}
@@ -225,7 +225,7 @@ export function ExperimentSidePanel({
               className="w-full"
             />
             {displayNodeType === "QUESTION" && (
-              <p className="text-muted-foreground mt-1.5 text-xs">{t("sidePanelFlow.labelHint")}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("sidePanelFlow.labelHint")}</p>
             )}
           </SettingsCard>
 
@@ -235,10 +235,10 @@ export function ExperimentSidePanel({
               {/* Start Node Toggle */}
               <Card className="flex-row items-center justify-between gap-0 p-4">
                 <div>
-                  <p className="text-foreground text-sm font-medium">
+                  <p className="text-sm font-medium text-foreground">
                     {t("sidePanelFlow.startNode")}
                   </p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     {t("sidePanelFlow.startNodeLimit")}
                   </p>
                 </div>

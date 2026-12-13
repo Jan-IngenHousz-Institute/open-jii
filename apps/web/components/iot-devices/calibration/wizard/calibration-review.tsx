@@ -67,7 +67,7 @@ export function CalibrationReview({ run, payload, active, outputSchema }: Calibr
     return (
       <Collapsible>
         {/* A button centres its own text, which a label that wraps on a phone makes obvious. */}
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group flex items-start gap-1.5 text-left text-sm">
+        <CollapsibleTrigger className="group flex items-start gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
           <ChevronDown
             className="mt-0.5 size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180"
             aria-hidden

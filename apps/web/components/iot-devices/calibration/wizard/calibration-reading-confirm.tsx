@@ -39,7 +39,7 @@ export function CalibrationReadingConfirm({ request }: { request: ConfirmRequest
               stimulus: formatSeriesValue(reading.stimulus),
             })}
       </p>
-      <dl className="bg-background grid max-w-sm grid-cols-[max-content_1fr] gap-x-6 gap-y-1 rounded-md border px-3 py-2 text-sm">
+      <dl className="grid max-w-sm grid-cols-[max-content_1fr] gap-x-6 gap-y-1 rounded-md border bg-background px-3 py-2 text-sm">
         {columns.map(renderCell)}
       </dl>
       <div className="flex flex-wrap gap-2">

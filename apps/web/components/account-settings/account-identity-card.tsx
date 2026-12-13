@@ -50,14 +50,14 @@ export function AccountIdentityCard({
   // `Card` brings `py-6` and `gap-6`, which left a 24px band of card background
   // above the accent bar and another below it. CardContent carries the padding.
   return (
-    <Card padding="none" className="border-primary/10 bg-card overflow-hidden rounded-md shadow-sm">
-      <div className="from-primary via-secondary to-accent h-1.5 bg-gradient-to-r" />
+    <Card padding="none" className="overflow-hidden rounded-md border-primary/10 bg-card shadow-sm">
+      <div className="h-1.5 bg-gradient-to-r from-primary via-secondary to-accent" />
       <CardContent className="p-4 sm:p-6">
         <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:gap-5 sm:text-left">
           <UserAvatar
             avatarUrl={previewAvatarUrl}
             name={own ?? ""}
-            className="border-card bg-muted ring-primary/15 h-24 w-24 shrink-0 border-4 text-2xl shadow-md ring-1"
+            className="h-24 w-24 shrink-0 border-4 border-card bg-muted text-2xl shadow-md ring-1 ring-primary/15"
           />
 
           <div className="flex w-full min-w-0 flex-1 flex-col items-center gap-3 sm:w-auto sm:items-start">
@@ -73,8 +73,8 @@ export function AccountIdentityCard({
 
             <div className="flex max-w-full flex-wrap justify-center gap-2 sm:justify-start">
               {email && (
-                <span className="bg-muted text-foreground/80 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs">
-                  <Mail className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+                <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground/80">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{email}</span>
                 </span>
               )}
@@ -88,7 +88,7 @@ export function AccountIdentityCard({
         </div>
 
         <div className="mt-5 border-t pt-4">
-          <div className="text-muted-foreground mb-1.5 flex items-center gap-2 px-3 text-xs font-medium uppercase tracking-wide">
+          <div className="mb-1.5 flex items-center gap-2 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             <Link2 className="h-3.5 w-3.5" />
             {t("settings.AccountIdentityCard.title")}
           </div>

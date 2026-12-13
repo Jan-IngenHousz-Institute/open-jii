@@ -62,18 +62,18 @@ export function ResourceCard({
           <div className="inline-flex min-h-[1.375rem] flex-wrap items-center gap-1">{badges}</div>
         ) : null}
         <div className="mb-auto">
-          <h3 className="text-foreground mb-1.5 line-clamp-2 break-words text-base font-semibold tracking-tight md:text-lg">
+          <h3 className="mb-1.5 line-clamp-2 text-base font-semibold tracking-tight break-words text-foreground md:text-lg">
             {title}
           </h3>
           {children ? (
-            <div className="text-muted-foreground overflow-hidden text-[13px] leading-relaxed">
+            <div className="overflow-hidden text-[13px] leading-relaxed text-muted-foreground">
               {children}
             </div>
           ) : null}
         </div>
         {extra}
         {footer ? (
-          <p className="text-muted-foreground border-border/60 border-t pt-3 text-xs">{footer}</p>
+          <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">{footer}</p>
         ) : null}
       </Card>
     </IntentLink>
@@ -114,7 +114,7 @@ export function ResourceCardGrid({
 
   if (isEmpty) {
     return (
-      <div className="text-muted-foreground text-sm">
+      <div className="text-sm text-muted-foreground">
         {emptyMessage}
         {emptyExtra ? <div className="mt-2">{emptyExtra}</div> : null}
       </div>

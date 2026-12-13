@@ -96,15 +96,15 @@ export function AddCellButton({
 
   if (variant === "bottom") {
     return (
-      <div className="border-border bg-canvas flex flex-col items-center justify-center gap-3 rounded-lg border p-4">
+      <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-border bg-canvas p-4">
         {showEmptyState ? (
-          <div className="flex flex-col items-center pb-2 pt-4">
-            <BookOpen className="text-muted-foreground/60 mb-4 size-12" />
-            <p className="text-foreground mb-1 text-sm font-medium">Empty workbook</p>
-            <p className="text-muted-foreground text-xs">Add a cell to get started</p>
+          <div className="flex flex-col items-center pt-4 pb-2">
+            <BookOpen className="mb-4 size-12 text-muted-foreground/60" />
+            <p className="mb-1 text-sm font-medium text-foreground">Empty workbook</p>
+            <p className="text-xs text-muted-foreground">Add a cell to get started</p>
           </div>
         ) : (
-          <span className="text-muted-foreground text-[13px] font-normal leading-[21px]">
+          <span className="text-[13px] leading-[21px] font-normal text-muted-foreground">
             Add new
           </span>
         )}
@@ -134,7 +134,7 @@ export function AddCellButton({
       <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-in-out group-hover/add:grid-rows-[1fr] has-[[data-state=open]]:grid-rows-[1fr]">
         <div className="overflow-hidden">
           <div className="relative flex items-center justify-center py-1">
-            <div className="border-muted-foreground/20 absolute inset-x-0 left-11 top-1/2 border-t" />
+            <div className="absolute inset-x-0 top-1/2 left-11 border-t border-muted-foreground/20" />
             <div
               className={cn(
                 "bg-background shadow-xs relative z-10 flex items-center gap-1 rounded-full border px-1 py-0.5",
@@ -151,7 +151,7 @@ export function AddCellButton({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="hover:bg-muted h-7 w-7 rounded-full p-0"
+                      className="h-7 w-7 rounded-full p-0 hover:bg-muted"
                       onClick={() => handleClick(opt.type)}
                     >
                       <opt.icon className="h-3.5 w-3.5" style={{ color: opt.color }} />

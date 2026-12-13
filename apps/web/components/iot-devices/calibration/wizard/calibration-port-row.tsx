@@ -52,8 +52,8 @@ export function CalibrationPortRow({
       <Glyph className={cn("size-4 shrink-0", GLYPH_TONE[state])} aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="text-sm font-medium">{title}</p>
-        {detail !== undefined && <p className="text-muted-foreground text-xs">{detail}</p>}
-        {note !== undefined && <p className="text-muted-foreground text-xs">{note}</p>}
+        {detail !== undefined && <p className="text-xs text-muted-foreground">{detail}</p>}
+        {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
       {action}
       {children !== undefined && <div className="w-full">{children}</div>}

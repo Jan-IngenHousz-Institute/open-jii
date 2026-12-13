@@ -91,7 +91,7 @@ export function CaptionRotator({ captions, locale }: CaptionRotatorProps) {
   }
 
   return (
-    <p className="text-muted-foreground text-sm italic" tabIndex={0} {...rotation.holdHandlers}>
+    <p className="text-sm text-muted-foreground italic" tabIndex={0} {...rotation.holdHandlers}>
       {rendered[index % rendered.length]}
     </p>
   );

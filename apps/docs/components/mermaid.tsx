@@ -64,7 +64,7 @@ export function Mermaid({ chart }: MermaidProps) {
 
   if (failed) {
     return (
-      <pre className="bg-fd-muted text-fd-muted-foreground my-6 overflow-x-auto rounded-lg p-4 text-sm">
+      <pre className="my-6 overflow-x-auto rounded-lg bg-fd-muted p-4 text-sm text-fd-muted-foreground">
         <code>{chart}</code>
       </pre>
     );

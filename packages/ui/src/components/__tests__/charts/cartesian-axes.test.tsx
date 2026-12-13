@@ -399,8 +399,8 @@ describe("numbered Y-axis layout", () => {
   });
 
   it("uses the default colour for an axis shared by several series", () => {
-    const data = series(3).map(
-      (trace, index): CartesianSeries => (index === 2 ? { ...trace, axis: "primary" } : trace),
+    const data = series(3).map((trace, index): CartesianSeries =>
+      index === 2 ? { ...trace, axis: "primary" } : trace,
     );
     const layout = layoutFor(data);
 

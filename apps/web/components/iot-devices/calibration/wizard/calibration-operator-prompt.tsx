@@ -13,7 +13,7 @@ export function CalibrationOperatorPrompt({ request }: { request: OperatorReques
   // Built like the session rail beside it, border and fill, but a stronger fill: both are
   // panels, and this is the one the run is waiting on.
   return (
-    <div className="bg-muted/60 rounded-md border p-4">
+    <div className="rounded-md border bg-muted/60 p-4">
       {request.kind === "confirmReading" ? (
         <CalibrationReadingConfirm request={request} />
       ) : (

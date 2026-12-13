@@ -151,7 +151,7 @@ export function CollaboratorInviteDialog({
           />
 
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-sm">{t("sharing.accessLevel")}</span>
+            <span className="text-sm text-muted-foreground">{t("sharing.accessLevel")}</span>
             <RoleSelect
               value={role}
               onChange={setRole}
@@ -161,12 +161,12 @@ export function CollaboratorInviteDialog({
           </div>
 
           {isInertShare && (
-            <p className="text-muted-foreground text-xs leading-relaxed">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {t("sharing.granteeTierAddsNothing")}
             </p>
           )}
 
-          {hint ? <p className="text-muted-foreground text-xs leading-relaxed">{hint}</p> : null}
+          {hint ? <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p> : null}
         </div>
 
         <DialogFooter>

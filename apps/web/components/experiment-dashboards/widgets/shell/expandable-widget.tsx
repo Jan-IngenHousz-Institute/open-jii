@@ -36,7 +36,7 @@ export function ExpandableWidget({ title, children }: ExpandableWidgetProps) {
       aria-label={t("widget.expand")}
       onClick={handleOpen}
       data-no-drag=""
-      className="text-muted-foreground hover:text-foreground pointer-events-auto translate-y-1 border-b-0 opacity-0 transition-[opacity,transform] duration-150 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover/widget:translate-y-0 group-hover/widget:opacity-100"
+      className="pointer-events-auto translate-y-1 border-b-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover/widget:translate-y-0 group-hover/widget:opacity-100 hover:text-foreground focus-visible:translate-y-0 focus-visible:opacity-100"
     >
       <Maximize2 className="size-3.5" />
     </Button>

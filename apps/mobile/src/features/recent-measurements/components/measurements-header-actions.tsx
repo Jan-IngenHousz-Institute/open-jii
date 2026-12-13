@@ -36,7 +36,7 @@ export function MeasurementsHeaderActions({ onSyncAll, onDeleteAllSynced }: Prop
         onPress={() => onDeleteAllSynced(syncedCount)}
         disabled={deleteDisabled}
         hitSlop={6}
-        className="bg-jii-mint h-9 w-9 items-center justify-center rounded-full"
+        className="h-9 w-9 items-center justify-center rounded-full bg-jii-mint"
         style={{ opacity: deleteDisabled ? 0.4 : 1 }}
         accessibilityRole="button"
         accessibilityLabel={t("recentMeasurements:toolbar.deleteAllSyncedAccessibilityLabel")}
@@ -49,7 +49,7 @@ export function MeasurementsHeaderActions({ onSyncAll, onDeleteAllSynced }: Prop
           onPress={() => onSyncAll(unsyncedCount)}
           disabled={syncDisabled}
           hitSlop={6}
-          className="bg-jii-mint h-9 w-9 items-center justify-center rounded-full"
+          className="h-9 w-9 items-center justify-center rounded-full bg-jii-mint"
           style={{ opacity: syncDisabled ? 0.4 : 1 }}
           accessibilityRole="button"
           accessibilityLabel={t("recentMeasurements:toolbar.syncAllAccessibilityLabel")}
@@ -59,7 +59,7 @@ export function MeasurementsHeaderActions({ onSyncAll, onDeleteAllSynced }: Prop
         </Pressable>
         {uploadingCount > 0 && (
           <View
-            className="absolute -right-0.5 -top-0.5 min-w-[18px] items-center justify-center rounded-full px-1"
+            className="absolute -top-0.5 -right-0.5 min-w-[18px] items-center justify-center rounded-full px-1"
             style={{ backgroundColor: colors.semantic.info, height: 18 }}
           >
             <Text className="text-center text-[10px] font-bold text-white">{uploadingCount}</Text>

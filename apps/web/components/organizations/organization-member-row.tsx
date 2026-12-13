@@ -90,7 +90,7 @@ export function OrganizationMemberRow({
               // The name is truncated to keep a three-team row readable, so the full
               // one has to stay reachable — an ellipsis alone is unidentifiable.
               title={teamName}
-              className="text-muted-foreground max-w-[10rem] gap-1 font-normal"
+              className="max-w-[10rem] gap-1 font-normal text-muted-foreground"
             >
               <Network className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">{teamName}</span>

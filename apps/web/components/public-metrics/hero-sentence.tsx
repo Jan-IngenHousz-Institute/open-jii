@@ -29,7 +29,7 @@ export function HeroSentence({ hero, locale }: HeroSentenceProps) {
   }).format(hero.totalMeasurements);
 
   return (
-    <p className="text-foreground max-w-2xl text-2xl leading-snug md:text-3xl">
+    <p className="max-w-2xl text-2xl leading-snug text-foreground md:text-3xl">
       <Trans
         t={t}
         i18nKey="hero.sentence"
@@ -38,7 +38,7 @@ export function HeroSentence({ hero, locale }: HeroSentenceProps) {
           volume: formatVolume(hero.totalVolumeBytes, locale),
           timezones: hero.timezonesSpanned,
         }}
-        components={{ em: <b className="text-primary font-semibold" /> }}
+        components={{ em: <b className="font-semibold text-primary" /> }}
       />
     </p>
   );

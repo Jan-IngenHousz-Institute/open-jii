@@ -199,13 +199,13 @@ export function MacroPicker({ onSelect, children }: MacroPickerProps) {
                 className="w-full justify-start gap-2 text-sm"
                 onClick={() => setShowCreate(true)}
               >
-                <Plus className="text-node-analysis h-4 w-4" />
+                <Plus className="h-4 w-4 text-node-analysis" />
                 Create new macro
               </Button>
 
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Search className="text-muted-foreground absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+                  <Search className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -235,7 +235,7 @@ export function MacroPicker({ onSelect, children }: MacroPickerProps) {
                 {isMacrosPending ? (
                   <div
                     role="status"
-                    className="text-muted-foreground flex items-center justify-center gap-2 py-3 text-xs"
+                    className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground"
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Loading macros...
@@ -256,7 +256,7 @@ export function MacroPicker({ onSelect, children }: MacroPickerProps) {
                       className="h-auto w-full justify-start gap-2 px-2 py-1.5 text-left font-normal"
                       onClick={() => handleSelect(m)}
                     >
-                      <Code className="text-node-analysis h-3.5 w-3.5 shrink-0" />
+                      <Code className="h-3.5 w-3.5 shrink-0 text-node-analysis" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{m.name}</p>
                         <PersonByline displayName={m.createdByName} />
@@ -267,7 +267,7 @@ export function MacroPicker({ onSelect, children }: MacroPickerProps) {
                     </Button>
                   ))
                 ) : (
-                  <p className="text-muted-foreground py-3 text-center text-xs">
+                  <p className="py-3 text-center text-xs text-muted-foreground">
                     {search ? "No macros found" : "No macros available"}
                   </p>
                 )}

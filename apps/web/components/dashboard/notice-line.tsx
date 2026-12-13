@@ -14,13 +14,13 @@ export function NoticeLine({ children, onDismiss }: NoticeLineProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="border-status-active-foreground/30 bg-status-active text-status-active-foreground flex items-center justify-between gap-3 rounded-lg border px-4 py-2 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-status-active-foreground/30 bg-status-active px-4 py-2 text-sm text-status-active-foreground">
       <p className="min-w-0">{children}</p>
       <button
         type="button"
         onClick={onDismiss}
         aria-label={t("dashboard.dismiss")}
-        className="text-muted-foreground hover:text-foreground text-base leading-none"
+        className="text-base leading-none text-muted-foreground hover:text-foreground"
       >
         &times;
       </button>

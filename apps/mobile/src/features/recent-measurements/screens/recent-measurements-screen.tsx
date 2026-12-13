@@ -287,7 +287,7 @@ export function RecentMeasurementsScreen() {
   const listEmpty = useMemo(() => <MeasurementsListEmpty filter={filter} />, [filter]);
 
   return (
-    <View className="bg-background flex-1">
+    <View className="flex-1 bg-background">
       <MeasurementsToolbar filter={filter} onFilterChange={setFilter} />
 
       {listReady ? (

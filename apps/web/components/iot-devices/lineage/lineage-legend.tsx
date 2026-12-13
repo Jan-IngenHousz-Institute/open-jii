@@ -16,7 +16,7 @@ export function LineageLegend() {
   const { t } = useTranslation("iot");
 
   return (
-    <ul className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {Object.entries(SWATCH).map(([state, style]) => (
         <li key={state} className="flex items-center gap-1.5">
           <span className="inline-block w-6" style={style} aria-hidden />

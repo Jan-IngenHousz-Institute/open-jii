@@ -75,9 +75,9 @@ export function ExportDownloadButton({
       aria-label={t("experimentData.exportModal.downloadExport")}
     >
       {isPreparing ? (
-        <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
       ) : (
-        <Download className="text-muted-foreground h-4 w-4" />
+        <Download className="h-4 w-4 text-muted-foreground" />
       )}
     </Button>
   );

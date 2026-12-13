@@ -41,7 +41,7 @@ export function CalibrationAddStep({ unavailable = {}, onAdd }: CalibrationAddSt
           <Icon className="size-3.5" aria-hidden />
           {t(`iot.calibration.procedure.kindName.${kind}`)}
         </span>
-        <span className="text-muted-foreground pl-5.5 text-[11px]">
+        <span className="pl-5.5 text-[11px] text-muted-foreground">
           {reason ?? t(`iot.calibration.procedure.kind.${kind}`)}
         </span>
       </DropdownMenuItem>
@@ -55,7 +55,7 @@ export function CalibrationAddStep({ unavailable = {}, onAdd }: CalibrationAddSt
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground -ml-2.5 h-7"
+          className="-ml-2.5 h-7 text-muted-foreground"
         >
           <Plus className="size-3.5" aria-hidden />
           {t("iot.calibration.procedure.addStep")}

@@ -57,12 +57,12 @@ export function OrganizationJoinRequests({ organizationId }: { organizationId: s
   };
 
   if (isError) {
-    return <p className="text-destructive text-sm">{t("organizations.requests.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("organizations.requests.loadFailed")}</p>;
   }
 
   if (isPending) {
     return (
-      <Card padding="none" aria-busy="true" className="divide-border divide-y overflow-hidden">
+      <Card padding="none" aria-busy="true" className="divide-y divide-border overflow-hidden">
         {[0, 1].map((row) => (
           <div key={row} className="flex items-center gap-3 px-5 py-3">
             <Skeleton className="h-9 w-9 rounded-full" />
@@ -80,13 +80,13 @@ export function OrganizationJoinRequests({ organizationId }: { organizationId: s
   if (requests.length === 0) {
     return (
       <Card className="px-6 py-11 text-center">
-        <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+        <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Inbox className="h-5 w-5" aria-hidden />
         </div>
-        <p className="text-foreground text-sm font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           {t("organizations.requests.emptyTitle")}
         </p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-[380px] text-xs leading-relaxed">
+        <p className="mx-auto mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
           {t("organizations.requests.emptyHint")}
         </p>
       </Card>
@@ -103,13 +103,13 @@ export function OrganizationJoinRequests({ organizationId }: { organizationId: s
         {pending.map((request) => (
           <Card role="listitem" key={request.id} className="gap-3.5 p-5">
             <PersonIdentity person={request.user}>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("organizations.requests.requestedOn", { date: formatDate(request.createdAt) })}
               </p>
               {/* The note the requester wrote, set apart so it reads as their words
                   rather than as more metadata about them. */}
               {request.message ? (
-                <p className="bg-muted/60 text-muted-foreground mt-2.5 rounded-md px-3 py-2.5 text-xs leading-relaxed">
+                <p className="mt-2.5 rounded-md bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                   {request.message}
                 </p>
               ) : null}
@@ -134,7 +134,7 @@ export function OrganizationJoinRequests({ organizationId }: { organizationId: s
           </Card>
         ))}
         {pending.length === 0 ? (
-          <Card className="text-muted-foreground px-6 py-8 text-center text-sm">
+          <Card className="px-6 py-8 text-center text-sm text-muted-foreground">
             {t("organizations.requests.noPending")}
           </Card>
         ) : null}
@@ -151,19 +151,19 @@ export function OrganizationJoinRequests({ organizationId }: { organizationId: s
             padding="none"
             role="list"
             aria-labelledby="organization-request-history-title"
-            className="bg-muted/40 divide-border divide-y overflow-hidden shadow-none"
+            className="divide-y divide-border overflow-hidden bg-muted/40 shadow-none"
           >
             {decided.map((request) => (
               <div role="listitem" key={request.id} className="flex items-center gap-3 px-5 py-2.5">
                 <p className="min-w-0 flex-1 truncate text-sm">{personName(request.user, t)}</p>
-                <p className="text-muted-foreground shrink-0 text-xs">
+                <p className="shrink-0 text-xs text-muted-foreground">
                   {request.decidedAt
                     ? t("organizations.requests.decidedOn", {
                         date: formatDate(request.decidedAt),
                       })
                     : null}
                 </p>
-                <Badge variant="outline" className="bg-card shrink-0 text-xs font-normal">
+                <Badge variant="outline" className="shrink-0 bg-card text-xs font-normal">
                   {t(`organizations.requests.status.${request.status}`)}
                 </Badge>
               </div>

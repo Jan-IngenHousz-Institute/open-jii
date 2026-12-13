@@ -72,7 +72,7 @@ export const FilterChipFace = forwardRef<HTMLDivElement, FilterChipFaceProps>(
           <span className="min-w-0 font-medium">
             <ColumnName column={{ name: displayColumn, renamedFrom: column?.renamedFrom }} />
           </span>
-          <span className="text-muted-foreground shrink-0">{opLabel}</span>
+          <span className="shrink-0 text-muted-foreground">{opLabel}</span>
           <ChipValue
             filter={filter}
             isContributor={isContributor}
@@ -87,7 +87,7 @@ export const FilterChipFace = forwardRef<HTMLDivElement, FilterChipFaceProps>(
           variant="ghost"
           size="icon-xs"
           onClick={handleRemove}
-          className="text-muted-foreground hover:bg-muted/50 hover:text-destructive h-full w-6 shrink-0 rounded-l-none border-l"
+          className="h-full w-6 shrink-0 rounded-l-none border-l text-muted-foreground hover:bg-muted/50 hover:text-destructive"
           aria-label={t("dataFilters.removeFilterOn", { name: columnLabel })}
         >
           <X className="h-3 w-3" />

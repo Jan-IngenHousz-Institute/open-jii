@@ -26,7 +26,7 @@ export function TableWidgetView({ widget, experimentId }: TableWidgetViewProps) 
       <div className="flex h-full min-h-0 flex-1 flex-col">
         {hasHeader && (
           <WidgetHeader
-            className="border-b px-3 pb-2 pt-3"
+            className="border-b px-3 pt-3 pb-2"
             title={title}
             description={description}
           />

@@ -56,17 +56,17 @@ export function PersonIdentity({
             {name}
           </span>
           {isViewer && (
-            <span className="text-muted-foreground shrink-0 text-xs">{t("sharing.you")}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{t("sharing.you")}</span>
           )}
         </NameLine>
         {identityLine === undefined ? (
           person.email && (
-            <div className="text-muted-foreground truncate text-xs" title={person.email}>
+            <div className="truncate text-xs text-muted-foreground" title={person.email}>
               {person.email}
             </div>
           )
         ) : identityLine === null ? null : (
-          <div className="text-muted-foreground text-xs">{identityLine}</div>
+          <div className="text-xs text-muted-foreground">{identityLine}</div>
         )}
         {children}
       </div>
@@ -81,7 +81,7 @@ export function PersonIdentity({
 export function NameLine({ badges, children }: { badges?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-      <div className="flex min-w-0 max-w-max grow basis-20 items-baseline gap-1.5">{children}</div>
+      <div className="flex max-w-max min-w-0 grow basis-20 items-baseline gap-1.5">{children}</div>
       {badges && (
         <div className="flex max-w-full shrink-0 flex-wrap gap-1 empty:hidden">{badges}</div>
       )}

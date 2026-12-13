@@ -48,16 +48,16 @@ export function StripPopoverControl({
         size="sm"
         aria-hidden="true"
         tabIndex={-1}
-        className="text-foreground hover:text-foreground hover:bg-accent h-8 gap-1.5 rounded-full px-2.5 text-xs"
+        className="h-8 gap-1.5 rounded-full px-2.5 text-xs text-foreground hover:bg-accent hover:text-foreground"
       >
-        {Icon && <Icon className="text-muted-foreground size-3.5" />}
+        {Icon && <Icon className="size-3.5 text-muted-foreground" />}
         <span className="hidden font-medium md:inline">{label}</span>
         {summary && (
-          <span className="text-muted-foreground hidden max-w-[10rem] truncate font-normal md:inline">
+          <span className="hidden max-w-[10rem] truncate font-normal text-muted-foreground md:inline">
             {summary}
           </span>
         )}
-        <ChevronDown className="text-muted-foreground size-3" />
+        <ChevronDown className="size-3 text-muted-foreground" />
       </Button>
     );
   }
@@ -69,16 +69,16 @@ export function StripPopoverControl({
           variant="ghost"
           size="sm"
           aria-label={label}
-          className="text-foreground hover:text-foreground hover:bg-accent h-8 gap-1.5 rounded-full px-2.5 text-xs"
+          className="h-8 gap-1.5 rounded-full px-2.5 text-xs text-foreground hover:bg-accent hover:text-foreground"
         >
-          {Icon && <Icon className="text-muted-foreground size-3.5" />}
+          {Icon && <Icon className="size-3.5 text-muted-foreground" />}
           <span className="hidden font-medium md:inline">{label}</span>
           {summary && (
-            <span className="text-muted-foreground hidden max-w-[10rem] truncate font-normal md:inline">
+            <span className="hidden max-w-[10rem] truncate font-normal text-muted-foreground md:inline">
               {summary}
             </span>
           )}
-          <ChevronDown className="text-muted-foreground size-3" />
+          <ChevronDown className="size-3 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent

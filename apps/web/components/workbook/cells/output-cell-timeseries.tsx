@@ -301,7 +301,7 @@ function MultispeqTimeseries({
     return (
       <InsetPanel
         padding="none"
-        className="text-muted-foreground flex h-[960px] items-center justify-center text-xs"
+        className="flex h-[960px] items-center justify-center text-xs text-muted-foreground"
       >
         {t("output.loadingProtocol")}
       </InsetPanel>
@@ -312,7 +312,7 @@ function MultispeqTimeseries({
     return (
       <InsetPanel
         padding="none"
-        className="text-muted-foreground flex h-[120px] items-center justify-center text-xs"
+        className="flex h-[120px] items-center justify-center text-xs text-muted-foreground"
       >
         {errorLabel}
       </InsetPanel>
@@ -321,7 +321,7 @@ function MultispeqTimeseries({
 
   if (decoded.unmatchedRecords > 0) {
     return (
-      <InsetPanel padding="none" className="text-muted-foreground p-4 text-xs">
+      <InsetPanel padding="none" className="p-4 text-xs text-muted-foreground">
         <p role="status">
           {t("output.multispeqProtocolMismatch", { count: decoded.unmatchedRecords })}
         </p>
@@ -334,7 +334,7 @@ function MultispeqTimeseries({
     return (
       <InsetPanel
         padding="none"
-        className="text-muted-foreground flex h-[120px] items-center justify-center text-xs"
+        className="flex h-[120px] items-center justify-center text-xs text-muted-foreground"
       >
         {emptyLabel}
       </InsetPanel>

@@ -93,7 +93,7 @@ export function ActivityChart({ data, locale }: ActivityChartProps) {
       type="button"
       aria-pressed={mode === candidate}
       onClick={() => setMode(candidate)}
-      className="aria-pressed:bg-primary aria-pressed:text-primary-foreground text-muted-foreground rounded-full px-3 py-1 text-xs font-medium"
+      className="rounded-full px-3 py-1 text-xs font-medium text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
     >
       {t(`activityChart.${candidate}`)}
     </button>
@@ -104,8 +104,8 @@ export function ActivityChart({ data, locale }: ActivityChartProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-foreground text-sm font-medium">{t(`activityChart.title.${mode}`)}</h3>
-        <div className="border-border flex shrink-0 rounded-full border">
+        <h3 className="text-sm font-medium text-foreground">{t(`activityChart.title.${mode}`)}</h3>
+        <div className="flex shrink-0 rounded-full border border-border">
           {modes.map(renderModeButton)}
         </div>
       </div>

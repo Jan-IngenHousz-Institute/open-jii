@@ -113,15 +113,15 @@ export function NewExperimentMembersCard({ form }: NewExperimentMembersCardProps
         </Button>
       </div>
 
-      <p className="text-muted-foreground text-xs leading-relaxed">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t("newExperiment.initialCollaboratorsTierNote")}
       </p>
 
       {/* Picked collaborators, removable until the experiment is created */}
       {members.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("sharing.noCollaboratorsYet")}</p>
+        <p className="text-sm text-muted-foreground">{t("sharing.noCollaboratorsYet")}</p>
       ) : (
-        <ul className="divide-border divide-y">
+        <ul className="divide-y divide-border">
           {members.map((member) => (
             <li key={member.userId} className="flex items-center gap-3 py-2">
               <PersonIdentity person={{ ...member, id: member.userId }} size="sm" />

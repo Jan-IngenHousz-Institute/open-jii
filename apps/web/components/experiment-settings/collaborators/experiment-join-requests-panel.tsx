@@ -98,16 +98,16 @@ function JoinRequestRow({
       </div>
 
       <Collapsible open={isMessageOpen} onOpenChange={setIsMessageOpen}>
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground mt-2 flex items-center gap-1 pl-12 text-xs transition-colors">
+        <CollapsibleTrigger className="mt-2 flex items-center gap-1 pl-12 text-xs text-muted-foreground transition-colors hover:text-foreground">
           {isMessageOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           {t("experimentSettings.joinRequestMessageLabel")}
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="mt-2 w-full pl-12">
             {request.message ? (
-              <p className="text-muted-foreground whitespace-pre-line text-sm">{request.message}</p>
+              <p className="text-sm whitespace-pre-line text-muted-foreground">{request.message}</p>
             ) : (
-              <p className="text-muted-foreground text-xs italic">
+              <p className="text-xs text-muted-foreground italic">
                 {t("experimentSettings.joinRequestNoMessage")}
               </p>
             )}
@@ -150,13 +150,13 @@ export function ExperimentJoinRequestsPanel({
   if (joinRequests.length === 0) {
     return (
       <div className="px-6 py-10 text-center">
-        <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+        <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <UserRoundPlus className="h-5 w-5" />
         </div>
-        <p className="text-foreground text-sm font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           {t("experimentSettings.noJoinRequests")}
         </p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-[280px] text-xs leading-relaxed">
+        <p className="mx-auto mt-1 max-w-[280px] text-xs leading-relaxed text-muted-foreground">
           {t("experimentSettings.noJoinRequestsHint")}
         </p>
       </div>
@@ -164,7 +164,7 @@ export function ExperimentJoinRequestsPanel({
   }
 
   return (
-    <div className="border-border divide-border divide-y overflow-hidden rounded-lg border">
+    <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
       {joinRequests.map((request) => (
         <JoinRequestRow
           key={request.id}

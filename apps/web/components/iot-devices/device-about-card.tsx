@@ -34,14 +34,14 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
   const roleLabels = resolveDeviceRoleLabels(present, t);
 
   return (
-    <Card padding="none" className="shadow-xs rounded-xl p-5">
+    <Card padding="none" className="rounded-xl p-5 shadow-xs">
       <h2 className="text-lg font-semibold tracking-tight">
         {t("iot.devices.detail.about.title")}
       </h2>
 
       <dl className="mt-4 space-y-3">
         <Row label={t("iot.devices.detail.meta.serial")}>
-          <span className="break-all font-mono">{device.serialNumber}</span>
+          <span className="font-mono break-all">{device.serialNumber}</span>
         </Row>
         <Row label={t("iot.devices.detail.meta.type")}>
           {getSensorFamilyLabel(device.deviceType)}
@@ -51,7 +51,7 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
         )}
         <Row label={t("iot.devices.detail.meta.registered")}>{format.date(device.createdAt)}</Row>
         <Row label={t("iot.devices.detail.meta.thingName")}>
-          <span className="break-all font-mono">{device.thingName}</span>
+          <span className="font-mono break-all">{device.thingName}</span>
         </Row>
         <Row label={t("iot.devices.detail.meta.visibility")}>
           <VisibilityBadge visibility={device.visibility} />
@@ -78,7 +78,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <dt className="text-sm font-medium">{label}</dt>
-      <dd className="text-muted-foreground min-w-0 text-sm">{children}</dd>
+      <dd className="min-w-0 text-sm text-muted-foreground">{children}</dd>
     </div>
   );
 }

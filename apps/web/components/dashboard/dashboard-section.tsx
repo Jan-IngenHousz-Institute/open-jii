@@ -18,10 +18,10 @@ export function DashboardSection({ id, title, meta, action, children }: Dashboar
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="text-foreground text-base font-bold leading-tight">
+        <h2 id={headingId} className="text-base leading-tight font-bold text-foreground">
           {title}
           {meta ? (
-            <span className="text-muted-foreground ml-2 text-sm font-normal">{meta}</span>
+            <span className="ml-2 text-sm font-normal text-muted-foreground">{meta}</span>
           ) : null}
         </h2>
         {action}

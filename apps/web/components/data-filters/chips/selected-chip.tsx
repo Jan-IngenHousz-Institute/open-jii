@@ -23,7 +23,7 @@ export function SelectedChip({
 }: SelectedChipProps) {
   const { t } = useTranslation("common");
   return (
-    <Badge variant="secondary" className="h-5 gap-1 pl-2 pr-1 text-[10px] font-normal">
+    <Badge variant="secondary" className="h-5 gap-1 pr-1 pl-2 text-[10px] font-normal">
       {isContributor && contributorJson ? (
         <ContributorIdentity data={contributorJson} size="compact" className="max-w-[16ch]" />
       ) : (
@@ -33,7 +33,7 @@ export function SelectedChip({
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="hover:bg-muted-foreground/20 size-auto"
+        className="size-auto hover:bg-muted-foreground/20"
         onClick={() => onRemove(chipKey)}
         aria-label={t("dataFilters.removeValue", { name: chipKey })}
       >

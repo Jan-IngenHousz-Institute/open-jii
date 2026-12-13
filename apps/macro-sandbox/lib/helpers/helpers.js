@@ -859,13 +859,13 @@ function NonLinearRegression(data, options) {
   }
 
   function STATCOM(r, t, n, a) {
-    for (var e = 1, u = e, c = t; c <= n; ) (e = (e * r * c) / (c - a)), (u += e), (c += 2);
+    for (var e = 1, u = e, c = t; c <= n;) ((e = (e * r * c) / (c - a)), (u += e), (c += 2));
     return u;
   }
 
   function ASTUDT(r, t) {
-    for (var n = 0.5, a = 0.5, e = 0; a > 1e-15; )
-      (e = 1 / n - 1), (a /= 2), STUDT(e, t) > r ? (n -= a) : (n += a);
+    for (var n = 0.5, a = 0.5, e = 0; a > 1e-15;)
+      ((e = 1 / n - 1), (a /= 2), STUDT(e, t) > r ? (n -= a) : (n += a));
     return e;
   }
 
@@ -957,57 +957,57 @@ function NonLinearRegression(data, options) {
     var m = 0;
     for (b = 0; b < a.cPar * (a.cPar + 1); b++) Arr[b] = 0;
     for (var i = 1; i <= a.cPts; i++) {
-      for (b = 0; b < a.cVar; b++) (xArr[b] = r[i - 1][0]), (v = r[i - 1][1]);
+      for (b = 0; b < a.cVar; b++) ((xArr[b] = r[i - 1][0]), (v = r[i - 1][1]));
       var g = xArr[0];
-      "LN(X2)" == a.x1Trans && (g = Math.log(xArr[0])),
+      ("LN(X2)" == a.x1Trans && (g = Math.log(xArr[0])),
         "SQRT(X2)" == a.x2Trans && (g = Math.sqrt(xArr[0])),
-        "1/X2" == a.x2Trans && (g = 1 / xArr[0]);
+        "1/X2" == a.x2Trans && (g = 1 / xArr[0]));
       var q = g,
         D = xArr[1];
-      "LN(X2)" == a.x2Trans && (D = Math.log(xArr[1])),
+      ("LN(X2)" == a.x2Trans && (D = Math.log(xArr[1])),
         "SQRT(X2)" == a.x2Trans && (D = Math.sqrt(xArr[1])),
-        "1/X2" == a.x2Trans && (D = 1 / xArr[1]);
+        "1/X2" == a.x2Trans && (D = 1 / xArr[1]));
       var X = xArr[2];
-      "LN(X3)" == a.x3Trans && (X = Math.log(xArr[2])),
+      ("LN(X3)" == a.x3Trans && (X = Math.log(xArr[2])),
         "SQRT(X3)" == a.x3Trans && (X = Math.sqrt(xArr[2])),
-        "1/X3" == a.x3Trans && (X = 1 / xArr[2]);
+        "1/X3" == a.x3Trans && (X = 1 / xArr[2]));
       var F = xArr[3];
-      "LN(X4)" == a.x4Trans && (F = Math.log(xArr[3])),
+      ("LN(X4)" == a.x4Trans && (F = Math.log(xArr[3])),
         "SQRT(X4)" == a.x4Trans && (F = Math.sqrt(xArr[3])),
-        "1/X4" == a.x4Trans && (F = 1 / xArr[3]);
+        "1/X4" == a.x4Trans && (F = 1 / xArr[3]));
       var d = xArr[4];
-      "LN(X5)" == a.x5Trans && (d = Math.log(xArr[4])),
+      ("LN(X5)" == a.x5Trans && (d = Math.log(xArr[4])),
         "SQRT(X5)" == a.x5Trans && (d = Math.sqrt(xArr[4])),
-        "1/X5" == a.x5Trans && (d = 1 / xArr[4]);
+        "1/X5" == a.x5Trans && (d = 1 / xArr[4]));
       var p = xArr[5];
-      "LN(X6)" == a.x6Trans && (p = Math.log(xArr[5])),
+      ("LN(X6)" == a.x6Trans && (p = Math.log(xArr[5])),
         "SQRT(X6)" == a.x6Trans && (p = Math.sqrt(xArr[5])),
-        "1/X6" == a.x6Trans && (p = 1 / xArr[5]);
+        "1/X6" == a.x6Trans && (p = 1 / xArr[5]));
       var R = xArr[6];
-      "LN(X7)" == a.x7Trans && (R = Math.log(xArr[6])),
+      ("LN(X7)" == a.x7Trans && (R = Math.log(xArr[6])),
         "SQRT(X7)" == a.x7Trans && (R = Math.sqrt(xArr[6])),
-        "1/X7" == a.x7Trans && (R = 1 / xArr[6]);
+        "1/X7" == a.x7Trans && (R = 1 / xArr[6]));
       var C = xArr[7];
-      "LN(X8)" == a.x8Trans && (C = Math.log(xArr[7])),
+      ("LN(X8)" == a.x8Trans && (C = Math.log(xArr[7])),
         "SQRT(X8)" == a.x8Trans && (C = Math.sqrt(xArr[7])),
-        "1/X8" == a.x8Trans && (C = 1 / xArr[7]);
+        "1/X8" == a.x8Trans && (C = 1 / xArr[7]));
       var l = Equation(a.equation, e, S, T, n, o, M, f, h, g, q);
       if (((Y = r[i - 1][1]), "Rep" == a.SEy)) {
         var y = 1,
           L = Y,
           I = Y * Y;
-        (y += 1), (L += Y), (I += Y * Y), (Y = L / y);
+        ((y += 1), (L += Y), (I += Y * Y), (Y = L / y));
         var N = Math.sqrt(Math.abs(I / y - Y * Y) / y);
       }
       yo = Y;
       var U = 1;
-      "w" == a.SEy && (U = v),
+      ("w" == a.SEy && (U = v),
         "Rep" == a.SEy && (U = N),
         "Sqrt(Y)" == a.SEy && (U = Math.sqrt(Y)),
-        0 == U && (U = 0.001);
+        0 == U && (U = 0.001));
       var u = a.yTrans.toUpperCase(),
         Q = Y;
-      "LN(Y)" == u && (Q = Math.log(Y)),
+      ("LN(Y)" == u && (Q = Math.log(Y)),
         "LN(SQRT)" == u && (Q = Math.sqrt(Y)),
         "1/Y" == u && (Q = 1 / Y),
         "LN(Y)" == u && (U /= Y),
@@ -1021,12 +1021,12 @@ function NonLinearRegression(data, options) {
               : MAX(Math.sqrt((1 - A) * Math.abs(Y - l)), 0.001 * Y)),
         (t += 1 / (U * U)),
         (c += l / (U * U)),
-        (x += ((Y - ccAv) * (Y - ccAv)) / (U * U));
+        (x += ((Y - ccAv) * (Y - ccAv)) / (U * U)));
       for (var b = 0; b < a.cPar; b++) {
         var W = Par[b];
         if (0 == Par[b]) var B = 1e-4;
         else var B = Par[b] / 1e3;
-        (Par[b] += B),
+        ((Par[b] += B),
           (e = Par[0]),
           (S = Par[1]),
           (T = Par[2]),
@@ -1057,7 +1057,7 @@ function NonLinearRegression(data, options) {
           (o = Par[4]),
           (M = Par[5]),
           (f = Par[6]),
-          (h = Par[7]);
+          (h = Par[7]));
       }
       for (Der[a.cPar] = (Y - l) / U, m += Der[a.cPar] * Der[a.cPar], b = 0; b < a.cPar; b++)
         for (k = 0; k <= a.cPar; k++) Arr[ix(b, k)] = Arr[ix(b, k)] + Der[b] * Der[k];
@@ -1069,12 +1069,12 @@ function NonLinearRegression(data, options) {
       var _ = l,
         w = l - s * V,
         H = l + s * V;
-      "LN(Y)" == u && ((_ = Math.exp(l)), (w = Math.exp(w)), (H = Math.exp(H))),
+      ("LN(Y)" == u && ((_ = Math.exp(l)), (w = Math.exp(w)), (H = Math.exp(H))),
         "SQRT(Y)" == u && ((_ = l * l), (w *= w), (H *= H)),
         "1/Y" == u && ((_ = 1 / l), (w = 1 / w), (H = 1 / H)),
-        (E += Fmt(yo) + Fmt(_) + Fmt(yo - _) + Fmt(V) + Fmt(w) + Fmt(H) + "\n");
+        (E += Fmt(yo) + Fmt(_) + Fmt(yo - _) + Fmt(V) + Fmt(w) + Fmt(H) + "\n"));
     }
-    (ccSW = t), (ccAv = c / ccSW), (ccSD = x / ccSW);
+    ((ccSW = t), (ccAv = c / ccSW), (ccSD = x / ccSW));
     var j = (ccSD - m / ccSW) / ccSD,
       z = Math.sqrt(j);
     for (
@@ -1100,7 +1100,7 @@ function NonLinearRegression(data, options) {
     var J = "\nParameter Estimates...\n",
       K = [];
     for (var i = 0; i < a.cPar; i++)
-      (Par[i] = Par[i] + a.RelaxF * Arr[ix(i, a.cPar)]),
+      ((Par[i] = Par[i] + a.RelaxF * Arr[ix(i, a.cPar)]),
         (SEP[i] = RMS * Math.sqrt(Arr[ix(i, i)])),
         (J +=
           "p" +
@@ -1117,17 +1117,17 @@ function NonLinearRegression(data, options) {
           value: Par[i],
           sd_error: SEP[i],
           p: STUDT(Par[i] / SEP[i], dgfr),
-        });
+        }));
     var O = "\nCovariance Matrix Terms and Error-Correlations...\n";
     for (b = 0; b < a.cPar; b++)
       for (k = b; k < a.cPar; k++)
-        (Cov[ix(b, k)] = Arr[ix(b, k)] * RMS * RMS),
+        ((Cov[ix(b, k)] = Arr[ix(b, k)] * RMS * RMS),
           (v = Arr[ix(b, k)] / Math.sqrt(Arr[ix(b, b)] * Arr[ix(k, k)])),
           (O += "B(" + (b + 1) + "," + (k + 1) + ")="),
           b != k && (O += "B(" + (k + 1) + "," + (b + 1) + ")="),
           (O += " "),
           (O += Cov[ix(b, k)]),
-          (O += "; r=" + v + "\n");
+          (O += "; r=" + v + "\n"));
     return {
       text: E,
       ParameterEstimates: J,

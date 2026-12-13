@@ -113,7 +113,7 @@ export function TableDataStrip({ widget, widgetIndex, experimentId }: TableDataS
                 icon={Columns3}
                 contentClassName="w-80"
               >
-                <div className="bg-muted/30 max-h-64 overflow-y-auto rounded-md p-2">
+                <div className="max-h-64 overflow-y-auto rounded-md bg-muted/30 p-2">
                   <ColumnPicker
                     available={availableColumns}
                     isLoading={isLoadingColumns}
@@ -141,7 +141,7 @@ export function TableDataStrip({ widget, widgetIndex, experimentId }: TableDataS
                     experimentId={experimentId}
                     tableName={tableName}
                   />
-                  <p className="text-muted-foreground text-[10px]">
+                  <p className="text-[10px] text-muted-foreground">
                     {t("editor.tableConfig.filtersHint")}
                   </p>
                 </div>

@@ -28,16 +28,16 @@ function WhatsNewOfflineState() {
   const themeColors = useThemeColors();
   return (
     <View className="items-center gap-3 px-6 py-16">
-      <View className="border-border h-16 w-16 items-center justify-center rounded-full border">
+      <View className="h-16 w-16 items-center justify-center rounded-full border border-border">
         <WifiOff size={28} color={themeColors.inactive} />
       </View>
       <Text
-        className="text-on-surface text-center"
+        className="text-center text-on-surface"
         style={{ fontFamily: "Poppins-SemiBold", fontSize: 16 }}
       >
         {t("offline.title")}
       </Text>
-      <Text className="text-muted-body text-center text-sm leading-5">{t("offline.subtitle")}</Text>
+      <Text className="text-center text-sm leading-5 text-muted-body">{t("offline.subtitle")}</Text>
     </View>
   );
 }
@@ -48,16 +48,16 @@ function WhatsNewEmptyState() {
   const themeColors = useThemeColors();
   return (
     <View className="items-center gap-3 px-6 py-16">
-      <View className="border-border h-16 w-16 items-center justify-center rounded-full border">
+      <View className="h-16 w-16 items-center justify-center rounded-full border border-border">
         <FileText size={28} color={themeColors.inactive} />
       </View>
       <Text
-        className="text-on-surface text-center"
+        className="text-center text-on-surface"
         style={{ fontFamily: "Poppins-SemiBold", fontSize: 16 }}
       >
         {t("empty")}
       </Text>
-      <Text className="text-muted-body text-center text-sm leading-5">{t("emptySubtitle")}</Text>
+      <Text className="text-center text-sm leading-5 text-muted-body">{t("emptySubtitle")}</Text>
     </View>
   );
 }
@@ -104,12 +104,12 @@ export function WhatsNewSheet() {
   const renderHandle = useCallback(
     () => (
       <View>
-        <View className="items-center pb-1 pt-2.5">
+        <View className="items-center pt-2.5 pb-1">
           <View
             style={{ width: 40, height: 4, borderRadius: 4, backgroundColor: themeColors.inactive }}
           />
         </View>
-        <View className="border-border flex-row items-center justify-between border-b px-4 pb-3 pt-1">
+        <View className="flex-row items-center justify-between border-b border-border px-4 pt-1 pb-3">
           <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
             {t("title")}
           </Text>
@@ -128,7 +128,7 @@ export function WhatsNewSheet() {
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>
         <View
-          className="border-border bg-card border-t px-6 py-4"
+          className="border-t border-border bg-card px-6 py-4"
           style={{ paddingBottom: Math.max(insets.bottom, 16) }}
         >
           <Pressable
@@ -136,7 +136,7 @@ export function WhatsNewSheet() {
             hitSlop={6}
             className="flex-row items-center gap-1.5 self-start"
           >
-            <Text className="text-primary text-sm font-semibold">{t("fullChangelog")}</Text>
+            <Text className="text-sm font-semibold text-primary">{t("fullChangelog")}</Text>
             <ExternalLink size={14} color={themeColors.brand} />
           </Pressable>
         </View>

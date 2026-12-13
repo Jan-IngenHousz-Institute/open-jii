@@ -6,10 +6,10 @@ export function BooleanAnswerDisplay() {
   const { t } = useTranslation(["experiments"]);
 
   return (
-    <div className="bg-status-active rounded-lg p-6 text-center">
-      <div className="shadow-xs bg-card mx-auto mb-3 w-fit rounded-full p-3">
+    <div className="rounded-lg bg-status-active p-6 text-center">
+      <div className="mx-auto mb-3 w-fit rounded-full bg-card p-3 shadow-xs">
         <svg
-          className="text-status-active-foreground h-5 w-5"
+          className="h-5 w-5 text-status-active-foreground"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -22,8 +22,8 @@ export function BooleanAnswerDisplay() {
           />
         </svg>
       </div>
-      <p className="text-foreground mb-1 font-medium">{t("questionCard.booleanResponseLabel")}</p>
-      <p className="text-muted-foreground text-sm">
+      <p className="mb-1 font-medium text-foreground">{t("questionCard.booleanResponseLabel")}</p>
+      <p className="text-sm text-muted-foreground">
         {t("questionCard.booleanResponseDescription")}
       </p>
     </div>

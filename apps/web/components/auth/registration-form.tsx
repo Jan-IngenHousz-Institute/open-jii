@@ -232,14 +232,14 @@ export function RegistrationForm({
     }
   }
   return (
-    <div className="bg-card text-card-foreground flex w-full flex-col rounded-2xl p-5 shadow-2xl sm:p-6 md:p-10">
+    <div className="flex w-full flex-col rounded-2xl bg-card p-5 text-card-foreground shadow-2xl sm:p-6 md:p-10">
       {/* Title */}
       {!showOTPInput && (
         <div className="mb-4 text-left">
           <h1 className="text-2xl font-bold">
             {emailOnly ? t("registration.emailOnlyTitle") : t("registration.title")}
           </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="mt-2 text-muted-foreground">
             {emailOnly ? t("registration.emailOnlyDescription") : t("registration.description")}
           </p>
         </div>

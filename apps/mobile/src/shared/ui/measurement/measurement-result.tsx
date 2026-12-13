@@ -6,11 +6,11 @@ import { useTranslation } from "~/shared/i18n";
 import type { MacroMessageGroup, MacroOutput } from "~/shared/measurements/macro-output";
 import { partitionMacroOutput } from "~/shared/measurements/partition-macro-output";
 import { PythonRuntimeUnavailableError } from "~/shared/measurements/python-runtime-unavailable-error";
-import { TabBar } from "~/shared/ui/TabBar";
 import { useTheme } from "~/shared/ui/hooks/use-theme";
 import { Chart } from "~/shared/ui/measurement/chart";
 import { MacroFieldDisclosure, MacroFieldGrid } from "~/shared/ui/measurement/macro-field-grid";
 import { MacroMessages } from "~/shared/ui/measurement/macro-messages";
+import { TabBar } from "~/shared/ui/TabBar";
 
 type TabKey = "result" | "raw";
 
@@ -136,7 +136,7 @@ export function MeasurementResult({
             <View className="gap-3">
               {fields.others.map((field, index) => (
                 <View key={`${index}-${field.name}`} className="gap-1">
-                  <Text className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
+                  <Text className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     {field.name}
                   </Text>
                   <Text className={clsx("font-mono text-xs leading-5", classes.text)}>

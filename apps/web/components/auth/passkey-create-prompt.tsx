@@ -104,7 +104,7 @@ export function PasskeyCreatePrompt({ userId, sessionId }: { userId: string; ses
           <>
             <DialogHeader>
               <div className="flex justify-center py-2">
-                <CheckCircle2 className="text-primary h-10 w-10" />
+                <CheckCircle2 className="h-10 w-10 text-primary" />
               </div>
               <DialogTitle className="text-center">{t("passkeys.promptSuccessTitle")}</DialogTitle>
               <DialogDescription className="text-center">
@@ -121,7 +121,7 @@ export function PasskeyCreatePrompt({ userId, sessionId }: { userId: string; ses
           <>
             <DialogHeader>
               <div className="flex justify-center py-2">
-                <Fingerprint className="text-muted-foreground h-10 w-10" />
+                <Fingerprint className="h-10 w-10 text-muted-foreground" />
               </div>
               <DialogTitle className="text-center">{t("passkeys.promptTitle")}</DialogTitle>
               <DialogDescription className="text-center">

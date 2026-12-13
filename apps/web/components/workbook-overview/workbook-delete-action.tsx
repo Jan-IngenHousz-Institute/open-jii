@@ -73,7 +73,7 @@ export function WorkbookDeleteAction({
       <Button
         variant="outline"
         size="sm"
-        className="text-destructive hover:text-destructive flex-1 sm:flex-none"
+        className="flex-1 text-destructive hover:text-destructive sm:flex-none"
         onClick={() => setConfirming(true)}
         disabled={isDeleting}
       >

@@ -89,7 +89,7 @@ export function ExperimentCard({
               {title}
             </Text>
             {description ? (
-              <Text className="text-muted-body mt-1 text-[12.5px]" numberOfLines={2}>
+              <Text className="mt-1 text-[12.5px] text-muted-body" numberOfLines={2}>
                 {description}
               </Text>
             ) : null}
@@ -103,7 +103,7 @@ export function ExperimentCard({
                 <Tag variant={tag.variant}>{t(`experimentSelection.tag.${tag.key}`)}</Tag>
               ) : null}
               {nodeCount > 0 ? (
-                <Text className="text-muted-body text-[11.5px]">
+                <Text className="text-[11.5px] text-muted-body">
                   {t("experimentSelection.meta.nodesAndDuration", {
                     nodes: nodeCount,
                     minutes: durationMin,

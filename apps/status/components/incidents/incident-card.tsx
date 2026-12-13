@@ -32,7 +32,7 @@ export function IncidentCard({ incident }: { incident: Incident }) {
         <StatusBadge state={incident.impact} />
         <h2 className="font-semibold">{incident.title}</h2>
       </div>
-      <p className="text-muted-foreground mt-1 text-sm">
+      <p className="mt-1 text-sm text-muted-foreground">
         {t("incident.affects", { components })} {started}
       </p>
       {newestUpdatesFirst(incident).map(renderUpdate)}

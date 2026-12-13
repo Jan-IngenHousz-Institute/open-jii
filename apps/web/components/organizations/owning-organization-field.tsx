@@ -62,7 +62,7 @@ export function OwningOrganizationField({
           <h4
             className={
               isMeta
-                ? "text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]"
+                ? "text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground"
                 : "text-sm font-medium"
             }
           >
@@ -79,8 +79,8 @@ export function OwningOrganizationField({
           organizationName={organizationName}
           className={
             isMeta
-              ? "text-muted-foreground text-sm leading-[21px]"
-              : "text-muted-foreground block w-fit text-sm"
+              ? "text-sm leading-[21px] text-muted-foreground"
+              : "block w-fit text-sm text-muted-foreground"
           }
         />
       </div>

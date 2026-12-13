@@ -7,7 +7,7 @@ export async function setPngResolution(blob: Blob, dpi: number): Promise<Blob> {
   const chunk = createResolutionChunk(Math.round(dpi * PIXELS_PER_METER));
 
   // Insert before IDAT, replacing any density supplied by the browser's encoder.
-  for (let offset = 8; offset + 12 <= bytes.byteLength; ) {
+  for (let offset = 8; offset + 12 <= bytes.byteLength;) {
     const length = png.getUint32(offset);
     const type = String.fromCharCode(...new Uint8Array(bytes, offset + 4, 4));
     const end = offset + length + 12;

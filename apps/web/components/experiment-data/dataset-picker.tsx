@@ -60,7 +60,7 @@ export function DatasetPicker({ tables, value, onChange }: DatasetPickerProps) {
         className={cn("h-4 w-4 shrink-0", table.identifier === value ? "opacity-100" : "opacity-0")}
       />
       <span className="min-w-0 flex-1 truncate">{datasetLabel(table)}</span>
-      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {formatLocaleNumber(table.totalRows, locale)}
       </span>
     </CommandItem>
@@ -91,7 +91,7 @@ export function DatasetPicker({ tables, value, onChange }: DatasetPickerProps) {
           <span className="min-w-0 truncate">{selected ? datasetLabel(selected) : null}</span>
           <span className="flex shrink-0 items-center gap-2">
             {selected !== undefined && (
-              <span className="text-muted-foreground text-xs tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {t("experimentData.datasetRows", {
                   count: selected.totalRows,
                   rows: formatLocaleNumber(shownRows, locale),

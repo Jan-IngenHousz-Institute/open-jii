@@ -39,7 +39,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const { resources } = await initTranslations({ locale, namespaces: PAGE_NAMESPACES });
 
   return (
-    <div className="bg-background flex h-full min-h-screen flex-col antialiased">
+    <div className="flex h-full min-h-screen flex-col bg-background antialiased">
       <ContentfulPreviewProvider
         locale={locale}
         enableInspectorMode={preview}

@@ -82,7 +82,7 @@ export function GroupThroughputPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("iot.devices.monitoring.throughputTotal", { count: total })}
         </p>
         <ChartTableToggle view={view} onViewChange={setView} />
@@ -90,10 +90,10 @@ export function GroupThroughputPanel({
 
       {total === 0 ? (
         <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 text-center">
-          <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+          <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <BarChart3 className="size-6" aria-hidden />
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("iot.devices.monitoring.noMeasurements")}
           </p>
         </div>

@@ -24,17 +24,17 @@ export function ReleaseNav({ locale, previous, next, previousLabel, nextLabel }:
   if (!previous && !next) return null;
 
   return (
-    <nav className="border-border mt-14 grid gap-4 border-t pt-8 sm:grid-cols-2">
+    <nav className="mt-14 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">
       {previous ? (
         <Link
           href={`/${locale}/releases/${previous.slug}`}
-          className="border-border hover:border-primary/40 bg-muted/30 group flex flex-col gap-1.5 rounded-xl border p-4 transition-colors"
+          className="group flex flex-col gap-1.5 rounded-xl border border-border bg-muted/30 p-4 transition-colors hover:border-primary/40"
         >
-          <span className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
             <ArrowLeft className="size-3.5" />
             {previousLabel}
           </span>
-          <span className="text-foreground group-hover:text-primary font-medium transition-colors">
+          <span className="font-medium text-foreground transition-colors group-hover:text-primary">
             {previous.title}
           </span>
         </Link>
@@ -45,13 +45,13 @@ export function ReleaseNav({ locale, previous, next, previousLabel, nextLabel }:
       {next && (
         <Link
           href={`/${locale}/releases/${next.slug}`}
-          className="border-border hover:border-primary/40 bg-muted/30 group flex flex-col gap-1.5 rounded-xl border p-4 text-right transition-colors sm:col-start-2"
+          className="group flex flex-col gap-1.5 rounded-xl border border-border bg-muted/30 p-4 text-right transition-colors hover:border-primary/40 sm:col-start-2"
         >
-          <span className="text-muted-foreground inline-flex items-center justify-end gap-1.5 font-mono text-[11px] uppercase tracking-wider">
+          <span className="inline-flex items-center justify-end gap-1.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
             {nextLabel}
             <ArrowRight className="size-3.5" />
           </span>
-          <span className="text-foreground group-hover:text-primary font-medium transition-colors">
+          <span className="font-medium text-foreground transition-colors group-hover:text-primary">
             {next.title}
           </span>
         </Link>

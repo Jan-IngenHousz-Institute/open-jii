@@ -155,13 +155,13 @@ export function DeviceConfigDelivery({
         )}
       </div>
 
-      {disabledHint !== null && <p className="text-muted-foreground text-xs">{disabledHint}</p>}
+      {disabledHint !== null && <p className="text-xs text-muted-foreground">{disabledHint}</p>}
 
       {showConnectError && (
-        <p className="text-destructive text-xs">{t("iot.onboarding.connectError")}</p>
+        <p className="text-xs text-destructive">{t("iot.onboarding.connectError")}</p>
       )}
 
-      {!supportsPush && <p className="text-muted-foreground text-xs">{t(downloadOnlyNoteKey)}</p>}
+      {!supportsPush && <p className="text-xs text-muted-foreground">{t(downloadOnlyNoteKey)}</p>}
     </div>
   );
 }

@@ -32,11 +32,11 @@ export const CalibrationRunAwaitingApprovalNotification = ({
       baseUrl={baseUrl}
       unsubscribe={unsubscribe}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           A calibration is waiting for your approval
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           {actor} ran the <strong>{definitionName}</strong> calibration of{" "}
           <strong>{deviceName}</strong> on openJII. Nothing changes on the device until someone who
           manages it approves the result. Review the coefficients and approve or reject the run.
@@ -49,7 +49,7 @@ export const CalibrationRunAwaitingApprovalNotification = ({
             Review calibration
           </Button>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you believe you received this email in error, please contact{" "}
           <Link href="mailto:openjii@jii.org">openjii@jii.org</Link>.
         </Text>

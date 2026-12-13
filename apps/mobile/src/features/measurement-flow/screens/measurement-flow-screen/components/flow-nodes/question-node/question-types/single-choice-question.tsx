@@ -61,7 +61,7 @@ export function SingleChoiceQuestion({
       </View>
 
       {content.required && !selectedValue && (
-        <Text className="text-destructive mt-2 text-sm">
+        <Text className="mt-2 text-sm text-destructive">
           {t("measurementFlow:questionTypes.singleChoice.required")}
         </Text>
       )}

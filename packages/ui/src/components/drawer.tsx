@@ -56,7 +56,7 @@ const DrawerContent: Forwarded<typeof DrawerPrimitive.Content> = React.forwardRe
       )}
       {...props}
     >
-      <div className="bg-muted mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full" />
+      <div className="mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full bg-muted" />
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>

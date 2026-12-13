@@ -182,29 +182,29 @@ export function QuestionCellComponent({
   return (
     <>
       <Dialog open={isAnswering} onOpenChange={(open) => !open && handleCancelAnswer()}>
-        <DialogContent className="border-border gap-0 rounded-xl p-0 sm:max-w-md">
-          <div className="from-primary to-primary/80 shrink-0 rounded-t-xl bg-gradient-to-br px-6 py-5">
+        <DialogContent className="gap-0 rounded-xl border-border p-0 sm:max-w-md">
+          <div className="shrink-0 rounded-t-xl bg-gradient-to-br from-primary to-primary/80 px-6 py-5">
             <div className="flex items-start gap-3">
-              <div className="bg-primary-foreground/15 mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full">
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-foreground/15">
                 {question.kind === "yes_no" && (
-                  <CheckCircle2 className="text-primary-foreground size-4" />
+                  <CheckCircle2 className="size-4 text-primary-foreground" />
                 )}
                 {question.kind === "open_ended" && (
-                  <Pencil className="text-primary-foreground size-4" />
+                  <Pencil className="size-4 text-primary-foreground" />
                 )}
                 {question.kind === "multi_choice" && (
-                  <List className="text-primary-foreground size-4" />
+                  <List className="size-4 text-primary-foreground" />
                 )}
-                {question.kind === "number" && <Hash className="text-primary-foreground size-4" />}
+                {question.kind === "number" && <Hash className="size-4 text-primary-foreground" />}
               </div>
               <div className="min-w-0 flex-1">
                 <DialogHeader>
-                  <DialogTitle className="text-primary-foreground text-base font-semibold leading-snug">
+                  <DialogTitle className="text-base leading-snug font-semibold text-primary-foreground">
                     {question.text || "Untitled question"}
                   </DialogTitle>
                 </DialogHeader>
                 {question.required && (
-                  <p className="text-primary-foreground/70 mt-1 text-xs">Required</p>
+                  <p className="mt-1 text-xs text-primary-foreground/70">Required</p>
                 )}
               </div>
             </div>
@@ -289,10 +289,10 @@ export function QuestionCellComponent({
                         )}
                       >
                         {pendingAnswer === option && (
-                          <div className="bg-card size-2 rounded-full" />
+                          <div className="size-2 rounded-full bg-card" />
                         )}
                       </div>
-                      <span className="text-foreground text-sm font-medium">{option}</span>
+                      <span className="text-sm font-medium text-foreground">{option}</span>
                     </div>
                   </Button>
                 ))}
@@ -300,7 +300,7 @@ export function QuestionCellComponent({
             )}
           </DialogBody>
 
-          <div className="border-border bg-muted flex shrink-0 items-center justify-end gap-2 rounded-b-xl border-t px-6 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 rounded-b-xl border-t border-border bg-muted px-6 py-3">
             <Button
               variant="ghost"
               size="sm"
@@ -336,7 +336,7 @@ export function QuestionCellComponent({
                 type="button"
                 variant="link"
                 aria-label={`Rename question (current: ${cell.name})`}
-                className="text-node-question h-auto px-0.5 py-0"
+                className="h-auto px-0.5 py-0 text-node-question"
               >
                 {cell.name}
               </Button>
@@ -355,7 +355,7 @@ export function QuestionCellComponent({
         headerBadges={undefined}
       >
         <div className="space-y-3">
-          <div className="bg-muted flex items-center gap-0.5 rounded-lg border p-0.5">
+          <div className="flex items-center gap-0.5 rounded-lg border bg-muted p-0.5">
             {kindOptions.map(({ kind, label, icon: Icon }) => (
               <Button
                 key={kind}
@@ -379,7 +379,7 @@ export function QuestionCellComponent({
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-foreground flex items-center gap-1 text-xs font-semibold uppercase tracking-wide">
+            <span className="flex items-center gap-1 text-xs font-semibold tracking-wide text-foreground uppercase">
               Question text
               <span className="text-node-question" aria-hidden="true">
                 *
@@ -389,19 +389,19 @@ export function QuestionCellComponent({
               value={question.text}
               onChange={(e) => handleTextChange(e.target.value)}
               placeholder="Type your question here..."
-              className="border-node-question/40 bg-card placeholder:text-muted-foreground/60 focus-visible:ring-node-question/30 text-sm"
+              className="border-node-question/40 bg-card text-sm placeholder:text-muted-foreground/60 focus-visible:ring-node-question/30"
               disabled={readOnly}
               aria-label="Question text"
             />
             {!readOnly && (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 Shown to participants when they answer. The label above is the data column name.
               </p>
             )}
           </div>
 
           {!readOnly && (
-            <label className="text-muted-foreground flex items-center gap-2 text-xs">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Switch
                 checked={question.required}
                 onCheckedChange={handleRequiredToggle}

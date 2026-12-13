@@ -78,8 +78,8 @@ export default function TransferRequestHistoryClient() {
               }
               contentClassName="space-y-1"
             >
-              <p className="text-muted-foreground text-sm">{request.projectUrlOld}</p>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">{request.projectUrlOld}</p>
+              <p className="text-sm text-muted-foreground">
                 {t("transferRequest.requestedAt")} {formatDate(request.requestedAt)}
               </p>
             </SettingsCard>

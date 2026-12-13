@@ -101,12 +101,12 @@ export function GroupCredentialResults({
     return (
       <li key={row.deviceId} className="flex items-center gap-2 py-1.5 text-sm">
         {row.error === null ? (
-          <Check className="text-status-active-foreground h-4 w-4 shrink-0" aria-hidden />
+          <Check className="h-4 w-4 shrink-0 text-status-active-foreground" aria-hidden />
         ) : (
-          <AlertTriangle className="text-status-stale-foreground h-4 w-4 shrink-0" aria-hidden />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-status-stale-foreground" aria-hidden />
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {row.error !== null && <span className="text-muted-foreground text-xs">{row.error}</span>}
+        {row.error !== null && <span className="text-xs text-muted-foreground">{row.error}</span>}
         {bundle !== null && (
           <Button
             variant="ghost"
@@ -129,12 +129,12 @@ export function GroupCredentialResults({
     return (
       <li key={row.deviceId} className="flex items-center gap-2 py-1.5 text-sm">
         {row.error === null ? (
-          <Check className="text-status-active-foreground h-4 w-4 shrink-0" aria-hidden />
+          <Check className="h-4 w-4 shrink-0 text-status-active-foreground" aria-hidden />
         ) : (
-          <AlertTriangle className="text-status-stale-foreground h-4 w-4 shrink-0" aria-hidden />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-status-stale-foreground" aria-hidden />
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {row.error !== null && <span className="text-muted-foreground text-xs">{row.error}</span>}
+        {row.error !== null && <span className="text-xs text-muted-foreground">{row.error}</span>}
       </li>
     );
   }

@@ -110,11 +110,11 @@ export const HistoryDay = memo(function HistoryDay({
           side="bottom"
           collisionPadding={8}
           aria-hidden
-          className="data-[state=closed]:animate-none! data-[state=open]:animate-none! w-72 p-0 text-sm"
+          className="w-72 p-0 text-sm data-[state=closed]:animate-none! data-[state=open]:animate-none!"
         >
           <p className="px-4 pt-3 font-semibold">{format.date(day.date)}</p>
           {isToday ? (
-            <p className="text-muted-foreground px-4 text-xs">{t("day.partial")}</p>
+            <p className="px-4 text-xs text-muted-foreground">{t("day.partial")}</p>
           ) : null}
           <DayDetails summary={summary} checksBegan={checksBegan} />
         </HoverCardContent>

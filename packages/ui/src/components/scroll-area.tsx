@@ -14,7 +14,7 @@ const ScrollArea = React.forwardRef<
     className={cn("relative flex flex-col", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="focus-visible:ring-ring/50 size-full min-h-0 rounded-[inherit] outline-none transition-[color,box-shadow] focus-visible:outline-1 focus-visible:ring-[3px]">
+    <ScrollAreaPrimitive.Viewport className="size-full min-h-0 rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
@@ -38,7 +38,7 @@ const ScrollBar = React.forwardRef<
     )}
     {...props}
   >
-    <ScrollAreaPrimitive.ScrollAreaThumb className="bg-border relative flex-1 rounded-full" />
+    <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border" />
   </ScrollAreaPrimitive.ScrollAreaScrollbar>
 ));
 ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName;

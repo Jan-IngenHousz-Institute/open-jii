@@ -36,7 +36,7 @@ export function NewsletterSubscriptionCard() {
   const renderContent = () => {
     if (statusQuery.isLoading) {
       return (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           {t("settings.NewsletterSubscriptionCard.loading")}
         </div>
@@ -45,8 +45,8 @@ export function NewsletterSubscriptionCard() {
 
     if (statusQuery.isError || !statusQuery.data) {
       return (
-        <div className="border-destructive/30 bg-destructive/5 rounded-md border p-4">
-          <div className="text-destructive flex items-start gap-2 text-sm" role="alert">
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex items-start gap-2 text-sm text-destructive" role="alert">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>{t("settings.NewsletterSubscriptionCard.error")}</span>
           </div>
@@ -84,7 +84,7 @@ export function NewsletterSubscriptionCard() {
             </div>
             <p
               className={
-                isPendingConfirmation ? "text-primary text-sm" : "text-muted-foreground text-sm"
+                isPendingConfirmation ? "text-sm text-primary" : "text-sm text-muted-foreground"
               }
               role={isPendingConfirmation ? "status" : undefined}
             >
@@ -100,7 +100,7 @@ export function NewsletterSubscriptionCard() {
         </div>
 
         {mutationFailed && (
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-sm text-destructive" role="alert">
             {t(
               isForgottenEmail
                 ? "settings.NewsletterSubscriptionCard.forgottenEmailError"
@@ -109,7 +109,7 @@ export function NewsletterSubscriptionCard() {
           </p>
         )}
         {isUpdating && (
-          <p className="text-muted-foreground text-sm" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             {t("settings.NewsletterSubscriptionCard.updating")}
           </p>
         )}

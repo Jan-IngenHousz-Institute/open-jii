@@ -31,7 +31,7 @@ export function DetailsSidebarCard({ title, collapsedSummary, children }: Detail
           onClick={() => setIsCollapsed(!isCollapsed)}
           variant="ghost"
           size="icon"
-          className="absolute right-2 top-[10px] z-20 h-8 w-8 lg:hidden"
+          className="absolute top-[10px] right-2 z-20 h-8 w-8 lg:hidden"
           aria-label={isCollapsed ? t("common.expandDetails") : t("common.collapseDetails")}
         >
           {isCollapsed ? (
@@ -47,7 +47,7 @@ export function DetailsSidebarCard({ title, collapsedSummary, children }: Detail
 
         {showsSummary && (
           // -mt-2 cancels the card's gap-2 so the line sits under the title.
-          <div className="text-muted-foreground -mt-2 truncate px-6 pb-3 text-sm lg:hidden">
+          <div className="-mt-2 truncate px-6 pb-3 text-sm text-muted-foreground lg:hidden">
             {collapsedSummary}
           </div>
         )}

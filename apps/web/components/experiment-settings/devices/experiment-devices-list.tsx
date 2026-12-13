@@ -48,7 +48,7 @@ export function ExperimentDevicesList({
     return (
       <button
         type="button"
-        className="hover:text-foreground inline-flex items-center gap-1 text-left text-[11px] font-semibold uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="inline-flex items-center gap-1 text-left text-[11px] font-semibold uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
         aria-label={`${label}: ${tCommon(`common.${state}`)}${index > 0 ? `, ${tCommon("common.sortSecondary")}` : ""}`}
         onClick={(event) => list.toggleSort(field, event.shiftKey)}
       >
@@ -82,7 +82,7 @@ export function ExperimentDevicesList({
                 <span className="truncate text-sm font-medium">
                   {entry.reported?.deviceName ?? t("iot.experimentDevices.unregistered")}
                 </span>
-                <span className="text-muted-foreground truncate font-mono text-xs">
+                <span className="truncate font-mono text-xs text-muted-foreground">
                   {entry.clientId}
                 </span>
               </span>
@@ -90,7 +90,7 @@ export function ExperimentDevicesList({
               <DeviceIdentity device={entry.device} showSerial />
             )}
             {entry.device && (
-              <span className="text-muted-foreground shrink-0 text-xs">
+              <span className="shrink-0 text-xs text-muted-foreground">
                 {getSensorFamilyLabel(entry.device.deviceType)}
               </span>
             )}
@@ -112,7 +112,7 @@ export function ExperimentDevicesList({
             )}
             {!entry.canView && (
               <span
-                className="text-muted-foreground inline-flex items-center gap-1 text-xs"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground"
                 title={t("iot.experimentDevices.noAccess")}
               >
                 <Lock className="size-3" aria-hidden />
@@ -126,7 +126,7 @@ export function ExperimentDevicesList({
   }
 
   return (
-    <div className="border-border overflow-hidden rounded-lg border" data-shortcut-list="">
+    <div className="overflow-hidden rounded-lg border border-border" data-shortcut-list="">
       <div className="space-y-3 p-3">
         <ListFilterBar
           search={
@@ -171,7 +171,7 @@ export function ExperimentDevicesList({
           }
         />
       </div>
-      <div className="border-border text-muted-foreground flex flex-wrap justify-between gap-2 border-t px-3 py-2">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
         {renderSortHeader("name", t("iot.devices.columns.name"))}
         {renderSortHeader("status", t("iot.devices.columns.status"))}
         {renderSortHeader("family", t("iot.devices.columns.family"))}
@@ -179,7 +179,7 @@ export function ExperimentDevicesList({
       </div>
 
       {pageRows.length === 0 ? (
-        <div className="text-muted-foreground border-border space-y-3 border-t px-3 py-6 text-center text-sm">
+        <div className="space-y-3 border-t border-border px-3 py-6 text-center text-sm text-muted-foreground">
           <p>
             {t(
               list.hasActiveFilters
@@ -201,13 +201,13 @@ export function ExperimentDevicesList({
           )}
         </div>
       ) : (
-        <ScrollArea className="border-border max-h-128 overflow-y-auto border-t">
-          <ul className="divide-border min-w-0 divide-y">{pageRows.map(renderRow)}</ul>
+        <ScrollArea className="max-h-128 overflow-y-auto border-t border-border">
+          <ul className="min-w-0 divide-y divide-border">{pageRows.map(renderRow)}</ul>
         </ScrollArea>
       )}
 
       {list.data && pageRows.length > 0 && (
-        <div className="border-border border-t px-3 py-2">
+        <div className="border-t border-border px-3 py-2">
           <ListPagination
             page={list.data.page}
             totalPages={list.data.totalPages}

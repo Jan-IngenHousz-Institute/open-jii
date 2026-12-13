@@ -14,10 +14,10 @@ export default async function ReleaseNotFound() {
     <Container className="py-20">
       <title>{t("releases.notFoundTitle")}</title>
       <h1 className="text-2xl font-semibold">{t("releases.notFoundTitle")}</h1>
-      <p className="text-muted-foreground mt-4">{t("releases.notFoundDescription")}</p>
+      <p className="mt-4 text-muted-foreground">{t("releases.notFoundDescription")}</p>
       <Link
         href="/releases"
-        className="text-primary mt-6 inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+        className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
       >
         <ArrowLeft className="size-4" />
         {t("releases.backToReleases")}

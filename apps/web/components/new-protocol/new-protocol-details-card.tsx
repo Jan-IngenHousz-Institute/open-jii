@@ -184,7 +184,7 @@ export function NewProtocolDetailsCard({
       <div className="space-y-3">
         <div>
           <FormLabel>{t("newProtocol.compatibleMacros")}</FormLabel>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t("newProtocol.compatibleMacrosDescription")}
           </p>
         </div>
@@ -193,11 +193,11 @@ export function NewProtocolDetailsCard({
             {selectedMacros.map((macro) => (
               <div
                 key={macro.id}
-                className="border-border flex items-center justify-between rounded-md border px-3 py-2"
+                className="flex items-center justify-between rounded-md border border-border px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate text-sm font-medium">{macro.name}</span>
-                  <span className="text-muted-foreground text-xs">{macro.language}</span>
+                  <span className="text-xs text-muted-foreground">{macro.language}</span>
                 </div>
                 <Button
                   type="button"

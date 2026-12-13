@@ -81,7 +81,7 @@ export function AvailabilityPanel({ monitoring, from, to, showVerdict }: Availab
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           {showVerdict && <p className="text-3xl font-semibold tabular-nums">{uptimeLabel}</p>}
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("iot.devices.monitoring.uptimeWindow", {
               from: formatDateTime(from, locale),
               to: formatDateTime(to, locale),
@@ -125,7 +125,7 @@ export function AvailabilityPanel({ monitoring, from, to, showVerdict }: Availab
         />
       </div>
 
-      <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {(["up", "partial", "down", "unknown"] as const).map((state) => (
           <span key={state} className="flex items-center gap-1.5">
             <span
@@ -156,7 +156,7 @@ export function AvailabilityPanel({ monitoring, from, to, showVerdict }: Availab
             ))}
           </ul>
           {outages.length > listedOutages.length && (
-            <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+            <p className="border-t px-3 py-2 text-xs text-muted-foreground">
               {t("iot.devices.monitoring.moreOutages", {
                 count: outages.length - listedOutages.length,
               })}
@@ -166,7 +166,7 @@ export function AvailabilityPanel({ monitoring, from, to, showVerdict }: Availab
       )}
 
       {monitoring.truncated && (
-        <p className="text-muted-foreground text-xs">{t("iot.devices.monitoring.truncated")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.devices.monitoring.truncated")}</p>
       )}
     </div>
   );
@@ -175,7 +175,7 @@ export function AvailabilityPanel({ monitoring, from, to, showVerdict }: Availab
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="text-right">
-      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="font-medium tabular-nums">{value}</p>
     </div>
   );

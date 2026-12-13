@@ -83,10 +83,10 @@ export function DeleteAccountDialog({ userId }: DeleteAccountDialogProps) {
   };
 
   return (
-    <div className="border-destructive/25 bg-destructive/5 flex flex-col gap-4 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-4 rounded-md border border-destructive/25 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1">
-        <h3 className="text-destructive font-medium">{t("dangerZone.delete.title")}</h3>
-        <p className="text-muted-foreground text-sm">{t("dangerZone.delete.description")}</p>
+        <h3 className="font-medium text-destructive">{t("dangerZone.delete.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("dangerZone.delete.description")}</p>
       </div>
 
       <Dialog
@@ -138,12 +138,12 @@ export function DeleteAccountDialog({ userId }: DeleteAccountDialogProps) {
                 >
                   <div>
                     <div className="mb-1.5 flex items-start gap-2">
-                      <AlertTriangle className="text-destructive mt-0.5 h-5 w-5 shrink-0" />
-                      <p className="text-destructive font-medium">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+                      <p className="font-medium text-destructive">
                         {t("dangerZone.delete.warningEraseTitle")}
                       </p>
                     </div>
-                    <ul className="text-muted-foreground list-disc space-y-1 pl-6">
+                    <ul className="list-disc space-y-1 pl-6 text-muted-foreground">
                       <li>{t("dangerZone.delete.warningEraseList.profile")}</li>
                       <li>{t("dangerZone.delete.warningEraseList.email")}</li>
                       <li>{t("dangerZone.delete.warningEraseList.teams")}</li>
@@ -151,12 +151,12 @@ export function DeleteAccountDialog({ userId }: DeleteAccountDialogProps) {
                   </div>
                   <div>
                     <div className="mb-1.5 flex items-start gap-2">
-                      <AlertTriangle className="text-primary mt-0.5 h-5 w-5 shrink-0" />
-                      <p className="text-primary font-medium">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                      <p className="font-medium text-primary">
                         {t("dangerZone.delete.warningPreserveTitle")}
                       </p>
                     </div>
-                    <ul className="text-muted-foreground list-disc space-y-1 pl-6">
+                    <ul className="list-disc space-y-1 pl-6 text-muted-foreground">
                       <li>{t("dangerZone.delete.warningPreserveList.content")}</li>
                     </ul>
                   </div>
@@ -176,7 +176,7 @@ export function DeleteAccountDialog({ userId }: DeleteAccountDialogProps) {
 
             {/* Hand over experiments (fills remaining height, scrolls), or confirm */}
             {isLoadingBlockers ? (
-              <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t("dangerZone.delete.blockers.loading")}
               </div>
@@ -190,9 +190,9 @@ export function DeleteAccountDialog({ userId }: DeleteAccountDialogProps) {
               />
             ) : hasOrganizationBlockers ? null : (
               <div className="space-y-2">
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {t("dangerZone.delete.confirmPrompt")}{" "}
-                  <span className="text-destructive font-semibold">
+                  <span className="font-semibold text-destructive">
                     "{t("dangerZone.delete.confirmWord")}"
                   </span>{" "}
                   {t("dangerZone.delete.confirmSuffix")}

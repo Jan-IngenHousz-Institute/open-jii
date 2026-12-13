@@ -63,7 +63,7 @@ export function ProfileLinkRow({
         type="button"
         variant="ghost"
         size="icon"
-        className="text-muted-foreground hover:text-foreground cursor-grab touch-none active:cursor-grabbing"
+        className="cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
         disabled={!canReorder || isPending}
         aria-label={
           label
@@ -91,7 +91,7 @@ export function ProfileLinkRow({
             aria-describedby={rowErrors.label ? `${labelId}-error` : undefined}
           />
           {rowErrors.label ? (
-            <p id={`${labelId}-error`} className="text-destructive text-xs">
+            <p id={`${labelId}-error`} className="text-xs text-destructive">
               {rowErrors.label}
             </p>
           ) : null}
@@ -111,7 +111,7 @@ export function ProfileLinkRow({
             aria-describedby={rowErrors.url ? `${urlId}-error` : undefined}
           />
           {rowErrors.url ? (
-            <p id={`${urlId}-error`} className="text-destructive text-xs">
+            <p id={`${urlId}-error`} className="text-xs text-destructive">
               {rowErrors.url}
             </p>
           ) : null}

@@ -41,7 +41,7 @@ export function ExperimentActivityPulse({ experimentId }: ExperimentActivityPuls
     return (
       <section className="space-y-3">
         <h2 className="font-bold">{t("experiment.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t("experiment.unavailable")}</p>
+        <p className="text-sm text-muted-foreground">{t("experiment.unavailable")}</p>
       </section>
     );
   }
@@ -96,7 +96,7 @@ export function ExperimentActivityPulse({ experimentId }: ExperimentActivityPuls
     return (
       <section className="space-y-3">
         <h2 className="font-bold">{t("experiment.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t("experiment.quiet")}</p>
+        <p className="text-sm text-muted-foreground">{t("experiment.quiet")}</p>
       </section>
     );
   }

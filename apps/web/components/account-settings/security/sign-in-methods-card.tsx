@@ -54,7 +54,7 @@ export function SignInMethodsCard() {
           session && (
             <div className="flex shrink-0 items-center gap-2">
               {/* A narrow tile keeps the button and lets the address read. */}
-              <Badge variant="secondary" className="@sm:inline-flex hidden">
+              <Badge variant="secondary" className="hidden @sm:inline-flex">
                 {t("signInMethods.emailBadge")}
               </Badge>
               <ChangeEmailDialog currentEmail={session.user.email} />

@@ -46,7 +46,7 @@ export function ConnectedDeviceRow({
   );
 
   return (
-    <View className="bg-jii-mint-light border-jii-mint rounded-2xl border p-3.5">
+    <View className="rounded-2xl border border-jii-mint bg-jii-mint-light p-3.5">
       <View className="flex-row items-center gap-3">
         <View
           className="h-12 w-12 items-center justify-center"
@@ -62,7 +62,7 @@ export function ConnectedDeviceRow({
           >
             {title}
           </Text>
-          <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+          <Text className="mt-0.5 text-[12px] text-muted-body" numberOfLines={1}>
             {secondary.join(" · ")}
           </Text>
         </View>

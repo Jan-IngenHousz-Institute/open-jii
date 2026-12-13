@@ -85,12 +85,12 @@ export function AddGroupMembersDialog({
         </DialogHeader>
 
         {candidates.length === 0 ? (
-          <p className="text-muted-foreground py-4 text-sm">{t("iot.groups.noAddableDevices")}</p>
+          <p className="py-4 text-sm text-muted-foreground">{t("iot.groups.noAddableDevices")}</p>
         ) : (
           <ul className="max-h-72 space-y-1 overflow-y-auto">
             {candidates.map((device) => (
               <li key={device.id}>
-                <label className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5">
+                <label className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted/50">
                   <Checkbox
                     checked={selected.has(device.id)}
                     onCheckedChange={() => {
@@ -98,7 +98,7 @@ export function AddGroupMembersDialog({
                     }}
                   />
                   <span className="text-sm">{resolveDeviceLabel(device, t)}</span>
-                  <span className="text-muted-foreground ml-auto font-mono text-xs">
+                  <span className="ml-auto font-mono text-xs text-muted-foreground">
                     {getSensorFamilyLabel(device.deviceType)}
                   </span>
                 </label>

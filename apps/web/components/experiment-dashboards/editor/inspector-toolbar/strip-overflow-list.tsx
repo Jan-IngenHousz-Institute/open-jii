@@ -46,11 +46,11 @@ export function StripOverflowList({ items, trailingSafetyPx = 0 }: StripOverflow
                 variant="ghost"
                 size="sm"
                 aria-label={moreButtonLabel}
-                className="text-muted-foreground hover:text-foreground hover:bg-accent h-8 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
+                className="h-8 shrink-0 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <Settings2 className="size-3.5" />
                 <span className="hidden font-medium md:inline">{moreButtonLabel}</span>
-                <span className="text-muted-foreground hidden font-normal md:inline">
+                <span className="hidden font-normal text-muted-foreground md:inline">
                   +{overflowItems.length}
                 </span>
               </Button>
@@ -73,7 +73,7 @@ export function StripOverflowList({ items, trailingSafetyPx = 0 }: StripOverflow
       <StripShadowProvider value={true}>
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-[9999px] -top-[9999px] flex items-center gap-1 opacity-0"
+          className="pointer-events-none absolute -top-[9999px] -left-[9999px] flex items-center gap-1 opacity-0"
         >
           <div ref={shadowItemsRef} className="flex items-center gap-1">
             {items.map((item) => (
@@ -87,11 +87,11 @@ export function StripOverflowList({ items, trailingSafetyPx = 0 }: StripOverflow
             variant="ghost"
             size="sm"
             tabIndex={-1}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent h-8 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
+            className="h-8 shrink-0 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Settings2 className="size-3.5" />
             <span className="hidden font-medium md:inline">{moreButtonLabel}</span>
-            <span className="text-muted-foreground hidden font-normal md:inline">
+            <span className="hidden font-normal text-muted-foreground md:inline">
               +{items.length}
             </span>
           </Button>

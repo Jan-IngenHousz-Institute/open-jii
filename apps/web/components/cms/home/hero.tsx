@@ -59,7 +59,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({ heroData, preview, locale })
       >
         <Button
           variant="secondary"
-          className="shadow-xs hover:bg-card group px-5 py-6 font-semibold transition-all duration-300 ease-out hover:scale-[1.03]"
+          className="group px-5 py-6 font-semibold shadow-xs transition-all duration-300 ease-out hover:scale-[1.03] hover:bg-card"
           {...inspectorProps({ entryId: button.sys.id, fieldId: "label" })}
         >
           <div className="flex items-center space-x-2">
@@ -118,7 +118,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({ heroData, preview, locale })
           {/* Badge */}
           {currentHero.badge && (
             <div
-              className={`backdrop-blur-xs mb-6 inline-flex items-center rounded-full px-4 py-1.5 text-sm ring-1 ${heroBadge}`}
+              className={`mb-6 inline-flex items-center rounded-full px-4 py-1.5 text-sm ring-1 backdrop-blur-xs ${heroBadge}`}
               {...inspectorProps({ fieldId: "badge" })}
             >
               {currentHero.badge}

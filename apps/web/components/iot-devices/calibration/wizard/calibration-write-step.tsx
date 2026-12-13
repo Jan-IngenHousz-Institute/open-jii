@@ -63,11 +63,11 @@ export function CalibrationWriteStep({
     if (!showsCheck) return null;
     return (
       <section className="space-y-3">
-        <h3 className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {t("iot.calibration.write.verifyHeading")}
         </h3>
         {isVerifying && (
-          <p className="text-muted-foreground text-sm">{t("iot.calibration.write.verifying")}</p>
+          <p className="text-sm text-muted-foreground">{t("iot.calibration.write.verifying")}</p>
         )}
         <CalibrationCaptureProgress events={verifyEvents} isRunning={isVerifying} />
         {verificationError !== null && (

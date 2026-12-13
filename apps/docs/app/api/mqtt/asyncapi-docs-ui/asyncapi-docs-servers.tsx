@@ -13,8 +13,8 @@ export default function AsyncApiDocsServers({ servers }: AsyncApiDocsServersProp
         Servers
       </h2>
       {Object.entries(servers).map(([name, server]) => (
-        <div key={name} className="border-fd-border bg-fd-card mb-4 rounded-lg border">
-          <div className="border-fd-border border-b px-4 py-3">
+        <div key={name} className="mb-4 rounded-lg border border-fd-border bg-fd-card">
+          <div className="border-b border-fd-border px-4 py-3">
             <h3 id={name} className="text-lg font-medium">
               {name}
             </h3>

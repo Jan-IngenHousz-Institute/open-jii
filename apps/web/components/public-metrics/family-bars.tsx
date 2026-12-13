@@ -28,14 +28,14 @@ export function FamilyBars({ families, unresolved, locale }: FamilyBarsProps) {
 
   const renderRow = (family: MetricsFamily) => (
     <li key={family.family} className="flex items-center gap-3">
-      <span className="text-foreground w-28 truncate text-sm">{familyLabel(family.family)}</span>
-      <span className="bg-muted h-4 flex-1 overflow-hidden rounded">
+      <span className="w-28 truncate text-sm text-foreground">{familyLabel(family.family)}</span>
+      <span className="h-4 flex-1 overflow-hidden rounded bg-muted">
         <span
-          className="bg-primary block h-full rounded"
+          className="block h-full rounded bg-primary"
           style={{ width: `${(family.measurements / max) * 100}%` }}
         />
       </span>
-      <span className="text-muted-foreground w-14 text-right text-sm tabular-nums">
+      <span className="w-14 text-right text-sm text-muted-foreground tabular-nums">
         {formatCount(family.measurements)}
       </span>
     </li>
@@ -43,10 +43,10 @@ export function FamilyBars({ families, unresolved, locale }: FamilyBarsProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-foreground text-sm font-medium">{t("families.title")}</h3>
+      <h3 className="text-sm font-medium text-foreground">{t("families.title")}</h3>
       <ul className="flex flex-col gap-2">{families.map(renderRow)}</ul>
       {unresolved > 0 ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("families.unresolved", {
             count: formatCount(unresolved),
             share: new Intl.NumberFormat(locale, {

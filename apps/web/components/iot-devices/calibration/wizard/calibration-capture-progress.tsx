@@ -42,14 +42,14 @@ export function CalibrationCaptureProgress({
     if (event.kind === "series") {
       return (
         <li key={index} className="flex items-center gap-2">
-          <CheckCircle2 className="text-status-active size-4 shrink-0" aria-hidden />
+          <CheckCircle2 className="size-4 shrink-0 text-status-active" aria-hidden />
           {t("iot.calibration.capture.series", { series: event.series, count: event.rows })}
         </li>
       );
     }
     if (event.kind === "skipped") {
       return (
-        <li key={index} className="text-muted-foreground flex items-center gap-2">
+        <li key={index} className="flex items-center gap-2 text-muted-foreground">
           <SkipForward className="size-4 shrink-0" aria-hidden />
           {t("iot.calibration.capture.skipped", { series: event.series, reason: event.reason })}
         </li>
@@ -57,7 +57,7 @@ export function CalibrationCaptureProgress({
     }
     if (event.kind === "retake") {
       return (
-        <li key={index} className="text-muted-foreground flex items-center gap-2">
+        <li key={index} className="flex items-center gap-2 text-muted-foreground">
           <RotateCcw className="size-4 shrink-0" aria-hidden />
           {t("iot.calibration.capture.retaken", {
             series: event.series,
@@ -92,7 +92,7 @@ export function CalibrationCaptureProgress({
                 })}
           </p>
           {hasSetpoint && (
-            <p className="text-muted-foreground shrink-0 text-xs tabular-nums">
+            <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {t("iot.calibration.capture.setpoint", {
                 index: setpoint.index + 1,
                 total: setpoint.total,

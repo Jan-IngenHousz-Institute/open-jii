@@ -6,7 +6,7 @@ interface AsyncApiDocsMessagesProps {
 
 function CodeBlock({ value }: { value: unknown }) {
   return (
-    <pre className="border-fd-border bg-fd-secondary overflow-x-auto rounded-lg border p-3 text-xs">
+    <pre className="overflow-x-auto rounded-lg border border-fd-border bg-fd-secondary p-3 text-xs">
       <code>{JSON.stringify(value, null, 2)}</code>
     </pre>
   );
@@ -21,13 +21,13 @@ export default function AsyncApiDocsMessages({ messages }: AsyncApiDocsMessagesP
         Messages
       </h2>
       {Object.entries(messages).map(([messageName, message]) => (
-        <div key={messageName} className="border-fd-border bg-fd-card mb-6 rounded-lg border">
-          <div className="border-fd-border border-b px-4 py-3">
+        <div key={messageName} className="mb-6 rounded-lg border border-fd-border bg-fd-card">
+          <div className="border-b border-fd-border px-4 py-3">
             <h3 id={messageName.toLowerCase()} className="text-lg font-medium">
               {message.title ?? messageName}
             </h3>
             {message.summary && (
-              <p className="text-fd-muted-foreground mt-1 text-sm italic">{message.summary}</p>
+              <p className="mt-1 text-sm text-fd-muted-foreground italic">{message.summary}</p>
             )}
           </div>
           <div className="px-4 py-3">

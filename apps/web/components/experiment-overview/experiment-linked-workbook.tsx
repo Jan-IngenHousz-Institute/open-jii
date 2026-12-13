@@ -76,13 +76,13 @@ export function ExperimentLinkedWorkbook({
       <Card className="shadow-none">
         <CardContent>
           <div className="flex items-center gap-3">
-            <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
-              <BookOpen className="text-muted-foreground h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">
+              <BookOpen className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="min-w-0">
               <h3 className="truncate text-sm font-semibold">{workbook.name}</h3>
               <div className="flex items-center gap-2">
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {t("workbooks.lastUpdate")}: {formatDate(workbook.updatedAt)}
                   {author && <> · {author}</>}
                 </p>
@@ -98,13 +98,13 @@ export function ExperimentLinkedWorkbook({
           </div>
 
           {plainDescription && (
-            <p className="text-muted-foreground mt-3 line-clamp-2 text-sm">{plainDescription}</p>
+            <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{plainDescription}</p>
           )}
 
           {hasCells ? (
             <WorkbookCellSummary counts={Object.fromEntries(cellSummary)} className="mt-3" />
           ) : (
-            <p className="text-muted-foreground mt-3 text-sm italic">{t("workbooks.noCells")}</p>
+            <p className="mt-3 text-sm text-muted-foreground italic">{t("workbooks.noCells")}</p>
           )}
         </CardContent>
       </Card>

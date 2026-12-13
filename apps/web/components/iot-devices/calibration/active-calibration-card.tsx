@@ -72,10 +72,10 @@ export function ActiveCalibrationCard({
   function renderBlock([name, block]: (typeof blocks)[number]) {
     return (
       <div key={name} className="space-y-1">
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">{name}</p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{name}</p>
         <div className="flex flex-wrap items-center gap-2">
           {renderWriteState(block)}
-          <span className="text-muted-foreground text-xs">
+          <span className="text-xs text-muted-foreground">
             {t("iot.calibration.active.validFrom", {
               date: new Date(block.validFrom).toLocaleString(locale),
             })}

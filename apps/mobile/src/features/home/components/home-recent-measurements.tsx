@@ -12,8 +12,8 @@ import { useTranslation } from "~/shared/i18n";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { showAlert } from "~/shared/ui/AlertDialog";
 import { Card } from "~/shared/ui/Card";
-import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { RowItem } from "~/shared/ui/RowItem";
 
 const DOCS_URL = "https://docs.openjii.org/docs/introduction/overview";
 
@@ -59,21 +59,21 @@ export function HomeRecentMeasurements() {
         </Text>
         {!isEmpty && (
           <Pressable onPress={() => router.push("/(tabs)/recent-measurements")} hitSlop={8}>
-            <Text className="text-primary text-[14px] font-bold">{t("recent.seeAll")}</Text>
+            <Text className="text-[14px] font-bold text-primary">{t("recent.seeAll")}</Text>
           </Pressable>
         )}
       </View>
 
       {isEmpty ? (
         <Card tone="white" padded>
-          <Text className="text-muted-body text-center text-[13px]">{t("recent.emptyHint")}</Text>
+          <Text className="text-center text-[13px] text-muted-body">{t("recent.emptyHint")}</Text>
           <Pressable
             onPress={() => void handleOpenDocs()}
             className="mt-3 flex-row items-center justify-center gap-1.5"
             hitSlop={8}
           >
             <BookOpen size={16} color={themeColors.brand} />
-            <Text className="text-primary text-[13px] font-bold">{t("recent.emptyCtaDocs")}</Text>
+            <Text className="text-[13px] font-bold text-primary">{t("recent.emptyCtaDocs")}</Text>
           </Pressable>
         </Card>
       ) : (

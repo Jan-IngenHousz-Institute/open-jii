@@ -60,7 +60,7 @@ export function CredentialConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
           {warning !== undefined && (
-            <p className="text-status-stale-foreground text-sm font-medium">{warning}</p>
+            <p className="text-sm font-medium text-status-stale-foreground">{warning}</p>
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>

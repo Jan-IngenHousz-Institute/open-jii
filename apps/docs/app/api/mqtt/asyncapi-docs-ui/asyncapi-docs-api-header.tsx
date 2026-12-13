@@ -16,17 +16,17 @@ export default function AsyncApiDocsApiHeader({ info, servers }: AsyncApiDocsApi
       <h1 className="mb-4 text-3xl font-bold">{info.title}</h1>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <span className="bg-fd-primary/10 text-fd-primary rounded px-2 py-1 text-sm font-medium">
+        <span className="rounded bg-fd-primary/10 px-2 py-1 text-sm font-medium text-fd-primary">
           v{info.version}
         </span>
         {protocol && (
-          <span className="bg-fd-accent text-fd-accent-foreground rounded px-2 py-1 text-sm font-medium">
+          <span className="rounded bg-fd-accent px-2 py-1 text-sm font-medium text-fd-accent-foreground">
             {protocol}
           </span>
         )}
       </div>
 
-      <div className="border-fd-border bg-fd-card text-fd-muted-foreground mb-8 rounded-lg border p-4">
+      <div className="mb-8 rounded-lg border border-fd-border bg-fd-card p-4 text-fd-muted-foreground">
         <strong className="text-fd-foreground">API Information:</strong> {info.description}
       </div>
     </>

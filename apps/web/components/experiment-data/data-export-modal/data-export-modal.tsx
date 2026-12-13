@@ -129,7 +129,7 @@ export function DataExportModal({
             {anonymizeOverride !== undefined &&
               experimentAnonymize !== undefined &&
               anonymizeOverride !== experimentAnonymize && (
-                <span className="text-muted-foreground ml-1.5 font-normal">
+                <span className="ml-1.5 font-normal text-muted-foreground">
                   ({t("experimentData.exportModal.overridingDefault")})
                 </span>
               )}

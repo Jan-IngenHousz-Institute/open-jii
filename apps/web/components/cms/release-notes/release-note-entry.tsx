@@ -111,7 +111,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
               category.dotClassName,
             )}
           />
-          {!isLast && <span className="bg-border mt-1 w-px flex-1" />}
+          {!isLast && <span className="mt-1 w-px flex-1 bg-border" />}
         </div>
 
         <div className="flex flex-1 gap-5 pb-9">
@@ -129,7 +129,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
               />
               {dateLabel && (
                 <span
-                  className="text-muted-foreground font-mono text-xs tabular-nums"
+                  className="font-mono text-xs text-muted-foreground tabular-nums"
                   {...inspectorProps({ fieldId: "publishedAt" })}
                 >
                   {dateLabel}
@@ -138,7 +138,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
             </div>
 
             <h3
-              className="text-foreground text-lg font-semibold leading-snug"
+              className="text-lg leading-snug font-semibold text-foreground"
               {...inspectorProps({ fieldId: "title" })}
             >
               {href ? (
@@ -146,7 +146,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                   href={href}
                   target={linkTarget}
                   rel={linkRel}
-                  className="hover:text-primary transition-colors"
+                  className="transition-colors hover:text-primary"
                 >
                   {live.title}
                 </a>
@@ -157,7 +157,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
 
             {live.summary && (
               <p
-                className="text-muted-foreground text-sm"
+                className="text-sm text-muted-foreground"
                 {...inspectorProps({ fieldId: "summary" })}
               >
                 {live.summary}
@@ -172,7 +172,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                       href={href}
                       target={linkTarget}
                       rel={linkRel}
-                      className="text-primary inline-flex w-fit items-center gap-1 text-sm font-medium hover:underline"
+                      className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
                     >
                       {t("whatsNew.readMore")}
                       <ArrowRight className="size-3.5" />
@@ -182,7 +182,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                       <button
                         type="button"
                         onClick={() => setExpanded((prev) => !prev)}
-                        className="text-primary w-fit text-sm font-medium hover:underline"
+                        className="w-fit text-sm font-medium text-primary hover:underline"
                         aria-expanded={expanded}
                       >
                         {expanded ? t("whatsNew.showLess") : t("whatsNew.showMore")}
@@ -195,7 +195,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                       href={live.cta?.url ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm transition-colors"
+                      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
                       {...inspectorProps({ fieldId: "cta" })}
                     >
                       {live.cta?.label}
@@ -248,7 +248,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
   }
 
   return (
-    <article className="border-border bg-card shadow-xs hover:border-primary/30 overflow-hidden rounded-lg border transition-colors">
+    <article className="overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-primary/30">
       {media?.url && (
         <div {...inspectorProps({ fieldId: "media" })}>
           {isVideoAsset(media.contentType) ? (
@@ -285,7 +285,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
           </Badge>
           {relativeTime && (
             <p
-              className="text-muted-foreground text-xs"
+              className="text-xs text-muted-foreground"
               {...inspectorProps({ fieldId: "publishedAt" })}
             >
               {relativeTime}
@@ -295,7 +295,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
 
         <div className="flex items-start justify-between gap-3">
           <h3
-            className="text-foreground flex-1 text-[15px] font-semibold leading-snug"
+            className="flex-1 text-[15px] leading-snug font-semibold text-foreground"
             {...inspectorProps({ fieldId: "title" })}
           >
             {href ? (
@@ -303,7 +303,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
                 href={href}
                 target={linkTarget}
                 rel={linkRel}
-                className="hover:text-primary transition-colors"
+                className="transition-colors hover:text-primary"
               >
                 {live.title}
               </a>
@@ -315,7 +315,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
 
         {live.summary && (
           <p
-            className="text-muted-foreground text-sm leading-5"
+            className="text-sm leading-5 text-muted-foreground"
             {...inspectorProps({ fieldId: "summary" })}
           >
             {live.summary}
@@ -328,7 +328,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
               href={href}
               target={linkTarget}
               rel={linkRel}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex w-fit items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+              className="inline-flex w-fit items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
               {t("whatsNew.readMore")}
               <ArrowRight className="size-3.5" />
@@ -338,7 +338,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => !prev)}
-                className="text-primary hover:bg-primary/10 w-fit rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+                className="w-fit rounded-md px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
                 aria-expanded={expanded}
               >
                 {expanded ? t("whatsNew.showLess") : t("whatsNew.showMore")}
@@ -364,7 +364,7 @@ export const ReleaseNoteEntry: React.FC<ReleaseNoteEntryProps> = ({
 
         {expanded && live.body?.json && (
           <div
-            className="border-border border-t pt-3 text-sm [&_*]:text-sm"
+            className="border-t border-border pt-3 text-sm [&_*]:text-sm"
             {...inspectorProps({ fieldId: "body" })}
           >
             <CtfRichText json={live.body.json} />

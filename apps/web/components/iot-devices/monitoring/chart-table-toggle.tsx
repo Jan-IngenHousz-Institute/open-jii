@@ -28,7 +28,7 @@ export function ChartTableToggle({ view, onViewChange }: ChartTableToggleProps) 
       size="sm"
       value={view}
       onValueChange={handleChange}
-      className="bg-muted rounded-md p-0.5"
+      className="rounded-md bg-muted p-0.5"
     >
       <ToggleGroupItem value="chart" aria-label={t("iot.devices.monitoring.viewChart")}>
         <BarChart3 className="h-3.5 w-3.5" />

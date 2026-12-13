@@ -122,11 +122,11 @@ export function ArrayExpandedContent({ data }: ArrayExpandedContentProps) {
     <div className="w-full p-4">
       <div className="w-full space-y-3">
         {items.map((item, index) => (
-          <div key={index} className="border-border bg-card rounded border p-3">
+          <div key={index} className="rounded border border-border bg-card p-3">
             <div className="space-y-1">
               {Object.entries(item).map(([key, value]) => (
                 <div key={key} className="flex gap-2 text-sm">
-                  <span className="text-foreground font-medium">{key}:</span>
+                  <span className="font-medium text-foreground">{key}:</span>
                   <span className="text-muted-foreground">{formatValue(value)}</span>
                 </div>
               ))}

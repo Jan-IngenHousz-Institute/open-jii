@@ -52,10 +52,10 @@ export function DeviceExperimentRow({
   if (experiment.bound) {
     return (
       <li className="flex items-center gap-3 px-3 py-2.5">
-        <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
+        <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden />
         <IntentLink
           href={`/${locale}/platform/experiments/${experiment.id}`}
-          className="focus-visible:ring-primary/40 focus-visible:outline-hidden min-w-0 flex-1 truncate text-sm font-medium hover:underline focus-visible:ring-2"
+          className="min-w-0 flex-1 truncate text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
         >
           {experiment.name}
         </IntentLink>
@@ -67,7 +67,7 @@ export function DeviceExperimentRow({
 
   return (
     <li>
-      <Label className="hover:bg-muted/30 flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal">
+      <Label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal hover:bg-muted/30">
         <Checkbox
           checked={selected}
           onCheckedChange={(checked) => {

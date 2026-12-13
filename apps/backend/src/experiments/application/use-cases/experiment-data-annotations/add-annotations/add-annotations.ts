@@ -66,20 +66,18 @@ export class AddAnnotationsUseCase {
 
     // The right to contribute here is enforced by @CanAccess.
     const now = new Date();
-    const records = data.rowIds.map(
-      (rowId): AnnotationRecord => ({
-        id: randomUUID(),
-        experimentId,
-        tableName: data.tableName,
-        rowId,
-        type: data.annotation.type,
-        contentText: data.annotation.content.text ?? null,
-        flagType: isFlagContent(data.annotation.content) ? data.annotation.content.flagType : null,
-        createdBy: userId,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    );
+    const records = data.rowIds.map((rowId): AnnotationRecord => ({
+      id: randomUUID(),
+      experimentId,
+      tableName: data.tableName,
+      rowId,
+      type: data.annotation.type,
+      contentText: data.annotation.content.text ?? null,
+      flagType: isFlagContent(data.annotation.content) ? data.annotation.content.flagType : null,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now,
+    }));
 
     const written = await this.annotationsRepository.transaction(async (tx) => {
       await this.annotationsRepository.insert(tx, records);

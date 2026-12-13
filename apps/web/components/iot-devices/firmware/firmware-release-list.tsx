@@ -41,11 +41,11 @@ export function FirmwareReleaseList({ releases, installedVersion }: FirmwareRele
       <a
         key={asset.name}
         href={asset.downloadUrl}
-        className="bg-muted hover:bg-muted/70 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors"
+        className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium transition-colors hover:bg-muted/70"
       >
         <Download className="size-3 shrink-0" aria-hidden />
         <span className="max-w-48 truncate">{asset.name}</span>
-        <span className="text-muted-foreground font-normal">{formatFileSize(asset.sizeBytes)}</span>
+        <span className="font-normal text-muted-foreground">{formatFileSize(asset.sizeBytes)}</span>
       </a>
     );
   }
@@ -63,7 +63,7 @@ export function FirmwareReleaseList({ releases, installedVersion }: FirmwareRele
             <Badge variant="outline">{t("iot.devices.firmware.prerelease")}</Badge>
           )}
           {isInstalled && <Badge variant="outline">{t("iot.devices.firmware.installed")}</Badge>}
-          <span className="text-muted-foreground ml-auto text-xs">
+          <span className="ml-auto text-xs text-muted-foreground">
             {formatShortDate(release.publishedAt, locale)}
           </span>
         </div>
@@ -79,7 +79,7 @@ export function FirmwareReleaseList({ releases, installedVersion }: FirmwareRele
             href={release.releaseUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-1 text-xs"
+            className="inline-flex items-center gap-1 px-1 text-xs text-muted-foreground hover:text-foreground"
           >
             {t("iot.devices.firmware.viewOnGitHub")}
             <ExternalLink className="size-3" aria-hidden />
@@ -107,7 +107,7 @@ export function FirmwareReleaseList({ releases, installedVersion }: FirmwareRele
       <ul className="divide-y rounded-lg border">{firmware.map(renderRelease)}</ul>
 
       <Collapsible>
-        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs">
+        <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           {t("iot.devices.firmware.toolingReleases", { count: tooling.length })}
           <ChevronDown className="size-3" aria-hidden />
         </CollapsibleTrigger>

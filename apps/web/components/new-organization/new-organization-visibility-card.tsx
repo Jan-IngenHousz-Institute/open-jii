@@ -98,10 +98,10 @@ function VisibilityOption({
             isSelected ? "border-primary" : "border-input",
           )}
         >
-          {isSelected ? <span className="bg-primary h-2 w-2 rounded-full" /> : null}
+          {isSelected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
         </span>
       </span>
-      <span className="text-muted-foreground mt-1.5 block text-xs leading-relaxed">
+      <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">
         {description}
       </span>
     </Button>

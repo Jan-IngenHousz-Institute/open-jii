@@ -141,7 +141,7 @@ export function LoadedTableView({
 
   return (
     <div className="flex h-full min-h-0 flex-col text-xs" data-shortcut-list="">
-      <div className="text-muted-foreground min-h-0 flex-1 overflow-auto [&_td]:px-2 [&_td]:py-1 [&_td_*]:!text-xs [&_th]:h-8 [&_th]:px-2">
+      <div className="min-h-0 flex-1 overflow-auto text-muted-foreground [&_td]:px-2 [&_td]:py-1 [&_td_*]:!text-xs [&_th]:h-8 [&_th]:px-2">
         <Table className="w-max min-w-full text-xs">
           {isInitialHeaderLoad ? (
             <SkeletonTableHeader columnCount={SKELETON_FALLBACK_COLUMN_COUNT} />

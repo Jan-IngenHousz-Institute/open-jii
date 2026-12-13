@@ -9,7 +9,7 @@ interface VisualizationMetaFieldProps {
 export function VisualizationMetaField({ label, value, mono }: VisualizationMetaFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+      <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
         {label}
       </span>
       {/* A fully-qualified table identifier has no break opportunity, so

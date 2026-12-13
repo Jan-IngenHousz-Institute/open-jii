@@ -9,9 +9,9 @@ import {
 import { useRequestJoinExperiment } from "~/features/experiments/hooks/use-request-join-experiment";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
 
 interface ExperimentJoinRequestSheetProps {
   experimentId: string;
@@ -70,10 +70,10 @@ export const ExperimentJoinRequestSheet = forwardRef<
       android_keyboardInputMode="adjustResize"
     >
       <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Text className="text-on-surface font-poppins-bold text-[17px]">
+        <Text className="font-poppins-bold text-[17px] text-on-surface">
           {t("experiments:join.sheetTitle", { name: experimentName })}
         </Text>
-        <Text className="text-muted-body mt-1 text-[12.5px]">
+        <Text className="mt-1 text-[12.5px] text-muted-body">
           {t("experiments:join.sheetHint")}
         </Text>
 
@@ -92,7 +92,7 @@ export const ExperimentJoinRequestSheet = forwardRef<
             containerStyle={{ marginBottom: 0 }}
             style={{ height: 88 }}
           />
-          <Text className="text-muted-body mt-1 text-right text-[11px]">
+          <Text className="mt-1 text-right text-[11px] text-muted-body">
             {t("experiments:join.messageCounter", {
               n: message.length,
               max: JOIN_MESSAGE_MAX_LENGTH,
@@ -109,7 +109,7 @@ export const ExperimentJoinRequestSheet = forwardRef<
             size="lg"
           />
           {isOffline ? (
-            <Text className="text-muted-body text-center text-[12px]">
+            <Text className="text-center text-[12px] text-muted-body">
               {t("experiments:join.offlineHint")}
             </Text>
           ) : null}

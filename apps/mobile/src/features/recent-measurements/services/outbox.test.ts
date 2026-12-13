@@ -66,9 +66,8 @@ async function freshOutbox(
   vi.resetModules();
   const outboxMod = await import("~/features/recent-measurements/services/outbox");
   const errorsMod = await import("~/features/connection/services/mqtt/mqtt-errors");
-  const largeErrorsMod = await import(
-    "~/features/recent-measurements/services/large-upload-errors"
-  );
+  const largeErrorsMod =
+    await import("~/features/recent-measurements/services/large-upload-errors");
   const outbox = outboxMod.createOutbox({
     transport,
     largeTransport: opts?.largeTransport ?? makeTransport(),

@@ -88,7 +88,7 @@ export function UploadTargetPicker({
                 disabled={disabled}
               />
               {fieldState.error?.message && (
-                <p className="text-destructive text-xs">{fieldState.error.message}</p>
+                <p className="text-xs text-destructive">{fieldState.error.message}</p>
               )}
             </div>
           )}
@@ -119,12 +119,12 @@ export function UploadTargetPicker({
                 </SelectContent>
               </Select>
               {!hasExistingTables && !canManage ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {t("experimentData.uploadDataModal.existingTable.noneAvailable")}
                 </p>
               ) : null}
               {fieldState.error?.message && (
-                <p className="text-destructive text-xs">{fieldState.error.message}</p>
+                <p className="text-xs text-destructive">{fieldState.error.message}</p>
               )}
             </div>
           )}

@@ -132,7 +132,7 @@ export function ReferenceLineRow({
           onClick={onRemove}
           aria-label={t("workspace.style.referenceLineRemove")}
         >
-          <Trash2 className="text-muted-foreground h-4 w-4" />
+          <Trash2 className="h-4 w-4 text-muted-foreground" />
         </Button>
       </div>
 

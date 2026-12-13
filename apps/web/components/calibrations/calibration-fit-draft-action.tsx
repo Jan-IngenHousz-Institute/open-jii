@@ -47,7 +47,7 @@ export function CalibrationFitDraftAction({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground -mr-2.5 h-7"
+          className="-mr-2.5 h-7 text-muted-foreground"
         >
           <Wand2 className="size-3.5" aria-hidden />
           {t("iot.calibration.fit.draft")}

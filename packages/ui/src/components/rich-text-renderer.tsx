@@ -45,7 +45,7 @@ export function RichTextRenderer({
   );
 
   if (!content || content === "<p><br></p>") {
-    return <p className="text-muted-foreground text-sm italic">No description provided</p>;
+    return <p className="text-sm text-muted-foreground italic">No description provided</p>;
   }
 
   const lineClampStyle = truncate ? { WebkitLineClamp: maxLines } : {};

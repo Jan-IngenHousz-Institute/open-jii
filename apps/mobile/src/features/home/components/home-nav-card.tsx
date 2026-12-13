@@ -36,8 +36,8 @@ export function HomeNavCard({
   const themeColors = useThemeColors();
 
   return (
-    <Pressable onPress={onPress} className="mb-1 mt-3" accessibilityRole="button">
-      <View className="bg-card shadow-xs rounded-2xl p-3.5 shadow-black/10">
+    <Pressable onPress={onPress} className="mt-3 mb-1" accessibilityRole="button">
+      <View className="rounded-2xl bg-card p-3.5 shadow-xs shadow-black/10">
         <View className="flex-row items-center">
           <View
             className={cn(
@@ -53,13 +53,13 @@ export function HomeNavCard({
 
           <View className="min-w-0 flex-1">
             <Text
-              className="text-on-surface text-[15px]"
+              className="text-[15px] text-on-surface"
               style={{ fontFamily: "Poppins-Bold" }}
               numberOfLines={1}
             >
               {title}
             </Text>
-            <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+            <Text className="mt-0.5 text-[12px] text-muted-body" numberOfLines={1}>
               {subtitle}
             </Text>
           </View>

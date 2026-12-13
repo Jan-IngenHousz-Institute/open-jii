@@ -43,7 +43,7 @@ export function NumericRangeInput({ value, onChange, errorMessageId }: NumericRa
         {...errorProps}
         onChange={(e) => updateBound(0, e.target.value)}
       />
-      <span className="text-muted-foreground shrink-0 text-xs">→</span>
+      <span className="shrink-0 text-xs text-muted-foreground">→</span>
       <Input
         type="number"
         className="h-9 flex-1"

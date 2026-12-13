@@ -24,7 +24,7 @@ export function NoDeviceState() {
   return (
     <View className="flex-1">
       <View className="flex-1 items-center justify-center p-6">
-        <Text className="text-muted-foreground text-center text-sm">
+        <Text className="text-center text-sm text-muted-foreground">
           {t("measurementFlow:measurementNode.noDevice.connectFirst")}
         </Text>
       </View>

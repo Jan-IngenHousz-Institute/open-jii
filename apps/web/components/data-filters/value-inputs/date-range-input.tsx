@@ -156,7 +156,7 @@ export function DateRangeInput({
             />
             <Separator />
             <div className="flex items-center gap-2 p-3">
-              <span className="text-muted-foreground text-xs">{t("dataFilters.rangeFrom")}</span>
+              <span className="text-xs text-muted-foreground">{t("dataFilters.rangeFrom")}</span>
               <Input
                 type="time"
                 className="h-8 w-[100px]"
@@ -164,7 +164,7 @@ export function DateRangeInput({
                 onChange={(e) => handleStartTime(e.target.value)}
                 disabled={!start}
               />
-              <span className="text-muted-foreground text-xs">{t("dataFilters.rangeTo")}</span>
+              <span className="text-xs text-muted-foreground">{t("dataFilters.rangeTo")}</span>
               <Input
                 type="time"
                 className="h-8 w-[100px]"

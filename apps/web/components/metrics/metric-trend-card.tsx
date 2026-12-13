@@ -63,7 +63,7 @@ export function MetricTrendCard({
         />
       </CardContent>
       {footer === undefined ? null : (
-        <CardFooter className="text-muted-foreground mt-auto text-xs">{footer}</CardFooter>
+        <CardFooter className="mt-auto text-xs text-muted-foreground">{footer}</CardFooter>
       )}
     </Card>
   );

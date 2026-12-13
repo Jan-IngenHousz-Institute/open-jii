@@ -7,7 +7,8 @@ import { focusCommandRoot } from "./focus-command-root";
 import { ValueList } from "./value-list";
 
 interface ValueListContentProps
-  extends Omit<React.ComponentPropsWithoutRef<typeof PopoverContent>, "onOpenAutoFocus">,
+  extends
+    Omit<React.ComponentPropsWithoutRef<typeof PopoverContent>, "onOpenAutoFocus">,
     Pick<React.ComponentProps<typeof ValueList>, "filter" | "onLeave"> {}
 
 /** A filter's values as a checkbox list in a popover. */

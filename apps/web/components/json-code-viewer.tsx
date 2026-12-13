@@ -75,7 +75,7 @@ export const JsonCodeViewer: FC<JsonCodeViewerProps> = ({
               void handleCopy();
             }}
           >
-            {copied ? <Check className="text-primary size-3" /> : <Copy className="size-3" />}
+            {copied ? <Check className="size-3 text-primary" /> : <Copy className="size-3" />}
           </Button>
         </>
       }

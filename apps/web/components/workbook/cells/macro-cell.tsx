@@ -256,21 +256,21 @@ export function MacroCellComponent({
             {forkedFrom ? (
               <IntentLink
                 href={`/platform/macros/${forkedFrom}`}
-                className="text-primary hover:text-primary text-xs underline underline-offset-2"
+                className="text-xs text-primary underline underline-offset-2 hover:text-primary"
               >
                 {t("cells.forkedFrom")}
               </IntentLink>
             ) : null}
             {isReadOnlyWithoutUpdate ? (
               <>
-                <span className="text-muted-foreground text-xs">{t("cells.macroReadOnly")}</span>
+                <span className="text-xs text-muted-foreground">{t("cells.macroReadOnly")}</span>
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-muted-foreground hover:text-primary h-6 w-6 shrink-0 p-0"
+                        className="h-6 w-6 shrink-0 p-0 text-muted-foreground hover:text-primary"
                         aria-label={t("cells.fork")}
                         onClick={() => void handleFork()}
                         disabled={isForking}
@@ -304,7 +304,7 @@ export function MacroCellComponent({
             asChild
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-primary h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground hover:text-primary"
             title="Open macro in new tab"
           >
             <IntentLink
@@ -338,18 +338,18 @@ export function MacroCellComponent({
               </SelectContent>
             </Select>
           ) : (
-            <span className="text-muted-foreground px-2 text-xs">
+            <span className="px-2 text-xs text-muted-foreground">
               {languageLabels[displayLanguage]}
             </span>
           )}
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground"
             onClick={handleCopy}
           >
             {copied ? (
-              <Check className="text-status-active-foreground h-3 w-3" />
+              <Check className="h-3 w-3 text-status-active-foreground" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -359,7 +359,7 @@ export function MacroCellComponent({
     >
       {macroLoading ? (
         <div className="flex items-center justify-center py-6">
-          <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
       ) : localCode != null || macroCode != null ? (
         <WorkbookCodeEditor
@@ -372,7 +372,7 @@ export function MacroCellComponent({
           syntaxLinting={isEditable}
         />
       ) : (
-        <p className="text-muted-foreground px-3 py-4 text-xs">Could not load macro code</p>
+        <p className="px-3 py-4 text-xs text-muted-foreground">Could not load macro code</p>
       )}
     </CellWrapper>
   );

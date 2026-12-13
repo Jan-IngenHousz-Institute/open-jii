@@ -13,10 +13,10 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
         Operations
       </h2>
       {Object.entries(channels).map(([channelName, channel]) => (
-        <div key={channelName} className="border-fd-border bg-fd-card mb-6 rounded-lg border">
-          <div className="border-fd-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <div key={channelName} className="mb-6 rounded-lg border border-fd-border bg-fd-card">
+          <div className="flex flex-wrap items-center gap-2 border-b border-fd-border px-4 py-3">
             {channel.subscribe && (
-              <span className="bg-fd-primary/10 text-fd-primary rounded px-2 py-0.5 text-xs font-semibold">
+              <span className="rounded bg-fd-primary/10 px-2 py-0.5 text-xs font-semibold text-fd-primary">
                 SUBSCRIBE
               </span>
             )}
@@ -25,12 +25,12 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
                 PUBLISH
               </span>
             )}
-            <code className="break-all text-sm">{channelName}</code>
+            <code className="text-sm break-all">{channelName}</code>
           </div>
           <div className="px-4 py-3">
             {channel.description && (
               <div
-                className="text-fd-muted-foreground mb-4 text-sm [&_li]:my-1 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+                className="mb-4 text-sm text-fd-muted-foreground [&_li]:my-1 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
                 dangerouslySetInnerHTML={{ __html: channel.description }}
               />
             )}
@@ -40,7 +40,7 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
                 <h4 className="mb-2 font-medium">Parameters</h4>
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-fd-border border-b text-left">
+                    <tr className="border-b border-fd-border text-left">
                       <th className="py-1 pr-4 font-medium">Name</th>
                       <th className="py-1 pr-4 font-medium">Type</th>
                       <th className="py-1 font-medium">Description</th>
@@ -48,16 +48,16 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
                   </thead>
                   <tbody>
                     {Object.entries(channel.parameters).map(([paramName, param]) => (
-                      <tr key={paramName} className="border-fd-border/50 border-b">
+                      <tr key={paramName} className="border-b border-fd-border/50">
                         <td className="py-1 pr-4">
                           <code>{paramName}</code>
                         </td>
                         <td className="py-1 pr-4">
-                          <span className="bg-fd-accent text-fd-accent-foreground rounded px-1.5 py-0.5 text-xs">
+                          <span className="rounded bg-fd-accent px-1.5 py-0.5 text-xs text-fd-accent-foreground">
                             {param.schema.type}
                           </span>
                         </td>
-                        <td className="text-fd-muted-foreground py-1">{param.description}</td>
+                        <td className="py-1 text-fd-muted-foreground">{param.description}</td>
                       </tr>
                     ))}
                   </tbody>

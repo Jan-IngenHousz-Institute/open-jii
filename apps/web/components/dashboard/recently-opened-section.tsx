@@ -93,7 +93,7 @@ export function RecentlyOpenedSection() {
   const renderFailure = (message: string, onRetry: () => void) => (
     <div
       role="alert"
-      className="border-border text-muted-foreground flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-4 text-center text-sm"
+      className="flex flex-col items-center gap-3 rounded-lg border-2 border-dashed border-border p-4 text-center text-sm text-muted-foreground"
     >
       <p>{message}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
@@ -127,7 +127,7 @@ export function RecentlyOpenedSection() {
     return frame(
       title,
       <SeeAllLink href={`/${locale}/platform/experiments`}>{t("dashboard.seeAll")}</SeeAllLink>,
-      <ul role="list" className="border-border border-t">
+      <ul role="list" className="border-t border-border">
         {related.data.experiments.map(renderRelated)}
       </ul>,
     );
@@ -168,7 +168,7 @@ export function RecentlyOpenedSection() {
         <ul
           role="list"
           aria-busy={type !== null && narrowed.isPending}
-          className="border-border border-t"
+          className="border-t border-border"
         >
           {rows.map(renderOpened)}
         </ul>

@@ -207,11 +207,11 @@ export class ExperimentDataOutboxWorker implements OnApplicationShutdown {
     const canContinue = () => Date.now() < deadlineAt && !this.stopping;
     let left = rows;
     for (const ids of groups.value) {
-      const outcome = await outboxService.copy(ids, canContinue).catch(
-        (error: unknown): CopyOutcome => ({
+      const outcome = await outboxService
+        .copy(ids, canContinue)
+        .catch((error: unknown): CopyOutcome => ({
           failed: error instanceof Error ? error.message : String(error),
-        }),
-      );
+        }));
       if (outcome === "stopped") {
         this.logger.warn({
           msg: "Stopped a copy of experiment data before it finished; the rest waits for the next drain",

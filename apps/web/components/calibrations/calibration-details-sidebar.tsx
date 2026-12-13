@@ -101,7 +101,7 @@ export function CalibrationDetailsSidebar({
     >
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("iot.calibration.sidebar.id")}</h4>
-        <p className="text-muted-foreground font-mono text-sm">{definition.id}</p>
+        <p className="font-mono text-sm text-muted-foreground">{definition.id}</p>
       </div>
 
       <div className="space-y-1">
@@ -118,9 +118,9 @@ export function CalibrationDetailsSidebar({
             <SelectContent>{zCalibrationFamily.options.map(renderFamilyOption)}</SelectContent>
           </Select>
         ) : (
-          <p className="text-muted-foreground text-sm">{getSensorFamilyLabel(definition.family)}</p>
+          <p className="text-sm text-muted-foreground">{getSensorFamilyLabel(definition.family)}</p>
         )}
-        <p className="text-muted-foreground text-xs">{t("iot.calibration.sidebar.familyHint")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.calibration.sidebar.familyHint")}</p>
       </div>
 
       <div className="space-y-1">
@@ -137,13 +137,13 @@ export function CalibrationDetailsSidebar({
             className="font-mono"
           />
         ) : (
-          <p className="text-muted-foreground font-mono text-sm">
+          <p className="font-mono text-sm text-muted-foreground">
             {definition.minFirmwareVersion ?? t("iot.calibration.sidebar.firmwarePlaceholder")}
           </p>
         )}
         <p
           className={
-            isFirmwareMalformed ? "text-destructive text-xs" : "text-muted-foreground text-xs"
+            isFirmwareMalformed ? "text-xs text-destructive" : "text-xs text-muted-foreground"
           }
         >
           {isFirmwareMalformed
@@ -154,7 +154,7 @@ export function CalibrationDetailsSidebar({
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("iot.calibration.sidebar.waiting")}</h4>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t(
             hasOperatorSteps
               ? "iot.calibration.sidebar.waitingValueOperator"
@@ -166,12 +166,12 @@ export function CalibrationDetailsSidebar({
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.updated")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(definition.updatedAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(definition.updatedAt)}</p>
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.created")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(definition.createdAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(definition.createdAt)}</p>
       </div>
 
       <OwningOrganizationField

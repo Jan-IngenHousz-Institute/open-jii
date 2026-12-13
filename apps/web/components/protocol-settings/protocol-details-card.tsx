@@ -119,7 +119,7 @@ export function ProtocolDetailsCard({
             <h3 className="truncate text-lg font-medium">
               {t("protocolSettings.generalSettings")}
             </h3>
-            <p className="text-muted-foreground truncate text-sm">
+            <p className="truncate text-sm text-muted-foreground">
               {t("protocolSettings.generalDescription")}
             </p>
           </div>
@@ -144,11 +144,11 @@ export function ProtocolDetailsCard({
               <div className="flex h-full flex-col">
                 {/* Collapsible Details Section */}
                 <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen}>
-                  <CollapsibleTrigger className="hover:bg-muted/50 flex w-full items-center justify-between border-b px-4 py-2.5 transition-colors">
+                  <CollapsibleTrigger className="flex w-full items-center justify-between border-b px-4 py-2.5 transition-colors hover:bg-muted/50">
                     <span className="text-sm font-medium">
                       {t("protocolSettings.detailsTitle")}
                     </span>
-                    <ChevronsUpDown className="text-muted-foreground h-4 w-4" />
+                    <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <div className="space-y-3 border-b px-3 py-3 sm:px-4 sm:py-3">
@@ -267,11 +267,11 @@ export function ProtocolDetailsCard({
                 ) : (
                   <div className="flex h-full items-center justify-center">
                     <div className="text-center">
-                      <MonitorX className="text-muted-foreground mx-auto mb-2 h-6 w-6" />
-                      <div className="text-muted-foreground text-xs">
+                      <MonitorX className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+                      <div className="text-xs text-muted-foreground">
                         {tIot("iot.protocolRunner.browserNotSupported")}
                       </div>
-                      <div className="text-muted-foreground/60 text-xs">
+                      <div className="text-xs text-muted-foreground/60">
                         {tIot("iot.protocolRunner.tryDifferentBrowser")}
                       </div>
                     </div>

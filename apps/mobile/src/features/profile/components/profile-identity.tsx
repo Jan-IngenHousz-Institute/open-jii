@@ -27,13 +27,13 @@ export function ProfileIdentity({ name, email, imageUri }: ProfileIdentityProps)
         textClassName="text-jii-darker-green"
       />
       <Text
-        className="text-on-surface mb-1 mt-3"
+        className="mt-3 mb-1 text-on-surface"
         style={{ fontFamily: "Poppins-Bold", fontSize: 18 }}
         numberOfLines={1}
       >
         {name}
       </Text>
-      <Text className="text-muted-body text-[13px]" numberOfLines={1}>
+      <Text className="text-[13px] text-muted-body" numberOfLines={1}>
         {email}
       </Text>
     </View>

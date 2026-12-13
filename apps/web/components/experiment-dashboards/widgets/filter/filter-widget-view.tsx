@@ -41,13 +41,13 @@ export function FilterWidgetView({ widget, experimentId }: FilterWidgetViewProps
 
   const trailing = (
     <>
-      <span className="text-muted-foreground shrink-0 text-xs">{operatorLabel}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{operatorLabel}</span>
       {isOverridden && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground hover:text-foreground -mr-1 h-6 gap-1 px-1.5 text-[11px]"
+          className="-mr-1 h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
           onClick={() => {
             reset();
             setResetCount((count) => count + 1);

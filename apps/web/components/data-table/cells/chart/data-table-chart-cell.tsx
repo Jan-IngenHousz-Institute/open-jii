@@ -35,12 +35,12 @@ export function DataTableChartCell({
   };
 
   if (parsedData.length === 0) {
-    return <div className="text-muted-foreground text-xs">No data</div>;
+    return <div className="text-xs text-muted-foreground">No data</div>;
   }
 
   return (
     <div
-      className="hover:bg-muted/30 relative flex h-8 w-20 cursor-pointer items-center justify-center rounded p-1 transition-colors"
+      className="relative flex h-8 w-20 cursor-pointer items-center justify-center rounded p-1 transition-colors hover:bg-muted/30"
       onClick={handleClick}
     >
       <svg width="80" height="24" viewBox="0 0 80 24" className="overflow-visible">

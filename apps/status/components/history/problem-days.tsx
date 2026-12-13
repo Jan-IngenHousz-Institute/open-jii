@@ -26,7 +26,7 @@ export function ProblemDays({ days, incidents, generatedAt, checksBegan }: Probl
     <div className="mt-4 text-sm">
       <p className="font-semibold">{t("history.problemDays")}</p>
       {listed.length === 0 ? (
-        <p className="text-muted-foreground mt-1">{t("history.noProblemDays")}</p>
+        <p className="mt-1 text-muted-foreground">{t("history.noProblemDays")}</p>
       ) : (
         <ul className="mt-1 list-disc space-y-1 pl-5">{listed.map(renderDay)}</ul>
       )}

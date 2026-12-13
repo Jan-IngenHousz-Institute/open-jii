@@ -42,7 +42,7 @@ export function ColumnRow({ name, column, onRemove }: ColumnRowProps) {
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="text-muted-foreground hover:text-foreground h-full cursor-grab px-1 active:cursor-grabbing"
+        className="h-full cursor-grab px-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
         aria-label={t("columnPicker.dragHandle", { name })}
         {...attributes}
         {...listeners}
@@ -53,7 +53,7 @@ export function ColumnRow({ name, column, onRemove }: ColumnRowProps) {
         <ColumnName column={{ name, renamedFrom: column?.renamedFrom }} />
       </span>
       {column && (
-        <span className="text-muted-foreground/70 shrink-0 font-mono text-[10px] uppercase">
+        <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70 uppercase">
           {column.type_name}
         </span>
       )}
@@ -62,7 +62,7 @@ export function ColumnRow({ name, column, onRemove }: ColumnRowProps) {
         variant="ghost"
         size="icon-xs"
         onClick={handleRemove}
-        className="text-muted-foreground hover:text-destructive shrink-0"
+        className="shrink-0 text-muted-foreground hover:text-destructive"
         aria-label={t("columnPicker.remove", { name })}
       >
         <X className="h-3.5 w-3.5" />

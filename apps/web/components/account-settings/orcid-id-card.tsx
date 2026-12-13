@@ -26,7 +26,7 @@ export function OrcidIdCard({ orcidId }: { orcidId: string | null }) {
           </Button>
         }
       >
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("settings.OrcidIdCard.notConnectedHelp")}
         </p>
       </SettingsCard>
@@ -46,7 +46,7 @@ export function OrcidIdCard({ orcidId }: { orcidId: string | null }) {
     >
       <div className="space-y-2">
         <OrcidIdLink orcidId={orcidId} />
-        <p className="text-muted-foreground text-xs">{t("settings.OrcidIdCard.help")}</p>
+        <p className="text-xs text-muted-foreground">{t("settings.OrcidIdCard.help")}</p>
       </div>
     </SettingsCard>
   );

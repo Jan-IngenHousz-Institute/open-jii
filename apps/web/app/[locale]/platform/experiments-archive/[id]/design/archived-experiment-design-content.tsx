@@ -55,11 +55,11 @@ export default function ExperimentFlowPage({ params }: ExperimentFlowPageProps) 
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">{t("flow.title")}</h2>
-          <p className="text-muted-foreground text-sm">{t("flow.staticDescription")}</p>
+          <p className="text-sm text-muted-foreground">{t("flow.staticDescription")}</p>
         </div>
-        <div className={`bg-status-published flex items-center gap-2 rounded-md px-3 py-1.5`}>
-          <div className={`bg-status-published-foreground h-2 w-2 rounded-full`}></div>
-          <span className={`text-status-published-foreground text-sm font-medium`}>
+        <div className={`flex items-center gap-2 rounded-md bg-status-published px-3 py-1.5`}>
+          <div className={`h-2 w-2 rounded-full bg-status-published-foreground`}></div>
+          <span className={`text-sm font-medium text-status-published-foreground`}>
             {t("previewMode")}
           </span>
         </div>

@@ -189,7 +189,7 @@ export function StepReadsClause({ reads, sources, canEdit, onChange }: StepReads
             type="button"
             aria-label={t("iot.calibration.procedure.removeRead", { column: read.as })}
             onClick={() => removeRead(index)}
-            className="text-muted-foreground/60 hover:bg-muted focus-visible:ring-ring hover:text-destructive -my-1 inline-flex size-6 items-center justify-center rounded-sm align-middle focus-visible:outline-none focus-visible:ring-1"
+            className="-my-1 inline-flex size-6 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:bg-muted hover:text-destructive focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-3" aria-hidden />
           </button>
@@ -240,7 +240,7 @@ export function StepReadsClause({ reads, sources, canEdit, onChange }: StepReads
           <Icon className="size-3.5" aria-hidden />
           {t(`iot.calibration.procedure.readKindName.${kind}`)}
         </span>
-        <span className="text-muted-foreground pl-5.5 text-[11px]">
+        <span className="pl-5.5 text-[11px] text-muted-foreground">
           {t(`iot.calibration.procedure.readKind.${kind}`)}
         </span>
       </DropdownMenuItem>
@@ -256,7 +256,7 @@ export function StepReadsClause({ reads, sources, canEdit, onChange }: StepReads
             <button
               type="button"
               aria-label={t("iot.calibration.procedure.addRead")}
-              className="text-muted-foreground/60 hover:bg-muted focus-visible:ring-ring hover:text-foreground -my-1 ml-0.5 inline-flex size-6 items-center justify-center rounded-sm align-middle focus-visible:outline-none focus-visible:ring-1"
+              className="-my-1 ml-0.5 inline-flex size-6 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
             >
               <Plus className="size-3" aria-hidden />
             </button>

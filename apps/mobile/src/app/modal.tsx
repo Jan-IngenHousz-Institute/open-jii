@@ -5,9 +5,9 @@ import { useTranslation } from "~/shared/i18n";
 export default function ModalScreen() {
   const { t } = useTranslation();
   return (
-    <View className="bg-background flex-1 items-center justify-center">
-      <Text className="text-foreground text-xl font-bold">{t("modalTitle")}</Text>
-      <View className="bg-divider my-8 h-px w-4/5" />
+    <View className="flex-1 items-center justify-center bg-background">
+      <Text className="text-xl font-bold text-foreground">{t("modalTitle")}</Text>
+      <View className="my-8 h-px w-4/5 bg-divider" />
       <Text className="text-foreground">{t("modalExample")}</Text>
 
       {/* Use a light status bar on iOS to account for the black space above the modal */}

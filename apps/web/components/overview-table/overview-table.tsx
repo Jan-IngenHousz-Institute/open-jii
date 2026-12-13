@@ -239,18 +239,18 @@ export function OverviewTable<T extends RowData, F extends string = string>({
                     ) : sorting && header.column.getCanSort() ? (
                       <button
                         type="button"
-                        className="hover:text-foreground inline-flex items-center gap-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="inline-flex items-center gap-1 text-left uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={`${meta.label ?? header.column.id}: ${sortLabels[header.column.getIsSorted() || "unsorted"]}${header.column.getSortIndex() > 0 ? `, ${sortLabels.secondary}` : ""}`}
                         // Sortable column ids are their `sortId`, so the id is one of the fields.
                         onClick={(event) => sorting.onToggle(header.column.id as F, event.shiftKey)}
                       >
                         {meta.header}
                         {header.column.getIsSorted() === "asc" ? (
-                          <ArrowUp aria-hidden className="text-status-active-foreground size-3.5" />
+                          <ArrowUp aria-hidden className="size-3.5 text-status-active-foreground" />
                         ) : header.column.getIsSorted() === "desc" ? (
                           <ArrowDown
                             aria-hidden
-                            className="text-status-active-foreground size-3.5"
+                            className="size-3.5 text-status-active-foreground"
                           />
                         ) : (
                           <ArrowUpDown aria-hidden className="size-3.5 opacity-50" />

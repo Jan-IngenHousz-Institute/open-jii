@@ -58,7 +58,7 @@ export function GroupDevicesTable({
         <IntentLink
           href={href}
           onClick={(e) => e.stopPropagation()}
-          className="focus-visible:ring-primary/40 focus-visible:outline-hidden text-foreground block truncate text-[13px] font-semibold hover:underline focus-visible:ring-2"
+          className="block truncate text-[13px] font-semibold text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
         >
           {labelByDeviceId.get(member.deviceId) ?? member.serialNumber}
         </IntentLink>
@@ -71,7 +71,7 @@ export function GroupDevicesTable({
         <div className="flex flex-col gap-0.5">
           <ConnectivityDot connectivity={member.connectivity} deviceType={member.deviceType} />
           {isMemberSilent(member, monitoring.pipelineUnavailable, now) && (
-            <span className="text-status-stale-foreground flex items-center gap-1 text-[11px]">
+            <span className="flex items-center gap-1 text-[11px] text-status-stale-foreground">
               <AlertTriangle className="h-3 w-3" aria-hidden />
               {t("iot.devices.monitoring.connectedButSilent")}
             </span>
@@ -91,7 +91,7 @@ export function GroupDevicesTable({
       header: t("iot.groups.monitoring.lastSeenColumn"),
       className: "hidden lg:table-cell",
       cell: (member) => (
-        <span className="text-muted-foreground text-[13px]">
+        <span className="text-[13px] text-muted-foreground">
           {formatLastSeen(member.connectivity)}
         </span>
       ),
@@ -100,7 +100,7 @@ export function GroupDevicesTable({
       header: t("iot.groups.monitoring.lastDataColumn"),
       className: "hidden md:table-cell",
       cell: (member) => (
-        <span className="text-muted-foreground text-[13px]">
+        <span className="text-[13px] text-muted-foreground">
           {monitoring.pipelineUnavailable
             ? t("iot.devices.monitoring.lastDataUnavailable")
             : member.lastDataAt === null
@@ -115,7 +115,7 @@ export function GroupDevicesTable({
             header: t("iot.groups.monitoring.versionColumn"),
             className: "hidden xl:table-cell",
             cell: (member: IotDeviceGroupMemberHealth) => (
-              <span className="text-muted-foreground font-mono text-xs">
+              <span className="font-mono text-xs text-muted-foreground">
                 {versionByDeviceId.get(member.deviceId)}
               </span>
             ),

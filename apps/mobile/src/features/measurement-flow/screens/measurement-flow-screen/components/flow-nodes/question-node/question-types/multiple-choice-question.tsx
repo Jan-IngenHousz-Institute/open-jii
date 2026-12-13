@@ -88,7 +88,7 @@ export function MultipleChoiceQuestion({
   return (
     <View className="flex-1 gap-2">
       {content.required && !selectedValue && (
-        <Text className="text-destructive text-center text-sm">
+        <Text className="text-center text-sm text-destructive">
           {t("measurementFlow:questionTypes.multipleChoice.selectionRequired")}
         </Text>
       )}

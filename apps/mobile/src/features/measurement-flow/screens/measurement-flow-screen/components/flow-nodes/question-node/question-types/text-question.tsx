@@ -25,7 +25,7 @@ export function TextQuestion({ content, value, onChange }: TextQuestionProps) {
         containerStyle={{ marginBottom: 0 }}
       />
       {content.required && !value && (
-        <Text className="text-destructive mt-2 text-sm">
+        <Text className="mt-2 text-sm text-destructive">
           {t("measurementFlow:questionTypes.text.required")}
         </Text>
       )}

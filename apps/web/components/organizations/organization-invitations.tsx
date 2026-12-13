@@ -66,12 +66,12 @@ export function OrganizationInvitations({ organizationId }: { organizationId: st
   };
 
   if (isError) {
-    return <p className="text-destructive text-sm">{t("organizations.invite.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("organizations.invite.loadFailed")}</p>;
   }
 
   if (isPending) {
     return (
-      <Card padding="none" aria-busy="true" className="divide-border divide-y overflow-hidden">
+      <Card padding="none" aria-busy="true" className="divide-y divide-border overflow-hidden">
         {[0, 1].map((row) => (
           <div key={row} className="flex items-center gap-3 px-5 py-3">
             <Skeleton className="h-9 w-9 rounded-full" />
@@ -92,13 +92,13 @@ export function OrganizationInvitations({ organizationId }: { organizationId: st
         {/* Grey, deliberately: an empty state is not a brand moment, and the design
             keeps its own empty-state circles on surface grey too. The pale-teal
             treatment is reserved for the organization's identity mark and its stats. */}
-        <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+        <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <MailOpen className="h-5 w-5" aria-hidden />
         </div>
-        <p className="text-foreground text-sm font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           {t("organizations.invite.emptyTitle")}
         </p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-[380px] text-xs leading-relaxed">
+        <p className="mx-auto mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
           {t("organizations.invite.emptyHint")}
         </p>
       </Card>
@@ -106,7 +106,7 @@ export function OrganizationInvitations({ organizationId }: { organizationId: st
   }
 
   return (
-    <Card padding="none" role="list" className="divide-border divide-y overflow-hidden">
+    <Card padding="none" role="list" className="divide-y divide-border overflow-hidden">
       {invitations.map((invitation) => {
         const inviter = inviterNames.get(invitation.inviterId);
         const expiry = t("organizations.invite.expiresOn", {
@@ -118,12 +118,12 @@ export function OrganizationInvitations({ organizationId }: { organizationId: st
             {/* Also grey, and the design agrees — its invitation rows sit on surface.
                 A pale-teal chip on every pending row would compete with the
                 organization's own mark a few pixels above it. */}
-            <div className="bg-muted text-muted-foreground grid h-9 w-9 shrink-0 place-items-center rounded-full">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
               <Mail className="h-4 w-4" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{invitation.email}</p>
-              <p className="text-muted-foreground truncate text-xs">
+              <p className="truncate text-xs text-muted-foreground">
                 {inviter
                   ? t("organizations.invite.invitedByAndExpiry", { name: inviter, expiry })
                   : expiry}
@@ -138,7 +138,7 @@ export function OrganizationInvitations({ organizationId }: { organizationId: st
               onClick={() => void revoke(invitation.id, invitation.email)}
               disabled={busyInvitationId === invitation.id}
               aria-label={t("organizations.invite.cancelForLabel", { email: invitation.email })}
-              className="text-muted-foreground hover:text-destructive shrink-0"
+              className="shrink-0 text-muted-foreground hover:text-destructive"
             >
               <Trash2 className="h-4 w-4" />
             </Button>

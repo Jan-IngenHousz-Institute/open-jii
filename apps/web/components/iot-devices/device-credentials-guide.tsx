@@ -20,12 +20,12 @@ export function DeviceCredentialsGuide() {
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <KeyRound className="text-muted-foreground size-4" aria-hidden />
+          <KeyRound className="size-4 text-muted-foreground" aria-hidden />
           {t("iot.devices.credentials.guide.title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ol className="text-muted-foreground list-decimal space-y-2 pl-4 text-sm">
+        <ol className="list-decimal space-y-2 pl-4 text-sm text-muted-foreground">
           {STEP_KEYS.map((step) => (
             <li key={step}>{t(`iot.devices.credentials.guide.${step}`)}</li>
           ))}

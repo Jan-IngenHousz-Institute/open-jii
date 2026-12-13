@@ -108,7 +108,7 @@ export function CommaSeparatedInput({
         onChange={handleChange}
       />
       {hasWarning && (
-        <div id={warningId} role="status" className="text-status-stale-foreground text-xs">
+        <div id={warningId} role="status" className="text-xs text-status-stale-foreground">
           {warnings.notNumbers.length > 0 && (
             <p>{t("dataFilters.ignoredNonNumbers", { values: warnings.notNumbers.join(", ") })}</p>
           )}

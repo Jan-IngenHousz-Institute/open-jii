@@ -82,7 +82,7 @@ export function NotificationFeed({
     return (
       <div className="flex flex-col items-start gap-2 p-4 text-sm" role="alert">
         <span className="inline-flex items-center gap-2">
-          <CircleAlert className="text-destructive size-4 shrink-0" aria-hidden="true" />
+          <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />
           {t("loadError")}
         </span>
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
@@ -126,7 +126,7 @@ export function NotificationFeed({
           <section key={group} aria-labelledby={`notifications-${group}`}>
             <h2
               id={`notifications-${group}`}
-              className="text-muted-foreground bg-muted/30 px-4 py-2 text-xs font-medium uppercase tracking-wide"
+              className="bg-muted/30 px-4 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
             >
               {t(`groups.${group}`)}
             </h2>

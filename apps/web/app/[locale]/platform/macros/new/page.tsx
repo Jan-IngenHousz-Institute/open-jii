@@ -27,7 +27,7 @@ export default async function NewMacroPage({ params }: NewMacroPageProps) {
     <PageContainer width="reading" className="space-y-6">
       <div>
         <h3 className="text-lg font-medium">{t("macros.newMacro")}</h3>
-        <p className="text-muted-foreground text-sm">{t("newMacro.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("newMacro.description")}</p>
       </div>
       <NewMacroForm />
     </PageContainer>

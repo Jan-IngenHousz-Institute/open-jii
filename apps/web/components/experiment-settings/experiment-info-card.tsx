@@ -37,7 +37,7 @@ export function ExperimentInfoCard({
     <>
       <Separator decorative={false} className="mx-4 my-4 w-auto" />
       <div className="px-6">
-        <p className="text-muted-foreground mb-2 text-sm">
+        <p className="mb-2 text-sm text-muted-foreground">
           {t(
             isDeletionEnabled
               ? "experimentSettings.dangerZoneNote_deleteAllowed"

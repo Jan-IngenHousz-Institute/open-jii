@@ -52,7 +52,7 @@ export function ExperimentAnonymizeToggle({
     <div className="flex items-start justify-between gap-4">
       <div className="space-y-1">
         <div className="text-sm font-medium">{t("experimentAnonymize.title")}</div>
-        <p className="text-muted-foreground text-xs">{t("experimentAnonymize.description")}</p>
+        <p className="text-xs text-muted-foreground">{t("experimentAnonymize.description")}</p>
       </div>
       <Switch
         checked={enabled}

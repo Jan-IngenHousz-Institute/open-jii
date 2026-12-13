@@ -344,7 +344,7 @@ export const FlowEditor = forwardRef<FlowEditorHandle, FlowEditorProps>(
         <div
           className={
             isFullscreen
-              ? "bg-background fixed inset-0 z-40 flex h-screen w-screen flex-col overflow-hidden overscroll-contain p-6"
+              ? "fixed inset-0 z-40 flex h-screen w-screen flex-col overflow-hidden overscroll-contain bg-background p-6"
               : undefined
           }
         >
@@ -374,7 +374,7 @@ export const FlowEditor = forwardRef<FlowEditorHandle, FlowEditorProps>(
                     onDrop={isDisabled ? undefined : handleDrop}
                   >
                     {/* Fullscreen controls overlay */}
-                    <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+                    <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
                       <Button
                         type="button"
                         variant="ghost"

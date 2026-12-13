@@ -17,13 +17,13 @@ export function PendingPersonIdentity({ person }: { person: PendingOrganizationP
         <PersonIdentity person={person.person} size="sm" />
       ) : (
         <>
-          <span className="bg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-full border">
-            <Mail className="text-muted-foreground h-4 w-4" aria-hidden />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-muted">
+            <Mail className="h-4 w-4 text-muted-foreground" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{person.email}</p>
             {/* How they arrive, in words: the icon that says it is aria-hidden. */}
-            <p className="text-muted-foreground truncate text-xs">
+            <p className="truncate text-xs text-muted-foreground">
               {t("organizations.create.people.invitedByEmail")}
             </p>
           </div>

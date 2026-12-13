@@ -86,7 +86,7 @@ export function CommandPanel({ command, onChange, disabled = false }: CommandPan
             </SelectContent>
           </Select>
         ) : (
-          <span className="text-muted-foreground text-xs uppercase">{FORMAT_LABELS[format]}</span>
+          <span className="text-xs text-muted-foreground uppercase">{FORMAT_LABELS[format]}</span>
         )
       }
       className="mb-6"
@@ -102,7 +102,7 @@ export function CommandPanel({ command, onChange, disabled = false }: CommandPan
         commandInputPlaceholder={commandInputPlaceholder}
         basicSetup={commandBasicSetup}
       />
-      {!validation.ok ? <p className="text-destructive text-xs">{validation.error}</p> : null}
+      {!validation.ok ? <p className="text-xs text-destructive">{validation.error}</p> : null}
     </SettingsCard>
   );
 }

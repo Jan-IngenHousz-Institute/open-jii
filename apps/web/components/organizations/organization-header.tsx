@@ -51,7 +51,7 @@ export function OrganizationHeader({ organization }: { organization: Organizatio
           )}
         </div>
 
-        <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {organization.type ? <span>{t(organizationTypeLabelKey(organization.type))}</span> : null}
           <span className="flex items-center gap-1.5">
             <Users className="h-3.5 w-3.5" aria-hidden />
@@ -68,7 +68,7 @@ export function OrganizationHeader({ organization }: { organization: Organizatio
               href={website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary flex items-center gap-1.5 hover:underline"
+              className="flex items-center gap-1.5 text-primary hover:underline"
             >
               <Globe className="h-3.5 w-3.5" aria-hidden />
               {t("organizations.fields.website")}

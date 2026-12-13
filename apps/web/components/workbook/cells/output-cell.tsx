@@ -124,24 +124,24 @@ function DataTabs({
   const showTimeseries = hasMultispeq || ambitTraces.length > 0;
   return (
     <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
-      <TabsList className="border-border bg-muted h-8 rounded-lg border p-0.5">
+      <TabsList className="h-8 rounded-lg border border-border bg-muted p-0.5">
         <TabsTrigger
           value="table"
-          className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
+          className="rounded-md px-3 py-1 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:shadow-xs"
         >
           {t("output.tabTable")}
         </TabsTrigger>
         {showTimeseries && (
           <TabsTrigger
             value="timeseries"
-            className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
+            className="rounded-md px-3 py-1 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:shadow-xs"
           >
             {t("output.tabTimeseries")}
           </TabsTrigger>
         )}
         <TabsTrigger
           value="json"
-          className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
+          className="rounded-md px-3 py-1 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:shadow-xs"
         >
           {t("output.tabJson")}
         </TabsTrigger>
@@ -164,22 +164,22 @@ function DataTabs({
       )}
       <TabsContent value="json" className="mt-2">
         <div className="relative">
-          <pre className="bg-muted text-foreground max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-lg p-3 pr-20 text-xs">
+          <pre className="max-h-[480px] overflow-auto rounded-lg bg-muted p-3 pr-20 text-xs break-words whitespace-pre-wrap text-foreground">
             {jsonText}
           </pre>
-          <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+          <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
             <JsonFormatToggle style={style} onToggle={toggleStyle} />
             <Button
               type="button"
               variant="outline"
               size="icon-sm"
-              className="text-muted-foreground hover:text-foreground size-7"
+              className="size-7 text-muted-foreground hover:text-foreground"
               onClick={() => void copy(jsonText)}
               title={t("output.copyJson")}
               aria-label={t("output.copyJson")}
             >
               {copied ? (
-                <Check className="text-status-active-foreground size-3.5" />
+                <Check className="size-3.5 text-status-active-foreground" />
               ) : (
                 <Copy className="size-3.5" />
               )}
@@ -210,10 +210,10 @@ function DeviceResultIdentity({ result }: { result: OutputDeviceResult }) {
     .join(" · ");
 
   return (
-    <span className="text-foreground flex min-w-0 flex-col text-[12px] font-semibold">
+    <span className="flex min-w-0 flex-col text-[12px] font-semibold text-foreground">
       <span className="truncate">{primaryLabel}</span>
       {secondaryLabel.length > 0 && (
-        <span className="text-muted-foreground truncate font-normal">{secondaryLabel}</span>
+        <span className="truncate font-normal text-muted-foreground">{secondaryLabel}</span>
       )}
     </span>
   );
@@ -244,16 +244,16 @@ function DeviceResultBlock({
 
   return (
     <div
-      className="border-border rounded-lg border p-3"
+      className="rounded-lg border border-border p-3"
       data-testid="device-result"
       data-device-id={result.deviceId}
       data-status={failed ? "error" : "ok"}
     >
       <div className="mb-2 flex items-center gap-2">
         {failed ? (
-          <AlertCircle className="text-destructive size-3.5" />
+          <AlertCircle className="size-3.5 text-destructive" />
         ) : (
-          <CheckCircle2 className="text-status-active-foreground size-3.5" />
+          <CheckCircle2 className="size-3.5 text-status-active-foreground" />
         )}
         <DeviceResultIdentity result={result} />
       </div>
@@ -355,13 +355,13 @@ export function OutputCellComponent({
 
   return (
     <Card padding="none" className="group/output relative mt-1 overflow-hidden">
-      <div className={`px-4 ${isCollapsed ? "py-2" : "pb-3 pt-3"}`}>
+      <div className={`px-4 ${isCollapsed ? "py-2" : "pt-3 pb-3"}`}>
         <div className={isCollapsed ? "flex items-center gap-2" : "mb-2 flex items-center gap-2"}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="text-muted-foreground hover:bg-muted size-5"
+            className="size-5 text-muted-foreground hover:bg-muted"
             onClick={toggleCollapsed}
             title={isCollapsed ? t("output.expand") : t("output.collapse")}
             aria-expanded={!isCollapsed}
@@ -372,11 +372,11 @@ export function OutputCellComponent({
               <ChevronDown className="size-3.5" />
             )}
           </Button>
-          <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
             {t("output.label")}
           </span>
           {cell.executionTime != null && (
-            <span className="text-muted-foreground/60 inline-flex items-center gap-1 text-[11px] leading-none">
+            <span className="inline-flex items-center gap-1 text-[11px] leading-none text-muted-foreground/60">
               <Clock className="size-3" />
               <span className="leading-none">{formatExecutionTime(cell.executionTime)}</span>
             </span>
@@ -387,11 +387,11 @@ export function OutputCellComponent({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="hover:bg-muted size-5 opacity-0 transition-opacity group-hover/output:opacity-100"
+              className="size-5 opacity-0 transition-opacity group-hover/output:opacity-100 hover:bg-muted"
               onClick={onDelete}
               title={t("output.clear")}
             >
-              <Trash2 className="text-muted-foreground size-3" />
+              <Trash2 className="size-3 text-muted-foreground" />
             </Button>
           )}
         </div>
@@ -423,9 +423,9 @@ export function OutputCellComponent({
 
             {/* Question answer */}
             {isQuestionAnswer(cell.data) && (
-              <div className="bg-primary/[0.04] flex items-center gap-2 rounded-lg px-3 py-2">
-                <CheckCircle2 className="text-primary size-3.5 shrink-0" />
-                <span className="text-foreground text-[13px]">{cell.data.answer}</span>
+              <div className="flex items-center gap-2 rounded-lg bg-primary/[0.04] px-3 py-2">
+                <CheckCircle2 className="size-3.5 shrink-0 text-primary" />
+                <span className="text-[13px] text-foreground">{cell.data.answer}</span>
               </div>
             )}
 
@@ -480,7 +480,7 @@ export function OutputCellComponent({
               )}
 
             {!hasContent && (
-              <p className="text-muted-foreground/60 py-1 text-xs">{t("output.empty")}</p>
+              <p className="py-1 text-xs text-muted-foreground/60">{t("output.empty")}</p>
             )}
           </>
         )}

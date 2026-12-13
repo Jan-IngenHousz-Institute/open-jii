@@ -102,7 +102,7 @@ export function ListCalibrationDefinitions() {
         filters={
           <>
             <Select value={family} onValueChange={handleFamilyChange}>
-              <SelectTrigger className="md:w-50 w-full" data-shortcut-filter="">
+              <SelectTrigger className="w-full md:w-50" data-shortcut-filter="">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

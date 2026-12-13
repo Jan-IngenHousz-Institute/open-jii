@@ -149,7 +149,7 @@ export default function DeviceLineagePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium">{t("iot.devices.lineage.title")}</h2>
-          <p className="text-muted-foreground text-sm">{t("iot.devices.lineage.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("iot.devices.lineage.description")}</p>
         </div>
         <MonitoringRangeControl
           range={selection.range}
@@ -162,7 +162,7 @@ export default function DeviceLineagePage() {
       {hasError ? (
         <Card padding="none" className="shadow-none">
           <CardContent className="flex flex-col items-center gap-3 py-10">
-            <p className="text-muted-foreground text-sm">{t("iot.devices.monitoring.loadError")}</p>
+            <p className="text-sm text-muted-foreground">{t("iot.devices.monitoring.loadError")}</p>
             <Button variant="outline" size="sm" onClick={handleRetry}>
               {t("iot.devices.monitoring.retry")}
             </Button>

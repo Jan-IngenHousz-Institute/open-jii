@@ -22,7 +22,7 @@ export function DataTable({ table }: DataTableProps) {
     const formattedValue = formatCellValue(value, column.isArray, column.isObject);
 
     return (
-      <Text className="text-on-surface text-[11px]" numberOfLines={1} ellipsizeMode="tail">
+      <Text className="text-[11px] text-on-surface" numberOfLines={1} ellipsizeMode="tail">
         {formattedValue}
       </Text>
     );
@@ -31,28 +31,28 @@ export function DataTable({ table }: DataTableProps) {
   return (
     <>
       <TouchableOpacity
-        className="bg-surface shadow-xs mb-4 rounded-lg p-4 shadow-black/10"
+        className="mb-4 rounded-lg bg-surface p-4 shadow-xs shadow-black/10"
         onPress={() => setModalVisible(true)}
         activeOpacity={0.7}
       >
         <View className="mb-3">
-          <Text className="text-on-surface mb-1 text-lg font-bold">{table.displayName}</Text>
-          <Text className="text-inactive text-sm">{getTableSummary(table)}</Text>
+          <Text className="mb-1 text-lg font-bold text-on-surface">{table.displayName}</Text>
+          <Text className="text-sm text-inactive">{getTableSummary(table)}</Text>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="min-w-full">
-            <View className="border-border flex-row border-b py-1.5">
+            <View className="flex-row border-b border-border py-1.5">
               {table.columns.map((column) => (
                 <View key={column.name} className={cn("min-w-[100px] max-w-[200px] flex-1 px-1.5")}>
-                  <Text className="text-on-surface text-xs font-bold">{column.displayName}</Text>
+                  <Text className="text-xs font-bold text-on-surface">{column.displayName}</Text>
                   {column.isArray && (
-                    <Text className="text-jii-primary mt-px text-[8px] font-bold">
+                    <Text className="mt-px text-[8px] font-bold text-jii-primary">
                       {t("experiments:dataTable.arrayBadge")}
                     </Text>
                   )}
                   {column.isObject && (
-                    <Text className="text-jii-primary mt-px text-[8px] font-bold">
+                    <Text className="mt-px text-[8px] font-bold text-jii-primary">
                       {t("experiments:dataTable.objectBadge")}
                     </Text>
                   )}

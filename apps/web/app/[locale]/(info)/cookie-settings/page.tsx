@@ -49,11 +49,11 @@ export default function CookieSettingsPage() {
   };
 
   return (
-    <div className="from-primary/40 via-background to-background relative isolate min-h-screen overflow-hidden bg-gradient-to-br">
+    <div className="relative isolate min-h-screen overflow-hidden bg-gradient-to-br from-primary/40 via-background to-background">
       {/* Background skew block */}
       <div
         aria-hidden="true"
-        className="shadow-primary/10 ring-primary/20 bg-background absolute inset-y-0 right-1/2 -z-10 -mr-96 w-[200%] origin-top-right skew-x-[-30deg] shadow-xl ring-1 sm:-mr-80 lg:-mr-96"
+        className="absolute inset-y-0 right-1/2 -z-10 -mr-96 w-[200%] origin-top-right skew-x-[-30deg] bg-background shadow-xl ring-1 shadow-primary/10 ring-primary/20 sm:-mr-80 lg:-mr-96"
       />
 
       <div className="mx-auto w-full max-w-4xl px-4 py-20">
@@ -61,7 +61,7 @@ export default function CookieSettingsPage() {
           {t("cookieSettings.title")}
         </h1>
 
-        <p className="text-muted-foreground mt-4">{t("cookieSettings.intro")}</p>
+        <p className="mt-4 text-muted-foreground">{t("cookieSettings.intro")}</p>
 
         <div className="mt-16 space-y-8">
           <SettingsCard
@@ -81,7 +81,7 @@ export default function CookieSettingsPage() {
                 <strong>{t("cookieSettings.essentialFeatureChecks")}</strong>{" "}
                 {t("cookieSettings.essentialFeatureChecksText")}
               </p>
-              <div className="bg-muted mt-4 rounded-md p-3">
+              <div className="mt-4 rounded-md bg-muted p-3">
                 <p className="text-sm font-medium">{t("cookieSettings.essentialStatus")}</p>
               </div>
             </div>
@@ -107,7 +107,7 @@ export default function CookieSettingsPage() {
                 </p>
               </div>
 
-              <div className="bg-muted rounded-md p-3">
+              <div className="rounded-md bg-muted p-3">
                 <p className="text-sm font-medium">
                   {t("cookieSettings.currentStatus")}{" "}
                   <span className={statusVariants({ status: consentGiven })}>

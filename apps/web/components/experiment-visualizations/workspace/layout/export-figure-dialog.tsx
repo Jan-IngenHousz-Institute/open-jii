@@ -166,7 +166,7 @@ export function ExportFigureDialog({
               </Select>
             </div>
           )}
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t(
               format === "svg"
                 ? "workspace.exportFigure.webglNotice"
@@ -186,7 +186,7 @@ export function ExportFigureDialog({
             {t("workspace.exportFigure.caption")}
           </Label>
           {failureMessage && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-sm text-destructive">
               {failureMessage}
             </p>
           )}

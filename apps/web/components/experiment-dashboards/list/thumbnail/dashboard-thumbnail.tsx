@@ -82,7 +82,7 @@ export function DashboardThumbnail({
         />
       )}
       {!isEmpty && (
-        <div className="from-card pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-card to-transparent" />
       )}
     </div>
   );

@@ -38,7 +38,7 @@ export function JoinLandingContent({ code }: JoinLandingContentProps) {
         <h1 className="text-xl font-semibold">{t("joinLanding.heading")}</h1>
 
         <div className="space-y-1">
-          <p className="text-muted-foreground text-sm">{t("joinLanding.codeLabel")}</p>
+          <p className="text-sm text-muted-foreground">{t("joinLanding.codeLabel")}</p>
           <p className="font-mono text-3xl tracking-widest">{formatJoinCode(code)}</p>
         </div>
 
@@ -53,7 +53,7 @@ export function JoinLandingContent({ code }: JoinLandingContentProps) {
           </Button>
         </div>
 
-        <p className="text-muted-foreground text-sm">{t("joinLanding.haveApp")}</p>
+        <p className="text-sm text-muted-foreground">{t("joinLanding.haveApp")}</p>
       </CardContent>
     </Card>
   );

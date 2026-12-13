@@ -29,7 +29,7 @@ export function DeviceScanProgressList({ deviceStates }: DeviceScanProgressListP
         return (
           <View
             key={device.id}
-            className="border-divider bg-card flex-row items-center gap-3 rounded-xl border px-3.5 py-2.5"
+            className="flex-row items-center gap-3 rounded-xl border border-divider bg-card px-3.5 py-2.5"
           >
             <Text className={clsx("flex-1 text-sm font-semibold", classes.text)} numberOfLines={1}>
               {label}

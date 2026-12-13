@@ -1,8 +1,8 @@
 "use client";
 
 import { SettingsCard } from "@/components/shared/settings-card";
-import { useNotificationPreferenceSaves } from "@/hooks/notifications/useNotificationPreferenceSaves/useNotificationPreferenceSaves";
 import { useNotificationPreferences } from "@/hooks/notifications/useNotificationPreferences/useNotificationPreferences";
+import { useNotificationPreferenceSaves } from "@/hooks/notifications/useNotificationPreferenceSaves/useNotificationPreferenceSaves";
 import { useUpdateNotificationPreference } from "@/hooks/notifications/useUpdateNotificationPreference/useUpdateNotificationPreference";
 import { AlertCircle, Loader2 } from "lucide-react";
 
@@ -39,17 +39,17 @@ export function NotificationPreferencesCard() {
       <li key={`${category}:${channel}`} className="flex items-start justify-between gap-4 py-4">
         <div className="space-y-1">
           <div className="text-sm font-medium">{label}</div>
-          <p className="text-muted-foreground text-sm">{t(`categories.${category}.description`)}</p>
+          <p className="text-sm text-muted-foreground">{t(`categories.${category}.description`)}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {isSaving && (
-            <Loader2 className="text-muted-foreground size-4 animate-spin" aria-hidden />
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
           )}
           {locked && (
-            <span className="text-muted-foreground text-xs">{t("preferences.locked")}</span>
+            <span className="text-xs text-muted-foreground">{t("preferences.locked")}</span>
           )}
           {unavailable && (
-            <span className="text-muted-foreground text-xs">{t("preferences.unavailable")}</span>
+            <span className="text-xs text-muted-foreground">{t("preferences.unavailable")}</span>
           )}
           <Switch
             // A category with no email behind it yet shows off rather than its
@@ -67,7 +67,7 @@ export function NotificationPreferencesCard() {
   const renderContent = () => {
     if (preferencesQuery.isPending) {
       return (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden />
           {t("preferences.loading")}
         </div>
@@ -76,8 +76,8 @@ export function NotificationPreferencesCard() {
 
     if (preferencesQuery.isError) {
       return (
-        <div className="border-destructive/30 bg-destructive/5 rounded-md border p-4">
-          <div className="text-destructive flex items-start gap-2 text-sm" role="alert">
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex items-start gap-2 text-sm text-destructive" role="alert">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{t("preferences.error")}</span>
           </div>
@@ -99,11 +99,11 @@ export function NotificationPreferencesCard() {
       <div className="space-y-4">
         <ul className="divide-y">{preferencesQuery.data.preferences.map(renderPreference)}</ul>
         {hasFailedSave && (
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-sm text-destructive" role="alert">
             {t("preferences.updateError")}
           </p>
         )}
-        <div className="text-muted-foreground space-y-1 border-t pt-4 text-sm">
+        <div className="space-y-1 border-t pt-4 text-sm text-muted-foreground">
           <p>{t("preferences.essentialNote")}</p>
           <p>{t("preferences.newsletterNote")}</p>
         </div>

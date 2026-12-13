@@ -58,7 +58,7 @@ export function CommentsPopoverContent({
           )}
         </div>
       </div>
-      <div className="max-h-96 space-y-3 overflow-y-auto pr-2 pt-4">
+      <div className="max-h-96 space-y-3 overflow-y-auto pt-4 pr-2">
         {comments.map((annotation) => (
           <AnnotationItem key={annotation.id} annotation={annotation} />
         ))}

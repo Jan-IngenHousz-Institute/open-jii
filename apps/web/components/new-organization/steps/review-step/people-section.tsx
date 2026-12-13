@@ -33,13 +33,13 @@ export function PeopleSection({ formData, onEdit, className }: PeopleSectionProp
       contentClassName="space-y-3"
     >
       {people.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("organizations.create.people.empty")}</p>
+        <p className="text-sm text-muted-foreground">{t("organizations.create.people.empty")}</p>
       ) : (
         <>
-          <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+          <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
             {t("organizations.create.people.count", { count: people.length })}
           </div>
-          <ul className="divide-border divide-y rounded-md border">
+          <ul className="divide-y divide-border rounded-md border">
             {people.map((person) => (
               <li
                 key={person.kind === "user" ? person.userId : person.email}
@@ -55,7 +55,7 @@ export function PeopleSection({ formData, onEdit, className }: PeopleSectionProp
         </>
       )}
 
-      <p className="text-muted-foreground text-xs leading-relaxed">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t("organizations.create.people.teamsNote")}
       </p>
     </SettingsCard>

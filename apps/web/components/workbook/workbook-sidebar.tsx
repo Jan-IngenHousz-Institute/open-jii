@@ -170,7 +170,7 @@ function SidebarRow({
           the corners, the same reason the cell shell draws its accent this way. */}
       {isActive && (
         <span
-          className="absolute left-0 top-0 h-full w-[3px]"
+          className="absolute top-0 left-0 h-full w-[3px]"
           style={{ background: color }}
           aria-hidden
         />
@@ -180,7 +180,7 @@ function SidebarRow({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {/* Numbered circle */}
         <div
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold leading-[18px]"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] leading-[18px] font-semibold"
           style={{
             backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
             color,
@@ -211,7 +211,7 @@ function SidebarRow({
             )}
           </span>
           <span
-            className="truncate text-[13px] font-normal leading-[21px]"
+            className="truncate text-[13px] leading-[21px] font-normal"
             style={{ color: "var(--muted-foreground)" }}
           >
             {getCellSubtitle(cell)}
@@ -271,8 +271,8 @@ export function WorkbookSidebar({
         style={{ marginTop: 20 }}
         title="Expand sidebar"
       >
-        <List className="text-primary group-hover/collapse:text-primary/90 h-4 w-4 transition-colors" />
-        <span className="text-primary group-hover/collapse:text-primary/90 text-[11px] font-medium leading-none transition-colors">
+        <List className="h-4 w-4 text-primary transition-colors group-hover/collapse:text-primary/90" />
+        <span className="text-[11px] leading-none font-medium text-primary transition-colors group-hover/collapse:text-primary/90">
           {visibleCells.length}
         </span>
       </Button>
@@ -283,7 +283,7 @@ export function WorkbookSidebar({
     <div className="w-[300px] pt-6">
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between">
-        <span className="text-muted-foreground text-[13px] font-normal leading-[21px]">
+        <span className="text-[13px] leading-[21px] font-normal text-muted-foreground">
           {visibleCells.length} block{visibleCells.length !== 1 ? "s" : ""}
           {requiredCount > 0 ? ` · ${requiredCount} required` : ""}
         </span>

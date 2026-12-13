@@ -47,20 +47,20 @@ export function DevSeedMeasurementsDialog({ visible, onClose }: DevSeedMeasureme
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
       <Pressable className="flex-1 items-center justify-center bg-black/50" onPress={onClose}>
         <Pressable
-          className="bg-card w-[85%] max-w-sm rounded-2xl p-4 pb-2.5"
+          className="w-[85%] max-w-sm rounded-2xl bg-card p-4 pb-2.5"
           onPress={(e) => e.stopPropagation()}
         >
-          <Text className="text-card-foreground mb-2 text-left text-lg font-semibold">
+          <Text className="mb-2 text-left text-lg font-semibold text-card-foreground">
             Seed measurements (DEV)
           </Text>
-          <Text className="text-card-foreground mb-3 text-left text-sm font-normal">
+          <Text className="mb-3 text-left text-sm font-normal text-card-foreground">
             Creates fake pending rows and enqueues them. Exercises queue + publisher without a real
             physical device.
           </Text>
 
-          <View className="border-border bg-surface mb-4 flex-row items-center rounded-lg border">
+          <View className="mb-4 flex-row items-center rounded-lg border border-border bg-surface">
             <TextInput
-              className="text-on-surface flex-1 px-3 py-2.5 text-base"
+              className="flex-1 px-3 py-2.5 text-base text-on-surface"
               placeholderTextColor={themeColors.inactive}
               keyboardType="number-pad"
               value={countText}

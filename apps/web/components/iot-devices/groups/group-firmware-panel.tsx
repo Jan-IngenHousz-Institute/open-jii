@@ -57,7 +57,7 @@ export function GroupFirmwarePanel({ firmware, labelByDeviceId, locale }: GroupF
   return (
     <div className="space-y-3">
       {rows.length > 1 && (
-        <p className="text-status-stale-foreground flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-sm text-status-stale-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
           {t("iot.groups.monitoring.mixedFirmware", { count: rows.length })}
         </p>
@@ -69,10 +69,10 @@ export function GroupFirmwarePanel({ firmware, labelByDeviceId, locale }: GroupF
             <Badge variant="outline" className="shrink-0 font-mono font-normal">
               {row.version}
             </Badge>
-            <p className="text-muted-foreground min-w-0 flex-1 break-words">
+            <p className="min-w-0 flex-1 break-words text-muted-foreground">
               {row.memberLabels.join(", ")}
             </p>
-            <span className="text-muted-foreground shrink-0 text-xs">
+            <span className="shrink-0 text-xs text-muted-foreground">
               {row.lastSeen !== null && formatRelativeTime(row.lastSeen, locale)}
             </span>
           </li>

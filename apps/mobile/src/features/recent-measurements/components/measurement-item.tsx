@@ -78,7 +78,7 @@ export const MeasurementItem = memo(function MeasurementItem({
       {/* Bottom row: experiment name on left, timestamp + icon on right */}
       <View className="flex-row items-center justify-between">
         <View className="mr-2 flex-1 flex-row items-center gap-1">
-          <Text className="text-muted-body shrink text-sm font-normal" numberOfLines={1}>
+          <Text className="shrink text-sm font-normal text-muted-body" numberOfLines={1}>
             {experimentName}
           </Text>
           {hasComment && <MessageCircleMore size={14} color={colors.inactive} />}
@@ -115,7 +115,7 @@ export const MeasurementItem = memo(function MeasurementItem({
               )}
             </View>
           )}
-          <Text className="text-muted-body shrink-0 text-sm" numberOfLines={1}>
+          <Text className="shrink-0 text-sm text-muted-body" numberOfLines={1}>
             {formatTimeAgo(timestamp)}
           </Text>
           {STATUS_ICON[status](colors)}

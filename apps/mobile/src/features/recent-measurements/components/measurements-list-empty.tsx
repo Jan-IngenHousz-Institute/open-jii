@@ -17,10 +17,10 @@ export const MeasurementsListEmpty = memo(function MeasurementsListEmpty({ filte
         : "recentMeasurements:list.emptyHintUnsynced";
   return (
     <View className="flex-1 items-center justify-center p-4">
-      <Text className="text-on-surface text-center text-lg">
+      <Text className="text-center text-lg text-on-surface">
         {t("recentMeasurements:list.emptyTitle")}
       </Text>
-      <Text className="text-muted-body mt-2 text-center">{t(hintKey)}</Text>
+      <Text className="mt-2 text-center text-muted-body">{t(hintKey)}</Text>
     </View>
   );
 });

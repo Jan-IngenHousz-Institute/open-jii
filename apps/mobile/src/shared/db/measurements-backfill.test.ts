@@ -174,9 +174,8 @@ describe("backfillDerivedColumns", () => {
     insertLegacyRow("m2", { workbook_run_id: "run-abc", questions: [] });
 
     const storage = await import("~/shared/db/measurements-storage");
-    const { groupMeasurementsByRun } = await import(
-      "~/features/recent-measurements/utils/group-measurements-by-run"
-    );
+    const { groupMeasurementsByRun } =
+      await import("~/features/recent-measurements/utils/group-measurements-by-run");
     const listBefore = await storage.getMeasurementsList(["pending", "failed", "successful"], {
       limit: 50,
       offset: 0,

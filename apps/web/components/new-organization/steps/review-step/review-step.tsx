@@ -48,7 +48,7 @@ export function ReviewStep({
         <h2 className="text-lg font-medium tracking-tight">
           {t("organizations.create.reviewHeading")}
         </h2>
-        <p className="text-muted-foreground text-sm">{t("organizations.create.reviewHint")}</p>
+        <p className="text-sm text-muted-foreground">{t("organizations.create.reviewHint")}</p>
       </div>
 
       {/* `min-w-0`: a grid item does not shrink below its content, so an unbreakable value would widen the column. */}
@@ -63,7 +63,7 @@ export function ReviewStep({
       </div>
 
       {/* Two literal keys rather than one interpolated: only literals are guarded. */}
-      <p className="text-muted-foreground flex items-start gap-2 text-xs leading-relaxed">
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
         {isPublic ? (
           <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         ) : (

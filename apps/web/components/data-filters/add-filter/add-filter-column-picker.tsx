@@ -67,7 +67,7 @@ function FilterColumnOption({ column, onPick }: FilterColumnOptionProps) {
       <span className="min-w-0 flex-1">
         <ColumnName column={column} />
       </span>
-      <span className="text-muted-foreground/70 ml-2 shrink-0 font-mono text-[10px] uppercase">
+      <span className="ml-2 shrink-0 font-mono text-[10px] text-muted-foreground/70 uppercase">
         {column.type_name}
       </span>
     </CommandItem>

@@ -28,9 +28,9 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
     return (
       <li key={row.serialNumber} className="flex items-center gap-2 px-3 py-1.5 text-sm">
         {row.error === null ? (
-          <Check className="text-status-active-foreground h-4 w-4 shrink-0" aria-hidden />
+          <Check className="h-4 w-4 shrink-0 text-status-active-foreground" aria-hidden />
         ) : (
-          <AlertTriangle className="text-status-stale-foreground h-4 w-4 shrink-0" aria-hidden />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-status-stale-foreground" aria-hidden />
         )}
         {row.device === null ? (
           <span className="font-mono text-xs">{row.serialNumber}</span>
@@ -42,11 +42,11 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
             {row.serialNumber}
           </IntentLink>
         )}
-        <span className="text-muted-foreground min-w-0 flex-1 break-words text-xs">
+        <span className="min-w-0 flex-1 text-xs break-words text-muted-foreground">
           {row.error ?? row.device?.name ?? ""}
         </span>
         {row.device !== null && (
-          <ExternalLink className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         )}
       </li>
     );
@@ -54,7 +54,7 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
 
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm tabular-nums">
+      <p className="text-sm text-muted-foreground tabular-nums">
         {t("iot.devices.bulkDialog.resultSummary", { created, failed })}
       </p>
 
@@ -63,7 +63,7 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
       </ul>
 
       {result.groupError !== null && (
-        <p className="text-status-stale-foreground flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-sm text-status-stale-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
           {t("iot.devices.bulkDialog.groupError", { error: result.groupError })}
         </p>

@@ -35,10 +35,10 @@ export function WidgetPlacementGhost() {
   return (
     <div
       style={{ left: pos.x + 12, top: pos.y + 12 }}
-      className="bg-card text-foreground pointer-events-none fixed z-[100] flex items-center gap-2 rounded-md border px-2 py-1 text-xs shadow-md"
+      className="pointer-events-none fixed z-[100] flex items-center gap-2 rounded-md border bg-card px-2 py-1 text-xs text-foreground shadow-md"
       aria-hidden
     >
-      <Icon className="text-muted-foreground size-3.5" />
+      <Icon className="size-3.5 text-muted-foreground" />
       <span className="font-medium">{t(meta.labelKey)}</span>
       <span className="text-muted-foreground">{t("editor.modebar.dropHint")}</span>
     </div>

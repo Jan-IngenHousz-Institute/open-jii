@@ -29,7 +29,7 @@ export function ListFilterChips({ filters, labels, onClear }: ListFilterChipsPro
   }
 
   return (
-    <div className="bg-muted/50 flex flex-wrap items-center gap-2 rounded-md border p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/50 p-2">
       {shown.map((filter) => (
         <FilterChipGroup
           key={filter.key}

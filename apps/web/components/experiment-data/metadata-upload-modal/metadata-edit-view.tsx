@@ -261,12 +261,12 @@ export function MetadataEditView({
               })}
             />
             {errors.name?.message && (
-              <p className="text-destructive text-xs">{errors.name.message}</p>
+              <p className="text-xs text-destructive">{errors.name.message}</p>
             )}
           </div>
 
           <div className="flex items-center justify-between">
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {t("uploadModal.metadata.rowCount", { count: rows.length })}
             </p>
             <Button
@@ -281,15 +281,15 @@ export function MetadataEditView({
           </div>
 
           {hasTableErrors && (
-            <div className="border-destructive/50 bg-destructive/5 rounded-md border px-3 py-2">
+            <div className="rounded-md border border-destructive/50 bg-destructive/5 px-3 py-2">
               {errors.columns?.message && (
-                <p className="text-destructive text-sm">{errors.columns.message}</p>
+                <p className="text-sm text-destructive">{errors.columns.message}</p>
               )}
               {errors.rows?.message && (
-                <p className="text-destructive text-sm">{errors.rows.message}</p>
+                <p className="text-sm text-destructive">{errors.rows.message}</p>
               )}
               {columnErrors.length > 0 && (
-                <ul className="text-destructive list-disc space-y-0.5 pl-5 text-xs">
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-destructive">
                   {columnErrors.map((err) => (
                     <li key={err.columnId}>
                       <span className="font-medium">{err.columnName || "(unnamed)"}</span>:{" "}
@@ -301,7 +301,7 @@ export function MetadataEditView({
             </div>
           )}
 
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("uploadModal.metadata.identifierHint")}
           </p>
           <div className="overflow-x-auto">
@@ -318,7 +318,7 @@ export function MetadataEditView({
             />
           </div>
           {errors.identifierColumnId?.message && (
-            <p className="text-destructive text-xs">{errors.identifierColumnId.message}</p>
+            <p className="text-xs text-destructive">{errors.identifierColumnId.message}</p>
           )}
 
           <div className="relative grid gap-2">
@@ -327,7 +327,7 @@ export function MetadataEditView({
                 defaultValue: "Match target",
               })}
             </Label>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("uploadModal.metadata.matchTargetHint", {
                 defaultValue:
                   "Select the experiment question or measurement column whose values should match the metadata identifier column.",
@@ -383,7 +383,7 @@ export function MetadataEditView({
               )}
             />
             {errors.experimentQuestionId?.message && (
-              <p className="text-destructive text-xs">{errors.experimentQuestionId.message}</p>
+              <p className="text-xs text-destructive">{errors.experimentQuestionId.message}</p>
             )}
           </div>
         </DialogBody>
@@ -399,8 +399,8 @@ export function MetadataEditView({
         className="hidden"
       />
 
-      {importError && <p className="text-destructive text-sm">{importError}</p>}
-      {saveError && <p className="text-destructive text-sm">{saveError}</p>}
+      {importError && <p className="text-sm text-destructive">{importError}</p>}
+      {saveError && <p className="text-sm text-destructive">{saveError}</p>}
 
       <DialogFooter className="mt-2 flex items-center justify-between gap-2 sm:justify-between">
         <Button type="button" variant="outline" onClick={onBack}>
@@ -417,7 +417,7 @@ export function MetadataEditView({
           </Button>
         ) : saveStatus === "saved" ? (
           <Button type="button" disabled className="gap-2">
-            <Check className="animate-in zoom-in-0 h-4 w-4 duration-300" />
+            <Check className="h-4 w-4 animate-in duration-300 zoom-in-0" />
             {t("uploadModal.metadata.saved", { defaultValue: "Saved" })}
           </Button>
         ) : (
@@ -463,13 +463,13 @@ function ImportDropZone({
         isDragging && "border-primary bg-muted/50",
       )}
     >
-      <FileSpreadsheet className="text-muted-foreground h-12 w-12" />
+      <FileSpreadsheet className="h-12 w-12 text-muted-foreground" />
       <div className="text-center">
         <p className="font-medium">{t("uploadModal.metadata.importPrompt")}</p>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="mt-1 text-sm text-muted-foreground">
           {t("uploadModal.metadata.supportedFormats")}
         </p>
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="mt-1 text-xs text-muted-foreground">
           {t("uploadModal.metadata.pasteHint", {
             shortcut: navigator.platform.includes("Mac") ? "⌘V" : "Ctrl+V",
           })}

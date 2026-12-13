@@ -45,18 +45,18 @@ export function WhatsNewSection({ entries, locale }: WhatsNewSectionProps) {
         prefetch={false}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-foreground hover:text-primary min-w-0 transition-colors hover:underline"
+        className="min-w-0 text-foreground transition-colors hover:text-primary hover:underline"
       >
         {entry.title}
       </Link>
     ) : (
-      <span className="text-foreground min-w-0">{entry.title}</span>
+      <span className="min-w-0 text-foreground">{entry.title}</span>
     );
 
   const renderEntry = (entry: WhatsNewEntry) => (
     <li key={entry.id} className="flex items-baseline justify-between gap-3">
       {renderTitle(entry)}
-      <time dateTime={entry.publishedAt} className="text-muted-foreground shrink-0 text-xs">
+      <time dateTime={entry.publishedAt} className="shrink-0 text-xs text-muted-foreground">
         {dayOf(entry.publishedAt)}
       </time>
     </li>

@@ -28,8 +28,8 @@ function response(status: number): Response {
 // Seeded with a real implementation so the mock's type carries the Response
 // promise; an untyped vi.fn() infers a void return and rejects mockImplementation.
 function createFetchMock() {
-  return vi.fn(
-    (_url: string, _init: RequestInit): Promise<Response> => Promise.resolve(response(200)),
+  return vi.fn((_url: string, _init: RequestInit): Promise<Response> =>
+    Promise.resolve(response(200)),
   );
 }
 

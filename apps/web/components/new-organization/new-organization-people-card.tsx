@@ -66,7 +66,7 @@ export function NewOrganizationPeopleCard({ form }: NewOrganizationPeopleCardPro
             dialog asks in, in one inset panel so it reads as a single act rather than
             three stacked controls. Muted and unshadowed on purpose: a nested Card here
             would look like a card inside a card. */}
-      <section className="bg-muted/40 space-y-4 rounded-md border p-4">
+      <section className="space-y-4 rounded-md border bg-muted/40 p-4">
         <h3 className="text-sm font-semibold">{t("organizations.create.people.addTitle")}</h3>
 
         <OrganizationMemberPicker
@@ -98,7 +98,7 @@ export function NewOrganizationPeopleCard({ form }: NewOrganizationPeopleCardPro
           </Select>
           {/* Attached to the select and changing with it: what this role can actually
                 do, which is the question somebody choosing between three has. */}
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t(`organizations.roleHints.${role}`)}
           </p>
         </div>
@@ -127,18 +127,18 @@ export function NewOrganizationPeopleCard({ form }: NewOrganizationPeopleCardPro
         <div className="flex items-baseline gap-2">
           <h3 className="text-sm font-semibold">{t("organizations.create.people.listTitle")}</h3>
           {people.length > 0 ? (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               {t("organizations.create.people.count", { count: people.length })}
             </span>
           ) : null}
         </div>
 
         {people.length === 0 ? (
-          <p className="text-muted-foreground bg-muted/40 rounded-md border px-4 py-5 text-center text-sm">
+          <p className="rounded-md border bg-muted/40 px-4 py-5 text-center text-sm text-muted-foreground">
             {t("organizations.create.people.empty")}
           </p>
         ) : (
-          <ul className="divide-border divide-y rounded-md border">
+          <ul className="divide-y divide-border rounded-md border">
             {people.map((person, index) => {
               const label = person.kind === "user" ? person.displayName : person.email;
 
@@ -201,7 +201,7 @@ export function NewOrganizationPeopleCard({ form }: NewOrganizationPeopleCardPro
       {/* Genuinely an aside, and given the shape of one: this is the step where somebody
             looks for the team they were going to make, and the answer is that a team is a
             group of members, so it cannot come first. */}
-      <aside className="text-muted-foreground bg-muted/40 flex items-start gap-2.5 rounded-md border p-3 text-xs leading-relaxed">
+      <aside className="flex items-start gap-2.5 rounded-md border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
         <Network className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         <p>{t("organizations.create.people.teamsNote")}</p>
       </aside>

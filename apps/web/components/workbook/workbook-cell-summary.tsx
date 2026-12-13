@@ -50,7 +50,7 @@ export function WorkbookCellSummary({
       {summary.map(([type, count]) => (
         <span
           key={type}
-          className="bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
         >
           {cellIcons[type]}
           {t(`workbooks.cellSummary.${type}`, { count })}

@@ -11,7 +11,7 @@ export function DeviceBoundExperimentRow({ experiment }: { experiment: DeviceExp
 
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
-      <FlaskConical className="text-muted-foreground h-4 w-4 shrink-0" />
+      <FlaskConical className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{experiment.name}</span>
       <Badge variant="outline" className="shrink-0">
         {tExperiments(`status.${experiment.status}`)}

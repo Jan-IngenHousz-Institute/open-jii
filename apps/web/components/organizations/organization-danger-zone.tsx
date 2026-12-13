@@ -84,15 +84,15 @@ export function OrganizationDangerZone({
   });
 
   return (
-    <section className="border-destructive/40 bg-destructive/5 flex flex-col gap-3 rounded-lg border p-5">
+    <section className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-5">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <TriangleAlert className="text-destructive h-3.5 w-3.5 shrink-0" aria-hidden />
-          <h3 className="text-destructive text-sm font-semibold">
+          <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
+          <h3 className="text-sm font-semibold text-destructive">
             {t("organizations.delete.action")}
           </h3>
         </div>
-        <p className="text-muted-foreground text-xs leading-relaxed">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {t("organizations.delete.description")}
         </p>
       </div>
@@ -101,7 +101,7 @@ export function OrganizationDangerZone({
           sentence: the remedy is per type, so the list is the instruction. */}
       {isBlocked ? (
         <Card className="gap-0 p-3">
-          <span className="text-muted-foreground mb-2 block text-[11px] font-semibold uppercase tracking-wider">
+          <span className="mb-2 block text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
             {t("organizations.delete.stillOwned")}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -128,13 +128,13 @@ export function OrganizationDangerZone({
           {t("organizations.delete.action")}
         </Button>
         {isBlocked ? (
-          <p id="organization-delete-blocked" className="text-muted-foreground text-xs">
+          <p id="organization-delete-blocked" className="text-xs text-muted-foreground">
             {blockedReason}
           </p>
         ) : null}
         {isCountError ? (
           <div className="flex flex-col items-start gap-1.5">
-            <p className="text-destructive text-xs">
+            <p className="text-xs text-destructive">
               {t("organizations.delete.blockersLoadFailed")}
             </p>
             <Button variant="outline" onClick={() => void refetchBlockers()}>

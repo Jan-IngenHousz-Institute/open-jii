@@ -57,7 +57,7 @@ export function JoinCodePreviewCard({
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-2">
             <Text
-              className="text-on-surface font-poppins-bold min-w-0 shrink text-[17px] leading-[22px]"
+              className="min-w-0 shrink font-poppins-bold text-[17px] leading-[22px] text-on-surface"
               numberOfLines={2}
             >
               {experiment.name}
@@ -67,7 +67,7 @@ export function JoinCodePreviewCard({
             </View>
           </View>
           {experiment.organizationName ? (
-            <Text className="text-muted-body mt-0.5 text-[12.5px]">
+            <Text className="mt-0.5 text-[12.5px] text-muted-body">
               {experiment.organizationName}
             </Text>
           ) : null}
@@ -75,24 +75,24 @@ export function JoinCodePreviewCard({
       </View>
 
       {description.length > 0 ? (
-        <Text className="text-on-surface mt-3 text-[13px] leading-5">{description}</Text>
+        <Text className="mt-3 text-[13px] leading-5 text-on-surface">{description}</Text>
       ) : null}
 
       <View className={DETAIL_ROW_CLASS}>
-        <Text className="text-muted-body text-[13px]">{t("experiments:joinCode.codeLabel")}</Text>
-        <Text className="text-on-surface font-overpass-bold text-[14px] tracking-[2px]">
+        <Text className="text-[13px] text-muted-body">{t("experiments:joinCode.codeLabel")}</Text>
+        <Text className="font-overpass-bold text-[14px] tracking-[2px] text-on-surface">
           {formatJoinCode(code)}
         </Text>
       </View>
 
       <View className={DETAIL_ROW_CLASS}>
-        <Text className="text-muted-body text-[13px]">{t("experiments:joinCode.validUntil")}</Text>
-        <Text className="text-on-surface text-[13px]">{validity}</Text>
+        <Text className="text-[13px] text-muted-body">{t("experiments:joinCode.validUntil")}</Text>
+        <Text className="text-[13px] text-on-surface">{validity}</Text>
       </View>
 
       <View className={DETAIL_ROW_CLASS}>
-        <Text className="text-muted-body text-[13px]">{t("experiments:joinCode.accessLevel")}</Text>
-        <Text className="text-on-surface text-[13px]">
+        <Text className="text-[13px] text-muted-body">{t("experiments:joinCode.accessLevel")}</Text>
+        <Text className="text-[13px] text-on-surface">
           {t("experiments:joinCode.accessLevelValue")}
         </Text>
       </View>
@@ -110,14 +110,14 @@ export function JoinCodePreviewCard({
               size="lg"
             />
             {isOffline ? (
-              <Text className="text-muted-body text-center text-[12px]">
+              <Text className="text-center text-[12px] text-muted-body">
                 {t("experiments:joinCode.offlineHint")}
               </Text>
             ) : null}
           </>
         )}
         {experiment.hasWorkbook ? null : (
-          <Text className="text-muted-body text-center text-[12px] leading-5">
+          <Text className="text-center text-[12px] leading-5 text-muted-body">
             {t("experiments:joinCode.noWorkbookHint")}
           </Text>
         )}

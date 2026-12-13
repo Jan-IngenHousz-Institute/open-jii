@@ -13,7 +13,9 @@ vi.mock("../nav-items/nav-items", () => ({
       {items.map((item, i) => (
         <div key={i}>
           {item.title}
-          {item.children?.map((child, j) => <div key={j}>{child.title}</div>)}
+          {item.children?.map((child, j) => (
+            <div key={j}>{child.title}</div>
+          ))}
         </div>
       ))}
     </div>

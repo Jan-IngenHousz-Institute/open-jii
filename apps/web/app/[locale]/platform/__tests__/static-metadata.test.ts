@@ -66,7 +66,7 @@ function findPageRoutes(directory: string): string[] {
 function isExported(node: ts.Node): boolean {
   return Boolean(
     ts.canHaveModifiers(node) &&
-      ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
+    ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
   );
 }
 

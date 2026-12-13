@@ -100,10 +100,10 @@ export function MyInvitationsCard() {
         </div>
       ) : isError ? (
         <div
-          className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-sm"
+          className="flex flex-col items-center gap-3 py-8 text-sm text-muted-foreground"
           data-testid="my-invitations-error"
         >
-          <CircleAlert className="text-destructive h-8 w-8" aria-hidden />
+          <CircleAlert className="h-8 w-8 text-destructive" aria-hidden />
           <p>{t("organizations.myInvitations.loadError")}</p>
           <Button
             type="button"
@@ -117,9 +117,9 @@ export function MyInvitationsCard() {
           </Button>
         </div>
       ) : invitations.length === 0 ? (
-        <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-center text-sm">
+        <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
           <MailOpen className="h-8 w-8 opacity-50" aria-hidden />
-          <p className="text-foreground font-semibold">{t("organizations.myInvitations.empty")}</p>
+          <p className="font-semibold text-foreground">{t("organizations.myInvitations.empty")}</p>
           {/* The address is the whole of the matching rule, and getting it wrong is
                 the usual reason an expected invitation is not here — so the empty
                 state says so rather than leaving a dead end. */}
@@ -139,19 +139,19 @@ export function MyInvitationsCard() {
                 data-testid="my-invitation-row"
                 className="flex flex-wrap items-center gap-4 px-4 py-3.5"
               >
-                <div className="bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <Building2 className="h-5 w-5" aria-hidden />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{name}</p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {t("organizations.invite.expiresOn", {
                       date: formatDate(invitation.expiresAt.toString()),
                     })}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-xs text-muted-foreground">
                     {t("organizations.acceptInvitation.roleLabel")}
                   </span>
                   <Badge variant="outline" className="text-xs font-normal">

@@ -36,24 +36,24 @@ export function FirmwareDeliveryGuide({ defaultOpen = false }: FirmwareDeliveryG
   const { t: tCommon } = useTranslation("common");
 
   return (
-    <Collapsible defaultOpen={defaultOpen} className="bg-card rounded-lg border">
+    <Collapsible defaultOpen={defaultOpen} className="rounded-lg border bg-card">
       <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium">
         <BookOpen className="h-4 w-4" aria-hidden />
         {t("iot.devices.firmware.guide.title")}
-        <ChevronDown className="text-muted-foreground ml-auto h-4 w-4" aria-hidden />
+        <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground" aria-hidden />
       </CollapsibleTrigger>
 
       <CollapsibleContent className="space-y-3 px-3 pb-3">
-        <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.guide.intro")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.devices.firmware.guide.intro")}</p>
 
-        <ol className="text-muted-foreground list-decimal space-y-1 pl-4 text-xs">
+        <ol className="list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
           {STEP_KEYS.map((step) => (
             <li key={step}>{t(`iot.devices.firmware.guide.${step}`)}</li>
           ))}
         </ol>
 
         <div className="relative">
-          <pre className="bg-muted/30 whitespace-pre-wrap break-words rounded border p-3 pr-20 text-xs">
+          <pre className="rounded border bg-muted/30 p-3 pr-20 text-xs break-words whitespace-pre-wrap">
             {JOB_DOCUMENT_EXAMPLE}
           </pre>
           <CopyButton
@@ -61,7 +61,7 @@ export function FirmwareDeliveryGuide({ defaultOpen = false }: FirmwareDeliveryG
             label={tCommon("common.copy")}
             copiedLabel={tCommon("common.copied")}
             variant="outline"
-            className="bg-background hover:bg-accent shadow-xs absolute right-2 top-2 size-7 border"
+            className="absolute top-2 right-2 size-7 border bg-background shadow-xs hover:bg-accent"
           />
         </div>
 

@@ -65,7 +65,7 @@ function Loader({ visualizationId, experimentId, section }: LoaderProps) {
 
   if (isLoading) {
     return (
-      <span className="text-muted-foreground inline-flex items-center gap-1.5 px-2 text-xs">
+      <span className="inline-flex items-center gap-1.5 px-2 text-xs text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin" />
         {t("ui.messages.loading")}
       </span>
@@ -180,7 +180,7 @@ function SectionBody({ form, experimentId, tableName, section }: SectionBodyProp
 
 function HintChip({ text }: { text: string }) {
   return (
-    <span className="text-muted-foreground inline-flex items-center px-2 text-xs">{text}</span>
+    <span className="inline-flex items-center px-2 text-xs text-muted-foreground">{text}</span>
   );
 }
 

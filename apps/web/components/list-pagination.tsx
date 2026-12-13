@@ -14,7 +14,7 @@ export function ListPagination({ page, totalPages, onPageChange }: ListPaginatio
 
   return (
     <div className="flex items-center justify-between">
-      <span className="text-muted-foreground text-sm">
+      <span className="text-sm text-muted-foreground">
         {t("pagination.pageOf", { page, totalPages })}
       </span>
       <div className="flex gap-2">

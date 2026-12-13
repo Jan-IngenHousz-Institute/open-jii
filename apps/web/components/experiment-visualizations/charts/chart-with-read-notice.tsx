@@ -75,10 +75,10 @@ export function ChartWithReadNotice({
         <ChartResolutionNotice resolution={shownResolution} truncationNotice={truncationNotice} />
       ) : (
         truncationNotice && (
-          <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{truncationNotice}</p>
+          <p className="shrink-0 px-3 py-2 text-xs text-muted-foreground">{truncationNotice}</p>
         )
       )}
-      {notice && <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{notice}</p>}
+      {notice && <p className="shrink-0 px-3 py-2 text-xs text-muted-foreground">{notice}</p>}
     </div>
   );
 }

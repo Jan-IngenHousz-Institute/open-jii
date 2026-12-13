@@ -18,7 +18,7 @@ export function CommunityLine({ community, locale }: CommunityLineProps) {
     new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 }).format(value);
 
   return (
-    <p className="text-muted-foreground max-w-xl text-base leading-relaxed">
+    <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
       <Trans
         t={t}
         i18nKey="community.sentence"
@@ -29,7 +29,7 @@ export function CommunityLine({ community, locale }: CommunityLineProps) {
           devices: format(community.devices30d),
           institutions: format(community.institutions30d),
         }}
-        components={{ em: <b className="text-primary font-semibold" /> }}
+        components={{ em: <b className="font-semibold text-primary" /> }}
       />
     </p>
   );

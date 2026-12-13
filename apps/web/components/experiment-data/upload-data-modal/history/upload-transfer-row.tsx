@@ -17,12 +17,12 @@ export function UploadTransferRow({ transfer }: UploadTransferRowProps) {
 
   return (
     <Card className="min-h-[56px] flex-row items-center gap-3 px-3 py-2.5">
-      <div className="bg-muted shrink-0 rounded-md p-1.5">
-        <Database className="text-muted-foreground h-4 w-4" />
+      <div className="shrink-0 rounded-md bg-muted p-1.5">
+        <Database className="h-4 w-4 text-muted-foreground" />
       </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="text-foreground truncate text-sm font-semibold">{transfer.title}</span>
+        <span className="truncate text-sm font-semibold text-foreground">{transfer.title}</span>
         {isFailed ? (
           <StatusBadge tone="destructive">
             <XCircle className="h-3 w-3" />

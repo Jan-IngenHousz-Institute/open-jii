@@ -82,7 +82,7 @@ export function PieLabelsShelf({ form, columns }: PieLabelsShelfProps) {
                       <ColumnName column={column} />
                       <Badge
                         variant="outline"
-                        className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                        className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                       >
                         {column.type_name}
                       </Badge>

@@ -139,7 +139,7 @@ export function VisualizationWidgetStrip({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground hover:text-foreground h-7 w-full justify-start px-1.5"
+                  className="h-7 w-full justify-start px-1.5 text-muted-foreground hover:text-foreground"
                   disabled={isCreating}
                 >
                   {isCreating ? (
@@ -188,7 +188,7 @@ export function VisualizationWidgetStrip({
                 variant="ghost"
                 size="sm"
                 aria-label={t("editor.visualizationConfig.editVisualization")}
-                className="text-muted-foreground hover:text-foreground h-8 gap-1.5 rounded-full px-2.5 text-xs"
+                className="h-8 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 <IntentLink href={editVizHref}>
                   <ExternalLink className="size-3.5" />

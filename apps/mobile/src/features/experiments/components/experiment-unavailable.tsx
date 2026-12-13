@@ -9,10 +9,10 @@ export function ExperimentUnavailable() {
 
   return (
     <View className="items-center px-8 py-16">
-      <Text className="text-on-surface font-poppins-bold text-center text-[17px]">
+      <Text className="text-center font-poppins-bold text-[17px] text-on-surface">
         {t("experiments:detail.unavailable")}
       </Text>
-      <Text className="text-muted-body mt-2 text-center text-[13px]">
+      <Text className="mt-2 text-center text-[13px] text-muted-body">
         {t("experiments:detail.unavailableHint")}
       </Text>
       <View className="mt-6">

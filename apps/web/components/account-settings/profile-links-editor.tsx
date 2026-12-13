@@ -165,10 +165,10 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
       onKeyDown={handleEditorKeyDown}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={headingId} className="text-muted-foreground text-xs font-medium uppercase">
+        <h3 id={headingId} className="text-xs font-medium text-muted-foreground uppercase">
           {t("settings.ProfileInformationCard.linksHeading")}
         </h3>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {t("settings.ProfileInformationCard.countOfMax", {
             count: rows.length,
             max: PROFILE_LINKS_MAX,
@@ -211,7 +211,7 @@ export function ProfileLinksEditor({ links, onSave, onClose, isPending }: Profil
             {t("settings.ProfileInformationCard.addLink")}
           </Button>
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("settings.ProfileInformationCard.linksLimit")}
           </p>
         )}

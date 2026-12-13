@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatJoinCodeInput, parseJoinCodeInput } from "~/features/experiments/domain/join-code";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
 import { QRScannerModal } from "~/shared/ui/qr-scanner/qr-scanner-modal";
 
 export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
@@ -55,10 +55,10 @@ export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
         android_keyboardInputMode="adjustResize"
       >
         <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-          <Text className="text-on-surface font-poppins-bold text-[17px]">
+          <Text className="font-poppins-bold text-[17px] text-on-surface">
             {t("experiments:joinCode.enterTitle")}
           </Text>
-          <Text className="text-muted-body mt-1 text-[12.5px]">
+          <Text className="mt-1 text-[12.5px] text-muted-body">
             {t("experiments:joinCode.enterHint")}
           </Text>
 

@@ -130,29 +130,29 @@ export function WorkbookMetaRow({ id, workbook }: WorkbookMetaRowProps) {
   return (
     // A grid, not flex-wrap: seven unlike fields packed ragged. The desktop
     // row returns at xl.
-    <div className="border-border flex flex-col gap-6 border-b pb-8">
+    <div className="flex flex-col gap-6 border-b border-border pb-8">
       <div className="grid grid-cols-2 items-start gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:flex xl:flex-wrap xl:gap-x-10">
         <div className="flex flex-col gap-1">
-          <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+          <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
             {tCommon("common.created")}
           </span>
-          <span className="text-muted-foreground text-sm leading-[21px]">
+          <span className="text-sm leading-[21px] text-muted-foreground">
             {format.date(workbook.createdAt)}
           </span>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+          <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
             {tCommon("common.updated")}
           </span>
-          <span className="text-muted-foreground text-sm leading-[21px]">
+          <span className="text-sm leading-[21px] text-muted-foreground">
             {format.date(workbook.updatedAt)}
           </span>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+          <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
             {tCommon("common.createdBy")}
           </span>
-          <span className="text-muted-foreground text-sm leading-[21px]">
+          <span className="text-sm leading-[21px] text-muted-foreground">
             {personName({ displayName: workbook.createdByName }, tCommon)}
           </span>
         </div>
@@ -166,7 +166,7 @@ export function WorkbookMetaRow({ id, workbook }: WorkbookMetaRowProps) {
         />
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+            <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
               {t("workbooks.version")}
             </span>
             {canUpdate &&
@@ -191,23 +191,23 @@ export function WorkbookMetaRow({ id, workbook }: WorkbookMetaRowProps) {
             <Skeleton className="h-[21px] w-10" />
           ) : isVersionsError ? (
             // Don't claim "Draft" when the version state is simply unknown.
-            <span className="text-muted-foreground text-sm leading-[21px]">-</span>
+            <span className="text-sm leading-[21px] text-muted-foreground">-</span>
           ) : latestVersion != null ? (
             <WorkbookVersionBadge currentVersion={latestVersion} showUpgrade={false} />
           ) : (
-            <span className="text-muted-foreground text-sm leading-[21px]">
+            <span className="text-sm leading-[21px] text-muted-foreground">
               {t("workbooks.draftVersion")}
             </span>
           )}
         </div>
         {workbook.forkedFrom ? (
           <div className="flex flex-col gap-1">
-            <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+            <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
               {t("workbooks.forkedFrom")}
             </span>
             <IntentLink
               href={`/platform/workbooks/${workbook.forkedFrom}`}
-              className="text-primary hover:text-primary text-sm leading-[21px] underline underline-offset-2"
+              className="text-sm leading-[21px] text-primary underline underline-offset-2 hover:text-primary"
             >
               {tCommon("common.viewOriginal")}
             </IntentLink>
@@ -216,7 +216,7 @@ export function WorkbookMetaRow({ id, workbook }: WorkbookMetaRowProps) {
 
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-foreground text-sm font-medium leading-[18px] tracking-[0.02em]">
+            <span className="text-sm leading-[18px] font-medium tracking-[0.02em] text-foreground">
               {tCommon("resourceVisibility.statusLabel")}
             </span>
             <TooltipProvider delayDuration={200}>
@@ -240,7 +240,7 @@ export function WorkbookMetaRow({ id, workbook }: WorkbookMetaRowProps) {
               </Tooltip>
             </TooltipProvider>
           </div>
-          <span className="text-muted-foreground text-sm leading-[21px]">
+          <span className="text-sm leading-[21px] text-muted-foreground">
             {isPublic
               ? tCommon("resourceVisibility.publicStatus")
               : tCommon("resourceVisibility.privateStatus")}

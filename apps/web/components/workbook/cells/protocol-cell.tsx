@@ -296,21 +296,21 @@ export function ProtocolCellComponent({
         forkedFrom ? (
           <div className="flex items-center gap-2">
             {protocolFamily ? (
-              <span className="text-muted-foreground text-xs capitalize">
+              <span className="text-xs text-muted-foreground capitalize">
                 {getSensorFamilyLabel(protocolFamily)}
               </span>
             ) : null}
             {forkedFrom ? (
               <IntentLink
                 href={`/platform/protocols/${forkedFrom}`}
-                className="text-primary hover:text-primary text-xs underline underline-offset-2"
+                className="text-xs text-primary underline underline-offset-2 hover:text-primary"
               >
                 {tWorkbook("cells.forkedFrom")}
               </IntentLink>
             ) : null}
             {isReadOnlyWithoutUpdate ? (
               <>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-xs text-muted-foreground">
                   {tWorkbook("cells.protocolReadOnly")}
                 </span>
                 <TooltipProvider delayDuration={200}>
@@ -319,7 +319,7 @@ export function ProtocolCellComponent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-muted-foreground hover:text-primary h-6 w-6 shrink-0 p-0"
+                        className="h-6 w-6 shrink-0 p-0 text-muted-foreground hover:text-primary"
                         aria-label={tWorkbook("cells.fork")}
                         onClick={() => void handleFork()}
                         disabled={isForking}
@@ -359,7 +359,7 @@ export function ProtocolCellComponent({
             asChild
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-primary h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground hover:text-primary"
             title="Open protocol in new tab"
           >
             <IntentLink
@@ -374,11 +374,11 @@ export function ProtocolCellComponent({
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground"
             onClick={handleCopy}
           >
             {copied ? (
-              <Check className="text-status-active-foreground h-3 w-3" />
+              <Check className="h-3 w-3 text-status-active-foreground" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -387,11 +387,11 @@ export function ProtocolCellComponent({
       }
     >
       {executionStatus === "running" && requiresInteraction ? (
-        <div className="bg-muted text-foreground mx-3 mb-2 flex items-start gap-2 rounded-lg p-3">
-          <Hand className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+        <div className="mx-3 mb-2 flex items-start gap-2 rounded-lg bg-muted p-3 text-foreground">
+          <Hand className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("iot.protocolRunner.interactionTitle")}</p>
-            <p className="text-muted-foreground mt-0.5 text-sm">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {t("iot.protocolRunner.interactionHint")}
             </p>
           </div>
@@ -399,7 +399,7 @@ export function ProtocolCellComponent({
       ) : null}
       {protocolLoading ? (
         <div className="flex items-center justify-center py-6">
-          <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
       ) : localCode != null || protocolCode != null ? (
         <WorkbookCodeEditor
@@ -411,7 +411,7 @@ export function ProtocolCellComponent({
           readOnly={!isEditable}
         />
       ) : (
-        <p className="text-muted-foreground px-3 py-4 text-xs">Could not load protocol code</p>
+        <p className="px-3 py-4 text-xs text-muted-foreground">Could not load protocol code</p>
       )}
     </CellWrapper>
   );

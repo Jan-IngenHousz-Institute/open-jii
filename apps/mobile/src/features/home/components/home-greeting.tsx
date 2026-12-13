@@ -20,14 +20,14 @@ export function HomeGreeting() {
     profileFirst.length > 0 ? profileFirst : sessionFirst.length > 0 ? sessionFirst : fallback;
 
   return (
-    <View className="pb-3 pt-1">
+    <View className="pt-1 pb-3">
       <Text
         className="text-on-surface"
         style={{ fontFamily: "Poppins-Bold", fontSize: 28, lineHeight: 34 }}
       >
         {t("greeting.addressee", { greeting, name: firstName })}
       </Text>
-      <Text className="text-muted-body mt-1 text-[14px]">{weekdayAndDate}</Text>
+      <Text className="mt-1 text-[14px] text-muted-body">{weekdayAndDate}</Text>
     </View>
   );
 }

@@ -57,15 +57,15 @@ export function NearbyDeviceRow({ device, isConnecting, onConnect, isLast }: Nea
         !isLast ? "border-divider border-b" : "",
       ].join(" ")}
     >
-      <View className="bg-jii-mint h-9 w-9 items-center justify-center rounded-xl">
+      <View className="h-9 w-9 items-center justify-center rounded-xl bg-jii-mint">
         {pickIcon(device, 18, colors.jii.darkGreen)}
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-on-surface text-[15px] font-semibold" numberOfLines={1}>
+        <Text className="text-[15px] font-semibold text-on-surface" numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+          <Text className="mt-0.5 text-[12px] text-muted-body" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}

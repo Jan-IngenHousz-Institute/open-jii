@@ -84,7 +84,7 @@ export function CategoricalSingleInput({
           <CommandInput placeholder={t("dataFilters.searchPlaceholder")} />
           <CommandList>
             {isLoading && (
-              <div className="text-muted-foreground flex items-center gap-2 p-3 text-xs">
+              <div className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 {t("dataFilters.loading")}
               </div>
@@ -103,7 +103,7 @@ export function CategoricalSingleInput({
               ))}
             </CommandGroup>
             {truncated && (
-              <div className="text-muted-foreground border-t p-2 text-[10px]">
+              <div className="border-t p-2 text-[10px] text-muted-foreground">
                 {t("dataFilters.truncatedNotice", { count: values.length })}
               </div>
             )}

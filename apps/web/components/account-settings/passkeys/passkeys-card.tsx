@@ -52,10 +52,10 @@ export function PasskeysCard() {
           </div>
         ) : isError ? (
           <div
-            className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-sm"
+            className="flex flex-col items-center gap-3 py-8 text-sm text-muted-foreground"
             data-testid="passkeys-error"
           >
-            <CircleAlert className="text-destructive h-8 w-8" />
+            <CircleAlert className="h-8 w-8 text-destructive" />
             <p>{t("passkeys.loadError")}</p>
             <Button
               type="button"
@@ -69,7 +69,7 @@ export function PasskeysCard() {
             </Button>
           </div>
         ) : !passkeys || passkeys.length === 0 ? (
-          <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-sm">
+          <div className="flex flex-col items-center gap-2 py-8 text-sm text-muted-foreground">
             <Fingerprint className="h-8 w-8 opacity-50" />
             {t("passkeys.empty")}
           </div>
@@ -82,12 +82,12 @@ export function PasskeysCard() {
               return (
                 <div key={passkey.id} className="px-4 py-3.5">
                   <div className="flex items-center gap-4">
-                    <div className="bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{displayName}</p>
-                      <p className="text-muted-foreground mt-0.5 text-xs">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {provider && provider !== displayName ? `${provider} · ` : ""}
                         {t("passkeys.added")} {formatShortDate(passkey.createdAt, locale)}
                       </p>
@@ -105,7 +105,7 @@ export function PasskeysCard() {
                     </div>
                   </div>
                   {lastWayIn && (
-                    <p className="text-muted-foreground mt-2.5 pl-14 text-xs">
+                    <p className="mt-2.5 pl-14 text-xs text-muted-foreground">
                       {t("passkeys.onlyWayIn")}
                     </p>
                   )}

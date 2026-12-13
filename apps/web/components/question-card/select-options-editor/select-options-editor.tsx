@@ -51,8 +51,8 @@ export function SelectOptionsEditor({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="bg-muted-foreground h-1 w-1 rounded-full"></div>
-            <span className="text-muted-foreground text-sm font-medium">
+            <div className="h-1 w-1 rounded-full bg-muted-foreground"></div>
+            <span className="text-sm font-medium text-muted-foreground">
               {t("questionCard.answerOptionsLabel")}
             </span>
           </div>
@@ -71,18 +71,18 @@ export function SelectOptionsEditor({
           )}
         </div>
 
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("questionCard.optionCharLimitHint", { max: OPTION_MAX_LENGTH })}
         </p>
 
         {options.length > 0 ? (
           options.length > LARGE_OPTION_COUNT ? (
-            <div className="border-border bg-muted flex items-center justify-between gap-3 rounded-lg border px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted px-4 py-3">
               <div className="min-w-0">
-                <p className="text-foreground text-sm font-medium">
+                <p className="text-sm font-medium text-foreground">
                   {t("questionCard.optionCount", { count: options.length })}
                 </p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="truncate text-xs text-muted-foreground">
                   {options.slice(0, 4).join(", ")}…
                 </p>
               </div>
@@ -91,7 +91,7 @@ export function SelectOptionsEditor({
             <div className="space-y-3">
               {options.map((option, optionIndex) => (
                 <div key={optionIndex} className="group/option flex items-center gap-3">
-                  <div className="bg-muted text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-medium">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
                     {optionIndex + 1}
                   </div>
                   <Input
@@ -104,7 +104,7 @@ export function SelectOptionsEditor({
                     className="flex-1"
                   />
                   <span
-                    className="text-muted-foreground w-12 shrink-0 text-right text-xs tabular-nums"
+                    className="w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
                     title={t("questionCard.optionCharLimitHint", { max: OPTION_MAX_LENGTH })}
                   >
                     {option.length}/{OPTION_MAX_LENGTH}
@@ -115,7 +115,7 @@ export function SelectOptionsEditor({
                     size="icon-sm"
                     onClick={() => onDeleteOption?.(optionIndex)}
                     disabled={disabled}
-                    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive opacity-100 md:opacity-0 md:group-hover/option:opacity-100"
+                    className="text-muted-foreground opacity-100 hover:bg-destructive/10 hover:text-destructive md:opacity-0 md:group-hover/option:opacity-100"
                     title={t("questionCard.removeOption")}
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,10 +132,10 @@ export function SelectOptionsEditor({
             </div>
           )
         ) : (
-          <div className="border-border rounded-lg border-2 border-dashed p-8 text-center">
-            <div className="bg-muted mx-auto mb-3 w-fit rounded-full p-3">
+          <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
+            <div className="mx-auto mb-3 w-fit rounded-full bg-muted p-3">
               <svg
-                className="text-muted-foreground h-5 w-5"
+                className="h-5 w-5 text-muted-foreground"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -148,7 +148,7 @@ export function SelectOptionsEditor({
                 />
               </svg>
             </div>
-            <p className="text-muted-foreground text-sm">{t("questionCard.noAnswerOptions")}</p>
+            <p className="text-sm text-muted-foreground">{t("questionCard.noAnswerOptions")}</p>
           </div>
         )}
 

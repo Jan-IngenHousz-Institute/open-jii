@@ -30,7 +30,7 @@ export function DeviceGroupLayoutContent({
       <div className="flex w-full flex-col gap-6">
         <Link
           href={`/${locale}/platform/devices`}
-          className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
+          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
           {t("iot.groups.backToDevices")}
@@ -38,13 +38,13 @@ export function DeviceGroupLayoutContent({
 
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-foreground text-2xl font-semibold">{group.name}</h1>
+            <h1 className="text-2xl font-semibold text-foreground">{group.name}</h1>
             <div className="ml-auto">
               <GroupHeaderActions group={group} />
             </div>
           </div>
           {group.description !== null && (
-            <p className="text-muted-foreground text-sm">{group.description}</p>
+            <p className="text-sm text-muted-foreground">{group.description}</p>
           )}
         </div>
       </div>

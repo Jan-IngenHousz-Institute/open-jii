@@ -27,7 +27,7 @@ export default async function NewExperimentPage({ params }: NewExperimentPagePro
     <PageContainer width="reading" className="space-y-6">
       <div>
         <h3 className="text-lg font-medium">{t("experiments.newExperiment")}</h3>
-        <p className="text-muted-foreground text-sm">{t("newExperiment.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("newExperiment.description")}</p>
         <div className="mt-2">
           <DocsHelpLink path="/guide/experiments/creating" />
         </div>

@@ -64,10 +64,10 @@ export function ChartFrame({
         <InsetPanel
           dashed
           padding="lg"
-          className="text-muted-foreground flex h-full items-center justify-center"
+          className="flex h-full items-center justify-center text-muted-foreground"
         >
           <div className="text-center">
-            <div className="bg-muted mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
               <AlertCircle className="h-6 w-6" />
             </div>
             <div className="mb-2 font-medium">{t("errors.failedToLoadData")}</div>
@@ -99,8 +99,8 @@ export function ChartFrame({
       <ChartWithReadNotice skippedFilters={skippedFilters}>
         <InsetPanel dashed padding="none" className="flex h-full items-center justify-center">
           <div className="text-center">
-            <div className="text-muted-foreground mb-2 font-medium">{t("errors.noData")}</div>
-            <div className="text-muted-foreground text-sm">{t("errors.noDataFound")}</div>
+            <div className="mb-2 font-medium text-muted-foreground">{t("errors.noData")}</div>
+            <div className="text-sm text-muted-foreground">{t("errors.noDataFound")}</div>
           </div>
         </InsetPanel>
       </ChartWithReadNotice>
@@ -134,7 +134,7 @@ export function ChartConfigError({ message }: { message: string }) {
     <InsetPanel
       dashed
       padding="lg"
-      className="text-muted-foreground flex h-full items-center justify-center"
+      className="flex h-full items-center justify-center text-muted-foreground"
     >
       <div className="max-w-md text-center">
         <div className="mb-2 font-medium">{t("errors.configuration")}</div>

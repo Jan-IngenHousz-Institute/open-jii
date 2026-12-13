@@ -123,12 +123,12 @@ export function NewOrganizationIdentityCard({
               {isSlugSettled && isSlugAvailable === true ? (
                 <Check
                   aria-label={t("organizations.slug.available")}
-                  className="text-primary absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                  className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-primary"
                 />
               ) : canCheckAvailability && isCheckingSlug ? (
                 <Loader2
                   aria-label={t("organizations.slug.checking")}
-                  className="text-muted-foreground absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin"
+                  className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
                 />
               ) : null}
             </div>

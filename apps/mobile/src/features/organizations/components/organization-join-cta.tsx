@@ -70,7 +70,7 @@ export function OrganizationJoinCta({
           isLoading={isCancelling}
         />
         {isOffline ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-center text-[12px] text-muted-body">
             {t("organizations:join.offlineHint")}
           </Text>
         ) : null}
@@ -89,7 +89,7 @@ export function OrganizationJoinCta({
         size="lg"
       />
       {isOffline ? (
-        <Text className="text-muted-body text-center text-[12px]">
+        <Text className="text-center text-[12px] text-muted-body">
           {t("organizations:join.offlineHint")}
         </Text>
       ) : null}

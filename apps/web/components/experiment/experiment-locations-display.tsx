@@ -23,8 +23,8 @@ export function ExperimentLocationsDisplay({
     return (
       <SettingsCard icon={MapPinIcon} title={t("details.locations.locationsTitle")}>
         <div className="animate-pulse space-y-2">
-          <div className="bg-muted h-4 w-3/4 rounded"></div>
-          <div className="bg-muted h-64 rounded"></div>
+          <div className="h-4 w-3/4 rounded bg-muted"></div>
+          <div className="h-64 rounded bg-muted"></div>
         </div>
       </SettingsCard>
     );
@@ -34,11 +34,11 @@ export function ExperimentLocationsDisplay({
     return (
       <SettingsCard icon={MapPinIcon} title={t("details.locations.locationsTitle")}>
         <div className="py-8 text-center">
-          <MapPinIcon className="text-muted-foreground mx-auto h-12 w-12" />
-          <h3 className="text-foreground mt-2 text-sm font-medium">
+          <MapPinIcon className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-2 text-sm font-medium text-foreground">
             {t("details.locations.noLocations")}
           </h3>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t("details.locations.noLocationsDescription")}
           </p>
         </div>

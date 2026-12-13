@@ -10,8 +10,8 @@ import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
-import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { RowItem } from "~/shared/ui/RowItem";
 
 interface ExperimentsSectionProps {
   /** Already debounced by the hub; both sections read the same term. */
@@ -72,7 +72,7 @@ export function ExperimentsSection({ search, enabled, onStatusChange }: Experime
         <View className="px-4">{joinCodeRow}</View>
         <View className="items-center py-10">
           <ActivityIndicator size="large" color={themeColors.brand} />
-          <Text className="text-muted-body mt-3 text-center">{t("discover:loading")}</Text>
+          <Text className="mt-3 text-center text-muted-body">{t("discover:loading")}</Text>
         </View>
       </View>
     );
@@ -85,7 +85,7 @@ export function ExperimentsSection({ search, enabled, onStatusChange }: Experime
         <View className="items-center gap-3 py-10">
           {/* Paused means offlineFirst gave up before the network, so there is
               no error to report as one. */}
-          <Text className="text-error text-center">
+          <Text className="text-center text-error">
             {t(isPaused && !error ? "discover:offline" : "discover:loadFailed")}
           </Text>
           <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />

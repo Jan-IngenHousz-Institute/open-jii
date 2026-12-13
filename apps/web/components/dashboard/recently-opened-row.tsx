@@ -48,8 +48,8 @@ export function RecentlyOpenedRow({ resource, at, kind }: RecentlyOpenedRowProps
       : tExperiments("updatedOn", { date: format.date(at) });
 
   return (
-    <li className="border-border/60 @container border-b py-3 last:border-b-0">
-      <div className="@md:flex-row @md:items-center @md:justify-between flex flex-col gap-1.5">
+    <li className="@container border-b border-border/60 py-3 last:border-b-0">
+      <div className="flex flex-col gap-1.5 @md:flex-row @md:items-center @md:justify-between">
         <div className="min-w-0">
           <IntentLink
             href={`/${locale}/platform/${RESOURCE_SEGMENT[resource.type]}/${resource.id}`}
@@ -58,7 +58,7 @@ export function RecentlyOpenedRow({ resource, at, kind }: RecentlyOpenedRowProps
             {resource.name}
           </IntentLink>
 
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <span
                 className={cn("size-2 shrink-0 rounded-full", RESOURCE_TYPE_COLOR[resource.type])}
@@ -75,7 +75,7 @@ export function RecentlyOpenedRow({ resource, at, kind }: RecentlyOpenedRowProps
           </div>
         </div>
 
-        <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
+        <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
           {resource.callerRole ? (
             <Badge variant="outline" className="font-normal">
               {tExperiments(`callerRoles.${resource.callerRole}`)}

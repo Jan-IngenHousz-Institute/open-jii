@@ -247,11 +247,11 @@ export function NewMacroForm() {
                   {selectedProtocols.map((protocol) => (
                     <div
                       key={protocol.id}
-                      className="border-border flex items-center justify-between rounded-md border px-3 py-2"
+                      className="flex items-center justify-between rounded-md border border-border px-3 py-2"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-sm font-medium">{protocol.name}</span>
-                        <span className="text-muted-foreground text-xs">
+                        <span className="text-xs text-muted-foreground">
                           {getSensorFamilyLabel(protocol.family)}
                         </span>
                       </div>

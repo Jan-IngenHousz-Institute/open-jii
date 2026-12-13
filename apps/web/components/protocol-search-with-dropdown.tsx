@@ -76,7 +76,7 @@ export function ProtocolSearchWithDropdown({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
-          className="hover:bg-muted w-full justify-between py-6 text-left font-normal"
+          className="w-full justify-between py-6 text-left font-normal hover:bg-muted"
         >
           <div className="min-w-0 flex-1">
             {selectedProtocol ? (
@@ -92,10 +92,10 @@ export function ProtocolSearchWithDropdown({
                     className="group shrink-0 p-1"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <ExternalLink className="group-hover:text-muted-foreground text-primary h-4 w-4 transition-colors" />
+                    <ExternalLink className="h-4 w-4 text-primary transition-colors group-hover:text-muted-foreground" />
                   </IntentLink>
                 </div>
-                <span className="text-muted-foreground truncate text-xs">
+                <span className="truncate text-xs text-muted-foreground">
                   {getSensorFamilyLabel(selectedProtocol.family)}
                   {author && <> • {t("common.byPerson", { name: author })}</>}
                 </span>

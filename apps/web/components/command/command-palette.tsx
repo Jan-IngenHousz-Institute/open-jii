@@ -155,7 +155,7 @@ export function CommandPalette({ locale }: { locale: string }) {
                   {entry.icon && <entry.icon className="h-4 w-4" />}
                   {t(entry.labelKey)}
                   {entry.shortcut && (
-                    <span className="text-muted-foreground ml-auto text-xs tracking-widest">
+                    <span className="ml-auto text-xs tracking-widest text-muted-foreground">
                       {entry.shortcut}
                     </span>
                   )}
@@ -173,7 +173,7 @@ export function CommandPalette({ locale }: { locale: string }) {
                     {entry.icon && <entry.icon className="h-4 w-4" />}
                     {t(entry.labelKey)}
                     {entry.shortcut && (
-                      <span className="text-muted-foreground ml-auto text-xs tracking-widest">
+                      <span className="ml-auto text-xs tracking-widest text-muted-foreground">
                         {entry.shortcut}
                       </span>
                     )}
@@ -199,19 +199,19 @@ export function CommandPalette({ locale }: { locale: string }) {
               ) : (
                 // No results to list — center the status message in whatever space is left so it
                 // doesn't cling to the static entries above it.
-                <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-1 px-6 py-8 text-center text-sm">
+                <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-8 text-center text-sm text-muted-foreground">
                   {isSearching ? (
                     <span>{t("commandPalette.status.searching")}</span>
                   ) : isError ? (
                     <>
-                      <span className="text-foreground font-medium">
+                      <span className="font-medium text-foreground">
                         {t("commandPalette.status.errorTitle")}
                       </span>
                       <span>{t("commandPalette.status.errorDescription")}</span>
                     </>
                   ) : (
                     <>
-                      <span className="text-foreground font-medium">
+                      <span className="font-medium text-foreground">
                         {t("commandPalette.status.noResultsTitle")}
                       </span>
                       <span>

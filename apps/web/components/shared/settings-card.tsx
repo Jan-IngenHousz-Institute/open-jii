@@ -12,8 +12,10 @@ import {
 } from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
 
-export interface SettingsCardProps
-  extends Omit<React.ComponentPropsWithoutRef<"div">, "title" | "className"> {
+export interface SettingsCardProps extends Omit<
+  React.ComponentPropsWithoutRef<"div">,
+  "title" | "className"
+> {
   title: ReactNode;
   /**
    * `destructive` marks a section whose actions cannot be undone. It exists
@@ -61,7 +63,7 @@ export function SettingsCard({
             tone === "destructive" && "text-destructive",
           )}
         >
-          {Icon ? <Icon className="text-primary size-5" aria-hidden /> : null}
+          {Icon ? <Icon className="size-5 text-primary" aria-hidden /> : null}
           {title}
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}

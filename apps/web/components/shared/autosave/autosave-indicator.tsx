@@ -38,27 +38,27 @@ export function AutosaveIndicator({
   const view = (() => {
     if (status === "invalid") {
       return {
-        icon: <AlertCircle className="text-destructive size-4" />,
+        icon: <AlertCircle className="size-4 text-destructive" />,
         label: t("autosave.invalid", "Not saved: check the chart settings"),
         labelClassName: "text-destructive",
       };
     }
     if (status === "error") {
       return {
-        icon: <AlertCircle className="text-destructive size-4" />,
+        icon: <AlertCircle className="size-4 text-destructive" />,
         label: t("autosave.failed", "Couldn't save your changes"),
         labelClassName: "text-destructive",
       };
     }
     if (status === "dirty" || status === "saving") {
       return {
-        icon: <Loader2 className="text-muted-foreground size-4 animate-spin" />,
+        icon: <Loader2 className="size-4 animate-spin text-muted-foreground" />,
         label: t("autosave.saving", "Saving…"),
         labelClassName: "text-foreground",
       };
     }
     return {
-      icon: <CheckCircle2 className="text-status-active-foreground size-4" />,
+      icon: <CheckCircle2 className="size-4 text-status-active-foreground" />,
       label: t("autosave.saved", "All changes saved"),
       labelClassName: "text-muted-foreground",
     };

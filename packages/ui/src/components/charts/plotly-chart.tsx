@@ -89,7 +89,7 @@ export function preloadPlotly(traceTypes: Iterable<string> = []): void {
 // h-full, not h-96: Plotly is lazy-loaded, and a fixed 384px fallback inside a
 // 40px sparkline slot shoves the layout on first paint.
 const PlotLoadingComponent = () => (
-  <div className="text-muted-foreground flex h-full min-h-0 items-center justify-center text-sm">
+  <div className="flex h-full min-h-0 items-center justify-center text-sm text-muted-foreground">
     Loading chart...
   </div>
 );
@@ -721,7 +721,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
           ref={setContainer}
           className={cn("flex h-full items-center justify-center", className)}
         >
-          <div className="text-muted-foreground animate-pulse">Loading chart...</div>
+          <div className="animate-pulse text-muted-foreground">Loading chart...</div>
         </div>
       );
     }
@@ -733,7 +733,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
           ref={setContainer}
           className={cn("flex h-full items-center justify-center", className)}
         >
-          <div className="text-muted-foreground animate-pulse">Loading chart...</div>
+          <div className="animate-pulse text-muted-foreground">Loading chart...</div>
         </div>
       );
     }

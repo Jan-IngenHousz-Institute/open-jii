@@ -8,7 +8,7 @@ import { useTranslation } from "@repo/i18n";
 export function ComingSoonStrip() {
   const { t } = useTranslation("experimentDashboards");
   return (
-    <div className="text-muted-foreground inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs">
+    <div className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground">
       <Construction className="size-3.5" />
       <span>{t("editor.inspector.comingSoon")}</span>
     </div>

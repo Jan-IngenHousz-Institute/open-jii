@@ -29,28 +29,28 @@ export function ExperimentOverview({ experimentId }: ExperimentOverviewProps) {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t("experimentSettings.name")}
             </h4>
             <p className="text-lg">{experiment.name}</p>
           </div>
 
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t("experimentSettings.description")}
             </h4>
             <p className="text-sm">{experiment.description ?? t("experiments.noDescription")}</p>
           </div>
 
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">{t("experiments.status")}</h4>
+            <h4 className="text-sm font-medium text-muted-foreground">{t("experiments.status")}</h4>
             <p className="text-sm capitalize">{experiment.status}</p>
           </div>
         </div>
 
         <div className="space-y-4">
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t("experimentSettings.visibility")}
             </h4>
             <p className="text-sm capitalize">{experiment.visibility}</p>
@@ -67,14 +67,14 @@ export function ExperimentOverview({ experimentId }: ExperimentOverviewProps) {
           {/*</div>*/}
 
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t("experimentSettings.created")}
             </h4>
             <p className="text-sm">{formatDate(experiment.createdAt)}</p>
           </div>
 
           <div>
-            <h4 className="text-muted-foreground text-sm font-medium">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t("experimentSettings.updated")}
             </h4>
             <p className="text-sm">{formatDate(experiment.updatedAt)}</p>
@@ -83,10 +83,10 @@ export function ExperimentOverview({ experimentId }: ExperimentOverviewProps) {
       </div>
 
       <div className="border-t pt-6">
-        <h4 className="text-muted-foreground mb-2 text-sm font-medium">
+        <h4 className="mb-2 text-sm font-medium text-muted-foreground">
           {t("experiments.experimentId")}
         </h4>
-        <p className="bg-muted rounded p-2 font-mono text-sm">{experiment.id}</p>
+        <p className="rounded bg-muted p-2 font-mono text-sm">{experiment.id}</p>
       </div>
     </div>
   );

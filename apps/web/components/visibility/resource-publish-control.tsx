@@ -151,8 +151,8 @@ export function ResourcePublishControl({
       </Select>
 
       {infoPlacement === "block" && (
-        <div className="bg-muted text-muted-foreground mt-2 flex items-center gap-2 rounded-md p-2 text-xs">
-          <Info className="text-primary h-4 w-4 shrink-0" />
+        <div className="mt-2 flex items-center gap-2 rounded-md bg-muted p-2 text-xs text-muted-foreground">
+          <Info className="h-4 w-4 shrink-0 text-primary" />
           <div className="leading-tight">{helpText}</div>
         </div>
       )}

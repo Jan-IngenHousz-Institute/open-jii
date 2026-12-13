@@ -7,8 +7,8 @@ import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-
 import { useTranslation } from "~/shared/i18n";
 import { FlowNode } from "~/shared/measurements/flow-node";
 import { Checkbox } from "~/shared/ui/Checkbox";
-import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
 import { QRScannerModal } from "~/shared/ui/qr-scanner/qr-scanner-modal";
 
 import { AutoProceededSummary } from "./auto-proceeded-summary";
@@ -125,7 +125,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
       default:
         return (
           <View className="p-4">
-            <Text className="text-muted-foreground text-center">
+            <Text className="text-center text-muted-foreground">
               {t("measurementFlow:questionNode.unsupportedKind", { kind: content.kind })}
             </Text>
           </View>
@@ -136,7 +136,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   return (
     <View className="flex-1 gap-4 rounded-xl px-4 pt-4">
       <AutoProceededSummary currentNodeId={node.id} iterationCount={iterationCount} />
-      <Text className="text-foreground text-lg font-bold">{content.text}</Text>
+      <Text className="text-lg font-bold text-foreground">{content.text}</Text>
       <QRScannerModal
         visible={qrScannerVisible}
         onClose={() => setQrScannerVisible(false)}
@@ -192,14 +192,14 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           rightElement={
             searchTerm.length > 0 ? (
               <TouchableOpacity
-                className="bg-gray-background mr-2 rounded-md p-1"
+                className="mr-2 rounded-md bg-gray-background p-1"
                 onPress={() => setSearchTerm("")}
               >
                 <X size={20} color={themeColors.onSurface} />
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                className="bg-gray-background mr-2 rounded-md p-1"
+                className="mr-2 rounded-md bg-gray-background p-1"
                 onPress={openQrScanner}
               >
                 <ScanQrCode size={20} color={themeColors.onSurface} />
@@ -214,12 +214,12 @@ export function QuestionNode({ node }: QuestionNodeProps) {
 
       {content.kind === "multi_choice" && qrMismatch !== null && (
         <View
-          className="border-destructive/40 bg-destructive/10 flex-row items-start gap-2 rounded-xl border px-3 py-2"
+          className="flex-row items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2"
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
           <CircleAlert size={16} color="hsl(0, 84%, 60%)" style={{ marginTop: 1 }} />
-          <Text className="text-destructive flex-1 text-sm">
+          <Text className="flex-1 text-sm text-destructive">
             {t("measurementFlow:questionNode.qrNotMatch", { data: qrMismatch })}
           </Text>
           <TouchableOpacity

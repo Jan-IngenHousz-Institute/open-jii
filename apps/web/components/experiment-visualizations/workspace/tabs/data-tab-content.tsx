@@ -56,7 +56,7 @@ export function DataTabContent({
 
   if (isTablesLoading) {
     return (
-      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed p-4 text-sm">
+      <div className="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t("workspace.inspector.loadingTables")}
       </div>
@@ -88,11 +88,11 @@ export function DataTabContent({
                 </FormControl>
                 <SelectContent>
                   {isTablesUnavailable ? (
-                    <div className="text-destructive px-2 py-1.5 text-sm">
+                    <div className="px-2 py-1.5 text-sm text-destructive">
                       {t("workspace.inspector.failedToLoadTables")}
                     </div>
                   ) : tables.length === 0 ? (
-                    <div className="text-muted-foreground px-2 py-1.5 text-sm">
+                    <div className="px-2 py-1.5 text-sm text-muted-foreground">
                       {t("workspace.inspector.noTables")}
                     </div>
                   ) : (
@@ -157,14 +157,14 @@ function ColumnsState({ hasTable, isLoading, error, hasColumns, children }: Colu
 
   if (!hasTable) {
     return (
-      <div className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
+      <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
         {t("workspace.inspector.selectTableFirst")}
       </div>
     );
   }
   if (isLoading) {
     return (
-      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed p-4 text-sm">
+      <div className="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t("workspace.inspector.loadingColumns")}
       </div>
@@ -175,7 +175,7 @@ function ColumnsState({ hasTable, isLoading, error, hasColumns, children }: Colu
       <InsetPanel
         dashed
         padding="lg"
-        className="text-muted-foreground flex items-center gap-2 text-sm"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
       >
         <AlertCircle className="h-4 w-4 shrink-0" />
         {t("workspace.inspector.failedToLoadColumns")}
@@ -187,7 +187,7 @@ function ColumnsState({ hasTable, isLoading, error, hasColumns, children }: Colu
       <InsetPanel
         dashed
         padding="lg"
-        className="text-muted-foreground flex items-center gap-2 text-sm"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
       >
         <AlertCircle className="h-4 w-4 shrink-0" />
         {t("workspace.inspector.noValidColumns")}

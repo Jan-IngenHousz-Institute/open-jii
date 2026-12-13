@@ -27,7 +27,7 @@ export default async function TransferRequestPage({ params }: TransferRequestPag
     <div className="space-y-8">
       <InsetPanel padding="lg">
         <h2 className="mb-2 font-medium">{t("transferRequest.importantNote")}</h2>
-        <ul className="text-muted-foreground list-outside list-disc space-y-1 pl-3 text-sm">
+        <ul className="list-outside list-disc space-y-1 pl-3 text-sm text-muted-foreground">
           <li>{t("transferRequest.note1")}</li>
           <li>{t("transferRequest.note2")}</li>
           <li>{t("transferRequest.note3")}</li>

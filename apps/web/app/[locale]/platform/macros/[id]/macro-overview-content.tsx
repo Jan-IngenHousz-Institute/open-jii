@@ -126,7 +126,7 @@ export default function MacroOverviewPage({ params }: MacroOverviewPageProps) {
             onEditStart={canUpdate ? () => startEditing(decodeBase64(macro.code)) : undefined}
           />
         ) : (
-          <div className="text-muted-foreground py-8 text-center">
+          <div className="py-8 text-center text-muted-foreground">
             <CodeIcon className="mx-auto mb-4 h-12 w-12" />
             <p>{t("macros.codeNotAvailable")}</p>
           </div>

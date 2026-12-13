@@ -396,7 +396,7 @@ export const Map = ({
     <div className={cn("relative z-0", className)}>
       {/* Location Search Overlay */}
       {showLocationSearch && (
-        <div className="absolute left-1/2 top-4 z-[1000] w-full max-w-md -translate-x-1/2 transform px-4">
+        <div className="absolute top-4 left-1/2 z-[1000] w-full max-w-md -translate-x-1/2 transform px-4">
           <LocationSearch
             onLocationSelect={handleLocationSearchSelect}
             onSearch={onSearch}
@@ -438,7 +438,7 @@ export const Map = ({
                   hasChosenSidebarState.current = true;
                   setIsSidebarCollapsed(!isSidebarCollapsed);
                 }}
-                className="hover:bg-accent ml-2 shrink-0 rounded p-1 transition-colors"
+                className="ml-2 shrink-0 rounded p-1 transition-colors hover:bg-accent"
                 title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {isSidebarCollapsed ? (
@@ -534,14 +534,14 @@ export const Map = ({
                       <div className="min-w-0 space-y-2">
                         <div className="font-semibold">{location.name}</div>
                         {location.address && (
-                          <div className="text-muted-foreground text-sm">{location.address}</div>
+                          <div className="text-sm text-muted-foreground">{location.address}</div>
                         )}
-                        <div className="text-muted-foreground text-xs">
+                        <div className="text-xs text-muted-foreground">
                           {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
                         </div>
                         {[location.municipality, location.region, location.country].filter(Boolean)
                           .length > 0 && (
-                          <div className="text-muted-foreground text-xs">
+                          <div className="text-xs text-muted-foreground">
                             {[location.municipality, location.region, location.country]
                               .filter(Boolean)
                               .join(", ")}
@@ -573,14 +573,14 @@ export const Map = ({
                     <div className="min-w-0 space-y-2">
                       <div className="font-semibold">{location.name}</div>
                       {location.address && (
-                        <div className="text-muted-foreground text-sm">{location.address}</div>
+                        <div className="text-sm text-muted-foreground">{location.address}</div>
                       )}
-                      <div className="text-muted-foreground text-xs">
+                      <div className="text-xs text-muted-foreground">
                         {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
                       </div>
                       {[location.municipality, location.region, location.country].filter(Boolean)
                         .length > 0 && (
-                        <div className="text-muted-foreground text-xs">
+                        <div className="text-xs text-muted-foreground">
                           {[location.municipality, location.region, location.country]
                             .filter(Boolean)
                             .join(", ")}

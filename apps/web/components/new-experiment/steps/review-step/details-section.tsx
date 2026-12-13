@@ -35,14 +35,14 @@ export function DetailsSection({ formData, onEdit, className }: DetailsSectionPr
       className={className}
       contentClassName="space-y-2"
     >
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("experiments.experimentName")}
       </div>
       <div className="text-base font-medium">{formData.name || "\u2014"}</div>
 
       {formData.description && (
         <>
-          <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wider">
+          <div className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
             {t("experiments.descriptionTitle")}
           </div>
           <div className="rounded-md border p-3 text-sm">
@@ -51,7 +51,7 @@ export function DetailsSection({ formData, onEdit, className }: DetailsSectionPr
         </>
       )}
 
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("newExperiment.workbook")}
       </div>
       <div className="text-base font-medium">
@@ -60,7 +60,7 @@ export function DetailsSection({ formData, onEdit, className }: DetailsSectionPr
 
       {/* Who will own it: the one review row that is never blank, since leaving the
             picker alone still means the personal workspace. */}
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.picker.label")}
       </div>
       <div className="text-base font-medium">{organizationLabel ?? "..."}</div>

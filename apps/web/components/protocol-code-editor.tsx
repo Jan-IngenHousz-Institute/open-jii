@@ -241,15 +241,15 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
         )}
       >
         {/* Header */}
-        <div className="border-border bg-muted flex items-center justify-between border-b px-4 py-2">
+        <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-2">
           <div className="flex items-center gap-3">
-            {title && <span className="text-foreground text-sm font-medium">{title}</span>}
+            {title && <span className="text-sm font-medium text-foreground">{title}</span>}
             {title && <span className="text-muted-foreground/50">|</span>}
-            <span className="text-muted-foreground text-xs font-medium">JSON</span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs font-medium text-muted-foreground">JSON</span>
+            <span className="text-xs text-muted-foreground">
               {stats.lines} lines - {stats.size}
             </span>
-            {!isValidJson && <span className="text-destructive text-xs">Invalid JSON</span>}
+            {!isValidJson && <span className="text-xs text-destructive">Invalid JSON</span>}
             {validationWarnings.length > 0 && isValidJson && (
               <span
                 className={cn(
@@ -277,10 +277,10 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={handleCopy}
-                    className="hover:bg-muted h-7 w-7 p-0"
+                    className="h-7 w-7 p-0 hover:bg-muted"
                   >
                     {copied ? (
-                      <Check className="text-status-active-foreground h-3 w-3" />
+                      <Check className="h-3 w-3 text-status-active-foreground" />
                     ) : (
                       <Copy className="h-3 w-3" />
                     )}
@@ -296,7 +296,7 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
         <div className={cn("relative", borderless && "flex-1")}>
           {/* Placeholder overlay */}
           {!editorValue && placeholder && (
-            <div className="text-muted-foreground pointer-events-none absolute left-12 top-4 z-10 text-sm">
+            <div className="pointer-events-none absolute top-4 left-12 z-10 text-sm text-muted-foreground">
               {placeholder}
             </div>
           )}
@@ -311,7 +311,7 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
           />
         </div>
       </div>
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 };

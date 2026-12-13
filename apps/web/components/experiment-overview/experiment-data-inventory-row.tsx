@@ -20,7 +20,7 @@ export function ExperimentDataInventoryRow({ table }: ExperimentDataInventoryRow
     <li className="flex items-center justify-between gap-3 border-b px-4 py-2.5 text-sm last:border-b-0">
       <span className="truncate font-medium">{datasetLabel(table)}</span>
 
-      <span className="text-muted-foreground shrink-0 text-xs">
+      <span className="shrink-0 text-xs text-muted-foreground">
         <span className="tabular-nums">{formatLocaleNumber(table.totalRows, locale)}</span>{" "}
         {t("dataInventory.rowUnit", { count: table.totalRows })}
       </span>

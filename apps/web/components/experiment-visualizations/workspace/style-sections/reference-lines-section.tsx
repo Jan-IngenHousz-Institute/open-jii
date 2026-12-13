@@ -86,10 +86,10 @@ export function ReferenceLinesSection({
   return (
     <CollapsibleStyleSection title={t("workspace.style.referenceLines")} flat={flat}>
       {referenceLines.length === 0 && (
-        <p className="text-muted-foreground text-xs">{t("workspace.style.referenceLinesEmpty")}</p>
+        <p className="text-xs text-muted-foreground">{t("workspace.style.referenceLinesEmpty")}</p>
       )}
       {needsNumericAxes && referenceLines.some((line) => line.axis === "sloped") && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("workspace.style.referenceLineSlopedRequiresNumericAxes")}
         </p>
       )}

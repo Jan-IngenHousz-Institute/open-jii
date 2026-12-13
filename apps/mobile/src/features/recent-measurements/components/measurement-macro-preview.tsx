@@ -39,7 +39,7 @@ export function MeasurementMacroPreview({ measurement }: Props) {
 
   return (
     <View className="mt-6 gap-2">
-      <Text className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+      <Text className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         {t("recentMeasurements:macroPreview.heading")}
       </Text>
 
@@ -50,8 +50,8 @@ export function MeasurementMacroPreview({ measurement }: Props) {
       )}
 
       {state.status === "unavailable" && (
-        <View className="bg-surface border-border rounded-xl border px-3 py-3">
-          <Text className="text-muted-foreground text-sm">
+        <View className="rounded-xl border border-border bg-surface px-3 py-3">
+          <Text className="text-sm text-muted-foreground">
             {t(`recentMeasurements:macroPreview.${state.blocker}`)}
           </Text>
         </View>

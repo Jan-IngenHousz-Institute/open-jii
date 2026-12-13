@@ -208,18 +208,18 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
             <div className="flex flex-col items-center justify-center space-y-2">
               {isUploading ? (
                 <>
-                  <Loader2 className="text-primary h-8 w-8 animate-spin" />
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   <div>
                     <p className="text-sm font-medium">{uploadingText}</p>
-                    <p className="text-muted-foreground text-xs">{uploadingDescription}</p>
+                    <p className="text-xs text-muted-foreground">{uploadingDescription}</p>
                   </div>
                 </>
               ) : (
                 <>
-                  {icon || <Upload className="text-muted-foreground h-8 w-8" />}
+                  {icon || <Upload className="h-8 w-8 text-muted-foreground" />}
                   <div>
                     <p className="text-sm font-medium">{hasFiles ? selectedText : placeholder}</p>
-                    <p className="text-muted-foreground text-xs">{browseInstruction}</p>
+                    <p className="text-xs text-muted-foreground">{browseInstruction}</p>
                   </div>
                 </>
               )}
@@ -228,11 +228,11 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
         </div>
 
         {showFileList && hasFiles && (
-          <div className="bg-muted rounded-lg p-3">
+          <div className="rounded-lg bg-muted p-3">
             <p className="mb-2 text-sm font-medium">{selectedFilesText}</p>
             <div className="max-h-32 overflow-y-auto">
               {filesArray.map((file, index) => (
-                <p key={index} className="text-muted-foreground truncate text-xs">
+                <p key={index} className="truncate text-xs text-muted-foreground">
                   {file.webkitRelativePath || file.name}
                 </p>
               ))}
@@ -241,9 +241,9 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
         )}
 
         {validationErrors.length > 0 && (
-          <div className="border-destructive/40 bg-destructive/10 rounded-lg border p-3">
-            <h4 className="text-destructive mb-1 text-sm font-medium">{validationTitle}</h4>
-            <ul className="text-destructive space-y-1 text-sm">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+            <h4 className="mb-1 text-sm font-medium text-destructive">{validationTitle}</h4>
+            <ul className="space-y-1 text-sm text-destructive">
               {validationErrors.map((error, index) => (
                 <li key={index}>• {error}</li>
               ))}
@@ -252,11 +252,11 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
         )}
 
         {uploadError && uploadError.message.length > 0 && (
-          <div className="border-destructive/40 bg-destructive/10 rounded-lg border p-3">
-            <h4 className="text-destructive mb-1 text-sm font-medium">{uploadError.title}</h4>
-            <p className="text-destructive text-sm">{uploadError.message}</p>
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+            <h4 className="mb-1 text-sm font-medium text-destructive">{uploadError.title}</h4>
+            <p className="text-sm text-destructive">{uploadError.message}</p>
             {uploadError.retryMessage && (
-              <p className="text-destructive/90 mt-2 text-sm">{uploadError.retryMessage}</p>
+              <p className="mt-2 text-sm text-destructive/90">{uploadError.retryMessage}</p>
             )}
           </div>
         )}

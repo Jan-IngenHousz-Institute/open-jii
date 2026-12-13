@@ -82,7 +82,7 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
   // page's danger zone, which can ask `canManage`.
   return (
     <TableRow
-      className="bg-background hover:bg-muted/50 has-data-[state=open]:bg-muted/50 group cursor-pointer"
+      className="group cursor-pointer bg-background hover:bg-muted/50 has-data-[state=open]:bg-muted/50"
       onClick={() => router.push(viewHref)}
     >
       <TableCell
@@ -94,7 +94,7 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
               href={viewHref}
               title={displayName}
               onClick={(e) => e.stopPropagation()}
-              className="focus-visible:ring-primary/40 focus-visible:outline-hidden text-foreground min-w-0 truncate text-[13px] font-semibold hover:underline focus-visible:ring-2"
+              className="min-w-0 truncate text-[13px] font-semibold text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
             >
               {displayName}
             </IntentLink>
@@ -104,7 +104,7 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
           {roleLabels.length > 0 && (
             <span
               title={roleLabels.join(" · ")}
-              className="text-muted-foreground block truncate text-[11px]"
+              className="block truncate text-[11px] text-muted-foreground"
             >
               {roleLabels.join(" · ")}
             </span>
@@ -121,23 +121,23 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
         />
       </TableCell>
       <TableCell
-        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.type} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px]`}
+        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.type} min-w-0 truncate px-6 py-3 text-[13px] text-muted-foreground`}
       >
         {getSensorFamilyLabel(device.deviceType)}
       </TableCell>
       <TableCell
         title={device.serialNumber}
-        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.serial} text-muted-foreground min-w-0 truncate px-6 py-3 font-mono text-xs`}
+        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.serial} min-w-0 truncate px-6 py-3 font-mono text-xs text-muted-foreground`}
       >
         {device.serialNumber}
       </TableCell>
       <TableCell
-        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px]`}
+        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen} min-w-0 truncate px-6 py-3 text-[13px] text-muted-foreground`}
       >
         {formatLastSeen(device.connectivity)}
       </TableCell>
       <TableCell
-        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.created} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px] tabular-nums`}
+        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.created} min-w-0 truncate px-6 py-3 text-[13px] text-muted-foreground tabular-nums`}
       >
         <LocalTime value={device.createdAt} locale="en-US" />
       </TableCell>
@@ -153,7 +153,7 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
               variant="ghost"
               size="icon-sm"
               aria-label={t("iot.devices.actions.more")}
-              className="text-muted-foreground data-[state=open]:bg-accent size-8"
+              className="size-8 text-muted-foreground data-[state=open]:bg-accent"
             >
               <MoreHorizontal className="size-4" />
             </Button>

@@ -57,7 +57,7 @@ export function CalibrationStepActions({
             variant="ghost"
             size="icon-sm"
             aria-label={t("iot.calibration.procedure.menu.label", { position })}
-            className="text-muted-foreground data-[state=open]:bg-accent -my-0.5 size-7"
+            className="-my-0.5 size-7 text-muted-foreground data-[state=open]:bg-accent"
           >
             <MoreHorizontal className="size-4" aria-hidden />
           </Button>

@@ -60,7 +60,7 @@ export function BulkAddOptionsDialog({
             placeholder={t("questionCard.bulkAdd.placeholder")}
             className="max-h-[50dvh] min-h-[min(300px,30dvh)] w-full"
           />
-          <p className="text-muted-foreground mt-2 text-xs">{t("questionCard.bulkAdd.hint")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("questionCard.bulkAdd.hint")}</p>
         </DialogBody>
 
         <DialogFooter>

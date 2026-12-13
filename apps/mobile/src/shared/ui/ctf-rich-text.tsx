@@ -92,8 +92,8 @@ const makeInlineOptions = (textClass: string): Options => ({
 
 const makeOptions = (textClass: string): Options => ({
   renderMark: {
-    [MARKS.BOLD]: (text) => <Text className="text-sm font-semibold leading-5">{text}</Text>,
-    [MARKS.ITALIC]: (text) => <Text className="text-sm italic leading-5">{text}</Text>,
+    [MARKS.BOLD]: (text) => <Text className="text-sm leading-5 font-semibold">{text}</Text>,
+    [MARKS.ITALIC]: (text) => <Text className="text-sm leading-5 italic">{text}</Text>,
     [MARKS.UNDERLINE]: (text) => <Text className="text-sm leading-5 underline">{text}</Text>,
     [MARKS.CODE]: (text) => (
       <Text className="rounded-[3px] bg-black/[6%] px-1 font-mono text-sm leading-5">{text}</Text>
@@ -104,26 +104,26 @@ const makeOptions = (textClass: string): Options => ({
       <Text className={`mb-1 text-sm leading-5 ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.HEADING_1]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-2 text-[28px] font-bold leading-[34px] ${textClass}`}>{children}</Text>
+      <Text className={`mb-2 text-[28px] leading-[34px] font-bold ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.HEADING_2]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-1.5 text-2xl font-semibold leading-[30px] ${textClass}`}>
+      <Text className={`mb-1.5 text-2xl leading-[30px] font-semibold ${textClass}`}>
         {children}
       </Text>
     ),
     [BLOCKS.HEADING_3]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-1 text-xl font-semibold leading-[26px] ${textClass}`}>{children}</Text>
+      <Text className={`mb-1 text-xl leading-[26px] font-semibold ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.HEADING_4]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-1 text-lg font-semibold leading-6 ${textClass}`}>{children}</Text>
+      <Text className={`mb-1 text-lg leading-6 font-semibold ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.HEADING_5]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-0.5 text-base font-semibold leading-[22px] ${textClass}`}>
+      <Text className={`mb-0.5 text-base leading-[22px] font-semibold ${textClass}`}>
         {children}
       </Text>
     ),
     [BLOCKS.HEADING_6]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-0.5 text-sm font-semibold leading-5 ${textClass}`}>{children}</Text>
+      <Text className={`mb-0.5 text-sm leading-5 font-semibold ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.UL_LIST]: (_node: Node, children: React.ReactNode) => (
       <View className="my-1 gap-0.5 pl-2">{children}</View>
@@ -167,7 +167,7 @@ const makeOptions = (textClass: string): Options => ({
     ),
     [BLOCKS.TABLE_HEADER_CELL]: (_node: Node, children: React.ReactNode) => (
       <View className="flex-1 border-r border-r-black/10 bg-black/[4%] p-2">
-        <Text className={`text-sm font-semibold leading-5 ${textClass}`}>{children}</Text>
+        <Text className={`text-sm leading-5 font-semibold ${textClass}`}>{children}</Text>
       </View>
     ),
     [BLOCKS.TABLE_CELL]: (_node: Node, children: React.ReactNode) => (
@@ -180,7 +180,7 @@ const makeOptions = (textClass: string): Options => ({
       if (!uri) return null;
       return (
         <Text
-          className="text-primary text-sm font-medium leading-5"
+          className="text-sm leading-5 font-medium text-primary"
           onPress={() => openHyperlink(uri)}
         >
           {children}

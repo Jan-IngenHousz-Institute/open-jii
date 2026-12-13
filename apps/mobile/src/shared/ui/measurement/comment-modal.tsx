@@ -9,9 +9,9 @@ import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { Button } from "~/shared/ui/Button";
-import { Input } from "~/shared/ui/Input";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
 
 const answersValueStyle = cva("flex-1", {
   variants: {
@@ -90,7 +90,7 @@ export function CommentModal({
     >
       <BottomSheetView className="gap-4 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <View className="flex-row items-center justify-between">
-          <Text className="text-on-surface text-lg font-bold">
+          <Text className="text-lg font-bold text-on-surface">
             {t("recentMeasurements:commentModal.title")}
           </Text>
 
@@ -98,9 +98,9 @@ export function CommentModal({
             <X size={24} color={colors.onSurface} />
           </TouchableOpacity>
         </View>
-        <View className="bg-muted gap-1.5 rounded-xl p-4">
+        <View className="gap-1.5 rounded-xl bg-muted p-4">
           <View className="flex-row items-center">
-            <Text className="text-on-surface font-semibold">
+            <Text className="font-semibold text-on-surface">
               {t("recentMeasurements:commentModal.answersLabel")}
             </Text>
 
@@ -119,20 +119,20 @@ export function CommentModal({
           </View>
           {experimentName && (
             <View className="flex-row items-center">
-              <Text className="text-on-surface font-semibold">
+              <Text className="font-semibold text-on-surface">
                 {t("recentMeasurements:commentModal.experimentLabel")}
               </Text>
-              <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
+              <Text numberOfLines={1} ellipsizeMode="tail" className="flex-1 text-muted-foreground">
                 {experimentName}
               </Text>
             </View>
           )}
           {timestamp && (
             <View className="flex-row items-center">
-              <Text className="text-on-surface font-semibold">
+              <Text className="font-semibold text-on-surface">
                 {t("recentMeasurements:commentModal.measurementDoneLabel")}
               </Text>
-              <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
+              <Text numberOfLines={1} ellipsizeMode="tail" className="flex-1 text-muted-foreground">
                 {formatTimeAgo(timestamp)}
               </Text>
             </View>

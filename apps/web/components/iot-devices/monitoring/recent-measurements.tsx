@@ -59,7 +59,7 @@ export function RecentMeasurements({
   return (
     <div className="max-h-96 overflow-auto rounded-lg border">
       <Table>
-        <TableHeader className="bg-background sticky top-0">
+        <TableHeader className="sticky top-0 bg-background">
           <TableRow>
             <TableHead>{t("iot.devices.monitoring.measuredAt")}</TableHead>
             <TableHead>{t("iot.devices.monitoring.experiment")}</TableHead>
@@ -71,7 +71,7 @@ export function RecentMeasurements({
         <TableBody>
           {measurements.map((row) => (
             <TableRow key={`${row.timestamp}-${row.experimentId ?? ""}-${row.protocolId ?? ""}`}>
-              <TableCell className="whitespace-nowrap text-xs tabular-nums">
+              <TableCell className="text-xs whitespace-nowrap tabular-nums">
                 {formatTimestamp(row.timestamp, locale)}
               </TableCell>
               <TableCell className="text-xs">

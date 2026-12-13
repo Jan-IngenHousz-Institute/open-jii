@@ -70,9 +70,9 @@ export function MeasurementQuestionsModal({
         stackBehavior="push"
       >
         {/* Header */}
-        <View className="border-border flex-row items-start justify-between border-b px-4 pb-4 pt-2">
+        <View className="flex-row items-start justify-between border-b border-border px-4 pt-2 pb-4">
           <View className="mr-3 flex-1">
-            <Text className="text-on-surface text-xl font-bold">{experimentName}</Text>
+            <Text className="text-xl font-bold text-on-surface">{experimentName}</Text>
 
             <View className="mt-2 flex-row flex-wrap items-center gap-2">
               {protocolName && (
@@ -89,7 +89,7 @@ export function MeasurementQuestionsModal({
 
               <View className="flex-row items-center gap-1">
                 <Clock size={11} color={colors.inactive} />
-                <Text className="text-muted-foreground text-xs">{timestamp}</Text>
+                <Text className="text-xs text-muted-foreground">{timestamp}</Text>
               </View>
             </View>
           </View>
@@ -128,23 +128,23 @@ export function MeasurementQuestionsModal({
         >
           {(currentFlagType !== null || currentComment !== "") && (
             <View className="mb-4 gap-2">
-              <Text className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              <Text className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 {t("recentMeasurements:questionsModal.annotationsHeading")}
               </Text>
 
               {currentFlagType && (
-                <View className="bg-surface border-border flex-row items-center gap-2 rounded-xl border px-3 py-2">
+                <View className="flex-row items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2">
                   <Flag size={14} color={colors.brand} />
-                  <Text className="text-on-surface text-sm font-semibold">
+                  <Text className="text-sm font-semibold text-on-surface">
                     {t(`recentMeasurements:flagType.${currentFlagType}`)}
                   </Text>
                 </View>
               )}
 
               {currentComment !== "" && (
-                <View className="bg-surface border-border flex-row items-start gap-2 rounded-xl border px-3 py-2">
+                <View className="flex-row items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2">
                   <MessageCircleMore size={14} color={colors.brand} style={{ marginTop: 2 }} />
-                  <Text className="text-on-surface flex-1 text-sm">{currentComment}</Text>
+                  <Text className="flex-1 text-sm text-on-surface">{currentComment}</Text>
                 </View>
               )}
             </View>
@@ -152,21 +152,21 @@ export function MeasurementQuestionsModal({
 
           {questions.length === 0 ? (
             <View className="items-center justify-center py-8">
-              <Text className="text-muted-foreground text-center">
+              <Text className="text-center text-muted-foreground">
                 {t("recentMeasurements:questionsModal.noQuestionsAnswered")}
               </Text>
             </View>
           ) : (
             <View className="gap-2">
               <View className="mb-1 flex-row items-center justify-between">
-                <Text className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                <Text className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   {t("recentMeasurements:questionsModal.questionsHeading")}
                 </Text>
                 <View
                   className="rounded-full px-2 py-0.5"
                   style={{ backgroundColor: colors.surface }}
                 >
-                  <Text className="text-muted-foreground text-xs font-semibold">
+                  <Text className="text-xs font-semibold text-muted-foreground">
                     {questions.length}
                   </Text>
                 </View>
@@ -175,7 +175,7 @@ export function MeasurementQuestionsModal({
               {questions.map((question, index) => (
                 <View
                   key={index}
-                  className="bg-surface border-border overflow-hidden rounded-xl border"
+                  className="overflow-hidden rounded-xl border border-border bg-surface"
                 >
                   <View className="flex-row items-start gap-3 p-4">
                     <View
@@ -188,11 +188,11 @@ export function MeasurementQuestionsModal({
                     </View>
 
                     <View className="flex-1">
-                      <Text className="text-muted-foreground mb-0.5 text-xs font-semibold uppercase tracking-wide">
+                      <Text className="mb-0.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         {question.question_label}
                       </Text>
 
-                      <Text className="text-on-surface mb-3 text-sm">{question.question_text}</Text>
+                      <Text className="mb-3 text-sm text-on-surface">{question.question_text}</Text>
 
                       <View
                         className="self-start rounded-lg px-3 py-1.5"

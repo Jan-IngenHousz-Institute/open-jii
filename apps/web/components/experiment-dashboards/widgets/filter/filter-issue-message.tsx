@@ -25,7 +25,7 @@ interface FilterIssueMessageProps {
 export function FilterIssueMessage({ id, issue }: FilterIssueMessageProps) {
   const { t } = useTranslation("experimentDashboards");
   return (
-    <p id={id} role="alert" className="text-destructive text-xs">
+    <p id={id} role="alert" className="text-xs text-destructive">
       {t(ISSUE_MESSAGE_KEYS[issue], {
         maxValues: DISTINCT_VALUES_MAX_LIMIT,
         maxFilters: MAX_DASHBOARD_FILTERS,

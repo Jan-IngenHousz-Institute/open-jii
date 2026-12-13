@@ -63,7 +63,7 @@ export async function BlogPostsSection({ locale }: BlogPostsSectionProps) {
     >
       {/* Sized by the column rather than the window. */}
       <div className="@container">
-        <div className="@lg:grid-cols-3 grid grid-cols-1 gap-3">{shown.map(renderTile)}</div>
+        <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">{shown.map(renderTile)}</div>
       </div>
     </DashboardSection>
   );

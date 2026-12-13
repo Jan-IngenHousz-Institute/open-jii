@@ -16,19 +16,19 @@ export function ShortcutHint() {
       {hint ? (
         <div
           key={hint.id}
-          className="animate-shortcut-pop flex items-center gap-3 motion-reduce:animate-none"
+          className="flex animate-shortcut-pop items-center gap-3 motion-reduce:animate-none"
         >
           <span className="inline-flex items-center gap-1.5">
             {hint.keys.map((key, i) => (
               <Kbd
                 key={`${key}-${i}`}
-                className="text-foreground h-8 min-w-8 rounded-lg px-2.5 text-sm"
+                className="h-8 min-w-8 rounded-lg px-2.5 text-sm text-foreground"
               >
                 {key}
               </Kbd>
             ))}
           </span>
-          <span className="text-foreground text-base font-semibold tracking-tight">
+          <span className="text-base font-semibold tracking-tight text-foreground">
             {hint.label}
           </span>
         </div>

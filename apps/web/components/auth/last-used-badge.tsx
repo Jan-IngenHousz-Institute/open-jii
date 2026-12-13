@@ -10,7 +10,7 @@ export function LastUsedBadge() {
   const { t } = useTranslation();
 
   return (
-    <span className="bg-secondary text-secondary-foreground pointer-events-none absolute -right-1 -top-2 rounded-full px-2 py-0.5 text-[10px] font-medium shadow-sm">
+    <span className="pointer-events-none absolute -top-2 -right-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground shadow-sm">
       {t("auth.lastUsed")}
     </span>
   );

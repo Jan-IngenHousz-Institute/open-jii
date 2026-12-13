@@ -84,7 +84,7 @@ export function MetricStatCard({
   const renderLinkedValue = (target: string) => (
     <IntentLink
       href={target}
-      className="hover:text-primary flex items-start gap-1.5 transition-colors"
+      className="flex items-start gap-1.5 transition-colors hover:text-primary"
     >
       {/* The clamp has to sit on the text: `line-clamp` on the CardTitle counts
           this link as one box and never reaches the lines inside it. */}
@@ -110,7 +110,7 @@ export function MetricStatCard({
         <CardDescription>{label}</CardDescription>
         <CardTitle
           title={title}
-          className="line-clamp-2 min-w-0 break-words text-2xl font-semibold tabular-nums"
+          className="line-clamp-2 min-w-0 text-2xl font-semibold break-words tabular-nums"
         >
           {href === undefined ? value : renderLinkedValue(href)}
         </CardTitle>
@@ -122,7 +122,7 @@ export function MetricStatCard({
           {note === undefined ? null : renderNote(note)}
           {context === undefined ? null : <div className="text-muted-foreground">{context}</div>}
           {alert === undefined ? null : (
-            <div className="text-status-stale-foreground flex items-center gap-1">{alert}</div>
+            <div className="flex items-center gap-1 text-status-stale-foreground">{alert}</div>
           )}
         </CardFooter>
       ) : null}

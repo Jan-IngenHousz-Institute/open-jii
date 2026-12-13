@@ -29,10 +29,10 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
   const { t } = useTranslation("iot");
 
   return (
-    <div className="border-border overflow-hidden rounded-md border">
+    <div className="overflow-hidden rounded-md border border-border">
       <Table className="table-fixed">
         <TableHeader>
-          <TableRow className="bg-muted/50 border-border hover:bg-transparent">
+          <TableRow className="border-border bg-muted/50 hover:bg-transparent">
             <ColumnHead
               className={IOT_DEVICE_TABLE_COLUMN_CLASS.name}
               field="name"
@@ -112,7 +112,7 @@ function ColumnHead({
       {sorting && field ? (
         <button
           type="button"
-          className="hover:text-foreground inline-flex items-center gap-1 text-left uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="inline-flex items-center gap-1 text-left uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
           aria-label={`${children}: ${label}${index > 0 ? `, ${t("common.sortSecondary")}` : ""}`}
           onClick={(event) => sorting.onToggle(field, event.shiftKey)}
         >

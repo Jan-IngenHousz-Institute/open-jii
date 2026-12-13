@@ -69,7 +69,7 @@ export const LocationSidebarEntry = ({
       className={`cursor-pointer rounded-lg border p-4 transition-all duration-200 hover:shadow-md ${
         isSelected
           ? "border-primary bg-primary/10 shadow-md"
-          : "bg-card hover:border-ring border-border"
+          : "border-border bg-card hover:border-ring"
       }`}
       onClick={onClick}
     >
@@ -83,24 +83,24 @@ export const LocationSidebarEntry = ({
               }`}
             />
             <div className="min-w-0 flex-1">
-              <h3 className="text-foreground truncate font-semibold" title={name}>
+              <h3 className="truncate font-semibold text-foreground" title={name}>
                 {name}
               </h3>
             </div>
           </div>
 
           {/* Location Details */}
-          <div className="text-muted-foreground mt-2 space-y-1 text-sm">
+          <div className="mt-2 space-y-1 text-sm text-muted-foreground">
             {/* City and Region */}
             {(municipality || region) && (
               <div className="truncate">{[municipality, region].filter(Boolean).join(", ")}</div>
             )}
 
             {/* Country */}
-            {country && <div className="text-muted-foreground text-xs">{country}</div>}
+            {country && <div className="text-xs text-muted-foreground">{country}</div>}
 
             {/* Coordinates, Distance, and Postal Code */}
-            <div className="text-muted-foreground flex items-center justify-between pt-1 text-xs">
+            <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
               <span className="font-mono">{coordinates}</span>
               <div className="flex items-center gap-2">
                 {showDistance && distance !== undefined && (
@@ -110,7 +110,7 @@ export const LocationSidebarEntry = ({
                   </span>
                 )}
                 {postalCode && (
-                  <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono">
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground">
                     {postalCode}
                   </span>
                 )}
@@ -127,7 +127,7 @@ export const LocationSidebarEntry = ({
                 e.stopPropagation();
                 onRemove();
               }}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded p-1.5 transition-colors"
+              className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
               title="Remove location"
             >
               <Trash2 className="h-4 w-4" />
@@ -139,7 +139,7 @@ export const LocationSidebarEntry = ({
                 e.stopPropagation();
                 onNavigate();
               }}
-              className="hover:bg-primary/10 hover:text-primary text-muted-foreground rounded p-1.5 transition-colors"
+              className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
               title="Navigate to location"
             >
               <Navigation2 className="h-4 w-4" />
@@ -152,7 +152,7 @@ export const LocationSidebarEntry = ({
               const url = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
               window.open(url, "_blank");
             }}
-            className="hover:bg-primary/10 hover:text-primary text-muted-foreground rounded p-1.5 transition-colors"
+            className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
             title="Open in Google Maps"
           >
             <ExternalLink className="h-4 w-4" />
@@ -187,8 +187,8 @@ export const LocationSidebar = ({
   return (
     <div className={`space-y-3 ${className}`}>
       {locations.length === 0 ? (
-        <div className="text-muted-foreground p-8 text-center">
-          <MapPin className="text-muted-foreground/60 mx-auto mb-3 h-12 w-12" />
+        <div className="p-8 text-center text-muted-foreground">
+          <MapPin className="mx-auto mb-3 h-12 w-12 text-muted-foreground/60" />
           <p className="text-sm">No locations to display</p>
         </div>
       ) : (

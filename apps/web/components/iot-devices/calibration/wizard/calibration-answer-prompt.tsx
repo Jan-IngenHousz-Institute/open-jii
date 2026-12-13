@@ -74,7 +74,7 @@ export function CalibrationAnswerPrompt({ request }: { request: AnswerRequest })
     }
     const columns = formatList(locale, following);
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         {request.kind === "acknowledge"
           ? t("iot.calibration.prompt.readsOnContinue", { columns })
           : t("iot.calibration.prompt.readsOnRecord", { columns })}

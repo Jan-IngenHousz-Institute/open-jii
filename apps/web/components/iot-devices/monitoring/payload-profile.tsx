@@ -84,7 +84,7 @@ export function PayloadProfile({
           fallback={t("iot.devices.monitoring.unknownWorkbookId")}
         />
         {entry.workbookVersion !== null && (
-          <span className="text-muted-foreground text-xs">
+          <span className="text-xs text-muted-foreground">
             {t("iot.devices.monitoring.workbookVersionShort", { version: entry.workbookVersion })}
           </span>
         )}
@@ -225,21 +225,21 @@ function Breakdown({
     <div className="space-y-3">
       <div>
         <p className="text-xs font-medium">{title}</p>
-        {hint !== undefined && <p className="text-muted-foreground text-xs">{hint}</p>}
+        {hint !== undefined && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       {rows.length === 0 || total === 0 ? (
-        <p className="text-muted-foreground text-xs">{t("iot.devices.monitoring.noBreakdown")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.devices.monitoring.noBreakdown")}</p>
       ) : (
         <ul className="space-y-2">
           {rows.map((row, index) => (
             <li key={row.key} className="space-y-1 text-xs">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 truncate">{row.node}</span>
-                <span className="text-muted-foreground shrink-0 tabular-nums">
+                <span className="shrink-0 text-muted-foreground tabular-nums">
                   {`${((row.count / total) * 100).toFixed(0)}%`}
                 </span>
               </div>
-              <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full"
                   style={{
@@ -261,11 +261,11 @@ function Coverage({ label, covered, total }: { label: string; covered: number; t
 
   return (
     <div className="space-y-1.5">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="space-y-1.5">
         <span className="block text-2xl font-semibold tabular-nums">{`${percent.toFixed(0)}%`}</span>
         <Progress value={percent} className="h-1.5" />
-        <span className="text-muted-foreground block text-xs tabular-nums">
+        <span className="block text-xs text-muted-foreground tabular-nums">
           {`${String(covered)} / ${String(total)}`}
         </span>
       </dd>
@@ -276,7 +276,7 @@ function Coverage({ label, covered, total }: { label: string; covered: number; t
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1.5">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
     </div>
   );

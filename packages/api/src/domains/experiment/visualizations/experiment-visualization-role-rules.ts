@@ -55,9 +55,9 @@ export function isPairedTraceType(type: string): boolean {
     );
   return Boolean(
     pair &&
-      pair[1].toLowerCase() !== pair[3].toLowerCase() &&
-      isNumericType(pair[2].toUpperCase()) &&
-      isNumericType(pair[4].toUpperCase()),
+    pair[1].toLowerCase() !== pair[3].toLowerCase() &&
+    isNumericType(pair[2].toUpperCase()) &&
+    isNumericType(pair[4].toUpperCase()),
   );
 }
 

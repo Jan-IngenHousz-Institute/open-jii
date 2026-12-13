@@ -57,7 +57,7 @@ export function OrganizationConfirmDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        {note ? <p className="text-muted-foreground text-xs leading-relaxed">{note}</p> : null}
+        {note ? <p className="text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>

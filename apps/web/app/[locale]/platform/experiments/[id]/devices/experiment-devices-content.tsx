@@ -27,7 +27,7 @@ export default function ExperimentDevicesContent({ params }: ExperimentDevicesCo
       <PageContainer width="fluid" className="gap-6">
         <div className="space-y-1">
           <h2 className="text-2xl font-semibold">{t("iot.experimentDevices.title")}</h2>
-          <p className="text-muted-foreground text-sm">{t("iot.experimentDevices.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("iot.experimentDevices.description")}</p>
         </div>
 
         <ExperimentDevicesPanel experimentId={id} />

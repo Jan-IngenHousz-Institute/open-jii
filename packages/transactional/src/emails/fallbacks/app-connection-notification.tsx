@@ -27,11 +27,11 @@ export function AppConnectionNotification({
 
   return (
     <EmailLayout preview={subject} senderName="openJII" host={host} baseUrl={baseUrl}>
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           {connection ? "An app was connected" : "An app was disconnected"}
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           {connection ? (
             <>
               {app} was connected to your openJII account on {connection.time}.
@@ -45,7 +45,7 @@ export function AppConnectionNotification({
             {permission}
           </Text>
         ))}
-        <Section className="mb-6 mt-6 text-center">
+        <Section className="mt-6 mb-6 text-center">
           <Button
             className="rounded-lg bg-[#005E5E] px-8 py-4 font-semibold text-white no-underline"
             href={securityUrl}
@@ -53,7 +53,7 @@ export function AppConnectionNotification({
             Open Security
           </Button>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you did not make this change, please contact{" "}
           <Link href="mailto:openjii@jii.org">openjii@jii.org</Link>.
         </Text>

@@ -15,7 +15,7 @@ export function FeedbackLinks() {
   const { t } = useTranslation();
 
   return (
-    <p className="text-muted-foreground text-sm">
+    <p className="text-sm text-muted-foreground">
       <Trans
         t={t}
         i18nKey="dashboard.feedback"

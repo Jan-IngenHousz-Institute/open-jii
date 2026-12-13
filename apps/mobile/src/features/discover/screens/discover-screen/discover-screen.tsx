@@ -3,11 +3,11 @@ import { Search, X } from "lucide-react-native";
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ActivityIndicator, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
+import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from "~/shared/ui/hooks/use-debounced-value";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Input } from "~/shared/ui/Input";
 import { TabBar } from "~/shared/ui/TabBar";
 import { Tag } from "~/shared/ui/Tag";
-import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from "~/shared/ui/hooks/use-debounced-value";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import { ExperimentsSection } from "./experiments-section";
 import { OrganizationsSection } from "./organizations-section";
@@ -55,7 +55,7 @@ export function DiscoverScreen() {
 
   return (
     <View className="flex-1">
-      <View className="px-4 pb-2 pt-4">
+      <View className="px-4 pt-4 pb-2">
         <Input
           value={search}
           onChangeText={setSearch}
@@ -66,7 +66,7 @@ export function DiscoverScreen() {
             <View className="mr-2 flex-row items-center gap-1.5">
               {isSearching ? (
                 <TouchableOpacity
-                  className="bg-gray-background rounded-md p-1"
+                  className="rounded-md bg-gray-background p-1"
                   onPress={() => setSearch("")}
                   accessibilityRole="button"
                   accessibilityLabel={t("discover:search.clear")}

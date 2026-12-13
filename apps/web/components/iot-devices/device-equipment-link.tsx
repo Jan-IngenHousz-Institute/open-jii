@@ -27,7 +27,7 @@ export function DeviceEquipmentLink({ device }: { device: IotDeviceDetail }) {
       href={`${env.NEXT_PUBLIC_EQUIPMENT_URL}/assets/by-device/${encodeURIComponent(device.serialNumber)}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary inline-flex items-center gap-1 text-sm underline underline-offset-4"
+      className="inline-flex items-center gap-1 text-sm text-primary underline underline-offset-4"
     >
       {t("iot.devices.detail.equipmentLink")}
       <ExternalLink className="size-3.5" aria-hidden="true" />

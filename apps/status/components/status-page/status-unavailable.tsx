@@ -15,10 +15,10 @@ export function StatusUnavailable() {
     <>
       <StatusTitle />
       <Card padding="none" className="flex-row items-center gap-4 px-6 py-5">
-        <CloudOff className="text-status-stale-foreground size-7 shrink-0" aria-hidden />
+        <CloudOff className="size-7 shrink-0 text-status-stale-foreground" aria-hidden />
         <div>
           <h2 className="text-lg font-semibold">{t("unavailable.title")}</h2>
-          <p className="text-muted-foreground text-sm">{t("unavailable.body")}</p>
+          <p className="text-sm text-muted-foreground">{t("unavailable.body")}</p>
           <ContactLine i18nKey="unavailable.help" />
         </div>
       </Card>

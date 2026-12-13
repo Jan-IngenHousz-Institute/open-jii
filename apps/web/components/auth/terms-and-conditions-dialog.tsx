@@ -46,7 +46,7 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
     return {
       title: t("registration.termsAndConditions"),
       content: (
-        <div className="text-muted-foreground space-y-2 text-sm">
+        <div className="space-y-2 text-sm text-muted-foreground">
           <p>{t("errors.termsUnavailable")}</p>
         </div>
       ),

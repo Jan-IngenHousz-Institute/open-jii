@@ -45,26 +45,26 @@ export function CodeViewerFrame({
       onClick={onEditStart}
     >
       {onEditStart ? (
-        <div className="group-hover/viewer:bg-foreground/5 pointer-events-none absolute inset-0 z-10 flex cursor-pointer items-center justify-center transition-colors duration-200 group-hover/viewer:pointer-events-auto">
-          <div className="bg-popover rounded-full p-3 opacity-0 shadow-lg transition-opacity duration-200 group-hover/viewer:opacity-100">
-            <Pencil className="text-muted-foreground size-5" aria-hidden />
+        <div className="pointer-events-none absolute inset-0 z-10 flex cursor-pointer items-center justify-center transition-colors duration-200 group-hover/viewer:pointer-events-auto group-hover/viewer:bg-foreground/5">
+          <div className="rounded-full bg-popover p-3 opacity-0 shadow-lg transition-opacity duration-200 group-hover/viewer:opacity-100">
+            <Pencil className="size-5 text-muted-foreground" aria-hidden />
           </div>
         </div>
       ) : null}
       {/* Above the overlay, which spans inset-0 and would otherwise swallow
           clicks on the header controls. */}
-      <div className="bg-muted relative z-20 flex items-center justify-between border-b px-4 py-2">
+      <div className="relative z-20 flex items-center justify-between border-b bg-muted px-4 py-2">
         <div className="flex items-center gap-3">
           {title ? (
             <>
-              <span className="text-foreground text-sm font-medium">{title}</span>
+              <span className="text-sm font-medium text-foreground">{title}</span>
               <span className="text-muted-foreground/50" aria-hidden>
                 |
               </span>
             </>
           ) : null}
-          <span className="text-muted-foreground text-xs font-medium">{label}</span>
-          {stats ? <span className="text-muted-foreground text-xs">{stats}</span> : null}
+          <span className="text-xs font-medium text-muted-foreground">{label}</span>
+          {stats ? <span className="text-xs text-muted-foreground">{stats}</span> : null}
         </div>
         {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
       </div>

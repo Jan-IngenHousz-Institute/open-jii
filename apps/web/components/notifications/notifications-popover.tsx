@@ -62,7 +62,7 @@ export function NotificationsPopover() {
   const emptyPreview = (
     <div className="px-4 py-8 text-center">
       <p className="text-sm font-medium">{t("empty.title")}</p>
-      <p className="text-muted-foreground mt-1 text-xs">{t("empty.description")}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("empty.description")}</p>
     </div>
   );
 
@@ -80,7 +80,7 @@ export function NotificationsPopover() {
             <span
               aria-hidden="true"
               data-testid="bell-indicator"
-              className="bg-primary ml-auto size-2 shrink-0 rounded-full"
+              className="ml-auto size-2 shrink-0 rounded-full bg-primary"
             />
           )}
         </button>
@@ -101,7 +101,7 @@ export function NotificationsPopover() {
               size="xs"
               onClick={handleMarkAllRead}
               disabled={!(hasUnread || listedUnread) || markAllRead.isPending}
-              className="text-muted-foreground hover:text-foreground font-normal"
+              className="font-normal text-muted-foreground hover:text-foreground"
             >
               {t("markAllRead")}
             </Button>

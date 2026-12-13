@@ -66,10 +66,10 @@ export function ProtocolInfoCard({ protocolId, protocol }: ProtocolInfoCardProps
 
       {isDeletionEnabled && (
         <div className="border-t pt-4">
-          <h5 className="text-destructive mb-2 text-base font-medium">
+          <h5 className="mb-2 text-base font-medium text-destructive">
             {t("protocolSettings.dangerZone")}
           </h5>
-          <p className="text-muted-foreground mb-4 text-sm">
+          <p className="mb-4 text-sm text-muted-foreground">
             {t("protocolSettings.deleteWarning")}
           </p>
 

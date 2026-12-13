@@ -11,7 +11,7 @@ export function ChartLoading() {
   const { t } = useTranslation("common");
 
   return (
-    <div className="text-muted-foreground flex h-full min-h-0 items-center justify-center text-sm">
+    <div className="flex h-full min-h-0 items-center justify-center text-sm text-muted-foreground">
       {t("common.loadingChart")}
     </div>
   );

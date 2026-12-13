@@ -30,13 +30,13 @@ export function FeaturedDashboardCard({ dashboard, href }: FeaturedDashboardCard
           <h3 className="text-sm font-semibold">
             <IntentLink
               href={href}
-              className="hover:text-foreground focus-visible:ring-primary/40 focus-visible:outline-hidden inline-flex max-w-full items-center gap-1.5 transition-colors hover:underline focus-visible:ring-2"
+              className="inline-flex max-w-full items-center gap-1.5 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
             >
               <span className="truncate">{dashboard.name}</span>
-              <ExternalLink className="text-muted-foreground size-3.5 shrink-0" />
+              <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
             </IntentLink>
           </h3>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("ui.labels.updatedAgo", { date: formatDate(dashboard.updatedAt) })}
             {author && <> · {author}</>}
           </p>

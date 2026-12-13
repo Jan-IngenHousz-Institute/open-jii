@@ -93,7 +93,7 @@ export function GroupMonitoringContent() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium">{t("iot.devices.monitoring.title")}</h2>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {t("iot.groups.monitoring.description")}
             </p>
           </div>
@@ -121,7 +121,7 @@ export function GroupMonitoringContent() {
       {list.error ? (
         <Card padding="none" className="shadow-none">
           <CardContent className="flex flex-col items-center gap-3 py-10">
-            <p className="text-muted-foreground text-sm">{t("iot.devices.monitoring.loadError")}</p>
+            <p className="text-sm text-muted-foreground">{t("iot.devices.monitoring.loadError")}</p>
             <Button
               variant="outline"
               size="sm"
@@ -141,16 +141,16 @@ export function GroupMonitoringContent() {
         </div>
       ) : groupSize === 0 ? (
         <Card padding="none" className="shadow-none">
-          <CardContent className="text-muted-foreground py-10 text-center text-sm">
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
             {t("iot.groups.noMembers")}
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-6">
           {monitoring.pipelineUnavailable && (
-            <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <AlertTriangle
-                className="text-status-stale-foreground h-4 w-4 shrink-0"
+                className="h-4 w-4 shrink-0 text-status-stale-foreground"
                 aria-hidden
               />
               {t("iot.groups.monitoring.pipelineUnavailable")}

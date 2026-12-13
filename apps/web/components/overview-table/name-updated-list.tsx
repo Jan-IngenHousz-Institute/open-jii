@@ -50,7 +50,7 @@ export function NameUpdatedList<T extends NamedAndUpdated>({
   return (
     <div className="space-y-3">
       <div className="flex h-8 items-center justify-between gap-3">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {isLoading ? null : countLabel(items.length)}
         </p>
         <ResetSortingButton active={sort.length > 0} onReset={() => setSort([])} />

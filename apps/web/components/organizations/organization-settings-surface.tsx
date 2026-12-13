@@ -152,7 +152,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
         <h2 className="text-lg font-semibold tracking-tight">
           {t("organizations.settings.title")}
         </h2>
-        <p className="text-muted-foreground text-sm">{t("organizations.settings.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("organizations.settings.description")}</p>
         <DocsHelpLink path="/guide/organizations/deleting" className="mt-1" />
       </div>
 
@@ -167,7 +167,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
         >
           <div className="space-y-0.5">
             <h3 className="text-sm font-semibold">{t("organizations.settings.profileTitle")}</h3>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("organizations.settings.profileDescription")}
             </p>
           </div>
@@ -182,7 +182,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
               aria-invalid={isNameMissing}
             />
             {isNameMissing ? (
-              <p className="text-destructive text-xs">{t("organizations.errors.nameRequired")}</p>
+              <p className="text-xs text-destructive">{t("organizations.errors.nameRequired")}</p>
             ) : null}
           </div>
 
@@ -196,11 +196,11 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
               aria-invalid={slugRejection !== null}
             />
             {slugRejection !== null ? (
-              <p className="text-destructive text-xs">
+              <p className="text-xs text-destructive">
                 {t(`organizations.errors.slug.${slugRejection}`)}
               </p>
             ) : (
-              <p className="text-muted-foreground text-xs">{t("organizations.slug.renameHint")}</p>
+              <p className="text-xs text-muted-foreground">{t("organizations.slug.renameHint")}</p>
             )}
           </div>
 
@@ -248,7 +248,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
                 aria-invalid={isWebsiteInvalid}
               />
               {isWebsiteInvalid ? (
-                <p className="text-destructive text-xs">{t("organizations.errors.website")}</p>
+                <p className="text-xs text-destructive">{t("organizations.errors.website")}</p>
               ) : null}
             </div>
             <div className="space-y-1.5">
@@ -269,7 +269,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
       <Card padding="none" className="p-5">
         <div className="space-y-0.5">
           <h3 className="text-sm font-semibold">{t("organizations.visibility.title")}</h3>
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t("organizations.visibility.description")}
           </p>
         </div>
@@ -311,7 +311,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
           and Enter in a field still submits because a submit button exists whenever
           there is anything to submit. */}
       {isDirty ? (
-        <div className="bg-foreground text-background sticky bottom-4 flex items-center gap-3 rounded-lg p-3 shadow-lg">
+        <div className="sticky bottom-4 flex items-center gap-3 rounded-lg bg-foreground p-3 text-background shadow-lg">
           <span className="flex-1 text-sm">{t("organizations.settings.unsaved")}</span>
           <Button
             type="button"
@@ -376,10 +376,10 @@ function VisibilityCard({
             isSelected ? "border-primary" : "border-input",
           )}
         >
-          {isSelected ? <span className="bg-primary h-2 w-2 rounded-full" /> : null}
+          {isSelected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
         </span>
       </span>
-      <span className="text-muted-foreground mt-1.5 block text-xs leading-relaxed">
+      <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">
         {description}
       </span>
     </Button>

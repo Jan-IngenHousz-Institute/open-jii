@@ -18,7 +18,7 @@ export function StyleSubsection({ title, children }: StyleSubsectionProps) {
       <div
         role="heading"
         aria-level={3}
-        className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wider"
+        className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
       >
         {title}
       </div>

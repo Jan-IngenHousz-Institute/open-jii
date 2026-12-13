@@ -54,15 +54,15 @@ export function CalibrationSessionRail({
 
   function renderMark(state: "done" | "active" | "waiting" | "warn") {
     if (state === "active") {
-      return <Loader2 className="text-primary size-3.5 shrink-0 animate-spin" aria-hidden />;
+      return <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />;
     }
     if (state === "done") {
-      return <Check className="text-status-active size-3.5 shrink-0" aria-hidden />;
+      return <Check className="size-3.5 shrink-0 text-status-active" aria-hidden />;
     }
     if (state === "warn") {
-      return <TriangleAlert className="text-destructive size-3.5 shrink-0" aria-hidden />;
+      return <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />;
     }
-    return <CircleDashed className="text-muted-foreground size-3.5 shrink-0" aria-hidden />;
+    return <CircleDashed className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
   }
 
   /** A family that announces no identifier says so; the counter label would read as a passed check. */
@@ -93,7 +93,7 @@ export function CalibrationSessionRail({
           {renderMark(state)}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{getSensorFamilyLabel(family)}</p>
-            <p className="text-muted-foreground truncate text-xs">{deviceNote()}</p>
+            <p className="truncate text-xs text-muted-foreground">{deviceNote()}</p>
           </div>
         </div>
       </section>
@@ -119,12 +119,12 @@ export function CalibrationSessionRail({
           <p className="truncate text-sm">
             {role.role}
             {!role.required && (
-              <span className="text-muted-foreground ml-1.5 text-xs">
+              <span className="ml-1.5 text-xs text-muted-foreground">
                 {t("iot.calibration.rail.optional")}
               </span>
             )}
           </p>
-          <p className="text-muted-foreground truncate font-mono text-xs">{detail}</p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{detail}</p>
         </div>
       </li>
     );
@@ -164,7 +164,7 @@ export function CalibrationSessionRail({
           {index + 1}
         </span>
         {isDone ? (
-          <Check className="text-status-active mt-px size-3.5 shrink-0" aria-hidden />
+          <Check className="mt-px size-3.5 shrink-0 text-status-active" aria-hidden />
         ) : (
           <Glyph
             className={cn(
@@ -191,7 +191,7 @@ export function CalibrationSessionRail({
   function renderSteps() {
     if (steps.length === 0) {
       return (
-        <p className="text-muted-foreground text-xs">{t("iot.calibration.rail.noProcedure")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.calibration.rail.noProcedure")}</p>
       );
     }
     return (

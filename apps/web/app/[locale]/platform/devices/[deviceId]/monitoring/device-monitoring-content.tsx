@@ -100,7 +100,7 @@ export default function DeviceMonitoringPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium">{t("iot.devices.monitoring.title")}</h2>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {t("iot.devices.monitoring.description")}
             </p>
           </div>
@@ -124,7 +124,7 @@ export default function DeviceMonitoringPage() {
       {isError ? (
         <Card padding="none" className="shadow-none">
           <CardContent className="flex flex-col items-center gap-3 py-10">
-            <p className="text-muted-foreground text-sm">{t("iot.devices.monitoring.loadError")}</p>
+            <p className="text-sm text-muted-foreground">{t("iot.devices.monitoring.loadError")}</p>
             <Button
               variant="outline"
               size="sm"

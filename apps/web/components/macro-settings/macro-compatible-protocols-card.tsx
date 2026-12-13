@@ -87,7 +87,7 @@ export function MacroCompatibleProtocolsCard({
 
       {/* List of currently linked protocols */}
       {isLoading ? (
-        <div className="text-muted-foreground text-sm">{tCommon("common.loading")}</div>
+        <div className="text-sm text-muted-foreground">{tCommon("common.loading")}</div>
       ) : compatibleProtocols.length > 0 ? (
         <div className="space-y-3">
           {compatibleProtocols.map((entry) => (
@@ -95,7 +95,7 @@ export function MacroCompatibleProtocolsCard({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
-                    <FileJson2 className="text-muted-foreground h-4 w-4 shrink-0" />
+                    <FileJson2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <IntentLink
                       href={`/${locale}/platform/protocols/${entry.protocol.id}`}
                       className="line-clamp-2 text-sm font-semibold hover:underline"
@@ -112,7 +112,7 @@ export function MacroCompatibleProtocolsCard({
                       aria-label={t("macroSettings.openCompatibleProtocol", {
                         name: entry.protocol.name,
                       })}
-                      className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-[color,box-shadow] focus-visible:ring-[3px]"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <ExternalLink className="h-4 w-4" />
@@ -125,7 +125,7 @@ export function MacroCompatibleProtocolsCard({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                  className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   aria-label={t("macroSettings.removeCompatibleProtocol", {
                     name: entry.protocol.name,
                   })}
@@ -139,7 +139,7 @@ export function MacroCompatibleProtocolsCard({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("macroSettings.noCompatibleProtocols")}</p>
+        <p className="text-sm text-muted-foreground">{t("macroSettings.noCompatibleProtocols")}</p>
       )}
     </>
   );
@@ -149,7 +149,7 @@ export function MacroCompatibleProtocolsCard({
       <div className="space-y-4">
         <div className="space-y-1">
           <h4 className="text-sm font-medium">{t("macroSettings.compatibleProtocols")}</h4>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("macroSettings.compatibleProtocolsDescription")}
           </p>
         </div>

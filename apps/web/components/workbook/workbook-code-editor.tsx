@@ -38,7 +38,7 @@ export function WorkbookCodeEditor({
   // every editor and read-only viewer gets them, not just this one.
   return (
     <div
-      className={`border-border bg-card rounded-md border ${className}`}
+      className={`rounded-md border border-border bg-card ${className}`}
       style={{ minHeight, maxHeight }}
     >
       <CodeEditor

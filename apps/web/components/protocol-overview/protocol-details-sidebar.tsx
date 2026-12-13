@@ -96,7 +96,7 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
     >
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("protocols.protocolId")}</h4>
-        <p className="text-muted-foreground font-mono text-sm">{protocol.id}</p>
+        <p className="font-mono text-sm text-muted-foreground">{protocol.id}</p>
       </div>
 
       <div className="space-y-1">
@@ -115,7 +115,7 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
             </SelectContent>
           </Select>
         ) : (
-          <p className="text-muted-foreground text-sm capitalize">
+          <p className="text-sm text-muted-foreground capitalize">
             {getSensorFamilyLabel(protocol.family)}
           </p>
         )}
@@ -123,17 +123,17 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.updated")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(protocol.updatedAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(protocol.updatedAt)}</p>
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.created")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(protocol.createdAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(protocol.createdAt)}</p>
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("experiments.createdBy")}</h4>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {personName({ displayName: protocol.createdByName }, tCommon)}
         </p>
       </div>
@@ -151,7 +151,7 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
           <h4 className="text-sm font-medium">{tCommon("common.forkedFrom")}</h4>
           <IntentLink
             href={`/${locale}/platform/protocols/${protocol.forkedFrom}`}
-            className="text-primary hover:text-primary/80 block w-fit text-sm underline underline-offset-2"
+            className="block w-fit text-sm text-primary underline underline-offset-2 hover:text-primary/80"
           >
             {tCommon("common.viewOriginal")}
           </IntentLink>
@@ -174,7 +174,7 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
       ) : (
         <div className="space-y-1">
           <h4 className="text-sm font-medium">{t("protocolSettings.compatibleMacros")}</h4>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {compatibleMacrosCount > 0
               ? `${compatibleMacrosCount} ${compatibleMacrosCount === 1 ? "macro" : "macros"}`
               : t("protocolSettings.noCompatibleMacros")}
@@ -187,10 +187,10 @@ export function ProtocolDetailsSidebar({ protocolId, protocol }: ProtocolDetails
         <>
           <Separator decorative={false} />
           <div>
-            <h5 className="text-destructive mb-2 text-base font-medium">
+            <h5 className="mb-2 text-base font-medium text-destructive">
               {t("protocolSettings.dangerZone")}
             </h5>
-            <p className="text-muted-foreground mb-4 text-sm">
+            <p className="mb-4 text-sm text-muted-foreground">
               {t("protocolSettings.deleteWarning")}
             </p>
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

@@ -457,9 +457,8 @@ describe("time-sync", () => {
     });
 
     it("returns a time within tolerance of getSyncedUtcNow", async () => {
-      const { startTimeSync, getSyncedUtcISO, getSyncedUtcNow } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, getSyncedUtcISO, getSyncedUtcNow } =
+        await import("~/shared/time/time-sync");
 
       mockServerUtcMs = Date.now() + 5000;
       startTimeSync();
@@ -472,9 +471,8 @@ describe("time-sync", () => {
     });
 
     it("differs from getSyncedLocalISO when timezone is not UTC", async () => {
-      const { startTimeSync, getSyncedUtcISO, getSyncedLocalISO } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, getSyncedUtcISO, getSyncedLocalISO } =
+        await import("~/shared/time/time-sync");
 
       // GPS mock resolves to "America/Chicago" — local ISO will carry a UTC offset suffix
       mockServerUtcMs = Date.now();
@@ -609,9 +607,8 @@ describe("time-sync", () => {
 
     it("resolves and stores the timezone right after a grant, also while offline", async () => {
       mockLocationStatus = "undetermined";
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
 
@@ -631,9 +628,8 @@ describe("time-sync", () => {
 
     it("prefers a current fix over a last known position from another timezone", async () => {
       mockLocationStatus = "undetermined";
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
 
@@ -650,9 +646,8 @@ describe("time-sync", () => {
 
     it("falls back to the last known position when no current fix arrives in time", async () => {
       mockLocationStatus = "undetermined";
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
 
@@ -667,9 +662,8 @@ describe("time-sync", () => {
     });
 
     it("reuses a recently resolved timezone without a new fix", async () => {
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
       mockGetCurrentPositionAsync.mockClear();
@@ -689,9 +683,8 @@ describe("time-sync", () => {
         missedPings: 0,
         lastSyncedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
       });
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
       mockGetCurrentPositionAsync.mockRejectedValueOnce(new Error("no fix"));
@@ -706,9 +699,8 @@ describe("time-sync", () => {
       mockLocationStatus = "undetermined";
       const serverTime = deferred<void>();
       pendingServerTime = serverTime.promise;
-      const { startTimeSync, refreshTimezone, getTimeSyncState } = await import(
-        "~/shared/time/time-sync"
-      );
+      const { startTimeSync, refreshTimezone, getTimeSyncState } =
+        await import("~/shared/time/time-sync");
       startTimeSync();
       await vi.advanceTimersByTimeAsync(50);
 

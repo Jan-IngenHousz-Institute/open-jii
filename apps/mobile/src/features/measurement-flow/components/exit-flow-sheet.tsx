@@ -56,17 +56,17 @@ export function ExitFlowSheet() {
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
     >
-      <BottomSheetView className="bg-card gap-3 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
+      <BottomSheetView className="gap-3 bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
           {t("exitSheet.title")}
         </Text>
-        <Text className="text-muted-body text-[13.5px] leading-5">
+        <Text className="text-[13.5px] leading-5 text-muted-body">
           {t("exitSheet.body", { step: currentStep, total: totalSteps })}
         </Text>
 
         <Pressable
           onPress={handlePause}
-          className="bg-jii-mint-light border-jii-mint flex-row items-center gap-3 rounded-2xl border p-3.5"
+          className="flex-row items-center gap-3 rounded-2xl border border-jii-mint bg-jii-mint-light p-3.5"
         >
           <View
             className="h-10 w-10 items-center justify-center rounded-xl"
@@ -78,14 +78,14 @@ export function ExitFlowSheet() {
             <Text className="text-[15px] font-bold" style={{ color: themeColors.brand }}>
               {t("exitSheet.pause")}
             </Text>
-            <Text className="text-muted-body mt-0.5 text-[12.5px]">{t("exitSheet.pauseSub")}</Text>
+            <Text className="mt-0.5 text-[12.5px] text-muted-body">{t("exitSheet.pauseSub")}</Text>
           </View>
           <ChevronRight size={20} color={themeColors.brand} />
         </Pressable>
 
         <Pressable
           onPress={handleDiscard}
-          className="border-error/40 bg-card flex-row items-center gap-3 rounded-2xl border p-3.5"
+          className="flex-row items-center gap-3 rounded-2xl border border-error/40 bg-card p-3.5"
         >
           <View
             className="h-10 w-10 items-center justify-center rounded-xl"
@@ -94,8 +94,8 @@ export function ExitFlowSheet() {
             <Trash2 size={20} color={colors.semantic.error} />
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-error text-[15px] font-bold">{t("exitSheet.discard")}</Text>
-            <Text className="text-muted-body mt-0.5 text-[12.5px]">
+            <Text className="text-[15px] font-bold text-error">{t("exitSheet.discard")}</Text>
+            <Text className="mt-0.5 text-[12.5px] text-muted-body">
               {t("exitSheet.discardSub")}
             </Text>
           </View>

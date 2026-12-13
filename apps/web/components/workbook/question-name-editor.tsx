@@ -68,10 +68,10 @@ export function QuestionNameEditor({
       <PopoverContent className="w-80 p-3" align="start" side="bottom">
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <HelpCircle className="text-node-question size-4" />
+            <HelpCircle className="size-4 text-node-question" />
             <p className="text-sm font-medium">Rename question</p>
           </div>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             This name identifies the question column in exported data. It must be unique within the
             workbook.
           </p>
@@ -91,7 +91,7 @@ export function QuestionNameEditor({
           {trimmed && (
             <p
               className={
-                isDuplicate ? "text-destructive text-xs" : "text-muted-foreground font-mono text-xs"
+                isDuplicate ? "text-xs text-destructive" : "font-mono text-xs text-muted-foreground"
               }
             >
               {isDuplicate

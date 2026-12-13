@@ -22,7 +22,7 @@ export function FirmwareReleaseNotes({ notesHtml }: FirmwareReleaseNotesProps) {
   const [expanded, setExpanded] = useState(false);
 
   if (notesHtml === null || notesHtml.trim() === "") {
-    return <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.noNotes")}</p>;
+    return <p className="text-xs text-muted-foreground">{t("iot.devices.firmware.noNotes")}</p>;
   }
 
   // Block elements approximate rendered lines well enough to decide clamping.
@@ -41,7 +41,7 @@ export function FirmwareReleaseNotes({ notesHtml }: FirmwareReleaseNotesProps) {
         />
         {isClamped && (
           <div
-            className="from-card absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t to-transparent"
+            className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent"
             aria-hidden
           />
         )}
@@ -49,7 +49,7 @@ export function FirmwareReleaseNotes({ notesHtml }: FirmwareReleaseNotesProps) {
       {isLong && (
         <button
           type="button"
-          className="text-muted-foreground pt-1 text-xs underline underline-offset-4"
+          className="pt-1 text-xs text-muted-foreground underline underline-offset-4"
           onClick={() => {
             setExpanded((value) => !value);
           }}

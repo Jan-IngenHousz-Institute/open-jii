@@ -136,9 +136,8 @@ describe("posthog-server", () => {
         },
       }));
 
-      const { isFeatureFlagEnabled: isFeatureFlagEnabledPlaceholder } = await import(
-        "./posthog-server"
-      );
+      const { isFeatureFlagEnabled: isFeatureFlagEnabledPlaceholder } =
+        await import("./posthog-server");
       const result = await isFeatureFlagEnabledPlaceholder(FEATURE_FLAGS.MULTI_LANGUAGE);
 
       expect(result).toBe(FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.MULTI_LANGUAGE]);

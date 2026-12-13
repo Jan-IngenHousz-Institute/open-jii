@@ -267,7 +267,7 @@ export function DeviceOnboardingPanel({ device }: { device: IotDevice }) {
       return null;
     }
     return (
-      <p className="text-muted-foreground mt-1 text-xs">
+      <p className="mt-1 text-xs text-muted-foreground">
         {isReissueMode ? t("iot.onboarding.reissueHint") : t("iot.onboarding.selectAtLeastOne")}
       </p>
     );
@@ -308,7 +308,7 @@ export function DeviceOnboardingPanel({ device }: { device: IotDevice }) {
           <button
             type="button"
             aria-label={t("iot.onboarding.boundRowActions")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted inline-flex size-8 shrink-0 items-center justify-center rounded-md"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
           >
             <MoreHorizontal className="size-4" />
           </button>
@@ -393,7 +393,7 @@ export function DeviceOnboardingPanel({ device }: { device: IotDevice }) {
           list
         )}
         {selectable.length === 0 && hasBindings && (
-          <p className="text-muted-foreground text-xs">{t("iot.onboarding.allOnboarded")}</p>
+          <p className="text-xs text-muted-foreground">{t("iot.onboarding.allOnboarded")}</p>
         )}
       </>
     );
@@ -523,10 +523,10 @@ export function DeviceOnboardingPanel({ device }: { device: IotDevice }) {
         <div className="sticky bottom-6 z-10 flex justify-center lg:hidden">
           <Button
             variant="outline"
-            className="bg-card/90 rounded-full shadow-lg backdrop-blur-sm"
+            className="rounded-full bg-card/90 shadow-lg backdrop-blur-sm"
             onClick={scrollToRail}
           >
-            <span className="bg-primary mr-2 size-2 rounded-full" aria-hidden />
+            <span className="mr-2 size-2 rounded-full bg-primary" aria-hidden />
             {t("iot.onboarding.rail.title")}
           </Button>
         </div>

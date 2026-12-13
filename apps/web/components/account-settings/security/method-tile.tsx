@@ -21,19 +21,19 @@ export function MethodTile({
         <div
           className={
             iconTone === "secondary"
-              ? "bg-secondary text-secondary-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-              : "bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+              ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground"
+              : "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
           }
         >
           {icon}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{title}</p>
-          <p className="text-muted-foreground wrap-anywhere text-xs">{status}</p>
+          <p className="text-xs wrap-anywhere text-muted-foreground">{status}</p>
         </div>
         {action}
       </div>
-      {note && <p className="text-muted-foreground pl-13 mt-2.5 text-xs">{note}</p>}
+      {note && <p className="mt-2.5 pl-13 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }

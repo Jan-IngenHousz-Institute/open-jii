@@ -21,11 +21,11 @@ import { EnvironmentSelector } from "~/features/profile/widgets/environment-sele
 import { useTranslation } from "~/shared/i18n";
 import { getEnvVar } from "~/shared/stores/environment-store";
 import { Button } from "~/shared/ui/Button";
-import { Input } from "~/shared/ui/Input";
-import { OTPInput } from "~/shared/ui/OTPInput";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useMultiTapReveal } from "~/shared/ui/hooks/use-multi-tap-reveal";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
+import { OTPInput } from "~/shared/ui/OTPInput";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
@@ -212,7 +212,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView className="bg-background flex-1">
+    <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
@@ -233,8 +233,8 @@ export default function LoginScreen() {
                 className="h-24 w-24 rounded-[20px]"
               />
             </Pressable>
-            <Text className="text-on-surface mt-4 text-[28px] font-bold">{t("appName")}</Text>
-            <Text className="text-inactive mt-2 text-base">{t("appTagline")}</Text>
+            <Text className="mt-4 text-[28px] font-bold text-on-surface">{t("appName")}</Text>
+            <Text className="mt-2 text-base text-inactive">{t("appTagline")}</Text>
           </View>
 
           <View className="w-full">
@@ -248,11 +248,11 @@ export default function LoginScreen() {
 
             {!showOTPInput ? (
               <>
-                <Text className="text-on-surface mb-4 text-2xl font-bold">
+                <Text className="mb-4 text-2xl font-bold text-on-surface">
                   {t("auth:headerLogin")}
                 </Text>
 
-                <Text className="text-on-surface mb-2 text-sm font-medium">
+                <Text className="mb-2 text-sm font-medium text-on-surface">
                   {t("auth:emailLabel")}
                 </Text>
                 <Controller
@@ -283,11 +283,11 @@ export default function LoginScreen() {
                 />
 
                 <View className="my-5 flex-row items-center">
-                  <View className="bg-border h-px flex-1" />
-                  <Text className="text-inactive mx-3 text-sm font-medium">
+                  <View className="h-px flex-1 bg-border" />
+                  <Text className="mx-3 text-sm font-medium text-inactive">
                     {t("auth:orContinueWith")}
                   </Text>
-                  <View className="bg-border h-px flex-1" />
+                  <View className="h-px flex-1 bg-border" />
                 </View>
 
                 <OAuthIcons
@@ -298,10 +298,10 @@ export default function LoginScreen() {
                   online={online}
                 />
 
-                <Text className="text-inactive mt-6 text-xs leading-[18px]">
+                <Text className="mt-6 text-xs leading-[18px] text-inactive">
                   {t("auth:termsPrefix")}
                   <Text
-                    className="text-jii-primary font-semibold underline"
+                    className="font-semibold text-jii-primary underline"
                     onPress={() => void Linking.openURL(`${webBaseUrl}/terms-and-conditions`)}
                   >
                     {t("auth:termsLink")}
@@ -314,13 +314,13 @@ export default function LoginScreen() {
                   <MaterialIcons name="arrow-back" size={24} color={themeColors.onSurface} />
                 </Pressable>
 
-                <Text className="text-on-surface mb-4 text-2xl font-bold">
+                <Text className="mb-4 text-2xl font-bold text-on-surface">
                   {t("auth:checkEmailTitle")}
                 </Text>
-                <Text className="text-inactive mb-5 text-sm leading-5">
+                <Text className="mb-5 text-sm leading-5 text-inactive">
                   {t("auth:otpHelper")}
                   <Text
-                    className="text-jii-primary font-semibold underline"
+                    className="font-semibold text-jii-primary underline"
                     onPress={handleEditEmail}
                   >
                     {email}
@@ -348,13 +348,13 @@ export default function LoginScreen() {
                   )}
                 />
                 {errors.otp?.message ? (
-                  <Text className="text-destructive mb-2 mt-2 text-sm">{errors.otp.message}</Text>
+                  <Text className="mt-2 mb-2 text-sm text-destructive">{errors.otp.message}</Text>
                 ) : null}
 
                 <Pressable
                   onPress={() => void handleResendCode()}
                   disabled={countdown > 0 || emailLoading || online === false}
-                  className="mb-4 mt-5 self-start"
+                  className="mt-5 mb-4 self-start"
                 >
                   <Text
                     className={`text-sm font-semibold ${
@@ -371,7 +371,7 @@ export default function LoginScreen() {
               </>
             )}
 
-            {!!formError && <Text className="text-destructive mb-2 mt-2 text-sm">{formError}</Text>}
+            {!!formError && <Text className="mt-2 mb-2 text-sm text-destructive">{formError}</Text>}
 
             {verifyLoading && (
               <View className="mt-4 items-center">

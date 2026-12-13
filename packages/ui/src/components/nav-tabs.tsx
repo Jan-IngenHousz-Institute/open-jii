@@ -100,7 +100,7 @@ const NavTabsMobileList = ({
               <span className={countBadgeClass}>{activeCount}</span>
             ) : null}
           </span>
-          <ChevronDown className="text-muted-foreground h-4 w-4 shrink-0" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -181,7 +181,7 @@ const NavTabsDesktopList = React.forwardRef<
       {rect ? (
         <span
           aria-hidden
-          className="bg-primary pointer-events-none absolute left-0 top-0 h-0.5 rounded-full transition-[transform,width,top] duration-300 ease-out"
+          className="pointer-events-none absolute top-0 left-0 h-0.5 rounded-full bg-primary transition-[transform,width,top] duration-300 ease-out"
           style={{ transform: `translateX(${rect.left}px)`, width: rect.width, top: rect.top }}
         />
       ) : null}
@@ -251,7 +251,7 @@ const NavTabsTrigger = React.forwardRef<
           <>
             <span className="flex-1 truncate">{children}</span>
             {typeof count === "number" ? <span className={countBadgeClass}>{count}</span> : null}
-            <Check className="text-primary h-4 w-4 shrink-0 opacity-0 group-data-[state=active]:opacity-100" />
+            <Check className="h-4 w-4 shrink-0 text-primary opacity-0 group-data-[state=active]:opacity-100" />
           </>
         )}
       </TabsPrimitive.Trigger>

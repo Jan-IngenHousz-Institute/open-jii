@@ -62,13 +62,13 @@ export function MonitoringRangeControl({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isUpdating && (
-        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <RefreshCw className="h-3 w-3 animate-spin" />
           {t("iot.devices.monitoring.updating")}
         </span>
       )}
 
-      <div className="bg-muted flex items-center rounded-md p-0.5">
+      <div className="flex items-center rounded-md bg-muted p-0.5">
         {MONITORING_PRESETS.map((preset) => (
           <Button
             key={preset}
@@ -114,7 +114,7 @@ export function MonitoringRangeControl({
             onSelect={handleCalendarSelect}
           />
           <Separator />
-          <p className="text-muted-foreground p-3 text-xs">
+          <p className="p-3 text-xs text-muted-foreground">
             {t("iot.devices.monitoring.rangeLimit", { days: 31 })}
           </p>
         </PopoverContent>

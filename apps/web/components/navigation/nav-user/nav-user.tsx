@@ -106,7 +106,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
               href={`/${locale}/platform/account`}
               className="flex w-full cursor-default items-center"
             >
-              <Avatar className="bg-muted mr-2 h-4 w-4">
+              <Avatar className="mr-2 h-4 w-4 bg-muted">
                 <AvatarFallback className="rounded-lg">
                   <UserIcon className="h-4 w-4" />
                 </AvatarFallback>
@@ -123,7 +123,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
               rel="noopener noreferrer"
               className="flex w-full cursor-default items-center"
             >
-              <Avatar className="bg-muted mr-2 h-4 w-4">
+              <Avatar className="mr-2 h-4 w-4 bg-muted">
                 <AvatarFallback className="rounded-lg">
                   <LifeBuoy className="h-4 w-4" />
                 </AvatarFallback>
@@ -140,7 +140,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
               rel="noopener noreferrer"
               className="flex w-full cursor-default items-center"
             >
-              <Avatar className="bg-muted mr-2 h-4 w-4">
+              <Avatar className="mr-2 h-4 w-4 bg-muted">
                 <AvatarFallback className="rounded-lg">
                   <Activity className="h-4 w-4" />
                 </AvatarFallback>
@@ -155,7 +155,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
               href={`/${locale}/faq`}
               className="flex w-full cursor-default items-center"
             >
-              <Avatar className="bg-muted mr-2 h-4 w-4">
+              <Avatar className="mr-2 h-4 w-4 bg-muted">
                 <AvatarFallback className="rounded-lg">
                   <MessageCircleQuestion className="h-4 w-4" />
                 </AvatarFallback>
@@ -225,7 +225,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
                 href={`/${locale}/platform/account`}
                 className="flex w-full cursor-default items-center"
               >
-                <Avatar className="bg-muted mr-2 h-4 w-4">
+                <Avatar className="mr-2 h-4 w-4 bg-muted">
                   <AvatarFallback className="rounded-lg">
                     <UserIcon className="h-4 w-4" />
                   </AvatarFallback>
@@ -242,7 +242,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
                 rel="noopener noreferrer"
                 className="flex w-full cursor-default items-center"
               >
-                <Avatar className="bg-muted mr-2 h-4 w-4">
+                <Avatar className="mr-2 h-4 w-4 bg-muted">
                   <AvatarFallback className="rounded-lg">
                     <LifeBuoy className="h-4 w-4" />
                   </AvatarFallback>
@@ -259,7 +259,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
                 rel="noopener noreferrer"
                 className="flex w-full cursor-default items-center"
               >
-                <Avatar className="bg-muted mr-2 h-4 w-4">
+                <Avatar className="mr-2 h-4 w-4 bg-muted">
                   <AvatarFallback className="rounded-lg">
                     <Activity className="h-4 w-4" />
                   </AvatarFallback>
@@ -274,7 +274,7 @@ export function NavUser({ user, locale, compact = false }: NavUserProps) {
                 href={`/${locale}/faq`}
                 className="flex w-full cursor-default items-center"
               >
-                <Avatar className="bg-muted mr-2 h-4 w-4">
+                <Avatar className="mr-2 h-4 w-4 bg-muted">
                   <AvatarFallback className="rounded-lg">
                     <MessageCircleQuestion className="h-4 w-4" />
                   </AvatarFallback>

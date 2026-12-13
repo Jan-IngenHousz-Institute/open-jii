@@ -76,19 +76,19 @@ export function DataTableCellCollapsible({
   }
 
   return (
-    <TableRow className="bg-muted min-w-full">
-      <TableCell colSpan={columnCount + 1} className="border-border border-t p-0">
+    <TableRow className="min-w-full bg-muted">
+      <TableCell colSpan={columnCount + 1} className="border-t border-border p-0">
         {/* `sticky left-0` keeps this pinned to the visible left edge of the
             table's horizontal scroll container, so the close control stays
             reachable no matter how far right the table is scrolled. */}
         <div className="sticky left-0 w-[100cqw]">
-          <div className="border-border bg-muted flex items-center justify-between border-b px-3 py-1.5">
-            <span className="text-foreground text-xs font-semibold">{columnName}</span>
+          <div className="flex items-center justify-between border-b border-border bg-muted px-3 py-1.5">
+            <span className="text-xs font-semibold text-foreground">{columnName}</span>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="text-muted-foreground hover:bg-muted size-5"
+              className="size-5 text-muted-foreground hover:bg-muted"
               onClick={onClose}
               title={t("common.close")}
               aria-label={t("common.close")}

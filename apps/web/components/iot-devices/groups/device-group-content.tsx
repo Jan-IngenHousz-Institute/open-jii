@@ -92,12 +92,12 @@ export function DeviceGroupContent() {
 
           {(members ?? []).length === 0 ? (
             <Card padding="none" className="shadow-none">
-              <CardContent className="text-muted-foreground py-10 text-center text-sm">
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">
                 {t("iot.groups.noMembers")}
               </CardContent>
             </Card>
           ) : (
-            <div className="bg-card rounded-lg border">
+            <div className="rounded-lg border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -117,7 +117,7 @@ export function DeviceGroupContent() {
                           showSerial
                         />
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-[13px]">
+                      <TableCell className="text-[13px] text-muted-foreground">
                         {getSensorFamilyLabel(member.deviceType)}
                       </TableCell>
                       <TableCell>

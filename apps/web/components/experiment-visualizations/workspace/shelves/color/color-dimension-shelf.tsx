@@ -117,7 +117,7 @@ export function ColorDimensionShelf({
                   <ColumnName column={column} />
                   <Badge
                     variant="outline"
-                    className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                    className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                   >
                     {column.type_name}
                   </Badge>
@@ -194,7 +194,7 @@ export function ColorDimensionShelf({
       <section className="space-y-3">
         <CollapsibleTrigger className="flex w-full items-center gap-2 text-left">
           <h3 className="text-sm font-semibold">{t("workspace.shelves.groupBy")}</h3>
-          {colorColumn && <span className="text-muted-foreground text-xs">({colorColumn})</span>}
+          {colorColumn && <span className="text-xs text-muted-foreground">({colorColumn})</span>}
           <ChevronDown
             className={cn(
               "text-muted-foreground ml-auto h-4 w-4 transition-transform",

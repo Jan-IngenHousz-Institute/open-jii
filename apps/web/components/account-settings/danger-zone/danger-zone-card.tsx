@@ -72,10 +72,10 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
       contentClassName="space-y-4"
     >
       {/* Deactivate Section */}
-      <div className="border-destructive/25 bg-destructive/5 flex flex-col gap-4 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-md border border-destructive/25 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h3 className="text-destructive font-medium">{t("dangerZone.deactivate.title")}</h3>
-          <p className="text-muted-foreground text-sm">{t("dangerZone.deactivate.description")}</p>
+          <h3 className="font-medium text-destructive">{t("dangerZone.deactivate.title")}</h3>
+          <p className="text-sm text-muted-foreground">{t("dangerZone.deactivate.description")}</p>
         </div>
 
         <Dialog
@@ -91,7 +91,7 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
           <DialogTrigger asChild>
             <Button
               variant="outline"
-              className="text-destructive border-destructive hover:bg-destructive/10"
+              className="border-destructive text-destructive hover:bg-destructive/10"
               disabled={!profile?.activated}
             >
               {profile?.activated
@@ -113,12 +113,12 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
             {/* Warning box about deactivation */}
             <InsetPanel tone="destructive" className="mt-3 text-sm">
               <div className="mb-2 flex items-start gap-2">
-                <AlertTriangle className="text-destructive mt-0.5 h-5 w-5" />
-                <p className="text-destructive font-medium">
+                <AlertTriangle className="mt-0.5 h-5 w-5 text-destructive" />
+                <p className="font-medium text-destructive">
                   {t("dangerZone.deactivate.warningTitle")}
                 </p>
               </div>
-              <ul className="text-muted-foreground list-disc space-y-1 pl-6">
+              <ul className="list-disc space-y-1 pl-6 text-muted-foreground">
                 <li>{t("dangerZone.deactivate.warningList.profileHidden")}</li>
                 <li>{t("dangerZone.deactivate.warningList.noRequests")}</li>
                 <li>{t("dangerZone.deactivate.warningList.contentAccessible")}</li>
@@ -128,9 +128,9 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
             </InsetPanel>
 
             <div className="mt-4 space-y-2">
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 {t("dangerZone.deactivate.confirmPrompt")}{" "}
-                <span className="text-destructive font-semibold">
+                <span className="font-semibold text-destructive">
                   "{t("dangerZone.deactivate.confirmWord")}"
                 </span>{" "}
                 {t("dangerZone.deactivate.confirmSuffix")}

@@ -82,12 +82,12 @@ export function PeoplePicker<V>({
         emailInvite.onPick(email);
         close();
       }}
-      className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left"
+      className="flex h-auto w-full items-start gap-3 px-3 py-2.5 text-left whitespace-normal hover:bg-muted"
     >
       <IconCircle icon={Mail} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">{email}</div>
-        <div className="text-muted-foreground text-xs">{emailInvite.label}</div>
+        <div className="text-xs text-muted-foreground">{emailInvite.label}</div>
       </div>
     </Button>
   );
@@ -107,7 +107,7 @@ export function PeoplePicker<V>({
     if (status.isError) {
       return (
         <div className="flex flex-col items-center gap-2 p-4 text-center">
-          <p className="text-destructive break-words text-sm">{t("common.searchFailed")}</p>
+          <p className="text-sm break-words text-destructive">{t("common.searchFailed")}</p>
           <Button
             type="button"
             variant="outline"
@@ -142,15 +142,15 @@ export function PeoplePicker<V>({
               close();
             }}
             // The Button base is nowrap, and a row's badges and reasons have to wrap.
-            className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left disabled:opacity-60"
+            className="flex h-auto w-full items-start gap-3 px-3 py-2.5 text-left whitespace-normal hover:bg-muted disabled:opacity-60"
           >
             <RowBody row={row} />
           </Button>
         ))}
         {inviteRow ? (
-          <div className="border-border border-t">{inviteRow}</div>
+          <div className="border-t border-border">{inviteRow}</div>
         ) : note ? (
-          <p className="border-border text-muted-foreground border-t px-3 py-2.5 text-xs">{note}</p>
+          <p className="border-t border-border px-3 py-2.5 text-xs text-muted-foreground">{note}</p>
         ) : null}
       </div>
     );
@@ -165,7 +165,7 @@ export function PeoplePicker<V>({
         >
           {leading}
           <div ref={searchRef} className="relative min-w-0 flex-1">
-            <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="text"
               data-inline-search=""
@@ -174,7 +174,7 @@ export function PeoplePicker<V>({
               disabled={disabled}
               placeholder={placeholder}
               aria-label={ariaLabel}
-              className="pl-9 pr-9"
+              className="pr-9 pl-9"
               onFocus={() => {
                 if (!hasSelection && browsable) setOpen(true);
               }}
@@ -194,7 +194,7 @@ export function PeoplePicker<V>({
                 }}
                 disabled={disabled}
                 aria-label={clearLabel ?? t("common.clear")}
-                className="text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2 p-0 hover:bg-transparent"
+                className="absolute top-1/2 right-2 -translate-y-1/2 p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -204,7 +204,7 @@ export function PeoplePicker<V>({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="max-h-[300px] w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw_-_2rem))] max-w-[calc(100vw_-_2rem)] overflow-y-auto p-0"
+        className="max-h-[300px] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw_-_2rem)] min-w-[min(18rem,calc(100vw_-_2rem))] overflow-y-auto p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
         // The opening focus reaches the outside listener, and an anchor has no trigger exemption.
         onInteractOutside={(event) => {
@@ -228,7 +228,7 @@ function RowBody<V>({ row }: { row: PickerRow<V> }) {
       </Badge>
     ));
   const reason = row.unavailableReason && (
-    <div className="text-muted-foreground text-xs">{row.unavailableReason}</div>
+    <div className="text-xs text-muted-foreground">{row.unavailableReason}</div>
   );
 
   if (row.person) {
@@ -244,10 +244,10 @@ function RowBody<V>({ row }: { row: PickerRow<V> }) {
       <IconCircle icon={row.kind === "team" ? Users : Building2} />
       <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
         <NameLine badges={badges}>
-          <span className="min-w-0 break-words text-sm font-medium">{row.label}</span>
+          <span className="min-w-0 text-sm font-medium break-words">{row.label}</span>
         </NameLine>
         {row.identityLine && (
-          <div className="text-muted-foreground text-xs">{row.identityLine}</div>
+          <div className="text-xs text-muted-foreground">{row.identityLine}</div>
         )}
         {reason}
       </div>
@@ -257,14 +257,14 @@ function RowBody<V>({ row }: { row: PickerRow<V> }) {
 
 function IconCircle({ icon: Icon }: { icon: typeof Mail }) {
   return (
-    <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full border">
-      <Icon className="text-muted-foreground h-4 w-4" />
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-muted">
+      <Icon className="h-4 w-4 text-muted-foreground" />
     </div>
   );
 }
 
 function ListMessage({ children }: { children: ReactNode }) {
   return (
-    <div className="text-muted-foreground break-words p-4 text-center text-sm">{children}</div>
+    <div className="p-4 text-center text-sm break-words text-muted-foreground">{children}</div>
   );
 }

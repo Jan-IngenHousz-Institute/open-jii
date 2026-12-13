@@ -13,7 +13,7 @@ export function ContactLine({ i18nKey }: ContactLineProps) {
   const { t } = useTranslation("status");
 
   return (
-    <p className="text-muted-foreground mt-2 text-sm">
+    <p className="mt-2 text-sm text-muted-foreground">
       <Trans
         t={t}
         i18nKey={i18nKey}
@@ -21,7 +21,7 @@ export function ContactLine({ i18nKey }: ContactLineProps) {
           help: (
             <a
               href={GETTING_HELP_URL}
-              className="text-primary font-medium underline underline-offset-4"
+              className="font-medium text-primary underline underline-offset-4"
             />
           ),
         }}

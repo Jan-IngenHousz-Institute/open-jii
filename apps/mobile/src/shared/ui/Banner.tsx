@@ -60,7 +60,7 @@ export function Banner({
 }: BannerProps) {
   return (
     <View className={cn(bannerVariants({ variant }), className)}>
-      {icon ? <View className="mr-3 mt-0.5">{icon}</View> : null}
+      {icon ? <View className="mt-0.5 mr-3">{icon}</View> : null}
       <View className="flex-1">
         <Text className={bannerTitleVariants({ variant })}>{title}</Text>
         {body ? <Text className={bannerBodyVariants({ variant })}>{body}</Text> : null}

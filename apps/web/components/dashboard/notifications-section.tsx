@@ -47,11 +47,11 @@ export function NotificationsSection() {
   );
 
   const content = isCaughtUp ? (
-    <p className="text-muted-foreground border-border border-t pt-3 text-sm">
+    <p className="border-t border-border pt-3 text-sm text-muted-foreground">
       {tNotifications("empty.title")}
     </p>
   ) : (
-    <ul className="divide-border divide-y border-t">{page.items.map(renderRow)}</ul>
+    <ul className="divide-y divide-border border-t">{page.items.map(renderRow)}</ul>
   );
 
   return (

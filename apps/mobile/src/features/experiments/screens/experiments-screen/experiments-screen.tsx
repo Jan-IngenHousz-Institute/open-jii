@@ -44,7 +44,7 @@ export function ExperimentsScreen() {
   };
 
   return (
-    <View className="bg-background flex-1 p-4">
+    <View className="flex-1 bg-background p-4">
       <View className="mb-6 flex-row items-center gap-3">
         <View className="flex-1">
           <Dropdown
@@ -57,7 +57,7 @@ export function ExperimentsScreen() {
 
         {selectedExperimentId && (
           <TouchableOpacity
-            className="border-border bg-surface shadow-xs h-11 w-11 items-center justify-center rounded-lg border shadow-black/10"
+            className="h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface shadow-xs shadow-black/10"
             onPress={handleRefresh}
             disabled={isFetching}
           >
@@ -85,7 +85,7 @@ export function ExperimentsScreen() {
         </View>
       ) : (
         <View className="flex-1 items-center justify-center">
-          <Text className="text-inactive text-center text-base">
+          <Text className="text-center text-base text-inactive">
             {t("experiments:screen.emptySelection")}
           </Text>
         </View>

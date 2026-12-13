@@ -61,14 +61,14 @@ const MacroCodeEditor: FC<MacroCodeEditorProps> = ({
     <div className="grid w-full gap-1.5">
       {label && <Label>{label}</Label>}
       <div
-        className={`shadow-xs border-border overflow-hidden rounded-md border transition-shadow duration-200 hover:shadow-md${errorClass}`}
+        className={`overflow-hidden rounded-md border border-border shadow-xs transition-shadow duration-200 hover:shadow-md${errorClass}`}
       >
         {/* Header */}
-        <div className="border-border bg-muted flex items-center justify-between border-b px-4 py-2">
+        <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-2">
           <div className="flex items-center gap-2">
-            {title && <span className="text-foreground text-sm font-medium">{title}</span>}
+            {title && <span className="text-sm font-medium text-foreground">{title}</span>}
             {title && <span className="text-muted-foreground/50">|</span>}
-            <div className="text-muted-foreground text-xs">
+            <div className="text-xs text-muted-foreground">
               {stats.lines} lines - {stats.size}
             </div>
           </div>
@@ -82,7 +82,7 @@ const MacroCodeEditor: FC<MacroCodeEditorProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={handleCopy}
-                    className="text-muted-foreground hover:text-foreground h-8 px-2"
+                    className="h-8 px-2 text-muted-foreground hover:text-foreground"
                   >
                     {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   </Button>
@@ -105,7 +105,7 @@ const MacroCodeEditor: FC<MacroCodeEditorProps> = ({
           />
         </div>
       </div>
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 };

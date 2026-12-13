@@ -225,7 +225,7 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
     <>
       <span
         aria-hidden="true"
-        className="bg-secondary text-secondary-foreground grid size-[1.375rem] place-items-center rounded-full"
+        className="grid size-[1.375rem] place-items-center rounded-full bg-secondary text-secondary-foreground"
       >
         <Icon className="size-3" />
       </span>
@@ -235,12 +235,12 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
             <span
               aria-hidden="true"
               data-testid="notification-unread-dot"
-              className="bg-primary mr-1.5 inline-block size-1.5 rounded-full align-middle"
+              className="mr-1.5 inline-block size-1.5 rounded-full bg-primary align-middle"
             />
           ) : null}
           {message}
         </p>
-        <p className="text-muted-foreground text-xs">{time}</p>
+        <p className="text-xs text-muted-foreground">{time}</p>
       </div>
     </>
   );
@@ -252,14 +252,14 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
         data-testid={isUnread ? "notification-unread-dot" : undefined}
         className={cn("mt-1.5 size-2 shrink-0 rounded-full", isUnread && "bg-primary")}
       />
-      <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p
           className={cn("text-sm", wrapAppName, isUnread ? "font-medium" : "text-muted-foreground")}
         >
           {message}
         </p>
-        <p className="text-muted-foreground mt-0.5 text-xs">{time}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{time}</p>
       </div>
     </>
   );

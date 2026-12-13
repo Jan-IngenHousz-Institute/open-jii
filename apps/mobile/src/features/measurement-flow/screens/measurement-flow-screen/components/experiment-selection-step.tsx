@@ -25,9 +25,9 @@ import { useTranslation } from "~/shared/i18n";
 import { requestMeasurementLocationPermission } from "~/shared/location/measurement-location";
 import { Banner } from "~/shared/ui/Banner";
 import { Button } from "~/shared/ui/Button";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Input } from "~/shared/ui/Input";
 import { Tag } from "~/shared/ui/Tag";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { ellipsize } from "~/shared/utils/ellipsize";
 
 import { ExperimentCard } from "./experiment-card";
@@ -101,10 +101,10 @@ export function ExperimentSelectionStep() {
   return (
     <View className="flex-1">
       <View className="flex-1">
-        <View className="px-4 pb-2 pt-4">
+        <View className="px-4 pt-4 pb-2">
           <View className="flex-row items-start justify-between">
             <View className="flex-1 pr-3">
-              <Text className="text-on-surface font-poppins-bold text-[22px] leading-[26px]">
+              <Text className="font-poppins-bold text-[22px] leading-[26px] text-on-surface">
                 {t("experimentSelection.heroTitle")}
               </Text>
             </View>
@@ -122,7 +122,7 @@ export function ExperimentSelectionStep() {
                 <View className="mr-2 flex-row items-center gap-1.5">
                   {search.length > 0 ? (
                     <TouchableOpacity
-                      className="bg-gray-background rounded-md p-1"
+                      className="rounded-md bg-gray-background p-1"
                       onPress={() => setSearch("")}
                     >
                       <X size={18} color={colors.onSurface} />
@@ -140,7 +140,7 @@ export function ExperimentSelectionStep() {
         {isLoading ? (
           <View className="items-center py-10">
             <ActivityIndicator size="large" color={colors.brand} />
-            <Text className="text-muted-body mt-3 text-center">
+            <Text className="mt-3 text-center text-muted-body">
               {t("experimentSelection.loadingExperiments")}
             </Text>
           </View>
@@ -148,7 +148,7 @@ export function ExperimentSelectionStep() {
           // Only a hard failure with nothing cached shows the error; offline we
           // keep rendering the persisted list even though the refetch errored.
           <View className="items-center py-10">
-            <Text className="text-error text-center">{t("experimentSelection.loadFailed")}</Text>
+            <Text className="text-center text-error">{t("experimentSelection.loadFailed")}</Text>
           </View>
         ) : (
           <FlatList
@@ -158,7 +158,7 @@ export function ExperimentSelectionStep() {
             ListEmptyComponent={
               hasNoExperiments ? (
                 <View className="items-center gap-3 py-10">
-                  <Text className="text-muted-body text-center">
+                  <Text className="text-center text-muted-body">
                     {t("measurementFlow:picker.emptyTitle")}
                   </Text>
                   <Button
@@ -216,7 +216,7 @@ export function ExperimentSelectionStep() {
           />
         ) : null}
         {selectedExperimentId && flowError ? (
-          <Text className="text-error text-center text-[12.5px]">
+          <Text className="text-center text-[12.5px] text-error">
             {/* A public experiment can pin a private workbook: the read is
                 refused even though the experiment itself is readable. */}
             {isApiStatus(flowError, 403)

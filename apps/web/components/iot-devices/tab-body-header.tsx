@@ -12,7 +12,7 @@ export function TabBodyHeader({ title, description }: TabBodyHeaderProps) {
   return (
     <div className="mb-6 space-y-1">
       <h2 className="text-lg font-medium">{title}</h2>
-      <p className="text-muted-foreground text-sm">{description}</p>
+      <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }

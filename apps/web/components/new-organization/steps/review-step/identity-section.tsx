@@ -29,18 +29,18 @@ export function IdentitySection({ formData, onEdit, className }: IdentitySection
       className={className}
       contentClassName="space-y-2"
     >
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.name")}
       </div>
-      <div className="break-words text-base font-medium">{formData.name.trim() || "—"}</div>
+      <div className="text-base font-medium break-words">{formData.name.trim() || "—"}</div>
 
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.slug")}
       </div>
       {/* A slug has no spaces, so it is always one token and always the first to overflow. */}
-      <div className="break-words text-base font-medium">{formData.slug || "—"}</div>
+      <div className="text-base font-medium break-words">{formData.slug || "—"}</div>
 
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.type")}
       </div>
       <div className="text-base font-medium">

@@ -90,7 +90,7 @@ export function OrganizationJoinCta({
   if (membershipStatus === "pending_request") {
     return (
       <div className="flex shrink-0 items-center gap-2">
-        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5" />
           {t("organizations.join.pending")}
         </span>
@@ -138,7 +138,7 @@ export function OrganizationJoinCta({
               aria-label={t("organizations.join.messageLabel")}
               disabled={isRequesting}
             />
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("organizations.join.messageHint", { max: MESSAGE_MAX_LENGTH })}
             </p>
           </div>

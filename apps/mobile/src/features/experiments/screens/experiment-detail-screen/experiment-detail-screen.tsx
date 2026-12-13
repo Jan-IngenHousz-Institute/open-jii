@@ -16,9 +16,9 @@ import { Avatar } from "~/shared/ui/Avatar";
 import { Banner } from "~/shared/ui/Banner";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
-import { Tag } from "~/shared/ui/Tag";
 import { experimentStatusLabelKey } from "~/shared/ui/experiment-status-label";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Tag } from "~/shared/ui/Tag";
 import { ellipsize } from "~/shared/utils/ellipsize";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
@@ -60,7 +60,7 @@ export function ExperimentDetailScreen() {
   if (!experiment && (error || isPaused)) {
     return (
       <View className="flex-1 items-center gap-3 px-6 py-16">
-        <Text className="text-error text-center">
+        <Text className="text-center text-error">
           {t(isPaused && !error ? "experiments:detail.offline" : "experiments:detail.loadFailed")}
         </Text>
         <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />
@@ -109,7 +109,7 @@ export function ExperimentDetailScreen() {
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[17px] leading-[22px]"
+                className="min-w-0 shrink font-poppins-bold text-[17px] leading-[22px] text-on-surface"
                 numberOfLines={2}
               >
                 {experiment.name}
@@ -120,12 +120,12 @@ export function ExperimentDetailScreen() {
               </View>
             </View>
             {subtitle ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]">{subtitle}</Text>
+              <Text className="mt-0.5 text-[12.5px] text-muted-body">{subtitle}</Text>
             ) : null}
           </View>
         </View>
 
-        <Text className="text-on-surface mt-3 text-[13px] leading-5">
+        <Text className="mt-3 text-[13px] leading-5 text-on-surface">
           {description.length > 0
             ? isDescriptionExpanded
               ? description
@@ -138,7 +138,7 @@ export function ExperimentDetailScreen() {
             accessibilityRole="button"
             className="mt-1 active:opacity-60"
           >
-            <Text className="text-primary text-[12.5px]">
+            <Text className="text-[12.5px] text-primary">
               {t(
                 isDescriptionExpanded
                   ? "experiments:detail.showLess"
@@ -150,17 +150,17 @@ export function ExperimentDetailScreen() {
 
         {hasCollaborators ? (
           <View className={DETAIL_ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">
+            <Text className="text-[13px] text-muted-body">
               {t("experiments:detail.collaboratorsLabel")}
             </Text>
-            <Text className="text-on-surface text-[13px]">{experiment.membersCount}</Text>
+            <Text className="text-[13px] text-on-surface">{experiment.membersCount}</Text>
           </View>
         ) : null}
 
         {since ? (
           <View className={DETAIL_ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">{t("experiments:detail.since")}</Text>
-            <Text className="text-on-surface text-[13px]">{since}</Text>
+            <Text className="text-[13px] text-muted-body">{t("experiments:detail.since")}</Text>
+            <Text className="text-[13px] text-on-surface">{since}</Text>
           </View>
         ) : null}
 

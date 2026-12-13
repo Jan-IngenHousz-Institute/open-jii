@@ -36,7 +36,7 @@ export function HomeLayout({ sections }: { sections: HomeSection[] }) {
 
   return (
     <div className="@container">
-      <div className="@4xl:grid @4xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-0 flex flex-col gap-8">
+      <div className="flex flex-col gap-8 @4xl:grid @4xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-0">
         <div data-home-lead className={`@4xl:col-[2] @4xl:row-[1] @4xl:pb-5 ${railClassName}`}>
           {lead.map(renderSection)}
         </div>

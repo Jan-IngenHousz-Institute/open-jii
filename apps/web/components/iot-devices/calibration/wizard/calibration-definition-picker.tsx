@@ -29,7 +29,7 @@ export function CalibrationDefinitionPicker({
     return (
       <div
         key={definition.id}
-        className="hover:bg-muted/40 flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors"
+        className="flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-muted/40"
       >
         <RadioGroupItem value={definition.id} id={inputId} className="mt-0.5" />
         {/* The shared label is a row; the name has to sit above the description, not beside it. */}
@@ -39,12 +39,12 @@ export function CalibrationDefinitionPicker({
         >
           <span className="text-sm font-medium">
             {definition.name}
-            <span className="text-muted-foreground ml-2 text-xs font-normal">
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
               {t("iot.calibration.runs.definition", { version: definition.version })}
             </span>
           </span>
           {definition.description !== null && (
-            <span className="text-muted-foreground text-xs leading-relaxed">
+            <span className="text-xs leading-relaxed text-muted-foreground">
               {definition.description}
             </span>
           )}

@@ -34,30 +34,30 @@ export function HomeContinueCard() {
   return (
     <Card
       tone="mint"
-      className="border-jii-primary/15 dark:border-jii-primary-bright/40 dark:bg-jii-primary/25 border"
+      className="border border-jii-primary/15 dark:border-jii-primary-bright/40 dark:bg-jii-primary/25"
       style={{ padding: 16, marginTop: 0, marginBottom: 12 }}
     >
       <View className="flex-row items-center">
-        <View className="bg-jii-primary dark:bg-jii-primary-bright mr-2 h-1.5 w-1.5 rounded-full" />
-        <Text className="text-jii-darker-green dark:text-jii-primary-bright text-[11px] font-bold tracking-wider">
+        <View className="mr-2 h-1.5 w-1.5 rounded-full bg-jii-primary dark:bg-jii-primary-bright" />
+        <Text className="text-[11px] font-bold tracking-wider text-jii-darker-green dark:text-jii-primary-bright">
           {t("continue.inProgress")}
         </Text>
       </View>
 
       <Text
-        className="text-on-surface mt-2"
+        className="mt-2 text-on-surface"
         style={{ fontFamily: "Poppins-Bold", fontSize: 17, lineHeight: 22 }}
         numberOfLines={2}
       >
         {experimentLabel ?? t("continue.untitled")}
       </Text>
-      <Text className="text-muted-body mt-1 text-[13px]">
+      <Text className="mt-1 text-[13px] text-muted-body">
         {t("continue.stepOfTotal", { step, total })}
       </Text>
 
-      <View className="bg-jii-primary/15 mt-3 h-1 overflow-hidden rounded-full dark:bg-white/10">
+      <View className="mt-3 h-1 overflow-hidden rounded-full bg-jii-primary/15 dark:bg-white/10">
         <View
-          className="bg-jii-primary dark:bg-jii-primary-bright h-full rounded-full"
+          className="h-full rounded-full bg-jii-primary dark:bg-jii-primary-bright"
           style={{ width: `${progress * 100}%` }}
         />
       </View>

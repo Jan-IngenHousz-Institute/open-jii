@@ -35,7 +35,7 @@ export function DocsHelpLink({ path, label, iconOnly = false, className }: DocsH
         rel="noopener noreferrer"
         title={accessibleName}
         aria-label={accessibleName}
-        className={`text-muted-foreground hover:text-foreground inline-flex items-center ${className ?? ""}`}
+        className={`inline-flex items-center text-muted-foreground hover:text-foreground ${className ?? ""}`}
       >
         <HelpCircle className="size-4" aria-hidden />
       </a>
@@ -47,7 +47,7 @@ export function DocsHelpLink({ path, label, iconOnly = false, className }: DocsH
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline ${className ?? ""}`}
+      className={`inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline ${className ?? ""}`}
     >
       {text}
       <ExternalLink className="size-3.5" aria-hidden />

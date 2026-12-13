@@ -53,14 +53,14 @@ function EntityDiffShell({
     <div className="rounded-md border p-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-muted-foreground shrink-0 text-[11px] uppercase tracking-wide">
+          <span className="shrink-0 text-[11px] tracking-wide text-muted-foreground uppercase">
             {t(`flow.upgradeDiff.kind.${kind}`)}
           </span>
           <span className="truncate text-sm font-medium">{name}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {updatedAt && status !== "removed" ? (
-            <span className="text-muted-foreground text-[11px]">
+            <span className="text-[11px] text-muted-foreground">
               {t("flow.upgradeDiff.lastChanged", { when: formatDate(updatedAt) })}
             </span>
           ) : null}
@@ -71,7 +71,7 @@ function EntityDiffShell({
       </div>
       {showDiff ? (
         <details className="mt-2">
-          <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
             {t("flow.upgradeDiff.viewDiff")}
           </summary>
           <div className="mt-2">

@@ -31,7 +31,7 @@ export default function ExperimentVisualizationRenderer({
         <div className="mb-6">
           {showTitle && <h2 className="text-2xl font-bold">{visualization.name}</h2>}
           {showDescription && visualization.description && (
-            <p className="text-muted-foreground mt-2">{visualization.description}</p>
+            <p className="mt-2 text-muted-foreground">{visualization.description}</p>
           )}
         </div>
       )}

@@ -83,7 +83,7 @@ export function GroupDataByExperimentPanel({
             <div className="min-w-0 flex-1">
               <EntityLink entity={row.entity} />
             </div>
-            <span className="text-muted-foreground shrink-0 text-xs">
+            <span className="shrink-0 text-xs text-muted-foreground">
               {row.lastBucketAt !== null && formatRelativeTime(row.lastBucketAt, locale)}
             </span>
             <span className="shrink-0 tabular-nums">{row.count}</span>

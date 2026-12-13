@@ -23,7 +23,7 @@ export function BackButton({ onPress }: BackButtonProps) {
       className="h-[44px] flex-row items-center justify-center gap-1 px-5"
     >
       <ChevronLeft size={20} color={themeColors.brand} />
-      <Text className="text-primary text-lg font-medium">{t("common:back")}</Text>
+      <Text className="text-lg font-medium text-primary">{t("common:back")}</Text>
     </TouchableOpacity>
   );
 }

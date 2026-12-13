@@ -43,7 +43,7 @@ export function WhatsNewFooterItem({
       <Sparkles className="size-4 shrink-0" />
       <span className="flex-1 truncate text-left">{label}</span>
       {hasUnread && (
-        <span className="bg-primary ml-auto size-2 shrink-0 rounded-full" aria-hidden="true" />
+        <span className="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
       )}
     </button>
   );

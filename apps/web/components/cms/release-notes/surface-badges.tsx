@@ -57,7 +57,7 @@ export const SurfaceBadges: React.FC<SurfaceBadgesProps> = ({ surfaces, inspecto
           <Badge
             key={key}
             variant="outline"
-            className="border-border text-muted-foreground gap-1 font-normal"
+            className="gap-1 border-border font-normal text-muted-foreground"
             {...inspectorProps}
           >
             <Icon className="size-3" />

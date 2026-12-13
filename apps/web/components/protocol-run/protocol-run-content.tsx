@@ -87,7 +87,7 @@ export function ProtocolRunContent({ protocolId }: ProtocolRunContentProps) {
       <div className="space-y-8">
         <div className="text-center">
           <h4 className="text-lg font-medium">{t("protocols.notFound")}</h4>
-          <p className="text-muted-foreground text-sm">{t("protocols.notFoundDescription")}</p>
+          <p className="text-sm text-muted-foreground">{t("protocols.notFoundDescription")}</p>
         </div>
       </div>
     );

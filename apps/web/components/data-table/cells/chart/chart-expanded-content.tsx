@@ -36,7 +36,7 @@ export function ChartExpandedContent({ data, columnName }: ChartExpandedContentP
   ];
 
   return (
-    <div className="bg-card w-full p-4">
+    <div className="w-full bg-card p-4">
       <div className="h-[460px] w-full">
         <LineChart
           data={seriesData}

@@ -79,18 +79,18 @@ export function AnnotationItem({
           {isPreview && (
             <Badge
               variant="outline"
-              className="border-status-published-foreground/30 bg-status-published text-status-published-foreground text-xs"
+              className="border-status-published-foreground/30 bg-status-published text-xs text-status-published-foreground"
             >
               {t("experimentDataAnnotations.preview")}
             </Badge>
           )}
           {isFlag(annotation) && <FlagTypeBadge />}
         </div>
-        <span className="text-muted-foreground text-xs">{formatDate(annotation.createdAt)}</span>
+        <span className="text-xs text-muted-foreground">{formatDate(annotation.createdAt)}</span>
       </div>
-      <p className="text-foreground text-sm leading-relaxed">{content.text}</p>
+      <p className="text-sm leading-relaxed text-foreground">{content.text}</p>
       {isPreview && (
-        <div className="text-status-published-foreground mt-2 text-xs italic">
+        <div className="mt-2 text-xs text-status-published-foreground italic">
           {t("experimentDataAnnotations.previewNote")}
         </div>
       )}

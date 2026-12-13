@@ -13,7 +13,7 @@ export interface ScaledFrameProps {
 export function ScaledFrame({ innerHeight, scale, hidden, width, children }: ScaledFrameProps) {
   return (
     <div
-      className="pointer-events-none absolute left-0 top-0 origin-top-left [&_.modebar-container]:hidden"
+      className="pointer-events-none absolute top-0 left-0 origin-top-left [&_.modebar-container]:hidden"
       style={{
         width,
         height: innerHeight,

@@ -20,7 +20,7 @@ export function TooManyValuesMessage({ filter }: TooManyValuesMessageProps) {
   }
 
   return (
-    <p role="alert" className="text-destructive text-xs">
+    <p role="alert" className="text-xs text-destructive">
       {t("dataFilters.tooManyValues", { max: DISTINCT_VALUES_MAX_LIMIT })}
     </p>
   );

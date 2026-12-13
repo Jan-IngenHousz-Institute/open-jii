@@ -53,9 +53,9 @@ export function GroupHeaderActions({ group }: { group: IotDeviceGroupDetail }) {
             onSelect={() => {
               setDeleteOpen(true);
             }}
-            className="focus:text-destructive focus:bg-destructive/10 group"
+            className="group focus:bg-destructive/10 focus:text-destructive"
           >
-            <Trash2 className="text-muted-foreground group-focus:text-destructive mr-2 size-4" />
+            <Trash2 className="mr-2 size-4 text-muted-foreground group-focus:text-destructive" />
             {t("iot.groups.deleteTitle")}
           </DropdownMenuItem>
         </DropdownMenuContent>

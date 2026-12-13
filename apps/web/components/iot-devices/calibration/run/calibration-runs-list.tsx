@@ -38,20 +38,20 @@ export function CalibrationRunsList({
         <button
           type="button"
           onClick={() => onSelectRun(run.id)}
-          className="hover:bg-muted/40 flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left transition-colors"
+          className="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/40"
         >
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">
               {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
-              <span className="text-muted-foreground ml-2 text-xs font-normal">
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
                 {t("iot.calibration.runs.definition", { version: run.definitionVersion })}
               </span>
             </span>
             {run.errorMessage !== null && (
-              <span className="text-destructive block truncate text-xs">{run.errorMessage}</span>
+              <span className="block truncate text-xs text-destructive">{run.errorMessage}</span>
             )}
           </span>
-          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
             {new Date(run.createdAt).toLocaleString(locale)}
           </span>
           <CalibrationRunStatusBadge status={run.status} />

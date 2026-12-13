@@ -202,11 +202,11 @@ export function IotProtocolRunner({
               The device gives no signal while it waits, so prompt the user to
               follow the device rather than assume the run stalled. */}
           {isConnected && requiresInteraction && (
-            <div className="bg-muted text-foreground flex items-start gap-2 rounded-lg p-3">
-              <Hand className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+            <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-foreground">
+              <Hand className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t("iot.protocolRunner.interactionTitle")}</p>
-                <p className="text-muted-foreground mt-0.5 text-sm">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {t("iot.protocolRunner.interactionHint")}
                 </p>
               </div>

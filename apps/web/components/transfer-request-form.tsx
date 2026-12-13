@@ -58,7 +58,7 @@ export function TransferRequestForm() {
     return (
       <div className="space-y-6">
         <Alert className="border-secondary/30 bg-secondary/10">
-          <CheckCircle2 className="text-secondary h-4 w-4" />
+          <CheckCircle2 className="h-4 w-4 text-secondary" />
 
           <AlertTitle className="text-foreground">{t("transferRequest.successTitle")}</AlertTitle>
 
@@ -68,7 +68,7 @@ export function TransferRequestForm() {
         </Alert>
         <Button
           variant="outline"
-          className="bg-muted hover:bg-muted w-full"
+          className="w-full bg-muted hover:bg-muted"
           onClick={() => setIsSuccess(false)}
         >
           {t("transferRequest.submitAnother")}
@@ -124,7 +124,7 @@ export function TransferRequestForm() {
           control={form.control}
           name="consent"
           render={({ field }) => (
-            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+            <FormItem className="flex flex-row items-start space-y-0 space-x-3 rounded-md border p-4">
               <FormControl>
                 <Checkbox
                   disabled={isPending}

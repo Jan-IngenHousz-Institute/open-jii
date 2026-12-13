@@ -295,13 +295,13 @@ const SortableCellGroup = memo(function SortableCellGroup({
                   {...attributes}
                   {...listeners}
                   aria-label="Drag to reorder"
-                  className="cursor-grab opacity-0 transition-opacity active:cursor-grabbing group-hover/row:opacity-100"
+                  className="cursor-grab opacity-0 transition-opacity group-hover/row:opacity-100 active:cursor-grabbing"
                 >
-                  <GripVertical className="text-primary h-4 w-4" />
+                  <GripVertical className="h-4 w-4 text-primary" />
                 </Button>
               )}
               {cellNumber !== undefined && (
-                <span className="text-muted-foreground font-mono text-[10px] leading-none">
+                <span className="font-mono text-[10px] leading-none text-muted-foreground">
                   [{executionStates?.[source.id]?.executionOrder?.at(-1) ?? cellNumber}]
                 </span>
               )}
@@ -581,7 +581,7 @@ export function WorkbookEditor({
     return (
       <div className="py-12">
         {readOnly ? (
-          <p className="text-muted-foreground text-center text-sm">This workbook has no cells.</p>
+          <p className="text-center text-sm text-muted-foreground">This workbook has no cells.</p>
         ) : (
           <AddCellButton
             onAdd={(type) => handleAdd(type, 0)}

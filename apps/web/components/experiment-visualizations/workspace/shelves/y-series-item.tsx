@@ -127,7 +127,7 @@ export function YSeriesItem({
   return (
     <InsetPanel className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-muted-foreground text-xs font-medium">
+        <span className="text-xs font-medium text-muted-foreground">
           {t("workspace.shelves.series", { index: seriesIndex + 1 })}
         </span>
         {canRemove && (
@@ -135,7 +135,7 @@ export function YSeriesItem({
             type="button"
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-destructive h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
             onClick={() => onRemove(dsIndex)}
             aria-label={t("workspace.shelves.removeSeries")}
           >
@@ -145,7 +145,7 @@ export function YSeriesItem({
       </div>
 
       {willBeSilentlyDropped && (
-        <div className="text-status-stale-foreground flex items-start gap-1.5 text-[11px]">
+        <div className="flex items-start gap-1.5 text-[11px] text-status-stale-foreground">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
           <span>{t("workspace.shelves.seriesSilentlyDropped")}</span>
         </div>
@@ -177,7 +177,7 @@ export function YSeriesItem({
                         <ColumnName column={column} />
                         <Badge
                           variant="outline"
-                          className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                          className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                         >
                           {column.type_name}
                         </Badge>
@@ -202,7 +202,7 @@ export function YSeriesItem({
               disabled={!seriesColumn && !allowAggregateWithoutColumn}
             >
               <FormControl>
-                <SelectTrigger className="h-auto min-h-9 min-w-0 whitespace-normal text-left [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:break-words">
+                <SelectTrigger className="h-auto min-h-9 min-w-0 text-left whitespace-normal [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:break-words [&>span]:whitespace-normal">
                   <SelectValue placeholder={t("workspace.shelves.aggregateNone")} />
                 </SelectTrigger>
               </FormControl>
@@ -242,7 +242,7 @@ export function YSeriesItem({
       {windowed && (
         <div className="space-y-3">
           {rowWindowConflict && (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-xs text-destructive">
               {t("workspace.shelves.rowWindowConflict")}
             </p>
           )}
@@ -258,7 +258,7 @@ export function YSeriesItem({
           ) : (
             <div className="space-y-1">
               <p className="text-xs font-medium">{t("workspace.shelves.windowPer")}</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {groupingColumns.length > 0
                   ? groupingColumns.join(", ")
                   : t("workspace.shelves.windowWholeTable")}
@@ -275,16 +275,16 @@ export function YSeriesItem({
             )}
             onChange={() => setDataSourceAggregate(form, dsIndex, aggregate, xColumnName)}
           />
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {t("workspace.shelves.windowFiltersFirst")}
           </p>
           {(aggregate === "previous" || aggregate === "change_from_previous") && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("workspace.shelves.windowFirstRowNoPrevious")}
             </p>
           )}
           {aggregate === "change_from_previous" && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("workspace.shelves.windowChangeSeconds")}
             </p>
           )}
@@ -326,7 +326,7 @@ export function YSeriesItem({
                           <ColumnName column={column} />
                           <Badge
                             variant="outline"
-                            className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                            className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                           >
                             {column.type_name}
                           </Badge>

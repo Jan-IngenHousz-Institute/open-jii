@@ -166,7 +166,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   );
 
   const errorLine = error ? (
-    <p id={errorId} className="text-destructive text-xs">
+    <p id={errorId} className="text-xs text-destructive">
       {error}
     </p>
   ) : null;
@@ -199,7 +199,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     return (
       <Card className="gap-0 p-3" onBlur={handleBlur}>
         <div className="flex items-start gap-3">
-          <Icon className="text-muted-foreground mt-2.5 size-4 shrink-0" aria-hidden />
+          <Icon className="mt-2.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <div className="min-w-0 flex-1 space-y-1">
             <label htmlFor={inputId} className="sr-only">
               {label}
@@ -216,7 +216,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   if (isEditing) {
     return (
       <Card className="gap-0 p-3" onBlur={handleBlur}>
-        <label htmlFor={inputId} className="text-muted-foreground text-xs font-medium uppercase">
+        <label htmlFor={inputId} className="text-xs font-medium text-muted-foreground uppercase">
           {label}
         </label>
         <div className="mt-2 space-y-2">
@@ -243,15 +243,15 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
 
   const content = Icon ? (
     <span className="flex min-w-0 flex-1 items-start gap-3">
-      <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 break-words text-sm">
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1 text-sm break-words">
         <span className="sr-only">{label}: </span>
         {valueText}
       </span>
     </span>
   ) : (
     <span className="min-w-0 flex-1 space-y-1">
-      <span className="text-muted-foreground block text-xs font-medium uppercase">{label}</span>
+      <span className="block text-xs font-medium text-muted-foreground uppercase">{label}</span>
       {valueText}
     </span>
   );
@@ -275,11 +275,11 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
         ref={openerRef}
         type="button"
         variant="ghost"
-        className="group flex h-auto w-full items-start justify-between gap-3 whitespace-normal px-3 py-2 text-left font-normal"
+        className="group flex h-auto w-full items-start justify-between gap-3 px-3 py-2 text-left font-normal whitespace-normal"
         onClick={startEditing}
       >
         {content}
-        <Pencil className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        <Pencil className="mt-0.5 size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
       </Button>
     );
   }
@@ -291,11 +291,11 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
       variant="ghost"
       // whitespace-normal: buttonVariants' base whitespace-nowrap left the
       // break-words below unable to act, so a long URL ran past the card edge.
-      className="hover:border-primary/10 hover:bg-muted group flex h-auto w-full items-start justify-between gap-4 whitespace-normal rounded-md border border-transparent px-3 py-3 text-left font-normal"
+      className="group flex h-auto w-full items-start justify-between gap-4 rounded-md border border-transparent px-3 py-3 text-left font-normal whitespace-normal hover:border-primary/10 hover:bg-muted"
       onClick={startEditing}
     >
       {content}
-      <Pencil className="text-muted-foreground mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+      <Pencil className="mt-1 h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </Button>
   );
 }

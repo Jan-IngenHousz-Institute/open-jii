@@ -159,13 +159,13 @@ export default function ExperimentDesignPage({ params }: ExperimentDesignPagePro
       <AutosaveStatusProvider>
         {canEdit && (
           <div className="flex items-start justify-between gap-3">
-            <div className="text-muted-foreground flex items-start gap-1.5 text-sm">
+            <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 {t("flow.editAutoApplyNotice")} {t("flow.editIsolatedHint")}{" "}
                 <IntentLink
                   href={`/${locale}/platform/workbooks/${workbookId}`}
-                  className="text-primary font-medium underline underline-offset-2"
+                  className="font-medium text-primary underline underline-offset-2"
                 >
                   {t("flow.editOpenWorkbookLink")}
                 </IntentLink>

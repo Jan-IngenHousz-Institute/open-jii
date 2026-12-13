@@ -104,7 +104,7 @@ export function CalibrationStepsEditor({
         onAdd={(kind) => onChange(addStep(procedure, phase, buildStep(kind)))}
       />
     ) : (
-      <p className="text-muted-foreground text-sm">{t("iot.calibration.procedure.emptyPhase")}</p>
+      <p className="text-sm text-muted-foreground">{t("iot.calibration.procedure.emptyPhase")}</p>
     );
   }
 

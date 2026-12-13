@@ -17,7 +17,7 @@ export function CodeDiff({ oldText, newText }: CodeDiffProps) {
   const lines = useMemo(() => lineDiff(oldText, newText), [oldText, newText]);
 
   return (
-    <pre className="bg-muted max-h-64 overflow-auto rounded-md border p-2 text-[11px] leading-relaxed">
+    <pre className="max-h-64 overflow-auto rounded-md border bg-muted p-2 text-[11px] leading-relaxed">
       {lines.map((line, i) => (
         <div
           key={i}
@@ -28,7 +28,7 @@ export function CodeDiff({ oldText, newText }: CodeDiffProps) {
             line.type === "same" && "text-muted-foreground",
           )}
         >
-          <span className="select-none opacity-60">{linePrefix[line.type]} </span>
+          <span className="opacity-60 select-none">{linePrefix[line.type]} </span>
           {line.text || " "}
         </div>
       ))}

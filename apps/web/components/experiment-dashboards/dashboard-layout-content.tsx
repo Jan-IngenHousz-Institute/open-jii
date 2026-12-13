@@ -65,7 +65,7 @@ export function DashboardLayoutContent({
       <div className="flex w-full flex-col gap-6">
         <Link
           href={backHref}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
           {t("ui.actions.back")}
@@ -105,11 +105,11 @@ export function DashboardLayoutContent({
               rows={1}
               // dark:bg-transparent as well as bg-transparent: Textarea's base carries
               // dark:bg-input/30, which an unmodified utility never strips.
-              className="text-muted-foreground min-h-0 resize-none border-0 bg-transparent p-0 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent"
+              className="min-h-0 resize-none border-0 bg-transparent p-0 text-base text-muted-foreground shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent"
             />
           )}
           {showStaticDescription && (
-            <p className="text-muted-foreground text-base">{description}</p>
+            <p className="text-base text-muted-foreground">{description}</p>
           )}
         </div>
 

@@ -42,8 +42,8 @@ export function ActivityIndicator({
       : t("indicator.quiet", { date: quietSince });
 
   return (
-    <span className="bg-secondary text-secondary-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm">
-      <span className="bg-status-active-foreground inline-block h-2 w-2 rounded-full motion-safe:animate-pulse" />
+    <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
+      <span className="inline-block h-2 w-2 rounded-full bg-status-active-foreground motion-safe:animate-pulse" />
       {label}
     </span>
   );

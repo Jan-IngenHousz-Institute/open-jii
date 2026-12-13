@@ -23,7 +23,7 @@ export function FreshnessLine({ generatedAt, now, isStale, hasRefreshFailed }: F
 
   if (hasRefreshFailed || isStale) {
     return (
-      <p className="text-status-stale-foreground flex items-start gap-2 font-medium">
+      <p className="flex items-start gap-2 font-medium text-status-stale-foreground">
         <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden />
         {t(warning, text)}
       </p>

@@ -77,7 +77,7 @@ export function DeviceStatusCard({
               )}
             </div>
             {isConnected ? (
-              <div className="text-muted-foreground mt-1 space-y-0.5 text-xs">
+              <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                 <div className="truncate">{resolveDevicePrimaryLabel(present, t)}</div>
                 {present.provenance !== "product" && present.productName && (
                   <div className="truncate">{present.productName}</div>
@@ -95,7 +95,7 @@ export function DeviceStatusCard({
                 )}
               </div>
             ) : (
-              <div className="text-muted-foreground mt-0.5 text-xs">
+              <div className="mt-0.5 text-xs text-muted-foreground">
                 {isConnecting
                   ? t("iot.protocolRunner.connectingToDevice")
                   : connectionType === "bluetooth"

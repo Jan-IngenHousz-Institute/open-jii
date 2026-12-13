@@ -170,9 +170,9 @@ export function UploadCreateView({
           multiple
           icon={
             isAmbyte ? (
-              <FolderUp className="text-muted-foreground h-8 w-8" />
+              <FolderUp className="h-8 w-8 text-muted-foreground" />
             ) : (
-              <FileSpreadsheet className="text-muted-foreground h-8 w-8" />
+              <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
             )
           }
           placeholder={

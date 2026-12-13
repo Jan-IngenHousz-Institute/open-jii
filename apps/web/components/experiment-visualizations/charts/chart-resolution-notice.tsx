@@ -39,7 +39,7 @@ export function ChartResolutionNotice({
   const action = resolution.isShowingAll ? t("charts.drawAtResolution") : t("charts.showAllPoints");
 
   return (
-    <p className="text-muted-foreground flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 py-2 text-xs">
+    <p className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 py-2 text-xs text-muted-foreground">
       <span>{message}</span>
       <Button variant="link" className="h-auto p-0 text-xs" onClick={resolution.onToggle}>
         {action}

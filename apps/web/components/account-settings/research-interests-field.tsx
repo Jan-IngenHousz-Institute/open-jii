@@ -150,10 +150,10 @@ export function ResearchInterestsField({
   return (
     <section aria-labelledby={headingId} className="space-y-2 px-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={headingId} className="text-muted-foreground text-xs font-medium uppercase">
+        <h3 id={headingId} className="text-xs font-medium text-muted-foreground uppercase">
           {t("settings.ProfileInformationCard.interestsHeading")}
         </h3>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {t("settings.ProfileInformationCard.countOfMax", {
             count: interests.length,
             max: PROFILE_INTERESTS_MAX,
@@ -235,12 +235,12 @@ export function ResearchInterestsField({
         }
       />
       {error ? (
-        <p id={errorId} className="text-destructive text-xs">
+        <p id={errorId} className="text-xs text-destructive">
           {error}
         </p>
       ) : null}
       {atLimit && !readOnly ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("settings.ProfileInformationCard.interestsLimit")}
         </p>
       ) : null}

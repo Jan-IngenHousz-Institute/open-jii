@@ -53,11 +53,11 @@ export function CodeTesterLayout({
   ) : (
     <div className="flex h-full items-center justify-center">
       <div className="text-center">
-        <MonitorX className="text-muted-foreground mx-auto mb-2 h-6 w-6" />
-        <div className="text-muted-foreground text-xs">
+        <MonitorX className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+        <div className="text-xs text-muted-foreground">
           {tIot("iot.protocolRunner.browserNotSupported")}
         </div>
-        <div className="text-muted-foreground/60 text-xs">
+        <div className="text-xs text-muted-foreground/60">
           {tIot("iot.protocolRunner.tryDifferentBrowser")}
         </div>
       </div>

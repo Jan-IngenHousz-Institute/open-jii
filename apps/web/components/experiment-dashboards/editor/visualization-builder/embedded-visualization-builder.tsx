@@ -35,7 +35,7 @@ export function EmbeddedVisualizationBuilder({
 
   if (isLoading) {
     return (
-      <div className="text-muted-foreground flex items-center gap-2 p-4 text-sm">
+      <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t("workspace.inspector.loadingTables")}
       </div>
@@ -43,7 +43,7 @@ export function EmbeddedVisualizationBuilder({
   }
 
   if (error || !data) {
-    return <div className="text-destructive p-4 text-sm">{t("errors.failedToLoadData")}</div>;
+    return <div className="p-4 text-sm text-destructive">{t("errors.failedToLoadData")}</div>;
   }
 
   return (

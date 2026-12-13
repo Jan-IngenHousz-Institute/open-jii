@@ -30,10 +30,10 @@ import { createLogger } from "~/shared/observability/logger";
 import { getEnvVar } from "~/shared/stores/environment-store";
 import { Button } from "~/shared/ui/Button";
 import { Checkbox } from "~/shared/ui/Checkbox";
-import { Input } from "~/shared/ui/Input";
-import { OTPInput } from "~/shared/ui/OTPInput";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
+import { OTPInput } from "~/shared/ui/OTPInput";
 
 const log = createLogger("registration");
 
@@ -222,7 +222,7 @@ export default function RegistrationScreen() {
     : t("auth:registration.register");
 
   return (
-    <SafeAreaView className="bg-background flex-1">
+    <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
@@ -234,10 +234,10 @@ export default function RegistrationScreen() {
           <OfflineBanner online={online} checking={retryingConnection} onRetry={retryConnection} />
           {step === "form" ? (
             <>
-              <Text className="text-on-surface mb-2 text-2xl font-bold">
+              <Text className="mb-2 text-2xl font-bold text-on-surface">
                 {t("auth:registration.title")}
               </Text>
-              <Text className="text-inactive mb-6 text-sm leading-5">
+              <Text className="mb-6 text-sm leading-5 text-inactive">
                 {t("auth:registration.description")}
               </Text>
 
@@ -280,7 +280,7 @@ export default function RegistrationScreen() {
                 accessibilityLabel={t("auth:registration.lastName")}
               />
 
-              <View className="mb-2 mt-2">
+              <View className="mt-2 mb-2">
                 <Checkbox
                   value={values.acceptedTerms}
                   onChange={(checked) => update("acceptedTerms", checked)}
@@ -290,16 +290,16 @@ export default function RegistrationScreen() {
                 />
               </View>
               <Text
-                className="text-jii-primary mb-2 ml-8 text-sm font-semibold underline"
+                className="mb-2 ml-8 text-sm font-semibold text-jii-primary underline"
                 onPress={() => void Linking.openURL(`${webBaseUrl}/terms-and-conditions`)}
               >
                 {t("auth:registration.readTerms")}
               </Text>
               {errors.acceptedTerms ? (
-                <Text className="text-destructive mb-2 text-xs">{errors.acceptedTerms}</Text>
+                <Text className="mb-2 text-xs text-destructive">{errors.acceptedTerms}</Text>
               ) : null}
 
-              <View className="mb-6 mt-2">
+              <View className="mt-2 mb-6">
                 <Checkbox
                   value={values.newsletterOptIn}
                   onChange={(checked) => update("newsletterOptIn", checked)}
@@ -329,12 +329,12 @@ export default function RegistrationScreen() {
               >
                 <MaterialIcons name="arrow-back" size={24} color={themeColors.onSurface} />
               </Pressable>
-              <Text className="text-on-surface mb-4 text-2xl font-bold">
+              <Text className="mb-4 text-2xl font-bold text-on-surface">
                 {t("auth:checkEmailTitle")}
               </Text>
-              <Text className="text-inactive mb-5 text-sm leading-5">
+              <Text className="mb-5 text-sm leading-5 text-inactive">
                 {t("auth:otpHelper")}
-                <Text className="text-on-surface font-semibold">{email}</Text>
+                <Text className="font-semibold text-on-surface">{email}</Text>
               </Text>
               <OTPInput
                 value={otp}
@@ -344,7 +344,7 @@ export default function RegistrationScreen() {
                 autoFocus
                 error={!!otpError}
               />
-              {otpError ? <Text className="text-destructive mt-2 text-sm">{otpError}</Text> : null}
+              {otpError ? <Text className="mt-2 text-sm text-destructive">{otpError}</Text> : null}
               {emailVerified ? null : (
                 <Pressable
                   onPress={() => void onResend()}
@@ -384,7 +384,7 @@ export default function RegistrationScreen() {
             className="mt-8 self-center"
             hitSlop={10}
           >
-            <Text className="text-inactive text-sm font-semibold underline">
+            <Text className="text-sm font-semibold text-inactive underline">
               {t("auth:registration.signOut")}
             </Text>
           </Pressable>

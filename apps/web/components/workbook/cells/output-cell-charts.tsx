@@ -59,7 +59,7 @@ export function Sparkline({
           strokeLinejoin="round"
         />
       </svg>
-      <span className="text-muted-foreground text-[10px] tabular-nums">n={data.length}</span>
+      <span className="text-[10px] text-muted-foreground tabular-nums">n={data.length}</span>
     </Button>
   );
 }
@@ -89,13 +89,13 @@ export function ExpandedChart({
   ];
   return (
     <Card padding="none" className="mt-3 overflow-hidden">
-      <div className="border-border bg-muted flex items-center justify-between border-b px-3 py-1.5">
-        <span className="text-foreground text-xs font-semibold">{columnName}</span>
+      <div className="flex items-center justify-between border-b border-border bg-muted px-3 py-1.5">
+        <span className="text-xs font-semibold text-foreground">{columnName}</span>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="text-muted-foreground hover:bg-muted size-5"
+          className="size-5 text-muted-foreground hover:bg-muted"
           onClick={onClose}
           title={t("output.closeChart")}
           aria-label={t("output.closeChart")}
@@ -106,7 +106,7 @@ export function ExpandedChart({
       {/* Plotly renders at ~450px when its container's height isn't propagated through the
           plotly-container div (a quirk of the shared chart wrapper). Match the experiment-data
           chart's 460px so the X-axis ticks and "Index" title aren't clipped. */}
-      <div className="h-[460px] w-full px-2 pb-2 pt-1">
+      <div className="h-[460px] w-full px-2 pt-1 pb-2">
         <LineChart
           data={plotData}
           config={{ xAxisTitle: "Index", yAxisTitle: columnName, useWebGL: false }}

@@ -64,7 +64,7 @@ export function BranchNode(props: BranchNodeProps) {
             onClick={handleDelete}
             aria-label="Delete node"
           >
-            <span className="text-[13px] font-medium leading-none">×</span>
+            <span className="text-[13px] leading-none font-medium">×</span>
           </Button>
         )}
 
@@ -76,7 +76,7 @@ export function BranchNode(props: BranchNodeProps) {
             isActive && "border-primary ring-primary ring-2",
           )}
         >
-          <div className="absolute bottom-0 left-0 top-0 w-1" style={{ backgroundColor: accent }} />
+          <div className="absolute top-0 bottom-0 left-0 w-1" style={{ backgroundColor: accent }} />
 
           <Handle
             type="target"
@@ -114,14 +114,14 @@ export function BranchNode(props: BranchNodeProps) {
                   />
                 )}
                 <span
-                  className="text-[10px] font-medium uppercase tracking-wider"
+                  className="text-[10px] font-medium tracking-wider uppercase"
                   style={{ color: accent, letterSpacing: "0.06em" }}
                 >
                   Branch
                 </span>
               </div>
               <span
-                className="text-foreground line-clamp-2 break-words text-[13px] font-semibold leading-tight"
+                className="line-clamp-2 text-[13px] leading-tight font-semibold break-words text-foreground"
                 title={title}
               >
                 {title}
@@ -130,7 +130,7 @@ export function BranchNode(props: BranchNodeProps) {
           </div>
 
           {paths.length === 0 ? (
-            <div className="text-muted-foreground px-4 py-3 text-[12px] italic">
+            <div className="px-4 py-3 text-[12px] text-muted-foreground italic">
               No paths configured
             </div>
           ) : (
@@ -140,7 +140,7 @@ export function BranchNode(props: BranchNodeProps) {
                 return (
                   <div
                     key={path.id}
-                    className="hover:bg-muted relative flex items-center gap-2 px-3 pl-4 pr-5 transition-colors"
+                    className="relative flex items-center gap-2 px-3 pr-5 pl-4 transition-colors hover:bg-muted"
                     style={{ height: PATH_ROW_HEIGHT }}
                   >
                     <div
@@ -148,14 +148,14 @@ export function BranchNode(props: BranchNodeProps) {
                       style={{ backgroundColor: path.color || accent }}
                     />
                     <span
-                      className="text-foreground truncate text-[12.5px] font-medium"
+                      className="truncate text-[12.5px] font-medium text-foreground"
                       title={path.label}
                     >
                       {path.label || `Path ${idx + 1}`}
                     </span>
                     {isDefault && (
                       <span
-                        className="ml-auto rounded-full px-2 py-[1px] text-[9px] font-semibold uppercase tracking-wide"
+                        className="ml-auto rounded-full px-2 py-[1px] text-[9px] font-semibold tracking-wide uppercase"
                         style={{
                           backgroundColor: `color-mix(in srgb, ${accent} 12%, transparent)`,
                           color: accent,

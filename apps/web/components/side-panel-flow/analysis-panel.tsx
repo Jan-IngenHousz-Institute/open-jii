@@ -107,7 +107,7 @@ export function AnalysisPanel({
       />
 
       {showIncompatibilityWarning && (
-        <div className="border-status-stale-foreground/30 bg-status-stale text-status-stale-foreground flex items-center gap-2 rounded-md border p-3 text-sm">
+        <div className="flex items-center gap-2 rounded-md border border-status-stale-foreground/30 bg-status-stale p-3 text-sm text-status-stale-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{t("experiments.macroIncompatibilityWarning")}</span>
         </div>

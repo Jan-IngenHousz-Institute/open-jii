@@ -58,7 +58,7 @@ export function RowItem({
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+          <Text className="mt-0.5 text-[12px] text-muted-body" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}

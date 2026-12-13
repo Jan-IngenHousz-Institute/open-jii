@@ -120,7 +120,7 @@ const FOREIGN_KEY_VIOLATION = "23503";
  * adapter re-wrap the driver error, so the code is rarely on the error itself.
  */
 function isForeignKeyViolation(error: unknown): boolean {
-  for (let current: unknown = error; typeof current === "object" && current !== null; ) {
+  for (let current: unknown = error; typeof current === "object" && current !== null;) {
     const { code, cause } = current as { code?: unknown; cause?: unknown };
     if (String(code) === FOREIGN_KEY_VIOLATION) return true;
     current = cause;

@@ -75,7 +75,7 @@ export function BaseNode(props: BaseNodeProps) {
             onClick={handleDelete}
             aria-label="Delete node"
           >
-            <span className="text-[13px] font-medium leading-none">×</span>
+            <span className="text-[13px] leading-none font-medium">×</span>
           </Button>
         )}
         <div className="node-hover-area absolute inset-0 z-[9] rounded-[10px]" />
@@ -88,7 +88,7 @@ export function BaseNode(props: BaseNodeProps) {
           )}
         >
           {/* Left accent bar — matches CellWrapper pattern */}
-          <div className="absolute bottom-0 left-0 top-0 w-1" style={{ backgroundColor: accent }} />
+          <div className="absolute top-0 bottom-0 left-0 w-1" style={{ backgroundColor: accent }} />
           <NodeContent
             title={title}
             nodeType={nodeType}

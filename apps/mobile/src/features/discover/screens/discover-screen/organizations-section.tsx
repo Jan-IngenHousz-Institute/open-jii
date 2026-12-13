@@ -41,7 +41,7 @@ export function OrganizationsSection({
     return (
       <View className="items-center py-10">
         <ActivityIndicator size="large" color={themeColors.brand} />
-        <Text className="text-muted-body mt-3 text-center">{t("organizations:loading")}</Text>
+        <Text className="mt-3 text-center text-muted-body">{t("organizations:loading")}</Text>
       </View>
     );
   }
@@ -51,7 +51,7 @@ export function OrganizationsSection({
       <View className="items-center gap-3 py-10">
         {/* Paused means offlineFirst gave up before the network, so there is
             no error to report as one. */}
-        <Text className="text-error text-center">
+        <Text className="text-center text-error">
           {t(isPaused && !error ? "organizations:offline" : "organizations:loadFailed")}
         </Text>
         <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />

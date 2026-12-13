@@ -87,14 +87,14 @@ export function GroupOnboardResults({
     return (
       <li key={row.deviceId} className="flex items-center gap-2 py-1.5 text-sm">
         {row.error === null ? (
-          <Check className="text-status-active-foreground h-4 w-4 shrink-0" aria-hidden />
+          <Check className="h-4 w-4 shrink-0 text-status-active-foreground" aria-hidden />
         ) : (
-          <AlertTriangle className="text-status-stale-foreground h-4 w-4 shrink-0" aria-hidden />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-status-stale-foreground" aria-hidden />
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate">{label}</p>
           {row.config !== null && (
-            <p className="text-muted-foreground truncate text-xs">
+            <p className="truncate text-xs text-muted-foreground">
               {servedExperiments.length === 0
                 ? t("iot.groups.onboarding.servesNothing")
                 : t("iot.groups.onboarding.serves", {
@@ -103,7 +103,7 @@ export function GroupOnboardResults({
             </p>
           )}
         </div>
-        {row.error !== null && <span className="text-muted-foreground text-xs">{row.error}</span>}
+        {row.error !== null && <span className="text-xs text-muted-foreground">{row.error}</span>}
         {row.config !== null && (
           <Button
             variant="ghost"
@@ -123,7 +123,7 @@ export function GroupOnboardResults({
 
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         {boundExperimentNames.length === 0
           ? t("iot.groups.onboarding.reissuedNote")
           : t("iot.groups.onboarding.boundNote", {

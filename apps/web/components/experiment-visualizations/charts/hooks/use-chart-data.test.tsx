@@ -290,14 +290,11 @@ describe("useChartData", () => {
   });
 
   it("assembles a zoomed read the API takes from a chart saved with more filters than its share", async () => {
-    const own = Array.from(
-      { length: MAX_READ_FILTERS },
-      (_, index): ExperimentDataFilter => ({
-        column: `column_${index}`,
-        operator: "equals",
-        value: index,
-      }),
-    );
+    const own = Array.from({ length: MAX_READ_FILTERS }, (_, index): ExperimentDataFilter => ({
+      column: `column_${index}`,
+      operator: "equals",
+      value: index,
+    }));
     const viz = createVisualization({
       id: "viz-1",
       dataConfig: { ...buildViz().dataConfig, filters: own },

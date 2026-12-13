@@ -24,18 +24,18 @@ export function DeviceChip({ state, deviceName, batteryLevel, onPress }: DeviceC
     return (
       <Pressable
         onPress={onPress}
-        className={`${baseClass} bg-jii-mint border-jii-darker-green/15 dark:border-jii-primary-bright/20 h-7`}
+        className={`${baseClass} h-7 border-jii-darker-green/15 bg-jii-mint dark:border-jii-primary-bright/20`}
         accessibilityRole="button"
       >
-        <View className="bg-success h-1.5 w-1.5 rounded-full" />
+        <View className="h-1.5 w-1.5 rounded-full bg-success" />
         <Text
-          className="text-jii-darker-green dark:text-jii-primary-bright text-[12px] font-semibold"
+          className="text-[12px] font-semibold text-jii-darker-green dark:text-jii-primary-bright"
           numberOfLines={1}
         >
           {deviceName}
         </Text>
         {batteryLevel != null ? (
-          <Text className="text-muted-body text-[12px]">{`${batteryLevel}%`}</Text>
+          <Text className="text-[12px] text-muted-body">{`${batteryLevel}%`}</Text>
         ) : null}
       </Pressable>
     );
@@ -45,7 +45,7 @@ export function DeviceChip({ state, deviceName, batteryLevel, onPress }: DeviceC
   return (
     <Pressable
       onPress={onPress}
-      className={`${baseClass} bg-jii-yellow-light border-jii-yellow/60 h-7`}
+      className={`${baseClass} h-7 border-jii-yellow/60 bg-jii-yellow-light`}
       accessibilityRole="button"
     >
       {isLastKnown ? (

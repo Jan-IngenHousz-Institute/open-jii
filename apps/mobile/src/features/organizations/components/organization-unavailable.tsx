@@ -10,12 +10,12 @@ export function OrganizationUnavailable() {
   return (
     <View className="items-center px-8 py-16">
       <Text
-        className="text-on-surface text-center"
+        className="text-center text-on-surface"
         style={{ fontFamily: "Poppins-Bold", fontSize: 17 }}
       >
         {t("organizations:detail.unavailable")}
       </Text>
-      <Text className="text-muted-body mt-2 text-center text-[13px]">
+      <Text className="mt-2 text-center text-[13px] text-muted-body">
         {t("organizations:detail.unavailableHint")}
       </Text>
       <View className="mt-6">

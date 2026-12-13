@@ -312,7 +312,7 @@ export function FleetOverviewDashboard({ children }: { children?: React.ReactNod
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium">{t("iot.devices.fleet.title")}</h2>
-            <p className="text-muted-foreground text-sm">{t("iot.devices.fleet.description")}</p>
+            <p className="text-sm text-muted-foreground">{t("iot.devices.fleet.description")}</p>
           </div>
           <MonitoringRangeControl
             range={selection.range}

@@ -46,7 +46,7 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
 
   return (
     <View
-      className="bg-background flex-1 gap-5 px-6"
+      className="flex-1 gap-5 bg-background px-6"
       style={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
     >
       <ScrollView
@@ -56,16 +56,16 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
       >
         {/* Hero: concentric brand rings around the update icon */}
         <View className="mb-7 items-center">
-          <View className="bg-primary/5 h-28 w-28 items-center justify-center rounded-full">
-            <View className="bg-primary/10 h-20 w-20 items-center justify-center rounded-full">
-              <View className="bg-primary/20 h-14 w-14 items-center justify-center rounded-full">
+          <View className="h-28 w-28 items-center justify-center rounded-full bg-primary/5">
+            <View className="h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+              <View className="h-14 w-14 items-center justify-center rounded-full bg-primary/20">
                 <ArrowUpCircle size={32} color={themeColors.brand} />
               </View>
             </View>
           </View>
         </View>
 
-        <Text className="text-foreground mb-2 text-center text-3xl font-bold">
+        <Text className="mb-2 text-center text-3xl font-bold text-foreground">
           {gate.title ?? t("title")}
         </Text>
 
@@ -73,13 +73,13 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
         {gate.minVersion ? (
           <View className="mb-6 flex-row items-center justify-center gap-2">
             {running ? (
-              <View className="bg-surface rounded-full px-3 py-1">
-                <Text className="text-muted-foreground text-xs font-medium">v{running}</Text>
+              <View className="rounded-full bg-surface px-3 py-1">
+                <Text className="text-xs font-medium text-muted-foreground">v{running}</Text>
               </View>
             ) : null}
             {running ? <ArrowRight size={14} color={themeColors.onSurface} /> : null}
-            <View className="bg-primary/10 rounded-full px-3 py-1">
-              <Text className="text-primary text-xs font-semibold">v{gate.minVersion}+</Text>
+            <View className="rounded-full bg-primary/10 px-3 py-1">
+              <Text className="text-xs font-semibold text-primary">v{gate.minVersion}+</Text>
             </View>
           </View>
         ) : null}
@@ -88,7 +88,7 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
           {gate.body?.json ? (
             <CtfRichText json={gate.body.json} textClass="text-foreground" />
           ) : (
-            <Text className="text-muted-foreground text-center text-base leading-6">
+            <Text className="text-center text-base leading-6 text-muted-foreground">
               {t("description")}
             </Text>
           )}

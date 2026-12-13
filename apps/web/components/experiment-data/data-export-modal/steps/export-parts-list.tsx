@@ -50,10 +50,10 @@ export function ExportPartsList({
   // `ph-no-capture` keeps analytics from recording a signed link as a clicked URL.
   const renderPart = (part: ExperimentExportDownloadLink) => (
     <li key={part.index} className="flex items-center justify-between gap-2">
-      <span className="text-muted-foreground min-w-0 truncate" title={part.fileName}>
+      <span className="min-w-0 truncate text-muted-foreground" title={part.fileName}>
         {part.fileName}
       </span>
-      <span className="text-muted-foreground shrink-0">{formatFileSize(part.sizeBytes)}</span>
+      <span className="shrink-0 text-muted-foreground">{formatFileSize(part.sizeBytes)}</span>
       <Button variant="ghost" size="icon" asChild className="h-7 w-7 shrink-0">
         <a
           href={part.url}
@@ -84,7 +84,7 @@ export function ExportPartsList({
 
   if (isPending) {
     return (
-      <p id={id} className="text-muted-foreground text-xs">
+      <p id={id} className="text-xs text-muted-foreground">
         {t("experimentData.exportModal.loadingLinks")}
       </p>
     );
@@ -98,7 +98,7 @@ export function ExportPartsList({
 
   if (!data) {
     return (
-      <p id={id} className="text-destructive text-xs">
+      <p id={id} className="text-xs text-destructive">
         {errorMessage}
       </p>
     );

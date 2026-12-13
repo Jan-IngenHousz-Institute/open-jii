@@ -7,7 +7,7 @@ export function NoscriptNote() {
 
   return (
     <noscript>
-      <p className="bg-status-stale text-status-stale-foreground px-4 py-3 text-center font-medium">
+      <p className="bg-status-stale px-4 py-3 text-center font-medium text-status-stale-foreground">
         {t("noscript")}
       </p>
     </noscript>

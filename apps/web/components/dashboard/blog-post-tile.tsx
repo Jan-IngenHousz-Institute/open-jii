@@ -22,7 +22,7 @@ export function BlogPostTile({ post, locale }: BlogPostTileProps) {
   return (
     <IntentLink
       href={`/${locale}/blog/${post.slug}`}
-      className="bg-muted group relative block aspect-[16/10] overflow-hidden rounded-lg"
+      className="group relative block aspect-[16/10] overflow-hidden rounded-lg bg-muted"
     >
       {image?.url ? (
         <Image
@@ -37,13 +37,13 @@ export function BlogPostTile({ post, locale }: BlogPostTileProps) {
       {/* Brand chrome stays dark in both themes, so the text reads over any photo. */}
       <div
         aria-hidden
-        className="from-brand-chrome/90 via-brand-chrome/35 absolute inset-0 bg-gradient-to-t to-transparent"
+        className="absolute inset-0 bg-gradient-to-t from-brand-chrome/90 via-brand-chrome/35 to-transparent"
       />
-      <div className="text-brand-chrome-foreground absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3">
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3 text-brand-chrome-foreground">
         {published ? (
-          <span className="text-brand-chrome-foreground/80 text-xs">{published}</span>
+          <span className="text-xs text-brand-chrome-foreground/80">{published}</span>
         ) : null}
-        <span className="line-clamp-2 text-sm font-semibold leading-snug">{post.title}</span>
+        <span className="line-clamp-2 text-sm leading-snug font-semibold">{post.title}</span>
       </div>
     </IntentLink>
   );

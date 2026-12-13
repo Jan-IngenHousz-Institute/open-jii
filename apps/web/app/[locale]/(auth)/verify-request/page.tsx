@@ -36,10 +36,10 @@ export default async function VerifyRequestPage(props: {
             <div className="flex flex-col md:px-10">
               <div className="flex w-full flex-col justify-center">
                 <div className="w-full max-w-none md:mx-0 md:max-w-md">
-                  <div className="bg-card text-card-foreground flex w-full flex-col rounded-2xl p-5 shadow-2xl sm:p-6 md:p-10">
+                  <div className="flex w-full flex-col rounded-2xl bg-card p-5 text-card-foreground shadow-2xl sm:p-6 md:p-10">
                     {/* Icon */}
                     <div className="mb-4 flex justify-center">
-                      <span className="bg-primary/10 inline-flex items-center justify-center rounded-full p-3">
+                      <span className="inline-flex items-center justify-center rounded-full bg-primary/10 p-3">
                         <MailCheck size={40} className="text-primary" />
                       </span>
                     </div>
@@ -52,15 +52,15 @@ export default async function VerifyRequestPage(props: {
 
                     {/* Divider */}
                     <div className="mb-6 flex justify-center">
-                      <div className="bg-primary/20 h-1 w-16 rounded-full" />
+                      <div className="h-1 w-16 rounded-full bg-primary/20" />
                     </div>
 
                     {/* Message content */}
                     <div className="space-y-6 text-left">
-                      <p className="text-primary text-lg font-medium">
+                      <p className="text-lg font-medium text-primary">
                         {t("auth.verifyRequestDetails")}
                       </p>
-                      <p className="text-muted-foreground text-base">
+                      <p className="text-base text-muted-foreground">
                         {t("auth.verifyRequestDetailsJunk")}
                       </p>
                     </div>

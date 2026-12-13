@@ -83,7 +83,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
       <View
-        className="bg-background flex-1"
+        className="flex-1 bg-background"
         style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
       >
         <MeasurementHeader
@@ -98,7 +98,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
           contentContainerStyle={{ paddingBottom: 20 }}
         >
           <View className="p-4">
-            <Text className="text-on-surface mb-4 text-center text-base font-semibold">
+            <Text className="mb-4 text-center text-base font-semibold text-on-surface">
               {t("experiments:tableDetail.summary", {
                 rowCount: table.totalRows,
                 columnCount: table.columns.length,
@@ -107,7 +107,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
 
             {table.rows.map((row, rowIndex) => (
               <View key={rowIndex} className="mb-6">
-                <Text className="text-on-surface mb-3 text-lg font-bold">
+                <Text className="mb-3 text-lg font-bold text-on-surface">
                   {t("experiments:tableDetail.row", { index: rowIndex + 1 })}
                 </Text>
                 <View className="gap-2">

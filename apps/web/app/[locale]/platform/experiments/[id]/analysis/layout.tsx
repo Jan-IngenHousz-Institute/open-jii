@@ -34,7 +34,7 @@ export default function AnalysisLayout({ children }: AnalysisLayoutProps) {
     <div className="space-y-6">
       <div>
         <h3 className="text-lg font-medium">{t("analysis.title")}</h3>
-        <p className="text-muted-foreground text-sm">{t("analysis.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("analysis.description")}</p>
       </div>
       {children}
     </div>

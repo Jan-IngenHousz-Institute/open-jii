@@ -20,7 +20,7 @@ export function IncidentUpdate({ update, isLatest }: IncidentUpdateProps) {
   const nextUpdateBy = isLatest ? update.nextUpdateBy : undefined;
 
   return (
-    <div className="border-border mt-4 grid gap-3 border-t pt-4 md:grid-cols-[9rem_1fr]">
+    <div className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[9rem_1fr]">
       <p className="text-sm">
         <span className="block font-semibold">{t(`incident.stage.${update.stage}`)}</span>
         <span className="text-muted-foreground">{postedAt}</span>
@@ -28,7 +28,7 @@ export function IncidentUpdate({ update, isLatest }: IncidentUpdateProps) {
       <div className="text-sm leading-relaxed">
         <p className="whitespace-pre-line">{update.text}</p>
         {nextUpdateBy === undefined ? null : (
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1 text-muted-foreground">
             {t("incident.nextUpdateBy", { time: format.time(nextUpdateBy) })}
           </p>
         )}

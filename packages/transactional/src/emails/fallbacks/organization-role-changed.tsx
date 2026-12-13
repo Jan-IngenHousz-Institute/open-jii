@@ -32,11 +32,11 @@ export const OrganizationRoleChanged = ({
       baseUrl={baseUrl}
       unsubscribe={unsubscribe}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           Your role in {organizationName} changed
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           <strong>{actor}</strong> made you {role} <strong>{organizationName}</strong>.
         </Text>
         <Section className="mb-6 text-center">
@@ -47,7 +47,7 @@ export const OrganizationRoleChanged = ({
             Open organization
           </Button>
         </Section>
-        <Text className="mb-0 mt-0 text-center text-[14px] leading-relaxed text-gray-500">
+        <Text className="mt-0 mb-0 text-center text-[14px] leading-relaxed text-gray-500">
           If you have any questions, please contact the person who changed it.
         </Text>
       </Section>

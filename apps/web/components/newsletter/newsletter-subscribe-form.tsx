@@ -63,9 +63,9 @@ export function NewsletterSubscribeForm() {
       <div
         role="status"
         aria-live="polite"
-        className="text-brand-chrome-foreground flex items-start gap-2 text-sm"
+        className="flex items-start gap-2 text-sm text-brand-chrome-foreground"
       >
-        <CheckCircle2 className="text-brand-accent mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-brand-accent" aria-hidden="true" />
         <div>
           <p className="font-semibold">{t("footer.successTitle")}</p>
           <p className="text-brand-chrome-foreground/80">{t("footer.successMessage")}</p>
@@ -76,8 +76,8 @@ export function NewsletterSubscribeForm() {
 
   return (
     <div>
-      <h4 className="text-brand-chrome-foreground mb-1 font-extrabold">{t("footer.title")}</h4>
-      <p className="text-brand-chrome-foreground/80 mb-3 text-sm">{t("footer.description")}</p>
+      <h4 className="mb-1 font-extrabold text-brand-chrome-foreground">{t("footer.title")}</h4>
+      <p className="mb-3 text-sm text-brand-chrome-foreground/80">{t("footer.description")}</p>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-2" noValidate>
           {/* Chrome tokens, not card/secondary: the footer does not follow the
@@ -97,7 +97,7 @@ export function NewsletterSubscribeForm() {
                       placeholder={t("footer.emailPlaceholder")}
                       // Teal edge, gold ring: the field is filled near-white, where
                       // gold sits at 1.1:1, but the ring spills onto the dark footer.
-                      className="bg-brand-chrome-foreground dark:bg-brand-chrome-foreground text-brand-chrome placeholder:text-brand-chrome/70 border-brand-chrome-border focus-visible:border-brand-chrome focus-visible:ring-brand-accent/50"
+                      className="border-brand-chrome-border bg-brand-chrome-foreground text-brand-chrome placeholder:text-brand-chrome/70 focus-visible:border-brand-chrome focus-visible:ring-brand-accent/50 dark:bg-brand-chrome-foreground"
                       trim
                       {...field}
                     />
@@ -109,14 +109,14 @@ export function NewsletterSubscribeForm() {
             <Button
               type="submit"
               disabled={isPending}
-              className="bg-brand-accent text-brand-chrome hover:bg-brand-accent/90 focus-visible:border-brand-accent focus-visible:ring-brand-accent/50 shrink-0 font-semibold"
+              className="shrink-0 bg-brand-accent font-semibold text-brand-chrome hover:bg-brand-accent/90 focus-visible:border-brand-accent focus-visible:ring-brand-accent/50"
             >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
               {isPending ? t("footer.submitting") : t("footer.submit")}
             </Button>
           </div>
           {hasError && (
-            <p role="alert" className="text-brand-accent text-sm">
+            <p role="alert" className="text-sm text-brand-accent">
               {t("footer.errorMessage")}
             </p>
           )}

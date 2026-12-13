@@ -453,14 +453,11 @@ describe("read limits", () => {
   });
 
   it("keeps a chart's own filters to their share, so every dashboard filter and a zoom fit", () => {
-    const own = Array.from(
-      { length: MAX_READ_FILTERS },
-      (_, index): ExperimentDataFilter => ({
-        column: `column_${index}`,
-        operator: "equals",
-        value: index,
-      }),
-    );
+    const own = Array.from({ length: MAX_READ_FILTERS }, (_, index): ExperimentDataFilter => ({
+      column: `column_${index}`,
+      operator: "equals",
+      value: index,
+    }));
     const widgets = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) =>
       deviceWidget([`SN-${index}`], `Device ${index}`),
     );

@@ -3,8 +3,8 @@ import { FileText } from "lucide-react-native";
 import React from "react";
 import { View, Text } from "react-native";
 import { useTranslation } from "~/shared/i18n";
-import { HtmlViewer } from "~/shared/ui/HtmlViewer";
 import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { HtmlViewer } from "~/shared/ui/HtmlViewer";
 
 interface InstructionNodeProps {
   content: {
@@ -24,7 +24,7 @@ export function InstructionNode({ content }: InstructionNodeProps) {
         {t("measurementFlow:instructionNode.heading")}
       </Text>
 
-      <View className="border-border bg-card flex-1 rounded-lg border p-4">
+      <View className="flex-1 rounded-lg border border-border bg-card p-4">
         {isEmpty ? (
           <View className="flex-1 items-center justify-center">
             <View

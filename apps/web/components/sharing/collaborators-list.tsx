@@ -155,7 +155,7 @@ export function CollaboratorsList({
   };
 
   if (isError) {
-    return <p className="text-destructive text-sm">{t("sharing.loadFailed")}</p>;
+    return <p className="text-sm text-destructive">{t("sharing.loadFailed")}</p>;
   }
 
   // Do not show an empty-state claim until the list has answered.
@@ -163,7 +163,7 @@ export function CollaboratorsList({
     return (
       <div
         aria-busy="true"
-        className="border-border divide-border bg-card divide-y overflow-hidden rounded-lg border"
+        className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
       >
         {[0, 1, 2].map((row) => (
           <div key={row} className="flex items-center gap-3 px-3 py-2.5">
@@ -182,14 +182,14 @@ export function CollaboratorsList({
   if (sortedGrants.length === 0) {
     return (
       <div className="px-6 py-10 text-center">
-        <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+        <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
           <Users className="h-5 w-5" />
         </div>
-        <p className="text-foreground text-sm font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           {isFiltered ? t("sharing.noMatchingCollaborators") : t("sharing.noCollaboratorsYet")}
         </p>
         {!isFiltered && (
-          <p className="text-muted-foreground mx-auto mt-1 max-w-[320px] text-xs leading-relaxed">
+          <p className="mx-auto mt-1 max-w-[320px] text-xs leading-relaxed text-muted-foreground">
             {t("sharing.noCollaboratorsHint")}
           </p>
         )}
@@ -201,7 +201,7 @@ export function CollaboratorsList({
     <>
       <div
         role="list"
-        className="border-border divide-border bg-card divide-y overflow-hidden rounded-lg border"
+        className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
       >
         {sortedGrants.map((row) => (
           <CollaboratorRow

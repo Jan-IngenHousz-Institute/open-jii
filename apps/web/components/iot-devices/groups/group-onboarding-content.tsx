@@ -196,7 +196,7 @@ export function GroupOnboardingContent() {
           trailing={
             eligibleMember ? undefined : (
               <span className="flex items-center gap-2">
-                <Badge variant="outline" className="text-muted-foreground font-normal">
+                <Badge variant="outline" className="font-normal text-muted-foreground">
                   {ineligibleReason}
                 </Badge>
                 {/* The reason carries the fix: phones need nothing, an inactive
@@ -204,7 +204,7 @@ export function GroupOnboardingContent() {
                 {member.deviceType !== "mobile" && (
                   <IntentLink
                     href={`/${locale}/platform/devices/${member.deviceId}/credentials`}
-                    className="text-primary text-xs font-medium hover:underline"
+                    className="text-xs font-medium text-primary hover:underline"
                   >
                     {t("iot.devices.nextAction.issueCredentials")}
                   </IntentLink>
@@ -297,7 +297,7 @@ export function GroupOnboardingContent() {
                 </div>
 
                 {isOverCap && (
-                  <p className="text-status-stale-foreground text-sm">
+                  <p className="text-sm text-status-stale-foreground">
                     {t("iot.groups.onboarding.overCap", { max: MAX_BATCH })}
                   </p>
                 )}
@@ -313,7 +313,7 @@ export function GroupOnboardingContent() {
                       : t("iot.groups.onboarding.onboard", { count: selectedIds.length })}
                   </Button>
                   {isReissueRun && (
-                    <p className="text-muted-foreground mt-1 text-xs">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {t("iot.groups.onboarding.reissueHint")}
                     </p>
                   )}
@@ -346,7 +346,7 @@ export function GroupOnboardingContent() {
             <CardContent className="space-y-4">
               {/* One configuration per device, all cut from the same selection;
                   the rail summarises the batch rather than one manifest. */}
-              <div className="bg-muted/50 space-y-1 rounded-lg p-3">
+              <div className="space-y-1 rounded-lg bg-muted/50 p-3">
                 <p className="text-sm">
                   {t("iot.onboarding.selectedCount", { count: experimentIds.length })}
                 </p>
@@ -356,7 +356,7 @@ export function GroupOnboardingContent() {
                     total: members.length,
                   })}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {includeWorkbook
                     ? t("iot.onboarding.includeWorkbook")
                     : t("iot.onboarding.rail.workbookExcluded")}
@@ -364,7 +364,7 @@ export function GroupOnboardingContent() {
               </div>
 
               {rows === null ? (
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {t("iot.onboarding.rail.topicsWhenIssued")}
                 </p>
               ) : (

@@ -87,7 +87,7 @@ export default function ExperimentCollaboratorsPage({ params }: ExperimentCollab
   if (isLoading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <div className="text-muted-foreground p-8 text-center">
+        <div className="p-8 text-center text-muted-foreground">
           {t("experimentSettings.loading")}
         </div>
       </div>
@@ -107,7 +107,7 @@ export default function ExperimentCollaboratorsPage({ params }: ExperimentCollab
   if (!experiment) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <div className="text-muted-foreground p-8 text-center">
+        <div className="p-8 text-center text-muted-foreground">
           {t("experimentSettings.notFound")}
         </div>
       </div>
@@ -120,7 +120,7 @@ export default function ExperimentCollaboratorsPage({ params }: ExperimentCollab
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="space-y-1">
         <h2 className="text-2xl font-semibold">{t("experimentSettings.collaborators")}</h2>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("experimentSettings.collaboratorsDescription")}
         </p>
         <DocsHelpLink path="/guide/experiments/collaborators" className="mt-1" />
@@ -129,7 +129,7 @@ export default function ExperimentCollaboratorsPage({ params }: ExperimentCollab
       {hasTabs && (
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
-            <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="text"
               value={filter}

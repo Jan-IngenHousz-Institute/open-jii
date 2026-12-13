@@ -70,9 +70,9 @@ function getSortIcon(
 
   if (isCurrentlySorted) {
     return sortDirection === "ASC" ? (
-      <ArrowUp className="text-status-active-foreground ml-2 inline h-4 w-4" />
+      <ArrowUp className="ml-2 inline h-4 w-4 text-status-active-foreground" />
     ) : (
-      <ArrowDown className="text-status-active-foreground ml-2 inline h-4 w-4" />
+      <ArrowDown className="ml-2 inline h-4 w-4 text-status-active-foreground" />
     );
   }
 

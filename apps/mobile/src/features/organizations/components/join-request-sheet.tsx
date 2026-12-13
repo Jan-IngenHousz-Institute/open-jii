@@ -9,9 +9,9 @@ import {
 import { useRequestJoinOrganization } from "~/features/organizations/hooks/use-request-join-organization";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Input } from "~/shared/ui/Input";
 
 interface JoinRequestSheetProps {
   organizationId: string;
@@ -71,7 +71,7 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
           <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 17 }}>
             {t("organizations:join.sheetTitle", { name: organizationName })}
           </Text>
-          <Text className="text-muted-body mt-1 text-[12.5px]">
+          <Text className="mt-1 text-[12.5px] text-muted-body">
             {t("organizations:join.sheetHint")}
           </Text>
 
@@ -90,7 +90,7 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
               containerStyle={{ marginBottom: 0 }}
               style={{ height: 88 }}
             />
-            <Text className="text-muted-body mt-1 text-right text-[11px]">
+            <Text className="mt-1 text-right text-[11px] text-muted-body">
               {t("organizations:join.messageCounter", {
                 n: message.length,
                 max: JOIN_MESSAGE_MAX_LENGTH,
@@ -107,7 +107,7 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
               size="lg"
             />
             {isOffline ? (
-              <Text className="text-muted-body text-center text-[12px]">
+              <Text className="text-center text-[12px] text-muted-body">
                 {t("organizations:join.offlineHint")}
               </Text>
             ) : null}

@@ -22,7 +22,7 @@ export function CalibrationElapsed() {
   }, []);
 
   return (
-    <span className="text-muted-foreground text-[11px] tabular-nums" aria-hidden>
+    <span className="text-[11px] text-muted-foreground tabular-nums" aria-hidden>
       {format(seconds)}
     </span>
   );

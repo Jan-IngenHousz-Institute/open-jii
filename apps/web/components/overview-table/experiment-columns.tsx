@@ -43,7 +43,7 @@ export function getExperimentColumns(
           <div className={cn("mt-0.5 overflow-hidden text-[13px]", overviewTableText.muted)}>
             <RichTextRenderer
               content={experiment.description ?? " "}
-              className="whitespace-normal break-words"
+              className="break-words whitespace-normal"
               truncate
               maxLines={2}
             />

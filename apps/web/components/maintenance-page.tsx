@@ -10,20 +10,20 @@ export function MaintenancePage() {
   const HomeLink = !hydrated || isOAuthRequestDocument() ? "a" : Link;
 
   return (
-    <div className="bg-background fixed inset-0 flex flex-col items-center justify-center px-4 py-16">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-background px-4 py-16">
       <div className="w-full max-w-md text-center">
         <div className="mb-8 flex justify-center">
-          <div className="bg-primary/10 rounded-full p-6">
-            <Clock className="text-primary h-16 w-16" />
+          <div className="rounded-full bg-primary/10 p-6">
+            <Clock className="h-16 w-16 text-primary" />
           </div>
         </div>
-        <h1 className="text-foreground mb-4 text-4xl font-bold">We&apos;ll be back soon</h1>
-        <p className="text-muted-foreground mb-12 text-lg leading-relaxed">
+        <h1 className="mb-4 text-4xl font-bold text-foreground">We&apos;ll be back soon</h1>
+        <p className="mb-12 text-lg leading-relaxed text-muted-foreground">
           We&apos;re currently performing maintenance. Please check back in a little while.
         </p>
         <HomeLink
           href="/"
-          className="text-primary hover:text-primary/80 inline-flex items-center gap-2 text-xl font-bold transition-colors"
+          className="inline-flex items-center gap-2 text-xl font-bold text-primary transition-colors hover:text-primary/80"
         >
           <Sprout className="h-6 w-6" />
           OpenJII

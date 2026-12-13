@@ -27,21 +27,19 @@ describe("DeleteAnnotations", () => {
     experimentId: string,
     ...overrides: Partial<AnnotationRecord>[]
   ): Promise<AnnotationRecord[]> {
-    const records = overrides.map(
-      (override): AnnotationRecord => ({
-        id: faker.string.uuid(),
-        experimentId,
-        tableName: "raw_data",
-        rowId: "1",
-        type: "comment",
-        contentText: "Leaf was wet",
-        flagType: null,
-        createdBy: testUserId,
-        createdAt: created,
-        updatedAt: created,
-        ...override,
-      }),
-    );
+    const records = overrides.map((override): AnnotationRecord => ({
+      id: faker.string.uuid(),
+      experimentId,
+      tableName: "raw_data",
+      rowId: "1",
+      type: "comment",
+      contentText: "Leaf was wet",
+      flagType: null,
+      createdBy: testUserId,
+      createdAt: created,
+      updatedAt: created,
+      ...override,
+    }));
     const repository = testApp.module.get(ExperimentAnnotationsRepository);
     assertSuccess(await repository.transaction((tx) => repository.insert(tx, records)));
     return records;

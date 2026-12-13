@@ -148,20 +148,20 @@ export function WorkbookUpgradeDialog({
         </DialogHeader>
 
         {failed ? (
-          <div className="text-destructive flex items-center gap-2 py-8 text-sm">
+          <div className="flex items-center gap-2 py-8 text-sm text-destructive">
             <XCircle className="h-4 w-4 shrink-0" />
             {t("flow.upgradeDiff.loadError")}
           </div>
         ) : loading || !ready ? (
           <div className="flex items-center justify-center py-10">
-            <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <DialogBody className="space-y-4">
             {/* Compatibility verdict */}
             <section>
               {verdict == null ? (
-                <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   {t("flow.upgradeDiff.checking")}
                 </div>
@@ -188,18 +188,18 @@ export function WorkbookUpgradeDialog({
                   title={t("flow.upgradeDiff.verdict.ok")}
                 />
               )}
-              <p className="text-muted-foreground mt-1.5 text-[11px]">
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
                 {t("flow.upgradeDiff.macroCaveat")}
               </p>
             </section>
 
             {/* Cell-level changes */}
             <section>
-              <h4 className="text-muted-foreground mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {t("flow.upgradeDiff.cellChanges")}
               </h4>
               {cellChanges.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {t("flow.upgradeDiff.noCellChanges")}
                 </p>
               ) : (
@@ -212,7 +212,7 @@ export function WorkbookUpgradeDialog({
                       >
                         {t(`flow.upgradeDiff.change.${change.type}`)}
                       </Badge>
-                      <span className="text-muted-foreground text-xs capitalize">
+                      <span className="text-xs text-muted-foreground capitalize">
                         {change.cellType}
                       </span>
                       {change.label ? <span className="truncate">{change.label}</span> : null}
@@ -225,7 +225,7 @@ export function WorkbookUpgradeDialog({
             {/* Entity code changes */}
             {totalRefs > 0 ? (
               <section>
-                <h4 className="text-muted-foreground mb-1.5 text-xs font-semibold uppercase tracking-wide">
+                <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   {t("flow.upgradeDiff.codeChanges")}
                 </h4>
                 <div className="space-y-2">

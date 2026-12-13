@@ -57,19 +57,20 @@ environment shares one PostHog project.
 
 ```typescript
 import posthog from "posthog-js";
+
 import { createPostHogClientConfig } from "@repo/analytics";
 
 // With reverse proxy (recommended to avoid ad blockers)
 const config = createPostHogClientConfig(
-  "/ingest",                    // API host - your reverse proxy path
-  "https://eu.posthog.com"      // UI host - PostHog domain for toolbar
+  "/ingest", // API host - your reverse proxy path
+  "https://eu.posthog.com", // UI host - PostHog domain for toolbar
 );
 posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, config);
 
 // Direct connection (no proxy)
 const config = createPostHogClientConfig(
-  "https://eu.i.posthog.com",   // API host - PostHog ingestion endpoint
-  "https://eu.posthog.com"      // UI host - PostHog domain for toolbar
+  "https://eu.i.posthog.com", // API host - PostHog ingestion endpoint
+  "https://eu.posthog.com", // UI host - PostHog domain for toolbar
 );
 posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, config);
 ```

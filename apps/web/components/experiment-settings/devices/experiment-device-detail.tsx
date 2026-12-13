@@ -57,7 +57,7 @@ export function ExperimentDeviceDetail({
           <h3 className="truncate text-lg font-medium">
             {device?.name ?? reported?.deviceName ?? t("iot.experimentDevices.unregistered")}
           </h3>
-          <p className="text-muted-foreground truncate font-mono text-xs">{entry.clientId}</p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{entry.clientId}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -134,13 +134,13 @@ export function ExperimentDeviceDetail({
           device === null ? undefined : entry.canView ? (
             <IntentLink
               href={`/${locale}/platform/devices/${device.id}/monitoring`}
-              className="text-primary inline-flex items-center gap-1.5 whitespace-nowrap text-sm hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-primary hover:underline"
             >
               {t("iot.experimentDevices.openMonitoring")}
               <ExternalLink className="size-3.5" aria-hidden />
             </IntentLink>
           ) : (
-            <span className="text-muted-foreground inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
+            <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
               <Lock className="size-3.5" aria-hidden />
               {t("iot.experimentDevices.noAccess")}
             </span>
@@ -154,7 +154,7 @@ export function ExperimentDeviceDetail({
 function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0 space-y-0.5">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={mono === true ? "truncate font-mono text-sm" : "truncate text-sm"}>{value}</dd>
     </div>
   );

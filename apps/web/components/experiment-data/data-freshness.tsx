@@ -62,7 +62,7 @@ export function DataFreshness({ experimentId, tableNames }: DataFreshnessProps) 
   const ToggleIcon = isPaused ? Play : Pause;
 
   return (
-    <div className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+    <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       {statusIcon}
       <span>{statusLabel}</span>
       <span aria-hidden="true">·</span>

@@ -127,7 +127,7 @@ export function AppSidebar({
   // primitive's Sheet, so there is no second mobile navigation.
   return (
     <Sidebar variant="inset" collapsible="offcanvas" {...props}>
-      <SidebarHeader className="gap-3 px-4 pb-2 pt-0">
+      <SidebarHeader className="gap-3 px-4 pt-0 pb-2">
         {/* SidebarHeader is a column, so the brand row is laid out here. h-12
             matches SiteHeader and px-2 puts the logo on the x=32 icon rail
             every other row sits on. The mobile Sheet reuses this row. */}
@@ -161,7 +161,7 @@ export function AppSidebar({
           variant="ghost"
           onClick={openCommandPalette}
           aria-label={t("commandPalette.open", { ns: "navigation" })}
-          className="border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring w-full justify-start gap-2 rounded-lg border p-2 text-left font-normal"
+          className="w-full justify-start gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-2 text-left font-normal text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring"
         >
           <Search className="size-4 shrink-0" />
           <span className="flex-1 truncate">
@@ -211,7 +211,7 @@ export function AppSidebar({
           </div>
           <LanguageSwitcher locale={locale} />
           <ThemeToggle
-            className="text-sidebar-foreground/70 hover:text-sidebar-foreground shrink-0"
+            className="shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground"
             labels={{
               toggle: t("common.toggleTheme"),
               switchToLight: t("common.switchToLightMode"),

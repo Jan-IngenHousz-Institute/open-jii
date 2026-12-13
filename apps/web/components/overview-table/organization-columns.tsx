@@ -42,7 +42,7 @@ export function getOrganizationColumns(
           <div className={cn("mt-0.5 overflow-hidden text-[13px]", overviewTableText.muted)}>
             <RichTextRenderer
               content={organization.description ?? ""}
-              className="whitespace-normal break-words"
+              className="break-words whitespace-normal"
               truncate
               maxLines={2}
             />

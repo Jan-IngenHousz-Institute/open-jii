@@ -105,7 +105,7 @@ export function SortableChip({
             {...listeners}
             aria-label={handleLabel}
             title={label}
-            className="focus-visible:ring-ring/50 min-w-0 cursor-grab select-none truncate rounded-sm outline-none focus-visible:ring-[3px] active:cursor-grabbing"
+            className="min-w-0 cursor-grab truncate rounded-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
           >
             {label}
           </span>
@@ -127,7 +127,7 @@ export function SortableChipCopy({ label, children }: { label: string; children?
     // in on the lift and out over the drop animation, which marks the overlay as dropping.
     <div
       inert
-      className="starting:shadow-none in-[.sortable-chip-dropping]:shadow-none in-[.sortable-chip-dropping]:duration-250 inline-flex max-w-full cursor-grabbing rounded-full shadow-md transition-shadow duration-150 motion-reduce:transition-none"
+      className="inline-flex max-w-full cursor-grabbing rounded-full shadow-md transition-shadow duration-150 in-[.sortable-chip-dropping]:shadow-none in-[.sortable-chip-dropping]:duration-250 motion-reduce:transition-none starting:shadow-none"
     >
       <Badge variant="secondary" className="max-w-full">
         <span className="min-w-0 truncate">{label}</span>

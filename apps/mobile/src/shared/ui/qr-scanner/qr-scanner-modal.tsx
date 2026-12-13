@@ -91,11 +91,11 @@ export function QRScannerModal({
         <View className="absolute inset-0 items-center justify-center" pointerEvents="none">
           <View className="h-72 w-72">
             <View
-              className="absolute left-0 top-0 h-10 w-10 border-l-4 border-t-4"
+              className="absolute top-0 left-0 h-10 w-10 border-t-4 border-l-4"
               style={{ borderColor: colors.neutral.white }}
             />
             <View
-              className="absolute right-0 top-0 h-10 w-10 border-r-4 border-t-4"
+              className="absolute top-0 right-0 h-10 w-10 border-t-4 border-r-4"
               style={{ borderColor: colors.neutral.white }}
             />
             <View
@@ -103,7 +103,7 @@ export function QRScannerModal({
               style={{ borderColor: colors.neutral.white }}
             />
             <View
-              className="absolute bottom-0 right-0 h-10 w-10 border-b-4 border-r-4"
+              className="absolute right-0 bottom-0 h-10 w-10 border-r-4 border-b-4"
               style={{ borderColor: colors.neutral.white }}
             />
           </View>
@@ -139,7 +139,7 @@ export function QRScannerModal({
 
   return (
     <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <View className="bg-background flex-1">
+      <View className="flex-1 bg-background">
         <TouchableOpacity
           className={closeButtonVariants({ cameraActive: !!permission?.granted })}
           onPress={onClose}

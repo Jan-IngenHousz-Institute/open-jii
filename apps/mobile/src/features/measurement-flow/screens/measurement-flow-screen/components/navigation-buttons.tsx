@@ -84,7 +84,7 @@ export function NavigationButtons() {
     currentNode?.type === "question" && currentNode.content.required && !currentAnswer;
 
   return (
-    <Animated.View className="bg-card w-full" style={navStyle}>
+    <Animated.View className="w-full bg-card" style={navStyle}>
       {isFromOverview ? (
         <View className="px-4 py-3">
           <Button

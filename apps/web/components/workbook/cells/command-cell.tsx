@@ -118,16 +118,16 @@ export function CommandCellComponent({
               </SelectContent>
             </Select>
           ) : (
-            <span className="text-muted-foreground text-xs uppercase">{FORMAT_LABELS[format]}</span>
+            <span className="text-xs text-muted-foreground uppercase">{FORMAT_LABELS[format]}</span>
           )}
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground h-7 w-7 p-0"
+            className="h-7 w-7 p-0 text-muted-foreground"
             onClick={() => void copy(content)}
           >
             {copied ? (
-              <Check className="text-status-active-foreground h-3 w-3" />
+              <Check className="h-3 w-3 text-status-active-foreground" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -146,7 +146,7 @@ export function CommandCellComponent({
           commandInputPlaceholder={commandInputPlaceholder}
           basicSetup={commandBasicSetup}
         />
-        {!validation.ok ? <p className="text-destructive text-xs">{validation.error}</p> : null}
+        {!validation.ok ? <p className="text-xs text-destructive">{validation.error}</p> : null}
       </div>
     </CellWrapper>
   );

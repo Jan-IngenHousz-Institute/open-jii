@@ -38,7 +38,7 @@ export function AddColumnPopover({ remaining, onAdd }: AddColumnPopoverProps) {
           type="button"
           variant="outline"
           size="sm"
-          className="text-muted-foreground hover:text-foreground h-7 w-full gap-1.5 border-dashed text-xs"
+          className="h-7 w-full gap-1.5 border-dashed text-xs text-muted-foreground hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("columnPicker.addColumn")}
@@ -59,7 +59,7 @@ export function AddColumnPopover({ remaining, onAdd }: AddColumnPopoverProps) {
                   <span className="min-w-0 flex-1">
                     <ColumnName column={col} />
                   </span>
-                  <span className="text-muted-foreground/70 ml-2 shrink-0 font-mono text-[10px] uppercase">
+                  <span className="ml-2 shrink-0 font-mono text-[10px] text-muted-foreground/70 uppercase">
                     {col.type_name}
                   </span>
                 </CommandItem>

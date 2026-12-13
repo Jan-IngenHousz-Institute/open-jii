@@ -119,7 +119,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
     return (
       <div>
         <p className="text-2xl font-semibold tabular-nums">{value}</p>
-        <p className="text-muted-foreground text-xs">{caption}</p>
+        <p className="text-xs text-muted-foreground">{caption}</p>
       </div>
     );
   }
@@ -128,11 +128,11 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
     return (
       <li
         key={experiment.id}
-        className="hover:bg-muted/40 flex items-center gap-3 px-6 py-3 transition-colors"
+        className="flex items-center gap-3 px-6 py-3 transition-colors hover:bg-muted/40"
       >
         <IntentLink
           href={`/${locale}/platform/experiments/${experiment.id}`}
-          className="focus-visible:ring-primary/40 focus-visible:outline-hidden min-w-0 flex-1 truncate text-sm font-medium hover:underline focus-visible:ring-2"
+          className="min-w-0 flex-1 truncate text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
         >
           {experiment.name}
         </IntentLink>
@@ -188,7 +188,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
     return (
       <li
         key={entry.experimentId ?? "unattributed"}
-        className="hover:bg-muted/40 flex items-center gap-3 px-6 py-3 transition-colors"
+        className="flex items-center gap-3 px-6 py-3 transition-colors hover:bg-muted/40"
       >
         <span className="min-w-0 flex-1 truncate text-sm">
           {entity === null || entity === undefined ? (
@@ -200,11 +200,11 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
           )}
         </span>
         {entry.lastAt !== null && (
-          <span className="text-muted-foreground shrink-0 text-xs">
+          <span className="shrink-0 text-xs text-muted-foreground">
             {formatRelativeTime(entry.lastAt, locale)}
           </span>
         )}
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t("iot.devices.detail.cards.measurementCount", { count: entry.count })}
         </span>
       </li>

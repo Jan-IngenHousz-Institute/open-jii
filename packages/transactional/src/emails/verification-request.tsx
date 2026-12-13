@@ -35,7 +35,7 @@ export const VerificationRequest = ({ url, host, senderName }: VerificationReque
 
             {/* Main Content */}
             <Section className="px-8 py-8">
-              <Text className="mb-4 mt-0 text-center text-[24px] font-semibold text-gray-800">
+              <Text className="mt-0 mb-4 text-center text-[24px] font-semibold text-gray-800">
                 Confirm your email address
               </Text>
               <Text className="mb-8 text-center text-[16px] leading-relaxed text-gray-600">
@@ -68,12 +68,12 @@ export const VerificationRequest = ({ url, host, senderName }: VerificationReque
                 <strong>Having trouble?</strong> If the button above doesn't work, copy and paste
                 this link into your browser:
               </Text>
-              <Text className="break-all rounded border bg-gray-50 p-3 font-mono text-[14px]">
+              <Text className="rounded border bg-gray-50 p-3 font-mono text-[14px] break-all">
                 <Link href={url} className="text-[#005e5e] no-underline hover:underline">
                   {url}
                 </Link>
               </Text>
-              <Text className="mb-0 mt-6 text-[14px] leading-relaxed text-gray-500">
+              <Text className="mt-6 mb-0 text-[14px] leading-relaxed text-gray-500">
                 If you didn't request this verification, you can safely ignore this email. Your
                 account remains secure.
               </Text>

@@ -131,7 +131,7 @@ export function ExperimentDetailsCard({
         onClick={toggleCollapsed}
         variant="ghost"
         size="icon"
-        className="absolute right-2 top-[10px] z-20 hidden h-8 w-8 lg:flex"
+        className="absolute top-[10px] right-2 z-20 hidden h-8 w-8 lg:flex"
         aria-label={isCollapsed ? t("openDetailsPanel") : t("closeDetailsPanel")}
       >
         {isCollapsed ? (
@@ -156,7 +156,7 @@ export function ExperimentDetailsCard({
             onClick={() => setIsMobileCollapsed(!isMobileCollapsed)}
             variant="ghost"
             size="icon"
-            className="absolute right-2 top-[10px] z-20 h-8 w-8 lg:hidden"
+            className="absolute top-[10px] right-2 z-20 h-8 w-8 lg:hidden"
             aria-label={isMobileCollapsed ? t("expandDetails") : t("collapseDetails")}
           >
             {isMobileCollapsed ? (
@@ -172,7 +172,7 @@ export function ExperimentDetailsCard({
 
           {/* Mobile collapsed summary */}
           {isMobileCollapsed && (
-            <div className="text-muted-foreground -mt-2 truncate px-6 pb-1 text-sm lg:hidden">
+            <div className="-mt-2 truncate px-6 pb-1 text-sm text-muted-foreground lg:hidden">
               {t("updated")} {format.date(experiment.updatedAt)}, {t("experimentId")}{" "}
               {experiment.id}
             </div>
@@ -189,7 +189,7 @@ export function ExperimentDetailsCard({
               <CardContent className="space-y-4">
                 <div className="space-y-1">
                   <h4 className="text-sm font-medium">{t("experimentId")}</h4>
-                  <p className="text-muted-foreground text-sm">{experiment.id}</p>
+                  <p className="text-sm text-muted-foreground">{experiment.id}</p>
                 </div>
 
                 <ExperimentLocationsSection
@@ -212,14 +212,14 @@ export function ExperimentDetailsCard({
 
                 <div className="space-y-1">
                   <h4 className="text-sm font-medium">{t("updated")}</h4>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-sm text-muted-foreground">
                     {format.date(experiment.updatedAt)}
                   </p>
                 </div>
 
                 <div className="space-y-1">
                   <h4 className="text-sm font-medium">{t("created")}</h4>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-sm text-muted-foreground">
                     {format.date(experiment.createdAt)}
                   </p>
                 </div>
@@ -234,7 +234,7 @@ export function ExperimentDetailsCard({
 
                 <div className="space-y-1">
                   <h4 className="text-sm font-medium">{t("createdBy")}</h4>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-sm text-muted-foreground">
                     {personName(
                       {
                         firstName: experiment.ownerFirstName,

@@ -59,7 +59,7 @@ export function ConnectionTypeSelector({
   return (
     <div className="space-y-1.5">
       <h3 className="text-sm font-medium">{t("iot.protocolRunner.connectionType")}</h3>
-      <div className="bg-muted inline-flex rounded-md p-0.5">
+      <div className="inline-flex rounded-md bg-muted p-0.5">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -120,7 +120,7 @@ export function ConnectionTypeSelector({
         </TooltipProvider>
       </div>
       {!disabled && !browserSupport.bluetooth && !browserSupport.serial && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {serialTooltip ?? bluetoothTooltip ?? t("iot.protocolRunner.webSerialNotSupported")}
         </p>
       )}

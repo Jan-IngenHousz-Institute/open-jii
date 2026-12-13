@@ -49,9 +49,9 @@ export function MaintenanceCard({ incident, now }: MaintenanceCardProps) {
       </div>
       <p className="mt-1 text-sm font-medium">{describeWindow()}</p>
       {latest === undefined ? null : (
-        <p className="text-muted-foreground mt-1 text-sm">{latest.text}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{latest.text}</p>
       )}
-      <p className="text-muted-foreground mt-1 text-sm">{t("incident.affects", { components })}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("incident.affects", { components })}</p>
     </Card>
   );
 }

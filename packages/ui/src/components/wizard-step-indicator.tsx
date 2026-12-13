@@ -87,13 +87,13 @@ export function WizardStepIndicator({
           <div className={stepCircle({ state: stepState })}>{index + 1}</div>
           {showTitles && <div className={stepTitle({ state: stepState })}>{title}</div>}
           {showTitles && isActive && detail !== undefined && (
-            <div className="text-muted-foreground mt-0.5 text-center text-[11px]">{detail}</div>
+            <div className="mt-0.5 text-center text-[11px] text-muted-foreground">{detail}</div>
           )}
         </div>
 
         {!isLast && (
           <div className="flex flex-1 items-start pt-4">
-            <div className="bg-border relative h-[2px] w-full overflow-hidden rounded-full">
+            <div className="relative h-[2px] w-full overflow-hidden rounded-full bg-border">
               <div className={connectorLine({ state: connectorState })} />
             </div>
           </div>

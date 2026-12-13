@@ -29,22 +29,22 @@ export default async function NotFound() {
   const { t } = await initTranslations({ locale: defaultLocale, namespaces: ["common"] });
 
   return (
-    <div className="bg-background flex min-h-screen flex-col items-center justify-center px-4 py-16">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-16">
       <div className="w-full max-w-md text-center">
         {/* Brand Logo/Icon */}
         <div className="mb-8 flex justify-center">
-          <div className="bg-primary/10 rounded-full p-6">
-            <Sprout className="text-primary h-16 w-16" />
+          <div className="rounded-full bg-primary/10 p-6">
+            <Sprout className="h-16 w-16 text-primary" />
           </div>
         </div>
 
         {/* Error Message */}
         <div className="mb-8">
-          <h1 className="text-foreground mb-4 text-6xl font-bold">{t("errors.notFoundTitle")}</h1>
-          <h2 className="text-foreground mb-4 text-2xl font-semibold">
+          <h1 className="mb-4 text-6xl font-bold text-foreground">{t("errors.notFoundTitle")}</h1>
+          <h2 className="mb-4 text-2xl font-semibold text-foreground">
             {t("errors.notFoundHeading")}
           </h2>
-          <p className="text-muted-foreground text-lg leading-relaxed">
+          <p className="text-lg leading-relaxed text-muted-foreground">
             {t("errors.notFoundMessage")}
           </p>
         </div>
@@ -52,7 +52,7 @@ export default async function NotFound() {
         {/* Navigation Options */}
         <Card className="mb-8">
           <CardContent>
-            <h3 className="text-foreground mb-4 text-lg font-semibold">{t("errors.whereToGo")}</h3>
+            <h3 className="mb-4 text-lg font-semibold text-foreground">{t("errors.whereToGo")}</h3>
             <div className="space-y-3">
               {/* Home Page Link */}
               <Button asChild className="w-full" size="lg">
@@ -88,12 +88,12 @@ export default async function NotFound() {
         <div className="mt-12 text-center">
           <Link
             href={`/`}
-            className="text-primary hover:text-primary/80 inline-flex items-center gap-2 text-xl font-bold transition-colors"
+            className="inline-flex items-center gap-2 text-xl font-bold text-primary transition-colors hover:text-primary/80"
           >
             <Sprout className="h-6 w-6" />
             {t("navigation.openJII")}
           </Link>
-          <p className="text-muted-foreground mt-2 text-sm">{t("errors.brandTagline")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("errors.brandTagline")}</p>
         </div>
       </div>
     </div>

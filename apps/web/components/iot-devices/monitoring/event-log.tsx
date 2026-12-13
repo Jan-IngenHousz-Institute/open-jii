@@ -63,7 +63,7 @@ export function EventLog({ entries, compact = false }: EventLogProps) {
         )}
       >
         <Table>
-          <TableHeader className="bg-background sticky top-0">
+          <TableHeader className="sticky top-0 bg-background">
             <TableRow>
               <TableHead>{t("iot.devices.monitoring.eventTime")}</TableHead>
               <TableHead>{t("iot.devices.monitoring.eventType")}</TableHead>
@@ -73,7 +73,7 @@ export function EventLog({ entries, compact = false }: EventLogProps) {
           <TableBody>
             {pageEntries.map((entry, position) => (
               <TableRow key={`${entry.timestamp}-${entry.kind}-${String(position)}`}>
-                <TableCell className="whitespace-nowrap text-xs tabular-nums">
+                <TableCell className="text-xs whitespace-nowrap tabular-nums">
                   {formatTimestamp(entry.timestamp, locale)}
                 </TableCell>
                 <TableCell className="text-xs">
@@ -81,7 +81,7 @@ export function EventLog({ entries, compact = false }: EventLogProps) {
                     {t(`iot.devices.monitoring.activity.${entry.kind}`)}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-muted-foreground font-mono text-xs">
+                <TableCell className="font-mono text-xs text-muted-foreground">
                   {entry.detail ?? "-"}
                 </TableCell>
               </TableRow>

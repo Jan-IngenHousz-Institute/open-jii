@@ -22,18 +22,18 @@ export function CalibrationStage({ index, title, note, summary, children }: Cali
     <SettingsCard
       title={
         <span className="flex items-center gap-2.5">
-          <span className="text-muted-foreground border-muted-foreground/40 flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-normal tabular-nums">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-muted-foreground/40 text-[11px] font-normal text-muted-foreground tabular-nums">
             {index}
           </span>
           {title}
           {note !== undefined && (
-            <span className="text-muted-foreground text-xs font-normal">{note}</span>
+            <span className="text-xs font-normal text-muted-foreground">{note}</span>
           )}
         </span>
       }
       action={
         summary === undefined ? undefined : (
-          <span className="text-muted-foreground text-xs tabular-nums">{summary}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{summary}</span>
         )
       }
       contentClassName="space-y-4"

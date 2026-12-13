@@ -54,8 +54,8 @@ export function WhatsNewSheet({ releaseDates }: { releaseDates: string[] }) {
 
   return (
     <Sheet open={isOpen} onOpenChange={handleOpenChange}>
-      <SheetContent side="right" className="sm:max-w-120 flex w-full flex-col gap-0 p-0">
-        <SheetHeader className="border-border border-b px-6 py-4">
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-120">
+        <SheetHeader className="border-b border-border px-6 py-4">
           <SheetTitle>{t("whatsNew.title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("whatsNew.description")}</SheetDescription>
         </SheetHeader>
@@ -66,12 +66,12 @@ export function WhatsNewSheet({ releaseDates }: { releaseDates: string[] }) {
           </React.Suspense>
         </div>
 
-        <div className="border-border border-t px-6 py-4">
+        <div className="border-t border-border px-6 py-4">
           <Link
             href={releasesBaseUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             {t("whatsNew.fullChangelog")}
             <ExternalLink className="size-3.5" />

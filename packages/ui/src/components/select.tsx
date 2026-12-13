@@ -131,7 +131,7 @@ const SelectItem = React.forwardRef<
       {description ? (
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-          <span id={id} className="text-muted-foreground whitespace-normal text-[11px]">
+          <span id={id} className="text-[11px] whitespace-normal text-muted-foreground">
             {description}
           </span>
         </div>

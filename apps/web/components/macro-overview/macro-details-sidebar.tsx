@@ -93,7 +93,7 @@ export function MacroDetailsSidebar({ macroId, macro }: MacroDetailsSidebarProps
     >
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("macros.macroId")}</h4>
-        <p className="text-muted-foreground font-mono text-sm">{macro.id}</p>
+        <p className="font-mono text-sm text-muted-foreground">{macro.id}</p>
       </div>
 
       <div className="space-y-1">
@@ -110,23 +110,23 @@ export function MacroDetailsSidebar({ macroId, macro }: MacroDetailsSidebarProps
             </SelectContent>
           </Select>
         ) : (
-          <p className="text-muted-foreground text-sm capitalize">{macro.language}</p>
+          <p className="text-sm text-muted-foreground capitalize">{macro.language}</p>
         )}
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.updated")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(macro.updatedAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(macro.updatedAt)}</p>
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.created")}</h4>
-        <p className="text-muted-foreground text-sm">{formatDate(macro.createdAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatDate(macro.createdAt)}</p>
       </div>
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{tCommon("common.createdBy")}</h4>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {personName({ displayName: macro.createdByName }, tCommon)}
         </p>
       </div>
@@ -144,7 +144,7 @@ export function MacroDetailsSidebar({ macroId, macro }: MacroDetailsSidebarProps
           <h4 className="text-sm font-medium">{tCommon("common.forkedFrom")}</h4>
           <IntentLink
             href={`/${locale}/platform/macros/${macro.forkedFrom}`}
-            className="text-primary hover:text-primary/80 block w-fit text-sm underline underline-offset-2"
+            className="block w-fit text-sm text-primary underline underline-offset-2 hover:text-primary/80"
           >
             {tCommon("common.viewOriginal")}
           </IntentLink>
@@ -167,7 +167,7 @@ export function MacroDetailsSidebar({ macroId, macro }: MacroDetailsSidebarProps
       ) : (
         <div className="space-y-1">
           <h4 className="text-sm font-medium">{t("macroSettings.compatibleProtocols")}</h4>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {compatibleProtocolsCount > 0
               ? `${compatibleProtocolsCount} ${compatibleProtocolsCount === 1 ? "protocol" : "protocols"}`
               : t("macroSettings.noCompatibleProtocols")}
@@ -180,10 +180,10 @@ export function MacroDetailsSidebar({ macroId, macro }: MacroDetailsSidebarProps
         <>
           <Separator decorative={false} />
           <div>
-            <h5 className="text-destructive mb-2 text-base font-medium">
+            <h5 className="mb-2 text-base font-medium text-destructive">
               {t("macroSettings.dangerZone")}
             </h5>
-            <p className="text-muted-foreground mb-4 text-sm">{t("macroSettings.deleteWarning")}</p>
+            <p className="mb-4 text-sm text-muted-foreground">{t("macroSettings.deleteWarning")}</p>
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="destructive">{t("macroSettings.deleteMacro")}</Button>

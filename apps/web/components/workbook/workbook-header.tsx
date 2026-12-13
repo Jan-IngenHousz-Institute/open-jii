@@ -266,7 +266,7 @@ export function WorkbookHeader({
     // drift. The overflow has to stay on this row: nothing between it and
     // <html> has one, so an ancestor scroller would unstick the header.
     <div
-      className="bg-card border-border sticky z-30 flex items-center gap-2 overflow-x-auto border-b px-4 py-2 xl:gap-3 xl:overflow-x-visible xl:py-3"
+      className="sticky z-30 flex items-center gap-2 overflow-x-auto border-b border-border bg-card px-4 py-2 xl:gap-3 xl:overflow-x-visible xl:py-3"
       style={{
         top: "calc(var(--banner-offset, 0px) + var(--sidebar-inset-offset, 0px) + 3rem)",
       }}
@@ -284,7 +284,7 @@ export function WorkbookHeader({
             }}
             disabled={isConnected || isConnecting}
           >
-            <SelectTrigger className="h-[34px] w-auto min-w-0 max-w-[7.5rem] gap-1 border px-2.5 text-[12px] font-normal leading-[18px] xl:h-[38px] xl:max-w-none xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]">
+            <SelectTrigger className="h-[34px] w-auto max-w-[7.5rem] min-w-0 gap-1 border px-2.5 text-[12px] leading-[18px] font-normal xl:h-[38px] xl:max-w-none xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -303,7 +303,7 @@ export function WorkbookHeader({
             onValueChange={(v) => onConnectionTypeChange(v as WorkbookConnectionType)}
             disabled={isConnecting}
           >
-            <SelectTrigger className="h-[34px] w-auto min-w-0 max-w-[7.5rem] gap-1 border px-2.5 text-[12px] font-normal leading-[18px] xl:h-[38px] xl:max-w-none xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]">
+            <SelectTrigger className="h-[34px] w-auto max-w-[7.5rem] min-w-0 gap-1 border px-2.5 text-[12px] leading-[18px] font-normal xl:h-[38px] xl:max-w-none xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -395,7 +395,7 @@ export function WorkbookHeader({
           <Button
             type="button"
             variant="outline"
-            className="h-[34px] shrink-0 gap-1.5 rounded-xl px-2.5 text-[12px] font-normal leading-[18px] xl:h-[44px] xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]"
+            className="h-[34px] shrink-0 gap-1.5 rounded-xl px-2.5 text-[12px] leading-[18px] font-normal xl:h-[44px] xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]"
           >
             <span className="hidden xl:inline">{t("iot.workbookBar.export")}</span>
             <ChevronDown className="size-3 xl:size-4" />
@@ -439,7 +439,7 @@ export function WorkbookHeader({
           <Button
             type="button"
             variant="destructive"
-            className="h-[34px] shrink-0 gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold leading-[18px] xl:h-[44px] xl:gap-2 xl:px-4 xl:text-[15px] xl:leading-[20px]"
+            className="h-[34px] shrink-0 gap-1.5 rounded-lg px-2.5 text-[12px] leading-[18px] font-semibold xl:h-[44px] xl:gap-2 xl:px-4 xl:text-[15px] xl:leading-[20px]"
             onClick={onStopExecution}
           >
             <Square className="size-4 fill-current" />

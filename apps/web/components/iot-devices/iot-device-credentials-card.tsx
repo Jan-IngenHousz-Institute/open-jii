@@ -62,14 +62,14 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
   return (
     <SettingsCard title={t("iot.devices.detail.credentials.title")} contentClassName="space-y-4">
       {device.status === "retired" && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("iot.devices.credentials.retiredDescription")}
         </p>
       )}
 
       {(device.status === "registered" || device.status === "revoked") && (
         <div className="flex flex-col gap-3">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {device.status === "revoked"
               ? t("iot.devices.credentials.revokedDescription")
               : t("iot.devices.credentials.registeredDescription")}
@@ -90,22 +90,22 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
       {device.status === "active" && (
         <div className="flex flex-col gap-4">
           <div className="space-y-1">
-            <p className="text-foreground text-sm font-medium">
+            <p className="text-sm font-medium text-foreground">
               {t("iot.devices.credentials.activeLabel")}
             </p>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {t("iot.devices.detail.cards.credentialHint.active")}
             </p>
           </div>
 
-          <dl className="bg-muted/50 space-y-3 rounded-lg p-3">
+          <dl className="space-y-3 rounded-lg bg-muted/50 p-3">
             {device.certificateId !== null && (
               <div>
                 <dt className="text-xs font-medium">
                   {t("iot.devices.credentials.certificateIdLabel")}
                 </dt>
                 <dd className="flex items-start gap-1">
-                  <span className="text-muted-foreground min-w-0 flex-1 break-all font-mono text-xs">
+                  <span className="min-w-0 flex-1 font-mono text-xs break-all text-muted-foreground">
                     {device.certificateId}
                   </span>
                   <CopyButton

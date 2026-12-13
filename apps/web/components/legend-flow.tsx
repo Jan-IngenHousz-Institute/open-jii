@@ -46,7 +46,7 @@ export function LegendFlow({
                 { size: 14 } as Record<string, unknown>,
               )}
             </div>
-            <span className="text-foreground text-xs font-medium">
+            <span className="text-xs font-medium text-foreground">
               {t(`flow.nodeTypes.${type}`)}
             </span>
           </Card>
@@ -57,7 +57,7 @@ export function LegendFlow({
 
   if (overlay) {
     return (
-      <div className={`pointer-events-auto absolute bottom-4 right-4 z-10 hidden md:block`}>
+      <div className={`pointer-events-auto absolute right-4 bottom-4 z-10 hidden md:block`}>
         {card}
       </div>
     );

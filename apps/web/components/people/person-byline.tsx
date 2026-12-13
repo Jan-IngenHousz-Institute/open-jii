@@ -10,5 +10,5 @@ export function PersonByline({ displayName }: { displayName?: string | null }) {
   const name = personName({ displayName }, t, { placement: "byline" });
   if (name === null) return null;
 
-  return <p className="text-muted-foreground truncate text-xs">{t("common.byPerson", { name })}</p>;
+  return <p className="truncate text-xs text-muted-foreground">{t("common.byPerson", { name })}</p>;
 }

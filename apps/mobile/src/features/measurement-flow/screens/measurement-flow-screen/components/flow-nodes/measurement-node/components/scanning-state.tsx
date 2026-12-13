@@ -126,7 +126,7 @@ function ScanningStateView({
       )}
 
       {fraction !== undefined && (
-        <View className="bg-muted h-1.5 w-48 overflow-hidden rounded-full">
+        <View className="h-1.5 w-48 overflow-hidden rounded-full bg-muted">
           <View
             className="h-full rounded-full"
             style={{ width: `${Math.round(fraction * 100)}%`, backgroundColor: colors.brand }}
@@ -141,7 +141,7 @@ function ScanningStateView({
           device gives no app-visible signal when it is waiting, so tell the user
           up front to follow the device's own prompts. */}
       {requiresInteraction && (
-        <View className="bg-muted mt-2 max-w-xs rounded-lg p-3">
+        <View className="mt-2 max-w-xs rounded-lg bg-muted p-3">
           <Text className={clsx("text-center text-sm font-semibold", classes.text)}>
             {t("measurementFlow:measurementNode.scanning.interactionTitle")}
           </Text>

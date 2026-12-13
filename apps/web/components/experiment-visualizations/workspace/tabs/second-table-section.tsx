@@ -172,9 +172,9 @@ export function SecondTableSection({ form, experimentId, tables, tableName }: Pr
       </FormItem>
       {join && (
         <>
-          <p className="text-muted-foreground text-xs">{t("workspace.secondTable.help")}</p>
+          <p className="text-xs text-muted-foreground">{t("workspace.secondTable.help")}</p>
           {primary.error || secondary.error ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-sm text-destructive">
               {t("workspace.inspector.failedToLoadColumns")}
             </p>
           ) : (

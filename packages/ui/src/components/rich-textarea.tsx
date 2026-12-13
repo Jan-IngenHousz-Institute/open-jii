@@ -185,8 +185,8 @@ export function RichTextarea({
       // keeps the legacy 300px-tall textarea look.
       className={
         compact
-          ? "border-input focus-visible:ring-ring shadow-xs focus-visible:outline-hidden flex h-full w-full flex-col overflow-hidden rounded-md border bg-transparent text-sm focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50"
-          : "border-input focus-visible:ring-ring shadow-xs focus-visible:outline-hidden flex w-full flex-col overflow-hidden rounded-md border bg-transparent text-base focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+          ? "flex h-full w-full flex-col overflow-hidden rounded-md border border-input bg-transparent text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+          : "flex w-full flex-col overflow-hidden rounded-md border border-input bg-transparent text-base shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
       }
       data-rta-compact={compact ? "" : undefined}
       onBlur={onBlur}

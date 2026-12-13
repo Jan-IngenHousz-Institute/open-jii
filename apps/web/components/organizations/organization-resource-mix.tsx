@@ -40,7 +40,7 @@ export function OrganizationResourceMix({
           {t("organizations.mix.title")}
         </h2>
         {/* See the same label on the directory card for why it is qualified. */}
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {isMember
             ? t("organizations.resourceCount", { count: total })
             : t("organizations.visibleResourceCount", { count: total })}
@@ -49,7 +49,7 @@ export function OrganizationResourceMix({
 
       {/* Decorative: the legend below states every segment in words, so the bar is not
           announced as a row of unlabelled boxes. */}
-      <div className="bg-muted flex h-2 w-full overflow-hidden rounded-full" aria-hidden>
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
         {segments.map((segment) => (
           <div
             key={segment.type}

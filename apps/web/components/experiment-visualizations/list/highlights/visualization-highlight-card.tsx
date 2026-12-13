@@ -37,16 +37,16 @@ export function VisualizationHighlightCard({
   const subtitle = author ? `${updatedLabel} · ${author}` : updatedLabel;
 
   return (
-    <Card className="hover:border-foreground/20 group relative overflow-hidden shadow-none transition-colors">
+    <Card className="group relative overflow-hidden shadow-none transition-colors hover:border-foreground/20">
       <IntentLink
         href={href}
         aria-label={visualization.name}
-        className="focus-visible:ring-primary/40 focus-visible:outline-hidden absolute inset-0 z-10 rounded-xl focus-visible:ring-2"
+        className="absolute inset-0 z-10 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
       />
       <CardContent className="space-y-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{visualization.name}</h3>
-          <p className="text-muted-foreground text-xs">{subtitle}</p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
         <div ref={inViewRef} style={{ height: previewHeight }} className="w-full">
           {mounted ? (

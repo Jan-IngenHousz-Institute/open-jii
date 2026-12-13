@@ -53,7 +53,7 @@ export function ReviewStep({
         <h2 className="text-lg font-medium tracking-tight">
           {t("newProtocol.reviewYourProtocol")}
         </h2>
-        <p className="text-muted-foreground text-sm">{t("newProtocol.reviewAllDetails")}</p>
+        <p className="text-sm text-muted-foreground">{t("newProtocol.reviewAllDetails")}</p>
       </div>
 
       <div className="relative flex flex-col gap-6 md:flex-row">
@@ -70,13 +70,13 @@ export function ReviewStep({
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+                <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {t("newProtocol.protocolName")}
                 </div>
                 <div className="mt-1 text-base font-medium">{formData.name || "\u2014"}</div>
               </div>
               <div>
-                <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+                <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {t("newProtocol.sensorFamily")}
                 </div>
                 <div className="mt-1 text-base font-medium">
@@ -86,7 +86,7 @@ export function ReviewStep({
               {/* Who will own it: never blank, since leaving the picker alone
                     still means the personal workspace. */}
               <div>
-                <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+                <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {t("organizations.picker.label")}
                 </div>
                 <div className="mt-1 text-base font-medium">{organizationLabel ?? "..."}</div>
@@ -95,7 +95,7 @@ export function ReviewStep({
 
             {formData.description ? (
               <div>
-                <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wider">
+                <div className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {t("newProtocol.description_field")}
                 </div>
                 <div className="rounded-md border p-3 text-sm">
@@ -104,10 +104,10 @@ export function ReviewStep({
               </div>
             ) : (
               <div>
-                <div className="text-muted-foreground mb-1 text-xs font-medium uppercase tracking-wider">
+                <div className="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {t("newProtocol.description_field")}
                 </div>
-                <div className="text-muted-foreground text-sm">
+                <div className="text-sm text-muted-foreground">
                   {t("newProtocol.noDescription")}
                 </div>
               </div>
@@ -130,18 +130,18 @@ export function ReviewStep({
                     className="flex items-center gap-2 rounded-md border px-3 py-2"
                   >
                     <span className="truncate text-sm font-medium">{macro.name}</span>
-                    <span className="text-muted-foreground text-xs">{macro.language}</span>
+                    <span className="text-xs text-muted-foreground">{macro.language}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-sm">{t("newProtocol.noMacrosAdded")}</p>
+              <p className="text-sm text-muted-foreground">{t("newProtocol.noMacrosAdded")}</p>
             )}
           </SettingsCard>
         </div>
 
         {/* Right column: Code (absolutely positioned, height matches left column) */}
-        <div className="relative md:absolute md:bottom-0 md:right-0 md:top-0 md:w-[calc(50%-0.75rem)]">
+        <div className="relative md:absolute md:top-0 md:right-0 md:bottom-0 md:w-[calc(50%-0.75rem)]">
           <SettingsCard
             title={t("newProtocol.protocolCode")}
             action={
@@ -153,7 +153,7 @@ export function ReviewStep({
             contentClassName="min-h-0 flex-1"
           >
             <InsetPanel className="h-full overflow-auto">
-              <pre className="whitespace-pre-wrap break-words text-xs">
+              <pre className="text-xs break-words whitespace-pre-wrap">
                 <code>{formatJson(formData.code, { style })}</code>
               </pre>
             </InsetPanel>

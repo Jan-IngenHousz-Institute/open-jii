@@ -28,11 +28,11 @@ export const OrganizationJoinRequestApproved = ({
       baseUrl={baseUrl}
       unsubscribe={unsubscribe}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-4 pt-8">
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-4">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           Your join request was approved
         </Text>
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           You are now a member of <strong>{organizationName}</strong>.
         </Text>
         <Section className="mb-6 text-center">

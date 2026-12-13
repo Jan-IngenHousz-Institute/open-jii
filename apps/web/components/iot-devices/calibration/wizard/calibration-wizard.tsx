@@ -507,7 +507,7 @@ export function CalibrationWizard({
       <div className="space-y-3 rounded-lg border p-4">
         <div className="space-y-1">
           <p className="text-sm font-medium">{t("iot.calibration.sitting.whichDevice")}</p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("iot.calibration.sitting.whichDeviceHint")}
           </p>
         </div>
@@ -622,7 +622,7 @@ export function CalibrationWizard({
         )}
         {request !== null && <CalibrationOperatorPrompt request={request} />}
         {isSubmitting && (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
             {t("iot.calibration.capture.submitting")}
           </p>
@@ -880,11 +880,11 @@ export function CalibrationWizard({
       return null;
     }
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         {t("iot.calibration.done.keptOnDevice")}{" "}
         <IntentLink
           href={`/${locale}/platform/devices/${run.deviceId}/calibration`}
-          className="text-foreground font-medium underline-offset-4 hover:underline"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {t("iot.calibration.done.openDevice")}
         </IntentLink>
@@ -952,7 +952,7 @@ export function CalibrationWizard({
             unit: just?.deviceName ?? just?.serial ?? "",
           })}
         </p>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("iot.calibration.sitting.rigStaysBound")}
         </p>
       </div>

@@ -11,7 +11,7 @@ import { HomeWhatsNewCard } from "~/features/home/components/home-whats-new-card
 export function HomeScreen() {
   return (
     <ScrollView
-      className="bg-background flex-1"
+      className="flex-1 bg-background"
       contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
       showsVerticalScrollIndicator={false}
     >

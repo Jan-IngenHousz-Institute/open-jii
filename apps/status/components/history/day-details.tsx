@@ -18,7 +18,7 @@ export function DayDetails({ summary, checksBegan }: DayDetailsProps) {
 
   function renderRow(row: DaySummary["rows"][number]) {
     return (
-      <li key={row.kind} className="bg-muted flex justify-between rounded px-2 py-1.5">
+      <li key={row.kind} className="flex justify-between rounded bg-muted px-2 py-1.5">
         <span className="font-medium">{t(`day.row.${row.kind}`)}</span>
         <span className="tabular-nums">{format.duration(row.minutes)}</span>
       </li>
@@ -35,7 +35,7 @@ export function DayDetails({ summary, checksBegan }: DayDetailsProps) {
 
   if (summary.isBeforeRecords) {
     return (
-      <p className="text-muted-foreground px-4 pb-3 pt-1">
+      <p className="px-4 pt-1 pb-3 text-muted-foreground">
         {t("day.noRecord", { date: format.date(checksBegan) })}
       </p>
     );
@@ -47,13 +47,13 @@ export function DayDetails({ summary, checksBegan }: DayDetailsProps) {
   return (
     <>
       {hasRows ? (
-        <ul className="mx-2 mb-2 mt-2 flex flex-col gap-1">{summary.rows.map(renderRow)}</ul>
+        <ul className="mx-2 mt-2 mb-2 flex flex-col gap-1">{summary.rows.map(renderRow)}</ul>
       ) : (
-        <p className="text-muted-foreground px-4 pb-3 pt-1">{t("day.noDowntime")}</p>
+        <p className="px-4 pt-1 pb-3 text-muted-foreground">{t("day.noDowntime")}</p>
       )}
       {hasRelated ? (
-        <div className="border-border border-t px-4 py-3">
-          <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+        <div className="border-t border-border px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t("day.related")}
           </p>
           {summary.related.map(renderIncident)}

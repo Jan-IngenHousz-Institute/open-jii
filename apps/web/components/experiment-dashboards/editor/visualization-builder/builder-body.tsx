@@ -144,7 +144,7 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
   return (
     <div className="flex flex-col">
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <div className="bg-background sticky top-0 z-10 border-b px-4">
+        <div className="sticky top-0 z-10 border-b bg-background px-4">
           <TabsList className="h-auto w-full justify-start gap-1 rounded-none border-0 bg-transparent p-0">
             <TabsTrigger value="widget" className={inspectorTabTriggerClass}>
               <Settings2 className="size-4" />

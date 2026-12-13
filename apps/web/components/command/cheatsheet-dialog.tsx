@@ -53,7 +53,7 @@ export function CheatsheetDialog() {
         <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
           {sections.map((section) => (
             <section key={section.titleKey}>
-              <h3 className="text-muted-foreground mb-3 text-xs font-medium uppercase tracking-wider">
+              <h3 className="mb-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 {t(section.titleKey)}
               </h3>
               <ul className="space-y-2">

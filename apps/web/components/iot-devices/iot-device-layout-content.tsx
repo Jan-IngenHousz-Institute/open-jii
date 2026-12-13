@@ -40,7 +40,7 @@ export function IotDeviceLayoutContent({
       <div className="flex w-full min-w-0 flex-col gap-6">
         <Link
           href={`/${locale}/platform/devices`}
-          className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
+          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
           {t("iot.devices.detail.back")}
@@ -48,7 +48,7 @@ export function IotDeviceLayoutContent({
 
         <div className="flex min-w-0 flex-wrap items-start gap-3 lg:flex-nowrap lg:items-center">
           <div className="flex min-w-0 flex-1 basis-full flex-col gap-2 xl:flex-row xl:items-center">
-            <h1 className="text-foreground min-w-0 break-words text-2xl font-semibold">
+            <h1 className="min-w-0 text-2xl font-semibold break-words text-foreground">
               {displayName}
             </h1>
             <div

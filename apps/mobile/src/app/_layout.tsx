@@ -142,13 +142,13 @@ function MigrationWrapper({ onRetry }: { onRetry: () => void }) {
     // migration fails before i18n is ready, t() would return key strings.
     // Keep this UI in English so it always renders something usable.
     return (
-      <View className="bg-background flex-1 items-center justify-center p-8">
-        <Text className="text-destructive mb-3 text-xl font-bold">Database Error</Text>
-        <Text className="text-muted-foreground mb-8 text-center text-sm">
+      <View className="flex-1 items-center justify-center bg-background p-8">
+        <Text className="mb-3 text-xl font-bold text-destructive">Database Error</Text>
+        <Text className="mb-8 text-center text-sm text-muted-foreground">
           {migrationsError.message ?? "A database migration failed. Please try again."}
         </Text>
-        <Pressable className="bg-destructive rounded-lg px-8 py-3" onPress={onRetry}>
-          <Text className="text-destructive-foreground text-base font-semibold">Retry</Text>
+        <Pressable className="rounded-lg bg-destructive px-8 py-3" onPress={onRetry}>
+          <Text className="text-base font-semibold text-destructive-foreground">Retry</Text>
         </Pressable>
       </View>
     );

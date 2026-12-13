@@ -116,12 +116,12 @@ export function CreateApiKeyDialog() {
             <DialogHeader>
               <DialogTitle>{t("apiKeys.createdTitle")}</DialogTitle>
               <DialogDescription className="flex items-center gap-2">
-                <TriangleAlert className="text-destructive h-4 w-4 shrink-0" />
+                <TriangleAlert className="h-4 w-4 shrink-0 text-destructive" />
                 {t("apiKeys.createdWarning")}
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2">
-              <code className="bg-muted min-w-0 flex-1 break-all rounded-md p-3 text-xs">
+              <code className="min-w-0 flex-1 rounded-md bg-muted p-3 text-xs break-all">
                 {createdKey}
               </code>
               <Button

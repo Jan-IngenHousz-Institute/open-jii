@@ -37,8 +37,8 @@ export function TablePaginationFooter({
   const goNext = () => onPageChange(Math.min(totalPages, page + 1));
 
   return (
-    <div className="bg-card flex shrink-0 items-center justify-between border-t px-2 py-1">
-      <span className="text-muted-foreground whitespace-nowrap text-xs">
+    <div className="flex shrink-0 items-center justify-between border-t bg-card px-2 py-1">
+      <span className="text-xs whitespace-nowrap text-muted-foreground">
         {t("widget.tablePageOf", { page, totalPages })}
       </span>
       <Pagination className="m-0 w-auto">
@@ -69,7 +69,7 @@ export function TablePaginationFooter({
 
 function SkeletonFooter() {
   return (
-    <div className="bg-card flex shrink-0 items-center justify-between border-t px-2 py-1">
+    <div className="flex shrink-0 items-center justify-between border-t bg-card px-2 py-1">
       <Skeleton className="h-3 w-20" />
       <Skeleton className="h-7 w-32" />
     </div>

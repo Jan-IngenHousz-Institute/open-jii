@@ -52,7 +52,7 @@ export default function ExperimentDashboardsPage() {
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight">{t("ui.title")}</h1>
-          <p className="text-muted-foreground text-sm">{t("ui.subtitle")}</p>
+          <p className="text-sm text-muted-foreground">{t("ui.subtitle")}</p>
         </div>
         <Button onClick={handleCreate} disabled={!isAdmin || isCreating}>
           {isCreating ? (

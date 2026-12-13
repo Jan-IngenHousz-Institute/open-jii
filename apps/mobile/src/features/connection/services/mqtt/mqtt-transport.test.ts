@@ -285,9 +285,8 @@ describe("Transport", () => {
 
 describe("isRetryableMqttError", () => {
   it("classifies kinds: PublishError/Timeout/Disconnected retryable, CredentialError terminal", async () => {
-    const { isRetryableMqttError } = await import(
-      "~/features/connection/services/mqtt/mqtt-errors"
-    );
+    const { isRetryableMqttError } =
+      await import("~/features/connection/services/mqtt/mqtt-errors");
     expect(isRetryableMqttError(new MqttError("PublishError", "x"))).toBe(true);
     expect(isRetryableMqttError(new MqttError("Timeout", "x"))).toBe(true);
     expect(isRetryableMqttError(new MqttError("Disconnected", "x"))).toBe(true);

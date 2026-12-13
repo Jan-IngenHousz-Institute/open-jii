@@ -142,7 +142,7 @@ export function CalibrationOutputBlock({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground -ml-2.5 h-7 text-xs"
+                className="-ml-2.5 h-7 text-xs text-muted-foreground"
               >
                 <Plus className="size-3" aria-hidden />
                 {t("iot.calibration.produces.addCoefficient")}

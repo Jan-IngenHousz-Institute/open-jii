@@ -84,7 +84,7 @@ export function ThroughputPanel({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {t("iot.devices.monitoring.throughputTotal", { count: total })}
         </p>
         <ChartTableToggle view={view} onViewChange={setView} />

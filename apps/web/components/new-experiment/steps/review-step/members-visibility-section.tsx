@@ -50,7 +50,7 @@ export function MembersVisibilitySection({
       contentClassName="flex flex-col space-y-4"
     >
       <div>
-        <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wider">
+        <div className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {t("experimentSettings.visibility")}
         </div>
         <Badge variant="outline" className="px-3 py-1 font-medium capitalize">
@@ -60,7 +60,7 @@ export function MembersVisibilitySection({
 
       {formData.visibility !== "public" && formData.embargoUntil && embargoPublicDate && (
         <Card className="gap-0 p-3">
-          <div className="mb-1 text-xs font-medium uppercase tracking-wider">
+          <div className="mb-1 text-xs font-medium tracking-wider uppercase">
             {t("experiments.embargo")}
           </div>
           <div className="text-sm font-medium">{embargoPublicDate}</div>
@@ -68,7 +68,7 @@ export function MembersVisibilitySection({
       )}
 
       <div className="space-y-0">
-        <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wider">
+        <div className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {t("experiments.teamMembers")} ({formData.members?.length ?? 0})
         </div>
 
@@ -84,7 +84,7 @@ export function MembersVisibilitySection({
             ))}
           </div>
         ) : (
-          <div className="text-muted-foreground text-sm italic">
+          <div className="text-sm text-muted-foreground italic">
             {t("experiments.noMembersAdded")}
           </div>
         )}

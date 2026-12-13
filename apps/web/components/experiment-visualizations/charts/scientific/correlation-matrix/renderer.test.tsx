@@ -41,11 +41,7 @@ describe("CorrelationMatrixRenderer", () => {
       <CorrelationMatrixRenderer
         visualization={viz}
         experimentId="exp-1"
-        data={[
-          {
-            /* no rows needed when fewer columns */
-          },
-        ]}
+        data={[{/* no rows needed when fewer columns */}]}
       />,
     );
     expect(screen.getByText("errors.correlationMatrixNeedsTwoColumns")).toBeInTheDocument();

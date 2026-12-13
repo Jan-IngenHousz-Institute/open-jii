@@ -101,7 +101,7 @@ export function CalibrationRigStrip({
       >
         <span className="font-mono">{instrument.model}</span>
         {purpose !== undefined && <span className="text-xs">{t(purpose)}</span>}
-        <span className="text-muted-foreground font-mono text-[11px]">
+        <span className="font-mono text-[11px] text-muted-foreground">
           {shown}
           {hidden > 0 && ` ${t("iot.calibration.rig.andMore", { count: hidden })}`}
         </span>
@@ -137,7 +137,7 @@ export function CalibrationRigStrip({
       <ul className="grid grid-cols-[max-content_1fr_auto] gap-x-6">
         <li className="col-span-3 grid grid-cols-subgrid items-baseline py-1 text-[15px] leading-7">
           <span className="font-mono">{DUT_ROLE}</span>
-          <p className="text-muted-foreground min-w-0">
+          <p className="min-w-0 text-muted-foreground">
             {t("iot.calibration.rig.dut")}
             {dutSetpoints.length > 0 && (
               <span className="text-sm">
@@ -161,7 +161,7 @@ export function CalibrationRigStrip({
               type="button"
               variant="ghost"
               size="sm"
-              className="text-muted-foreground -ml-2.5 h-7"
+              className="-ml-2.5 h-7 text-muted-foreground"
               disabled={!hasRoomForMore}
             >
               <Plus className="size-3.5" aria-hidden />

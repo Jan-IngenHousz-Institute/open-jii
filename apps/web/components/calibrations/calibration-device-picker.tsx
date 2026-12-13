@@ -30,7 +30,7 @@ export function CalibrationDevicePicker({
     return (
       <div
         key={device.id}
-        className="hover:bg-muted/40 flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors"
+        className="flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-muted/40"
       >
         <RadioGroupItem value={device.id} id={inputId} className="mt-0.5" />
         {/* The shared label is a row; the name has to sit above the serial, not beside it. */}
@@ -39,7 +39,7 @@ export function CalibrationDevicePicker({
           className="min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 font-normal"
         >
           <span className="text-sm font-medium">{device.name}</span>
-          <span className="text-muted-foreground font-mono text-xs">{device.serialNumber}</span>
+          <span className="font-mono text-xs text-muted-foreground">{device.serialNumber}</span>
         </Label>
       </div>
     );

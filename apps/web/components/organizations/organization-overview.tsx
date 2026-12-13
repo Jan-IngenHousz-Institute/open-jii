@@ -51,8 +51,8 @@ export function OrganizationOverview({ organizationId }: { organizationId: strin
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
         {organization && !isMember ? (
-          <Card className="text-muted-foreground flex items-start gap-3 p-4 text-sm">
-            <Info className="text-primary mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <Card className="flex items-start gap-3 p-4 text-sm text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
             <p className="leading-relaxed">{t("organizations.overview.visitorNotice")}</p>
           </Card>
         ) : null}
@@ -64,7 +64,7 @@ export function OrganizationOverview({ organizationId }: { organizationId: strin
             <h2 className="text-lg font-semibold tracking-tight">
               {t("organizations.resources.title")}
             </h2>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {isMember
                 ? t("organizations.resources.memberDescription")
                 : t("organizations.resources.visitorDescription")}
@@ -73,7 +73,7 @@ export function OrganizationOverview({ organizationId }: { organizationId: strin
           </div>
 
           {isError ? (
-            <p className="text-destructive text-sm">{t("organizations.resources.loadFailed")}</p>
+            <p className="text-sm text-destructive">{t("organizations.resources.loadFailed")}</p>
           ) : isPending ? (
             <div aria-busy="true" className="flex flex-col gap-3">
               {[0, 1, 2].map((row) => (
@@ -88,13 +88,13 @@ export function OrganizationOverview({ organizationId }: { organizationId: strin
             </div>
           ) : resources.length === 0 ? (
             <div className="py-8 text-center">
-              <div className="text-muted-foreground bg-muted mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full">
+              <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
                 <FolderOpen className="h-5 w-5" aria-hidden />
               </div>
-              <p className="text-foreground text-sm font-semibold">
+              <p className="text-sm font-semibold text-foreground">
                 {t("organizations.resources.emptyTitle")}
               </p>
-              <p className="text-muted-foreground mx-auto mt-1 max-w-[380px] text-xs leading-relaxed">
+              <p className="mx-auto mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
                 {isMember
                   ? t("organizations.resources.emptyMemberHint")
                   : t("organizations.resources.emptyVisitorHint")}

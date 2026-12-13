@@ -26,7 +26,7 @@ interface LineageInspectPanelProps {
 function FactRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-sm">
-      <span className="text-muted-foreground shrink-0 text-xs">{label}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate text-right">{value}</span>
     </div>
   );
@@ -43,7 +43,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
   if (selected === null) {
     return (
       <Card padding="none" className="min-w-0">
-        <CardContent className="text-muted-foreground py-8 text-center text-sm">
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
           {t("iot.devices.lineage.inspectHint")}
         </CardContent>
       </Card>
@@ -110,7 +110,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
             />
           )}
           <FactRow label={t("iot.devices.lineage.sessionsLabel")} value={selected.sessionCount} />
-          <p className="text-muted-foreground pt-1 text-xs">
+          <p className="pt-1 text-xs text-muted-foreground">
             {t("iot.devices.lineage.brokerHint")}
           </p>
         </>
@@ -138,7 +138,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
                 : formatRelativeTime(selected.lastDataAt, locale)
             }
           />
-          <p className="text-muted-foreground pt-1 text-xs">
+          <p className="pt-1 text-xs text-muted-foreground">
             {t("iot.devices.lineage.warehouseHint")}
           </p>
         </>
@@ -173,7 +173,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
           />
           {recent.length > 0 && (
             <div className="pt-2">
-              <p className="text-muted-foreground pb-1 text-xs">
+              <p className="pb-1 text-xs text-muted-foreground">
                 {t("iot.devices.lineage.recentTitle")}
               </p>
               <ul className="divide-y rounded-md border">
@@ -193,7 +193,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
       return (
         <>
           <FactRow label={t("iot.devices.monitoring.measurements")} value={selected.count} />
-          <p className="text-muted-foreground pt-1 text-xs">
+          <p className="pt-1 text-xs text-muted-foreground">
             {t("iot.devices.lineage.unattributedHint")}
           </p>
         </>
@@ -204,7 +204,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
       return (
         <>
           <FactRow label={t("iot.devices.monitoring.measurements")} value={selected.count} />
-          <p className="text-muted-foreground pt-1 text-xs">
+          <p className="pt-1 text-xs text-muted-foreground">
             {selected.attributionKind === "macro"
               ? t("iot.devices.lineage.macroHint")
               : t("iot.devices.lineage.inputsHint")}
@@ -220,7 +220,7 @@ export function LineageInspectPanel({ selected, device, monitoring }: LineageIns
           value={<EntityLink entity={selected.entity} />}
         />
         <FactRow label={t("iot.devices.monitoring.measurements")} value={selected.count} />
-        <p className="text-muted-foreground pt-1 text-xs">
+        <p className="pt-1 text-xs text-muted-foreground">
           {selected.kind === "macro"
             ? t("iot.devices.lineage.macroHint")
             : t("iot.devices.lineage.inputsHint")}

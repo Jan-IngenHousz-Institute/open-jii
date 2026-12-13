@@ -50,7 +50,7 @@ export function OrcidIdLink({ orcidId }: { orcidId: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary wrap-anywhere inline-flex min-w-0 items-center gap-2 text-sm underline underline-offset-2"
+      className="inline-flex min-w-0 items-center gap-2 text-sm wrap-anywhere text-primary underline underline-offset-2"
     >
       <OrcidIdIcon title={t("settings.OrcidIdCard.iconLabel")} />
       {url}

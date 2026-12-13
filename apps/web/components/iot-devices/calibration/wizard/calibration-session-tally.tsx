@@ -22,15 +22,15 @@ export function CalibrationSessionTally({ units }: CalibrationSessionTallyProps)
     return (
       <li key={unit.runId} className="flex items-center gap-2">
         {isRecorded ? (
-          <CheckCircle2 className="text-status-active size-3.5 shrink-0" aria-hidden />
+          <CheckCircle2 className="size-3.5 shrink-0 text-status-active" aria-hidden />
         ) : (
-          <XCircle className="text-destructive size-3.5 shrink-0" aria-hidden />
+          <XCircle className="size-3.5 shrink-0 text-destructive" aria-hidden />
         )}
         <span className="min-w-0 flex-1 truncate font-mono text-xs">
           {unit.deviceName ?? unit.serial}
         </span>
         {unit.reason !== undefined && (
-          <span className="text-muted-foreground shrink-0 truncate text-xs">{unit.reason}</span>
+          <span className="shrink-0 truncate text-xs text-muted-foreground">{unit.reason}</span>
         )}
       </li>
     );
@@ -39,10 +39,10 @@ export function CalibrationSessionTally({ units }: CalibrationSessionTallyProps)
   return (
     <section className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {t("iot.calibration.sitting.thisSitting")}
         </p>
-        <p className="text-muted-foreground text-xs tabular-nums">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {t("iot.calibration.sitting.recordedOf", { recorded, total: units.length })}
         </p>
       </div>

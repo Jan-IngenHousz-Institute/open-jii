@@ -26,13 +26,13 @@ export function WidgetHeader({ title, description, trailing, className }: Widget
       {showTitleRow && (
         <div className={cn("flex items-baseline gap-2", titleRowAlignment)}>
           {hasTitle && (
-            <h3 className="text-foreground min-w-0 truncate text-sm font-semibold">{title}</h3>
+            <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{title}</h3>
           )}
           {hasTrailing && <div className="flex shrink-0 items-center gap-2">{trailing}</div>}
         </div>
       )}
       {hasDescription && (
-        <p className="text-muted-foreground line-clamp-2 text-xs">{description}</p>
+        <p className="line-clamp-2 text-xs text-muted-foreground">{description}</p>
       )}
     </div>
   );

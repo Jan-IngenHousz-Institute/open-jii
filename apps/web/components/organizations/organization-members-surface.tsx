@@ -87,7 +87,7 @@ export function OrganizationMembersSurface({ organizationId }: { organizationId:
           <h2 className="text-lg font-semibold tracking-tight">
             {t("organizations.members.title")}
           </h2>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {canManage
               ? t("organizations.members.description")
               : t("organizations.members.memberDescription")}
@@ -113,7 +113,7 @@ export function OrganizationMembersSurface({ organizationId }: { organizationId:
                 onClick={() => setView(segment.value)}
               >
                 {segment.label}
-                <span className="text-muted-foreground ml-1 tabular-nums">{segment.count}</span>
+                <span className="ml-1 text-muted-foreground tabular-nums">{segment.count}</span>
               </Button>
             ))}
           </div>

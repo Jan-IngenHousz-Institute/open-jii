@@ -26,7 +26,7 @@ export function SkippedFiltersNotice({ skippedFilters }: SkippedFiltersNoticePro
   };
 
   return (
-    <p role="status" className="text-status-stale-foreground shrink-0 px-3 py-2 text-xs">
+    <p role="status" className="shrink-0 px-3 py-2 text-xs text-status-stale-foreground">
       {t("widget.filtersSkipped", {
         count: skippedFilters.length,
         names: skippedFilters.map(nameOf).join(", "),

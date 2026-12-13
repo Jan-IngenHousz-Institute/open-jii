@@ -103,7 +103,7 @@ export function ConnectResultBanner() {
       <Button
         variant="ghost"
         size="icon"
-        className="absolute right-2 top-2"
+        className="absolute top-2 right-2"
         aria-label={t("signInMethods.dismiss")}
         onClick={() => setResult(null)}
       >

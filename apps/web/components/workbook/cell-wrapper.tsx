@@ -48,7 +48,7 @@ function RunTimer() {
   }, []);
   return (
     <span
-      className="text-status-published-foreground text-[11px] tabular-nums"
+      className="text-[11px] text-status-published-foreground tabular-nums"
       data-testid="run-timer"
     >
       {formatElapsed(elapsed)}
@@ -128,12 +128,12 @@ export function CellWrapper({
         )}
       >
         <div
-          className="absolute left-0 top-0 h-full"
+          className="absolute top-0 left-0 h-full"
           style={{ width: 4, background: accentColor }}
         />
 
         <div
-          className={`flex items-center gap-2 border-r border-t px-4 py-2 ${collapsed ? "rounded-lg border-b" : "rounded-t-lg"}`}
+          className={`flex items-center gap-2 border-t border-r px-4 py-2 ${collapsed ? "rounded-lg border-b" : "rounded-t-lg"}`}
           style={{
             backgroundColor: `color-mix(in srgb, ${accentColor} 4%, transparent)`,
             borderColor: "var(--border)",
@@ -198,7 +198,7 @@ export function CellWrapper({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-muted-foreground hover:text-destructive h-7 w-7 p-0"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
                         onClick={onDelete}
                         aria-label={deleteLabel ?? "Delete cell"}
                       >
@@ -213,13 +213,13 @@ export function CellWrapper({
 
             {executionStatus === "running" && (
               <div className="flex items-center gap-1.5">
-                <Loader2 className="text-status-published-foreground h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-status-published-foreground" />
                 <RunTimer />
               </div>
             )}
             {executionStatus === "completed" && (
               <div className="flex w-5 items-center justify-center">
-                <CheckCircle2 className="text-status-active-foreground h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-status-active-foreground" />
               </div>
             )}
             {executionStatus === "error" && (
@@ -227,7 +227,7 @@ export function CellWrapper({
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <XCircle className="text-destructive h-3.5 w-3.5" />
+                      <XCircle className="h-3.5 w-3.5 text-destructive" />
                     </TooltipTrigger>
                     {executionError && (
                       <TooltipContent className="max-w-64 text-xs">{executionError}</TooltipContent>
@@ -254,10 +254,10 @@ export function CellWrapper({
 
         <CollapsibleContent>
           <div className="px-4">
-            <div className="bg-border h-px w-full rounded" />
+            <div className="h-px w-full rounded bg-border" />
           </div>
           <div
-            className="rounded-b-lg border-b border-r px-4 py-2"
+            className="rounded-b-lg border-r border-b px-4 py-2"
             style={{
               backgroundColor: `color-mix(in srgb, ${accentColor} 2.5%, transparent)`,
               borderColor: "var(--border)",

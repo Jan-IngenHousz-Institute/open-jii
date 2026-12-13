@@ -10,7 +10,7 @@ export function ErrorState() {
 
   return (
     <View className={clsx("rounded-xl border p-6", classes.card, classes.border)}>
-      <Text className="text-destructive text-center">{t("measurementFlow:flowStates.error")}</Text>
+      <Text className="text-center text-destructive">{t("measurementFlow:flowStates.error")}</Text>
     </View>
   );
 }

@@ -92,7 +92,7 @@ export function DeviceGroupsBlock() {
           ))}
         </ResourceCardGrid>
         {isSearching && matching.length === 0 && (
-          <p className="text-muted-foreground text-sm">{t("iot.groups.searchNoMatches")}</p>
+          <p className="text-sm text-muted-foreground">{t("iot.groups.searchNoMatches")}</p>
         )}
         {!isSearching && (hiddenCount > 0 || showAll) && groups.length > VISIBLE_GROUPS && (
           <Button
@@ -125,14 +125,14 @@ export function DeviceGroupsBlock() {
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="text-lg font-medium">{t("iot.devices.sections.groups")}</h2>
-          <p className="text-muted-foreground text-sm">{t("iot.groups.sectionHint")}</p>
+          <p className="text-sm text-muted-foreground">{t("iot.groups.sectionHint")}</p>
         </div>
         {groups.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {groups.length > VISIBLE_GROUPS && (
               <div className="relative w-full md:w-auto">
                 <Search
-                  className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden
                 />
                 <Input

@@ -38,7 +38,7 @@ export function getProtocolColumns(
               {protocol.name}
             </IntentLink>
             {protocol.sortOrder !== null && (
-              <Badge className="bg-secondary/30 text-primary shrink-0">
+              <Badge className="shrink-0 bg-secondary/30 text-primary">
                 {t("common.preferred")}
               </Badge>
             )}
@@ -48,7 +48,7 @@ export function getProtocolColumns(
           <div className={cn("mt-0.5 overflow-hidden text-[13px]", overviewTableText.muted)}>
             <RichTextRenderer
               content={protocol.description ?? " "}
-              className="whitespace-normal break-words"
+              className="break-words whitespace-normal"
               truncate
               maxLines={2}
             />

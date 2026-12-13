@@ -119,7 +119,7 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
             />
           </View>
           <View className="gap-4 px-4 py-3">
-            <View className="bg-muted flex-row items-center gap-2 rounded-lg p-2">
+            <View className="flex-row items-center gap-2 rounded-lg bg-muted p-2">
               <Info size={16} color={colors.brand} />
               <Text className={clsx("flex-1 text-sm leading-relaxed", classes.textMuted)}>
                 {t("measurementFlow:measurementNode.privacyNote")}

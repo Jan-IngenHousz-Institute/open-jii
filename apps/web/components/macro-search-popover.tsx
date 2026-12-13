@@ -88,7 +88,7 @@ function MacroList({
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
               {/* Macro name */}
               <div className="mb-1 flex items-center gap-1">
-                <h4 className="text-foreground truncate text-sm font-medium">{macro.name}</h4>
+                <h4 className="truncate text-sm font-medium text-foreground">{macro.name}</h4>
 
                 <IntentLink
                   href={`/${locale}/platform/macros/${macro.id}`}
@@ -99,7 +99,7 @@ function MacroList({
                   className="group p-1"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <ExternalLink className="group-hover:text-muted-foreground text-primary h-4 w-4 transition-colors" />
+                  <ExternalLink className="h-4 w-4 text-primary transition-colors group-hover:text-muted-foreground" />
                 </IntentLink>
 
                 {isFeatured && (
@@ -113,14 +113,14 @@ function MacroList({
                 )}
               </div>
               {/* Language */}
-              <div className="text-muted-foreground truncate text-xs">
+              <div className="truncate text-xs text-muted-foreground">
                 <span className="opacity-75">{t("common.language")}</span>{" "}
                 <span className="font-medium">{macro.language}</span>
               </div>
 
               {/* Created by */}
               {author && (
-                <div className="text-muted-foreground truncate text-xs">
+                <div className="truncate text-xs text-muted-foreground">
                   <span className="opacity-75">{t("experiments.createdBy")}</span>{" "}
                   <span className="font-medium">{author}</span>
                 </div>
@@ -147,8 +147,8 @@ function SearchStatus({ loading, hasMacros, hasSearchQuery, searchValue }: Searc
 
   if (loading) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-4 text-sm">
-        <div className="border-border border-t-primary mr-2 h-4 w-4 animate-spin rounded-full border-2"></div>
+      <div className="flex items-center justify-center py-4 text-sm text-muted-foreground">
+        <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"></div>
         {t("experiments.searchingMacros")}
       </div>
     );
@@ -156,7 +156,7 @@ function SearchStatus({ loading, hasMacros, hasSearchQuery, searchValue }: Searc
 
   if (!hasMacros && hasSearchQuery) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center py-6 text-sm">
+      <div className="flex flex-col items-center justify-center py-6 text-sm text-muted-foreground">
         <SearchX className="mb-2 h-8 w-8" />
         <span className="mb-1 font-medium">{t("experiments.noMacrosFound")}</span>
         <span className="text-xs">
@@ -168,7 +168,7 @@ function SearchStatus({ loading, hasMacros, hasSearchQuery, searchValue }: Searc
 
   if (!hasMacros && !hasSearchQuery) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center py-6 text-sm">
+      <div className="flex flex-col items-center justify-center py-6 text-sm text-muted-foreground">
         <span className="mb-1 font-medium">{t("experiments.noMacrosAvailable")}</span>
         <span className="text-xs">{t("experiments.createFirstMacro")}</span>
       </div>

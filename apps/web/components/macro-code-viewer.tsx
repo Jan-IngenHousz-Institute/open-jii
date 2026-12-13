@@ -77,7 +77,7 @@ export const MacroCodeViewer: FC<MacroCodeViewerProps> = ({
               e.stopPropagation();
               void handleCopy();
             }}
-            className="text-muted-foreground hover:text-foreground h-8 px-2"
+            className="h-8 px-2 text-muted-foreground hover:text-foreground"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           </Button>

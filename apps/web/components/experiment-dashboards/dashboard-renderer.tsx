@@ -21,7 +21,7 @@ export function DashboardRenderer({ dashboard, experimentId, scale = 1 }: Dashbo
 
   if (dashboard.widgets.length === 0) {
     return (
-      <div className="text-muted-foreground flex h-64 flex-col items-center justify-center gap-2">
+      <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
         <LayoutGrid className="h-8 w-8 opacity-60" />
         <span className="text-sm font-medium">{t("ui.messages.emptyDashboard")}</span>
       </div>

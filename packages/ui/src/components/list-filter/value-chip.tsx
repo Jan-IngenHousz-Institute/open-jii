@@ -22,17 +22,17 @@ export function ValueChip({ filter, option, labels, expanded, onToggleValues }: 
     <div
       role="group"
       aria-label={labels.chip(filter.label, option.label)}
-      className="bg-background shadow-xs inline-flex h-7 items-center rounded-md border text-xs"
+      className="inline-flex h-7 items-center rounded-md border bg-background text-xs shadow-xs"
     >
       <span className="flex items-center gap-1.5 px-2 font-medium">
-        <Icon aria-hidden="true" className="text-muted-foreground size-3.5" />
+        <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />
         {filter.label}
       </span>
-      <span className="text-muted-foreground border-l px-2">{labels.is}</span>
+      <span className="border-l px-2 text-muted-foreground">{labels.is}</span>
       <Button
         variant="ghost"
         size="xs"
-        className="hover:bg-muted/50 h-full rounded-none border-l font-normal"
+        className="h-full rounded-none border-l font-normal hover:bg-muted/50"
         aria-haspopup="listbox"
         aria-expanded={expanded}
         onClick={onToggleValues}
@@ -42,7 +42,7 @@ export function ValueChip({ filter, option, labels, expanded, onToggleValues }: 
       <Button
         variant="ghost"
         size="icon-xs"
-        className="text-muted-foreground hover:bg-muted/50 hover:text-destructive h-full w-6 rounded-l-none border-l"
+        className="h-full w-6 rounded-l-none border-l text-muted-foreground hover:bg-muted/50 hover:text-destructive"
         aria-label={labels.removeValue(filter.label, option.label)}
         onClick={() => filter.onChange(filter.selected.filter((value) => value !== option.value))}
       >

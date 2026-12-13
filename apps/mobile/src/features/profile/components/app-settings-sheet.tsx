@@ -79,7 +79,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
         stackBehavior="push"
       >
         <BottomSheetView
-          className="bg-card gap-4 px-4"
+          className="gap-4 bg-card px-4"
           style={{ paddingBottom: insets.bottom + 16 }}
         >
           <View className="flex-row items-center justify-between">
@@ -92,7 +92,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
           </View>
 
           <View>
-            <Text className="text-muted-body mb-2 text-[12px] font-bold uppercase tracking-wider">
+            <Text className="mb-2 text-[12px] font-bold tracking-wider text-muted-body uppercase">
               {t("appSettingsSheet.themeLabel")}
             </Text>
             <View className="flex-row gap-2">
@@ -116,7 +116,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
           </View>
 
           <View>
-            <Text className="text-muted-body mb-2 text-[12px] font-bold uppercase tracking-wider">
+            <Text className="mb-2 text-[12px] font-bold tracking-wider text-muted-body uppercase">
               {t("appSettingsSheet.languageLabel")}
             </Text>
             <View className="gap-2">
@@ -131,7 +131,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
                     <View className="flex-1">
                       <Text className={optionLabelVariants({ active: isActive })}>{name}</Text>
                       {key === "nl-NL" ? (
-                        <Text className="text-muted-body mt-0.5 text-[12px]">
+                        <Text className="mt-0.5 text-[12px] text-muted-body">
                           {t("appSettingsSheet.dutchTranslationNote")}
                         </Text>
                       ) : null}

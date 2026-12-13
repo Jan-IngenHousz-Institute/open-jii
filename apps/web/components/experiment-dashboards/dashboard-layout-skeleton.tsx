@@ -20,7 +20,7 @@ export function DashboardLayoutSkeleton({
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute left-0 top-0 grid origin-top-left"
+      className="pointer-events-none absolute top-0 left-0 grid origin-top-left"
       style={{
         width,
         height: innerHeight,

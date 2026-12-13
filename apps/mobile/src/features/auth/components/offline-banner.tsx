@@ -21,7 +21,7 @@ export function OfflineBanner({ online, checking, onRetry }: OfflineBannerProps)
   const openStatusPage = () => void Linking.openURL(statusUri);
 
   return (
-    <View className="bg-warning/10 mb-6 w-full gap-3 rounded-lg p-4">
+    <View className="mb-6 w-full gap-3 rounded-lg bg-warning/10 p-4">
       <View className="flex-row items-start gap-3" accessibilityLiveRegion="polite">
         <MaterialIcons name="wifi-off" size={24} color={warningFg} />
         <Text className="flex-1 text-base text-amber-800 dark:text-amber-200">

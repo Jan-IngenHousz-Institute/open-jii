@@ -38,7 +38,7 @@ export function ReviewStep({
         <h2 className="text-lg font-medium tracking-tight">
           {t("experiments.reviewYourExperiment")}
         </h2>
-        <p className="text-muted-foreground text-sm">{t("experiments.reviewAllDetails")}</p>
+        <p className="text-sm text-muted-foreground">{t("experiments.reviewAllDetails")}</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">

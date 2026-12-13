@@ -105,19 +105,19 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
         >
           <div
             aria-hidden="true"
-            className="absolute -left-24 top-1/2 -z-10 -translate-y-1/2 opacity-50 blur-3xl"
+            className="absolute top-1/2 -left-24 -z-10 -translate-y-1/2 opacity-50 blur-3xl"
           >
             <div className={`${blobVariants({ severity })} bg-gradient-to-r`} />
           </div>
 
           <div
             aria-hidden="true"
-            className="absolute -right-24 top-1/2 -z-10 -translate-y-1/2 opacity-50 blur-3xl"
+            className="absolute top-1/2 -right-24 -z-10 -translate-y-1/2 opacity-50 blur-3xl"
           >
             <div className={`${blobVariants({ severity })} bg-gradient-to-l`} />
           </div>
 
-          <div className="text-foreground flex min-w-0 flex-1 items-center justify-center gap-x-3">
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-x-3 text-foreground">
             {(() => {
               const Icon = typeIcons[alert.type ?? ""];
 
@@ -128,7 +128,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
               ) : null;
             })()}
 
-            <div className="text-foreground min-w-0 text-sm/6">
+            <div className="min-w-0 text-sm/6 text-foreground">
               <strong className="font-semibold" {...inspectorProps({ fieldId: "title" })}>
                 {alert.title}
               </strong>
@@ -137,7 +137,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
                 <svg
                   viewBox="0 0 2 2"
                   aria-hidden="true"
-                  className="text-foreground mx-1.5 inline size-0.5 fill-current"
+                  className="mx-1.5 inline size-0.5 fill-current text-foreground"
                 >
                   <circle r="1" cx="1" cy="1" />
                 </svg>
@@ -145,7 +145,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
 
               {alert.body?.json && (
                 <span
-                  className="text-foreground [&>*]:inline [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_h1]:hidden [&_h2]:hidden [&_h3]:hidden [&_h4]:hidden [&_h5]:hidden [&_h6]:hidden [&_p]:m-0 [&_p]:inline [&_p]:text-sm"
+                  className="text-foreground [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_h1]:hidden [&_h2]:hidden [&_h3]:hidden [&_h4]:hidden [&_h5]:hidden [&_h6]:hidden [&_p]:m-0 [&_p]:inline [&_p]:text-sm [&>*]:inline"
                   {...inspectorProps({ fieldId: "body" })}
                 >
                   <CtfRichText json={alert.body.json} />
@@ -172,7 +172,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alert, onDismiss }) =>
               size="icon"
               onClick={handleDismissClick}
               aria-label="Dismiss alert"
-              className="text-muted-foreground hover:bg-foreground/10 flex-none"
+              className="flex-none text-muted-foreground hover:bg-foreground/10"
             >
               <X className="size-4" />
             </Button>

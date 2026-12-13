@@ -52,7 +52,7 @@ export function FleetAttentionList({ entries }: FleetAttentionListProps) {
           href={`/${locale}/platform/devices/${entry.device.id}${REASON_SEGMENT[entry.reason]}`}
           hideFamily
           trailing={
-            <Badge variant="outline" className="text-muted-foreground font-normal">
+            <Badge variant="outline" className="font-normal text-muted-foreground">
               {t(REASON_KEY[entry.reason])}
             </Badge>
           }
@@ -67,7 +67,7 @@ export function FleetAttentionList({ entries }: FleetAttentionListProps) {
     <div className="space-y-2">
       <ul className="divide-y rounded-lg border">{visible.map(renderEntry)}</ul>
       {entries.length > VISIBLE_LIMIT && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("iot.devices.fleet.attentionMore", { count: entries.length - VISIBLE_LIMIT })}
         </p>
       )}

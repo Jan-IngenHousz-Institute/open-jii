@@ -50,7 +50,7 @@ function PillTabBar<K extends string = string>({ tabs, activeTab, onTabChange }:
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
     >
-      <View className="bg-muted flex-row rounded-lg p-1.5">
+      <View className="flex-row rounded-lg bg-muted p-1.5">
         {tabs.map((tab) => {
           const isActive = tab.key === activeTab;
           return (

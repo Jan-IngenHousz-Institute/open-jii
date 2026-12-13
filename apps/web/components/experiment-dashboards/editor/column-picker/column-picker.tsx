@@ -86,7 +86,7 @@ export function ColumnPicker({ available, value, onChange, isLoading }: ColumnPi
       </DndContext>
 
       {selected.length === 0 && (
-        <div className="text-muted-foreground rounded-md border border-dashed p-3 text-xs">
+        <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
           {t("columnPicker.emptyState")}
         </div>
       )}

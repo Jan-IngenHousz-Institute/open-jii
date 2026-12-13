@@ -60,7 +60,7 @@ export function PublicMetricsSection({ metrics, locale }: PublicMetricsSectionPr
       </div>
 
       {activity.length > 1 ? (
-        <div className="border-border border-t pt-6">
+        <div className="border-t border-border pt-6">
           <ActivityChart data={activity} locale={locale} />
         </div>
       ) : null}

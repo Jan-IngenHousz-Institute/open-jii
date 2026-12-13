@@ -127,12 +127,12 @@ export function ChangeEmailCodeStep({
             </InputOTPGroup>
           </InputOTP>
           {errorKey && (
-            <p role="alert" className="text-destructive text-sm font-medium">
+            <p role="alert" className="text-sm font-medium text-destructive">
               {t(errorKey)}
             </p>
           )}
         </div>
-        <p className="text-muted-foreground text-center text-sm">
+        <p className="text-center text-sm text-muted-foreground">
           {t("changeEmail.resendPrompt")}{" "}
           <Button
             type="button"
@@ -144,7 +144,7 @@ export function ChangeEmailCodeStep({
             {countdown > 0 ? `${t("changeEmail.resend")} (${countdown}s)` : t("changeEmail.resend")}
           </Button>
         </p>
-        <p className="text-muted-foreground text-center text-sm">{t("changeEmail.noCodeHint")}</p>
+        <p className="text-center text-sm text-muted-foreground">{t("changeEmail.noCodeHint")}</p>
         <DialogFooter>
           <Button
             type="button"

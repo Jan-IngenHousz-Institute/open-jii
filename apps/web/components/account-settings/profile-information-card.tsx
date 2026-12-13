@@ -54,7 +54,7 @@ export function ProfileInformationCard({
       contentClassName="space-y-4"
     >
       {readOnly ? (
-        <p className="text-muted-foreground text-sm" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {t("settings.ProfileInformationCard.deactivatedNotice")}
         </p>
       ) : null}

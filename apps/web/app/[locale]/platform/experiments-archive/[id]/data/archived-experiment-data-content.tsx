@@ -86,7 +86,7 @@ export default function ExperimentDataPage({ params }: ExperimentDataPageProps) 
         <div className="flex items-start justify-between">
           <div>
             <h4 className="text-lg font-medium">{t("experimentData.title")}</h4>
-            <p className="text-muted-foreground text-sm">{t("experimentData.description")}</p>
+            <p className="text-sm text-muted-foreground">{t("experimentData.description")}</p>
           </div>
           <Button onClick={() => setUploadModalOpen(true)} disabled>
             <Upload className="mr-2 h-4 w-4" />
@@ -126,7 +126,7 @@ export default function ExperimentDataPage({ params }: ExperimentDataPageProps) 
       <div className="flex items-start justify-between">
         <div>
           <h4 className="text-lg font-medium">{t("experimentData.title")}</h4>
-          <p className="text-muted-foreground text-sm">{t("experimentData.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("experimentData.description")}</p>
         </div>
         <Button onClick={() => setUploadModalOpen(true)} disabled>
           <Upload className="mr-2 h-4 w-4" />

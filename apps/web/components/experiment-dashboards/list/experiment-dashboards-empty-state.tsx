@@ -22,11 +22,11 @@ export function ExperimentDashboardsEmptyState({
   return (
     <Card padding="none" className="shadow-none">
       <CardContent className="flex flex-col items-center justify-center py-12">
-        <div className="bg-muted mb-4 flex h-24 w-24 items-center justify-center rounded-full">
-          <LayoutGrid className="text-muted-foreground h-12 w-12" />
+        <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-muted">
+          <LayoutGrid className="h-12 w-12 text-muted-foreground" />
         </div>
-        <h3 className="text-foreground text-base font-medium">{t("overview.emptyTitle")}</h3>
-        <p className="text-muted-foreground mt-1 text-center text-sm">
+        <h3 className="text-base font-medium text-foreground">{t("overview.emptyTitle")}</h3>
+        <p className="mt-1 text-center text-sm text-muted-foreground">
           {t("overview.emptyDescription")}
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

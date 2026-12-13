@@ -29,7 +29,7 @@ export function NextButton({ onPress, isDisabled = false }: NextButtonProps) {
         isDisabled && "opacity-50",
       )}
     >
-      <Text className="text-primary-foreground text-lg font-semibold">
+      <Text className="text-lg font-semibold text-primary-foreground">
         {t("measurementFlow:navigation.next")}
       </Text>
       <ChevronRight size={20} color={iconColor} />

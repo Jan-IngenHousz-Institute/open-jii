@@ -94,7 +94,7 @@ export default async function ReleaseDetailPage({ params }: ReleaseDetailPagePro
         <Container className="max-w-4xl">
           <Link
             href={`/${locale}/releases`}
-            className="text-muted-foreground hover:text-foreground mb-8 inline-flex items-center gap-1.5 text-sm"
+            className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
             {t("releases.backToReleases")}

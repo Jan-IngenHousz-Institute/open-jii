@@ -21,7 +21,7 @@ export function CalibrationSeriesSeam({ series }: CalibrationSeriesSeamProps) {
   if (series.length === 0) {
     return (
       <InsetPanel padding="sm">
-        <p className="text-muted-foreground text-xs">{t("iot.calibration.seam.recordsNothing")}</p>
+        <p className="text-xs text-muted-foreground">{t("iot.calibration.seam.recordsNothing")}</p>
       </InsetPanel>
     );
   }
@@ -29,7 +29,7 @@ export function CalibrationSeriesSeam({ series }: CalibrationSeriesSeamProps) {
   function renderSeries(produced: ProducedSeries) {
     return (
       <li key={produced.name} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <code className="text-foreground text-xs font-medium">
+        <code className="text-xs font-medium text-foreground">
           inputs[&quot;{produced.name}&quot;]
         </code>
         {produced.optional && (
@@ -37,7 +37,7 @@ export function CalibrationSeriesSeam({ series }: CalibrationSeriesSeamProps) {
             {t("iot.calibration.seam.optional")}
           </Badge>
         )}
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {formatList(locale, produced.columns)}
         </span>
       </li>
@@ -48,7 +48,7 @@ export function CalibrationSeriesSeam({ series }: CalibrationSeriesSeamProps) {
   // rather than authored, so it sits below the page the way every other well does.
   return (
     <InsetPanel padding="sm">
-      <p className="text-muted-foreground mb-1 text-xs">{t("iot.calibration.seam.produces")}</p>
+      <p className="mb-1 text-xs text-muted-foreground">{t("iot.calibration.seam.produces")}</p>
       <ul className="space-y-1">{series.map(renderSeries)}</ul>
     </InsetPanel>
   );

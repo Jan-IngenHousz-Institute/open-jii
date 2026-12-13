@@ -36,7 +36,7 @@ export function LocationsSection({ formData, onEdit }: LocationsSectionProps) {
         </Button>
       }
     >
-      <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wider">
+      <div className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("experiments.researchLocations")} ({formData.locations?.length ?? 0})
       </div>
       {formData.locations?.length ? (
@@ -48,7 +48,7 @@ export function LocationsSection({ formData, onEdit }: LocationsSectionProps) {
           ))}
         </div>
       ) : (
-        <div className="text-muted-foreground text-sm italic">
+        <div className="text-sm text-muted-foreground italic">
           {t("experiments.noLocationsAdded")}
         </div>
       )}

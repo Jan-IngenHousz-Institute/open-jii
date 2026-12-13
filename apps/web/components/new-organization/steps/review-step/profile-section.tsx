@@ -27,27 +27,27 @@ export function ProfileSection({ formData, onEdit, className }: ProfileSectionPr
       className={className}
       contentClassName="space-y-2"
     >
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.description")}
       </div>
       {/* Plain text, so it is rendered as typed rather than through the rich-text
             renderer the experiment review uses. */}
-      <div className="whitespace-pre-line break-words text-sm">
+      <div className="text-sm break-words whitespace-pre-line">
         {formData.description.trim() || "—"}
       </div>
 
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.website")}
       </div>
-      <div className="break-all text-base font-medium">{formData.website.trim() || "—"}</div>
+      <div className="text-base font-medium break-all">{formData.website.trim() || "—"}</div>
 
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.fields.location")}
       </div>
-      <div className="break-words text-base font-medium">{formData.location.trim() || "—"}</div>
+      <div className="text-base font-medium break-words">{formData.location.trim() || "—"}</div>
 
       {/* Read back here so the summary and the create body cannot disagree about it. */}
-      <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+      <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
         {t("organizations.visibility.title")}
       </div>
       <div className="text-base font-medium">

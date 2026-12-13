@@ -43,7 +43,7 @@ export const TermsAndConditionsContent: React.FC<TermsAndConditionsContentProps>
 
   if (!termsAndConditions || !currentTermsAndConditions) {
     return (
-      <div className="text-muted-foreground space-y-2 text-sm">
+      <div className="space-y-2 text-sm text-muted-foreground">
         <p>{t("errors.termsContentUnavailable")}</p>
       </div>
     );

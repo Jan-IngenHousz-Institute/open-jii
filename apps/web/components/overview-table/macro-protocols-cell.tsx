@@ -31,7 +31,7 @@ export function CompatibleProtocolsCell({
           ? undefined
           : t("macros.columns.protocolCountLabel", { count: compatibleProtocolCount })
       }
-      className="focus-visible:ring-primary/40 focus-visible:outline-hidden flex min-h-4 w-full flex-wrap gap-1 rounded text-left focus-visible:ring-2"
+      className="flex min-h-4 w-full flex-wrap gap-1 rounded text-left focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden"
       onMouseEnter={() => setRevealed(true)}
       onFocus={() => setRevealed(true)}
       onClick={(event) => {
@@ -45,13 +45,13 @@ export function CompatibleProtocolsCell({
           <span
             key={entry.protocol.id}
             title={entry.protocol.name}
-            className="bg-muted text-muted-foreground inline-block max-w-40 truncate rounded px-1.5 py-0.5 text-[11px]"
+            className="inline-block max-w-40 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
           >
             {entry.protocol.name}
           </span>
         ))
       ) : (
-        <span className="bg-muted text-muted-foreground inline-block rounded px-1.5 py-0.5 text-[11px]">
+        <span className="inline-block rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
           {t("macros.columns.protocolCount", { count: compatibleProtocolCount })}
         </span>
       )}

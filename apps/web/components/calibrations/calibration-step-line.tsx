@@ -80,7 +80,7 @@ export function CalibrationStepLine({
 
   return (
     <li className="group flex items-baseline gap-3 py-1.5">
-      <span className="text-muted-foreground flex shrink-0 select-none items-baseline gap-1.5 text-xs tabular-nums">
+      <span className="flex shrink-0 items-baseline gap-1.5 text-xs text-muted-foreground tabular-nums select-none">
         <span className="w-4 text-right">{index + 1}</span>
         <Icon className="size-3.5 translate-y-0.5" aria-hidden />
       </span>

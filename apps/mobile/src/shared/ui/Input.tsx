@@ -46,14 +46,14 @@ export function Input({
 
   return (
     <View className="mb-4" style={containerStyle}>
-      {label && <Text className="text-on-surface mb-1.5 text-sm">{label}</Text>}
+      {label && <Text className="mb-1.5 text-sm text-on-surface">{label}</Text>}
       <View
         className={`flex-row items-center rounded-lg border ${borderClass} ${transparent ? "" : "bg-surface"}`}
         style={overlay ? { position: "relative" } : undefined}
       >
         {leftIcon && <View className="pl-3">{leftIcon}</View>}
         <TextComponent
-          className="text-on-surface flex-1 px-3 py-2.5 text-base"
+          className="flex-1 px-3 py-2.5 text-base text-on-surface"
           placeholderTextColor={themeColors.inactive}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
@@ -73,9 +73,9 @@ export function Input({
         {overlay}
       </View>
       {error ? (
-        <Text className="text-destructive mt-1 text-xs">{error}</Text>
+        <Text className="mt-1 text-xs text-destructive">{error}</Text>
       ) : helper ? (
-        <Text className="text-inactive mt-1 text-xs">{helper}</Text>
+        <Text className="mt-1 text-xs text-inactive">{helper}</Text>
       ) : null}
     </View>
   );

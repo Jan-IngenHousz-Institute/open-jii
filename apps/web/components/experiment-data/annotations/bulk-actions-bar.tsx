@@ -62,7 +62,7 @@ export function BulkActionsBar({
   }, [rowIds, tableRows]);
 
   return (
-    <div className="bg-background flex items-center justify-between rounded-t-lg border border-b-0 px-4 py-3">
+    <div className="flex items-center justify-between rounded-t-lg border border-b-0 bg-background px-4 py-3">
       <div className="flex items-center gap-4">
         {selectedCount > 0 ? (
           <>
@@ -72,7 +72,7 @@ export function BulkActionsBar({
               {t("experimentDataAnnotations.bulkActions.selected")}
             </span>
             {totalComments > 0 && (
-              <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>
                   {totalComments} comment{totalComments !== 1 ? "s" : ""}
@@ -80,7 +80,7 @@ export function BulkActionsBar({
               </div>
             )}
             {totalFlags > 0 && (
-              <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Flag className="h-3.5 w-3.5" />
                 <span>
                   {totalFlags} flag{totalFlags !== 1 ? "s" : ""}
@@ -89,7 +89,7 @@ export function BulkActionsBar({
             )}
           </>
         ) : (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {t("experimentDataAnnotations.bulkActions.noRowsSelected")}
           </span>
         )}

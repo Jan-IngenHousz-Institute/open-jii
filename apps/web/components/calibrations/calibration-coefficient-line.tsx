@@ -145,7 +145,7 @@ export function CalibrationCoefficientLine({
         />
 
         {isArray && (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             <InlineToken
               value={String(spec.length)}
               label={t("iot.calibration.produces.entries")}
@@ -162,14 +162,14 @@ export function CalibrationCoefficientLine({
         {/* Reading closes the affordance: with nothing to click and neither bound set,
           "between none and none" would be noise rather than a fact. */}
         {(canEdit || spec.min !== undefined || spec.max !== undefined) && (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {t("iot.calibration.produces.between")} {boundToken("min")}{" "}
             {t("iot.calibration.produces.and")} {boundToken("max")}
           </span>
         )}
 
         {!isWritable && (
-          <span className="text-muted-foreground text-xs">
+          <span className="text-xs text-muted-foreground">
             {t("iot.calibration.produces.recordedOnly")}
           </span>
         )}

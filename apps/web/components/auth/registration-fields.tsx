@@ -128,7 +128,7 @@ export function RegistrationFields({
                   onBlur={field.onBlur}
                 />
               </FormControl>
-              <FormLabel htmlFor={field.name} className="left text-sm font-medium leading-none">
+              <FormLabel htmlFor={field.name} className="left text-sm leading-none font-medium">
                 {t("auth.termsPrefix")}
                 <Dialog>
                   <DialogTrigger asChild>
@@ -172,7 +172,7 @@ export function RegistrationFields({
                   onBlur={field.onBlur}
                 />
               </FormControl>
-              <FormLabel htmlFor={field.name} className="left text-sm font-medium leading-none">
+              <FormLabel htmlFor={field.name} className="left text-sm leading-none font-medium">
                 {t("registration.newsletterOptIn")}
               </FormLabel>
               <FormMessage />

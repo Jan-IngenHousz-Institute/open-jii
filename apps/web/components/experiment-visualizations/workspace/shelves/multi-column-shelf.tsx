@@ -107,7 +107,7 @@ export function MultiColumnShelf({
           return (
             <InsetPanel key={entry.source.role + dsIndex} className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground text-xs font-medium">
+                <span className="text-xs font-medium text-muted-foreground">
                   {t("workspace.shelves.series", { index: seriesIndex + 1 })}
                 </span>
                 {canRemove && (
@@ -115,7 +115,7 @@ export function MultiColumnShelf({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground hover:text-destructive h-7 w-7 p-0"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
                     onClick={() => remove(dsIndex)}
                     aria-label={t("workspace.shelves.removeSeries")}
                   >
@@ -149,7 +149,7 @@ export function MultiColumnShelf({
                               <ColumnName column={column} />
                               <Badge
                                 variant="outline"
-                                className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                                className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-normal text-muted-foreground"
                               >
                                 {column.type_name}
                               </Badge>

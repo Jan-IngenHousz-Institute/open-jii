@@ -55,7 +55,7 @@ export function FlagsPopoverContent({
           )}
         </div>
       </div>
-      <div className="max-h-96 space-y-3 overflow-y-auto pr-2 pt-4">
+      <div className="max-h-96 space-y-3 overflow-y-auto pt-4 pr-2">
         {flags.map((annotation) => (
           <AnnotationItem key={annotation.id} annotation={annotation} />
         ))}

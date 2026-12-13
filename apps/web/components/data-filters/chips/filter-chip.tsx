@@ -102,7 +102,7 @@ export function FilterChip({
         />
       </PopoverAnchor>
       <PopoverContent className="w-80 space-y-3 p-3" align="start">
-        <div className="text-muted-foreground text-xs">{parentColumnName(filter.column)}</div>
+        <div className="text-xs text-muted-foreground">{parentColumnName(filter.column)}</div>
         <Select value={draft.operator} onValueChange={handleOperatorChange}>
           <SelectTrigger className="h-9 w-full">
             <SelectValue />

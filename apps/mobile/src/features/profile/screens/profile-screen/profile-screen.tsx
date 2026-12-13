@@ -35,7 +35,7 @@ export function ProfileScreen() {
 
   return (
     <ScrollView
-      className="bg-background flex-1"
+      className="flex-1 bg-background"
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
     >
       <ProfileIdentity name={displayName} email={user.email} imageUri={user.image} />
@@ -44,7 +44,7 @@ export function ProfileScreen() {
 
       {isDev ? (
         <View className="mb-4">
-          <Text className="text-muted-body mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
+          <Text className="mb-2 px-1 text-[12px] font-bold tracking-wider text-muted-body uppercase">
             Developer
           </Text>
           <Card padded={false}>
@@ -62,14 +62,14 @@ export function ProfileScreen() {
 
       <ProfileSignoutCard />
 
-      <Text className="text-muted-body mt-6 text-center text-[12px]">
+      <Text className="mt-6 text-center text-[12px] text-muted-body">
         {t("footer", {
           version: Application.nativeApplicationVersion ?? "",
           build: Application.nativeBuildVersion ?? "",
         })}
       </Text>
       {Updates.updateId ? (
-        <Text className="text-muted-body mt-1 text-center text-[11px]">{Updates.updateId}</Text>
+        <Text className="mt-1 text-center text-[11px] text-muted-body">{Updates.updateId}</Text>
       ) : null}
 
       <AppSettingsSheet ref={sheetRef} />

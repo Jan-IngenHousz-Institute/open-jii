@@ -75,7 +75,7 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
           </Text>
         </View>
 
-        <View className="bg-muted rounded-lg p-3">
+        <View className="rounded-lg bg-muted p-3">
           <Text className={clsx("font-mono text-sm", classes.text)}>{content.content}</Text>
         </View>
 
@@ -86,7 +86,7 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
             <Text className={clsx("text-xs uppercase", classes.textMuted)}>
               {t("measurementFlow:commandNode.responseLabel")}
             </Text>
-            <View className="bg-muted rounded-lg p-3">
+            <View className="rounded-lg bg-muted p-3">
               <Text className={clsx("font-mono text-sm", classes.text)}>{response}</Text>
             </View>
           </View>

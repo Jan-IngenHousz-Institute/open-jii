@@ -115,7 +115,7 @@ export function CalibrationOutputSchemaEditor({
     <div className="space-y-3">
       {/* Guidance on what to declare, so it goes where there is still something to declare. */}
       {canEdit && (
-        <p className="text-muted-foreground text-sm">{t("iot.calibration.produces.hint")}</p>
+        <p className="text-sm text-muted-foreground">{t("iot.calibration.produces.hint")}</p>
       )}
 
       <div className="grid grid-cols-[max-content_1fr_auto] gap-x-6 gap-y-4">
@@ -129,7 +129,7 @@ export function CalibrationOutputSchemaEditor({
               type="button"
               variant="ghost"
               size="sm"
-              className="text-muted-foreground -ml-2.5 h-7"
+              className="-ml-2.5 h-7 text-muted-foreground"
             >
               <Plus className="size-3.5" aria-hidden />
               {t("iot.calibration.produces.addBlock")}

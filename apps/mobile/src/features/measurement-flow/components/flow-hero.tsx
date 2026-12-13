@@ -56,7 +56,7 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
         style={{ pointerEvents: "none" }}
       />
 
-      <View className="px-5 pb-5 pt-3">
+      <View className="px-5 pt-3 pb-5">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
             <Text className="text-[11px] font-bold text-white/70" style={{ letterSpacing: 1.6 }}>

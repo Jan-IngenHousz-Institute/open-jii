@@ -56,7 +56,7 @@ export default function PlatformNotFound() {
       <div className="w-full max-w-md text-center">
         {/* 404 Display */}
         <div className="mb-6">
-          <span className="text-muted-foreground text-8xl font-bold">404</span>
+          <span className="text-8xl font-bold text-muted-foreground">404</span>
         </div>
 
         {/* Error Message */}

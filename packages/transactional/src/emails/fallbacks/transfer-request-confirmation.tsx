@@ -30,25 +30,25 @@ export const TransferRequestConfirmation = ({
       baseUrl={baseUrl}
       unsubscribe={unsubscribe}
     >
-      <Section className="rounded-t-xl bg-white px-8 pb-6 pt-8">
+      <Section className="rounded-t-xl bg-white px-8 pt-8 pb-6">
         {/* Title */}
-        <Text className="mb-2 mt-0 text-center text-[24px] font-semibold text-gray-800">
+        <Text className="mt-0 mb-2 text-center text-[24px] font-semibold text-gray-800">
           Transfer Request Received
         </Text>
 
         {/* Intro */}
-        <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
+        <Text className="mt-0 mb-6 text-center text-[16px] leading-relaxed text-gray-600">
           We've received your request to transfer this project. The recipient will need to accept
           the transfer before it is completed.
         </Text>
 
         {/* Project Info Box */}
         <Section className="mb-6 rounded-lg border border-solid border-[#005E5E] bg-gray-50 px-6 py-4">
-          <Text className="mb-2 mt-0 text-[14px] font-semibold text-gray-700">Project ID:</Text>
-          <Text className="mb-4 mt-0 font-mono text-[14px] text-gray-800">{projectIdOld}</Text>
+          <Text className="mt-0 mb-2 text-[14px] font-semibold text-gray-700">Project ID:</Text>
+          <Text className="mt-0 mb-4 font-mono text-[14px] text-gray-800">{projectIdOld}</Text>
 
-          <Text className="mb-2 mt-0 text-[14px] font-semibold text-gray-700">Recipient:</Text>
-          <Text className="mb-0 mt-0 font-mono text-[14px] text-gray-800">{userEmail}</Text>
+          <Text className="mt-0 mb-2 text-[14px] font-semibold text-gray-700">Recipient:</Text>
+          <Text className="mt-0 mb-0 font-mono text-[14px] text-gray-800">{userEmail}</Text>
         </Section>
 
         {/* CTA */}

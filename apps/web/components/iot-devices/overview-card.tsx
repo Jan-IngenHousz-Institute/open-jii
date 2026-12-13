@@ -33,7 +33,7 @@ export function OverviewCard({
   children,
 }: OverviewCardProps) {
   return (
-    <Card className="shadow-xs flex min-w-0 flex-col rounded-xl transition-shadow hover:shadow-sm">
+    <Card className="flex min-w-0 flex-col rounded-xl shadow-xs transition-shadow hover:shadow-sm">
       {/* CardHeader is a grid, so the well, title and link have to share one
           cell to sit on a line; `flex-row` on the header itself is inert and
           used to drop each of them onto its own row. The link belongs in
@@ -55,7 +55,7 @@ export function OverviewCard({
           <CardAction>
             <IntentLink
               href={link.href}
-              className="text-primary shrink-0 text-sm font-medium hover:underline"
+              className="shrink-0 text-sm font-medium text-primary hover:underline"
             >
               {link.label}
             </IntentLink>

@@ -133,7 +133,7 @@ export function CalibrationRigLine({
         {/* Read as one clause continuing the sentence above, not a second, comma-spliced
             fact bolted on with a middot: "…, and drives X and Y." */}
         {setpoints.length > 0 && (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {", "}
             {t("iot.calibration.rig.drives")}{" "}
             <span className="font-mono">{formatList(locale, setpoints.map(formatRange))}</span>
@@ -141,7 +141,7 @@ export function CalibrationRigLine({
         )}
 
         {readings.length > 0 && (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {setpoints.length > 0 ? ` ${t("iot.calibration.produces.and")} ` : ", "}
             {t("iot.calibration.rig.answers")}{" "}
             <span className="font-mono">{formatList(locale, readings)}</span>
@@ -150,7 +150,7 @@ export function CalibrationRigLine({
 
         {/* Adding an instrument does nothing on its own until a step drives or reads it. */}
         {isUnused && (
-          <span className="text-muted-foreground/80 ml-2 text-xs italic">
+          <span className="ml-2 text-xs text-muted-foreground/80 italic">
             {t("iot.calibration.rig.unused")}
           </span>
         )}

@@ -42,7 +42,7 @@ export function ChartTypePicker({ value, onChange }: ChartTypePickerProps) {
         <Button variant="outline" size="sm" className="h-9 gap-2" aria-label={pickerLabel}>
           <TriggerIcon className="size-4" />
           <span className="text-sm font-medium">{t(current.labelKey)}</span>
-          <ChevronDown className="text-muted-foreground size-4" />
+          <ChevronDown className="size-4 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[440px] p-0" align="start" sideOffset={8}>

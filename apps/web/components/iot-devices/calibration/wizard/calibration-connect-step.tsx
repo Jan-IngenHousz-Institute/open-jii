@@ -205,7 +205,7 @@ export function CalibrationConnectStep({
   // probe with kilobytes, so each is held to two lines and keeps the rest in its title.
   function renderReply(reply: string) {
     return (
-      <span key={reply} title={reply} className="mt-1 line-clamp-2 break-all font-mono text-xs">
+      <span key={reply} title={reply} className="mt-1 line-clamp-2 font-mono text-xs break-all">
         {reply}
       </span>
     );
@@ -292,12 +292,12 @@ export function CalibrationConnectStep({
         <h3 id={benchHeadingId} className={SECTION_HEADING}>
           {t("iot.calibration.connect.roleHeading")}
         </h3>
-        <p className="text-muted-foreground text-sm">{t("iot.calibration.connect.roleHint")}</p>
+        <p className="text-sm text-muted-foreground">{t("iot.calibration.connect.roleHint")}</p>
         <ul aria-labelledby={benchHeadingId} className="space-y-2">
           {rig.roles.map(renderRole)}
         </ul>
         {hasMissingRoles && (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("iot.calibration.connect.roleMissing")}{" "}
             <span className="font-mono">{missingRoleNames}</span>
           </p>

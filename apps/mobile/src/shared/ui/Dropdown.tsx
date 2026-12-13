@@ -46,10 +46,10 @@ export function Dropdown({
 
   return (
     <View className="mb-4">
-      {label && <Text className="text-on-surface mb-1.5 text-sm">{label}</Text>}
+      {label && <Text className="mb-1.5 text-sm text-on-surface">{label}</Text>}
 
       <TouchableOpacity
-        className="border-border flex-row items-center justify-between rounded-xl border px-3 py-2.5"
+        className="flex-row items-center justify-between rounded-xl border border-border px-3 py-2.5"
         onPress={() => setModalVisible(true)}
       >
         <Text className={`text-base ${selectedOption ? "text-on-surface" : "text-inactive"}`}>
@@ -68,11 +68,11 @@ export function Dropdown({
           className="flex-1 justify-center bg-black/50 p-4"
           onPress={() => setModalVisible(false)}
         >
-          <View className="bg-background max-h-[80%] w-full rounded-xl p-4">
+          <View className="max-h-[80%] w-full rounded-xl bg-background p-4">
             <TextInput
               placeholder={placeholder}
               placeholderTextColor={themeColors.inactive}
-              className="border-border bg-surface text-on-surface mb-4 rounded-lg border px-3 py-2 text-base"
+              className="mb-4 rounded-lg border border-border bg-surface px-3 py-2 text-base text-on-surface"
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -97,20 +97,20 @@ export function Dropdown({
                       <View>
                         <Text
                           className={`text-base ${
-                            isSelected ? "text-jii-primary font-bold" : "text-on-surface"
+                            isSelected ? "font-bold text-jii-primary" : "text-on-surface"
                           }`}
                         >
                           {item.label}
                         </Text>
                         {item.description && (
-                          <Text className="text-inactive mt-1 text-sm">{item.description}</Text>
+                          <Text className="mt-1 text-sm text-inactive">{item.description}</Text>
                         )}
                       </View>
                     </TouchableOpacity>
                   );
                 }}
                 ListEmptyComponent={
-                  <Text className="text-inactive p-4 text-center">No results found</Text>
+                  <Text className="p-4 text-center text-inactive">No results found</Text>
                 }
               />
             </View>

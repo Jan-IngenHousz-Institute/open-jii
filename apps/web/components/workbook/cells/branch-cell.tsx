@@ -272,7 +272,7 @@ export function BranchCellComponent({
 
     return (
       <div key={cond.id} className="group/cond flex items-center gap-1.5">
-        <span className="text-node-branch w-7 shrink-0 text-right text-xs font-semibold uppercase">
+        <span className="w-7 shrink-0 text-right text-xs font-semibold text-node-branch uppercase">
           {index === 0 ? "If" : "And"}
         </span>
 
@@ -286,7 +286,7 @@ export function BranchCellComponent({
         />
 
         {isQuestionSource ? (
-          <span className="bg-muted text-muted-foreground flex h-7 min-w-[80px] flex-1 items-center rounded-md border px-2 text-xs">
+          <span className="flex h-7 min-w-[80px] flex-1 items-center rounded-md border bg-muted px-2 text-xs text-muted-foreground">
             answer
           </span>
         ) : fields.length > 0 ? (
@@ -345,7 +345,7 @@ export function BranchCellComponent({
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-destructive h-6 w-6 shrink-0 p-0 opacity-0 transition-opacity group-hover/cond:opacity-100"
+            className="h-6 w-6 shrink-0 p-0 text-muted-foreground opacity-0 transition-opacity group-hover/cond:opacity-100 hover:text-destructive"
             onClick={() => handleRemoveCondition(path.id, cond.id)}
           >
             <X className="h-3 w-3" />
@@ -369,28 +369,28 @@ export function BranchCellComponent({
               <Button
                 type="button"
                 variant="ghost"
-                className={`hover:bg-muted/50 h-auto flex-1 justify-start gap-2 px-2 py-1.5 text-left font-normal ${
+                className={`h-auto flex-1 justify-start gap-2 px-2 py-1.5 text-left font-normal hover:bg-muted/50 ${
                   isEvaluated ? "bg-status-active/40" : ""
                 }`}
               >
-                <Route className="text-muted-foreground size-4 shrink-0" />
+                <Route className="size-4 shrink-0 text-muted-foreground" />
 
                 <Input
                   value={path.label}
                   onChange={(e) => handleUpdatePath(path.id, { label: e.target.value })}
                   onClick={(e) => e.stopPropagation()}
-                  className="hover:border-border focus:border-border h-6 flex-1 border-transparent bg-transparent px-1.5 text-sm font-medium"
+                  className="h-6 flex-1 border-transparent bg-transparent px-1.5 text-sm font-medium hover:border-border focus:border-border"
                   disabled={readOnly}
                 />
 
                 {isEvaluated && (
-                  <span className="bg-status-active-foreground text-status-active shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold">
+                  <span className="shrink-0 rounded bg-status-active-foreground px-1.5 py-0.5 text-xs font-semibold text-status-active">
                     ACTIVE
                   </span>
                 )}
 
                 <ChevronRight
-                  className={`text-muted-foreground size-4 transition-transform ${
+                  className={`size-4 text-muted-foreground transition-transform ${
                     isExpanded ? "rotate-90" : ""
                   }`}
                 />
@@ -401,7 +401,7 @@ export function BranchCellComponent({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground hover:text-destructive h-6 w-6 p-0 opacity-0 transition-opacity group-hover/path:opacity-100"
+                className="h-6 w-6 p-0 text-muted-foreground opacity-0 transition-opacity group-hover/path:opacity-100 hover:text-destructive"
                 onClick={() => handleRemovePath(path.id)}
               >
                 <X className="size-3.5" />
@@ -410,7 +410,7 @@ export function BranchCellComponent({
           </div>
 
           <CollapsibleContent>
-            <div className="border-border/60 ml-6 border-l pl-4 pt-2">
+            <div className="ml-6 border-l border-border/60 pt-2 pl-4">
               <InsetPanel padding="none" className="overflow-hidden">
                 <div className="space-y-1.5 p-2.5">
                   {path.conditions.map((cond, index) => renderCondition(path, cond, index))}
@@ -420,7 +420,7 @@ export function BranchCellComponent({
                         type="button"
                         variant="ghost"
                         size="xs"
-                        className="text-muted-foreground hover:text-foreground font-normal"
+                        className="font-normal text-muted-foreground hover:text-foreground"
                         onClick={() => handleAddCondition(path.id)}
                       >
                         <Plus className="size-3" /> condition
@@ -429,11 +429,11 @@ export function BranchCellComponent({
                   )}
                 </div>
 
-                <div className="border-border/40 bg-background/50 flex items-center gap-2 border-t px-2.5 py-2">
-                  <span className="text-muted-foreground w-7 shrink-0 text-right text-xs font-semibold uppercase">
+                <div className="flex items-center gap-2 border-t border-border/40 bg-background/50 px-2.5 py-2">
+                  <span className="w-7 shrink-0 text-right text-xs font-semibold text-muted-foreground uppercase">
                     Then
                   </span>
-                  <ArrowRight className="text-muted-foreground size-3 shrink-0" />
+                  <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
                   <CellPickerSelect
                     value={path.gotoCellId ?? undefined}
                     onValueChange={(v) => handleUpdatePath(path.id, { gotoCellId: v })}
@@ -463,7 +463,7 @@ export function BranchCellComponent({
       executionError={executionError}
       readOnly={readOnly}
       headerBadges={
-        <span className="text-muted-foreground text-xs font-normal">
+        <span className="text-xs font-normal text-muted-foreground">
           {cell.paths.length} path{cell.paths.length !== 1 ? "s" : ""}
         </span>
       }
@@ -481,7 +481,7 @@ export function BranchCellComponent({
             type="button"
             variant="ghost"
             size="xs"
-            className="text-muted-foreground hover:bg-muted/50 hover:text-foreground w-full justify-start gap-2 font-normal"
+            className="w-full justify-start gap-2 font-normal text-muted-foreground hover:bg-muted/50 hover:text-foreground"
             onClick={handleAddPath}
           >
             <Plus className="size-3.5" />

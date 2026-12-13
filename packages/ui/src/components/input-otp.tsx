@@ -56,7 +56,7 @@ const InputOTPSlot = React.forwardRef<
           !hasFakeCaret && "hidden",
         )}
       >
-        <div className="animate-caret-blink bg-foreground h-4 w-px duration-1000" />
+        <div className="animate-caret-blink h-4 w-px bg-foreground duration-1000" />
       </div>
     </div>
   );

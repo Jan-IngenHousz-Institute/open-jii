@@ -79,8 +79,8 @@ export function EdgeSidePanel({
       />
       <div
         className={
-          "bg-card fixed bottom-0 right-0 top-0 z-[80] flex w-full flex-col rounded-none border-none shadow-none transition-transform duration-300 ease-in-out " +
-          "md:border-border md:w-[480px] md:rounded-bl-xl md:rounded-tl-xl md:border-l md:shadow-2xl" +
+          "fixed top-0 right-0 bottom-0 z-[80] flex w-full flex-col rounded-none border-none bg-card shadow-none transition-transform duration-300 ease-in-out " +
+          "md:w-[480px] md:rounded-tl-xl md:rounded-bl-xl md:border-l md:border-border md:shadow-2xl" +
           (open && selectedEdge ? " translate-x-0" : " translate-x-full")
         }
       >
@@ -89,12 +89,12 @@ export function EdgeSidePanel({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-primary hover:text-primary/80 absolute right-4 top-4 text-xl font-bold"
+            className="absolute top-4 right-4 text-xl font-bold text-primary hover:text-primary/80"
             onClick={onClose}
           >
             &times;
           </Button>
-          <h2 className="text-primary mb-4 text-xl font-bold">{t("edgePanel.settings")}</h2>
+          <h2 className="mb-4 text-xl font-bold text-primary">{t("edgePanel.settings")}</h2>
 
           {/* Edge Label */}
           <SettingsCard title={t("edgePanel.label")}>

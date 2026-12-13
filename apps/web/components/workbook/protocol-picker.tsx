@@ -182,12 +182,12 @@ export function ProtocolPicker({
                 className="w-full justify-start gap-2 text-sm"
                 onClick={() => setShowCreate(true)}
               >
-                <Plus className="text-node-measurement h-4 w-4" />
+                <Plus className="h-4 w-4 text-node-measurement" />
                 Create new protocol
               </Button>
 
               <div className="relative">
-                <Search className="text-muted-foreground absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+                <Search className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -200,7 +200,7 @@ export function ProtocolPicker({
                 {isProtocolsPending ? (
                   <div
                     role="status"
-                    className="text-muted-foreground flex items-center justify-center gap-2 py-3 text-xs"
+                    className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground"
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Loading protocols...
@@ -221,14 +221,14 @@ export function ProtocolPicker({
                       className="h-auto w-full justify-start gap-2 px-2 py-1.5 text-left font-normal"
                       onClick={() => handleSelect(p)}
                     >
-                      <Microscope className="text-node-measurement h-3.5 w-3.5 shrink-0" />
+                      <Microscope className="h-3.5 w-3.5 shrink-0 text-node-measurement" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{p.name}</p>
                         <PersonByline displayName={p.createdByName} />
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         {p.sortOrder !== null && (
-                          <Badge className="bg-secondary/30 text-primary text-[10px]">
+                          <Badge className="bg-secondary/30 text-[10px] text-primary">
                             Preferred
                           </Badge>
                         )}
@@ -239,7 +239,7 @@ export function ProtocolPicker({
                     </Button>
                   ))
                 ) : (
-                  <p className="text-muted-foreground py-3 text-center text-xs">
+                  <p className="py-3 text-center text-xs text-muted-foreground">
                     {search ? "No protocols found" : "No protocols available"}
                   </p>
                 )}

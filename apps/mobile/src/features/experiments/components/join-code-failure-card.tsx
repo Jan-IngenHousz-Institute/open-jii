@@ -59,7 +59,7 @@ interface FailureCardProps {
 export function FailureCard({ message, actionLabel, onAction, actionDisabled }: FailureCardProps) {
   return (
     <Card padded>
-      <Text className="text-on-surface text-center text-[14px] leading-5">{message}</Text>
+      <Text className="text-center text-[14px] leading-5 text-on-surface">{message}</Text>
       {actionLabel && onAction ? (
         <View className="mt-4">
           <Button

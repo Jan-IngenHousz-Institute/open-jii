@@ -70,7 +70,7 @@ function FeaturedResourceCard({ resource }: { resource: OrganizationResource }) 
       >
         <Card interactive className="flex-1 gap-2 p-4">
           <div className="flex items-start justify-between gap-2.5">
-            <span className="text-primary min-w-0 break-words text-sm font-semibold">
+            <span className="min-w-0 text-sm font-semibold break-words text-primary">
               {resource.name}
             </span>
             {/* The lock, not a "Public" badge on everything — as the resources card does. */}
@@ -78,7 +78,7 @@ function FeaturedResourceCard({ resource }: { resource: OrganizationResource }) 
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span
-                    className="text-muted-foreground shrink-0"
+                    className="shrink-0 text-muted-foreground"
                     aria-label={t("resourceVisibility.privateStatus")}
                   >
                     <Lock className="h-3 w-3" />
@@ -94,16 +94,16 @@ function FeaturedResourceCard({ resource }: { resource: OrganizationResource }) 
             nothing, so a device — which has no description column — keeps the card's
             height instead of reading as a shorter card in the grid. */}
           {resource.description ? (
-            <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {stripHtml(resource.description)}
             </p>
           ) : (
-            <p className="text-muted-foreground/70 text-xs italic leading-relaxed">
+            <p className="text-xs leading-relaxed text-muted-foreground/70 italic">
               {t("organizations.resources.noDescription")}
             </p>
           )}
 
-          <div className="text-muted-foreground mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs">
+          <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${RESOURCE_TYPE_COLOR[resource.type]}`}

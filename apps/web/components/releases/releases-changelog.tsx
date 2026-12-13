@@ -76,7 +76,7 @@ export function ReleasesChangelog({ entries, linkBaseHref }: ReleasesChangelogPr
       {feedEntries.length > 0 ? (
         <ReleaseNotesFeed entries={feedEntries} linkBaseHref={linkBaseHref} linkTarget="_self" />
       ) : (
-        !isAll && <p className="text-muted-foreground text-sm">{t("whatsNew.empty")}</p>
+        !isAll && <p className="text-sm text-muted-foreground">{t("whatsNew.empty")}</p>
       )}
     </div>
   );

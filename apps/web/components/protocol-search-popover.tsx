@@ -82,7 +82,7 @@ function ProtocolList({
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
               {/* Protocol name */}
               <div className="mb-1 flex items-center gap-1">
-                <h4 className="text-foreground truncate text-sm font-medium">{protocol.name}</h4>
+                <h4 className="truncate text-sm font-medium text-foreground">{protocol.name}</h4>
 
                 <IntentLink
                   href={`/${locale}/platform/protocols/${protocol.id}`}
@@ -93,7 +93,7 @@ function ProtocolList({
                   className="group p-1"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <ExternalLink className="group-hover:text-muted-foreground text-primary h-4 w-4 transition-colors" />
+                  <ExternalLink className="h-4 w-4 text-primary transition-colors group-hover:text-muted-foreground" />
                 </IntentLink>
 
                 {isPreferred && (
@@ -105,14 +105,14 @@ function ProtocolList({
                 )}
               </div>
               {/* Family */}
-              <div className="text-muted-foreground truncate text-xs">
+              <div className="truncate text-xs text-muted-foreground">
                 <span className="opacity-75">{t("experiments.family")}</span>{" "}
                 <span className="font-medium">{getSensorFamilyLabel(protocol.family)}</span>
               </div>
 
               {/* Created by */}
               {author && (
-                <div className="text-muted-foreground truncate text-xs">
+                <div className="truncate text-xs text-muted-foreground">
                   <span className="opacity-75">{t("experiments.createdBy")}</span>{" "}
                   <span className="font-medium">{author}</span>
                 </div>
@@ -139,8 +139,8 @@ function SearchStatus({ loading, hasProtocols, hasSearchQuery, searchValue }: Se
 
   if (loading) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-4 text-sm">
-        <div className="border-border border-t-primary mr-2 h-4 w-4 animate-spin rounded-full border-2"></div>
+      <div className="flex items-center justify-center py-4 text-sm text-muted-foreground">
+        <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"></div>
         {t("experiments.searchingProtocols")}
       </div>
     );
@@ -148,7 +148,7 @@ function SearchStatus({ loading, hasProtocols, hasSearchQuery, searchValue }: Se
 
   if (!hasProtocols && hasSearchQuery) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center py-6 text-sm">
+      <div className="flex flex-col items-center justify-center py-6 text-sm text-muted-foreground">
         <SearchX className="mb-2 h-8 w-8" />
         <span className="mb-1 font-medium">{t("experiments.noProtocolsFound")}</span>
         <span className="text-xs">
@@ -160,7 +160,7 @@ function SearchStatus({ loading, hasProtocols, hasSearchQuery, searchValue }: Se
 
   if (!hasProtocols && !hasSearchQuery) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center py-6 text-sm">
+      <div className="flex flex-col items-center justify-center py-6 text-sm text-muted-foreground">
         <span className="mb-1 font-medium">{t("experiments.noProtocolsAvailable")}</span>
         <span className="text-xs">{t("experiments.createFirstProtocol")}</span>
       </div>
@@ -194,7 +194,7 @@ function SearchField({ searchValue, onSearchChange, isAddingProtocol }: SearchFi
           variant="ghost"
           size="icon-xs"
           onClick={() => onSearchChange("")}
-          className="text-muted-foreground hover:text-foreground absolute right-3 top-1/2 z-10 -translate-y-1/2"
+          className="absolute top-1/2 right-3 z-10 -translate-y-1/2 text-muted-foreground hover:text-foreground"
         >
           <SearchX />
         </Button>

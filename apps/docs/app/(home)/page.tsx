@@ -63,10 +63,10 @@ export default function HomePage() {
         className="hidden dark:block"
         priority
       />
-      <h1 className="text-fd-foreground mt-8 max-w-3xl text-center text-4xl font-bold sm:text-5xl">
+      <h1 className="mt-8 max-w-3xl text-center text-4xl font-bold text-fd-foreground sm:text-5xl">
         Open science for photosynthesis research
       </h1>
-      <p className="text-fd-muted-foreground mt-4 max-w-2xl text-center text-lg">
+      <p className="mt-4 max-w-2xl text-center text-lg text-fd-muted-foreground">
         openJII connects your devices, experiments, and data in one open platform. These docs take
         you from your first measurement to shared, analysis-ready datasets.
       </p>
@@ -74,7 +74,7 @@ export default function HomePage() {
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/guide/get-started/quick-start"
-          className="bg-fd-primary text-fd-primary-foreground rounded-lg px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+          className="rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-semibold text-fd-primary-foreground transition-opacity hover:opacity-90"
         >
           Quick start: first measurement in ~10 minutes
         </Link>
@@ -82,7 +82,7 @@ export default function HomePage() {
           href={PLATFORM_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="border-fd-border text-fd-foreground hover:border-fd-primary rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors"
+          className="rounded-lg border border-fd-border px-5 py-2.5 text-sm font-semibold text-fd-foreground transition-colors hover:border-fd-primary"
         >
           Open the platform
         </a>
@@ -91,8 +91,8 @@ export default function HomePage() {
       <div className="mt-16 grid w-full max-w-4xl gap-6 sm:grid-cols-3">
         {highlights.map((item) => (
           <div key={item.title} className="text-center sm:text-left">
-            <h2 className="text-fd-primary text-lg font-semibold">{item.title}</h2>
-            <p className="text-fd-muted-foreground mt-2 text-sm">{item.description}</p>
+            <h2 className="text-lg font-semibold text-fd-primary">{item.title}</h2>
+            <p className="mt-2 text-sm text-fd-muted-foreground">{item.description}</p>
           </div>
         ))}
       </div>
@@ -102,20 +102,20 @@ export default function HomePage() {
           <Link
             key={section.href}
             href={section.href}
-            className="border-fd-border bg-fd-card hover:border-fd-primary group flex flex-col rounded-xl border p-6 text-left transition-colors"
+            className="group flex flex-col rounded-xl border border-fd-border bg-fd-card p-6 text-left transition-colors hover:border-fd-primary"
           >
-            <span className="text-fd-card-foreground text-xl font-semibold">{section.title}</span>
-            <span className="text-fd-muted-foreground mt-2 flex-1 text-sm">
+            <span className="text-xl font-semibold text-fd-card-foreground">{section.title}</span>
+            <span className="mt-2 flex-1 text-sm text-fd-muted-foreground">
               {section.description}
             </span>
-            <span className="text-fd-primary mt-4 text-sm font-medium group-hover:underline">
+            <span className="mt-4 text-sm font-medium text-fd-primary group-hover:underline">
               {section.linkText} →
             </span>
           </Link>
         ))}
       </div>
 
-      <p className="text-fd-muted-foreground mt-16 text-sm">
+      <p className="mt-16 text-sm text-fd-muted-foreground">
         openJII is open source:{" "}
         <a
           href={GITHUB_URL}

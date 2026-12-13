@@ -23,7 +23,7 @@ export async function AuthHeroSection({ locale }: AuthHeroSectionProps) {
     <div
       className={`hidden h-full w-full flex-col items-start justify-center md:flex ${heroForeground}`}
     >
-      <h2 className="text-4xl font-bold leading-tight sm:text-5xl md:text-6xl">
+      <h2 className="text-4xl leading-tight font-bold sm:text-5xl md:text-6xl">
         {t("auth.heroTitle").split(" ").slice(0, 3).join(" ")} <br />{" "}
         {t("auth.heroTitle").split(" ").slice(3).join(" ")}
       </h2>

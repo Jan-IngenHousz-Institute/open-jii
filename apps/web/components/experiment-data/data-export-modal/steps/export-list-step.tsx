@@ -74,7 +74,7 @@ export function ExportListStep({
     const errorMessage =
       parseApiError(error)?.message ?? t("experimentData.exportModal.unknownError");
     return (
-      <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-md border p-4 text-sm">
+      <div className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
         {t("experimentData.exportModal.error")}: {errorMessage}
       </div>
     );
@@ -84,20 +84,20 @@ export function ExportListStep({
     <div className="flex min-h-0 flex-col gap-4 pt-4">
       <DialogBody className="space-y-4">
         {isLoading ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("experimentData.exportModal.loadingExports")}
           </p>
         ) : exports.length === 0 ? (
           <Card className="items-center justify-center gap-0 py-8">
-            <div className="bg-background mb-3 flex h-16 w-16 items-center justify-center rounded-full">
-              <Download className="text-muted-foreground h-8 w-8" />
+            <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-background">
+              <Download className="h-8 w-8 text-muted-foreground" />
             </div>
-            <p className="text-muted-foreground text-center text-sm">
+            <p className="text-center text-sm text-muted-foreground">
               {t("experimentData.exportModal.noExports")}
             </p>
           </Card>
         ) : (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {t("experimentData.exportModal.exportCount", { count: exports.length })}
           </p>
         )}
@@ -142,7 +142,7 @@ export function ExportListStep({
           </Button>
         ) : creationStatus === "success" ? (
           <Button disabled className="gap-2">
-            <Check className="animate-in zoom-in-0 h-4 w-4 duration-300" />
+            <Check className="h-4 w-4 animate-in duration-300 zoom-in-0" />
             {t("experimentData.exportModal.exportCreated")}
           </Button>
         ) : (

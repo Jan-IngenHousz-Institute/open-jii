@@ -54,16 +54,16 @@ export function MetadataCard({
       )}
       style={deleteStatus !== "deleted" ? { maxHeight: 200 } : undefined}
     >
-      <div className="bg-muted shrink-0 rounded-md p-1.5">
-        <TableProperties className="text-muted-foreground h-4 w-4" />
+      <div className="shrink-0 rounded-md bg-muted p-1.5">
+        <TableProperties className="h-4 w-4 text-muted-foreground" />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="text-foreground truncate text-sm font-semibold">
+        <p className="truncate text-sm font-semibold text-foreground">
           {name ?? "Untitled metadata"}
         </p>
         {columnNames.length > 0 && (
-          <p className="text-muted-foreground truncate text-xs">
+          <p className="truncate text-xs text-muted-foreground">
             {columnNames.length <= 5
               ? columnNames.join(", ")
               : t("uploadModal.metadata.columnsTruncated", {
@@ -73,7 +73,7 @@ export function MetadataCard({
           </p>
         )}
 
-        <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <Rows3 className="h-3 w-3" />
             {rowCount} row{rowCount !== 1 ? "s" : ""}
@@ -100,7 +100,7 @@ export function MetadataCard({
           onClick={onEdit}
           disabled={deleteStatus !== "idle"}
         >
-          <Pencil className="text-muted-foreground h-4 w-4" />
+          <Pencil className="h-4 w-4 text-muted-foreground" />
         </Button>
         <Button
           variant="ghost"
@@ -111,11 +111,11 @@ export function MetadataCard({
           disabled={deleteStatus !== "idle"}
         >
           {deleteStatus === "deleted" ? (
-            <Check className="animate-in zoom-in-0 text-status-active-foreground h-4 w-4 duration-300" />
+            <Check className="h-4 w-4 animate-in text-status-active-foreground duration-300 zoom-in-0" />
           ) : deleteStatus === "deleting" ? (
-            <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : (
-            <Trash2 className="text-destructive h-4 w-4" />
+            <Trash2 className="h-4 w-4 text-destructive" />
           )}
         </Button>
       </div>

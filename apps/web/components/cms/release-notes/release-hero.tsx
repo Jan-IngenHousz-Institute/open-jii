@@ -84,7 +84,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
     >
       {hasMedia && (
         <div
-          className="bg-primary/5 relative min-h-56 lg:min-h-full"
+          className="relative min-h-56 bg-primary/5 lg:min-h-full"
           {...inspectorProps({ fieldId: "media" })}
         >
           {isImage ? (
@@ -123,7 +123,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
           />
           {dateLabel && (
             <span
-              className="text-muted-foreground font-mono text-xs tabular-nums"
+              className="font-mono text-xs text-muted-foreground tabular-nums"
               {...inspectorProps({ fieldId: "publishedAt" })}
             >
               {dateLabel}
@@ -132,7 +132,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
         </div>
 
         <Heading
-          className="text-foreground text-2xl font-semibold leading-tight tracking-tight md:text-3xl"
+          className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl"
           {...inspectorProps({ fieldId: "title" })}
         >
           {href ? (
@@ -140,7 +140,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
               href={href}
               target={linkTarget}
               rel={linkRel}
-              className="hover:text-primary transition-colors"
+              className="transition-colors hover:text-primary"
             >
               {live.title}
             </a>
@@ -151,7 +151,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
 
         {live.summary && (
           <p
-            className="text-muted-foreground text-base"
+            className="text-base text-muted-foreground"
             {...inspectorProps({ fieldId: "summary" })}
           >
             {live.summary}
@@ -165,7 +165,7 @@ export const ReleaseHero: React.FC<ReleaseHeroProps> = ({
                 href={href}
                 target={linkTarget}
                 rel={linkRel}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex w-fit items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+                className="inline-flex w-fit items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 {t("whatsNew.readMore")}
                 <ArrowRight className="size-3.5" />

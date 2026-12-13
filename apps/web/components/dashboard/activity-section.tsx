@@ -74,7 +74,7 @@ export function ActivitySection({ locale }: ActivitySectionProps) {
           signDisplay: "exceptZero",
         }).format(change);
 
-  const figure = <b className="text-foreground font-semibold tabular-nums" />;
+  const figure = <b className="font-semibold text-foreground tabular-nums" />;
   const countLine = (key: string, count: number) => (
     <span key={key}>
       <Trans t={t} i18nKey={`dashboard.activity.${key}`} count={count} components={{ b: figure }} />

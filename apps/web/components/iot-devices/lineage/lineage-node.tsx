@@ -82,7 +82,7 @@ export function LineageNode(props: NodeProps) {
       return (
         <>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground font-mono text-[11px]">
+            <span className="font-mono text-[11px] text-muted-foreground">
               {getSensorFamilyLabel(model.family)}
             </span>
             <IotDeviceStatusBadge
@@ -92,7 +92,7 @@ export function LineageNode(props: NodeProps) {
             />
           </div>
           {model.firmwareVersion !== null && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("iot.devices.lineage.firmware", { version: model.firmwareVersion })}
             </p>
           )}
@@ -104,7 +104,7 @@ export function LineageNode(props: NodeProps) {
       return (
         <>
           <p
-            className="text-muted-foreground truncate font-mono text-[11px]"
+            className="truncate font-mono text-[11px] text-muted-foreground"
             title={model.thingName}
           >
             {model.thingName}
@@ -112,7 +112,7 @@ export function LineageNode(props: NodeProps) {
           <div className="flex items-center gap-2">
             <ConnectivityDot connectivity={model.connectivity} />
             {model.uptimePercent !== null && (
-              <span className="text-muted-foreground text-xs">
+              <span className="text-xs text-muted-foreground">
                 {t("iot.devices.lineage.uptime", { percent: Math.round(model.uptimePercent) })}
               </span>
             )}
@@ -127,14 +127,14 @@ export function LineageNode(props: NodeProps) {
           <p className="text-xs">
             {t("iot.devices.lineage.measurementsInRange", { count: model.totalMeasurements })}
           </p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {model.lastDataAt === null
               ? t("iot.devices.monitoring.noData")
               : t("iot.devices.lineage.lastData", {
                   time: formatRelativeTime(model.lastDataAt, locale),
                 })}
           </p>
-          <p className="text-muted-foreground text-[11px]">{t("iot.devices.lineage.stages")}</p>
+          <p className="text-[11px] text-muted-foreground">{t("iot.devices.lineage.stages")}</p>
         </>
       );
     }
@@ -146,12 +146,12 @@ export function LineageNode(props: NodeProps) {
             {t("iot.devices.lineage.measurementsInRange", { count: model.count })}
           </p>
           {model.count === 0 && model.bound && (
-            <p className="text-status-stale-foreground text-xs">
+            <p className="text-xs text-status-stale-foreground">
               {t("iot.devices.monitoring.boundButSilent")}
             </p>
           )}
           {!model.bound && (
-            <p className="text-status-stale-foreground text-xs">
+            <p className="text-xs text-status-stale-foreground">
               {t("iot.devices.monitoring.notBound")}
             </p>
           )}
@@ -161,14 +161,14 @@ export function LineageNode(props: NodeProps) {
 
     if (model.kind === "unattributed" || model.kind === "attribution-other") {
       return (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {t("iot.devices.lineage.measurementsInRange", { count: model.count })}
         </p>
       );
     }
 
     return (
-      <p className="text-muted-foreground text-xs">
+      <p className="text-xs text-muted-foreground">
         {t(`iot.devices.lineage.${model.kind}Caption`)}
         {" · "}
         {t("iot.devices.lineage.measurementsInRange", { count: model.count })}
@@ -188,10 +188,10 @@ export function LineageNode(props: NodeProps) {
       {hasInput && <Handle type="target" position={Position.Left} className="!bg-border" />}
       {hasOutput && <Handle type="source" position={Position.Right} className="!bg-border" />}
       <div
-        className="absolute bottom-0 left-0 top-0 w-1"
+        className="absolute top-0 bottom-0 left-0 w-1"
         style={{ backgroundColor: style.accent }}
       />
-      <div className="space-y-1 py-2.5 pl-4 pr-3">
+      <div className="space-y-1 py-2.5 pr-3 pl-4">
         <div className="flex items-center gap-2">
           <span style={{ color: style.accent }}>
             <Icon size={16} strokeWidth={2} aria-hidden />

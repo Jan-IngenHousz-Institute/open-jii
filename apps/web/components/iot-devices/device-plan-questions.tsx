@@ -86,7 +86,7 @@ export function DevicePlanQuestions({ questions, onAnswersChange }: DevicePlanQu
         <div className="flex items-baseline justify-between gap-3 border-b pb-1.5">
           <h3 className="text-sm font-medium">{experimentName}</h3>
           {groupRequired.length > 0 && (
-            <span className="text-muted-foreground text-xs tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {t("iot.onboarding.answeredOfRequired", {
                 answered: groupAnswered,
                 required: groupRequired.length,
@@ -115,7 +115,7 @@ export function DevicePlanQuestions({ questions, onAnswersChange }: DevicePlanQu
         required.length > 0 ? (
           <span className="flex items-center gap-2">
             <Progress value={(answeredRequired / required.length) * 100} className="h-2 w-24" />
-            <span className="text-muted-foreground text-xs tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {t("iot.onboarding.answeredOfRequired", {
                 answered: answeredRequired,
                 required: required.length,

@@ -51,7 +51,7 @@ export function CollaboratorsAboutRow({
   return (
     <div className="space-y-1">
       <dt className="text-sm font-medium">{t("sharing.cardTitle")}</dt>
-      <dd className="text-muted-foreground min-w-0 text-sm">
+      <dd className="min-w-0 text-sm text-muted-foreground">
         <OrganizationAvatarTrail
           faces={faces}
           href={href}

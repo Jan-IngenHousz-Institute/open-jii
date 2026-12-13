@@ -145,12 +145,12 @@ export function OrganizationInviteDialog({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-muted-foreground text-xs">{t(`organizations.roleHints.${role}`)}</p>
+            <p className="text-xs text-muted-foreground">{t(`organizations.roleHints.${role}`)}</p>
             {/* What the button is about to do, before it is pressed. Said for a picked
                 account rather than for a typed address, where "an invitation is sent" is
                 already the obvious reading of the affordance. */}
             {selection?.kind === "user" && (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {t("organizations.invite.mustAccept", {
                   name: selection.displayName,
                   role: t(organizationRoleLabelKey(role)),

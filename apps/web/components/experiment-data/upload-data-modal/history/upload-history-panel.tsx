@@ -27,7 +27,7 @@ export function UploadHistoryPanel({
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium">{t("experimentData.uploadDataModal.history.title")}</h4>
         {hasUploads && (
-          <span className="text-muted-foreground text-xs">
+          <span className="text-xs text-muted-foreground">
             {t("experimentData.uploadDataModal.history.uploadCount", { count: uploads.length })}
           </span>
         )}

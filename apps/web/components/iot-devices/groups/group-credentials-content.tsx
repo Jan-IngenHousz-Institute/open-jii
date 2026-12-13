@@ -230,7 +230,7 @@ export function GroupCredentialsContent() {
           }
           trailing={
             eligibleMember ? undefined : (
-              <Badge variant="outline" className="text-muted-foreground font-normal">
+              <Badge variant="outline" className="font-normal text-muted-foreground">
                 {ineligibleReason(member)}
               </Badge>
             )
@@ -272,7 +272,7 @@ export function GroupCredentialsContent() {
                 size="sm"
                 value={action}
                 onValueChange={handleActionChange}
-                className="bg-muted w-fit rounded-md p-0.5"
+                className="w-fit rounded-md bg-muted p-0.5"
               >
                 <ToggleGroupItem value="issue">
                   {t("iot.groups.credentials.actionIssue")}
@@ -284,7 +284,7 @@ export function GroupCredentialsContent() {
                   {t("iot.groups.credentials.actionRevoke")}
                 </ToggleGroupItem>
               </ToggleGroup>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {t(`iot.groups.credentials.${action}Hint`)}
               </p>
             </CardContent>
@@ -312,7 +312,7 @@ export function GroupCredentialsContent() {
 
               <div className="flex items-center justify-end gap-4">
                 {isOverCap && (
-                  <p className="text-status-stale-foreground text-sm">
+                  <p className="text-sm text-status-stale-foreground">
                     {t("iot.groups.credentials.overCap", { max: MAX_BATCH })}
                   </p>
                 )}
@@ -351,19 +351,19 @@ export function GroupCredentialsContent() {
               )}
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="bg-muted/50 space-y-1 rounded-lg p-3">
+              <div className="space-y-1 rounded-lg bg-muted/50 p-3">
                 <p className="text-sm">
                   {t("iot.groups.credentials.devicesSelected", {
                     selected: selectedIds.length,
                     total: members.length,
                   })}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {t(`iot.groups.credentials.${action}Hint`)}
                 </p>
               </div>
               {batch === null ? (
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {t("iot.groups.credentials.railEmpty")}
                 </p>
               ) : (

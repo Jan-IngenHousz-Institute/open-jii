@@ -64,7 +64,7 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
           config={plotConfig}
         />
         {hasPairedValues && (
-          <p className="text-muted-foreground px-3 py-1 text-xs">
+          <p className="px-3 py-1 text-xs text-muted-foreground">
             {t("workspace.shelves.traceEmbeddedTimes")}
           </p>
         )}
@@ -82,12 +82,12 @@ export function TraceRenderer({ visualization, experimentId, data }: ChartRender
         )}
       </div>
       {!isLoading && !error && skippedRows > 0 && (
-        <p className="text-muted-foreground px-3 py-1 text-xs">
+        <p className="px-3 py-1 text-xs text-muted-foreground">
           {t("workspace.charts.traceRowsSkipped", { count: skippedRows })}
         </p>
       )}
       {!isLoading && !error && omittedCurves > 0 && (
-        <p className="text-muted-foreground px-3 py-1 text-xs">
+        <p className="px-3 py-1 text-xs text-muted-foreground">
           {t("workspace.charts.traceDrawingLimit", { count: omittedCurves })}
         </p>
       )}

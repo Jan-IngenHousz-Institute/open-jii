@@ -46,7 +46,7 @@ export function GroupThroughputTable({ series, axis, locale }: GroupThroughputTa
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.key}>
-              <TableCell className="text-muted-foreground text-sm tabular-nums">
+              <TableCell className="text-sm text-muted-foreground tabular-nums">
                 {formatTimestamp(row.bucketStart, locale)}
               </TableCell>
               <TableCell className="text-sm">{row.name}</TableCell>

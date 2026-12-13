@@ -98,7 +98,7 @@ export function ExperimentJoinCta({
           size="lg"
         />
         {noWorkbook ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-center text-[12px] text-muted-body">
             {t("experiments:detail.noWorkbook")}
           </Text>
         ) : null}
@@ -138,7 +138,7 @@ export function ExperimentJoinCta({
           isLoading={isCancelling}
         />
         {isOffline ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-center text-[12px] text-muted-body">
             {t("experiments:join.offlineHint")}
           </Text>
         ) : null}
@@ -155,7 +155,7 @@ export function ExperimentJoinCta({
         size="lg"
       />
       {isOffline ? (
-        <Text className="text-muted-body text-center text-[12px]">
+        <Text className="text-center text-[12px] text-muted-body">
           {t("experiments:join.offlineHint")}
         </Text>
       ) : null}
@@ -164,7 +164,7 @@ export function ExperimentJoinCta({
         accessibilityRole="button"
         className="items-center py-2 active:opacity-60"
       >
-        <Text className="text-primary text-[13px]">{t("experiments:join.haveCode")}</Text>
+        <Text className="text-[13px] text-primary">{t("experiments:join.haveCode")}</Text>
       </Pressable>
       <ExperimentJoinRequestSheet ref={requestSheetRef} experimentId={id} experimentName={name} />
       <JoinCodeEntrySheet ref={codeSheetRef} />

@@ -44,7 +44,7 @@ export function OrganizationDetailTabs({ organization, children }: OrganizationD
   if (!isMember) {
     return (
       <div className="flex flex-1 flex-col">
-        <div className="border-border border-b pb-5">
+        <div className="border-b border-border pb-5">
           <OrganizationHeader organization={organization} />
         </div>
         <div className="mt-6 flex flex-1 flex-col">{children}</div>

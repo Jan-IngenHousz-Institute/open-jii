@@ -69,18 +69,18 @@ export function OrganizationAboutCard({
         untranslated on the German and Dutch locales.
       */}
       {organization.description ? (
-        <div className="text-muted-foreground mt-2 text-sm leading-relaxed">
+        <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
           <RichTextRenderer content={organization.description} />
         </div>
       ) : (
-        <p className="text-muted-foreground mt-2 text-sm">
+        <p className="mt-2 text-sm text-muted-foreground">
           {t("organizations.about.noDescription")}
         </p>
       )}
 
       {/* Stacked label over value at `DetailsSidebarCard`'s scale — stacked rather than
           a fixed label column, so nothing competes for width here. */}
-      <dl className="border-border mt-4 space-y-3 border-t pt-4">
+      <dl className="mt-4 space-y-3 border-t border-border pt-4">
         {organization.type ? (
           <Row label={t("organizations.fields.type")}>
             {t(organizationTypeLabelKey(organization.type))}
@@ -95,7 +95,7 @@ export function OrganizationAboutCard({
               href={website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary inline-flex max-w-full items-center gap-1 hover:underline"
+              className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
             >
               {/* The host alone: a full URL wraps out of a narrow column. */}
               <span className="truncate">{websiteHost(website)}</span>
@@ -141,7 +141,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="space-y-1">
       <dt className="text-sm font-medium">{label}</dt>
-      <dd className="text-muted-foreground min-w-0 text-sm">{children}</dd>
+      <dd className="min-w-0 text-sm text-muted-foreground">{children}</dd>
     </div>
   );
 }

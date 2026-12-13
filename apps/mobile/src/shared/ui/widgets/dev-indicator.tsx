@@ -28,9 +28,9 @@ export function DevIndicator({ size, color, focused }: Props & { focused?: boole
           right: -size * 0.1,
           backgroundColor: devColor,
         }}
-        className="border-surface absolute rounded-[3px] border-[1.5px] px-[3px]"
+        className="absolute rounded-[3px] border-[1.5px] border-surface px-[3px]"
       >
-        <Text style={{ fontSize: size * 0.25 }} className="text-surface font-black">
+        <Text style={{ fontSize: size * 0.25 }} className="font-black text-surface">
           DEV
         </Text>
       </View>

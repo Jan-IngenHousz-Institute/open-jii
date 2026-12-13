@@ -51,9 +51,9 @@ export function ProtocolResultsDisplay({ testResult }: ProtocolResultsDisplayPro
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               {testResult.success ? (
-                <CheckCircle2 className="text-status-active-foreground h-4 w-4 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-status-active-foreground" />
               ) : (
-                <AlertCircle className="text-destructive h-4 w-4 shrink-0" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
               )}
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium">
@@ -61,7 +61,7 @@ export function ProtocolResultsDisplay({ testResult }: ProtocolResultsDisplayPro
                     ? t("iot.protocolRunner.success")
                     : t("iot.protocolRunner.failed")}
                 </div>
-                <div className="text-muted-foreground truncate text-xs">
+                <div className="truncate text-xs text-muted-foreground">
                   {testResult.timestamp.toLocaleTimeString()} • {testResult.executionTime}ms
                 </div>
               </div>
@@ -77,25 +77,25 @@ export function ProtocolResultsDisplay({ testResult }: ProtocolResultsDisplayPro
                 {t("iot.protocolRunner.responseData")}
               </div>
               <div className="relative flex min-h-0 flex-1 flex-col">
-                <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
                   <JsonFormatToggle style={style} onToggle={toggleStyle} />
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="bg-background hover:bg-accent shadow-xs h-7 w-7 border"
+                    className="h-7 w-7 border bg-background shadow-xs hover:bg-accent"
                     onClick={handleCopy}
                     aria-label={copied ? tCommon("common.copied") : tCommon("common.copy")}
                     title={copied ? tCommon("common.copied") : tCommon("common.copy")}
                   >
                     {copied ? (
-                      <Check className="text-status-active-foreground h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5 text-status-active-foreground" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
                   </Button>
                 </div>
-                <div className="bg-muted/30 min-h-[12rem] flex-1 overflow-auto rounded border">
-                  <pre className="whitespace-pre-wrap break-words p-3 pr-20 text-xs">
+                <div className="min-h-[12rem] flex-1 overflow-auto rounded border bg-muted/30">
+                  <pre className="p-3 pr-20 text-xs break-words whitespace-pre-wrap">
                     {responseJson}
                   </pre>
                 </div>
@@ -115,11 +115,11 @@ export function ProtocolResultsDisplay({ testResult }: ProtocolResultsDisplayPro
           className="flex min-h-24 flex-1 items-center justify-center"
         >
           <div className="text-center">
-            <Play className="text-muted-foreground/20 mx-auto mb-1.5 h-6 w-6" />
-            <div className="text-muted-foreground text-xs">
+            <Play className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/20" />
+            <div className="text-xs text-muted-foreground">
               {t("iot.protocolRunner.noResultsYet")}
             </div>
-            <div className="text-muted-foreground/60 text-xs">
+            <div className="text-xs text-muted-foreground/60">
               {t("iot.protocolRunner.runProtocolToSeeResults")}
             </div>
           </div>

@@ -35,7 +35,7 @@ export function CalibrationWriteBlock({ name, block, result }: CalibrationWriteB
   function renderOutcome() {
     if (result === undefined) {
       return (
-        <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           <CircleDashed className="size-3.5 shrink-0" aria-hidden />
           {t("iot.calibration.write.pending")}
         </span>
@@ -63,8 +63,8 @@ export function CalibrationWriteBlock({ name, block, result }: CalibrationWriteB
   function renderCoefficient([coefficient, value]: (typeof coefficients)[number]) {
     return (
       <div key={coefficient} className="space-y-0.5">
-        <dt className="text-muted-foreground text-xs">{coefficient}</dt>
-        <dd className="wrap-break-word font-mono text-sm">{formatCoefficientValue(value)}</dd>
+        <dt className="text-xs text-muted-foreground">{coefficient}</dt>
+        <dd className="font-mono text-sm wrap-break-word">{formatCoefficientValue(value)}</dd>
       </div>
     );
   }
@@ -77,7 +77,7 @@ export function CalibrationWriteBlock({ name, block, result }: CalibrationWriteB
       </div>
       <dl className="space-y-2">{coefficients.map(renderCoefficient)}</dl>
       {result?.error !== undefined && (
-        <p className="text-destructive font-mono text-xs">{result.error}</p>
+        <p className="font-mono text-xs text-destructive">{result.error}</p>
       )}
     </div>
   );

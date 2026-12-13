@@ -56,8 +56,8 @@ export function AlertDialog() {
           className={clsx("bg-card w-[85%] max-w-sm rounded-2xl p-4 pb-2.5")}
           onPress={(e) => e.stopPropagation()}
         >
-          <Text className="text-card-foreground mb-2 text-left text-lg font-semibold">{title}</Text>
-          <Text className="text-card-foreground mb-4 text-left text-sm font-normal">{message}</Text>
+          <Text className="mb-2 text-left text-lg font-semibold text-card-foreground">{title}</Text>
+          <Text className="mb-4 text-left text-sm font-normal text-card-foreground">{message}</Text>
 
           <View className="gap-3.5">
             {buttons.map((button, index) => {

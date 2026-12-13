@@ -41,14 +41,14 @@ export function OrganizationAvatarTrail({
   return (
     <IntentLink
       href={href}
-      className="hover:bg-muted/50 group -mx-2 flex items-center gap-3 rounded-md px-2 py-1 transition-colors"
+      className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-muted/50"
     >
       {isPending ? (
         <div className="flex -space-x-2" aria-hidden>
           {[0, 1, 2].map((bubble) => (
             <div
               key={bubble}
-              className="ring-background bg-muted h-6 w-6 animate-pulse rounded-full ring-2"
+              className="h-6 w-6 animate-pulse rounded-full bg-muted ring-2 ring-background"
             />
           ))}
         </div>
@@ -59,11 +59,11 @@ export function OrganizationAvatarTrail({
               key={face.id}
               avatarUrl={face.avatarUrl}
               name={face.name}
-              className="ring-background bg-muted h-6 w-6 text-[10px] ring-2"
+              className="h-6 w-6 bg-muted text-[10px] ring-2 ring-background"
             />
           ))}
           {remainder > 0 ? (
-            <div className="ring-background bg-muted text-muted-foreground flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold ring-2">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-background">
               +{remainder}
             </div>
           ) : null}
@@ -71,7 +71,7 @@ export function OrganizationAvatarTrail({
       ) : null}
 
       {/* `text-sm` to match the other values in the About card's list. */}
-      <span className="text-muted-foreground group-hover:text-foreground text-sm transition-colors">
+      <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground">
         {label}
       </span>
     </IntentLink>

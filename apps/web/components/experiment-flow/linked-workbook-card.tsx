@@ -217,8 +217,8 @@ export function LinkedWorkbookCard({
       <CardContent className="py-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
-              <BookOpen className="text-muted-foreground h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">
+              <BookOpen className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="min-w-0">
               {isRenaming ? (
@@ -279,7 +279,7 @@ export function LinkedWorkbookCard({
                         size="icon-xs"
                         onClick={startRename}
                         aria-label={t("flow.renameWorkbook")}
-                        className="text-muted-foreground hover:text-foreground shrink-0"
+                        className="shrink-0 text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -288,7 +288,7 @@ export function LinkedWorkbookCard({
 
                   <div className="flex flex-wrap items-center gap-2">
                     {workbook && (
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-xs text-muted-foreground">
                         {tWorkbook("workbooks.lastUpdate")}: {formatDate(workbook.updatedAt)}
                         {author && <> · {author}</>}
                       </p>
@@ -310,7 +310,7 @@ export function LinkedWorkbookCard({
                         onClick={() => setHistoryOpen(true)}
                         aria-label={t("flow.versionHistory.open")}
                         title={t("flow.versionHistory.open")}
-                        className="text-muted-foreground hover:text-foreground shrink-0"
+                        className="shrink-0 text-muted-foreground hover:text-foreground"
                       >
                         <History className="h-3.5 w-3.5" />
                       </Button>
@@ -355,7 +355,7 @@ export function LinkedWorkbookCard({
         </div>
 
         {plainDescription && (
-          <p className="text-muted-foreground mt-3 line-clamp-2 text-sm">{plainDescription}</p>
+          <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{plainDescription}</p>
         )}
       </CardContent>
 
@@ -375,7 +375,7 @@ export function LinkedWorkbookCard({
                 upgradeState === "upgrading" && "animate-spin",
               )}
             />
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {hasNewerPublished ? (
                 <>
                   v{latestVersion.version} is available{" "}
@@ -396,7 +396,7 @@ export function LinkedWorkbookCard({
           <Button
             size="sm"
             variant="ghost"
-            className="text-status-active-foreground hover:bg-status-active hover:text-status-active-foreground h-7 gap-1.5 text-xs font-medium"
+            className="h-7 gap-1.5 text-xs font-medium text-status-active-foreground hover:bg-status-active hover:text-status-active-foreground"
             disabled={upgradeState === "upgrading"}
             onClick={() => setReviewOpen(true)}
           >
@@ -416,11 +416,11 @@ export function LinkedWorkbookCard({
       )}
 
       {upgradeState === "success" && (
-        <div className="animate-version-pop bg-status-active/50 flex items-center gap-2 border-t px-4 py-2.5">
-          <div className="bg-status-active-foreground flex h-5 w-5 items-center justify-center rounded-full">
-            <Check className="text-status-active h-3 w-3" />
+        <div className="flex animate-version-pop items-center gap-2 border-t bg-status-active/50 px-4 py-2.5">
+          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-status-active-foreground">
+            <Check className="h-3 w-3 text-status-active" />
           </div>
-          <p className="text-status-active-foreground text-xs font-medium">
+          <p className="text-xs font-medium text-status-active-foreground">
             Upgraded to v{latestVersion.version}
           </p>
         </div>

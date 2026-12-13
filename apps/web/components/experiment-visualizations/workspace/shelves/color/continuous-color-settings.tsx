@@ -161,7 +161,7 @@ export function ContinuousColorSettings({
       />
 
       <div>
-        <div className="text-muted-foreground mb-1 text-xs font-medium">
+        <div className="mb-1 text-xs font-medium text-muted-foreground">
           {t("workspace.shelves.preview")}
         </div>
         <ColorscaleSwatch gradient={previewGradient} className="h-5 w-full" />

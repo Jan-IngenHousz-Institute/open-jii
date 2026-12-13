@@ -240,7 +240,7 @@ function JoinCodeDialogBody({ experimentId }: { experimentId: string }) {
     return (
       <>
         {header()}
-        <p className="text-muted-foreground text-sm">{t("joinCode.loading")}</p>
+        <p className="text-sm text-muted-foreground">{t("joinCode.loading")}</p>
       </>
     );
   }
@@ -252,7 +252,7 @@ function JoinCodeDialogBody({ experimentId }: { experimentId: string }) {
       <>
         {header()}
         <div className="space-y-3">
-          <p className="text-destructive text-sm">{t("joinCode.loadFailed")}</p>
+          <p className="text-sm text-destructive">{t("joinCode.loadFailed")}</p>
           <Button variant="outline" onClick={() => void query.refetch()}>
             {t("joinCode.retry")}
           </Button>
@@ -286,7 +286,7 @@ function JoinCodeDialogBody({ experimentId }: { experimentId: string }) {
       <>
         {header()}
         <div className="space-y-4">
-          <p className="bg-status-stale text-status-stale-foreground rounded-md px-3 py-2 text-sm">
+          <p className="rounded-md bg-status-stale px-3 py-2 text-sm text-status-stale-foreground">
             {t("joinCode.expiredBanner", {
               code: formattedCode,
               date: formatShortDate(expiresAtValue, locale),
@@ -317,7 +317,7 @@ function JoinCodeDialogBody({ experimentId }: { experimentId: string }) {
           <p ref={codeRef} tabIndex={-1} className="font-mono text-4xl font-bold tracking-widest">
             {formattedCode}
           </p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {expiresAtValue === null
               ? t("joinCode.neverExpires")
               : t("joinCode.expiresOn", { date: formatShortDate(expiresAtValue, locale) })}

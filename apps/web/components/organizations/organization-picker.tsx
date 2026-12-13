@@ -68,14 +68,14 @@ export function OrganizationPicker({
         <SelectContent>
           {personal ? (
             <>
-              <SelectGroup className="bg-muted/50 -mx-1 -mt-1 block border-b px-1 pb-1 pt-1">
+              <SelectGroup className="-mx-1 -mt-1 block border-b bg-muted/50 px-1 pt-1 pb-1">
                 <SelectItem value={personal.id} className="py-2">
                   <span className="flex items-center gap-2">
                     <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     {t("organizations.picker.personal")}
                   </span>
                 </SelectItem>
-                <p className="text-muted-foreground px-2 pb-1 text-xs leading-relaxed">
+                <p className="px-2 pb-1 text-xs leading-relaxed text-muted-foreground">
                   {t("organizations.picker.personalCaption")}
                 </p>
               </SelectGroup>
@@ -89,7 +89,7 @@ export function OrganizationPicker({
           ))}
         </SelectContent>
       </Select>
-      <p className="text-muted-foreground text-xs">{t("organizations.picker.hint")}</p>
+      <p className="text-xs text-muted-foreground">{t("organizations.picker.hint")}</p>
       <DocsHelpLink path="/guide/sharing/choosing-the-owning-workspace" />
     </div>
   );
