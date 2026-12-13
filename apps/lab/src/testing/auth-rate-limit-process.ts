@@ -1,7 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { database } from "../db/client.server.ts";
 
 const server = await createServer({
+	root: fileURLToPath(new URL("../../", import.meta.url)),
 	configFile: false,
 	logLevel: "silent",
 	optimizeDeps: { noDiscovery: true },

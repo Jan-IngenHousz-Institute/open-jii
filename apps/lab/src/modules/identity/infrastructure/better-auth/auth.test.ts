@@ -903,7 +903,7 @@ it("observes membership in the five-minute recheck for administrators without en
 	).toBeGreaterThan(0);
 });
 
-it("resolves the exact openJII subject stored by Better Auth 1.6.23 without creating another account", async () => {
+it("reuses an existing openJII account with a case-sensitive 1.6.23 subject", async () => {
 	profile = {
 		sub: "Existing-OpenJII-0007",
 		email: "existing-openjii@example.invalid",
@@ -940,10 +940,19 @@ it("resolves the exact openJII subject stored by Better Auth 1.6.23 without crea
 });
 
 it("keeps claims server-owned and sessions host-only on the production origin", async () => {
+	profile = {
+		sub: "https-openjii",
+		email: "https-openjii@example.invalid",
+		name: "HTTPS fixture",
+		email_verified: true,
+		orgs: [],
+		registered: true,
+	};
+	const origin = "https://lab.openjii.org";
 	const auth = createAuth({
 		...baseEnv,
 		...openjiiEnv(),
-		BETTER_AUTH_URL: "https://lab.openjii.org",
+		BETTER_AUTH_URL: origin,
 	}, store.db);
 	expect(auth.options.account?.accountLinking?.enabled).toBe(false);
 	expect(auth.options.emailAndPassword?.enabled).toBe(false);
@@ -951,13 +960,20 @@ it("keeps claims server-owned and sessions host-only on the production origin", 
 		...auth.options.user?.additionalFields,
 		...auth.options.session?.additionalFields,
 	})) expect(field.input).toBe(false);
-	const cookie = (await auth.$context).authCookies.sessionToken;
-	expect(cookie.name).toBe("__Secure-jii-assets.session_token");
-	expect(cookie.attributes).toMatchObject({
-		httpOnly: true,
-		secure: true,
-		sameSite: "lax",
-		path: "/",
-	});
-	expect(cookie.attributes.domain).toBeUndefined();
+	expect(auth.options.plugins?.at(-1)?.id).toBe("tanstack-start-cookies");
+	const response = await auth.handler(
+		new Request(`${origin}/api/auth/sign-in/openjii`, {
+			method: "POST",
+			headers: { Origin: origin, "Content-Type": "application/json", cookie: remoteCookie },
+			body: JSON.stringify({ redirect: "/" }),
+		}),
+	);
+	expect(response.status).toBe(200);
+	const attributes = response.headers.getSetCookie()
+		.find((value) => value.startsWith("__Secure-jii-assets.session_token="))
+		?.split(/;\s*/).slice(1);
+	expect(attributes).toEqual(expect.arrayContaining([
+		"HttpOnly", "Secure", "SameSite=Lax", "Path=/",
+	]));
+	expect(attributes?.some((part) => /^domain=/i.test(part))).toBe(false);
 });

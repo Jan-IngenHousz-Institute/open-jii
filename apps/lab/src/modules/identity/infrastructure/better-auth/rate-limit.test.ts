@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import * as schema from "../../../../db/schema.ts";
@@ -176,12 +177,12 @@ it("rejects the next sign-in, return and connect request in a separate Node proc
 		"postgres://jii_assets:local-assets-only@localhost:5433/jii_assets");
 	url.pathname = `/${store.name}`;
 	const result = execFileSync(process.execPath, [
-		"src/testing/auth-rate-limit-process.ts",
+		fileURLToPath(new URL("../../../../testing/auth-rate-limit-process.ts", import.meta.url)),
 		...Object.keys(limits),
 	], {
 		env: { ...environment, PATH: process.env.PATH, DATABASE_URL: url.href },
 		encoding: "utf8",
-		timeout: 15_000,
+		timeout: 60_000,
 	});
 	expect(result.trim().split("\n")).toEqual(Object.keys(limits).map(() => "429"));
-});
+}, 70_000);

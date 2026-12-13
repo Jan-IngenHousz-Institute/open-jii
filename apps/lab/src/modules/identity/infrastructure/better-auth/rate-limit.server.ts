@@ -65,6 +65,7 @@ export function authRateLimit(db: Database) {
 			"/openjii-return": { window: 60, max: 120 },
 			"/connect/openjii/*": { window: 60, max: 10 },
 		},
+		// Keep consume as one conditional upsert. Built-in database storage reads first.
 		customStorage: {
 			async consume(key: string, rule: { window: number; max: number }) {
 				const hashedKey = createHash("sha256").update(key).digest("hex");
