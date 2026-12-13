@@ -183,6 +183,15 @@ try {
     );
   }
 
+  for (const dir of ["apps/web/app", "apps/docs/app/guide"]) {
+    for (const name of ["opengraph-image", "twitter-image", "icon"]) {
+      fixture(`${dir}/${name}.tsx`, 'export const logo = <img src="/logo.png" />;');
+    }
+    fixture(`${dir}/page.tsx`, 'export const logo = <img src="/logo.png" />;', [
+      "warn:no-img-element",
+    ]);
+  }
+
   const diagnostics = lint(".");
   const actual = new Map();
   for (const { filename, severity, code, message } of diagnostics) {

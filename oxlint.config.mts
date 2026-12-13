@@ -244,6 +244,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/{web,docs}/app/**/{opengraph-image,twitter-image,icon}.*"],
+      rules: {
+        "nextjs/no-img-element": "off",
+      },
+    },
+    {
       files: ["apps/{web,status}/**/*.tsx", "packages/ui/src/**/*.tsx"],
       rules: {
         "theme/tokens": "error",
