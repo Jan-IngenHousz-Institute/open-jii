@@ -336,6 +336,18 @@ test("public navigation opens the dashboard and signed-in visitors skip login", 
   await page.goto(`${origin}/login?redirect=%2Faccount`);
   await expect(page).toHaveURL(`${origin}/account`);
 });
+test("closing the shortcut palette with no opener focuses the page content", async ({ page }) => {
+  await signIn(page, "member");
+  await page.goto(`${origin}/assets`, { waitUntil: "networkidle" });
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Search equipment" });
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(page.locator("#equipment-content")).toBeFocused();
+});
+
 test("input boundaries have 3:1 non-text contrast in both themes", async ({ page }) => {
   await signIn(page, "member");
   for (const theme of ["light", "dark"]) {
