@@ -2,12 +2,13 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
 import { SeedLotFinder } from "../../../components/seeds/lot-finder.tsx";
 import { SeedRegistrationDialog } from "../../../components/seeds/registration-dialog.tsx";
 import { SeedCollectionDefaultsPanel } from "../../../components/seeds/status-panel.tsx";
-import { Button } from "../../../components/ui/button.tsx";
 import {
   SEED_FINDER_OVERFLOW,
   seedFinderSearch,

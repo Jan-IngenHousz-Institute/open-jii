@@ -2,10 +2,10 @@ import { useForm } from "@tanstack/react-form";
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
-import { Button } from "../../../components/ui/button.tsx";
 import { parseSeedScan, seedScanError } from "../../../modules/seeds/core/rules/scan.ts";
 export const Route = createFileRoute("/_protected/seeds/scan")({
   component: Scan,

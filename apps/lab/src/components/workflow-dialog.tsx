@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -20,7 +21,6 @@ import { canonicalSerial } from "../modules/equipment/core/rules/unit-identity.t
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
 import { PanelPolarityFields } from "./panel-polarity-fields.tsx";
 import type { PanelChecks } from "./panel-polarity-fields.tsx";
-import { Button } from "./ui/button.tsx";
 import { Choice } from "./ui/choice.tsx";
 import {
   Dialog,

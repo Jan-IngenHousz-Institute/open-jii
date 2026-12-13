@@ -1,10 +1,11 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 
+import { Button } from "@repo/ui/components/button";
+
 import {
   SeedLabelNavigation,
   SeedLabelQueueProvider,
 } from "../../components/seeds/label-queue.tsx";
-import { Button } from "../../components/ui/button.tsx";
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
 import { seedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
 import { getSeedCollection } from "../../modules/seeds/presentation/seeds.functions.ts";

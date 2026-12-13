@@ -2,6 +2,8 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { seedTrialHarvestsQuery } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import {
   seedSowingPacketsQuery,
@@ -10,7 +12,6 @@ import {
 import type { SeedTrialQueryScope } from "../../modules/seeds/presentation/seeds-trials-query.ts";
 import { DataTable } from "../data-table.tsx";
 import type { DataColumn } from "../data-table.tsx";
-import { Button } from "../ui/button.tsx";
 import {
   Dialog,
   DialogContent,

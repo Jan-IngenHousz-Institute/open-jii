@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { getAccountConnections } from "../../modules/identity/presentation/account-connections.functions.ts";
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
-import { Button } from "../ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card.tsx";
 
 interface Preview {

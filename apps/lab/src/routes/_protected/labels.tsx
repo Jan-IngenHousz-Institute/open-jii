@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
 import { z } from "zod";
 
-import { Button } from "../../components/ui/button.tsx";
+import { Button } from "@repo/ui/components/button";
+
 import { labelOrigin } from "../../modules/equipment/presentation/csv.functions.ts";
 import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
 export const Route = createFileRoute("/_protected/labels")({

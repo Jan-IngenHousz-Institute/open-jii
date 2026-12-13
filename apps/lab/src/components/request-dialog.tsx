@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -13,7 +14,6 @@ import { capacityQuery, requestCommand } from "../modules/equipment/core/models/
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
 import { getCapacity } from "../modules/equipment/presentation/requests.functions.ts";
-import { Button } from "./ui/button.tsx";
 import { Choice } from "./ui/choice.tsx";
 import {
   Dialog,

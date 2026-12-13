@@ -1,9 +1,10 @@
 import { createFileRoute, redirect, useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import termsSource from "../../content/legal/terms.md?raw";
 import { PublicLayout } from "../components/public-layout.tsx";
-import { Button } from "../components/ui/button.tsx";
 import { Markdown, parseMarkdown } from "../lib/markdown.tsx";
 import { TERMS_VERSION } from "../modules/identity/core/models/terms-version.ts";
 import {

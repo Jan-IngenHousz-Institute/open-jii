@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 
+import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -22,7 +23,6 @@ import { kitRoleLabels, mappingKitRole } from "../modules/equipment/core/rules/k
 import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions.ts";
 import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query.ts";
 import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions.ts";
-import { Button } from "./ui/button.tsx";
 import {
   Dialog,
   DialogContent,

@@ -2,9 +2,10 @@ import { useLocation } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent.ts";
 import { getAnalytics } from "../modules/analytics/presentation/analytics-client.ts";
-import { Button } from "./ui/button.tsx";
 import {
   Dialog,
   DialogContent,

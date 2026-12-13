@@ -2,9 +2,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
-import { Button } from "../../../components/ui/button.tsx";
 import { WorkflowDialog } from "../../../components/workflow-dialog.tsx";
 import { registerQuery } from "../../../modules/equipment/presentation/register-query.ts";
 import type { Register } from "../../../modules/equipment/presentation/register-query.ts";

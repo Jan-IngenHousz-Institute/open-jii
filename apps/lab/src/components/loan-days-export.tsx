@@ -1,12 +1,12 @@
 import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
 import { loanDaysPeriod } from "../modules/equipment/core/models/loan-days.ts";
 import { downloadLoanDays } from "../modules/equipment/presentation/loan-days.functions.ts";
-import { Button } from "./ui/button.tsx";
 
 export function LoanDaysExport() {
   const [error, setError] = useState("");

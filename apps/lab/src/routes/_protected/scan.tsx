@@ -2,10 +2,10 @@ import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
-import { Button } from "../../components/ui/button.tsx";
 import { captureAnalytics } from "../../modules/analytics/presentation/analytics-client.ts";
 export const Route = createFileRoute("/_protected/scan")({ component: Scan });
 interface BarcodeReader {

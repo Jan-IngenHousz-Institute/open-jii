@@ -11,17 +11,18 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@repo/ui/components/collapsible";
+import { ThemeToggle } from "@repo/ui/components/theme";
 
 import { appRevision, appVersion } from "../../lib/build-info.ts";
 import { legalLinks } from "../../lib/legal.ts";
 import { CookieSettingsButton } from "../analytics-consent.tsx";
 import { OpenJiiLogo } from "../openjii-logo.tsx";
-import { Button } from "../ui/button.tsx";
 import {
   Sidebar,
   SidebarContent,
@@ -39,7 +40,6 @@ import {
   SidebarRail,
   useSidebar,
 } from "../ui/sidebar.tsx";
-import { ThemeToggle } from "../ui/theme.tsx";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./command-events.ts";
 import { NavUser } from "./nav-user.tsx";
 import type { ShellUser } from "./nav-user.tsx";

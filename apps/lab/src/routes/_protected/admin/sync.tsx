@@ -3,11 +3,12 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+
 import { DataTable } from "../../../components/data-table.tsx";
 import type { DataColumn } from "../../../components/data-table.tsx";
 import { FleetFreshness } from "../../../components/fleet-freshness.tsx";
-import { Badge } from "../../../components/ui/badge.tsx";
-import { Button } from "../../../components/ui/button.tsx";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
 import { syncRunsQuery } from "../../../modules/telemetry/presentation/telemetry-query.ts";
 import { syncNow } from "../../../modules/telemetry/presentation/telemetry.functions.ts";

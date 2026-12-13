@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -22,7 +23,6 @@ import {
   moveSeedPacket,
   removeSeedPlace,
 } from "../../modules/seeds/presentation/seeds-storage.functions.ts";
-import { Button } from "../ui/button.tsx";
 import {
   Dialog,
   DialogContent,

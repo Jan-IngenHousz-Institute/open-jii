@@ -1,7 +1,8 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 
+import { Button } from "@repo/ui/components/button";
+
 import { PublicLayout } from "../../components/public-layout.tsx";
-import { Button } from "../../components/ui/button.tsx";
 import { seedLabelCode } from "../../modules/seeds/core/models/label.ts";
 import { resolveSeedLabel } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
 export const Route = createFileRoute("/l/$code")({

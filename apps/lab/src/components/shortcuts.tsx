@@ -8,10 +8,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
-import { Button } from "./ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog.tsx";
 
 function Bindings({ show }: { show: () => void }) {

@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -24,8 +26,6 @@ import {
   setSeedLotLifecycle,
   setSeedLotThreshold,
 } from "../../modules/seeds/presentation/seeds-status.functions.ts";
-import { Badge } from "../ui/badge.tsx";
-import { Button } from "../ui/button.tsx";
 
 const attentionLabels: Record<SeedLotAttention, string> = {
   unknown: "Stock unknown",

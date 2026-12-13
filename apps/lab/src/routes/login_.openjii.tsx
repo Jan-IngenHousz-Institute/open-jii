@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { PublicLayout } from "../components/public-layout.tsx";
-import { Button } from "../components/ui/button.tsx";
 import { safeReturnTo } from "../modules/identity/core/rules/auth-policy.ts";
 import { getOpenjiiReturnState } from "../modules/identity/presentation/auth.functions.ts";
 import { continueWithOpenjii } from "../modules/identity/presentation/openjii-signin.ts";

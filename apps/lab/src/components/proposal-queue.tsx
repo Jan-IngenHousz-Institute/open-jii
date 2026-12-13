@@ -1,6 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import { Badge } from "@repo/ui/components/badge";
+
 import {
   proposalSettingLabels,
   proposalStatusLabels,
@@ -9,7 +11,6 @@ import { proposalQueueQuery } from "../modules/equipment/presentation/proposals-
 import type { ProposalQueueRow } from "../modules/equipment/presentation/proposals-query.ts";
 import { DataTable } from "./data-table.tsx";
 import type { DataColumn } from "./data-table.tsx";
-import { Badge } from "./ui/badge.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 const columns: DataColumn<ProposalQueueRow>[] = [

@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { useSeedLabelQueue } from "../../../components/seeds/label-queue.tsx";
 import { PrintedSeedLabel } from "../../../components/seeds/printed-label.tsx";
-import { Button } from "../../../components/ui/button.tsx";
 import {
   downloadSeedLabelList,
   downloadSeedLabelSheet,

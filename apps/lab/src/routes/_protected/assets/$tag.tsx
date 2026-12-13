@@ -4,10 +4,11 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, useRef, useState } from "react";
 
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+
 import { Reservations } from "../../../components/reservations.tsx";
 import { DeviceSourceLink } from "../../../components/source-links.tsx";
-import { Badge } from "../../../components/ui/badge.tsx";
-import { Button } from "../../../components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card.tsx";
 import { actionLabels, WorkflowDialog } from "../../../components/workflow-dialog.tsx";
 import type { Workflow } from "../../../modules/equipment/core/models/workflow.ts";

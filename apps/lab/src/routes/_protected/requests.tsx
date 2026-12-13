@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 
@@ -14,7 +15,6 @@ import { ProposalQueue } from "../../components/proposal-queue.tsx";
 import { RequestActions, RequestBoard, RequestFlowHelp } from "../../components/request-board.tsx";
 import type { RequestRow } from "../../components/request-board.tsx";
 import { Capacity, localInput, RequestDialog, utcTime } from "../../components/request-dialog.tsx";
-import { Button } from "../../components/ui/button.tsx";
 import {
   Dialog,
   DialogContent,

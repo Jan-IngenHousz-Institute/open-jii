@@ -2,6 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -15,7 +16,6 @@ import { reviewDeploymentProposal } from "../modules/equipment/presentation/prop
 import { registerQuery } from "../modules/equipment/presentation/register-query.ts";
 import { proposalError } from "./proposal-wizard.tsx";
 import { Capacity } from "./request-dialog.tsx";
-import { Button } from "./ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 export async function invalidateProposalReads(client: ReturnType<typeof useQueryClient>) {

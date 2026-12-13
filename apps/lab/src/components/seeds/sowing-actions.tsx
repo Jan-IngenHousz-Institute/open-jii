@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
@@ -11,7 +12,6 @@ import {
   confirmSeedSowings,
   removeSeedSowingDraft,
 } from "../../modules/seeds/presentation/seeds-trials.functions.ts";
-import { Button } from "../ui/button.tsx";
 import {
   Dialog,
   DialogContent,

@@ -2,13 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import {
   seedLotGenealogyQuery,
   seedParentLotsQuery,
 } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import type { SeedTrialHarvest } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { Button } from "../ui/button.tsx";
 import {
   Dialog,
   DialogContent,

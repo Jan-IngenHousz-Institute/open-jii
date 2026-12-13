@@ -1,8 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
+import { Button } from "@repo/ui/components/button";
+
 import { PageIntro, Section } from "../components/marketing.tsx";
 import { PublicLayout } from "../components/public-layout.tsx";
-import { Button } from "../components/ui/button.tsx";
 import { Markdown } from "../lib/markdown.tsx";
 import { equipmentCopy as copy } from "../lib/marketing-content.ts";
 import { products } from "../lib/product-content.ts";

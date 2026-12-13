@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -15,7 +16,6 @@ import {
   getSeedStock,
   recordSeedStock,
 } from "../../modules/seeds/presentation/seeds-stock.functions.ts";
-import { Button } from "../ui/button.tsx";
 import {
   Dialog,
   DialogContent,

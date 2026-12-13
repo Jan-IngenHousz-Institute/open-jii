@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
+import { Badge } from "@repo/ui/components/badge";
+
 import type { ProposalDetail } from "../modules/equipment/presentation/proposals-query.ts";
 import { utcTime } from "./request-dialog.tsx";
-import { Badge } from "./ui/badge.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
 
 export function ProposalUnits({ data }: { data: ProposalDetail }) {

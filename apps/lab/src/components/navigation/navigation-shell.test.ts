@@ -10,9 +10,10 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { ThemeProvider, ThemeToggle } from "@repo/ui/components/theme";
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dropdown-menu.tsx";
 import { SidebarProvider } from "../ui/sidebar.tsx";
-import { ThemeProvider, ThemeToggle } from "../ui/theme.tsx";
 import { ThemeMenuItems } from "./nav-user.tsx";
 import { navigationForRole, pageTitle } from "./navigation-config.ts";
 import { NavigationSidebar } from "./navigation-sidebar.tsx";

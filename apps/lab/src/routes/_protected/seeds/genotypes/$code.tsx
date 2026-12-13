@@ -2,10 +2,11 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { SeedQueueLabelsButton } from "../../../../components/seeds/label-queue.tsx";
 import { SeedLotsTable } from "../../../../components/seeds/lots-table.tsx";
 import { SeedRegistrationDialog } from "../../../../components/seeds/registration-dialog.tsx";
-import { Button } from "../../../../components/ui/button.tsx";
 import { seedGenotypeQuery } from "../../../../modules/seeds/presentation/seeds-query.ts";
 export const Route = createFileRoute("/_protected/seeds/genotypes/$code")({
   loader: ({ context, params }) =>

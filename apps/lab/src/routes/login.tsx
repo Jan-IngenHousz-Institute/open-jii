@@ -1,9 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { OpenJiiLogo } from "../components/openjii-logo.tsx";
 import { PublicLayout } from "../components/public-layout.tsx";
-import { Button } from "../components/ui/button.tsx";
 import {
   Card,
   CardContent,

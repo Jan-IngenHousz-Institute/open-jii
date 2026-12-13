@@ -2,11 +2,12 @@ import { Link, useHydrated } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { Button } from "@repo/ui/components/button";
+
 import { SEED_LABEL_LIMIT } from "../../modules/seeds/core/models/label.ts";
 import type { SeedLabelSource } from "../../modules/seeds/core/models/label.ts";
 import { addSeedLabelPackets } from "../../modules/seeds/core/rules/label.ts";
 import { getSeedLabelPacketIds } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
-import { Button } from "../ui/button.tsx";
 
 interface Queue {
   ready: boolean;
