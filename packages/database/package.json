@@ -56,7 +56,7 @@
     "@clickhouse/client": "^1.24.1",
     "clickhouse-migrations": "1.5.0",
     "dotenv": "^16.6.1",
-    "drizzle-orm": "^0.45.2",
+    "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.8",
     "zod": "catalog:"
   },
@@ -65,7 +65,7 @@
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "dotenv-cli": "^8.0.0",
-    "drizzle-kit": "^0.31.10",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.21.0",
     "typescript": "catalog:"
   }
