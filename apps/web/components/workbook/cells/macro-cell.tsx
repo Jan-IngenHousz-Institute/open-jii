@@ -103,6 +103,7 @@ export function MacroCellComponent({
 
   useEffect(() => {
     if (macroCode != null && localCode == null) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Seed the autosaved buffer once after the remote code arrives, preserving edits.
       setLocalCode(macroCode);
     }
   }, [macroCode, localCode]);

@@ -66,6 +66,7 @@ export function useUrlState<T>(options: UseUrlStateOptions<T>): readonly [T, (ne
   useEffect(() => {
     if (!bidirectional) return;
     if (urlRaw === serialized) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Apply external navigation without replaying local history writes.
     setValue(parse(urlRaw));
     // oxlint-disable-next-line react/exhaustive-deps -- intentionally drives off URL change only.
   }, [urlRaw, bidirectional]);

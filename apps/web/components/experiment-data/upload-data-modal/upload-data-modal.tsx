@@ -34,11 +34,11 @@ export function UploadDataModal({
   const { t } = useTranslation("experimentData");
   const [view, setView] = React.useState<UploadView>({ name: "list" });
 
-  React.useEffect(() => {
-    if (open) {
-      setView({ name: "list" });
-    }
-  }, [open]);
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setView({ name: "list" });
+  }
 
   const isCreating = view.name === "create";
 

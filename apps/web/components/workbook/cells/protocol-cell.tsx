@@ -101,6 +101,7 @@ export function ProtocolCellComponent({
   // rewritten under the user (which autosave would read as an edit).
   useEffect(() => {
     if (isHydrated && protocolCode != null && localCode == null) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Wait for the document and format preference before seeding the autosaved buffer once.
       setLocalCode(protocolCode);
       appliedStyleRef.current = style;
     }

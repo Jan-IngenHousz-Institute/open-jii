@@ -15,10 +15,10 @@ export interface ShortcutHint {
 let current: ShortcutHint | null = null;
 let counter = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
-const listeners = new Set<(hint: ShortcutHint | null) => void>();
+const listeners = new Set<() => void>();
 
 function emit() {
-  for (const listener of listeners) listener(current);
+  for (const listener of listeners) listener();
 }
 
 export function showShortcutHint(hint: { keys: string[]; label: string; prefix?: boolean }) {
@@ -33,14 +33,15 @@ export function showShortcutHint(hint: { keys: string[]; label: string; prefix?:
   }, HINT_DURATION_MS);
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useShortcutHint(): ShortcutHint | null {
-  const [hint, setHint] = React.useState<ShortcutHint | null>(current);
-  React.useEffect(() => {
-    listeners.add(setHint);
-    setHint(current);
-    return () => {
-      listeners.delete(setHint);
-    };
-  }, []);
-  return hint;
+  return React.useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => null,
+  );
 }

@@ -147,6 +147,17 @@ describe("UploadDataModal", () => {
     expect(screen.getByText("experimentData.uploadDataModal.description")).toBeInTheDocument();
   });
 
+  it("returns to the list when reopened from the create form", async () => {
+    setExperimentTables();
+    mountEmptyHistory();
+    const props = { experimentId: "exp-1", canManage: true, onOpenChange: vi.fn() };
+    const { rerender } = render(<UploadDataModal {...props} open />);
+    await enterCreateView("csv");
+    rerender(<UploadDataModal {...props} open={false} />);
+    rerender(<UploadDataModal {...props} open />);
+    expect(screen.getByText("experimentData.uploadDataModal.description")).toBeInTheDocument();
+  });
+
   it("keeps New upload outside the scrolling history so it stays in view", () => {
     setExperimentTables();
     mountEmptyHistory();

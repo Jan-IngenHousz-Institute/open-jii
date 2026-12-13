@@ -1,11 +1,10 @@
 "use client";
 
-import { Kbd, KbdSequence } from "@/components/command/kbd";
+import { Kbd, KbdSequence, useModifierKey } from "@/components/command/kbd";
 import { CHEATSHEET_OPEN_EVENT } from "@/components/shortcuts/shortcut-events";
 import { useShortcutHint } from "@/components/shortcuts/use-shortcut-hint";
 import { useShortcuts } from "@/components/shortcuts/use-shortcuts";
 import { useLocale } from "@/hooks/useLocale";
-import { modifierLabel } from "@/lib/platform";
 import * as React from "react";
 
 import { useTranslation } from "@repo/i18n";
@@ -15,10 +14,9 @@ import { buildSections } from "./cheatsheet-sections";
 
 export function CheatsheetDialog() {
   const [open, setOpen] = React.useState(false);
-  const [mod, setMod] = React.useState("⌘");
+  const mod = useModifierKey();
   const shortcuts = useShortcuts(useLocale());
   const { t } = useTranslation("navigation");
-  React.useEffect(() => setMod(modifierLabel()), []);
   const sections = React.useMemo(() => buildSections(shortcuts, mod), [shortcuts, mod]);
 
   React.useEffect(() => {

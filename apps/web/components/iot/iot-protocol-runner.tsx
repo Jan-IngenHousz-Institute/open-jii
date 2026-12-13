@@ -105,11 +105,16 @@ export function IotProtocolRunner({
   }
   const { executeProtocol } = useIotProtocolExecution(driver, isConnected, sensorFamily);
 
+  const [previousFamily, setPreviousFamily] = useState(sensorFamily);
+  if (previousFamily !== sensorFamily) {
+    setPreviousFamily(sensorFamily);
+    if (isConnected) setTestResult(null);
+  }
+
   // Disconnect when sensor family changes
   useEffect(() => {
     if (isConnected) {
       void disconnect();
-      setTestResult(null);
     }
     // Only trigger on sensorFamily change, not on every render
     // oxlint-disable-next-line react/exhaustive-deps

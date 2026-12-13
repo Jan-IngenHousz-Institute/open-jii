@@ -69,7 +69,7 @@ function vectorCoefficient(coefficients: Coefficients | undefined): BlockChart |
 /** The picture this block is owed, or nothing when it carries neither a fit nor a vector. */
 export function blockChart(block: CalibrationBlock): BlockChart | null {
   const fitted = fittedPoints(block.quality);
-  if (fitted !== null && fitted.kind === "fit") {
+  if (fitted?.kind === "fit") {
     return { ...fitted, line: fitLine(block.coefficients) };
   }
   return vectorCoefficient(block.coefficients);

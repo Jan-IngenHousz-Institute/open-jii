@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JsonFormatStyle } from "~/lib/json-format";
 import { DEFAULT_JSON_FORMAT_STYLE, isJsonFormatStyle } from "~/lib/json-format";
@@ -16,6 +17,7 @@ const CHANGE_EVENT = "openjii:json-format-style";
 let volatileStyle: JsonFormatStyle | null = null;
 
 function read(): JsonFormatStyle {
+  if (typeof window === "undefined") return DEFAULT_JSON_FORMAT_STYLE;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     return isJsonFormatStyle(stored) ? stored : DEFAULT_JSON_FORMAT_STYLE;
@@ -33,14 +35,13 @@ function read(): JsonFormatStyle {
  * so they lay the text out once instead of rewriting it a frame later.
  */
 export function useJsonFormatStyle() {
-  const [style, setStyle] = useState<JsonFormatStyle>(DEFAULT_JSON_FORMAT_STYLE);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isHydrated = useIsHydrated();
+  const [preference, setStyle] = useState(read);
+  const style = isHydrated ? preference : DEFAULT_JSON_FORMAT_STYLE;
   const styleRef = useRef(style);
   styleRef.current = style;
 
   useEffect(() => {
-    setStyle(read());
-    setIsHydrated(true);
     // Same-tab peers take the value off the event. Re-reading storage here would
     // hand back the default whenever storage access throws, cancelling the
     // choice the user just made.

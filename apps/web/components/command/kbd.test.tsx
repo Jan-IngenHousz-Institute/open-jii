@@ -1,5 +1,6 @@
 import { render, screen } from "@/test/test-utils";
-import { describe, it, expect } from "vitest";
+import { renderToString } from "react-dom/server";
+import { describe, it, expect, vi } from "vitest";
 
 import { CommandKHint, Kbd, KbdSequence } from "./kbd";
 
@@ -21,9 +22,14 @@ describe("KbdSequence", () => {
 
 describe("CommandKHint", () => {
   it("renders the K key alongside a modifier glyph", () => {
-    render(<CommandKHint />);
-    expect(screen.getByText("K")).toBeInTheDocument();
-    // Modifier resolves to ⌘ (SSR fallback) or Ctrl (after effect) — either is fine.
-    expect(screen.getByText(/⌘|Ctrl/)).toBeInTheDocument();
+    const platform = vi.spyOn(window.navigator, "platform", "get").mockReturnValue("Win32");
+    try {
+      expect(renderToString(<CommandKHint />)).toContain("⌘");
+      render(<CommandKHint />);
+      expect(screen.getByText("K").tagName).toBe("KBD");
+      expect(screen.getByText("Ctrl")).toBeInTheDocument();
+    } finally {
+      platform.mockRestore();
+    }
   });
 });

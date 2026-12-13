@@ -1,7 +1,7 @@
 "use client";
 
+import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { modifierLabel } from "@/lib/platform";
-import * as React from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "@repo/ui/lib/utils";
@@ -39,17 +39,8 @@ export function KbdSequence({ keys, className }: KbdSequenceProps) {
   );
 }
 
-/**
- * `useModifierKey` is client-only — render the fallback (⌘) during SSR so the
- * markup matches the server tree, then swap in "Ctrl" after hydration on
- * non-Mac platforms.
- */
-function useModifierKey() {
-  const [mod, setMod] = React.useState<string>("⌘");
-  React.useEffect(() => {
-    setMod(modifierLabel());
-  }, []);
-  return mod;
+export function useModifierKey() {
+  return useIsHydrated() ? modifierLabel() : "⌘";
 }
 
 export function CommandKHint({ className }: { className?: string }) {

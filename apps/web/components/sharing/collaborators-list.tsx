@@ -5,7 +5,7 @@ import { personName } from "@/components/people/person-name";
 import { useCollaboratorRevoke } from "@/hooks/sharing/useCollaboratorRevoke/useCollaboratorRevoke";
 import { useCollaboratorRoleUpdate } from "@/hooks/sharing/useCollaboratorRoleUpdate/useCollaboratorRoleUpdate";
 import { Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
 import { isGranteeRow } from "@repo/api/domains/sharing/sharing.schema";
@@ -96,9 +96,7 @@ export function CollaboratorsList({
   const [pendingRevoke, setPendingRevoke] = useState<PendingRevoke | null>(null);
 
   // Close the live revoke path if the surface becomes read-only mid-session.
-  useEffect(() => {
-    if (readOnly) setPendingRevoke(null);
-  }, [readOnly]);
+  if (readOnly && pendingRevoke) setPendingRevoke(null);
 
   const isSelfRow = (row: ResourceCollaboratorDto) =>
     !!currentUserId &&

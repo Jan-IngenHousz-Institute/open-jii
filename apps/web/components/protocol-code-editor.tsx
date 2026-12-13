@@ -167,6 +167,7 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
     // invalid, so a cleared editor can never silently persist "".
     if (!debouncedEditorCode) {
       onChangeRef.current(undefined);
+      // oxlint-disable-next-line react/set-state-in-effect -- Keep the validity indicator and parent callbacks on the same debounced revision.
       setIsValidJson(false);
       onValidationChangeRef.current?.(false);
       return;
