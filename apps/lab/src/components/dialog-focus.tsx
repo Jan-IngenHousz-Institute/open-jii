@@ -1,4 +1,5 @@
-import { type ComponentProps, useRef } from "react";
+import { useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { DialogContent } from "@repo/ui/components/dialog";
 
