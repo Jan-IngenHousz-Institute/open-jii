@@ -66,6 +66,8 @@ class LayerSequencer extends BaseSequencer {
 export default mergeConfig(
   baseConfig,
   defineConfig({
+    // SWC emits the decorator metadata Nest needs. Avoid a second transform in Vite 8.
+    oxc: false,
     plugins: [swc.vite()],
     test: {
       environment: "node",
