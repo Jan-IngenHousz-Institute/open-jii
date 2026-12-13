@@ -240,7 +240,7 @@ export function filteredPayload(
     return rows.length ? rows : undefined;
   }
   if (value && typeof value === "object") {
-    const entries = Object.entries(value).flatMap(([key, item]) => {
+    const entries = Object.entries(value).flatMap<[string, s.JsonValue]>(([key, item]) => {
       if (!exportReferenceFields.has(key)) return [];
       const projected = filteredPayload(item, references);
       return projected === undefined ? [] : [[key, projected]];

@@ -5,6 +5,7 @@ import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import type postgres from "postgres";
+import { z } from "zod";
 
 import { database } from "../src/db/client.server.ts";
 import type { Database } from "../src/db/client.server.ts";
@@ -159,8 +160,10 @@ export async function acceptRestore() {
         if (server.exitCode !== null) throw new Error("Recovery server exited");
         try {
           const response = await fetch("http://127.0.0.1:3000/api/health");
-          const health = await response.json();
-          if (response.ok && health.ok && health.db) {
+          const health = z
+            .object({ ok: z.literal(true), db: z.literal(true) })
+            .safeParse(await response.json());
+          if (response.ok && health.success) {
             healthy = true;
             break;
           }
@@ -172,7 +175,8 @@ export async function acceptRestore() {
       if (!healthy) throw new Error("Restored application did not become healthy");
       stage = "liveness";
       const live = await fetch("http://127.0.0.1:3000/api/live");
-      if (!live.ok || !(await live.json()).ok) throw new Error("Restored process liveness failed");
+      if (!live.ok || !z.object({ ok: z.literal(true) }).safeParse(await live.json()).success)
+        throw new Error("Restored process liveness failed");
       stage = "login-render";
       const login = await fetch("http://127.0.0.1:3000/login");
       if (!login.ok) throw new Error("Restored login did not render");

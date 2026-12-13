@@ -9,6 +9,7 @@ import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { z } from "zod";
 
 import { hostedFixture, hostedProcessArgs } from "./hosted-fixture.ts";
 import { seedWalkthrough } from "./walkthrough/fixture.ts";
@@ -41,7 +42,7 @@ async function command(args: string[], env: Record<string, string | undefined> =
   const [out, err, code] = await Promise.all([
     text(result.stdout),
     text(result.stderr),
-    once(result, "close").then(([status]) => status),
+    once(result, "close").then(([status]: unknown[]) => status),
   ]);
   if (code !== 0) {
     await writeFile(join(work, "command-error.log"), err, { mode: 0o600 });
@@ -251,7 +252,7 @@ async function main() {
         join(stage, `${stem}.${ext}`),
       ]);
     }
-    const probe = JSON.parse(
+    const probe: unknown = JSON.parse(
       await command([
         ffprobe,
         "-v",
@@ -263,7 +264,9 @@ async function main() {
         join(stage, `${stem}.mp4`),
       ]),
     );
-    const duration = Number(probe.format.duration);
+    const duration = z
+      .object({ format: z.object({ duration: z.coerce.number().positive() }) })
+      .parse(probe).format.duration;
     const files = await Promise.all(
       ["mp4", "webm"].map(async (ext) => {
         const name = `${stem}.${ext}`;

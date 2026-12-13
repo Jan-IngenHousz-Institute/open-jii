@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useHydrated } from "@tanstack/react-router";
 import { useId, useState } from "react";
+import { z } from "zod";
 
 import { SEED_FINDER_OVERFLOW, seedFinderInput } from "../../modules/seeds/core/models/finder.ts";
 import type { SeedFinderInput } from "../../modules/seeds/core/models/finder.ts";
@@ -75,9 +76,10 @@ const columns: DataColumn<Lot>[] = [
   },
 ];
 
+const observationSelection = z.tuple([z.string(), z.string()]);
 function observationUnit(key: string) {
   try {
-    const [kind, unit] = JSON.parse(key);
+    const [kind, unit] = z.tuple([z.string(), z.string().nullable()]).parse(JSON.parse(key));
     return `${unit === null ? "no unit" : unit === "" ? "empty unit" : unit} (${kind})`;
   } catch {
     return "unit unavailable";
@@ -85,7 +87,7 @@ function observationUnit(key: string) {
 }
 function unavailableObservation(value: string) {
   try {
-    return `Selected observation unavailable · ${observationUnit(JSON.parse(value)[1])}`;
+    return `Selected observation unavailable · ${observationUnit(observationSelection.parse(JSON.parse(value))[1])}`;
   } catch {
     return "Selected observation unavailable";
   }
@@ -147,7 +149,9 @@ function FinderForm({
       try {
         if (!value.observation && (value.minimum || value.maximum))
           throw new Error("Choose an observation before setting its range");
-        const selection = value.observation ? JSON.parse(value.observation) : undefined;
+        const selection = value.observation
+          ? observationSelection.parse(JSON.parse(value.observation))
+          : undefined;
         await onChange(
           seedFinderInput.parse({
             q: value.q || undefined,

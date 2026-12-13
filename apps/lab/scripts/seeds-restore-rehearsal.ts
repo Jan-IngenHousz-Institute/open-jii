@@ -120,8 +120,8 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
   return { run, cluster, endpoint, account: target.account_id };
 }
 
-export const readAwsMetadata: AwsRead = async (service, operation, args) =>
-  JSON.parse(
+export const readAwsMetadata: AwsRead = async (service, operation, args) => {
+  const metadata: unknown = JSON.parse(
     execFileSync(
       "aws",
       [service, operation, ...args, "--region", region, "--output", "json", "--no-cli-pager"],
@@ -133,6 +133,8 @@ export const readAwsMetadata: AwsRead = async (service, operation, args) =>
       },
     ),
   );
+  return metadata;
+};
 
 const migrationFolder = new URL("../drizzle/", import.meta.url);
 function expectedPrivacyTables() {

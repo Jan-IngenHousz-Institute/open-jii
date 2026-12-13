@@ -73,7 +73,8 @@ export function createRegistryReader(
       }
       if (!response.ok) throw new RegistryReadError(response.status);
       try {
-        return await response.json();
+        const data: unknown = await response.json();
+        return data;
       } catch {
         throw new RegistryReadError(null);
       }

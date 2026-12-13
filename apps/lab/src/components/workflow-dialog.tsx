@@ -264,6 +264,8 @@ function submission(
         spec.type === "number" ? Number(raw) : spec.type === "boolean" ? raw === "true" : raw;
   }
   validateTypeFields(definitions, fieldValues);
+  const panelChecks: unknown = JSON.parse(values.panelChecks || "[]");
+  const fieldSchema: unknown = JSON.parse(values.fieldSchema || "{}");
   const draft = {
     ...values,
     action,
@@ -272,7 +274,7 @@ function submission(
     errorId,
     requestId,
     reservationId,
-    panelChecks: JSON.parse(values.panelChecks || "[]"),
+    panelChecks,
     fieldValues,
     includeChildren: values.includeChildren === "yes",
     excludeTags: values.excludeTags?.split(",").filter(Boolean) ?? [],
@@ -287,7 +289,7 @@ function submission(
     endsOn: values.endsOn || null,
     email: values.email || null,
     activityWindowHours: values.activityWindowHours ? Number(values.activityWindowHours) : null,
-    fieldSchema: JSON.parse(values.fieldSchema || "{}"),
+    fieldSchema,
   };
   if (action === "register") return workflowSchema.parse({ action, assets: [draft] });
   if (action === "registerKit")
@@ -358,9 +360,12 @@ export function WorkflowDialog({
       concurrency: 1,
       started: false,
       throwOnError: false,
-      onSuccess: (result) => {
+      onSuccess: (value: unknown) => {
+        const result = z
+          .object({ tags: z.array(z.string()), warnings: z.array(z.string()).optional() })
+          .parse(value);
         saved(result);
-        setCompletedUnits(z.object({ tags: z.array(z.string()) }).parse(result).tags.length);
+        setCompletedUnits(result.tags.length);
       },
       onError: (reason) => {
         failed.current = true;
