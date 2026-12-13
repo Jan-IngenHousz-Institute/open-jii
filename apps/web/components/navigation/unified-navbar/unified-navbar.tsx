@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { ThemeToggle } from "@repo/ui/components/theme";
+import { brandLinkClass } from "@repo/ui/lib/brand-link";
 
 import { isPublicNavigationLinkActive } from "../public-navigation-links";
 import type { PublicNavigationLink } from "../public-navigation-links";
@@ -288,10 +289,7 @@ export function UnifiedNavbar({
           {navItems.map((item) => {
             const Icon = item.icon;
 
-            // The gold ring is the only focus indicator with contrast on both
-            // the chrome and the hero scrim; the theme's --ring has neither.
-            const focusClass =
-              "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent";
+            const focusClass = brandLinkClass();
 
             // Remove hover effect for selected (active) nav item
             const linkClass = item.isActive

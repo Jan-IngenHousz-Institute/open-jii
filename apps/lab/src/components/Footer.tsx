@@ -1,9 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { brandLinkClass } from "@repo/ui/lib/brand-link";
+
 import { appRevision, appVersion } from "../lib/build-info.ts";
 import { legalLinks } from "../lib/legal.ts";
 import { CookieSettingsButton } from "./analytics-consent.tsx";
+
+const footerLink = brandLinkClass("underline-offset-4 hover:underline");
+
 export default function Footer({ links }: { links?: ReactNode }) {
   return (
     <footer
@@ -17,15 +22,11 @@ export default function Footer({ links }: { links?: ReactNode }) {
         {links}
         <nav aria-label="Footer legal links" className="flex flex-wrap gap-x-4 gap-y-3">
           {legalLinks.map(({ to, label }) => (
-            <Link
-              key={to}
-              to={to}
-              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent"
-            >
+            <Link key={to} to={to} className={footerLink}>
               {label}
             </Link>
           ))}
-          <CookieSettingsButton className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent" />
+          <CookieSettingsButton className={footerLink} />
         </nav>
         <span>Jan IngenHousz Institute</span>
       </div>

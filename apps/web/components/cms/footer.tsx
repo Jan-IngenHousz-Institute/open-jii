@@ -9,6 +9,7 @@ import Link from "next/link";
 import React from "react";
 
 import type { FooterFieldsFragment, ButtonFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import { brandLinkClass } from "@repo/ui/lib/brand-link";
 import { cn } from "@repo/ui/lib/utils";
 
 interface HomeFooterProps {
@@ -20,8 +21,7 @@ interface HomeFooterProps {
   newsletterSlot?: React.ReactNode;
 }
 
-const brandChromeLink =
-  "rounded-sm transition-colors hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent";
+const brandChromeLink = brandLinkClass("transition-colors hover:text-brand-accent");
 
 export const HomeFooter: React.FC<HomeFooterProps> = ({
   footerData,

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { ThemeToggle } from "@repo/ui/components/theme";
+import { brandLinkClass } from "@repo/ui/lib/brand-link";
 
 import { navigationCopy as copy } from "../lib/marketing-content.ts";
 import Footer from "./Footer.tsx";
@@ -37,7 +38,7 @@ export function PublicLayout({
           <Link
             to="/"
             aria-label={copy.homeLabel}
-            className="mr-auto flex min-w-0 items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-accent"
+            className={`mr-auto flex min-w-0 items-center gap-3 ${brandLinkClass()}`}
           >
             <OpenJiiLogo gold />
             <span className="text-sm font-medium">{copy.product}</span>
