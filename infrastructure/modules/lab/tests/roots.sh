@@ -14,7 +14,10 @@ for stage in dev prod; do
   cp modules/lab/tests/fixtures/defaults.tftest.hcl "$root/"
   if [[ "$stage" == prod ]]; then
     cp env/prod/lab-dns.tf "$root/"
-    cp modules/lab/tests/fixtures/delegation.tftest.hcl "$root/"
+    # Reuse the same provider fixtures for enabled stages as the module suite.
+    sed -n '1,/^mock_provider "random"/p' modules/lab/tests/hosting.tftest.hcl |
+      sed 's/alias = "edge"/alias = "lab_edge"/' > "$root/delegation.tftest.hcl"
+    cat modules/lab/tests/fixtures/delegation.tftest.hcl >> "$root/delegation.tftest.hcl"
   fi
   printf 'environment = "%s"\n' "$stage" > "$root/environment.auto.tfvars"
   tofu -chdir="$root" init -backend=false -input=false >/dev/null

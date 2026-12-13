@@ -26,7 +26,7 @@ variable "lab_stage" {
   type    = string
   default = "off"
   validation {
-    condition     = contains(["off", "prepare", "imported", "live"], var.lab_stage)
+    condition     = contains(["off", "prepare", "imported", "handoff", "live"], var.lab_stage)
     error_message = "Use the reviewed Lab cutover stages."
   }
 }
@@ -45,8 +45,8 @@ module "lab" {
   count = var.lab_stage == "off" ? 0 : 1
   production = {
     github_only   = false
-    domain_active = var.lab_stage == "live"
-    imported      = contains(["imported", "live"], var.lab_stage)
+    domain_active = local.lab_aliases
+    imported      = contains(["imported", "handoff", "live"], var.lab_stage)
     telemetry     = var.lab_telemetry
     notifications = var.lab_stage == "live" && var.lab_notifications
     mail_identity = module.ses.domain_identity_arn

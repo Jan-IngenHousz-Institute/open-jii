@@ -32,7 +32,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$SHA"
           [[ "$TARGET" == dev || "$TARGET" == prod ]]
-          jq -e '.lab_stage != "off"' "infrastructure/env/$TARGET/lab.auto.tfvars.json" >/dev/null
+          jq -e '.lab_stage | . == "prepare" or . == "imported" or . == "live"' "infrastructure/env/$TARGET/lab.auto.tfvars.json" >/dev/null
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}

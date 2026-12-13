@@ -309,6 +309,7 @@ assert.ok(labDeploy.if.includes("needs.detect.outputs.lab_needed == 'true'"));
 assert.ok(orchestratorJobs["approval-gate"].if.includes("needs.detect.outputs.lab_needed"));
 const labNeeded = orchestratorJobs.detect.outputs.lab_needed;
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'off' &&/);
+assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'handoff' &&/);
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'prepare'/);
 assert.match(labNeeded, /affected_apps\), 'lab'/);
 assert.equal(buildJob.with.lab, "${{ needs.detect.outputs.lab_needed == 'true' }}");

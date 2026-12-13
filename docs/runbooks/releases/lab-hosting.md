@@ -312,17 +312,30 @@ step as permission to accept writes and the end of simple rollback.
    it on backout. Arrange any required ownership proof in advance. Stop if
    the alias is still held when the new distribution needs it. Keep the old
    distribution and zone available for rollback.
-3. Set `lab_stage` to `live` and dispatch the prod Lab release with infrastructure
-   enabled. Review the removal of just the delegation in the parent and creation
-   of both address aliases to the new distribution. NS delegation and address
-   aliases cannot serve the same name together. Check the change sequence and
-   stop on conflict. Never approve unrelated deletions. See
-   `infrastructure/env/prod/lab-dns.tf` and `modules/lab/edge.tf`.
-4. Check authoritative answers and multiple recursive resolvers, TLS, canonical
+3. **First apply, planned outage.** Commit `lab_stage` set to `handoff` and
+   dispatch an infrastructure-only prod release (`deploy_app=none`). From
+   `imported` the only DNS removal is the Lab parent NS set. The candidate
+   stays running privately. Neither the old child nor its records are deleted.
+   Lab builds and rollouts are skipped even on a full release. Freeze all
+   other DNS changes. Inspect the parent zone and query every authoritative
+   parent server directly for NS, A and AAAA at `lab.openjii.org`. Require
+   the change to be in sync and all three sets absent. Fresh clients have no
+   address. Cached referrals may still reach the old zone for at least the
+   3,600 second delegation TTL. Negative answers can also be cached. Record
+   both TTLs, the start of the gap and the agreed abort time.
+4. **Second apply, publish addresses.** Only after confirming the gap, obtain
+   the owner's approval for a separate `live` commit and a fresh prod release
+   with `deploy_app=lab` and infrastructure enabled. Expect the new CloudFront
+   alias and parent A and AAAA records. The plan reads the parent zone and
+   refuses `live` while an NS set remains. It also refuses a direct return to
+   `imported` while either address exists. Never reuse a plan after an external
+   DNS edit. If any apply fails, inspect the actual record sets and distribution
+   aliases before choosing a recovery step below.
+5. Check authoritative answers and multiple recursive resolvers, TLS, canonical
    redirects, a printed `/l/` link, login rendering and the rollout's health
    evidence. Allow the release probe through maintenance. It must see the
    new image's exact version and SHA. Wait out cached delegation answers.
-5. Obtain the owner's explicit go-ahead for authoritative writes. Open only
+6. Obtain the owner's explicit go-ahead for authoritative writes. Open only
    the new service. Verify both sign-in paths, admin boundaries, inventory,
    history and an approved audited write. Record the first write and monitor
    alarms, auth failures, target health and the platform alongside Lab.
@@ -348,12 +361,19 @@ on errors. Dev has no scheduled sync.
   task revision and count. Verify both in ECS. Database changes, outbound effects,
   DNS, IAM and secret versions persist. Check schema compatibility before
   redeploying a previous app revision. Never use `off` to undo preparation.
-- Before any new authoritative write, freeze the candidate, stop its tasks and
-  workers, reverse the reviewed alias handoff and restore the saved delegation.
-  Verify old TLS, DNS and database consistency before reopening only the source.
-  After the first write, freeze both sides, preserve both recovery points and
-  reconcile changes, privacy operations and deliveries. The owner approves a
-  single authoritative copy before traffic resumes. DNS alone cannot roll back data.
+- **Before the first authoritative write**, keep both sides closed. In
+  `imported`, verify the existing delegation and original distribution alias.
+  From `handoff`, reclaim the original CloudFront alias and verify TLS and
+  child-zone answers, then apply `imported` with infrastructure alone to
+  restore the saved NS set. From `live` or a partial publication, first apply
+  `handoff` with infrastructure alone to withdraw any addresses and release
+  the target alias. Confirm the same empty parent state as in gate 10 before
+  taking the `handoff` recovery path. Stop the candidate and verify public
+  resolution, TLS and database consistency before reopening only the source.
+- **After the first authoritative write**, freeze both sides, preserve both
+  recovery points and reconcile changes, privacy operations and deliveries.
+  The owner approves a single authoritative copy before traffic resumes.
+  DNS alone cannot roll back data.
 - For a prod sign-in incident, obtain approval to set `production.github_only`
   to true in `infrastructure/env/prod/lab.tf` and redeploy. Only the selected
   `AUTH_PROVIDERS` changes for web and bootstrap. Keep every `OPENJII_*` value,

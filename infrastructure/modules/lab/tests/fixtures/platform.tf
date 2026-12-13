@@ -13,7 +13,7 @@ output "master_user_secret_arn" {
 }
 output "repository_url" { value = "mock" }
 output "ecs_cluster_name" { value = "mock" }
-output "ecs_execution_role_arn" { value = "mock" }
-output "ecs_task_role_arn" { value = "mock" }
+output "ecs_execution_role_arn" { value = "arn:aws:iam::123456789012:role/db-migration-runner-ecs-execution-role-prod" }
+output "ecs_task_role_arn" { value = "arn:aws:iam::123456789012:role/ecs-task-role-db-migration-runner-prod" }
 output "cloudwatch_log_group_name" { value = "mock" }
 output "domain_identity_arn" { value = "mock" }

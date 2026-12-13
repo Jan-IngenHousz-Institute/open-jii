@@ -74,7 +74,7 @@ jobs:
       migrations_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'migration') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), '@repo/database')) }}
       # Prepare creates the empty ECR repository before the first explicit Lab release.
       lab_needed: >-
-        ${{ steps.pin.outputs.lab_stage != 'off' &&
+        ${{ steps.pin.outputs.lab_stage != 'off' && steps.pin.outputs.lab_stage != 'handoff' &&
             (contains(inputs.deploy_app, 'lab') ||
              (steps.pin.outputs.lab_stage != 'prepare' && (inputs.deploy_all ||
               (inputs.deploy_app == '' && (contains(fromJSON(steps.apps.outputs.affected_apps), 'lab') || steps.infra.outputs.lab_changed == 'true'))))) }}
@@ -111,7 +111,7 @@ jobs:
           TARGET_ENV: ${{ inputs.environment }}
         run: |
           SHA=$(git rev-parse HEAD)
-          STAGE=$(jq -er '.lab_stage | select(. == "off" or . == "prepare" or . == "imported" or . == "live")' "infrastructure/env/$TARGET_ENV/lab.auto.tfvars.json")
+          STAGE=$(jq -er '.lab_stage | select(. == "off" or . == "prepare" or . == "imported" or . == "handoff" or . == "live")' "infrastructure/env/$TARGET_ENV/lab.auto.tfvars.json")
           echo "lab_stage=$STAGE" >> "$GITHUB_OUTPUT"
           if [ "$TARGET_ENV" = "prod" ]; then
             case "$GITHUB_REF" in
