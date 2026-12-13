@@ -124,6 +124,7 @@ def deploy(lab):
             {
                 "web": web,
                 "privacy": privacy,
+                "stage": lab.stage,
                 "sha": sha,
                 "image": image,
                 "version": version,

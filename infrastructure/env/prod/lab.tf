@@ -62,7 +62,7 @@ module "lab" {
     region      = var.aws_region
     account     = data.aws_caller_identity.current.account_id
     domain      = module.route53.environment_domain
-    zone_id     = module.route53.route53_zone_id
+    zone_id     = local.lab_aliases ? data.aws_route53_records.lab_parent[0].zone_id : module.route53.route53_zone_id
     vpc_id      = module.vpc.vpc_id
     subnets     = module.vpc.private_subnets
     alb_sg      = module.vpc.alb_security_group_id

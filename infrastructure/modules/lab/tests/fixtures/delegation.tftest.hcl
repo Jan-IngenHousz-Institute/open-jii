@@ -1,6 +1,15 @@
+override_data {
+  target = data.aws_caller_identity.current
+  values = { account_id = "123456789012" }
+}
+
 run "first_live_keeps_workers_paused" {
   command = plan
   variables { lab_stage = "live" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
   override_data {
     target = data.aws_route53_records.lab_parent
     values = { resource_record_sets = [] }
@@ -11,9 +20,89 @@ run "first_live_keeps_workers_paused" {
   }
 }
 
-run "handoff_has_no_parent_addresses_or_delegation" {
+run "reject_handoff_without_import" {
   command = plan
   variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ecs_service.lab_candidate
+    values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{}" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_import]
+}
+
+run "reject_live_without_verification" {
+  command = plan
+  variables { lab_stage = "live" }
+  override_data {
+    target = data.aws_route53_records.lab_parent
+    values = { resource_record_sets = [] }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{\"verified\":false}" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_import]
+}
+
+run "reject_stale_release_at_handoff" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ecs_service.lab_candidate
+    values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"imported\", \"sha\":\"different\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_release]
+}
+
+run "reject_stopped_candidate_at_handoff" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
+  override_data {
+    target = data.aws_ecs_service.lab_candidate
+    values = { running_count = 0, desired_count = 0, task_definition = "candidate" }
+  }
+  expect_failures = [data.aws_ecs_service.lab_candidate]
+}
+
+run "verified_handoff_keeps_the_candidate" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ecs_service.lab_candidate
+    values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
   assert {
     condition     = length(module.lab_subdomain_delegation) == 0 && !local.lab_aliases && length(module.lab) == 1
     error_message = "Handoff must leave the prepared service in place with no parent NS or addresses."
@@ -23,6 +112,10 @@ run "handoff_has_no_parent_addresses_or_delegation" {
 run "reject_skip_to_live" {
   command = plan
   variables { lab_stage = "live" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
   override_data {
     target = data.aws_route53_records.lab_parent
     values = { resource_record_sets = [{

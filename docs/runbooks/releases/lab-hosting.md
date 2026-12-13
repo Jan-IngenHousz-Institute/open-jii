@@ -350,6 +350,12 @@ service. Verify the running digest and `/lab/prod/released`. The old NS delegati
 remains. Workers stay disabled. Bootstrap and routine auth cleanup may change
 this candidate, which can still be discarded. Run the isolated drill below.
 Recheck the transfer evidence and review every intervening commit before live.
+Keep the import marker restricted to the three fields above. The plan reads
+it into protected state. Both `handoff` and `live` require a verified
+SecureString. In addition, the forward handoff requires an `imported` release
+receipt with the approved SHA and digest and the matching task revision
+running at desired count. A `live` receipt allows the reverse handoff.
+An approval marker alone cannot replace a successful candidate start.
 
 ## Transfer the address and reopen
 
@@ -558,7 +564,7 @@ Counts cover the hosting branch before the app layers join it.
 | Python | Five standard-library helpers and one test file under `.github/lab/`. |
 | JavaScript | A provisioning script and integration test in `infrastructure/modules/lab`, the candidate probe in `.github/lab` and one edge template. The existing docs workflow guard changed. |
 | Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script. |
-| Tests | Four OpenTofu test files with six Lab module, one IAM and seven root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
+| Tests | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 14 Python cases, two edited auth test files and the extended release guard. |
 
 Of the previous Python deployment scripts, one survives
 as adapted logic in `privacy_task.py`. Four new helpers share the runner's

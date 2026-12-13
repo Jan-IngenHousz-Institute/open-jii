@@ -120,6 +120,7 @@ class LabTests(unittest.TestCase):
         self.lab.run.assert_not_called()
         evidence["image"] = "pinned"
         deploy.deploy(self.lab)
+        self.assertEqual(self.save.call_args.args[1]["stage"], "imported")
         self.verify.assert_not_called()
         self.assertEqual(self.lab.run.call_args.args[2][:2], ["node", "-e"])
 
