@@ -5,6 +5,7 @@ import {
 } from "./openjii-session.server.ts";
 
 const config = {
+	adminOrgId: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 	authUrl: "https://api.openjii.org/api/v1/auth",
 	cookieName: "__Secure-better-auth.prod.session_token",
 	loginUrl: "https://openjii.org/login",
@@ -132,4 +133,22 @@ it("checks one organization and accepts only a documented non-member refusal", a
 	expect(
 		await checkOpenjiiMembership(config, new Headers({ cookie }), "jii-id"),
 	).toBe("unavailable");
+});
+
+it("forwards only the configured dev cookie when the parent domain also sends prod", async () => {
+	const dev = {
+		authUrl: "https://api.dev.openjii.org/api/v1/auth",
+		cookieName: "__Secure-better-auth.dev.session_token",
+		loginUrl: "https://dev.openjii.org/login",
+		adminOrgId: "2ec3531a-d938-408b-ab77-6cd47ad86e59",
+	};
+	const fetch = vi.fn().mockImplementation(() => Response.json(answer));
+	vi.stubGlobal("fetch", fetch);
+	const devCookie = `${dev.cookieName}=dev-fixture`;
+	for (const pair of [`${cookie}; ${devCookie}`, `${devCookie}; ${cookie}`]) {
+		expect((await checkOpenjiiSession(dev, new Headers({ cookie: pair }))).status).toBe("valid");
+		expect(fetch.mock.lastCall?.[1].headers).toEqual({ Cookie: devCookie });
+	}
+	expect((await checkOpenjiiSession(dev, new Headers({ cookie }))).status).toBe("invalid");
+	expect(fetch).toHaveBeenCalledTimes(2);
 });

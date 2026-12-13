@@ -6,7 +6,6 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../../../db/client.server.ts";
 import * as s from "../../../../db/schema.ts";
-import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization.ts";
 import {
 	configuredAuthProviders,
 	openjiiConfig,
@@ -232,7 +231,7 @@ export function openjiiAuth(
 							? await checkOpenjiiOrganizationRole(
 									config,
 									context.headers,
-									JII_ORGANIZATION_ID,
+									config.adminOrgId,
 								)
 							: undefined;
 					if (promotion?.status === "unavailable")

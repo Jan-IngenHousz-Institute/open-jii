@@ -1,6 +1,5 @@
 import type { Transaction } from "../../../../common/transaction.server.ts";
 import type { Database } from "../../../../db/client.server.ts";
-import { JII_ORGANIZATION_ID } from "../../core/models/jii-organization.ts";
 import type { OpenjiiOrganizationRole } from "../../core/models/openjii-organization-role.ts";
 import {
 	type AdministrationRefusal,
@@ -137,7 +136,7 @@ async function check(
 	const membership = await checkOpenjiiOrganizationRole(
 		config,
 		headers,
-		JII_ORGANIZATION_ID,
+		config.adminOrgId,
 	);
 	if (membership.status === "unavailable")
 		return refused(userId, "unavailable");

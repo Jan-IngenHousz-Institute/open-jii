@@ -157,6 +157,7 @@ beforeAll(async () => {
 	for (const [key, value] of Object.entries({
 		AUTH_PROVIDERS: "openjii",
 		OPENJII_AUTH_URL: `http://127.0.0.1:${address.port}`,
+		OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 		OPENJII_SESSION_COOKIE: "better-auth.dev.session_token",
 		OPENJII_LOGIN_URL: "http://localhost:3000/login",
 		SEEDS_PILOT: organizationGate,

@@ -86,6 +86,7 @@ describe("open proposal RPC boundary", () => {
 			AUTH_PROVIDERS: "github,openjii",
 			OPENJII_AUTH_URL: "http://localhost:3999/auth",
 			OPENJII_LOGIN_URL: "http://localhost:3999/login",
+			OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 			OPENJII_SESSION_COOKIE: "better-auth.dev.session_token",
 		}))
 			vi.stubEnv(key, value);

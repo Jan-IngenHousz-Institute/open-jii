@@ -507,6 +507,7 @@ it("rechecks provider admission before sending new-request alerts", async () => 
 			...env,
 			AUTH_PROVIDERS: "openjii",
 			OPENJII_AUTH_URL: "https://api.example.invalid/api/v1/auth",
+			OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 			OPENJII_SESSION_COOKIE: "__Secure-better-auth.prod.session_token",
 			OPENJII_LOGIN_URL: "https://app.example.invalid/login",
 		};

@@ -1,3 +1,36 @@
+import { z } from "zod";
+import {
+	JII_ORGANIZATION_ID,
+	JII_TESTING_ORGANIZATION_ID,
+} from "../models/jii-organization.ts";
+
+const organizationId = z.uuid();
+const hostedSettings = {
+	dev: {
+		BETTER_AUTH_URL: "https://lab.dev.openjii.org",
+		OPENJII_AUTH_URL: "https://api.dev.openjii.org/api/v1/auth",
+		OPENJII_LOGIN_URL: "https://dev.openjii.org/login",
+		OPENJII_SESSION_COOKIE: "__Secure-better-auth.dev.session_token",
+		OPENJII_ADMIN_ORG_ID: JII_TESTING_ORGANIZATION_ID,
+	},
+	prod: {
+		BETTER_AUTH_URL: "https://lab.openjii.org",
+		OPENJII_AUTH_URL: "https://api.openjii.org/api/v1/auth",
+		OPENJII_LOGIN_URL: "https://openjii.org/login",
+		OPENJII_SESSION_COOKIE: "__Secure-better-auth.prod.session_token",
+		OPENJII_ADMIN_ORG_ID: JII_ORGANIZATION_ID,
+	},
+};
+
+function validateHostedSettings(env: Record<string, string | undefined>) {
+	const stage = env.LAB_ENVIRONMENT;
+	if (stage !== "dev" && stage !== "prod")
+		throw new Error("LAB_ENVIRONMENT must be dev or prod");
+	for (const [name, expected] of Object.entries(hostedSettings[stage]))
+		if (env[name] !== expected)
+			throw new Error(`${name} does not match LAB_ENVIRONMENT`);
+}
+
 export type LoginProvider = "github" | "openjii";
 export function githubIds(value = "") {
 	const ids = value
@@ -46,6 +79,11 @@ export function configuredAuthProviders(
 		throw new Error(
 			"Production requires at least one configured login provider",
 		);
+	if (env.NODE_ENV === "production") {
+		if (!providers.includes("openjii")) validateHostedSettings(env);
+		if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
+			throw new Error("Hosted dev allows only openJII sign-in");
+	}
 	return providers;
 }
 
@@ -53,6 +91,7 @@ export type OpenjiiConfig = {
 	authUrl: string;
 	cookieName: string;
 	loginUrl: string;
+	adminOrgId: string;
 };
 export function openjiiConfig(
 	env: Record<string, string | undefined>,
@@ -78,16 +117,14 @@ export function openjiiConfig(
 		!/^(?:__Secure-)?better-auth\.[a-z0-9-]+\.session_token$/.test(cookieName)
 	)
 		throw new Error("Invalid openJII session cookie name");
-	if (
-		env.NODE_ENV === "production" &&
-		cookieName !== "__Secure-better-auth.prod.session_token"
-	)
-		throw new Error(
-			"Production requires the openJII production session cookie",
-		);
+	const adminOrgId = env.OPENJII_ADMIN_ORG_ID;
+	if (!adminOrgId || !organizationId.safeParse(adminOrgId).success)
+		throw new Error("OPENJII_ADMIN_ORG_ID must be a UUID");
+	if (env.NODE_ENV === "production") validateHostedSettings(env);
 	return {
 		authUrl: auth.href.replace(/\/$/, ""),
 		cookieName,
+		adminOrgId,
 		loginUrl: login.href,
 	};
 }

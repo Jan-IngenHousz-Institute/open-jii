@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import * as s from "../../../../db/schema.ts";
 import { testDatabase } from "../../../../testing/database.ts";
-import { JII_ORGANIZATION_ID as JII } from "../../core/models/jii-organization.ts";
+import { JII_ORGANIZATION_ID as JII, JII_TESTING_ORGANIZATION_ID as testing } from "../../core/models/jii-organization.ts";
 import { TERMS_VERSION } from "../../core/models/terms-version.ts";
 import { takeObservedAdministrationRefusals } from "./admin-membership.server.ts";
 import { createAuth } from "./auth.server.ts";
@@ -46,6 +46,7 @@ function openjiiEnv() {
 	return {
 		AUTH_PROVIDERS: "openjii",
 		OPENJII_AUTH_URL: issuer,
+		OPENJII_ADMIN_ORG_ID: JII,
 		OPENJII_SESSION_COOKIE: "better-auth.dev.session_token",
 		OPENJII_LOGIN_URL: "http://localhost:3000/login",
 	};
@@ -976,4 +977,34 @@ it("keeps claims server-owned and sessions host-only on the production origin", 
 		"HttpOnly", "Secure", "SameSite=Lax", "Path=/",
 	]));
 	expect(attributes?.some((part) => /^domain=/i.test(part))).toBe(false);
+});
+
+it.each([
+	[JII, testing],
+	[testing, JII],
+])("uses only the configured admin organization %s for bootstrap and live checks", async (adminOrg, otherOrg) => {
+	const settings = { OPENJII_ADMIN_ORG_ID: adminOrg };
+	profile = {
+		sub: `outsider-${adminOrg}`,
+		email: `outsider-${adminOrg}@example.invalid`,
+		name: "Other organization",
+		orgs: [otherOrg],
+		registered: true,
+		email_verified: true,
+	};
+	const outsider = await login(otherOrg, profile.email, settings);
+	expect((await outsider.auth.api.getSession({ headers: withRemote(outsider.cookie) }))?.user)
+		.toMatchObject({ role: "user", accessStatus: "approved", admittedOrgId: otherOrg });
+	profile = {
+		...profile,
+		sub: `member-${adminOrg}`,
+		email: `member-${adminOrg}@example.invalid`,
+		orgs: [adminOrg],
+	};
+	const { auth, cookie } = await login(otherOrg, profile.email, settings);
+	const headers = withRemote(cookie);
+	expect((await auth.api.getSession({ headers }))?.user.role).toBe("admin");
+	expect((await auth.api.listUsers({ headers, query: {} })).total).toBeGreaterThan(0);
+	profile = { ...profile, orgs: [otherOrg] };
+	await expect(auth.api.listUsers({ headers, query: {} })).rejects.toThrow("current JII organization membership");
 });

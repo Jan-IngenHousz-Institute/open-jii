@@ -42,6 +42,7 @@ it("rejects forged, stale and foreign proofs before reading the database", async
 	const environment = {
 		AUTH_PROVIDERS: "openjii",
 		OPENJII_AUTH_URL: "http://localhost:3999/api/auth",
+		OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 		OPENJII_SESSION_COOKIE: "better-auth.dev.session_token",
 		OPENJII_LOGIN_URL: "http://localhost:3999/login",
 	};

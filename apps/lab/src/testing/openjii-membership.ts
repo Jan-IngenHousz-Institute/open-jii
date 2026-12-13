@@ -96,6 +96,7 @@ export async function startOpenjiiMembership(
 		state,
 		environment: {
 			OPENJII_AUTH_URL: authUrl,
+			OPENJII_ADMIN_ORG_ID: JII_ORGANIZATION_ID,
 			OPENJII_SESSION_COOKIE: cookieName,
 			OPENJII_LOGIN_URL: `${authUrl}/login`,
 		},
