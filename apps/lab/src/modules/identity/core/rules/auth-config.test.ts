@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { configuredAuthProviders, openjiiConfig } from "./auth-config.server.ts";
+import { configuredAuthProviders, openjiiConfig, providersForDelivery, validateHostedSettings } from "./auth-config.server.ts";
 
 const github = {
 	AUTH_GITHUB_CLIENT_ID: "fixture-client-id",
@@ -8,6 +8,7 @@ const github = {
 	AUTH_GITHUB_BOOTSTRAP_ADMIN_IDS: "90000101",
 };
 const openjii = {
+	BETTER_AUTH_URL: "http://localhost:3100",
 	OPENJII_AUTH_URL: "https://api.example.invalid/api/v1/auth",
 	OPENJII_ADMIN_ORG_ID: "1beb5413-3b39-4d16-81b9-87ea686dfb45",
 	OPENJII_SESSION_COOKIE: "__Secure-better-auth.prod.session_token",
@@ -206,3 +207,22 @@ it.each(["https://localhost.example.org", "https://localhost@lab.openjii.org", "
 		expect(() => configuredAuthProviders({ ...github, BETTER_AUTH_URL: url })).toThrow("LAB_ENVIRONMENT");
 	},
 );
+
+it.each([undefined, "", "  "])("requires explicit production provider selection for sign-in and delivery (%s)", (value) => {
+	for (const settings of [dev, prod]) {
+		const env = { ...settings, AUTH_PROVIDERS: value };
+		expect(() => configuredAuthProviders(env)).toThrow("AUTH_PROVIDERS");
+		expect(() => providersForDelivery(env)).toThrow("AUTH_PROVIDERS");
+	}
+});
+
+it.each([undefined, ""])("refuses a missing Lab origin with either public openJII endpoint (%s)", (origin) => {
+	for (const endpoint of ["OPENJII_AUTH_URL", "OPENJII_LOGIN_URL"] as const) {
+		const env = { BETTER_AUTH_URL: origin, [endpoint]: prod[endpoint] };
+		expect(() => validateHostedSettings(env)).toThrow("BETTER_AUTH_URL");
+		expect(() => providersForDelivery(env)).toThrow("BETTER_AUTH_URL");
+		expect(() => validateHostedSettings({
+			...env, [endpoint]: "http://localhost:3020/api/v1/auth",
+		})).not.toThrow();
+	}
+});

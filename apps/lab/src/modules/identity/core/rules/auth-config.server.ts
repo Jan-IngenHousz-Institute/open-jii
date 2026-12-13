@@ -33,6 +33,9 @@ export function validateHostedSettings(env: Record<string, string | undefined>) 
 	const stage = env.LAB_ENVIRONMENT;
 	if (env.NODE_ENV !== "production") {
 		if (stage) throw new Error("LAB_ENVIRONMENT requires NODE_ENV=production");
+		if (!env.BETTER_AUTH_URL && [env.OPENJII_AUTH_URL, env.OPENJII_LOGIN_URL]
+			.some((url) => url && !loopbackOrigin(url)))
+			throw new Error("Non-local openJII endpoints require BETTER_AUTH_URL");
 		if (env.BETTER_AUTH_URL && !loopbackOrigin(env.BETTER_AUTH_URL))
 			throw new Error("Non-local BETTER_AUTH_URL requires LAB_ENVIRONMENT and NODE_ENV=production");
 		return;
@@ -57,6 +60,8 @@ export function githubIds(value = "") {
 function selectedProviders(
 	env: Record<string, string | undefined>,
 ): LoginProvider[] {
+	if (env.NODE_ENV === "production" && !env.AUTH_PROVIDERS?.trim())
+		throw new Error("Production requires at least one explicit provider in AUTH_PROVIDERS");
 	const selected = env.AUTH_PROVIDERS?.trim()
 		? env.AUTH_PROVIDERS.split(",").map((value) => value.trim())
 		: [
@@ -75,10 +80,6 @@ function selectedProviders(
 			throw new Error("AUTH_PROVIDERS supports only github and openjii");
 		providers.push(provider);
 	}
-	if (!providers.length && env.NODE_ENV === "production")
-		throw new Error(
-			"Production requires at least one configured login provider",
-		);
 	if (env.LAB_ENVIRONMENT === "dev" && providers.includes("github"))
 		throw new Error("Hosted dev allows only openJII sign-in");
 	return providers;
