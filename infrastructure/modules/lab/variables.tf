@@ -64,6 +64,7 @@ variable "privacy_uploader_arn" {
 variable "production" {
   description = "Reviewed production switches. Keep writes and domain handoff independent."
   type = object({
+    github_only   = optional(bool, false)
     domain_active = optional(bool, false)
     imported      = optional(bool, false)
     telemetry     = optional(bool, false)
@@ -75,5 +76,17 @@ variable "production" {
   validation {
     condition     = (!var.production.domain_active || var.production.imported) && (!(var.production.notifications || var.production.telemetry) || (var.production.domain_active && var.environment == "prod")) && (!var.production.notifications || (var.production.mail_identity != null && var.production.sender != null))
     error_message = "Authorize the import before cutover, then enable production workers with their dependencies."
+  }
+}
+
+variable "development" {
+  type = object({
+    notification_delivery = string
+    telemetry_source      = string
+  })
+  default = { notification_delivery = "disabled", telemetry_source = "disabled" }
+  validation {
+    condition     = contains(["enabled", "disabled"], var.development.notification_delivery) && var.development.telemetry_source == "disabled"
+    error_message = "Dev supports optional test delivery and no lakehouse."
   }
 }

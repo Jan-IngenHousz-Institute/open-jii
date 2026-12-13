@@ -5,6 +5,7 @@ locals {
   active        = !local.prod || var.production.domain_active
   telemetry     = local.prod && var.production.telemetry
   notifications = local.prod && var.production.notifications
+  delivery      = local.prod ? local.notifications : var.development.notification_delivery == "enabled"
   tags          = { Environment = var.environment, Project = "open-jii", Component = "lab" }
   prefix        = "jii/instrument-tracking/${var.environment}"
 }
@@ -95,8 +96,9 @@ locals {
     DB_SSL  = "true"
   }
   identity = {
+    BETTER_AUTH_URL        = "https://${local.host}"
     LAB_ENVIRONMENT        = var.environment
-    AUTH_PROVIDERS         = local.prod ? "github,openjii" : "openjii"
+    AUTH_PROVIDERS         = local.prod ? (var.production.github_only ? "github" : "github,openjii") : "openjii"
     OPENJII_ADMIN_ORG_ID   = local.prod ? "1beb5413-3b39-4d16-81b9-87ea686dfb45" : "2ec3531a-d938-408b-ab77-6cd47ad86e59"
     OPENJII_AUTH_URL       = "https://api.${var.platform.domain}/api/v1/auth"
     OPENJII_LOGIN_URL      = "https://${var.platform.domain}/login"
@@ -113,12 +115,12 @@ locals {
     DB_USER                      = "equipment_runtime"
     DB_SECRET_ARN                = local.runtime
     DB_CREDENTIAL_GENERATION     = var.runtime_generation
-    BETTER_AUTH_URL              = "https://${local.host}"
+    DB_IDLE_TIMEOUT_SECONDS      = "60"
     SEEDS_PILOT                  = var.seed_gate
     ALLOW_SEARCH_INDEXING        = "false"
     SYNC_INTERVAL_MINUTES        = local.telemetry ? "180" : "0"
-    TELEMETRY_SOURCE             = local.telemetry ? "databricks" : "disabled"
-    NOTIFICATIONS_DELIVERY       = local.notifications ? "enabled" : "disabled"
+    TELEMETRY_SOURCE             = local.prod ? (local.telemetry ? "databricks" : "disabled") : var.development.telemetry_source
+    NOTIFICATIONS_DELIVERY       = local.delivery ? "enabled" : "disabled"
     NOTIFICATIONS_EMAIL_ADAPTER  = local.notifications ? "ses" : "disabled"
     NOTIFICATIONS_RETENTION_DAYS = "90"
     }, local.telemetry ? { TELEMETRY_FLEET_SCOPE = "prod" } : {},
@@ -128,8 +130,8 @@ locals {
     }, local.telemetry ? {
     for key in ["host", "http_path", "client_id", "client_secret"] :
     "DATABRICKS_${upper(key)}" => "${aws_secretsmanager_secret.external["databricks"].arn}:${key}::"
-    } : {}, local.notifications ? {
-    NOTIFICATIONS_ENCRYPTION_KEY = aws_secretsmanager_secret.external["notification-encryption-key"].arn
+    } : {}, local.delivery ? {
+    NOTIFICATIONS_ENCRYPTION_KEY = local.prod ? aws_secretsmanager_secret.external["notification-encryption-key"].arn : "${aws_secretsmanager_secret.external["access"].arn}:NOTIFICATIONS_ENCRYPTION_KEY::"
   } : {})
 }
 

@@ -38,7 +38,7 @@ resource "aws_cloudfront_distribution" "app" {
     origin_id   = local.name
     vpc_origin_config {
       vpc_origin_id       = module.alb.vpc_origin_id
-      origin_read_timeout = 60
+      origin_read_timeout = 90
     }
   }
   default_cache_behavior {

@@ -2169,7 +2169,7 @@ module "aurora_db" {
   vpc_security_group_ids = [module.vpc.aurora_security_group_id]
 
   environment              = var.environment
-  max_capacity             = 1.0
+  max_capacity             = var.aurora_max_capacity
   min_capacity             = 0
   seconds_until_auto_pause = 1800
   backup_retention_period  = 6
@@ -2670,10 +2670,10 @@ module "ecr_replication" {
   source = "../../modules/ecr-replication"
 
   dr_region = var.dr_region
-  repository_names = [
+  repository_names = concat([
     module.backend_ecr.repository_name,
     module.migration_runner_ecr.repository_name,
-  ]
+  ], module.lab[*].repository)
 }
 
 module "migration_runner_ecs" {

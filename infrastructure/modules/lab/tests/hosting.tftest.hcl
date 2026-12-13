@@ -51,6 +51,11 @@ variables {
 run "dev" {
   command = plan
   assert {
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
     condition     = local.web.AUTH_PROVIDERS == "openjii" && local.web.OPENJII_ADMIN_ORG_ID == "2ec3531a-d938-408b-ab77-6cd47ad86e59" && local.web.OPENJII_SESSION_COOKIE == "__Secure-better-auth.dev.session_token" && local.web.BETTER_AUTH_URL == "https://lab.dev.openjii.org"
     error_message = "Dev must use the dev session and JII-testing membership."
   }
@@ -71,5 +76,83 @@ run "dev" {
 run "no_dev_telemetry" {
   command = plan
   variables { production = { telemetry = true, imported = true, domain_active = true } }
+  expect_failures = [var.production]
+}
+
+run "prod_prepare" {
+  command = plan
+  variables {
+    environment = "prod"
+    platform = {
+      account     = "123456789012"
+      region      = "eu-central-1"
+      domain      = "openjii.org"
+      zone_id     = "mock"
+      vpc_id      = "vpc-mock"
+      subnets     = ["subnet-a", "subnet-b"]
+      alb_sg      = "sg-alb"
+      db_sg       = "sg-db"
+      db_host     = "localhost"
+      db_name     = "openjii_prod_db"
+      deploy_role = "arn:aws:iam::123456789012:role/GithubActionsDeployAccess"
+    }
+  }
+  assert {
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
+    condition     = length(aws_route53_record.lab) == 0 && length(aws_cloudfront_distribution.app.aliases) == 0 && local.web.NOTIFICATIONS_DELIVERY == "disabled" && local.web.SYNC_INTERVAL_MINUTES == "0"
+    error_message = "Preparing production cannot claim the alias or run workers."
+  }
+  assert {
+    condition     = local.web.AUTH_PROVIDERS == "github,openjii" && local.web.OPENJII_ADMIN_ORG_ID == "1beb5413-3b39-4d16-81b9-87ea686dfb45" && local.web.OPENJII_SESSION_COOKIE == "__Secure-better-auth.prod.session_token" && local.web.BETTER_AUTH_URL == "https://lab.openjii.org"
+    error_message = "Production sign-in must stay on the production platform."
+  }
+}
+
+run "prod_live" {
+  command = plan
+  variables {
+    environment = "prod"
+    platform = {
+      account     = "123456789012"
+      region      = "eu-central-1"
+      domain      = "openjii.org"
+      zone_id     = "mock"
+      vpc_id      = "vpc-mock"
+      subnets     = ["subnet-a", "subnet-b"]
+      alb_sg      = "sg-alb"
+      db_sg       = "sg-db"
+      db_host     = "localhost"
+      db_name     = "openjii_prod_db"
+      deploy_role = "arn:aws:iam::123456789012:role/GithubActionsDeployAccess"
+    }
+    production = {
+      domain_active = true
+      imported      = true
+      telemetry     = true
+      notifications = true
+      sender        = "notifications@mail.openjii.org"
+      mail_identity = "arn:aws:ses:eu-central-1:123456789012:identity/mail.openjii.org"
+    }
+  }
+  assert {
+    condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID", "AUTH_PROVIDERS"] :
+    alltrue([for job in values(local.jobs) : job.environment[k] == local.web[k]])])
+    error_message = "All Lab jobs must carry the same hosted identity as the service."
+  }
+  assert {
+    condition     = length(aws_route53_record.lab) == 2 && local.web.NOTIFICATIONS_DELIVERY == "enabled" && local.web.SYNC_INTERVAL_MINUTES == "180" && contains(keys(local.web_secrets), "DATABRICKS_HOST") && !contains(keys(local.jobs.bootstrap.secrets), "DATABRICKS_HOST")
+    error_message = "Only the live production service may receive worker credentials."
+  }
+}
+run "refuse_premature_cutover" {
+  command = plan
+  variables {
+    environment = "prod"
+    production  = { domain_active = true }
+  }
   expect_failures = [var.production]
 }

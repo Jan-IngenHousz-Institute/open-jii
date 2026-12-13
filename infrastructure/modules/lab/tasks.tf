@@ -45,14 +45,14 @@ locals {
     Effect    = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole"
     Condition = { StringEquals = { "aws:SourceAccount" = var.platform.account } }
   }] })
-  offline = merge(local.db, { DB_USER = "instrument_tracking", DB_SECRET_ARN = local.owner, NODE_ENV = "production" })
+  offline = merge(local.db, local.identity, { DB_USER = "instrument_tracking", DB_SECRET_ARN = local.owner, NODE_ENV = "production" })
   jobs = {
     migrate = {
       environment = local.offline
       secrets     = { DB_RUNTIME_PASSWORD = "${local.runtime}:password::" }
     }
     bootstrap = {
-      environment = merge(local.offline, local.identity)
+      environment = local.offline
       secrets     = local.access
     }
     privacy = {

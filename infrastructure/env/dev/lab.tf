@@ -22,6 +22,10 @@ variable "lab_privacy_uploader_arn" {
 }
 
 module "lab" {
+  development = {
+    notification_delivery = "disabled"
+    telemetry_source      = "disabled"
+  }
   source = "../../modules/lab"
   providers = {
     aws      = aws

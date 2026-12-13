@@ -32,17 +32,19 @@ resource "aws_acm_certificate_validation" "edge" {
 }
 
 module "alb" {
-  source            = "../alb"
-  service_name      = "lab"
-  environment       = var.environment
-  internal          = true
-  vpc_id            = var.platform.vpc_id
-  subnet_ids        = var.platform.subnets
-  security_groups   = [var.platform.alb_sg]
-  container_port    = 3000
-  certificate_arn   = aws_acm_certificate_validation.regional.certificate_arn
-  health_check_path = "/api/live"
-  tags              = local.tags
+  source             = "../alb"
+  service_name       = "lab"
+  environment        = var.environment
+  internal           = true
+  idle_timeout       = 90
+  enable_access_logs = false
+  vpc_id             = var.platform.vpc_id
+  subnet_ids         = var.platform.subnets
+  security_groups    = [var.platform.alb_sg]
+  container_port     = 3000
+  certificate_arn    = aws_acm_certificate_validation.regional.certificate_arn
+  health_check_path  = "/api/live"
+  tags               = local.tags
 }
 
 resource "aws_cloudfront_function" "canonical" {
