@@ -1,5 +1,6 @@
 import { stringify } from "csv-stringify/sync";
 
+import { spreadsheetCsv } from "../../../../../common/spreadsheet-csv.ts";
 import type { Database } from "../../../../../db/client.server.ts";
 import type { SeedFinderInput } from "../../../core/models/finder.ts";
 import type { SeedAuthorization } from "../../services/seed-authorization.server.ts";
@@ -29,8 +30,7 @@ export async function exportLots(
       storage: lot.storage.join("; "),
     })),
     {
-      header: true,
-      escape_formulas: true,
+      ...spreadsheetCsv,
       columns: [
         "lot_code",
         "genotype_code",

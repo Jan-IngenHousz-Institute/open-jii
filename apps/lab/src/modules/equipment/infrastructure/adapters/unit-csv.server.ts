@@ -2,6 +2,7 @@ import { parse } from "csv-parse/sync";
 import { stringify } from "csv-stringify/sync";
 import { z } from "zod";
 
+import { spreadsheetCsv } from "../../../../common/spreadsheet-csv.ts";
 import type { RegisterRow } from "../../core/models/register-row.ts";
 import { registerInput } from "../../core/models/workflow.ts";
 export function parseImport(
@@ -96,6 +97,6 @@ export function exportCsv(units: RegisterRow[]) {
       firmware: unit.fwVersion ?? "",
       attention: unit.attention.join("; "),
     })),
-    { header: true, escape_formulas: true },
+    spreadsheetCsv,
   );
 }

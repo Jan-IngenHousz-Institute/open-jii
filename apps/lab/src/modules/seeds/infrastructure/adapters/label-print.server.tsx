@@ -1,6 +1,7 @@
 import { stringify } from "csv-stringify/sync";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { spreadsheetCsv } from "../../../../common/spreadsheet-csv.ts";
 import { PrintedSeedLabel } from "../../../../components/seeds/printed-label.tsx";
 import labelCss from "../../../../components/seeds/seed-labels.css?inline";
 import type { SeedLabel } from "../../core/models/label.ts";
@@ -16,8 +17,7 @@ export function seedLabelCsv(labels: SeedLabel[]) {
       scan_text: label.scanText,
     })),
     {
-      header: true,
-      escape_formulas: true,
+      ...spreadsheetCsv,
       columns: ["packet_code", "lot_code", "genotype", "origin_plot", "label_code", "scan_text"],
     },
   );

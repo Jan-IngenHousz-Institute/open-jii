@@ -1,5 +1,6 @@
 import { stringify } from "csv-stringify/sync";
 
+import { spreadsheetCsv } from "../../../../common/spreadsheet-csv.ts";
 import { SeedError } from "../../core/models/seed-error.ts";
 
 // This allowlist is shared by every trial CSV row kind. Unknown properties never
@@ -42,12 +43,6 @@ export const seedTrialCsvLimits = {
   fileBytes: 4000000,
 } as const;
 
-// csv-stringify also escapes formula prefixes. Cover a leading line-feed and
-// whitespace-obscured formulas before handing it the cells. Quoting alone does
-// not keep spreadsheet applications from evaluating a formula.
-function spreadsheetCell(value: string) {
-  return /^(?:[ \t\r\n\uFEFF]*[=+\-@＝＋－＠]|[\t\r\n])/u.test(value) ? `'${value}` : value;
-}
 export function seedTrialCsv(rows: readonly SeedTrialCsvRow[]) {
   if (rows.length > seedTrialCsvLimits.rows)
     throw new SeedError("Trial CSV exceeds 20,000 rows. Export a smaller trial.");
@@ -58,14 +53,13 @@ export function seedTrialCsv(rows: readonly SeedTrialCsvRow[]) {
       bytes += Buffer.byteLength(value, "utf8");
       if (bytes > seedTrialCsvLimits.textBytes)
         throw new SeedError("Trial CSV exceeds 2 MB of text. Export a smaller trial.");
-      return spreadsheetCell(value);
+      return value;
     }),
   );
   const csv = stringify(cells, {
-    header: true,
+    ...spreadsheetCsv,
     columns: [...seedTrialCsvColumns],
     quoted: true,
-    escape_formulas: true,
     record_delimiter: "\r\n",
   });
   if (Buffer.byteLength(csv, "utf8") > seedTrialCsvLimits.fileBytes)

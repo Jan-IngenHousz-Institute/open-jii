@@ -1,6 +1,7 @@
 import { stringify } from "csv-stringify/sync";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
+import { spreadsheetCsv } from "../../../../../common/spreadsheet-csv.ts";
 import { domainTransaction } from "../../../../../common/transaction.server.ts";
 import type { Actor } from "../../../../../common/transaction.server.ts";
 import type { Database } from "../../../../../db/client.server.ts";
@@ -44,9 +45,8 @@ export async function exportLoanDays(db: Database, actor: Actor, input: LoanDays
       .groupBy(s.projects.id, s.projects.name, s.assetTypes.id, s.assetTypes.name)
       .orderBy(s.projects.name, s.projects.id, s.assetTypes.name, s.assetTypes.id);
     const csv = stringify(rows, {
-      header: true,
+      ...spreadsheetCsv,
       columns: ["project", "instrument_type", "units", "loans", "loan_days"],
-      escape_formulas: true,
     });
     await writeEvent(tx, actor.id, "loan_days_exported", null, {
       start: period.start,
