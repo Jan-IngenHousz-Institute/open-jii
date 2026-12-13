@@ -245,7 +245,10 @@ retain access. It cannot flag a role that retains access through superuser or
 
 Grant only reviewed platform logins, never the Lab owner or runtime. Repeat preview.
 After the owner's explicit yes, pass `-v approved_database=openjii_dev_db` or
-`-v approved_database=openjii_prod_db` to that same command. Check fresh sessions
+`-v approved_database=openjii_prod_db` to that same command. By default no login may lose
+access. For intended losses only, also pass `-v 'accept_losses=["instrument_tracking"]'`
+with the exact approved JSON array of names in preview order. A different database
+or any difference in losses rolls back and exits nonzero. Check fresh sessions
 for every required platform principal. After provisioning, confirm both Lab
 logins are denied fresh platform sessions. Existing sessions can survive an ACL
 change. Restore the recorded ACL if a required client fails and suspend prod

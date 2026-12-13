@@ -95,7 +95,32 @@ try {
     'openjii_dev_db', 'CONNECT') as allowed`
     )[0].allowed;
   assert.equal(await canConnect(), true);
-  access("-v", `approved_database=${platform}`);
+  const approved = "approved_database=openjii_dev_db";
+  const accepted = 'accept_losses=["instrument_tracking","lab_child"]';
+  for (const args of [
+    ["-v", approved],
+    ["-v", approved, "-v", accepted],
+    [
+      "-v",
+      "approved_database=openjii_prod_db",
+      "-v",
+      'accept_losses=["instrument_tracking","lab_child","unrelated_role"]',
+    ],
+  ]) {
+    assert.throws(
+      () => access(...args),
+      (error) => error.status === 3 && /do not match preview/.test(error.stderr),
+    );
+    assert.equal(await canConnect(), true);
+  }
+  await master`grant connect on database openjii_dev_db to unrelated_role`;
+  access("-v", approved, "-v", accepted);
+  assert.equal(
+    (
+      await master`select has_database_privilege('unrelated_role','openjii_dev_db','CONNECT') as allowed`
+    )[0].allowed,
+    true,
+  );
   assert.equal(await canConnect(), false);
   await assert.rejects(connect(owner, platform)`select 1`, { code: "42501" });
   await assert.rejects(connect(child, platform)`select * from platform_only`, { code: "42501" });

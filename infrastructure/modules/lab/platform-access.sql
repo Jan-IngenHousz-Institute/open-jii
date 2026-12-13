@@ -20,12 +20,19 @@ SELECT rolname, allowed AS currently_allowed,
 FROM before_connect ORDER BY rolname;
 
 \if :{?approved_database}
-SELECT current_database() = :'approved_database' AS approved \gset
+\if :{?accept_losses}
+\else
+\set accept_losses '[]'
+\endif
+SELECT current_database() = :'approved_database' AND
+  coalesce(jsonb_agg(rolname ORDER BY rolname), '[]'::jsonb) = :'accept_losses'::jsonb AS approved
+FROM before_connect
+WHERE allowed AND NOT has_database_privilege(oid, current_database(), 'CONNECT') \gset
 \if :approved
 COMMIT;
 \else
 ROLLBACK;
-\quit 1
+DO $$ BEGIN RAISE EXCEPTION 'Database or accepted CONNECT losses do not match preview'; END $$;
 \endif
 \else
 ROLLBACK;
