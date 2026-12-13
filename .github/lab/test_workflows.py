@@ -77,7 +77,14 @@ class LabTests(unittest.TestCase):
         self.lab.stage = "prepare"
         self.lab.service.return_value["desiredCount"] = 0
         deploy.deploy(self.lab)
-        self.assertEqual(self.lab.run.call_count, 2)
+        self.assertEqual(
+            self.lab.run.call_args_list,
+            [
+                call("provision", "provision"),
+                call("migrate", "migrate"),
+                call("provision", "provision"),
+            ],
+        )
         self.update.assert_not_called()
         self.verify.assert_not_called()
 

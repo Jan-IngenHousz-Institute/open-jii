@@ -19,8 +19,15 @@ async function provision(postgres, connection, platform, owner) {
   const lab = postgres({ ...options, database: owner.username, ...owner });
   try {
     await admin`select pg_advisory_lock(hashtext('instrument_tracking'))`;
+    if (platform === "openjii_prod_db") {
+      const [acl] = await admin`select exists (
+        select from pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+        where d.datname = current_database() and a.grantee = 0 and a.privilege_type = 'CONNECT'
+      ) as public_connect`;
+      if (acl.public_connect) throw new Error("Restrict platform CONNECT before provisioning Lab");
+    }
     const [existing] = await admin`
-      select rolcanlogin, rolcreaterole and not (rolsuper or rolcreatedb or rolreplication or rolbypassrls)
+      select rolcanlogin, rolconnlimit, rolcreaterole and not (rolsuper or rolcreatedb or rolreplication or rolbypassrls)
         and not exists (select from pg_auth_members where member = r.oid
           and not (roleid::regrole::text = 'equipment_runtime' and admin_option and not inherit_option and not set_option))
         and exists (select from pg_auth_members where roleid = r.oid
@@ -31,13 +38,15 @@ async function provision(postgres, connection, platform, owner) {
     if ((existing && !existing.safe) || (db && db.owner !== owner.username)) {
       throw new Error("Unexpected Lab ownership");
     }
-    const [runtime] = await admin`select exists (
+    const [runtime] = await admin`select rolconnlimit, exists (
       select from pg_auth_members m join pg_roles r on r.oid = m.member
       where r.rolname = 'instrument_tracking' and m.roleid = t.oid and m.admin_option
     ) as managed from pg_roles t where rolname = 'equipment_runtime'`;
     if (runtime && (!db || !runtime.managed)) throw new Error("Foreign runtime role");
     if (!existing) {
-      await admin`create role instrument_tracking nologin nosuperuser nocreatedb createrole`;
+      await admin`create role instrument_tracking nologin nosuperuser nocreatedb createrole connection limit 10`;
+    } else if (existing.rolconnlimit !== 10) {
+      await admin`alter role instrument_tracking connection limit 10`;
     }
     if (!db) {
       await admin`grant instrument_tracking to current_user with set true, inherit false`;
@@ -55,6 +64,9 @@ async function provision(postgres, connection, platform, owner) {
       );
     }
     await lab`revoke create on schema public from public`;
+    if (runtime && runtime.rolconnlimit !== 24) {
+      await lab`alter role equipment_runtime connection limit 24`;
+    }
     const [extension] = await lab`select trusted from pg_available_extension_versions
       where name = 'btree_gist' and version = (select default_version from pg_available_extensions
         where name = 'btree_gist')`;

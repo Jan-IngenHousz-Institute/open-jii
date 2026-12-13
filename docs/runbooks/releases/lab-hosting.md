@@ -157,7 +157,9 @@ Keep plan and state access restricted.
 | `notification-encryption-key` in prod | Transfer the existing 32-byte hex key privately so old encrypted destinations still decrypt. Prove a safe round trip before delivery. |
 | `databricks` in prod | After approval, set `host`, `http_path`, `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled. |
 
-1. Confirm ECR exists. Explicitly dispatch `deploy_app=lab` at `prepare`, with
+1. For dev, review gate 5 before creating the logins if possible. For prod,
+   complete it before even applying `prepare`. Confirm ECR exists.
+   Explicitly dispatch `deploy_app=lab` at `prepare`, with
    infrastructure off once applied. The job builds and scans the two images, pins
    digests and runs the platform provisioner, then the unchanged Lab migrations.
    It leaves the service stopped. Confirm the owner and runtime can log in separately.
@@ -168,6 +170,14 @@ Keep plan and state access restricted.
    `equipment_runtime`, grants DML and future-table defaults and restricts events
    to SELECT and INSERT. Public CONNECT and TEMP on Lab and CREATE on its public
    schema are revoked. Rerunning the provisioner preserves passwords.
+   The owner has a 10-connection limit for one offline pool. When starting
+   from zero, the job runs the same provisioner again after migration 0006
+   creates the runtime role. The owner sets its limit to 24 before traffic.
+   This covers two overlapping web tasks with up to 10 pooled connections
+   and one sync connection each, plus two spare slots. Review these limits
+   before scaling the service. They cap named logins, not all connections a
+   role creator could open. A new role created by the owner would cause the
+   next provisioning check to fail for unexpected membership.
 3. Switch dev to `live` in a reviewed release. Confirm bootstrap runs before the
    service starts. Check sign-in, a printed synthetic seed label on the dev host
    when Seeds is approved, custody and history, privacy preview and rollback.
@@ -193,9 +203,12 @@ Keep plan and state access restricted.
 
 ### Separate platform connection decision
 
-**Gate 5. Only the owner can approve this optional ACL change, per database.**
-The default path leaves the platform database untouched. Its public CONNECT can
-still allow a Lab login to open a session. Review platform schema, table and
+**Gate 5. Obtain explicit owner approval per platform database.** This is
+required before prod `prepare` and recommended in dev. Neither the infrastructure
+apply nor the provisioner changes the platform ACL. The prod provisioner stops
+before creating any Lab login if PUBLIC still has CONNECT. While it remains
+open in dev, a Lab login or a new role the owner creates can use platform
+connection slots and read catalog metadata. Review platform schema, table and
 function grants as well. **The platform can reach Lab data** because its backend
 still holds the cluster master. This remains true after changing CONNECT.
 
@@ -211,8 +224,10 @@ retain access. It cannot flag a role that retains access through superuser or
 Grant only reviewed platform logins, never the Lab owner or runtime. Repeat preview.
 After the owner's explicit yes, pass `-v approved_database=openjii_dev_db` or
 `-v approved_database=openjii_prod_db` to that same command. Check fresh sessions
-for every required platform principal and both denied Lab logins. Existing sessions
-can survive an ACL change. Restore the recorded ACL if a required client fails.
+for every required platform principal. After provisioning, confirm both Lab
+logins are denied fresh platform sessions. Existing sessions can survive an ACL
+change. Restore the recorded ACL if a required client fails and suspend prod
+preparation until the owner approves a corrected grant list.
 
 ## Prepare production
 
@@ -234,8 +249,8 @@ platform usage is additional. Watch capacity, connections, latency and errors fo
 both apps. Stop the import for saturation or a platform regression.
 
 **Gate 7. Approve prod preparation, the runner grant, secret custody and DNS
-validation.** Apply the same controls as gates 2 to 5 in the prod account, including
-a separate decision on platform CONNECT. Confirm the approvals on the actual
+validation.** Require the completed gate 5 production CONNECT restriction.
+Apply the same controls as gates 2 to 4 in the prod account. Confirm the approvals on the actual
 GitHub environments before relying on them. A prod release needs `prod-approval`
 before building and a further review of the infrastructure plan before apply.
 

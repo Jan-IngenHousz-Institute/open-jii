@@ -38,12 +38,32 @@ try {
     `create role openjii_dev_admin login createdb createrole nosuperuser password '${admin.password}'`,
   );
   await root`create database openjii_dev_db owner openjii_dev_admin`;
+  await root`create database openjii_prod_db owner openjii_dev_admin`;
+  await assert.rejects(provision(postgres, admin, "openjii_prod_db", owner), /Restrict platform CONNECT/);
+  assert.equal((await root`select from pg_roles where rolname = 'instrument_tracking'`).length, 0);
   await root`create role unrelated_role login`;
   await master`create table platform_only (id integer)`;
   await provision(postgres, admin, platform, owner);
   const probe = connect(owner, platform);
   await assert.rejects(probe`select * from platform_only`, { code: "42501" });
   await probe.end();
+  const child = { username: "lab_child", password: password() };
+  await writer.unsafe(`create role lab_child login password '${child.password}'`);
+  const childProbe = connect(child, platform);
+  await assert.rejects(childProbe`select * from platform_only`, { code: "42501" });
+  await childProbe.end();
+  await assert.rejects(writer`grant pg_read_all_data to instrument_tracking`, { code: "42501" });
+  await assert.rejects(writer`create role elevated_db createdb`, { code: "42501" });
+  await assert.rejects(writer`create role elevated_rls bypassrls`, { code: "42501" });
+  await assert.rejects(writer`grant openjii_dev_admin to lab_child`, { code: "42501" });
+  await assert.rejects(writer`grant unrelated_role to lab_child`, { code: "42501" });
+  for (const login of [owner, child]) {
+    const template = connect(login, "template1");
+    await template`select 1`;
+    await assert.rejects(template`create table public.lab_probe(id int)`, { code: "42501" });
+    await assert.rejects(template`create schema lab_probe`, { code: "42501" });
+    await template.end();
+  }
   function access(...args) {
     return execFileSync(
       "psql",
@@ -75,6 +95,9 @@ try {
   access("-v", `approved_database=${platform}`);
   assert.equal(await canConnect(), false);
   await assert.rejects(connect(owner, platform)`select 1`, { code: "42501" });
+  await assert.rejects(connect(child, platform)`select * from platform_only`, { code: "42501" });
+  await assert.rejects(provision(postgres, admin, platform, owner), /Unexpected Lab ownership/);
+  await writer`drop role lab_child`;
   await assert.rejects(writer`alter role unrelated_role nologin`, { code: "42501" });
   await assert.rejects(writer`alter role openjii_dev_admin nologin`, { code: "42501" });
   const migrationsFolder = resolve(lab, "drizzle");
@@ -86,14 +109,26 @@ try {
     await writer`select extowner::regrole::text as owner from pg_extension where extname='btree_gist'`;
   assert.equal(extension.owner, owner.username);
   await provisionRuntimePassword(writer, runtime.password);
-  const snapshot = () => root`select r.oid, rolname, rolpassword, datacl, datdba from pg_authid r
+  const verifier = async () =>
+    (await root`select rolpassword from pg_authid where rolname = 'equipment_runtime'`)[0].rolpassword;
+  const initialVerifier = await verifier();
+  await provision(postgres, admin, platform, owner);
+  assert.ok((await verifier()) === initialVerifier, "Setting the connection limit changed the verifier");
+  const limits = await root`select rolname, rolconnlimit from pg_roles
+    where rolname in ('instrument_tracking','equipment_runtime')`;
+  assert.deepEqual(Object.fromEntries(limits.map((r) => [r.rolname, r.rolconnlimit])), {
+    instrument_tracking: 10,
+    equipment_runtime: 24,
+  });
+  const snapshot = () => root`select r.oid, rolname, rolpassword, rolconnlimit, datacl, datdba from pg_authid r
     cross join pg_database where datname in ('instrument_tracking','openjii_dev_db')
     and rolname in ('instrument_tracking','equipment_runtime') order by r.oid, datname`;
   const before = await snapshot();
-  await provision(postgres, admin, platform, owner);
+  await root`revoke connect on database openjii_prod_db from public`;
+  await provision(postgres, admin, "openjii_prod_db", owner);
   assert.ok(
     JSON.stringify(await snapshot()) === JSON.stringify(before),
-    "Second run changed roles or ACLs",
+    "Repeat provisioning changed roles or ACLs",
   );
   const app = connect(runtime, owner.username);
   const [attributes] =

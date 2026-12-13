@@ -94,8 +94,12 @@ def deploy(lab):
         require(old["desiredCount"] == 0)
 
     platform = lab.image(sha, platform=True)
-    lab.run(lab.render("provision", platform), "provision")
+    provision = lab.render("provision", platform)
+    lab.run(provision, "provision")
     lab.run(lab.render("migrate", image), "migrate")
+    if old["desiredCount"] == 0:
+        # Migration 0006 creates the runtime role. Cap it before the first start.
+        lab.run(provision, "provision")
     if lab.stage == "prepare":
         print("Schema ready. Service remains stopped.")
         return
