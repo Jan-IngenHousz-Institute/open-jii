@@ -1,8 +1,9 @@
-import { Controller, Logger } from "@nestjs/common";
+import { Controller, Inject, Logger } from "@nestjs/common";
 import { Implement, implement } from "@orpc/nest";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
 import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
 
@@ -23,6 +24,8 @@ import { ListWorkbookVersionsUseCase } from "../application/use-cases/list-workb
 import { ListWorkbooksUseCase } from "../application/use-cases/list-workbooks/list-workbooks";
 import { PublishIfDriftedUseCase } from "../application/use-cases/publish-if-drifted/publish-if-drifted";
 import { UpdateWorkbookUseCase } from "../application/use-cases/update-workbook/update-workbook";
+import { ANALYTICS_PORT } from "../core/ports/analytics.port";
+import type { AnalyticsPort } from "../core/ports/analytics.port";
 
 @Controller()
 export class WorkbookController {
@@ -39,6 +42,7 @@ export class WorkbookController {
     private readonly publishIfDriftedUseCase: PublishIfDriftedUseCase,
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
     private readonly authz: AuthorizationService,
+    @Inject(ANALYTICS_PORT) private readonly analyticsPort: AnalyticsPort,
   ) {}
 
   @CanCreateInOrg()
@@ -102,7 +106,7 @@ export class WorkbookController {
   @Implement(workbookContract.getWorkbook)
   getWorkbook(@Session() session: UserSession) {
     return implement(workbookContract.getWorkbook).handler(async ({ input }) => {
-      const result = await this.getWorkbookUseCase.execute(input.id);
+      const result = await this.getWorkbookUseCase.execute(input.id, session.user.id);
 
       if (isSuccess(result)) {
         // See the macro controller: capabilities drive capability-gated UI.
@@ -154,7 +158,15 @@ export class WorkbookController {
   @Implement(workbookContract.deleteWorkbook)
   deleteWorkbook(@Session() session: UserSession) {
     return implement(workbookContract.deleteWorkbook).handler(async ({ input }) => {
-      const result = await this.deleteWorkbookUseCase.execute(input.id, session.user.id);
+      const allowVisibleAttachments = await this.analyticsPort.isFeatureFlagEnabled(
+        FEATURE_FLAGS.WORKBOOK_DELETION,
+        session.user,
+      );
+      const result = await this.deleteWorkbookUseCase.execute(
+        input.id,
+        session.user.id,
+        allowVisibleAttachments,
+      );
 
       if (result.isSuccess()) {
         return undefined;
