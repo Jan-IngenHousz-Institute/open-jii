@@ -49,6 +49,7 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
       ...(service === "lab"
         ? { maskAllInputs: true, maskTextSelector: "*", maskAllElementAttributes: true }
         : {}),
+      captureCanvas: { recordCanvas: false },
       recordHeaders: false,
       recordBody: false,
       maskCapturedNetworkRequestFn: <T extends { name: string }>(request: T) => ({

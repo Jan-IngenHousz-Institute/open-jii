@@ -47,6 +47,9 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "save_campaign_params": false,
   "save_referrer": false,
   "session_recording": {
+    "captureCanvas": {
+      "recordCanvas": false,
+    },
     "maskAllElementAttributes": true,
     "maskAllInputs": true,
     "maskCapturedNetworkRequestFn": [Function],

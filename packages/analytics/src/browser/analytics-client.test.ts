@@ -231,3 +231,25 @@ it("validates data-attr actions and rejects email as an identity", async () => {
   expect(sdk.capture.mock.calls).toEqual([["ui_clicked", { action: "checkout" }]]);
   host.remove();
 });
+
+it.each(["lab", "web"] as const)(
+  "prevents remote canvas, header, body or console capture on %s",
+  (service) => {
+    const config = browserConfig({ ...options, service }, true, new AbortController().signal);
+    expect(config.enable_recording_console_log).toBe(false);
+    expect(config.session_recording).toMatchObject({
+      captureCanvas: { recordCanvas: false },
+      recordHeaders: false,
+      recordBody: false,
+    });
+    if (service === "web")
+      for (const field of [
+        "maskAllInputs",
+        "maskTextSelector",
+        "blockSelector",
+        "maskAllElementAttributes",
+        "maskAttributeFn",
+      ])
+        expect(config.session_recording).not.toHaveProperty(field);
+  },
+);
