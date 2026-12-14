@@ -76,7 +76,7 @@ jobs:
       lab_needed: >-
         ${{ steps.pin.outputs.lab_stage != 'off' && steps.pin.outputs.lab_stage != 'handoff' &&
             (contains(inputs.deploy_app, 'lab') ||
-             (steps.pin.outputs.lab_stage != 'prepare' && (inputs.deploy_all ||
+             (steps.pin.outputs.lab_stage == 'live' && (inputs.deploy_all ||
               (inputs.deploy_app == '' && (contains(fromJSON(steps.apps.outputs.affected_apps), 'lab') || steps.infra.outputs.lab_changed == 'true'))))) }}
       backend_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'backend') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), 'backend')) }}
       frontend_needed: ${{ inputs.deploy_all || contains(inputs.deploy_app, 'web') || (inputs.deploy_app == '' && contains(fromJSON(steps.apps.outputs.affected_apps), 'web')) }}
@@ -232,6 +232,7 @@ jobs:
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       backend: ${{ needs.detect.outputs.backend_needed == 'true' }}
+      automatic_lab: ${{ inputs.deploy_app == '' }}
       lab: ${{ needs.detect.outputs.lab_needed == 'true' }}
       migrations: ${{ needs.detect.outputs.migrations_needed == 'true' || needs.detect.outputs.lab_needed == 'true' }}
       macro_languages: ${{ needs.detect.outputs.macro_sandbox_needed == 'true' && needs.detect.outputs.macro_languages || '[]' }}
@@ -286,6 +287,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/tofu-plan.yml
     with:
+      lab_change: ${{ inputs.deploy_app == 'lab' || inputs.deploy_app == 'none' }}
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
       allow_deletions: ${{ inputs.allow_deletions }}
@@ -370,12 +372,14 @@ jobs:
       (needs.deploy-infrastructure.result == 'success' || (needs.deploy-infrastructure.result == 'skipped' && needs.detect.outputs.infrastructure_needed == 'false')) &&
       (needs.database-migrations.result == 'success' || (needs.database-migrations.result == 'skipped' && needs.detect.outputs.migrations_needed == 'false')) &&
       (needs.deploy-backend.result == 'success' || (needs.deploy-backend.result == 'skipped' && needs.detect.outputs.backend_needed == 'false')) &&
+      needs.build-artifacts.outputs.lab_built == 'true' &&
       needs.detect.outputs.lab_needed == 'true'
     permissions:
       id-token: write
       contents: read
     uses: ./.github/workflows/deploy-lab.yml
     with:
+      automatic: ${{ inputs.deploy_app == '' }}
       environment: ${{ inputs.environment }}
       ref: ${{ needs.detect.outputs.deploy_sha }}
     secrets: inherit

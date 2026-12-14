@@ -7,6 +7,9 @@ name: Build Artifacts Workflow
 
 on:
   workflow_call:
+    outputs:
+      lab_built:
+        value: ${{ jobs.image.outputs.lab_built }}
     inputs:
       environment:
         description: "Target environment (dev, prod)"
@@ -19,6 +22,9 @@ on:
       backend:
         description: "Build the backend image"
         required: false
+        type: boolean
+        default: false
+      automatic_lab:
         type: boolean
         default: false
       lab:
@@ -106,6 +112,9 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    outputs:
+      lab_built: ${{ steps.confirmed.outputs.lab_built }}
+    continue-on-error: ${{ matrix.name == 'lab' && inputs.automatic_lab }}
     strategy:
       fail-fast: false
       matrix:
@@ -142,6 +151,14 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
 
+      - name: Confirm the applied production stage before an automatic Lab build
+        if: matrix.name == 'lab' && inputs.environment == 'prod' && inputs.automatic_lab
+        run: |
+          aws ssm get-parameter --name /lab/prod/deployment --output json |
+            jq -e --slurpfile config infrastructure/env/prod/lab.auto.tfvars.json '
+              .Parameter.Value | fromjson | .stage == "live" and .rollback == false and
+              .importVersion == $config[0].lab_import_version' >/dev/null
+
       - name: Build, scan and push ${{ matrix.name }}
         uses: ./.github/actions/image-build-push
         with:
@@ -153,6 +170,14 @@ jobs:
           trivyignores: ${{ matrix.trivyignores }}
           use-gha-cache: ${{ matrix.cache }}
           cache-scope: ${{ matrix.cache_scope }}
+
+      - name: Record the scanned Lab image
+        if: matrix.name == 'lab'
+        id: confirmed
+        run: echo "lab_built=true" >> "$GITHUB_OUTPUT"
+      - name: Report a skipped Lab build
+        if: failure() && matrix.name == 'lab' && inputs.automatic_lab
+        run: echo "::warning::Lab build failed. Inspect the Lab job before retrying it separately."
 
   # The build holds keys Next generates, such as the preview mode's, so it is kept in the private
   # open-jii-web registry, packed as an image, and never as a workflow artifact, which this public

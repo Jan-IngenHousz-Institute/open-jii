@@ -5,6 +5,7 @@ import os
 import unittest
 from unittest.mock import Mock, call, patch
 
+import cutover
 import deploy
 import privacy_task
 import restore
@@ -61,6 +62,50 @@ class LabTests(unittest.TestCase):
             ):
                 image = lab.image(os.environ["RELEASE_SHA"], platform=platform)
                 self.assertEqual(image, f"registry/{repo}@{digest}")
+
+    def test_stage_changes_are_ordered_and_rollback_invalidates_the_import(self):
+        current = {"stage": "handoff", "importVersion": 2, "rollback": False}
+        stale = {"lab_stage": "imported", "lab_import_version": 2}
+        with self.assertRaises(ValueError):
+            cutover.transition(current, stale)
+        cutover.transition(current, {**stale, "lab_rollback": True})
+        reversed_import = {**current, "stage": "imported", "rollback": True}
+        for target in ("imported", "handoff", "live", "prepare", "off"):
+            with self.assertRaises(ValueError):
+                cutover.transition(reversed_import, {**stale, "lab_stage": target})
+        cutover.transition(reversed_import, {**stale, "lab_import_version": 3})
+        cutover.transition(current, {**stale, "lab_stage": "live"})
+
+    def test_routine_plan_never_restores_delegation_or_changes_lab(self):
+        with (
+            patch(
+                "cutover.applied", return_value={"stage": "handoff", "importVersion": 2}
+            ),
+            patch(
+                "cutover.Path.read_text",
+                return_value='{"lab_stage":"imported","lab_import_version":2}',
+            ),
+        ):
+            options = cutover.plan_scope(False)
+            for address in (
+                "module.lab",
+                "module.lab_subdomain_delegation",
+                "data.aws_route53_records.lab_parent",
+            ):
+                self.assertIn("-exclude=" + address, options)
+            with self.assertRaises(ValueError):
+                cutover.plan_scope(True)
+        with patch("cutover.applied", side_effect=ValueError()):
+            self.assertIn("-exclude=module.lab", cutover.plan_scope(False))
+
+    def test_stage_mismatch_stops_lab_before_any_image_or_task(self):
+        with (
+            patch.dict(os.environ, LAB_TARGET="prod", AWS_REGION="eu-central-1"),
+            patch("runner.Path.read_text", return_value='{"lab_stage":"imported"}'),
+            patch("runner.parameter", return_value={"stage": "handoff"}),
+            self.assertRaises(ValueError),
+        ):
+            runner.Lab()
 
     def test_dev_never_runs_disabled_sync(self):
         deploy.deploy(self.lab)

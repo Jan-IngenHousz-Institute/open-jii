@@ -321,10 +321,21 @@ assert.equal(labDeploy.with.ref, "${{ needs.detect.outputs.deploy_sha }}");
 assert.ok(labDeploy.if.includes("needs.approval-gate.result == 'success'"));
 assert.ok(labDeploy.if.includes("needs.detect.outputs.lab_needed == 'true'"));
 assert.ok(orchestratorJobs["approval-gate"].if.includes("needs.detect.outputs.lab_needed"));
+assert.ok(labDeploy.if.includes("needs.build-artifacts.outputs.lab_built == 'true'"));
 const labNeeded = orchestratorJobs.detect.outputs.lab_needed;
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'off' &&/);
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'handoff' &&/);
-assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'prepare'/);
+assert.match(labNeeded, /steps.pin.outputs.lab_stage == 'live' && \(inputs.deploy_all/);
+assert.equal(labDeploy.with.automatic, "${{ inputs.deploy_app == '' }}");
+assert.equal(buildJob.with.automatic_lab, labDeploy.with.automatic);
+assert.equal(
+  releaseBuild.jobs.image["continue-on-error"],
+  "${{ matrix.name == 'lab' && inputs.automatic_lab }}",
+);
+assert.equal(
+  orchestratorJobs["plan-infrastructure"].with.lab_change,
+  "${{ inputs.deploy_app == 'lab' || inputs.deploy_app == 'none' }}",
+);
 assert.match(labNeeded, /affected_apps\), 'lab'/);
 assert.equal(buildJob.with.lab, "${{ needs.detect.outputs.lab_needed == 'true' }}");
 assert.ok(buildJob.with.migrations.includes("needs.detect.outputs.lab_needed == 'true'"));

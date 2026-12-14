@@ -16,6 +16,9 @@ on:
         required: false
         type: string
         default: ""
+      lab_change:
+        type: boolean
+        default: false
       allow_deletions:
         description: "Resource addresses this run may delete or replace although they hold data, comma-separated"
         required: false
@@ -96,6 +99,12 @@ jobs:
 
       - name: OpenTofu Init and Validate
         uses: ./.github/actions/tofu/tofu-init-validate
+
+      - name: Isolate production Lab stage changes
+        if: inputs.environment == 'prod'
+        env:
+          LAB_CHANGE: ${{ inputs.lab_change }}
+        run: python3 .github/lab/cutover.py
 
       - name: Create a Grafana token for this run
         id: grafana

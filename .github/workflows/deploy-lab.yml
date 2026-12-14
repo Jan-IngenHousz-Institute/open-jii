@@ -5,6 +5,9 @@ on:
       environment:
         type: string
         required: true
+      automatic:
+        type: boolean
+        default: false
       ref:
         type: string
         required: true
@@ -16,6 +19,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    continue-on-error: ${{ inputs.automatic }}
     timeout-minutes: 90
     concurrency:
       group: lab-${{ inputs.environment }}
@@ -58,3 +62,6 @@ jobs:
           RELEASE_SHA: ${{ inputs.ref }}
           LAB_IMPORT_WRITER_ROLE_ARN: ${{ secrets.LAB_IMPORT_WRITER_ROLE_ARN }}
         run: python3 .github/lab/deploy.py
+      - name: Report a failed automatic Lab deploy
+        if: failure() && inputs.automatic
+        run: echo "::warning::Lab did not roll out. Check its release receipt and rerun Lab separately."

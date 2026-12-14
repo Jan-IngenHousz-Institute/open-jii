@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -53,10 +53,7 @@ def import_evidence(lab):
             expires,
         )
     )
-    require(
-        datetime.fromisoformat(expires.replace("Z", "+00:00"))
-        > datetime.now(timezone.utc)
-    )
+    require(datetime.fromisoformat(expires) > datetime.now(UTC))
     return {**evidence, "importVersion": item["Version"]}
 
 
