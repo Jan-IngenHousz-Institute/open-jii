@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 
 import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RecordRunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import { zAgentWrite } from "@repo/api/domains/agent-change/write.schema";
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
 import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
 import type { PaginatedList, PaginationQuery } from "@repo/api/shared/listing";
@@ -46,7 +47,7 @@ type FinishWrite =
       outcome: "succeeded";
       targetId: string;
       targetName?: string;
-      afterRevision: string;
+      afterRevision: string | null;
       response: unknown;
     };
 
@@ -114,6 +115,15 @@ export class AgentChangeStore {
             conflict(
               "The original request's outcome is unknown. Check the target before retrying.",
             );
+          if (
+            targetKind !== "workbook" &&
+            targetKind !== "macro" &&
+            targetKind !== "protocol" &&
+            targetKind !== "experiment" &&
+            targetKind !== "device" &&
+            targetKind !== "device_group"
+          )
+            denied();
           if (
             !(
               await this.auth.can(
@@ -186,11 +196,13 @@ export class AgentChangeStore {
       pageSize,
       totalCount,
       totalPages: Math.ceil(totalCount / pageSize),
-      items: rows.map((row) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-        targetName: row.targetName ?? undefined,
-      })),
+      items: rows.map((row) =>
+        zAgentWrite.parse({
+          ...row,
+          createdAt: row.createdAt.toISOString(),
+          targetName: row.targetName ?? undefined,
+        }),
+      ),
     };
   }
 

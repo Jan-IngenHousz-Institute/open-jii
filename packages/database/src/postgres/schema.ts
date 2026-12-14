@@ -1742,9 +1742,7 @@ export const agentWrites = pgTable(
     clientId: text("client_id").notNull(),
     clientName: text("client_name").notNull(),
     operation: text("operation").notNull(),
-    targetKind: text("target_kind", {
-      enum: ["workbook", "macro", "protocol", "experiment"],
-    }).notNull(),
+    targetKind: text("target_kind").notNull(),
     outcome: text("outcome", { enum: ["pending", "succeeded", "failed"] })
       .default("pending")
       .notNull(),
@@ -1760,7 +1758,7 @@ export const agentWrites = pgTable(
   (t) => [
     check(
       "agent_writes_outcome",
-      sql`${t.outcome} IN ('pending', 'failed') OR (${t.outcome} = 'succeeded' AND ${t.targetId} IS NOT NULL AND ${t.afterRevision} IS NOT NULL)`,
+      sql`${t.outcome} IN ('pending', 'failed') OR (${t.outcome} = 'succeeded' AND ${t.targetId} IS NOT NULL)`,
     ),
     index("agent_writes_by_client").on(t.userId, t.clientId, t.createdAt, t.id),
     index("agent_writes_retention").on(t.createdAt),

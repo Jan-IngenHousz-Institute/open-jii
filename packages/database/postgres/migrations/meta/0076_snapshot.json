@@ -498,7 +498,7 @@
       "checkConstraints": {
         "agent_writes_outcome": {
           "name": "agent_writes_outcome",
-          "value": "\"agent_writes\".\"outcome\" IN ('pending', 'failed') OR (\"agent_writes\".\"outcome\" = 'succeeded' AND \"agent_writes\".\"target_id\" IS NOT NULL AND \"agent_writes\".\"after_revision\" IS NOT NULL)"
+          "value": "\"agent_writes\".\"outcome\" IN ('pending', 'failed') OR (\"agent_writes\".\"outcome\" = 'succeeded' AND \"agent_writes\".\"target_id\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
