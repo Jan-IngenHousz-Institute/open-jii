@@ -1560,8 +1560,8 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     expect(Object.keys(inputs).sort()).toEqual(
       READS_WITH_RUN_RESULTS.map(({ name }) => name).sort(),
     );
-    for (const { name, requestPath } of READS_WITH_RUN_RESULTS) {
-      const path = await requestPath(inputs[name]);
+    for (const operation of READS_WITH_RUN_RESULTS) {
+      const path = await operation.requestPath(inputs[operation.name]);
       await app.get(path).set("Authorization", `Bearer ${f.owner.token}`).expect(401);
       for (const forged of [f.owner.id, randomBytes(32).toString("base64url")]) {
         await app.get(path).set("x-openjii-operation-dispatch", forged).expect(401);
