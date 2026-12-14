@@ -9,6 +9,7 @@ const apiError = z.object({
 const orpcData = z.object({
   issues: z.array(z.object({ rule: z.string(), path: z.string() })).optional(),
   code: z.string().optional(),
+  details: z.unknown().optional(),
 });
 
 function hasBody(value: unknown): value is { body: unknown } {
@@ -16,18 +17,22 @@ function hasBody(value: unknown): value is { body: unknown } {
 }
 
 /**
- * Normalizes a thrown API error into `{ message, code? }`.
+ * Normalizes a thrown API error into `{ message, code?, details? }`.
  *
  * oRPC's OpenAPILink surfaces errors two ways:
- * - A proper oRPC error carries the user message at `.message` and the app code
- *   at `.data.code` (the top-level `.code` is the HTTP-semantic oRPC code).
+ * - A proper oRPC error carries the user message at `.message`, the app code
+ *   at `.data.code` (the top-level `.code` is the HTTP-semantic oRPC code), and
+ *   for a reason code the contract lists, its values at `.data.details`. The
+ *   caller narrows those values with the code's schema.
  * - A non-oRPC-envelope response (the better-auth guard's 401, a proxy/gateway 5xx)
  *   carries its payload in `.response.body` in v2 or `.data.body` in v1. A body without a `message` is opaque; return undefined so the
  *   caller shows its own fallback.
  *
  * The native upload endpoint throws a plain error carrying `{ body: { message, code } }`.
  */
-export function parseApiError(error: unknown): { code?: string; message: string } | undefined {
+export function parseApiError(
+  error: unknown,
+): { code?: string; message: string; details?: unknown } | undefined {
   if (error instanceof ResponseError) {
     const payload = apiError.safeParse(error.response.body);
     return payload.success ? payload.data : undefined;
@@ -42,6 +47,7 @@ export function parseApiError(error: unknown): { code?: string; message: string 
     return {
       message: issue?.path ? error.message + " · " + issue.path : error.message,
       code: data.data?.code,
+      details: data.data?.details,
     };
   }
 

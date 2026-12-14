@@ -1266,6 +1266,9 @@
         "numbers": "Zahlen durch Kommas getrennt, höchstens {{max}}.",
         "points": "Punkte durch Kommas getrennt, höchstens {{max}}.",
         "wholeNumber": "Muss eine ganze Zahl sein."
+      },
+      "refusal": {
+        "unitMismatch": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}, daher hat die Plattform die Speicherung für dieses Gerät abgelehnt."
       }
     },
     "workbookBar": {
