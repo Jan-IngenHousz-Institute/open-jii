@@ -14,6 +14,7 @@
   "review": {
     "status": "passed-for-listed-assets",
     "notes": [
+      "The 2026-12-12 Workbooks list shows Used by for the signed-in seed account. The local capture used a 1920 × 1200 frame and the default Name sort.",
       "Every frame was reviewed at full size, and both recordings were played end to end, before publishing.",
       "Only seeded identities and seeded resource names appear; no real user, experiment or organization content is visible.",
       "No tokens, API keys, session values or precise locations are visible. The API-key capture is guarded by assertNoSecretVisible, which fails the shot rather than screenshot the one-time key dialog; an earlier staged frame that did show it was discarded unpublished.",
@@ -115,8 +116,8 @@
       "kind": "screenshot",
       "frame": "desktop",
       "dimensions": "1920x1200",
-      "bytes": 32210,
-      "sha256": "36e62d31696d3cbf6b680b6472e683b92114aa588d172ca36d34971958881bf8",
+      "bytes": 30770,
+      "sha256": "b870cf928c701d4a534bb97c47f40b1bce45ce693bfc769986c366c198ec39f8",
       "disposition": "published",
       "scope": "Workbooks overview with Name sorted ascending and the unified Filter menu idle"
     },

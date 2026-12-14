@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 
+import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
+import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { MacroModule } from "../macros/macro.module";
 import { MetricsModule } from "../metrics/metrics.module";
 import { NotificationModule } from "../notifications/notification.module";
@@ -15,14 +17,16 @@ import { ListWorkbooksUseCase } from "./application/use-cases/list-workbooks/lis
 import { PublishIfDriftedUseCase } from "./application/use-cases/publish-if-drifted/publish-if-drifted";
 import { PublishVersionUseCase } from "./application/use-cases/publish-version/publish-version";
 import { UpdateWorkbookUseCase } from "./application/use-cases/update-workbook/update-workbook";
+import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { WorkbookVersionRepository } from "./core/repositories/workbook-version.repository";
 import { WorkbookRepository } from "./core/repositories/workbook.repository";
 import { WorkbookController } from "./presentation/workbook.controller";
 
 @Module({
-  imports: [MetricsModule, MacroModule, SharingModule, NotificationModule],
+  imports: [AnalyticsModule, MetricsModule, MacroModule, SharingModule, NotificationModule],
   controllers: [WorkbookController],
   providers: [
+    { provide: ANALYTICS_PORT, useExisting: AnalyticsAdapter },
     WorkbookRepository,
     WorkbookVersionRepository,
     ProtocolRepository,
