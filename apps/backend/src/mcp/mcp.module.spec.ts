@@ -454,9 +454,7 @@ describe("openJII tools", () => {
         return;
       }
       expect(result.isError).not.toBe(true);
-      expect(result.structuredContent).toMatchObject({
-        result: { id: workbook.id, outcome: "succeeded" },
-      });
+      expect(result.structuredContent).toMatchObject({ result: { id: workbook.id } });
       await app.database
         .update(oauthConsents)
         .set({ scopes: [MCP_SCOPES.read] })
@@ -464,6 +462,9 @@ describe("openJII tools", () => {
       expect((await edit("No longer allowed", "2")).isError).toBe(true);
       await app.database.delete(oauthConsents).where(eq(oauthConsents.id, consent.id));
       expect((await edit("Disconnected", "2")).isError).toBe(true);
+      expect(
+        await app.database.select().from(workbooks).where(eq(workbooks.id, workbook.id)),
+      ).toMatchObject([{ name: "Updated" }]);
       const rows = await app.database
         .select()
         .from(agentWrites)
