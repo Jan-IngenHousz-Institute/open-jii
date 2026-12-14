@@ -2042,7 +2042,7 @@ describe("NotificationsService", () => {
           ...app,
           type: "app_connected",
           connectedAt: "2026-12-02T09:30:00.000Z",
-          grantedScopes: "openid openjii:read profile offline_access",
+          grantedScopes: "openid openjii:read openjii:write profile offline_access",
           addedScopes,
         });
 
@@ -2051,9 +2051,8 @@ describe("NotificationsService", () => {
         const [[message]] = sendMail.mock.calls;
         const profile = "Can see your name and, if you have one, your profile picture";
         for (const body of [message.html, message.text]) {
-          expect(body).toContain(
-            "Can read what you can open in openJII, including your name and email address",
-          );
+          expect(body).toContain("results of draft runs you start in the editor");
+          expect(body).toContain("Can create, edit, publish and share work you can edit");
           expect(body).toContain("Stays connected after you sign out");
           expect(body).toContain(addedScopes ? `New permission: ${profile}` : profile);
           if (!addedScopes) expect(body).not.toContain("New permission");

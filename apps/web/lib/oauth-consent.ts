@@ -7,6 +7,7 @@ export const providerUrl = `${mcpIssuer}/oauth2`;
 
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],
+  [MCP_SCOPES.write, "auth.consent.write"],
   ["profile", "auth.consent.profile"],
   ["offline_access", "auth.consent.offlineAccess"],
   ["openid", null],
@@ -86,6 +87,7 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   }
 
   const scopes = new Set(query.get("scope")?.split(" ").filter(Boolean));
+  if (scopes.has(MCP_SCOPES.write) && !scopes.has(MCP_SCOPES.read)) return null;
   if ([...scopes].some((scope) => !permissions.has(scope))) return null;
 
   const clientUrl = URL.canParse(clientId) ? new URL(clientId) : null;

@@ -125,15 +125,43 @@ describe("App consent", () => {
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
     const items = within(screen.getByRole("main")).getAllByRole("listitem");
     expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent(
-      "Can read what you can open in openJII, including your name and email address",
-    );
+    expect(items[0]).toHaveTextContent(common.auth.consent.share.replaceAll("{{app}}", appName));
 
     const user = userEvent.setup();
     screen.getByRole("button", { name: "Approve" }).focus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
   });
+
+  it.each([false, true])(
+    "sends only the scopes the researcher selected (write %s)",
+    async (selected) => {
+      mountApp();
+      const approve = vi.fn();
+      server.use(
+        http.post(`${provider}/consent`, async ({ request }) => {
+          approve(await request.json());
+          return HttpResponse.json({
+            redirect: true,
+            url: "https://research-app.example/callback?code=approved&state=research-state",
+          });
+        }),
+      );
+      await showConsent(request({ scope: "openid openjii:read openjii:write" }));
+      const checkbox = screen.getByRole("checkbox", { name: /Allow changes/ });
+      expect(checkbox).not.toBeChecked();
+      const user = userEvent.setup();
+      if (selected) await user.click(checkbox);
+      await user.click(screen.getByRole("button", { name: "Approve" }));
+      await waitFor(() =>
+        expect(approve).toHaveBeenCalledWith(
+          expect.objectContaining({
+            scope: selected ? "openid openjii:read openjii:write" : "openid openjii:read",
+          }),
+        ),
+      );
+    },
+  );
 
   it("uses the displayed researcher's cookie for the session and approval", async () => {
     mountApp();
@@ -186,12 +214,13 @@ describe("App consent", () => {
 
   it.each([
     ["openid", []],
+    ["openjii:read openjii:write", [common.auth.consent.share.replaceAll("{{app}}", appName)]],
     ["openid profile", ["Can see your name and, if you have one, your profile picture"]],
     ["openid offline_access", ["Stays connected after you sign out"]],
     [
       "offline_access profile openid openjii:read",
       [
-        "Can read what you can open in openJII, including your name and email address",
+        common.auth.consent.share.replaceAll("{{app}}", appName),
         "Can see your name and, if you have one, your profile picture",
         "Stays connected after you sign out",
       ],

@@ -1,5 +1,6 @@
 const permissions = [
   ["openjii:read", "read"],
+  ["openjii:write", "write"],
   ["profile", "profile"],
   ["offline_access", "offlineAccess"],
   ["openid", "signIn"],

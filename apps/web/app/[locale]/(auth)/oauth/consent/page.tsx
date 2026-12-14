@@ -37,9 +37,9 @@ async function consentContent({
 
   const userId = session.user.id;
   const query = request.query;
-  const submitAction = async (accept: boolean) => {
+  const submitAction = async (accept: boolean, allowWrites: boolean) => {
     "use server";
-    return submitOAuthConsent(userId, query, accept);
+    return submitOAuthConsent(userId, query, accept, allowWrites);
   };
 
   return (

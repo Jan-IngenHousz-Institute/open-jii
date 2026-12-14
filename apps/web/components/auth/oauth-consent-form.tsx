@@ -6,6 +6,7 @@ import type { submitOAuthConsent } from "~/app/actions/oauth-consent";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
+import { Checkbox } from "@repo/ui/components/checkbox";
 
 type ConsentError =
   | "invalidRequest"
@@ -26,13 +27,17 @@ interface ConsentDetails {
 type OAuthConsentFormProps =
   | {
       app: ConsentDetails;
-      submitAction: (accept: boolean) => ReturnType<typeof submitOAuthConsent>;
+      submitAction: (
+        accept: boolean,
+        allowWrites: boolean,
+      ) => ReturnType<typeof submitOAuthConsent>;
     }
   | { error: ConsentError };
 
 export function OAuthConsentForm(props: OAuthConsentFormProps) {
   const { t } = useTranslation();
   const [submissionError, setSubmissionError] = useState<ConsentError>();
+  const [allowWrites, setAllowWrites] = useState(false);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<"approved" | "declined">();
   const submitStarted = useRef(false);
@@ -48,7 +53,7 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
     submitStarted.current = true;
     setPending(true);
     const result = await props
-      .submitAction(accept)
+      .submitAction(accept, accept && allowWrites)
       .catch(() => ({ error: "submitFailed" }) as const);
     if (result.error) {
       setSubmissionError(result.error);
@@ -63,7 +68,7 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
   return (
     <section
       aria-labelledby="consent-title"
-      className="bg-card text-card-foreground w-full max-w-md space-y-5 rounded-2xl p-5 shadow-2xl sm:p-8"
+      className="bg-card text-card-foreground w-full max-w-xl space-y-5 rounded-2xl p-5 shadow-2xl sm:p-8"
     >
       <h1
         id="consent-title"
@@ -96,10 +101,30 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
           </p>
           {app.permissionKeys.length > 0 && (
             <ul className="list-disc space-y-2 pl-5 text-sm">
-              {app.permissionKeys.map((key) => (
-                <li key={key}>{t(key)}</li>
-              ))}
+              {app.permissionKeys
+                .filter((key) => key !== "auth.consent.write")
+                .map((key) => (
+                  <li key={key} className="[overflow-wrap:anywhere]">
+                    {key === "auth.consent.read"
+                      ? t("auth.consent.share", { app: app.name })
+                      : t(key)}
+                  </li>
+                ))}
             </ul>
+          )}
+          {app.permissionKeys.includes("auth.consent.write") && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm [overflow-wrap:anywhere]">
+              <Checkbox
+                checked={allowWrites}
+                onCheckedChange={(checked) => setAllowWrites(checked === true)}
+                disabled={pending}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block font-medium">{t("auth.consent.allowWrites")}</span>
+                {t("auth.consent.changes", { app: app.name })}
+              </span>
+            </label>
           )}
           <div className="grid grid-cols-2 gap-3 pt-2">
             <Button type="button" disabled={pending} onClick={() => void submit(true)}>

@@ -261,7 +261,7 @@ describe("NotificationRow", () => {
       await renderRow({
         ...passkeyAdded({
           appName: "Research Notebook",
-          grantedScopes: "openid openjii:read offline_access",
+          grantedScopes: "openid openjii:read openjii:write offline_access",
           ...(addedScopes ? { addedScopes } : {}),
         }),
         type: "app_connected",
@@ -269,6 +269,7 @@ describe("NotificationRow", () => {
 
       const link = screen.getByRole("link");
       expect(link).toHaveTextContent(common.auth.consent.read);
+      expect(link).toHaveTextContent(common.auth.consent.write);
       expect(link).toHaveTextContent(common.auth.consent.signIn);
       const offline = common.auth.consent.offlineAccess;
       const newOffline = common.auth.consent.newPermission.replace("{{permission}}", offline);

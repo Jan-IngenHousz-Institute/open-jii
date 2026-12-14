@@ -3,6 +3,7 @@ import { env } from "~/env";
 import { getOAuthAppRedirectUri, matchesOAuthAppRedirect, providerUrl } from "~/lib/oauth-consent";
 
 import { authClient } from "@repo/auth/client";
+import { MCP_SCOPES } from "@repo/auth/mcp";
 import { getAuthRedirectUrl } from "@repo/auth/redirects";
 import type { Session } from "@repo/auth/types";
 
@@ -18,7 +19,12 @@ export async function getOAuthCookieSession(cookie: string): Promise<Session | n
   }
 }
 
-export async function submitOAuthConsent(userId: string, query: string, accept: boolean) {
+export async function submitOAuthConsent(
+  userId: string,
+  query: string,
+  accept: boolean,
+  allowWrites = false,
+) {
   const cookie = (await headers()).get("cookie") ?? "";
   const session = await getOAuthCookieSession(cookie);
   if (session?.user.id !== userId) return { error: "accountChanged" } as const;
@@ -27,6 +33,12 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
   const expected = getOAuthAppRedirectUri(request.get("redirect_uri"));
   if (!expected) return { error: "invalidRequest" } as const;
 
+  const requested = request.get("scope")?.split(" ") ?? [];
+  const scope = requested.includes(MCP_SCOPES.write)
+    ? requested
+        .filter((permission) => permission !== MCP_SCOPES.write || allowWrites === true)
+        .join(" ")
+    : undefined;
   try {
     const response = await fetch(`${providerUrl}/consent`, {
       method: "POST",
@@ -36,7 +48,7 @@ export async function submitOAuthConsent(userId: string, query: string, accept: 
         accept: "application/json",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ accept, oauth_query: query }),
+      body: JSON.stringify({ accept, oauth_query: query, scope }),
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
