@@ -1075,7 +1075,7 @@
       "removeWrites": "Je hebt eerder wijzigingen toegestaan. Vink het vakje opnieuw aan om de schrijftoegang te behouden. Als je het vakje leeg laat en Goedkeuren kiest, verliest de app de schrijftoegang.",
       "loseWrites": "Als je dit verzoek goedkeurt, verliest de app de huidige schrijftoegang.",
       "allowWrites": "Wijzigingen toestaan (optioneel)",
-      "write": "Kan werk dat je kunt bewerken aanmaken, bewerken, publiceren en delen, mensen uitnodigen en de zichtbaarheid wijzigen",
+      "write": "Kan werk dat je kunt bewerken aanmaken, bewerken, publiceren en delen, mensen uitnodigen en de zichtbaarheid wijzigen. Kan ook je apparaten, apparaatgroepen en kalibratiedefinities delen.",
       "title": "{{app}} verbinden",
       "account": "openJII-account: {{email}}",
       "read": "Kan lezen wat je in openJII kunt openen, inclusief je naam, e-mailadres en resultaten van concepten die je in de editor uitvoert",

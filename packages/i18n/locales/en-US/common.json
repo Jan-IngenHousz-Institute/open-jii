@@ -1075,7 +1075,7 @@
       "removeWrites": "You allowed changes before. Select the box again to keep write access. If you leave it unchecked and select Approve, the app loses write access.",
       "loseWrites": "Approving this request removes the app’s current write access.",
       "allowWrites": "Allow changes (optional)",
-      "write": "Can create, edit, publish and share work you can edit, invite people and change visibility",
+      "write": "Can create, edit, publish and share work you can edit, invite people and change visibility. Can also share your devices, device groups and calibration definitions.",
       "title": "Connect {{app}}",
       "account": "openJII account: {{email}}",
       "read": "Can read what you can open in openJII, including your name, email address and results of draft runs you start in the editor",

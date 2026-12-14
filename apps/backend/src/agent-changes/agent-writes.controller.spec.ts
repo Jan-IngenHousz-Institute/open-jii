@@ -61,6 +61,31 @@ describe("Connected app activity", () => {
     expect(hidden.body).not.toHaveProperty("items.0.targetName");
   });
 
+  it("links a readable unnamed device without returning its serial number", async () => {
+    const userId = await app.createTestUser();
+    const device = await app.createIotDevice({ createdBy: userId, name: null });
+    const clientId = randomUUID();
+    await app.database.insert(agentWrites).values({
+      userId,
+      clientId,
+      clientName: "Notebook",
+      operation: "sharing.createGrant",
+      targetKind: "device",
+      targetId: device.id,
+      requestId: randomUUID(),
+    });
+    const result = await app
+      .get(path)
+      .withAuth(userId)
+      .unset("Authorization")
+      .set("Cookie", "test=mock")
+      .query({ clientId })
+      .expect(200);
+    expect(result.body).toMatchObject({ items: [{ targetId: device.id, targetKind: "device" }] });
+    expect(result.body).not.toHaveProperty("items.0.targetName");
+    expect(result.text).not.toContain(device.serialNumber);
+  });
+
   it("keeps only the researcher's recently disconnected apps, once per client", async () => {
     const userId = await app.createTestUser();
     const other = await app.createTestUser();

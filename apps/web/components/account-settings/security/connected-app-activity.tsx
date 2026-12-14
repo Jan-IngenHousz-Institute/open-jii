@@ -2,31 +2,23 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { usePrincipal } from "~/components/auth/principal-context";
+import { resourceDetailPath } from "~/components/sharing/resource-routes";
 import { withPrincipal } from "~/hooks/principal-query-key";
 import { useLocale } from "~/hooks/useLocale";
 import { orpc, orpcClient } from "~/lib/orpc";
 import { formatDateTime } from "~/util/date";
 
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { zSharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
-
-const routes: Partial<Record<AgentWrite["targetKind"], string>> = {
-  workbook: "workbooks",
-  protocol: "protocols",
-  macro: "macros",
-  experiment: "experiments",
-};
 
 function ActivityRow({ entry }: { entry: AgentWrite }) {
   const { t } = useTranslation("account");
   const locale = useLocale();
-  const route = routes[entry.targetKind];
+  const { t: common } = useTranslation();
+  const kind = zSharingResourceType.safeParse(entry.targetKind).data;
   const name = entry.targetName?.replace(/\p{Bidi_Control}/gu, "").trim();
-  const unavailable = t("connectedApps.unavailable");
-  const target = name?.length
-    ? name
-    : t(`connectedApps.targets.${entry.targetKind}`, { defaultValue: unavailable });
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
       <div className="wrap-anywhere min-w-0">
@@ -35,15 +27,17 @@ function ActivityRow({ entry }: { entry: AgentWrite }) {
             defaultValue: t("connectedApps.changed"),
           })}
         </span>{" "}
-        {route && entry.targetId ? (
+        {kind && entry.targetId ? (
           <Link
             className="text-primary underline underline-offset-2"
-            href={`/${locale}/platform/${route}/${entry.targetId}`}
+            href={resourceDetailPath(locale, kind, entry.targetId)}
           >
-            <bdi>{target}</bdi>
+            <bdi>
+              {name?.length ? name : common(`organizations.resources.types.${kind}`, { count: 1 })}
+            </bdi>
           </Link>
         ) : (
-          <bdi>{entry.targetId ? target : unavailable}</bdi>
+          <bdi>{t("connectedApps.unavailable")}</bdi>
         )}
         <p className={entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}>
           {t(`connectedApps.outcomes.${entry.outcome}`)}

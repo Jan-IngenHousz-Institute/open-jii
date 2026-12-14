@@ -307,12 +307,6 @@
       "succeeded": "Erfolgreich",
       "failed": "Fehlgeschlagen"
     },
-    "targets": {
-      "workbook": "Arbeitsmappe",
-      "protocol": "Protokoll",
-      "macro": "Makro",
-      "experiment": "Experiment"
-    },
     "operations": {
       "workbooks": {
         "createWorkbook": "Arbeitsmappe erstellen",

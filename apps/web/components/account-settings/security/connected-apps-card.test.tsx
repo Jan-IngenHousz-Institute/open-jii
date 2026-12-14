@@ -1013,6 +1013,37 @@ it("loads changes on demand, links targets and distinguishes uncertain and faile
   expect(requests).toEqual([app.clientId, app.clientId]);
 });
 
+it("links a readable unnamed device using its type", async () => {
+  const app = createOAuthApproval();
+  mountApps([app, notebook]);
+  const targetId = crypto.randomUUID();
+  server.use(
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, () =>
+      HttpResponse.json({
+        items: [
+          {
+            id: crypto.randomUUID(),
+            userId: app.userId,
+            clientId: app.clientId,
+            operation: "sharing.createGrant",
+            targetKind: "device",
+            targetId,
+            createdAt: "2026-07-02T10:00:00.000Z",
+            outcome: "succeeded",
+          },
+        ],
+        totalPages: 1,
+      }),
+    ),
+  );
+  showCard();
+  await userEvent.setup().click(await screen.findByText("Recent changes"));
+  expect(await screen.findByRole("link", { name: "Device" })).toHaveAttribute(
+    "href",
+    `/en-US/platform/devices/${targetId}`,
+  );
+});
+
 it("hides activity belonging to another app and lets the researcher retry", async () => {
   mountApps([createOAuthApproval(), notebook]);
   const user = userEvent.setup();

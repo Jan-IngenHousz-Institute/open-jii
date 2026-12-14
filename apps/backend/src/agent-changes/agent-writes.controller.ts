@@ -5,36 +5,14 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { agentChangeContract } from "@repo/api/domains/agent-change/agent-change.contract";
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { zSharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import type { DatabaseInstance } from "@repo/database";
-import {
-  agentWrites,
-  and,
-  desc,
-  eq,
-  experiments,
-  gt,
-  isNull,
-  macros,
-  oauthConsents,
-  protocols,
-  sql,
-  workbooks,
-} from "@repo/database";
+import { agentWrites, and, desc, eq, gt, isNull, oauthConsents, sql } from "@repo/database";
 
 import { AuthorizationService } from "../authorization/authorization.service";
+import { STAFFED_RESOURCE_TABLES } from "../sharing/core/resource-staffing";
 import { AgentChangeStore } from "./agent-change-store.service";
 import { InteractiveSessionGuard } from "./interactive-session.guard";
-
-const targets = {
-  workbook: workbooks,
-  macro: macros,
-  protocol: protocols,
-  experiment: experiments,
-};
-
-function hasNamedTarget(kind: AgentWrite["targetKind"]): kind is keyof typeof targets {
-  return Object.hasOwn(targets, kind);
-}
 
 @Controller()
 @UseGuards(InteractiveSessionGuard)
@@ -46,21 +24,22 @@ export class AgentWritesController {
   ) {}
 
   private async visibleEntry(userId: string, entry: AgentWrite) {
-    const { targetKind, targetId } = entry;
-    if (targetId && hasNamedTarget(targetKind)) {
+    const { targetId } = entry;
+    const resourceType = zSharingResourceType.safeParse(entry.targetKind).data;
+    if (targetId && resourceType) {
       const decision = await this.authorization.can(userId, {
-        resourceType: targetKind,
+        resourceType,
         resourceId: targetId,
         action: "read",
       });
       if (decision.allow) {
-        const table = targets[targetKind];
+        const table = STAFFED_RESOURCE_TABLES[resourceType];
         const rows = await this.db
           .select({ name: table.name })
           .from(table)
           .where(eq(table.id, targetId));
-        const targetName = rows.at(0)?.name;
-        if (targetName) return { ...entry, targetName };
+        const target = rows.at(0);
+        if (target) return { ...entry, targetName: target.name ?? undefined };
       }
     }
     return { ...entry, targetId: null, targetName: undefined };

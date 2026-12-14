@@ -307,12 +307,6 @@
       "succeeded": "Succeeded",
       "failed": "Failed"
     },
-    "targets": {
-      "workbook": "Workbook",
-      "protocol": "Protocol",
-      "macro": "Macro",
-      "experiment": "Experiment"
-    },
     "operations": {
       "workbooks": {
         "createWorkbook": "Create workbook",

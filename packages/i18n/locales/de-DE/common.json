@@ -1075,7 +1075,7 @@
       "removeWrites": "Sie haben Änderungen zuvor erlaubt. Aktivieren Sie das Kontrollkästchen erneut, um den Schreibzugriff beizubehalten. Wenn Sie es leer lassen und „Genehmigen“ wählen, verliert die App den Schreibzugriff.",
       "loseWrites": "Wenn Sie dieser Anfrage zustimmen, verliert die App ihren bisherigen Schreibzugriff.",
       "allowWrites": "Änderungen erlauben (optional)",
-      "write": "Darf Inhalte, die Sie bearbeiten dürfen, erstellen, bearbeiten, veröffentlichen und teilen, Personen einladen und die Sichtbarkeit ändern",
+      "write": "Darf Inhalte, die Sie bearbeiten dürfen, erstellen, bearbeiten, veröffentlichen und teilen, Personen einladen und die Sichtbarkeit ändern. Darf auch Ihre Geräte, Gerätegruppen und Kalibrierungsdefinitionen teilen.",
       "title": "{{app}} verbinden",
       "account": "openJII-Konto: {{email}}",
       "read": "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens, Ihrer E-Mail-Adresse und der Ergebnisse von Entwurfsläufen, die Sie im Editor starten",

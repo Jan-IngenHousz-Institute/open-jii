@@ -307,12 +307,6 @@
       "succeeded": "Geslaagd",
       "failed": "Mislukt"
     },
-    "targets": {
-      "workbook": "Werkboek",
-      "protocol": "Protocol",
-      "macro": "Macro",
-      "experiment": "Experiment"
-    },
     "operations": {
       "workbooks": {
         "createWorkbook": "Werkboek aanmaken",
