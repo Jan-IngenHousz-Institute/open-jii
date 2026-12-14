@@ -143,6 +143,19 @@ describe("MacroSandboxService", () => {
     expect(logs).not.toContain(data.reading);
   });
 
+  it("handles an empty saved input locally even when its context exceeds the dispatch limit", async () => {
+    const { sandbox, invoke } = setup();
+    const context = { notes: "x".repeat(6 * 1024 * 1024 + 1) };
+    const run = await sandbox.run(
+      macro,
+      macro.id,
+      [{ id: "empty", data: { sample: [] }, context }],
+      10,
+    );
+    expect(run.results[0]).toMatchObject({ success: false, errorKind: "missing_input" });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it("provides a message for an error with no text", async () => {
     const { sandbox, invoke } = setup();
     invoke.mockResolvedValue(

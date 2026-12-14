@@ -55,9 +55,8 @@ export class MacroSandboxService {
       normalized.ok ? [{ item, data: normalized.value }] : [],
     );
 
-    // Every item was an empty envelope; do not invoke Lambda at all, and do
-    // not resolve a function name (a locally resolvable empty group must never
-    // fail on Lambda configuration).
+    // The 6 MiB invocation limit applies only to dispatched payloads. An empty
+    // envelope needs neither a restored context nor a configured Lambda.
     if (validItems.length === 0) {
       return { results: this.assemble(macro, macroId, normalizedItems, []) };
     }
