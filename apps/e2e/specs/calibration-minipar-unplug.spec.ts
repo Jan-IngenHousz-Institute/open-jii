@@ -6,7 +6,13 @@ import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.t
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
-test.use({ video: "on" });
+test.use({
+  video: "on",
+  // The transport logs the read that fails when the unit is pulled; this spec pulls it on purpose.
+  expectedBrowserErrors: [
+    /^console\.error: Error reading from serial port: NetworkError: The device has been lost\.$/,
+  ],
+});
 test.setTimeout(120_000);
 
 const TRUTH: MiniParTruth = {
@@ -17,39 +23,32 @@ const TRUTH: MiniParTruth = {
   ],
 };
 
-const NEEDS = {
-  type: "needs",
-  description:
-    "The app logs 'Error reading from serial port' as a browser error when a port is lost (packages/iot/src/transport/web/serial.ts:105). This spec fails the browser error check until that log changes or expected-noise.ts lists it.",
-};
+test("unplugging the MiniPAR in the middle of a run stops it and says why", async ({
+  page,
+  serialBench,
+}) => {
+  const model = new BenchModel(2881);
+  serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
+  const wizard = new CalibrationWizardPage(page);
 
-test(
-  "unplugging the MiniPAR in the middle of a run stops it and says why",
-  { annotation: NEEDS },
-  async ({ page, serialBench }) => {
-    const model = new BenchModel(2881);
-    serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
-    const wizard = new CalibrationWizardPage(page);
+  await wizard.open("[Seed] MiniPAR Sensor 01", /MiniPAR PAR calibration, manual bench/);
+  await wizard.connect(serialBench, "minipar-01");
+  await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
+  await wizard.waitForPrompt("Set up a first light level, then wait");
+  model.setLight(400);
+  await wizard.continue();
+  await wizard.recordReference(model.referencePar);
 
-    await wizard.open("[Seed] MiniPAR Sensor 01", /MiniPAR PAR calibration, manual bench/);
-    await wizard.connect(serialBench, "minipar-01");
-    await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
-    await wizard.waitForPrompt("Set up a first light level, then wait");
-    model.setLight(400);
-    await wizard.continue();
-    await wizard.recordReference(model.referencePar);
+  await wizard.waitForPrompt("Set up a second light level, then wait");
+  model.setLight(800);
+  await wizard.continue();
+  await serialBench.unplug("minipar-01");
+  await wizard.typeReference(model.referencePar);
 
-    await wizard.waitForPrompt("Set up a second light level, then wait");
-    model.setLight(800);
-    await wizard.continue();
-    await serialBench.unplug("minipar-01");
-    await wizard.typeReference(model.referencePar);
-
-    const stopped = page
-      .getByRole("alert")
-      .filter({ hasText: "The procedure stopped before completing." });
-    await expect(stopped).toContainText("The device has been lost.", { timeout: 30_000 });
-    await expect(page.getByText("Not connected yet")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
-  },
-);
+  const stopped = page
+    .getByRole("alert")
+    .filter({ hasText: "The procedure stopped before completing." });
+  await expect(stopped).toContainText("The device has been lost.", { timeout: 30_000 });
+  await expect(page.getByText("Not connected yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
+});
