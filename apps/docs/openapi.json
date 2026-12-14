@@ -31544,6 +31544,157 @@
                       },
                       "additionalProperties": {}
                     },
+                    "codeSource": {
+                      "enum": [
+                        "inline",
+                        "saved",
+                        "snapshot"
+                      ],
+                      "type": "string",
+                      "description": "Code supplied by the caller, a live saved macro or a published snapshot"
+                    },
+                    "codeHash": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$",
+                      "description": "SHA-256 of the decoded source bytes selected for this run, in lowercase hex"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Save time of the live macro, absent for published snapshots"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "errorKind": {
+                      "enum": [
+                        "missing_input",
+                        "runtime_error",
+                        "timeout",
+                        "invalid_output",
+                        "invocation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "missingKey": {
+                      "type": "string",
+                      "description": "Missing top-level input key confirmed by the runtime"
+                    },
+                    "availableInputKeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Top-level keys of the normalized input object on failure"
+                    }
+                  },
+                  "required": [
+                    "macro_id",
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macros/execute-inline": {
+      "post": {
+        "operationId": "macros.executeMacroInline",
+        "description": "Run the supplied macro without saving it. The returned macro_id identifies this invocation only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      }
+                    ]
+                  },
+                  "context": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "timeout": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "language": {
+                    "enum": [
+                      "python",
+                      "r",
+                      "javascript"
+                    ],
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "contentEncoding": "base64",
+                    "description": "Base64-encoded UTF-8 macro source"
+                  }
+                },
+                "required": [
+                  "data",
+                  "language",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "macro_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "output": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "codeSource": {
+                      "enum": [
+                        "inline",
+                        "saved",
+                        "snapshot"
+                      ],
+                      "type": "string",
+                      "description": "Code supplied by the caller, a live saved macro or a published snapshot"
+                    },
                     "codeHash": {
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$",
@@ -31695,6 +31846,15 @@
                               "type": "string"
                             },
                             "additionalProperties": {}
+                          },
+                          "codeSource": {
+                            "enum": [
+                              "inline",
+                              "saved",
+                              "snapshot"
+                            ],
+                            "type": "string",
+                            "description": "Code supplied by the caller, a live saved macro or a published snapshot"
                           },
                           "codeHash": {
                             "type": "string",

@@ -25,9 +25,10 @@ and optionally associate compatible protocols. You can also create or select a
 macro while adding a **Macro** cell to a workbook. Put the macro after the values
 it needs, then run the workbook with representative data.
 
-After editing a macro, wait for the save to finish. You can rerun the macro cell
-in the web workbook draft immediately. It uses the latest saved code. A published
-workbook version keeps the code it captured when you published it.
+In a web workbook draft, run the macro cell as soon as you edit it. It runs the
+code and language shown in the cell, even while autosave is pending. If the cell
+hasn't loaded the code yet, it runs the latest saved macro. Experiments and data
+processing use the saved code and language pinned to the published workbook version.
 
 <PlatformCta path="/en-US/platform/macros/new">Create a macro</PlatformCta>
 
@@ -258,9 +259,8 @@ The field app, and the platform when it processes uploaded measurements, run the
 code and language pinned in the experiment's version. Versions created before the
 language was pinned hold only the code; for those, the language saved on the
 workbook's macro cell is used, even if the macro itself has since moved to
-another language. The web workbook runner always runs the macro's current code
-and language, so a macro that works there can still run with an old language in
-the field.
+another language. A macro that works in the web draft can therefore still run
+with an older language in the field.
 
 If an experiment runs a macro with the wrong language:
 
