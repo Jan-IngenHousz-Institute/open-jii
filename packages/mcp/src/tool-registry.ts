@@ -42,6 +42,8 @@ const LIST_EXPERIMENTS = "list_experiments";
 const FETCH = "fetch";
 const FIND_OPERATION = "find_operation";
 const CALL_OPERATION = "call_operation";
+const PUBLISH_VERSION = "publish_workbook_version";
+const PIN_VERSION = "set_experiment_workbook_version";
 const SAVE_PROTOCOL = "save_protocol";
 const SAVE_MACRO = "save_macro";
 const SAVE_WORKBOOK = "save_workbook";
@@ -58,6 +60,8 @@ export const TOOL_NAMES = [
   FETCH,
   FIND_OPERATION,
   CALL_OPERATION,
+  PUBLISH_VERSION,
+  PIN_VERSION,
   SAVE_PROTOCOL,
   SAVE_MACRO,
   SAVE_WORKBOOK,
@@ -149,7 +153,7 @@ export const TOOL_REGISTRY = {
     name: FIND_OPERATION,
     title: "Find an openJII API operation",
     description:
-      "Search the operations available to this connection. Returns up to ten names, descriptions and input schemas. Use an exact name for one match. Writes require openjii:write.",
+      "Search the operations available to this connection. Returns up to ten names, descriptions and input schemas. Use an exact name for one match. For a write, use the tool named in tool with openjii:write.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -163,19 +167,55 @@ export const TOOL_REGISTRY = {
   },
   [CALL_OPERATION]: {
     name: CALL_OPERATION,
-    title: "Call an openJII API operation",
+    title: "Run an openJII API read",
     description:
-      "Call the exact operation found by find_operation with its input. Reads use openjii:read. Writes also require openjii:write and take effect immediately. Ask before each write. Changing an experiment's pinned version affects field devices.",
+      "Runs one openJII API read as you, by the exact name find_operation returned and with " +
+      "input that fits the input schema it returned, and returns the read's answer as result. " +
+      "You get the answer or refusal the openJII web app would get. A read that takes too long " +
+      "or answers with too much is stopped with a message; narrow the request, for example with " +
+      "a search term or a page, and try again.",
     scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "catalogue",
+    catalogueSection: "reading-work",
+    ticket: OPERATION_CATALOGUE_TICKET,
+  },
+  [PUBLISH_VERSION]: {
+    name: PUBLISH_VERSION,
+    title: "Publish a workbook version",
+    description:
+      "Ask before publishing an immutable version of this workbook. Supply the current expectedRevision and a unique idempotencyKey. Existing experiment pins stay unchanged.",
+    scopes: [MCP_SCOPES.write],
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
-      idempotentHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "workbooks",
+    catalogueSection: "writing-work",
+    ticket: "OJD-2907",
+  },
+  [PIN_VERSION]: {
+    name: PIN_VERSION,
+    title: "Change an experiment's workbook version",
+    description:
+      "Ask before changing the pinned workbook version from expectedVersionId to versionId. This changes what field devices run.",
+    scopes: [MCP_SCOPES.write],
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
       openWorldHint: true,
     },
-    area: "catalogue",
-    catalogueSection: "finding-work",
-    ticket: OPERATION_CATALOGUE_TICKET,
+    area: "experiments",
+    catalogueSection: "writing-work",
+    ticket: "OJD-2907",
   },
   [GET_RUN_RESULT]: {
     name: GET_RUN_RESULT,
@@ -191,13 +231,13 @@ export const TOOL_REGISTRY = {
     },
     area: "workbooks",
     catalogueSection: "reading-work",
-    ticket: "OJD-2099",
+    ticket: "OJD-2907",
   },
   [SAVE_PROTOCOL]: {
     name: SAVE_PROTOCOL,
     title: "Save a protocol",
     description:
-      "Ask before writing. Create a protocol with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current protocol. Validate the protocol JSON first.",
+      "Ask before writing. Create a protocol with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current protocol.",
     scopes: [MCP_SCOPES.write],
     annotations: {
       readOnlyHint: false,
@@ -207,7 +247,7 @@ export const TOOL_REGISTRY = {
     },
     area: "protocols",
     catalogueSection: "writing-work",
-    ticket: "OJD-2882",
+    ticket: "OJD-2907",
   },
   [SAVE_MACRO]: {
     name: SAVE_MACRO,
@@ -223,13 +263,13 @@ export const TOOL_REGISTRY = {
     },
     area: "macros",
     catalogueSection: "writing-work",
-    ticket: "OJD-2882",
+    ticket: "OJD-2907",
   },
   [SAVE_WORKBOOK]: {
     name: SAVE_WORKBOOK,
     title: "Save a workbook",
     description:
-      "Ask before writing. Create a workbook with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current workbook. Validate the cells first. Saving leaves published versions and experiment pins unchanged.",
+      "Ask before writing. Create a workbook with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current workbook. Saving leaves published versions and experiment pins unchanged.",
     scopes: [MCP_SCOPES.write],
     annotations: {
       readOnlyHint: false,
@@ -239,7 +279,7 @@ export const TOOL_REGISTRY = {
     },
     area: "workbooks",
     catalogueSection: "writing-work",
-    ticket: "OJD-2882",
+    ticket: "OJD-2907",
   },
   [LIST_EXPERIMENT_TABLES]: {
     name: LIST_EXPERIMENT_TABLES,

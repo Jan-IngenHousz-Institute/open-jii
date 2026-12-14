@@ -37,8 +37,13 @@ export const OPERATION_LIMITS = Symbol("operation-limits");
 export const OPERATION_CANCELLED_STATUS = 499;
 
 export class OperationCancelledException extends HttpException {
-  constructor() {
-    super("The read was cancelled.", OPERATION_CANCELLED_STATUS);
+  constructor(write = false) {
+    super(
+      write
+        ? "Write outcome unknown. Check Connected apps before retrying."
+        : "The read was cancelled.",
+      OPERATION_CANCELLED_STATUS,
+    );
   }
 }
 
@@ -66,7 +71,37 @@ interface PendingOperation extends OperationCall {
 
 const LOOPBACK_HOST = "127.0.0.1";
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
-const errorBody = z.object({ message: z.string().min(1), code: z.string().optional() });
+const errorBody = z.object({
+  message: z.string().min(1),
+  code: z.string().optional(),
+  data: z.unknown().optional(),
+  currentRevision: z.string().optional(),
+});
+
+export class WriteConflict extends HttpException {
+  constructor(
+    readonly code: "stale_source" | "idempotency_conflict",
+    private readonly details: unknown,
+  ) {
+    super(
+      code +
+        (code === "stale_source"
+          ? ": Refresh the changed resource and reapply the edit."
+          : ": Check Connected apps. This key is in use or identifies a different request."),
+      409,
+    );
+  }
+  result() {
+    const { currentRevision } =
+      z.object({ currentRevision: z.string().max(128).optional() }).safeParse(this.details).data ??
+      {};
+    return {
+      isError: true,
+      content: [{ type: "text", text: this.message }],
+      structuredContent: { code: this.code, ...(currentRevision && { currentRevision }) },
+    };
+  }
+}
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
 
 /**
@@ -143,7 +178,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
               "for example with a search term or a page, and try again.",
           );
         }
-        throw new OperationCancelledException();
+        throw new OperationCancelledException(method !== "GET");
       }
       throw error;
     } finally {
@@ -248,6 +283,22 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     bridge: BridgedRequest | undefined,
     method: string,
   ): Promise<unknown> {
+    const status = response.statusCode ?? 500;
+    if (method !== "GET" && status >= 200 && status < 300) {
+      // Headers already confirm a committed write. A missing body must not turn it into a retry.
+      if (bridge?.request.url?.endsWith("/versions")) {
+        response.destroy();
+        return null;
+      }
+      try {
+        const chunks: Buffer[] = [];
+        for await (const chunk of response)
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+        return parseJson(Buffer.concat(chunks).toString("utf8"));
+      } catch {
+        return null;
+      }
+    }
     const tooLarge = () => {
       response.destroy();
       if (method !== "GET")
@@ -272,7 +323,6 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       chunks.push(buffer);
     }
 
-    const status = response.statusCode ?? 500;
     const body = response.headers["content-type"]?.startsWith("application/json")
       ? parseJson(Buffer.concat(chunks).toString("utf8"))
       : undefined;
@@ -283,11 +333,11 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     const unmatched =
       status === 404 && refusal.success && refusal.data.message.startsWith(`Cannot ${method} /`);
     if (status >= 400 && status < 500 && refusal.success && !unmatched) {
-      if (status === 409 && refusal.data.code === "stale_source")
-        throw new HttpException(
-          "stale_source: Refresh the changed resource and reapply the edit.",
-          409,
-        );
+      if (
+        status === 409 &&
+        (refusal.data.code === "stale_source" || refusal.data.code === "idempotency_conflict")
+      )
+        throw new WriteConflict(refusal.data.code, refusal.data.data ?? refusal.data);
       throw new HttpException(refusal.data.message, status);
     }
     const noAnswer =

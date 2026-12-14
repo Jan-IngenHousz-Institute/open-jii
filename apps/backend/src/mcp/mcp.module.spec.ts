@@ -429,6 +429,16 @@ describe("openJII tools", () => {
         list_experiments: {},
         fetch: { id: experiment.id },
         find_operation: { query: "protocols" },
+        publish_workbook_version: {
+          id: crypto.randomUUID(),
+          expectedRevision: "1",
+          idempotencyKey: crypto.randomUUID(),
+        },
+        set_experiment_workbook_version: {
+          id: crypto.randomUUID(),
+          versionId: crypto.randomUUID(),
+          expectedVersionId: crypto.randomUUID(),
+        },
         save_protocol: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
         save_workbook: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
         save_macro: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
@@ -463,13 +473,14 @@ describe("openJII tools", () => {
 
       try {
         await client.connect(transport);
-        for (const name of TOOL_NAMES) {
+        const served = new Set((await client.listTools()).tools.map(({ name }) => name));
+        for (const name of TOOL_NAMES.filter((name) => served.has(name))) {
           await expectClosed(name, samples[name]);
         }
         for (const id of [privateExperiment.id, crypto.randomUUID(), "invalid"]) {
           await expectClosed(TOOL_REGISTRY.fetch.name, { id });
         }
-        expect(statuses).toEqual(Array<number>(TOOL_NAMES.length + 3).fill(200));
+        expect(statuses).toEqual(Array<number>(served.size + 3).fill(200));
       } finally {
         await client.close();
       }
@@ -574,7 +585,12 @@ describe("openJII tools", () => {
           ...served,
           scopes: scopes.get(served.name),
         }));
-        expect(checkToolRegistry(Object.values(TOOL_REGISTRY), tools)).toEqual({
+        expect(
+          checkToolRegistry(
+            Object.values(TOOL_REGISTRY).filter(({ scopes }) => scopes[0] === MCP_SCOPES.read),
+            tools,
+          ),
+        ).toEqual({
           missingEntries: [],
           missingTools: [],
           differences: [],

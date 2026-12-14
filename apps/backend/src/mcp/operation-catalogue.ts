@@ -11,6 +11,8 @@ import { z } from "zod";
 import { contract } from "@repo/api/contract";
 import { zAgentMacroCode } from "@repo/api/domains/agent-change/write.schema";
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { zIdempotencyKey, zRowRevision } from "@repo/api/shared/revision";
+import type { ToolName } from "@repo/mcp/tool-registry";
 import { MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 /** The most operations one find_operation call returns, so a broad search cannot pull in every schema. */
@@ -22,6 +24,7 @@ export interface OperationDescription {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  tool?: ToolName;
   requiredScope?: typeof MCP_SCOPES.write;
 }
 
@@ -213,11 +216,11 @@ export function findOperations(
         .filter(({ score }, _index, [best]) => score * 2 > best.score)
         .map(({ operation }) => operation);
 
-  return ranked.slice(0, limit).map(({ name, description, inputSchema, requiredScope }) => ({
+  return ranked.slice(0, limit).map(({ name, description, inputSchema, requiredScope, tool }) => ({
     name,
     description,
     inputSchema,
-    ...(requiredScope ? { requiredScope } : {}),
+    ...(requiredScope ? { requiredScope, tool } : {}),
   }));
 }
 
@@ -240,6 +243,8 @@ export interface WriteRequest {
   body: string;
 }
 export interface WriteOperation extends OperationDescription {
+  tool: ToolName;
+  method: WriteRequest["method"];
   targetKind: AgentWrite["targetKind"];
   request(input: unknown): Promise<{ request: WriteRequest; input: Record<string, unknown> }>;
 }
@@ -248,6 +253,7 @@ function write<D extends Domain, S extends z.ZodObject>(
   domain: D,
   procedureName: ProcedureName<D>,
   targetKind: AgentWrite["targetKind"],
+  tool: ToolName,
   schema: S,
   description: string,
 ): WriteOperation {
@@ -261,6 +267,8 @@ function write<D extends Domain, S extends z.ZodObject>(
     name,
     description,
     targetKind,
+    method,
+    tool,
     requiredScope: MCP_SCOPES.write,
     inputSchema: publishedSchema(schema),
     async request(input) {
@@ -270,7 +278,9 @@ function write<D extends Domain, S extends z.ZodObject>(
           `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
         );
       const data: Record<string, unknown> = parsed.data;
-      const encoded = await codec.encode([domain, procedureName], data, { context: {} });
+      const body = { ...data };
+      delete body.idempotencyKey;
+      const encoded = await codec.encode([domain, procedureName], body, { context: {} });
       const target = path.replace("{id}", String(data.id));
       if (encoded.url.pathname !== target || encoded.url.search || encoded.method !== method)
         throw new BadRequestException(`Invalid path for ${name}.`);
@@ -284,31 +294,36 @@ function input<S extends z.ZodObject>(schema: S | undefined): S {
   return schema;
 }
 
-const createProtocol = input(contract.protocols.createProtocol["~orpc"].inputSchema)
-  .required({ idempotencyKey: true, visibility: true })
+const createProtocol = input(contract.protocols.createProtocol["~orpc"].inputSchema?.out)
+  .required({ visibility: true })
+  .extend({ idempotencyKey: zIdempotencyKey })
   .strict();
-const updateProtocol = input(contract.protocols.updateProtocol["~orpc"].inputSchema)
-  .required({ expectedRevision: true })
+const updateProtocol = input(contract.protocols.updateProtocol["~orpc"].inputSchema?.out)
+  .extend({ expectedRevision: zRowRevision })
   .strict();
-const createMacro = input(contract.macros.createMacro["~orpc"].inputSchema)
-  .required({ idempotencyKey: true, visibility: true })
+const createMacro = input(contract.macros.createMacro["~orpc"].inputSchema?.out)
+  .required({ visibility: true })
+  .extend({ idempotencyKey: zIdempotencyKey })
   .extend({ code: zAgentMacroCode })
   .strict();
-const updateMacro = input(contract.macros.updateMacro["~orpc"].inputSchema)
-  .required({ expectedRevision: true })
+const updateMacro = input(contract.macros.updateMacro["~orpc"].inputSchema?.out)
+  .extend({ expectedRevision: zRowRevision })
   .extend({ code: zAgentMacroCode.optional() })
   .strict();
-const createWorkbook = input(contract.workbooks.createWorkbook["~orpc"].inputSchema)
-  .required({ idempotencyKey: true, visibility: true })
+const createWorkbook = input(contract.workbooks.createWorkbook["~orpc"].inputSchema?.out)
+  .required({ visibility: true })
+  .extend({ idempotencyKey: zIdempotencyKey })
   .strict();
-const updateWorkbook = input(contract.workbooks.updateWorkbook["~orpc"].inputSchema)
-  .required({ expectedRevision: true })
+const updateWorkbook = input(contract.workbooks.updateWorkbook["~orpc"].inputSchema?.out)
+  .extend({ expectedRevision: zRowRevision })
   .strict();
-const publishVersion = input(contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema)
-  .required({ expectedRevision: true, idempotencyKey: true })
+export const publishVersion = input(
+  contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema?.out,
+)
+  .extend({ expectedRevision: zRowRevision, idempotencyKey: zIdempotencyKey })
   .strict();
-const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema)
-  .required({ expectedVersionId: true })
+export const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.out)
+  .extend({ expectedVersionId: z.guid() })
   .strict();
 
 export const saveProtocolInput = z.strictObject({
@@ -324,20 +339,23 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "protocols",
     "createProtocol",
     "protocol",
+    "save_protocol",
     createProtocol,
-    "Create or copy a protocol. Validate JSON first. Set visibility and reuse the same idempotencyKey for retries.",
+    "Create or copy a protocol. Set visibility and reuse the same idempotencyKey for retries.",
   ),
   write(
     "protocols",
     "updateProtocol",
     "protocol",
+    "save_protocol",
     updateProtocol,
-    "Edit a protocol at expectedRevision. Validate changed JSON first.",
+    "Edit a protocol at expectedRevision.",
   ),
   write(
     "macros",
     "createMacro",
     "macro",
+    "save_macro",
     createMacro,
     "Create or copy a macro with base64-encoded UTF-8 code, explicit visibility and a unique idempotencyKey.",
   ),
@@ -345,6 +363,7 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "macros",
     "updateMacro",
     "macro",
+    "save_macro",
     updateMacro,
     "Edit a macro at expectedRevision. Send code as base64-encoded UTF-8.",
   ),
@@ -352,20 +371,23 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "workbooks",
     "createWorkbook",
     "workbook",
+    "save_workbook",
     createWorkbook,
-    "Create or copy a workbook draft. Validate cells first and set visibility and idempotencyKey.",
+    "Create or copy a workbook draft. Set visibility and idempotencyKey.",
   ),
   write(
     "workbooks",
     "updateWorkbook",
     "workbook",
+    "save_workbook",
     updateWorkbook,
-    "Edit a workbook draft at expectedRevision. Validate changed cells first. This leaves experiment pins unchanged.",
+    "Edit a workbook draft at expectedRevision. This leaves experiment pins unchanged.",
   ),
   write(
     "workbooks",
     "publishWorkbookVersion",
     "workbook",
+    "publish_workbook_version",
     publishVersion,
     "Publish an immutable version of this revision. Existing experiment pins stay unchanged.",
   ),
@@ -373,6 +395,7 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "experiments",
     "setWorkbookVersion",
     "experiment",
+    "set_experiment_workbook_version",
     pinVersion,
     "Change the experiment from expectedVersionId to versionId. This changes what field devices run.",
   ),

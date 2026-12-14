@@ -17,7 +17,7 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { ENROLLED_OPERATIONS, WRITE_OPERATIONS } from "./operation-catalogue";
+import { ENROLLED_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -227,7 +227,18 @@ export class McpCalls implements OnApplicationBootstrap {
   private noting(handler: McpToolEntry["handler"]): McpToolEntry["handler"] {
     return async (input, context) => {
       try {
-        return await handler(input, context);
+        const result = await handler(input, context);
+        if (
+          isErrorResult(result) &&
+          result &&
+          typeof result === "object" &&
+          "structuredContent" in result &&
+          isRecord(result.structuredContent) &&
+          (result.structuredContent.code === "stale_source" ||
+            result.structuredContent.code === "idempotency_conflict")
+        )
+          this.note({ outcome: "refused", reason: "conflict" });
+        return result;
       } catch (error) {
         this.note(settle(error));
         throw error;
@@ -407,9 +418,7 @@ function cancelledOperation(target: McpCallTarget, request: DispatchRequest): st
   if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
   const args = request.params?.arguments;
   if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
-  return [...ENROLLED_OPERATIONS, ...WRITE_OPERATIONS].find(
-    (operation) => operation.name === args.name,
-  )?.name;
+  return ENROLLED_OPERATIONS.find((operation) => operation.name === args.name)?.name;
 }
 
 function isErrorResult(answer: unknown): boolean {

@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { McpModule } from "@nestjs/mcp";
 
 import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
@@ -14,7 +15,7 @@ import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import { McpAvailabilityMiddleware, MCP_READ_SCOPES } from "./mcp-availability.middleware";
 import { McpCalls } from "./mcp-calls";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
-import { OperationTools } from "./operation-tools";
+import { OperationTools, filterWriteTools } from "./operation-tools";
 
 @Module({
   providers: [
@@ -34,8 +35,11 @@ class McpSigningModule {}
       path: MCP_PATH,
       decorators: [SkipSessionLookup()],
       imports: [McpSigningModule],
-      inject: [BetterAuthTokenVerifier],
-      useFactory: (verifier: BetterAuthTokenVerifier) => ({
+      inject: [BetterAuthTokenVerifier, ModuleRef],
+      useFactory: (verifier: BetterAuthTokenVerifier, modules: ModuleRef) => ({
+        filter: filterWriteTools(() =>
+          modules.get(OperationTools, { strict: false }).writesEnabled(),
+        ),
         name: "openjii",
         title: "openJII",
         version: "0.1.0",

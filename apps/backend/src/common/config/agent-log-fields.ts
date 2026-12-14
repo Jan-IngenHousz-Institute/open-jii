@@ -10,7 +10,7 @@ import {
   UNKNOWN_TARGET,
 } from "../../mcp/mcp-calls";
 import { MCP_PATH } from "../../mcp/mcp-routes";
-import { ENROLLED_OPERATIONS } from "../../mcp/operation-catalogue";
+import { ENROLLED_OPERATIONS, WRITE_OPERATIONS } from "../../mcp/operation-catalogue";
 import { isClassName, isErrorCode } from "../utils/error-names";
 import { agentCaller, agentLogClientId, isUuid } from "./agent-requests";
 
@@ -76,7 +76,11 @@ const isExperimentRead = oneOf(experimentReads);
 const isDataOperation = oneOf([...experimentReads, "query", "executeSqlQuery", "getAccessToken"]);
 
 const isHttpMethod = oneOf(METHODS);
-const isEnrolledOperationName = oneOf(ENROLLED_OPERATIONS.map(({ name }) => name));
+const operationMethods = new Map<string, string>([
+  ...ENROLLED_OPERATIONS.map(({ name }) => [name, "GET"] as const),
+  ...WRITE_OPERATIONS.map(({ name, method }) => [name, method] as const),
+]);
+const isEnrolledOperationName = oneOf([...operationMethods.keys()]);
 
 function isAgentRequestBinding(value: unknown): boolean {
   return (
@@ -88,7 +92,8 @@ function isAgentRequestBinding(value: unknown): boolean {
     "method" in value &&
     isHttpMethod(value.method) &&
     "url" in value &&
-    (value.url === MCP_PATH || (value.method === "GET" && isEnrolledOperationName(value.url)))
+    (value.url === MCP_PATH ||
+      (typeof value.url === "string" && operationMethods.get(value.url) === value.method))
   );
 }
 
