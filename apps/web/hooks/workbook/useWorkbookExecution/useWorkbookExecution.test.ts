@@ -687,7 +687,7 @@ describe("useWorkbookExecution", () => {
       [
         400,
         { message: "private input" },
-        "The macro code is empty, not valid UTF-8 or larger than 1 MiB.",
+        "The macro request was not accepted. Check the macro code and the inputs from earlier cells.",
       ],
       [403, { message: "private input" }, "You no longer have access to this macro."],
       [404, { message: "private input" }, "Macro not found."],
@@ -725,6 +725,38 @@ describe("useWorkbookExecution", () => {
         });
         const cells = onCellsChange.mock.calls[0][0] as WorkbookCell[];
         expect(findOutput(cells, macro.id)?.messages).toEqual([message]);
+      },
+    );
+
+    it.each([
+      ["saved", { value: 1 }],
+      ["inline", 42],
+    ] as const)(
+      "reports a neutral 400 for %s execution with input %j",
+      async (codeSource, data) => {
+        const macro = createMacroCell();
+        const { result, onCellsChange } = renderExecution([createOutputCell({ data }), macro]);
+        const rejected = { status: 400, body: { message: "private input" } };
+        const request =
+          codeSource === "inline"
+            ? server.mount(contract.macros.executeMacroInline, rejected)
+            : server.mount(contract.macros.executeMacro, rejected);
+        if (codeSource === "inline") {
+          result.current.registerDraftMacro(macro.id, {
+            ...macro.payload,
+            code: "output.value = 1",
+          });
+        }
+        await act(() => result.current.runCell(macro.id));
+        expect(request.body).toMatchObject({ data });
+        const error =
+          "The macro request was not accepted. Check the macro code and the inputs from earlier cells.";
+        expect(result.current.executionStates[macro.id]).toMatchObject({
+          error,
+          macroRuns: [{ success: false, codeSource, error }],
+        });
+        const cells = onCellsChange.mock.calls[0][0] as WorkbookCell[];
+        expect(findOutput(cells, macro.id)?.messages).toEqual([error]);
       },
     );
 

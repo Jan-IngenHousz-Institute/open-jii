@@ -53,7 +53,8 @@ type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
 
 function macroRequestError(error: unknown): string {
   const status = getOrpcError(error)?.status;
-  if (status === 400) return "The macro code is empty, not valid UTF-8 or larger than 1 MiB.";
+  if (status === 400)
+    return "The macro request was not accepted. Check the macro code and the inputs from earlier cells.";
   if (status === 403) return "You no longer have access to this macro.";
   if (status === 404) return "Macro not found.";
   if (status === 413) return "The macro code or its data is too large";
