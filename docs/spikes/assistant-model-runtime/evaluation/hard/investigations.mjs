@@ -179,7 +179,6 @@ export const investigations = [
     ],
     { code: "F707", cm: 29, count: 207 },
     ["series", "log"],
-    { cover: ["series", "readings"] },
   ),
   investigation(
     "07",

@@ -55,6 +55,9 @@ export class Ledger {
         .get().total
     );
   }
+  outputLimit(task) {
+    return this.hard && /^analysis-0[1-5]$/u.test(task) ? 8192 : 1500;
+  }
   reserve(stage, name, task, step, bytes, maxTokens) {
     // Upper bound for this text-only payload plus provider framing, output and tracking.
     if (
@@ -62,7 +65,7 @@ export class Ledger {
       !Number.isSafeInteger(maxTokens) ||
       bytes < 0 ||
       bytes > 100000 ||
-      maxTokens > 1500 ||
+      maxTokens > this.outputLimit(task) ||
       maxTokens < 1
     )
       throw new SpendLimit("Request outside bounds");

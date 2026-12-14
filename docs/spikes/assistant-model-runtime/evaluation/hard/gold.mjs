@@ -118,10 +118,10 @@ export const gold = {
   "session-03": [
     { titles: ["Pepper north", "Pepper south"] },
     { median: 13 },
-    { median: 12 },
-    { mean: 12 },
+    { median: 15 },
+    { mean: 13 },
     { min: 10, sample: "L1" },
-    { north: 13, south: 12, gap: 1 },
+    { north: 13, south: 15, gap: 2 },
   ],
   "session-04": [
     { code: "M4" },

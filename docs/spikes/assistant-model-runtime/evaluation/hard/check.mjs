@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { negative, replay, plan } from "./fixtures.mjs";
 import { gold, answer } from "./gold.mjs";
+import "./review.test.mjs";
 import { world } from "./sites.mjs";
 import { tasks, byId } from "./tasks.mjs";
 
@@ -59,6 +60,27 @@ const args = {
 };
 assert.equal(world(d).lookup("read_experiment_rows", args).totalRows, 73);
 assert.ok(replay(d, { 0: { calls: [["read_experiment_rows", args]] } })[0].pass);
+const split = [1, 3].map((value) => [
+  "read_experiment_rows",
+  { ...args, filters: [{ column: "plot", operator: "equals", value }, ...args.filters.slice(1)] },
+]);
+const plots = [1, 2, 3].map((page) => [
+  "read_experiment_rows",
+  { ...args, pageSize: 100, page, filters: args.filters.slice(0, 1) },
+]);
+for (const calls of [split, plots]) {
+  assert.ok(replay(d, { 0: { calls } })[0].pass);
+  const projected = calls.map(([name, args]) => [name, { ...args, columns: ["flag", "v"] }]);
+  assert.ok(replay(d, { 0: { calls: projected } })[0].pass);
+  assert.equal(replay(d, { 0: { calls: calls.slice(0, -1) } })[0].reason, "coverage");
+}
+const unrelated = ["read_experiment_rows", { id: args.id, tableName: "field", pageSize: 1 }];
+assert.ok(replay(d, { 0: { calls: [unrelated, ...plots] } })[0].pass);
+assert.equal(
+  replay(d, { 0: { calls: plots.map(([name, args]) => [name, { ...args, columns: ["v"] }]) } })[0]
+    .reason,
+  "coverage",
+);
 console.log(
   "Hard gold 30/30,",
   checks,

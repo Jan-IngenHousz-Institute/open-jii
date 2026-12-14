@@ -5,9 +5,9 @@ import { MAX_TOOLS, MAX_REQUESTS, lookup, validated, subset } from "./world.mjs"
 
 const runner = readFileSync(new URL("./macro.py", import.meta.url), "utf8");
 
-export function codePass(text, vectors, runtimeNames = null) {
+export function codePass(text, vectors, runtimeNames = null, standardSyntax = false) {
   const source = text.match(/```(?:python|py)?\s*\n([\s\S]*?)\n```/i)?.[1] ?? text;
-  if (source.length > 8000) return false;
+  if (!standardSyntax && source.length > 8000) return false;
   const child = spawnSync(
     "/usr/bin/bwrap",
     [
@@ -48,7 +48,7 @@ export function codePass(text, vectors, runtimeNames = null) {
       timeout: 2500,
       killSignal: "SIGKILL",
       maxBuffer: 4096,
-      input: JSON.stringify([source, vectors, runtimeNames]),
+      input: JSON.stringify([source, vectors, runtimeNames, standardSyntax]),
     },
   );
   if (child.error && child.error.code !== "ETIMEDOUT") throw child.error;

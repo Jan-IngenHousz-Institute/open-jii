@@ -48,7 +48,7 @@ def equal(result, expected):
     return type(result) in (int, float) and math.isclose(result, expected, rel_tol=0, abs_tol=1e-8)
 
 
-def check(source, vectors):
+def easy_program(source):
     tree = ast.parse(source)
     if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
         return False
@@ -69,7 +69,14 @@ def check(source, vectors):
             not isinstance(node.func, ast.Name) or node.func.id not in allowed
         ):
             return False
-    program = compile(tree, "<candidate>", "exec")
+    return compile(tree, "<candidate>", "exec")
+
+
+def check(source, vectors, standard_syntax):
+    program = (compile(source, "<candidate>", "exec") if standard_syntax
+               else easy_program(source))
+    if not program:
+        return False
     for args, expected in vectors:
         namespace = {"__builtins__": allowed.copy()}
         exec(program, namespace)
@@ -80,12 +87,12 @@ def check(source, vectors):
 
 
 try:
-    source, vectors, runtime_names = json.load(sys.stdin)
+    source, vectors, runtime_names, standard_syntax = json.load(sys.stdin)
     if runtime_names is not None:
         if sorted(runtime) != sorted(runtime_names):
             sys.exit(2)
         allowed = runtime
-    passed = check(source, vectors)
+    passed = check(source, vectors, standard_syntax)
 except Exception:
     passed = False
 sys.exit(0 if passed else 1)

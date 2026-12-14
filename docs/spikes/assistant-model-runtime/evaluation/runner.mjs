@@ -26,7 +26,7 @@ export async function runTurn({
   const maxTools = mode.maxTools ?? MAX_TOOLS;
   const maxRequests = maxTools + 1;
   const stepBase = (mode.turn ?? 0) * maxRequests;
-  const limit = stage === "probe" ? 128 : 1500;
+  const limit = stage === "probe" ? 128 : ledger.outputLimit(t.id);
   if (!(mode.stages ?? ["probe", "r1", "r2", "r3", "r4"]).includes(stage))
     throw Error("wrong stage");
   if (!candidates["databricks-" + name]) throw Error("unknown service");
@@ -112,6 +112,7 @@ export async function runTurn({
         wire.effort = b.reasoning_effort;
       }
       const requestedMax = claude || chat ? b.max_tokens : b.max_output_tokens;
+      wire.maxOutputTokens = requestedMax;
       if (requestedMax !== limit) throw Error("output cap mismatch");
       if (wire.effort !== effort || (j < maxTools && wire.parallel !== false))
         throw Error("wire options");
@@ -268,6 +269,7 @@ export async function runTurn({
     model: name,
     id,
     category,
+    maxOutputTokens: limit,
     emitted,
     calls,
     steps,

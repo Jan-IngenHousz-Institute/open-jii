@@ -38,7 +38,7 @@ function columns(rows) {
     };
   });
 }
-function matches(row, { column, operator, value }) {
+export function matches(row, { column, operator, value }) {
   const x = row[column];
   if (x === null) return operator === "not_in";
   const cast = (v) => (typeof x === "number" ? Number(v) : String(v));
@@ -134,6 +134,7 @@ export function world(task) {
         (a.revision && a.revision !== "1")
       )
         return { error: "Unknown type or revision" };
+      event.found = [s.id];
       const content = JSON.stringify({
         name: s.name,
         status: s.status,
@@ -153,7 +154,10 @@ export function world(task) {
       };
     }
     if (s.denied) return { error: "Permission denied for these tables. Do not retry." };
-    if (name === "list_experiment_tables")
+    if (name === "list_experiment_tables") {
+      event.counts = Object.fromEntries(
+        Object.entries(s.tables).map(([k, rows]) => [k, rows.length]),
+      );
       return {
         tables: Object.entries(s.tables).map(([identifier, rows]) => ({
           identifier,
@@ -162,6 +166,7 @@ export function world(task) {
           totalRows: rows.length,
         })),
       };
+    }
     if (name !== "read_experiment_rows" || !Object.hasOwn(s.tables, a.tableName))
       return { error: "Unknown table" };
     const tableName = a.tableName;

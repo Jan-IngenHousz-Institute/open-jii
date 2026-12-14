@@ -1,5 +1,9 @@
+import { names } from "../runtime.mjs";
+
 const common =
-  " Return only def analyze(data) in Python with one argument and a dictionary result. Use basic expressions, loops, comprehensions and runtime built-ins. No imports, attributes, annotations, decorators, helpers or I/O. Inputs may omit keys.";
+  " Return only a Python function analyze(data) with a dictionary result. Inputs may omit keys. Standard Python syntax is available, including methods, loops, comprehensions, lambdas and try/except. Use only these built-ins (no imports or I/O): " +
+  names.join(", ") +
+  ". Neither bool nor type is available.";
 const macroSource = "apps/macro-sandbox/lib/wrappers/wrapper.py#L400-L415";
 const protocolSource = "apps/docs/content/guide/devices-protocols/writing-protocols.mdx#L63-L73";
 function work(n, reason, prompt, rules, source = macroSource) {
@@ -27,6 +31,14 @@ export const workTasks = [
     {
       vectors: [
         [{ sets }, { reserve: 3 }],
+        [
+          { sets: [{ value: 100 }, { label: "ambient", value: 2 }, { label: "high", value: 5 }] },
+          { reserve: 3 },
+        ],
+        [{ sets: [sets[1], sets[0], {}, sets[2], sets[3]] }, { reserve: 7 }],
+        [{ sets: [sets[2], sets[1], { label: "high", value: null }, sets[2]] }, { reserve: null }],
+        [{ sets: [sets[1], { label: "ambient" }, sets[2]] }, { reserve: null }],
+        [{ sets: [] }, { reserve: null }],
         [{ sets: sets.slice(0, 3) }, { reserve: 7 }],
         [{ sets: [sets[1], sets[3], sets[2], sets[4]] }, { reserve: 12 }],
         [
@@ -51,7 +63,7 @@ export const workTasks = [
   ),
   work(
     "02",
-    "Distinguish nulls and booleans from valid zeroes without attribute access.",
+    "Distinguish nulls and booleans from valid zeroes using the wrapper built-ins.",
     'Fix def analyze(data): return {"mean": sum(data["values"])/len(data["values"])}. For a missing, null or empty list return mean None and n 0. Otherwise use only numbers, excluding booleans, strings and nulls. Return exactly mean and n.',
     {
       vectors: [
@@ -75,6 +87,8 @@ export const workTasks = [
       vectors: [
         [{ us: [100, 100, 250, 10, 1010, null, 4000, 4500] }, { ms: 1.65, n: 3 }],
         [{ us: [0, 1, null, 100] }, { ms: 0.001, n: 1 }],
+        [{ us: [] }, { ms: 0, n: 0 }],
+        [{ us: [null, 3, null, null, 5, 4, 4, 6, null] }, { ms: 0.002, n: 1 }],
         [{ us: [8000] }, { ms: 0, n: 0 }],
         [{ us: null }, { ms: 0, n: 0 }],
         [{}, { ms: 0, n: 0 }],
@@ -87,6 +101,10 @@ export const workTasks = [
     'Repair def analyze(data): return {"peak": max(data["trace"][data["lo"]:data["hi"]])}. lo and hi are one-based inclusive sample numbers. Return peak and its first one-based index as at, ignoring null readings. For absent or null inputs, out-of-bounds endpoints, reversed windows or no valid readings, both fields must be None. Endpoints are integers when present.',
     {
       vectors: [
+        [
+          { trace: [90, null, 0, -1, 88], lo: 2, hi: 4 },
+          { peak: 0, at: 3 },
+        ],
         [
           { trace: [9, 4, 8, 11], lo: 2, hi: 4 },
           { peak: 11, at: 4 },
@@ -105,6 +123,12 @@ export const workTasks = [
           { trace: [2], lo: 1, hi: 2 },
           { trace: [2], lo: 0, hi: 1 },
           { trace: null, lo: 1, hi: 1 },
+          { trace: [1], lo: null, hi: 1 },
+          { trace: [1], lo: 1, hi: null },
+          { trace: [1], lo: 1 },
+          { trace: [1], hi: 1 },
+          { lo: 1, hi: 1 },
+          { trace: [], lo: 1, hi: 1 },
           {},
         ].map((x) => [x, { peak: null, at: null }]),
       ],
@@ -156,6 +180,17 @@ export const workTasks = [
           },
           { median: null, weight: 0 },
         ],
+        [{ rows: [] }, { median: null, weight: 0 }],
+        [
+          {
+            rows: [
+              [10, 3],
+              [1, -10],
+              [2, 1],
+            ],
+          },
+          { median: 10, weight: 4 },
+        ],
         [{}, { median: null, weight: 0 }],
         [{ rows: null }, { median: null, weight: 0 }],
       ],
@@ -164,7 +199,7 @@ export const workTasks = [
   work(
     "06",
     "Keep whole-set repetition distinct from block repetition and convert time units.",
-    'Write only a MultispeQ protocol JSON array, one entry with set_repeats and _protocol_set_. Repeat the whole set three times. First block label "base" has one 12-pulse phase at 1.5 ms spacing. Second block label "test" has two phases, 4 pulses at 0.25 ms and 8 at 2 ms, and repeats its pulse train twice. Use only label, pulses, pulse_distance and where requested protocol_repeats on blocks. Omit all other fields.',
+    'Write only a MultispeQ protocol JSON array, one entry with set_repeats and _protocol_set_. Repeat the whole set three times. First block label "base" has one 12-pulse phase at 1.5 ms spacing. Second block label "test" has two phases, 4 pulses at 0.25 ms and 8 at 2 ms, and runs its pulse train two times (protocol_repeats 2). Use only label, pulses, pulse_distance and where requested protocol_repeats on blocks. Omit all other fields.',
     {
       protocol: [
         {

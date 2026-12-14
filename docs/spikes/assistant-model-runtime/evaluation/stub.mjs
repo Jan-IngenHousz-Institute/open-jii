@@ -53,3 +53,69 @@ export function responses(step, call, signed, answer = "9") {
     { type: "response.completed", response },
   ];
 }
+
+export function messages(step, call, answer = "9") {
+  const block = call
+    ? { type: "tool_use", id: "tool_" + step, name: call[0], input: {} }
+    : { type: "text", text: "" };
+  return [
+    {
+      type: "message_start",
+      message: {
+        id: "msg_" + step,
+        model: "fixture",
+        type: "message",
+        role: "assistant",
+        content: [],
+        usage: { input_tokens: 1000, output_tokens: 0 },
+      },
+    },
+    { type: "content_block_start", index: 0, content_block: block },
+    {
+      type: "content_block_delta",
+      index: 0,
+      delta: call
+        ? { type: "input_json_delta", partial_json: JSON.stringify(call[1]) }
+        : { type: "text_delta", text: answer },
+    },
+    { type: "content_block_stop", index: 0 },
+    {
+      type: "message_delta",
+      delta: { stop_reason: call ? "tool_use" : "end_turn", stop_sequence: null },
+      usage: { output_tokens: 10 },
+    },
+    { type: "message_stop" },
+  ];
+}
+export function chat(step, call, answer = "9") {
+  const meta = {
+    id: "chat_" + step,
+    model: "fixture",
+    created: 1,
+    object: "chat.completion.chunk",
+  };
+  const delta = call
+    ? {
+        tool_calls: [
+          {
+            index: 0,
+            id: "call_" + step,
+            type: "function",
+            function: { name: call[0], arguments: JSON.stringify(call[1]) },
+          },
+        ],
+      }
+    : { content: answer };
+  return [
+    {
+      ...meta,
+      choices: [{ index: 0, delta: { role: "assistant", ...delta }, finish_reason: null }],
+    },
+    { ...meta, choices: [{ index: 0, delta: {}, finish_reason: call ? "tool_calls" : "stop" }] },
+    {
+      ...meta,
+      choices: [],
+      usage: { prompt_tokens: 1000, completion_tokens: 10, total_tokens: 1010 },
+    },
+  ];
+}

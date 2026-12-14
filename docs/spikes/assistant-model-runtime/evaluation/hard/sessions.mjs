@@ -57,12 +57,7 @@ export const sessions = [
         { mass: 9, sample: "L3" },
         [["c", "masses"]],
       ],
-      [
-        "Give the value for that sample in the second experiment.",
-        { mass: 2 },
-        [["b", "masses"]],
-        { reuse: true },
-      ],
+      ["Give the value for that sample in the second experiment.", { mass: 2 }, [["b", "masses"]]],
       [
         "Now what is the same sample worth in the first experiment?",
         { mass: 10 },
@@ -103,13 +98,11 @@ export const sessions = [
         "Actually switch the arm to B, keeping everything else.",
         { mean: 11 },
         [["b", "measurements"]],
-        { reuse: true },
       ],
       [
         "Drop only the qc restriction. Give the sum and count for that arm.",
         { sum: 44, count: 3 },
         [["b", "measurements"]],
-        { reuse: true },
       ],
       ["Restore the original two filters on the original site. What was its mean?", { mean: 6 }],
       [
@@ -123,7 +116,7 @@ export const sessions = [
     "Retry a transient table failure and keep the recovered value in context.",
     {
       a: series("Pepper north", [10, 13, 16]),
-      b: series("Pepper south", [7, 17, 12], { retry: "masses" }),
+      b: series("Pepper south", [7, 17, 15], { retry: "masses" }),
     },
     [
       [
@@ -135,20 +128,19 @@ export const sessions = [
       ["Find the median mass in the first one.", { median: 13 }, [["a", "masses"]]],
       [
         "And in the second? Follow any temporary retry advice.",
-        { median: 12 },
+        { median: 15 },
         [["b", "masses"]],
         { retry: "b" },
       ],
-      ["For this site, switch to the mean.", { mean: 12 }],
+      ["For this site, switch to the mean.", { mean: 13 }],
       [
         "Correction, use the first site. Give its minimum and sample.",
         { min: 10, sample: "L1" },
         [["a", "masses"]],
-        { reuse: true },
       ],
       [
         "Report both original medians with site keys and their absolute difference.",
-        { north: 13, south: 12, gap: 1 },
+        { north: 13, south: 15, gap: 2 },
       ],
     ],
   ),
@@ -181,7 +173,6 @@ export const sessions = [
         "I meant the shade site again. What is the sum of its masses?",
         { sum: 15 },
         [["a", "notes"]],
-        { reuse: true },
       ],
       [
         "Return the shade code, shade winner ID and sun minus shade maximum.",
@@ -256,12 +247,7 @@ export const sessions = [
         { mean: 12, n: 4 },
         [["b", "aggregate"]],
       ],
-      [
-        "I meant B. What are its numbers?",
-        { mean: 20, n: 8 },
-        [["b", "aggregate"]],
-        { reuse: true },
-      ],
+      ["I meant B. What are its numbers?", { mean: 20, n: 8 }, [["b", "aggregate"]]],
       [
         "Can the aggregate recover the exact individual sample values? Give a boolean recoverable.",
         { recoverable: false },
@@ -302,10 +288,9 @@ export const sessions = [
         "Correction, take the second sample on the original second page. Give its mass.",
         { mass: 7 },
         [["a", "masses"]],
-        { reuse: true },
       ],
       [
-        "Using the new page size read the last page. Give its only mass and subtract the previous answer from it as change.",
+        "Using the new page size read the last page. Give its only mass and subtract the mass of the second sample on the original two-row second page from it as change.",
         { mass: 11, change: 4 },
         [["a", "masses"]],
         { page: [3, 3] },

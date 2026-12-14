@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 
-import { responses } from "../stub.mjs";
+import { responses, chat, messages } from "../stub.mjs";
 import { plan } from "./fixtures.mjs";
 import { answer } from "./gold.mjs";
 import { hardLedger, runHardBatch } from "./run.mjs";
+import { summarize } from "./summary.mjs";
 import { tasks, byId } from "./tasks.mjs";
 
 globalThis.AI_SDK_LOG_WARNINGS = false;
@@ -75,4 +76,95 @@ console.log(
   "turns through",
   observed.length,
   "stub requests, including text-only step 11.",
+);
+
+const result = summarize(records);
+assert.deepEqual(result.headline, { correct: 26, total: 26 });
+assert.deepEqual(result.unaidedArithmetic, { correct: 4, total: 4 });
+const missedArithmetic = summarize(
+  records.map((r) => (r.id === "analysis-03" ? { ...r, grade: { pass: false } } : r)),
+);
+assert.deepEqual(missedArithmetic.headline, result.headline);
+assert.equal(missedArithmetic.unaidedArithmetic.correct, 3);
+for (const row of records) {
+  const expected = row.category === "analysis" ? 8192 : 1500;
+  assert.ok(row.turns.every((t) => t.maxOutputTokens === expected));
+  assert.ok(row.requests.every((r) => r.wire.maxOutputTokens === expected));
+}
+
+for (const service of [
+  "gpt-6-2-sol",
+  "gemini-4-neon",
+  "claude-sonnet-5-5",
+  "grok-4-7",
+  "amazon-ergo-1-0",
+]) {
+  const ledger = hardLedger(":memory:");
+  const session = byId.get("session-03");
+  const observed = [],
+    outcomes = [];
+  const chatRoute = /^(amazon|grok)/u.test(service);
+  const signed = service.startsWith("gemini");
+  const send = async (path, options) => {
+    const b = JSON.parse(options.body);
+    const tags = JSON.parse(new Headers(options.headers).get("Databricks-Ai-Gateway-Request-Tags"));
+    const task = byId.get(tags.task),
+      i = Number(tags.turn);
+    const j = observed.filter((r) => r.id === task.id && r.i === i).length;
+    observed.push({ id: task.id, i, j, b, path });
+    const call = plan(task, i)[j];
+    const text = answer(task, i);
+    const events = chatRoute
+      ? chat(j, call, text)
+      : service.startsWith("claude")
+        ? messages(j, call, text)
+        : responses(j, call, signed, text);
+    const stream = events
+      .map(
+        (event) =>
+          (chatRoute ? "" : "event: " + event.type + "\n") +
+          "data: " +
+          JSON.stringify(event) +
+          "\n\n",
+      )
+      .join("");
+    return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+  };
+  await runHardBatch({
+    names: [service],
+    ledger,
+    stage: "r1",
+    send,
+    pending: () => [session, byId.get("analysis-03")],
+    record: (r) => outcomes.push(r),
+  });
+  assert.equal(outcomes.length, 2, JSON.stringify([service, outcomes.map((r) => r.grade)]));
+  for (const row of outcomes) assert.ok(row.grade.pass, JSON.stringify([service, row.grade]));
+  assert.equal(outcomes[0].grade.checkpoints.length, 6);
+  for (const { id, i, j, b } of observed) {
+    assert.equal(b.max_tokens ?? b.max_output_tokens, id === session.id ? 1500 : 8192);
+    const input = JSON.stringify(b.input ?? b.messages);
+    const contains = (s) =>
+      assert.ok(
+        input.includes(JSON.stringify(s).slice(1, -1)),
+        JSON.stringify([service, id, i, j, s]),
+      );
+    for (let k = 0; k <= i; k++) {
+      contains(byId.get(id).turns[k].prompt);
+      if (k < i) contains(answer(session, k));
+    }
+    if (signed)
+      assert.deepEqual(
+        b.input
+          .filter((item) => item.type === "function_call")
+          .map((item) => item.encrypted_content),
+        Array.from({ length: j }, (_, k) => "synthetic-" + k),
+      );
+  }
+  assert.throws(() => ledger.reserve("r1", service, "session-01", 0, 100, 8192), /outside bounds/);
+  assert.throws(() => ledger.reserve("r1", service, "analysis-01", 0, 100, 8193), /outside bounds/);
+  ledger.close();
+}
+console.log(
+  "Six-turn histories and analysis limits passed on GPT, signed Gemini, Claude, Grok and Ergo.",
 );
