@@ -408,7 +408,7 @@ writes the session to `.claude/session.header` with owner-only permissions. Use 
 it:
 
 ```bash
-curl -H @.claude/session.header http://127.0.0.1:3020/api/v1/experiments
+curl -H @.claude/session.header 'http://127.0.0.1:3020/api/v1/search?view=experiment'
 ```
 
 Pass `--email` for a different seeded account, or `--print` to put the cookie on stdout instead.

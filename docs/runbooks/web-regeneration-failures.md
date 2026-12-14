@@ -5,9 +5,10 @@ copy.** The public pages (home, blog, releases, FAQ and the legal pages) are cac
 that is more than five minutes old serves the cached copy and queues the page on
 `open-jii-<env>-opennext-revalidation.fifo`. The revalidation function then requests the page with a
 HEAD request that carries Next's `x-prerender-revalidate` header and no User-Agent. A page that fails
-five times moves to `open-jii-<env>-opennext-revalidation-dlq.fifo`, which keeps it for 14 days, so
-the rule keeps firing until the queue is purged. That is on purpose: someone has to look. The count
-is failed requests, not pages, since a page visited often fails again every five minutes.
+five times moves to `open-jii-<env>-opennext-revalidation-dlq.fifo`, which keeps it for 14 days. The
+rule fires when that count rises and clears an hour after the last arrival, so one burst alerts once.
+The daily report's board keeps the row red until the queue is purged, so it still needs a look. The
+count is failed requests, not pages, since a page visited often fails again every five minutes.
 
 ## See which pages failed
 
@@ -35,6 +36,17 @@ them off the queue.
 
 - **The page failed to render.** The server answered the HEAD with an error status, and its log
   at `/aws/lambda/open-jii-<env>-opennext-server` has the cause.
+- **A scanner sent the triggering request.** The failed record's host reads
+  `openjii.org,openjii.org` and the function fails within milliseconds, because that is no valid
+  address. On 1 and 8 December 2026 a curl scanner probing hundreds of paths with spoofed proxy
+  headers set this off, and the firewall log shows its request to each failed page in the same
+  second. Normal visits regenerate those pages again, so purging the queue is the whole fix:
+
+  ```bash
+  aws logs filter-log-events --log-group-name aws-waf-logs-opennext-<env> --region us-east-1 \
+    --start-time <ms before the failure> --filter-pattern '"<failed url>"'
+  ```
+
 - **The page answered without regenerating.** The function counts a page as failed unless the
   answer carries `x-nextjs-cache: REVALIDATED`, so a page that redirects or is no longer cached
   fails too, even though it answered.

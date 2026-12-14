@@ -5,7 +5,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { macroContract } from "@repo/api/domains/macro/macro.contract";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -14,7 +13,6 @@ import { resolveResourceCapabilities } from "../../authorization/resource-capabi
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { AppError, isSuccess } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { AddCompatibleProtocolsUseCase } from "../application/use-cases/add-compatible-protocols/add-compatible-protocols";
 import { CreateMacroUseCase } from "../application/use-cases/create-macro/create-macro";
@@ -22,7 +20,6 @@ import { DeleteMacroUseCase } from "../application/use-cases/delete-macro/delete
 import { ExecuteMacroUseCase } from "../application/use-cases/execute-macro/execute-macro";
 import { GetMacroUseCase } from "../application/use-cases/get-macro/get-macro";
 import { ListCompatibleProtocolsUseCase } from "../application/use-cases/list-compatible-protocols/list-compatible-protocols";
-import { ListMacrosUseCase } from "../application/use-cases/list-macros/list-macros";
 import { RemoveCompatibleProtocolUseCase } from "../application/use-cases/remove-compatible-protocol/remove-compatible-protocol";
 import { UpdateMacroUseCase } from "../application/use-cases/update-macro/update-macro";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -38,7 +35,6 @@ export class MacroController {
     private readonly createMacroUseCase: CreateMacroUseCase,
     private readonly executeMacroUseCase: ExecuteMacroUseCase,
     private readonly getMacroUseCase: GetMacroUseCase,
-    private readonly listMacrosUseCase: ListMacrosUseCase,
     private readonly updateMacroUseCase: UpdateMacroUseCase,
     private readonly deleteMacroUseCase: DeleteMacroUseCase,
     private readonly listCompatibleProtocolsUseCase: ListCompatibleProtocolsUseCase,
@@ -60,44 +56,6 @@ export class MacroController {
 
       if (result.isSuccess()) {
         return formatDates(result.value);
-      }
-      return throwOrpcFailure(result, this.logger);
-    });
-  }
-
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
-  @Implement(macroContract.listMacros)
-  listMacros(@Session() session: UserSession) {
-    return implement(macroContract.listMacros).handler(async ({ input }) => {
-      const filter = {
-        search: input.search,
-        languages: input.language,
-        visibilities: input.visibility,
-        scope: resolveListScope(input),
-        userId: session.user.id,
-        sort: input.sort,
-      };
-
-      // A list shows names, not code, and the code made up most of each row.
-      const shape = <T extends { code?: string }>(rows: T[]) =>
-        input.fields === "summary" ? rows.map(({ code: _code, ...row }) => row) : rows;
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listMacrosUseCase.executePaginated(input.page, pageSize, filter);
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, (items) => shape(formatDatesList(items))),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listMacrosUseCase.execute(filter);
-      if (result.isSuccess()) {
-        return shape(formatDatesList(result.value));
       }
       return throwOrpcFailure(result, this.logger);
     });

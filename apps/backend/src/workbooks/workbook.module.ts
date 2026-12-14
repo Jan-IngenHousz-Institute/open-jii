@@ -42,7 +42,9 @@ import { WorkbookController } from "./presentation/workbook.controller";
     IsWorkbookUpgradableUseCase,
   ],
   exports: [
+    ListWorkbooksUseCase,
     WorkbookRepository,
+    GetWorkbookUseCase,
     WorkbookVersionRepository,
     PublishVersionUseCase,
     PublishIfDriftedUseCase,

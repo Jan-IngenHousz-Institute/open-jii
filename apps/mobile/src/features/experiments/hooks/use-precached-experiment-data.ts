@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 
 import { listItems } from "@repo/api/shared/listing";
@@ -15,7 +16,7 @@ function findExperimentRef(
   experimentId: string,
 ): ExperimentRef | undefined {
   const cached = queryClient.getQueryData(
-    orpc.experiments.listExperiments.queryKey({ input: { scope: "related" } }),
+    lists.experiments.listExperiments.queryKey({ input: { scope: "related" } }),
   );
   return listItems(cached).find((e) => e.id === experimentId);
 }
@@ -35,7 +36,7 @@ async function precacheExperimentWorkbookFn(
   let ref = findExperimentRef(queryClient, experimentId);
   if (!ref) {
     await queryClient.fetchQuery(
-      orpc.experiments.listExperiments.queryOptions({
+      lists.experiments.listExperiments.queryOptions({
         input: { scope: "related" },
         meta: { suppressToast: true },
       }),

@@ -1,6 +1,7 @@
 import {
   invalidateFamilies,
   organizationMembershipFamilies,
+  resetOrganizationResources,
 } from "@/hooks/organization/organization-cache";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,8 @@ export const useDecideOrganizationJoinRequest = (
     orpc.organizations.decideOrganizationJoinRequest.mutationOptions({
       ...options,
       onSettled: async (...args) => {
+        const [, error, { decision }] = args;
+        if (!error && decision === "approve") await resetOrganizationResources(queryClient);
         await invalidateFamilies(queryClient, organizationMembershipFamilies());
         await options?.onSettled?.(...args);
       },

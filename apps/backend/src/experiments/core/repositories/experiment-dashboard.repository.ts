@@ -1,29 +1,18 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import {
-  and,
-  eq,
-  experimentDashboards,
-  experiments,
-  desc,
-  profiles,
-  getTableColumns,
-} from "@repo/database";
+import { eq, experimentDashboards, desc, profiles, getTableColumns } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
-import { ftsMatch, ftsRank, searchScore } from "../../../common/utils/fts";
 import {
   getAnonymizedFirstName,
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
-import { resourceTierExpression } from "../../../common/utils/resource-access-scope";
 import type {
   ExperimentDashboardDto,
   CreateExperimentDashboardDto,
   UpdateExperimentDashboardDto,
 } from "../models/experiment-dashboards.model";
-import { searchableExperimentCondition } from "./experiment-search-scope";
 
 const { searchVector: _searchVector, ...dashboardColumns } = getTableColumns(experimentDashboards);
 
@@ -33,39 +22,6 @@ export class ExperimentDashboardRepository {
     @Inject("DATABASE")
     private readonly database: DatabaseInstance,
   ) {}
-
-  async search(query: string, userId: string, limit: number) {
-    return tryCatch(async () => {
-      const scope = searchableExperimentCondition(this.database, userId);
-      const tier = resourceTierExpression({
-        database: this.database,
-        resourceType: "experiment",
-        resourceIdColumn: experiments.id,
-        organizationIdColumn: experiments.organizationId,
-        createdByColumn: experiments.createdBy,
-        userId,
-      });
-      const score = searchScore(
-        ftsRank(experimentDashboards.searchVector, experimentDashboards.name, query),
-        tier,
-      );
-      return this.database
-        .select({
-          id: experimentDashboards.id,
-          name: experimentDashboards.name,
-          description: experimentDashboards.description,
-          score,
-          parent: { id: experiments.id, title: experiments.name },
-        })
-        .from(experimentDashboards)
-        .innerJoin(experiments, eq(experiments.id, experimentDashboards.experimentId))
-        .where(
-          and(ftsMatch(experimentDashboards.searchVector, experimentDashboards.name, query), scope),
-        )
-        .orderBy(desc(score), experimentDashboards.id)
-        .limit(limit);
-    });
-  }
 
   async listDashboards(
     experimentId: string,

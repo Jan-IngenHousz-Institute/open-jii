@@ -87,6 +87,6 @@ import { MacroController } from "./presentation/macro.controller";
     ExecuteMacroUseCase,
     ExecuteMacroBatchUseCase,
   ],
-  exports: [MacroRepository],
+  exports: [ListMacrosUseCase, MacroRepository, GetMacroUseCase],
 })
 export class MacroModule {}

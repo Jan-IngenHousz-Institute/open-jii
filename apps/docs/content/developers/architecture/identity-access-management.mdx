@@ -103,26 +103,110 @@ The token lasts fifteen minutes. The `who_am_i` tool returns your
 account ID, name and email. For each organization you belong to, it returns the
 organization's ID and name and your role.
 
-- `search` returns the same ranked matches as web search for your account, with
-  each item's type, ID, title, subtitle, context and link.
+- `search` returns the same matches as web search for your account, with each
+  item's type, ID, title, subtitle, context and link. Use `types` to select
+  resource kinds and `excludeTypes` to remove kinds before the limit applies.
+  Exclusions win. By default the closest matches come first. To sort by display
+  name instead, pass `sort: [{ "field": "name", "direction": "asc" }]`.
+  An unnamed device sorts by its serial number.
 - `list_experiments` returns a page of experiments you can open, with their IDs,
   names, statuses, visibility and links. It excludes archived experiments, as
   the default web list does.
-- `get_experiment` reads one experiment by ID, including an archived experiment
-  you can open. It returns the name, description, status, visibility, owning
-  organization and link. Personal workspace names are left out, as on the
-  experiment page.
+- `fetch` reads one experiment, protocol, macro or workbook you can open, by the
+  ID that search or the experiment list returned, including an archived
+  experiment. It returns the item's link, its `openjii://<type>/<id>` address and
+  its content as JSON: the fields shown on its page with the owning organization,
+  a protocol's code, a macro's source or a workbook's cells. Personal workspace
+  names are left out, as on the item's page. An item you cannot open is refused
+  with the same reason the web app gives. Content longer than 50,000 characters
+  arrives in parts. Each part gives the offset where the next one starts and a
+  revision of the content. A later part is read with that revision, and it is
+  refused if the item changed after the first part, so parts from two versions
+  never join.
+- `find_operation` searches the available API reads by name or description.
+  It returns up to ten matches with their names, descriptions and input
+  schemas. An exact name returns just that read.
+- `call_operation` runs one of those reads with its exact name and an input
+  object that fits its schema. The web API checks your access and the tool
+  returns the response in `result`.
+
+An app can also read an item at its address. It gets the same answer as
+`fetch` without an offset. Addresses are not listed as resources.
+
+Clients must keep cached results separate for each account. On MCP revision
+`2026-07-28`, an address read includes a private cache hint with a lifetime of
+60 seconds. Revision `2025-11-25` sends no cache hint. Both revisions check
+your access on every read.
 
 After you disconnect an app, it cannot refresh its access token. A token the
 app already holds can still call the tools for up to fifteen minutes after
 disconnection, until that token expires. Closing your account stops the tools
 from returning information for your account immediately.
 
+#### Reading experiment data
+
+An approved app can read measurements from any experiment you can open, including
+private experiments shared with you. Each call checks your access again. If the
+Data tab masks contributors, the app sees the same pseudonyms on every page.
+The app and its provider receive the results they request. Disconnecting the app
+cannot recall copies they already hold.
+
+1. Call `list_experiment_tables` with the experiment `id`. Each table has an
+   `identifier`, a display name, its columns and a row count.
+2. Call `read_experiment_rows` with the same `id` and the table's `identifier` as
+   `tableName`. The app receives the newest rows first. To request less data, pass
+   a list of column names in `columns` or narrow the results with `filters`.
+   Copy each column name exactly as listed, including spaces and commas.
+   For example, `["plot,id"]` selects one column and `["plot", "id"]` selects two.
+3. Check `totalRows` for the number of matching rows. If `nextPage` is a number,
+   repeat the request with `page` set to that number. Keep the same `pageSize`
+   and filters. A null `nextPage` means there are no more pages.
+
+The default and maximum page size is 100 rows. If the read times out after
+30 seconds, try a smaller `pageSize`. For example, to read ten measurement
+times from the raw data table, send these arguments to `read_experiment_rows`.
+
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "tableName": "raw_data",
+  "columns": ["timestamp"],
+  "pageSize": 10
+}
+```
+
+#### MCP availability
+
 The `external-agent-access` feature flag controls the route and its resource
 metadata. It is on for the dev environment and off everywhere else. With the
 flag off, the route returns 403 and resource discovery returns 404.
 Each running backend can keep a flag answer for up to 60 seconds. If a flag check
 fails, the backend uses the default and waits up to 10 seconds before trying again.
+
+#### Which API reads can a connected app run?
+
+The app can use `call_operation` for seven read-only operations.
+
+- `protocols.listProtocols`, `macros.listMacros` and `workbooks.listWorkbooks`
+  list items you can open. They include the creator's display name when the
+  web API shows it to you.
+- `protocols.listCompatibleMacros` finds macros for a protocol.
+  `macros.listCompatibleProtocols` finds protocols for a macro.
+- `workbooks.listWorkbookVersions` lists the published versions of a workbook.
+  `workbooks.getWorkbookVersion` opens one version by workbook ID and version ID.
+
+A published workbook version includes the protocol and macro code saved when
+it was published. Anyone who can read that version can read the saved code,
+even if they cannot open the original protocol or macro.
+
+The encoded request path, including the query string, can be at most 8,192
+bytes. The tool waits up to ten seconds for the API and accepts responses up
+to 1 MiB.
+
+If `protocols.listProtocols`, `macros.listMacros` or `workbooks.listWorkbooks`
+returns too much data, narrow the results with `search` or request a smaller
+page with `page` and `pageSize`. The two compatibility lists and the workbook
+version list do not support search or pagination.
 
 ### Personal API keys
 

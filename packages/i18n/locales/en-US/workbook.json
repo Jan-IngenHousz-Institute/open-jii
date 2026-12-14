@@ -88,6 +88,30 @@
     },
     "forkedFrom": "Forked from"
   },
+  "cellPicker": {
+    "macro": {
+      "create": "Create new macro",
+      "name": "Macro name",
+      "search": "Search macros...",
+      "loading": "Loading macros...",
+      "error": "Unable to load macros.",
+      "empty": "No macros available",
+      "noMatches": "No macros found",
+      "language": "Language",
+      "all": "All"
+    },
+    "protocol": {
+      "create": "Create new protocol",
+      "name": "Protocol name",
+      "search": "Search protocols...",
+      "loading": "Loading protocols...",
+      "error": "Unable to load protocols.",
+      "empty": "No protocols available",
+      "noMatches": "No protocols found",
+      "generic": "Generic",
+      "mobile": "Mobile"
+    }
+  },
   "output": {
     "label": "Output",
     "expand": "Expand output",

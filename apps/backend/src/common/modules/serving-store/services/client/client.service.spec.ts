@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { once } from "events";
 import { createServer } from "http";
@@ -60,11 +61,15 @@ describe("ServingStoreClientService", () => {
     url = `http://127.0.0.1:${address.port}`;
   });
 
-  beforeEach(() => {
+  function createClient(url: string) {
     const config = new ConfigService({
       servingStore: { url, username: "reader", password: "secret" },
     });
-    client = new ServingStoreClientService(new ServingStoreConfigService(config));
+    return new ServingStoreClientService(new ServingStoreConfigService(config));
+  }
+
+  beforeEach(() => {
+    client = createClient(url);
   });
 
   afterEach(async () => {
@@ -214,6 +219,42 @@ describe("ServingStoreClientService", () => {
     expect(client.isStoreFailure(result.error)).toBe(true);
     expect(result.error.message).toBe(PAGE_TOO_LARGE_MESSAGE);
     expect(result.error.statusCode).toBe(400);
+  });
+
+  it("keeps the failed statement out of driver diagnostics", async () => {
+    answer = {
+      status: 500,
+      body: `Code: 47. DB::Exception: ${STATEMENT}. (UNKNOWN_IDENTIFIER) (version 25.8.33.6)`,
+    };
+    const reported = vi.spyOn(Logger.prototype, "error");
+    const driver = vi.spyOn(console, "error");
+    const result = await client.query(STATEMENT);
+    assertFailure(result);
+    expect(result.error.code).toBe("SERVING_STORE_QUERY_FAILED");
+    expect(reported).toHaveBeenCalledWith({
+      module: "Connection",
+      msg: "Query: HTTP request error.",
+    });
+    expect(driver).not.toHaveBeenCalled();
+  });
+
+  it("preserves configuration warnings without tracing queries when the URL enables TRACE", async () => {
+    answer = { status: 200, body: '["a-private-cell"]\n' };
+    const warning = vi.spyOn(Logger.prototype, "warn");
+    const debug = vi.spyOn(console, "debug");
+    const info = vi.spyOn(console, "info");
+    await client.onModuleDestroy();
+    client = createClient(`${url}?log_level=TRACE`);
+
+    const result = await client.query(STATEMENT);
+
+    assertSuccess(result);
+    expect(warning).toHaveBeenCalledWith({
+      module: "Config",
+      msg: '"log.level" is overridden by a URL parameter.',
+    });
+    expect(debug).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("answers a failed read without its statement or the values in it", async () => {

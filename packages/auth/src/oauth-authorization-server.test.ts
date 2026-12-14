@@ -27,6 +27,14 @@ import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { removeAuthorizationCodes } from "./oauth-consent-storage.ts";
 import { auth } from "./server.ts";
 
+// postgres.js reads PGAPPNAME when the shared pool is created at import time.
+// Other suites can be waiting on the same table lock.
+const serverPool = vi.hoisted(() => {
+  const name = `oauth-server-${crypto.randomUUID()}`;
+  vi.stubEnv("PGAPPNAME", name);
+  return name;
+});
+
 const basePath = auth.options.basePath;
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
@@ -52,11 +60,10 @@ interface Answer {
 
 let server: Server;
 let port: number;
-let serverPid: number;
 const approvalWrites = new Map<string, OAuthApprovalWrite | undefined>();
 
 beforeAll(async () => {
-  serverPid = await backendPid(db);
+  vi.unstubAllEnvs();
   const handle = toNodeHandler(auth);
   // Each request gets its own request state, which Better Auth's endpoints then share.
   server = createServer((incoming, outgoing) => {
@@ -248,14 +255,16 @@ async function backendPid(database: Pick<Transaction, "execute">) {
   return pid;
 }
 
-// Resolves once the auth server's connection waits on the holder's locks, or the request answers
-// without waiting.
+// Resolves once one of the auth server's pooled connections waits on the holder's locks, or the
+// request answers without waiting.
 async function waitForLockWaiter(holder: number, answered: () => boolean) {
   const watcher = createSecondaryDatabase();
   try {
     while (!answered()) {
       const waiting = await watcher.database.execute(
-        sql`select 1 from pg_stat_activity where pid = ${serverPid} and ${holder} = any(pg_blocking_pids(pid))`,
+        sql`select 1 from pg_stat_activity
+            where application_name = ${serverPool}
+              and ${holder} = any(pg_blocking_pids(pid))`,
       );
       if (waiting.length) return;
       await new Promise((resolve) => setTimeout(resolve, 25));

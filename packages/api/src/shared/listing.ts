@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+export function listTerm(search?: string) {
+  const term = search?.trim();
+  return term === "" ? undefined : term;
+}
+
 /** `related` narrows to rows the caller is tied to (authorship, any grant, owning-org membership). */
 export const zResourceScope = z.enum(["related", "all"]);
 
