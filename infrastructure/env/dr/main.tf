@@ -659,6 +659,13 @@ module "backend_waf" {
     path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/(?:tables(?:/changes)?|data(?:/columns|/distinct|/query)?)$"
   }
 
+  file_upload_routes = [
+    {
+      method     = "POST"
+      path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/data/uploads$"
+    }
+  ]
+
   large_body_bypass_routes = [
     {
       search_string         = "/uploads"

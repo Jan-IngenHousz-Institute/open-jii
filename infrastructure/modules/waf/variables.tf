@@ -141,6 +141,38 @@ variable "count_generic_rfi_query_and_body" {
   default     = false
 }
 
+variable "file_upload_routes" {
+  description = "Routes whose request bodies are files, by method and a path_regex anchored at both ends. There the core rule set's body rules for scripts, file paths, remote files and the metadata address only count, since a file's bytes can match them by chance. Every other route still blocks on them."
+  type = list(object({
+    method     = string
+    path_regex = string
+  }))
+  default = []
+
+  validation {
+    condition = alltrue([
+      for route in var.file_upload_routes : contains([
+        "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"
+      ], route.method)
+    ])
+    error_message = "method must be one of: GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS"
+  }
+
+  validation {
+    condition = alltrue([
+      for route in var.file_upload_routes : startswith(route.path_regex, "^") && endswith(route.path_regex, "$")
+    ])
+    error_message = "path_regex must start with ^ and end with $, so it cannot match a longer path."
+  }
+
+  validation {
+    condition = alltrue([
+      for route in var.file_upload_routes : !can(regex("(^|[^\\\\])\\([^?]", route.path_regex))
+    ])
+    error_message = "AWS WAF refuses a regex with a capturing group; write each group as (?:...)."
+  }
+}
+
 variable "allow_page_regeneration" {
   description = "Let OpenNext's page regeneration requests through NoUserAgent_HEADER: HEAD requests with Next's x-prerender-revalidate header. Every other request without a User-Agent is still blocked."
   type        = bool

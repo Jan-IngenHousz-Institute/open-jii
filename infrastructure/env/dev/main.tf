@@ -3380,9 +3380,16 @@ module "backend_waf" {
   protected_request_headers = ["authorization", "mcp-name"]
   enable_bot_control        = true
 
+  file_upload_routes = [
+    {
+      method     = "POST"
+      path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/data/uploads$"
+    }
+  ]
+
   large_body_bypass_routes = [
     {
-      search_string         = "/upload"
+      search_string         = "/uploads"
       positional_constraint = "ENDS_WITH"
       method                = "POST"
     },

@@ -16,6 +16,18 @@ locals {
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
   mcp_rate_header    = "authorization"
+
+  # The core rule set's body rules that a file's bytes can trip by chance, each with the label it
+  # writes. GenericRFI_BODY leaves the set when count_generic_rfi_query_and_body already counts it
+  # on every route, so BlockCoreBodyRule does not block it again.
+  core_body_rule_labels = {
+    for rule, label in {
+      CrossSiteScripting_BODY = "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
+      GenericLFI_BODY         = "awswaf:managed:aws:core-rule-set:GenericLFI_Body"
+      GenericRFI_BODY         = "awswaf:managed:aws:core-rule-set:GenericRFI_Body"
+      EC2MetaDataSSRF_BODY    = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body"
+    } : rule => label if !(var.count_generic_rfi_query_and_body && rule == "GenericRFI_BODY")
+  }
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -141,6 +153,17 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
+        # BlockCoreBodyRule decides on these rules' labels instead
+        dynamic "rule_action_override" {
+          for_each = length(var.file_upload_routes) > 0 ? keys(local.core_body_rule_labels) : []
+          content {
+            action_to_use {
+              count {}
+            }
+            name = rule_action_override.value
+          }
+        }
+
         # Exclude configured paths from this rule group entirely via scope-down.
         # Uses local.managed_rules_scope_down_statement so both managed rule groups
         # share identical scope-down logic without duplication.
@@ -200,12 +223,91 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
+  # A file's bytes can read as a script or a path to the core rule set, so its body rules only count
+  # on the routes that take files. This rule blocks on their labels everywhere else, so it runs after
+  # the core rule set writes them and before AllowLargeBodyRule, whose allow ends evaluation.
+  dynamic "rule" {
+    for_each = length(var.file_upload_routes) > 0 ? [1] : []
+    content {
+      name     = "BlockCoreBodyRule"
+      priority = 2
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            or_statement {
+              dynamic "statement" {
+                for_each = local.core_body_rule_labels
+                iterator = label
+                content {
+                  label_match_statement {
+                    scope = "LABEL"
+                    key   = label.value
+                  }
+                }
+              }
+            }
+          }
+
+          dynamic "statement" {
+            for_each = var.file_upload_routes
+            iterator = route
+            content {
+              not_statement {
+                statement {
+                  and_statement {
+                    statement {
+                      byte_match_statement {
+                        search_string         = route.value.method
+                        positional_constraint = "EXACTLY"
+                        field_to_match {
+                          method {}
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+
+                    statement {
+                      regex_match_statement {
+                        regex_string = route.value.path_regex
+                        field_to_match {
+                          uri_path {}
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "BlockCoreBodyRuleMetric"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
   # AWS Managed Known Bad Inputs Rule Set - blocks requests with malicious patterns
   # Protects against known malicious inputs, exploit attempts, and vulnerability scanners
   # Complements the Core Rule Set with additional threat intelligence
   rule {
     name     = "AWSManagedRulesKnownBadInputsRuleSet"
-    priority = 2
+    priority = 3
 
     override_action {
       none {}
@@ -282,7 +384,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.enable_bot_control ? [1] : []
     content {
       name     = "AWSManagedRulesBotControlRuleSet"
-      priority = 3 # After known bad inputs, before geo-blocking
+      priority = 4 # After known bad inputs, before geo-blocking
 
       override_action {
         count {} # Monitor bot traffic without blocking to start - adjust based on observed traffic and false positives
@@ -314,7 +416,7 @@ resource "aws_wafv2_web_acl" "main" {
   # client can send its own.
   rule {
     name     = "RateLimitRule"
-    priority = 4
+    priority = 5
 
     action {
       dynamic "block" {
@@ -387,7 +489,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
       name     = "ReadRateLimitRule"
-      priority = 8
+      priority = 9
 
       action {
         dynamic "block" {
@@ -449,12 +551,12 @@ resource "aws_wafv2_web_acl" "main" {
   dynamic "rule" {
     for_each = var.enable_mcp_rate_limit ? {
       McpIpRateLimitRule = {
-        priority           = 9
+        priority           = 10
         limit              = var.mcp_ip_rate_limit
         aggregate_key_type = "IP"
       }
       McpRateLimitRule = {
-        priority           = 10
+        priority           = 11
         limit              = var.mcp_rate_limit
         aggregate_key_type = "CUSTOM_KEYS"
       }
@@ -535,7 +637,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.blocked_countries) > 0 ? [1] : []
     content {
       name     = "GeoBlockRule"
-      priority = 5
+      priority = 6
 
       action {
         block {}
@@ -563,7 +665,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.allow_page_regeneration ? [1] : []
     content {
       name     = "BlockNoUserAgentRule"
-      priority = 7
+      priority = 8
 
       action {
         block {}
@@ -632,7 +734,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.large_body_bypass_routes) > 0 ? [1] : []
     content {
       name     = "AllowLargeBodyRule"
-      priority = 6 # Run after all security checks including geographic blocking
+      priority = 7 # Run after all security checks including geographic blocking
 
       action {
         allow {}

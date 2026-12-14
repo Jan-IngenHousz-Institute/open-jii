@@ -11,6 +11,7 @@ Creates a WAFv2 Web ACL for CloudFront distributions with common security rules.
 - Substitution of selected header values in web ACL outputs
 - Optional geo-blocking by country code
 - Large body bypass for specific routes (e.g., file upload endpoints)
+- On file upload routes, the core rule set's body rules for scripts, file paths, remote files and the metadata address only count, and a label rule blocks on them everywhere else
 - CloudWatch logging with configurable retention
 
 ## Usage
@@ -27,7 +28,7 @@ module "backend_waf" {
 
   large_body_bypass_routes = [
     {
-      search_string         = "/upload"
+      search_string         = "/uploads"
       positional_constraint = "ENDS_WITH"
       method                = "POST"
     }
@@ -58,6 +59,7 @@ module "backend_waf" {
 | `enable_bot_control`               | Enable AWS Bot Control rule set                                                                                                                                | `bool`         | `false`  | no       |
 | `bot_control_inspection_level`     | `COMMON` or `TARGETED`                                                                                                                                         | `string`       | `COMMON` | no       |
 | `large_body_bypass_routes`         | Routes that bypass body size restrictions                                                                                                                      | `list(object)` | `[]`     | no       |
+| `file_upload_routes`               | Routes, by method and anchored `path_regex`, whose file bodies the core rule set's body rules only count; every other route blocks on them                     | `list(object)` | `[]`     | no       |
 | `count_generic_rfi_query_and_body` | On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252). | `bool`         | `false`  | no       |
 | `allow_page_regeneration`          | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent                                     | `bool`         | `false`  | no       |
 | `tags`                             | Tags to apply to resources                                                                                                                                     | `map(string)`  | `{}`     | no       |
