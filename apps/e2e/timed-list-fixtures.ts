@@ -20,7 +20,7 @@ export const REFERENCE_TABLE = "timed_reference_qa";
 export const CAP_TABLE = "timed_cap_qa";
 const api = process.env.E2E_API_URL ?? "http://localhost:3020";
 
-async function store(query: string, rows?: unknown[]) {
+export async function timedListStore(query: string, rows?: unknown[]) {
   const url = new URL(process.env.E2E_STORE_URL ?? "http://127.0.0.1:8128");
   if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     throw new Error("QA data requires a loopback serving store");
@@ -42,10 +42,10 @@ export async function seedTimedListReadings() {
   const experiment = await findSeedExperiment();
   const tables = [TIMED_TABLE, REFERENCE_TABLE, CAP_TABLE];
   const names = tables.map((table) => `'${table}'`).join(",");
-  await store(
+  await timedListStore(
     `ALTER TABLE macro_results DELETE WHERE experiment_id = '${experiment.id}' AND macro_id IN (${names}) SETTINGS mutations_sync=1`,
   );
-  await store(
+  await timedListStore(
     `ALTER TABLE payload_schemas DELETE WHERE experiment_id = '${experiment.id}' AND identifier IN (${names}) SETTINGS mutations_sync=1`,
   );
   const common = {
@@ -113,7 +113,7 @@ export async function seedTimedListReadings() {
       },
     },
   ];
-  await store(
+  await timedListStore(
     "INSERT INTO macro_results FORMAT JSONEachRow",
     [...rows, ...reference, ...cap].map((row) => ({
       ...row,
@@ -128,7 +128,7 @@ export async function seedTimedListReadings() {
     [REFERENCE_TABLE, "OBJECT<reference: DOUBLE>"],
     [CAP_TABLE, "OBJECT<burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>"],
   ];
-  await store(
+  await timedListStore(
     "INSERT INTO payload_schemas FORMAT JSONEachRow",
     schemas.flatMap(([identifier, schema]) => [
       {
@@ -254,9 +254,9 @@ export async function plottedSeries(page: Page) {
     .first()
     .evaluate((element) => {
       const plot = element as HTMLElement & {
-        data: { name: string; x: (number | string)[]; y: (number | string)[] }[];
+        data?: { name: string; x: (number | string)[]; y: (number | string)[] }[];
       };
-      return plot.data.map(({ name, x, y }) => ({
+      return (plot.data ?? []).map(({ name, x, y }) => ({
         name,
         x: Array.from(x).map(Number),
         y: Array.from(y).map(Number),

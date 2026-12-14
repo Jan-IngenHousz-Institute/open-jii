@@ -1,8 +1,10 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
+import { realpath, stat } from "node:fs/promises";
 import postgres from "postgres";
 
 import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
+import { openPrivateTimedChart, seedPrivateTimedReadings } from "../private-timed-list-fixtures.ts";
 import { openTimedListChart, openTimedListDashboard } from "../timed-list-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { enterPulseExample, pulseExample } from "./multispeq.ts";
@@ -297,7 +299,46 @@ const timedListShots: readonly Shot[] = process.env.E2E_STORE_URL
     ]
   : [];
 
+const privateTimedListShots: readonly Shot[] = process.env.E2E_PRIVATE_TIMED_READINGS
+  ? (
+      [
+        { type: "line", burst: false },
+        { type: "scatter", burst: false },
+        { type: "line", burst: true },
+      ] as const
+    ).map(
+      ({ type, burst }): Shot => ({
+        slug: `timed-list-ambit-${burst ? "burst" : type}`,
+        publish: `img/guide/web/timed-list-ambit-${burst ? "burst" : type}.webp`,
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          const staging = process.env.OPENJII_CAPTURE_STAGING_DIR;
+          if (
+            !staging ||
+            !(await realpath(staging)).startsWith(`${await realpath("/tmp")}/`) ||
+            ((await stat(staging)).mode & 0o777) !== 0o700
+          )
+            throw new Error(
+              "Private sample captures require owner-only temporary staging outside Git",
+            );
+          const { readings } = await seedPrivateTimedReadings();
+          const longest = Math.max(...readings.map((trace) => trace.length));
+          await openPrivateTimedChart(
+            page,
+            type,
+            burst ? readings.findIndex((trace) => trace.length === longest) + 1 : undefined,
+          );
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "Authorized AMBIT sample rendered by the local app with relative times and identifying metadata removed",
+      }),
+    )
+  : [];
+
 export const SHOTS: readonly Shot[] = [
+  ...privateTimedListShots,
   ...timedListShots,
   ...privacyShots,
   {
