@@ -718,7 +718,12 @@ output["ok"] = True`),
       expect(response.results).toMatchObject([
         { id: "done", success: true, output: { ok: true } },
         { id: "stuck", success: false, errorKind: "timeout" },
-        { id: "pending", success: false, errorKind: "timeout" },
+        {
+          id: "pending",
+          success: false,
+          errorKind: "invocation_failed",
+          error: "Not run: an earlier row in this batch exceeded its deadline",
+        },
       ]);
     });
 
@@ -776,7 +781,7 @@ output["ok"] = True`),
       });
     });
 
-    it("distinguishes library timeouts and bounds error formatting and output serialization", () => {
+    function runPythonCases(cases: string[]): ResultRow[] {
       // Supply a test helper in a separate interpreter without extending the macro's builtins.
       const probe = `
 import json, runpy, signal, sys, tempfile
@@ -793,6 +798,9 @@ class SlowOutput(dict):
         while True: pass
 
 def helper(case):
+    if case == "deadline":
+        from test_wrapper import _ItemDeadline
+        raise _ItemDeadline
     if case == "library":
         raise TimeoutError("library deadline")
     if case == "format":
@@ -806,19 +814,41 @@ folder = Path(tempfile.mkdtemp())
 script = folder / "script"
 data = folder / "input"
 script.write_text('output["value"] = MathMEAN(json["case"])')
-data.write_text(json.dumps([{"id": case, "data": {"case": case}}
-                            for case in ("library", "format", "good", "output")]))
+data.write_text(json.dumps([{"id": case, "data": {"case": case}} for case in sys.argv[1:]]))
 sys.argv = ["/var/task/wrappers/wrapper.py", str(script), str(data)]
-runpy.run_path(sys.argv[0])
+runpy.run_path(sys.argv[0], run_name="test_wrapper")
 assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
 `;
-      const run = spawnSync("docker", ["exec", containerName("python"), "python3", "-c", probe], {
-        encoding: "utf8",
-        timeout: 15000,
-      });
+      const run = spawnSync(
+        "docker",
+        ["exec", containerName("python"), "python3", "-c", probe, ...cases],
+        {
+          encoding: "utf8",
+          timeout: 15000,
+        },
+      );
       expect(run.status).toBe(0);
       const envelope = JSON.parse(run.stdout) as Envelope;
-      expect(envelope.results).toMatchObject([
+      return envelope.results;
+    }
+
+    it("keeps the first row when a deadline exception precedes the alarm", () => {
+      expect(runPythonCases(["deadline", "next"])).toMatchObject([
+        { id: "deadline", success: false, errorKind: "timeout" },
+        { id: "next", success: true, output: { value: 42 } },
+      ]);
+    });
+
+    it("never reuses a previous result when a deadline exception precedes the alarm", () => {
+      expect(runPythonCases(["prior", "deadline", "next"])).toMatchObject([
+        { id: "prior", success: true, output: { value: 42 } },
+        { id: "deadline", success: false, errorKind: "timeout" },
+        { id: "next", success: true, output: { value: 42 } },
+      ]);
+    });
+
+    it("distinguishes library timeouts and bounds error formatting and output serialization", () => {
+      expect(runPythonCases(["library", "format", "good", "output"])).toMatchObject([
         { id: "library", errorKind: "runtime_error", error: "TimeoutError: library deadline" },
         { id: "format", errorKind: "timeout" },
         { id: "good", output: { value: 42 } },

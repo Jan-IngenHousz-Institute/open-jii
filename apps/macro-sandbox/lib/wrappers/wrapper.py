@@ -440,7 +440,12 @@ def _deadline_expired(signum, frame):
     # before the handler's process timeout discards the whole batch.
     if deadline_firings > 20:
         signal.setitimer(signal.ITIMER_REAL, 0)
-        results.extend(_timeout_result(row.get("id")) for row in batch_items[len(results):])
+        results.append(_timeout_result(row_id))
+        for pending in batch_items[len(results):]:
+            results.append(json.dumps({
+                "id": pending.get("id"), "success": False, "errorKind": "invocation_failed",
+                "error": "Not run: an earlier row in this batch exceeded its deadline",
+            }))
         _emit_results()
         os._exit(0)
     raise _ItemDeadline
@@ -540,6 +545,7 @@ for item in batch_items:
         "json_module": SafeModule(json)
     }
     
+    result = None
     deadline_firings = 0
     try:
         try:
@@ -554,7 +560,7 @@ for item in batch_items:
     except Exception:
         result = json.dumps({"id": row_id, "success": False, "errorKind": "runtime_error",
                              "error": "Macro execution failed"})
-    results.append(_timeout_result(row_id) if deadline_firings else result)
+    results.append(_timeout_result(row_id) if deadline_firings or result is None else result)
 
 # 5. OUTPUT
 _emit_results()
