@@ -13,6 +13,7 @@ import { ThemeProvider } from "@repo/ui/components/theme";
 
 import { AnalyticsProvider } from "../components/analytics-consent.tsx";
 import { pageTitle } from "../components/navigation/navigation-config.ts";
+import { PageNotFound } from "../components/page-state.tsx";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools.tsx";
 import { getSearchIndexing } from "../lib/search-indexing.functions.ts";
 import { robotsMeta } from "../lib/search-indexing.ts";
@@ -61,6 +62,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     ],
   }),
   shellComponent: RootDocument,
+  notFoundComponent: PageNotFound,
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {

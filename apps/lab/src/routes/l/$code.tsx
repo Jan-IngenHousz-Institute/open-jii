@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-route
 
 import { Button } from "@repo/ui/components/button";
 
+import { PageState } from "../../components/page-state.tsx";
 import { PublicLayout } from "../../components/public-layout.tsx";
 import { seedLabelCode } from "../../modules/seeds/core/models/label.ts";
 import { resolveSeedLabel } from "../../modules/seeds/presentation/seeds-labels.functions.ts";
@@ -36,22 +37,18 @@ export const Route = createFileRoute("/l/$code")({
 function LabelUnavailable() {
   return (
     <PublicLayout>
-      <main className="mx-auto max-w-xl space-y-4 px-4 py-12">
-        <h1>Label unavailable</h1>
-        <p>
-          Check the label and your collection access, then try again. Packet details are available
-          only to authorized members.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={() => window.location.reload()}>Retry</Button>
-          <Button variant="outline" asChild>
-            <Link to="/seeds">Seed collection</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to="/account">Your account</Link>
-          </Button>
-        </div>
-      </main>
+      <PageState
+        title="Label unavailable"
+        description="Check the label and your collection access, then try again. Packet details are available only to authorized members."
+      >
+        <Button onClick={() => window.location.reload()}>Retry</Button>
+        <Button variant="outline" asChild>
+          <Link to="/seeds">Seed collection</Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to="/account">Your account</Link>
+        </Button>
+      </PageState>
     </PublicLayout>
   );
 }

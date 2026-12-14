@@ -1,8 +1,10 @@
-import { createFileRoute, ErrorComponent, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 
+import { PageError, PageState } from "../../components/page-state.tsx";
+import { adminRefusal } from "../../lib/page-errors.ts";
 import { isAdministrationRefusal } from "../../modules/identity/core/rules/administration-messages.ts";
 import { requireRole } from "../../modules/identity/core/rules/auth-policy.ts";
 import { getAdministration } from "../../modules/identity/presentation/auth.functions.ts";
@@ -12,14 +14,13 @@ const refuseAdminPage = createIsomorphicFn().server(() => {
   // request status onto the rendered response. Client navigation needs no HTTP status.
   setResponseStatus(403);
 });
-const refusal = "Administrators only";
 
 export function requireAdministrator(role: string | null | undefined) {
   try {
     requireRole(role, "admin");
   } catch {
     refuseAdminPage();
-    throw new Error(refusal);
+    throw new Error(adminRefusal);
   }
 }
 
@@ -30,7 +31,7 @@ export function requireProvedAdministration(result: {
 }) {
   if (result.administration) return;
   refuseAdminPage();
-  throw new Error(result.message ?? refusal);
+  throw new Error(result.message ?? adminRefusal);
 }
 
 export const Route = createFileRoute("/_protected/admin")({
@@ -41,26 +42,22 @@ export const Route = createFileRoute("/_protected/admin")({
   errorComponent: AdminError,
 });
 
-function AdminError(props: ErrorComponentProps) {
-  if (!(props.error instanceof Error)) return <ErrorComponent {...props} />;
-  if (isAdministrationRefusal(props.error.message))
+function AdminError({ error }: ErrorComponentProps) {
+  if (!(error instanceof Error)) return <PageError />;
+  if (isAdministrationRefusal(error.message))
     return (
-      <main className="space-y-4">
-        <h1 className="text-2xl font-semibold">Administration unavailable</h1>
-        <p>{props.error.message}</p>
+      <PageState title="Administration unavailable" description={error.message}>
         <Link to="/account" className="underline">
           Open your account
         </Link>
-      </main>
+      </PageState>
     );
-  if (props.error.message !== refusal) return <ErrorComponent {...props} />;
+  if (error.message !== adminRefusal) return <PageError />;
   return (
-    <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">Administrators only</h1>
-      <p>You do not have permission to access this page.</p>
+    <PageState title={adminRefusal} description="You do not have permission to access this page.">
       <Link to="/dashboard" className="underline">
         Return home
       </Link>
-    </main>
+    </PageState>
   );
 }

@@ -543,6 +543,7 @@ async function audit(page: Page) {
 for (const theme of ["light", "dark"]) {
   for (const width of [1280, 320]) {
     test(`WCAG 2.2 AA routes: ${theme} ${width}`, async ({ page }, testInfo) => {
+      const invalidDevice = `/assets/by-device/${"x".repeat(101)}`;
       const failures: unknown[] = [];
       const checks: unknown[] = [];
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
@@ -553,6 +554,7 @@ for (const theme of ["light", "dark"]) {
           [
             "/",
             "/about",
+            "/unlisted",
             "/how-it-works",
             "/contact",
             "/equipment",
@@ -597,6 +599,7 @@ for (const theme of ["light", "dark"]) {
         [
           "member",
           [
+            invalidDevice,
             "/assets",
             "/proposals/new",
             "/requests?tab=all",
@@ -618,9 +621,23 @@ for (const theme of ["light", "dark"]) {
           expect(new URL(page.url()).pathname, `${role}: ${path}`).toBe(
             new URL(path, origin).pathname,
           );
-          expect(response?.status()).toBe(
-            role === "member" && path.startsWith("/admin") ? 403 : 200,
-          );
+          if (path === "/unlisted") {
+            expect(response?.status()).toBe(404);
+            await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+          } else if (path === invalidDevice) {
+            expect(response?.status()).toBe(500);
+            expect(await response?.text()).not.toMatch(
+              /too_big|expected string|ZodError|stack trace/i,
+            );
+            await expect(
+              page.getByRole("heading", { name: "Unable to load this page" }),
+            ).toBeVisible();
+            await expect(page.getByRole("button", { name: "Show Error" })).toHaveCount(0);
+          } else {
+            expect(response?.status()).toBe(
+              role === "member" && path.startsWith("/admin") ? 403 : 200,
+            );
+          }
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator("html")).toHaveClass(new RegExp(theme));
           if (path === "/admin/reference") {
