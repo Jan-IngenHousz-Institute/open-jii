@@ -137,7 +137,7 @@ it("requires a live cookie for uploads and stores the result apart from the draf
   const response = await send().unset("Authorization").send(body).expect(200);
   expect(zRunResult.parse(response.body)).toMatchObject({ ranBy: userId, report: body });
   expect(app.sessionLookup).toHaveBeenCalledWith({
-    headers: expect.any(Headers),
+    headers: expect.any(Headers) as unknown,
     query: { disableCookieCache: true, disableRefresh: true },
   });
   expect(await app.database.select().from(workbooks)).toMatchObject([{ revision: "1", cells: [] }]);
@@ -199,10 +199,44 @@ it("keeps the failure and recent branch decisions under both budgets", () => {
       error: {
         missingKey: "light_value",
         availableInputKeys: ["light"],
-        message: expect.stringContaining("[truncated]"),
+        message: expect.stringContaining("[truncated]") as unknown,
       },
     },
   ]);
   failure.steps.push(success.steps[0]);
   expect(() => boundReport(failure)).toThrow(/in-flight/);
+});
+
+it("retains complete outputs up to 4 KiB, then removes only enough to fit", () => {
+  const input = report();
+  const step = { ...input.steps[1], output: "é".repeat(2047) };
+  input.steps = Array.from({ length: 64 }, () => step);
+  const bounded = boundReport(input);
+  expect(bounded.steps).toHaveLength(64);
+  expect(bounded.stepsTruncated).toBe(false);
+  expect(bounded.steps[0]).toMatchObject({ outputTruncated: true });
+  expect(bounded.steps.at(-1)).toEqual(step);
+  expect(Buffer.byteLength(JSON.stringify(bounded))).toBeLessThanOrEqual(256 * 1024);
+});
+
+it("rejects a second visit after failure but accepts a second device already in flight", () => {
+  const { failure } = agentChangeFixture(userId);
+  failure.devices.push(failure.devices[0]);
+  failure.steps.push({ ...failure.steps[2], deviceIndex: 1 });
+  expect(boundReport(failure)).toEqual(failure);
+  failure.steps.push(failure.steps[2]);
+  expect(() => boundReport(failure)).toThrow(/in-flight/);
+});
+
+it("refuses reports whose mandatory fields alone exceed the storage budget", () => {
+  const { failure } = agentChangeFixture(userId);
+  failure.steps[2].cellId = "X".repeat(256 * 1024);
+  expect(() => boundReport(failure)).toThrow(/exceed/);
+});
+
+it("returns the latest run by receipt time and looks up older runs by ID", async () => {
+  const first = await store.recordRunResult(userId, report());
+  const second = await store.recordRunResult(userId, { ...report(), runId: randomUUID() });
+  expect(await store.getRunResult(userId, { workbookId })).toEqual(second);
+  expect(await store.getRunResult(userId, first.report)).toEqual(first);
 });

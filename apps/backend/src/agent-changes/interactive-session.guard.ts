@@ -20,7 +20,7 @@ export class InteractiveSessionGuard implements CanActivate {
       authorization !== undefined ||
       request.headers["x-api-key"] !== undefined ||
       operationPrincipal(request) ||
-      !request.session?.session?.id
+      !request.session?.session.id
     )
       return false;
     if (

@@ -23,6 +23,7 @@ import {
   lockUserAccount,
   lte,
   organizationMembers,
+  resourceTypeEnum,
   sql,
   workbooks,
 } from "@repo/database";
@@ -51,7 +52,7 @@ type FinishWrite =
       response: unknown;
     };
 
-const retentionStart = sql`statement_timestamp() - interval '2160 hours'`;
+const retentionStart = sql`statement_timestamp() - interval '90 days'`;
 const now = sql`statement_timestamp()`;
 
 function conflict(message?: string): never {
@@ -63,6 +64,11 @@ function conflict(message?: string): never {
 
 function denied(): never {
   throw new ORPCError("access_lost", { status: 403 });
+}
+
+// Drizzle errors contain query parameters, including code or measurements.
+function privateWriteFailed(): never {
+  throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Could not store the result." });
 }
 
 async function lockRequest(tx: Transaction, key: string[]) {
@@ -91,11 +97,16 @@ export class AgentChangeStore {
   async begin(request: StartWrite) {
     const { userId, clientId, operation, idempotencyKey, input, ...details } = request;
     return this.db.transaction(async (tx) => {
-      const key = idempotencyKey && { userId, clientId, operation, idempotencyKey };
-      const requestHash = digest(input);
+      const key = idempotencyKey && {
+        userId,
+        clientId,
+        operation,
+        idempotencyKey,
+        requestHash: digest(input),
+      };
       if (key) {
         await lockRequest(tx, [userId, clientId, operation, idempotencyKey]);
-        const [original] = await tx
+        const originals = await tx
           .select({ request: agentCreateRequests, write: agentWrites })
           .from(agentCreateRequests)
           .innerJoin(agentWrites, eq(agentWrites.id, agentCreateRequests.writeId))
@@ -106,34 +117,23 @@ export class AgentChangeStore {
               eq(agentCreateRequests.operation, operation),
               eq(agentCreateRequests.idempotencyKey, idempotencyKey),
             ),
-          )
-          .for("share");
+          );
+        const original = originals.at(0);
         if (original) {
-          if (original.request.requestHash !== requestHash) conflict();
+          if (original.request.requestHash !== key.requestHash) conflict();
           const { outcome, targetId, targetKind } = original.write;
           if (outcome !== "succeeded" || !targetId)
             conflict(
               "The original request's outcome is unknown. Check the target before retrying.",
             );
-          if (
-            targetKind !== "workbook" &&
-            targetKind !== "macro" &&
-            targetKind !== "protocol" &&
-            targetKind !== "experiment" &&
-            targetKind !== "device" &&
-            targetKind !== "device_group"
-          )
-            denied();
-          if (
-            !(
-              await this.auth.can(
-                userId,
-                { resourceType: targetKind, resourceId: targetId, action: "read" },
-                tx,
-              )
-            ).allow
-          )
-            denied();
+          const resourceType = resourceTypeEnum.enumValues.find((type) => type === targetKind);
+          if (!resourceType) denied();
+          const access = await this.auth.can(
+            userId,
+            { resourceType, resourceId: targetId, action: "read" },
+            tx,
+          );
+          if (!access.allow) denied();
           return { replayed: true as const, response: original.request.result };
         }
       }
@@ -141,15 +141,14 @@ export class AgentChangeStore {
         .insert(agentWrites)
         .values({ userId, clientId, operation, ...details, requestId: randomUUID() })
         .returning({ id: agentWrites.id });
-      if (key)
-        await tx.insert(agentCreateRequests).values({ ...key, requestHash, writeId: write.id });
+      if (key) await tx.insert(agentCreateRequests).values({ ...key, writeId: write.id });
       return { replayed: false as const, writeId: write.id };
     });
   }
 
   async finish(writeId: string, result: FinishWrite) {
     await this.db.transaction(async (tx) => {
-      const [row] = await tx
+      const updated = await tx
         .update(agentWrites)
         .set(
           result.outcome === "failed"
@@ -163,10 +162,15 @@ export class AgentChangeStore {
         )
         .where(and(eq(agentWrites.id, writeId), eq(agentWrites.outcome, "pending")))
         .returning({ id: agentWrites.id });
-      if (!row) throw new ORPCError("CONFLICT");
+      if (!updated.length) throw new ORPCError("CONFLICT");
       const key = eq(agentCreateRequests.writeId, writeId);
       if (result.outcome === "failed") await tx.delete(agentCreateRequests).where(key);
-      else await tx.update(agentCreateRequests).set({ result: result.response }).where(key);
+      else
+        await tx
+          .update(agentCreateRequests)
+          .set({ result: result.response })
+          .where(key)
+          .catch(privateWriteFailed);
     });
   }
 
@@ -208,7 +212,7 @@ export class AgentChangeStore {
 
   private async workbookAccess(tx: Transaction, userId: string, workbookId: string) {
     if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) denied();
-    const [row] = await tx
+    const rows = await tx
       .select({ organizationId: workbooks.organizationId })
       .from(workbooks)
       .innerJoin(
@@ -220,17 +224,14 @@ export class AgentChangeStore {
       )
       .where(eq(workbooks.id, workbookId))
       .for("share");
-    if (
-      !row?.organizationId ||
-      !(
-        await this.auth.can(
-          userId,
-          { resourceType: "workbook", resourceId: workbookId, action: "read" },
-          tx,
-        )
-      ).allow
-    )
-      denied();
+    const row = rows.at(0);
+    if (!row?.organizationId) denied();
+    const access = await this.auth.can(
+      userId,
+      { resourceType: "workbook", resourceId: workbookId, action: "read" },
+      tx,
+    );
+    if (!access.allow) denied();
     return row.organizationId;
   }
 
@@ -240,7 +241,7 @@ export class AgentChangeStore {
       const organizationId = await this.workbookAccess(tx, ranBy, workbookId);
       await lockRequest(tx, [ranBy, workbookId, runId]);
       const requestHash = digest(input);
-      const [existing] = await tx
+      const matches = await tx
         .select({
           row: agentRunResults,
           live: sql<boolean>`${agentRunResults.expiresAt} > statement_timestamp()`,
@@ -254,6 +255,7 @@ export class AgentChangeStore {
           ),
         )
         .for("share");
+      const existing = matches.at(0);
       if (existing) {
         if (!existing.live || existing.row.organizationId !== organizationId) denied();
         if (existing.row.requestHash !== requestHash) conflict();
@@ -267,7 +269,8 @@ export class AgentChangeStore {
       const [row] = await tx
         .insert(agentRunResults)
         .values({ ranBy, workbookId, runId, organizationId, requestHash, report })
-        .returning();
+        .returning()
+        .catch(privateWriteFailed);
       return asResult(row);
     });
   }
@@ -278,7 +281,7 @@ export class AgentChangeStore {
   ) {
     return this.db.transaction(async (tx) => {
       const organizationId = await this.workbookAccess(tx, userId, workbookId);
-      const [row] = await tx
+      const rows = await tx
         .select()
         .from(agentRunResults)
         .where(
@@ -292,8 +295,8 @@ export class AgentChangeStore {
         )
         .orderBy(desc(agentRunResults.recordedAt), desc(agentRunResults.runId))
         .limit(1);
-      if (!row) throw new ORPCError("NOT_FOUND");
-      return asResult(row);
+      if (!rows.length) throw new ORPCError("NOT_FOUND");
+      return asResult(rows[0]);
     });
   }
 

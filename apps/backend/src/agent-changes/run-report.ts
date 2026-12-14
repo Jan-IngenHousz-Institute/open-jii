@@ -37,28 +37,39 @@ function shortenError(step: RunStep) {
   if (shortened) error.message += marker;
 }
 
+function checkOutcome(report: RecordRunResult) {
+  const index = report.steps.findIndex(
+    (step) => step.status === "failed" || step.status === "stopped",
+  );
+  if (index < 0) return;
+  const terminal = report.steps[index];
+  if (report.stopReason !== (terminal.status === "failed" ? "cell_failed" : "cell_stopped")) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "The stop reason does not match the final cell.",
+    });
+  }
+  const finishedDevices = new Set([terminal.deviceIndex]);
+  for (const step of report.steps.slice(index + 1)) {
+    if (
+      step.cellId !== terminal.cellId ||
+      step.kind !== terminal.kind ||
+      terminal.deviceIndex === undefined ||
+      step.deviceIndex === undefined ||
+      finishedDevices.has(step.deviceIndex)
+    ) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "Only in-flight devices in the same cell may finish after a failure.",
+      });
+    }
+    finishedDevices.add(step.deviceIndex);
+  }
+}
+
 export function boundReport(input: RecordRunResult) {
   const parsed = zRecordRunResult.safeParse(input);
   if (!parsed.success) throw new ORPCError("BAD_REQUEST");
   const report = parsed.data;
-  const terminal = report.steps.find((s) => s.status === "failed" || s.status === "stopped");
-  if (
-    terminal &&
-    (report.stopReason !== (terminal.status === "failed" ? "cell_failed" : "cell_stopped") ||
-      report.steps
-        .slice(report.steps.indexOf(terminal) + 1)
-        .some(
-          (step) =>
-            step.cellId !== terminal.cellId ||
-            step.kind !== terminal.kind ||
-            step.deviceIndex === undefined ||
-            terminal.deviceIndex === undefined,
-        ))
-  ) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Only in-flight devices in the same cell may finish after a failure.",
-    });
-  }
+  checkOutcome(report);
   for (const step of report.steps) {
     if (step.output !== undefined && bytes(step.output) > MAX_STEP_OUTPUT_BYTES) omitOutput(step);
   }
@@ -68,10 +79,10 @@ export function boundReport(input: RecordRunResult) {
     if (step.output !== undefined) {
       const before = bytes(step);
       omitOutput(step);
-      if (bytes(step) < before) size -= before - bytes(step);
+      size += bytes(step) - before;
     }
   }
-  if (bytes(report) > MAX_RUN_RESULT_BYTES) report.steps.forEach(shortenError);
+  if (size > MAX_RUN_RESULT_BYTES) report.steps.forEach(shortenError);
   if (report.steps.length > MAX_RUN_STEPS || bytes(report) > MAX_RUN_RESULT_BYTES) {
     report.stepsTruncated = true;
     const steps = report.steps;
