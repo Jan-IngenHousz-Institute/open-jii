@@ -126,19 +126,24 @@ organization's ID and name and your role.
 - `find_operation` searches available API operations by name or description.
   It returns up to ten matches with their names, descriptions and input
   schemas. An exact name returns just that operation.
-- `call_operation` runs one of those operations with its exact name and an input
-  object that fits its schema. The web API checks your access and the tool
+- `call_operation` runs a read using its exact name and an input object that
+  fits its schema. The web API checks your access and the tool
   returns the response in `result`.
 
 Where [direct writes](/developers/design-decisions/agent-writes-adr) are
 enabled, the researcher can opt into `openjii:write` at connection time.
-The client controls when to ask before saving. `save_protocol`, `save_macro`
-and `save_workbook` use the same permission and route checks as the matching
-`call_operation` writes. Disconnecting stops writes immediately. The
-researcher can see the app's changes on its Connected apps card.
+The write box starts unticked. The client controls when to ask before
+saving. `find_operation` points each write to its tool. Use `save_protocol`,
+`save_macro` or `save_workbook` to create or edit a document.
+`publish_workbook_version` publishes a snapshot. Only an explicit
+`set_experiment_workbook_version` call moves an existing pin. Disconnecting
+stops writes immediately. The researcher can see the app's changes on its
+Connected apps card.
 
-`get_workbook_run_result` reads the latest accessible connected run or one
-specific run by ID. The researcher starts each measurement in the draft editor.
+Connected run results are staged. Until the storage service is enabled,
+`get_workbook_run_result` returns an unavailable error. Once enabled, it
+reads the latest accessible connected run or one specific run by ID.
+The researcher starts each measurement in the draft editor.
 
 An app can also read an item at its address. It gets the same answer as
 `fetch` without an offset. Addresses are not listed as resources.

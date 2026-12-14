@@ -3,7 +3,7 @@ title: "ADR: Direct writes from connected apps"
 description: "How MCP clients save research, handle concurrent edits and read results from a connected workbook run."
 ---
 
-{/* verified: code@6d3c4a306 2026-12-14 */}
+{/* verified: code@ccf906b45 2026-12-14 */}
 
 # ADR: Direct writes from connected apps
 
@@ -27,7 +27,8 @@ JII's decision record, Linear project document 16, "What researchers share
 with external agents", section "What the app can change" (14 December 2026).
 
 The researcher grants the separate, optional `openjii:write` permission when
-connecting an app. Existing read grants stay read-only. Before release, update
+connecting an app. The write box starts unticked on the connect page. Existing
+read grants stay read-only. Before release, update
 the consent text and OAuth and MCP metadata to cover writes and access to
 private measurements (OJD-2821). Explain that the app and its provider can
 keep copies of results. Paper answers, private uploads and memory belong to
@@ -40,22 +41,24 @@ prevent all edits should grant read access alone.
 
 ### How a write reaches the API
 
-`find_operation` returns the input schema, description and required write
-scope for each matching write on a write-enabled connection. `call_operation`
-routes a named operation to the existing API. It supports both reads and
-writes, so treat it as potentially destructive and open to outside effects.
-Mark it and the save tools with `readOnlyHint: false`. Save tools can replace
-existing content and use revision checks or create keys to prevent duplicate
-effects. Mark them with `destructiveHint: true` and `idempotentHint: true`.
-Operations that send invitations must carry `openWorldHint: true` because
-they email other people.
+`call_operation` only reads. Clients can remember permission by tool name.
+A researcher who always allows reads must still be able to review a save,
+publication or pin change separately. `find_operation` names the tool, input
+schema and required scope for each available write. The three save tools
+take the operation input under `input`. Publication and pinning each have a
+dedicated tool and take their fields directly.
 
-The three save tools use the same catalogue entries, validation, grant check,
-activity log and dispatch as `call_operation`. Check the token scope, active
-account, originating client and live grant before every write, including a
-retry. Disconnect or scope removal stops new writes immediately. Existing
-bearer credentials can still read for up to 15 minutes. Refuse writes if
-the grant check or activity store is unavailable.
+Expose writes only with `AGENT_WRITES_ENABLED` on, both grant and activity
+providers installed and a token carrying `openjii:write`. Each write tool
+declares `readOnlyHint: false` and `destructiveHint: true`. The five initial
+tools use revision checks or create keys to prevent duplicate effects and
+declare `idempotentHint: true`. Pin changes and email invitations carry
+`openWorldHint: true` because they affect devices or other people.
+
+Check the account, originating client, token scope and live grant before
+reserving a write. Recheck that same grant after reservation, immediately
+before dispatch or replay. Disconnect or scope removal stops new writes
+immediately. Existing bearer credentials can still read for up to 15 minutes.
 
 Enrol operations explicitly. The bridge takes the HTTP method and path from
 the contract and sends only the parsed input through the ordinary session,
@@ -65,13 +68,13 @@ no extra roles. The same rules apply to the in-app assistant.
 
 ### Rollout
 
-| First release of writes | Catalogue operations                                   | Effect                                                         |
-| ----------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-| `save_protocol`         | `protocols.createProtocol`, `protocols.updateProtocol` | Save JSON or edit a protocol.                                  |
-| `save_macro`            | `macros.createMacro`, `macros.updateMacro`             | Save source or edit a macro in place.                          |
-| `save_workbook`         | `workbooks.createWorkbook`, `workbooks.updateWorkbook` | Save draft cells and metadata.                                 |
-| Publish                 | `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
-| Move a pin              | `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
+| First release of writes           | Catalogue operations                                   | Effect                                                         |
+| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| `save_protocol`                   | `protocols.createProtocol`, `protocols.updateProtocol` | Save JSON or edit a protocol.                                  |
+| `save_macro`                      | `macros.createMacro`, `macros.updateMacro`             | Save source or edit a macro in place.                          |
+| `save_workbook`                   | `workbooks.createWorkbook`, `workbooks.updateWorkbook` | Save draft cells and metadata.                                 |
+| `publish_workbook_version`        | `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
+| `set_experiment_workbook_version` | `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
 
 A create can make a copy with `forkedFrom`. Choose visibility explicitly on
 MCP creates because omitted visibility on the web API defaults to public.
@@ -87,10 +90,11 @@ operations can change who sees research. Revoking access counts as a sharing
 change. **Attaching and detaching a workbook also change what field devices
 run**, alongside moving an experiment's pin.
 
-After review of the second part, the next group covers transfer requests,
-admin and organization transfers, calibration decisions and eligible device
-operations, including registration, retirement, reinstatement and device
-groups.
+The consent wording for OJD-2907 does not cover ownership transfers,
+calibration approvals or device changes. Transfer requests, admin and
+organization transfers, publishing calibration definitions, calibration
+decisions, device registration, retirement, reinstatement and device group
+changes need their own ticket and consent wording before enrolment.
 
 Exclude deletes, member and device removal and all code execution, including
 saved, inline and batch macro execution. Never expose webhooks, credentials,
@@ -99,6 +103,10 @@ link workflows, screen housekeeping, streams or account lifecycle operations.
 The assistant cannot start a measurement, supply readings or replay a run.
 
 ### Concurrent edits and retries
+
+Until the storage and handler changes ship, REST rejects unsupported
+revision checks and omits them from the public reference. Existing web forms
+can omit these options. Create keys belong to MCP alone.
 
 Use the positive decimal `revision` of each workbook, protocol or macro.
 Storage increments it on every edit. Postgres timestamps keep microseconds
@@ -114,25 +122,34 @@ it under lock in the write transaction. A pin change compares the current
 against the fresh revision. Other operations rely on the route's own checks.
 
 For creates, copies and publication require an `idempotencyKey` of 1 to 128
-characters. Reserve it by account, client and operation before dispatch.
-For an identical retry after a lost reply, check current access to the target
-and return the original response. A different request or a key still pending
-returns `idempotency_conflict`. Do not retry an uncertain create with a new
-key. Check Connected apps first.
+characters. Reserve it atomically by account, client and operation. Compare
+the SHA-256 hash of RFC 8785 canonical input on retry. A different request
+or a key still pending returns `idempotency_conflict`. Both conflicts have
+a structured `code` and include `currentRevision` when available.
+
+Return a small receipt with `id`, `name`, `revision` and `outcome`. An
+identical retry after a lost reply checks current target access and returns
+the same receipt. Read documents and snapshots through their own guarded
+read paths. Do not retry an uncertain create with a new key. Check
+Connected apps first.
 
 Open a pending activity entry before dispatch. Record the client name, signed-in
 researcher, operation, request ID, target and before and after revision when
 available. A create has no previous revision. Publication leaves the draft
 revision unchanged. For a pin change record the old and new version IDs.
-Finish the entry with the result on success or a definite refusal. If the
-connection fails after dispatch, the save may have succeeded. Leave the entry
-pending until its outcome is known. Show 90 days of activity by app on the
+Every HTTP success confirms the write, even if the response omits a
+revision. Record null for missing revisions. Retry a failed activity update
+once with the same write ID. If storage remains unavailable, warn that the
+write succeeded and the activity entry needs reconciliation. Never repeat
+the mutation. Mark a definite refusal failed. If the connection fails before
+the outcome is known, leave the entry pending. Show 90 days of activity by app on the
 researcher's Connected apps card. Keep code, readings and request bodies out
 of that feed and telemetry.
 
 ### Authoring and publishing
 
-Before writing, call `validate_protocol_json` or `validate_workbook_draft`.
+Draft validation is staged separately. Once available, call
+`validate_protocol_json` or `validate_workbook_draft` before writing.
 Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
 `cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.
 Use the MultispeQ validator only for that family. The API still enforces its
@@ -184,7 +201,8 @@ any error. Preserve repeated visits and one step per device execution using
 a run-local index. Record branch path, matching conditions, default choice
 and next cell. Omit jumped-over cells. A visited optional question can be
 `skipped`. End on a failed cell after its in-flight devices settle. Use
-`cell_stopped` when a script is missing and cannot start. Keep measurements
+`cell_stopped` when a script is missing and cannot start. A step stopped
+before dispatch can omit the device index and protocol hash. Keep measurements
 and execution state separate from authored cells and autosave.
 
 Deploy the updated macro runtime images to receive `errorKind`, `message`,
