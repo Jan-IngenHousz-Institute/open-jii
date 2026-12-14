@@ -586,9 +586,9 @@ describe("useWorkbookExecution", () => {
         success: false,
         codeSource: "inline",
         codeHash: "a".repeat(64),
-        error: "Missing light_value",
+        error: "Input unavailable",
         errorKind: "missing_input",
-        message: "Missing light_value",
+        message: "Input unavailable",
         missingKey: "light_value",
         availableInputKeys: ["light"],
       };
@@ -612,7 +612,7 @@ describe("useWorkbookExecution", () => {
       await act(() => result.current.runCell(macro.id));
       expect(result.current.executionStates[macro.id]).toMatchObject({
         status: "error",
-        error: failure.error,
+        error: "Input unavailable (missing input: light_value)",
       });
       expect(fallback.called).toBe(false);
 

@@ -447,8 +447,13 @@ export function useWorkbookExecution({
         }
         const { macro_id: _id, output, ...details } = result;
         macroRuns.push({ ...details, executionOrder: order, deviceId });
-        if (!result.success)
-          throw new Error(result.error ?? result.message ?? "Macro execution failed");
+        if (!result.success) {
+          const message = result.error ?? result.message ?? "Macro execution failed";
+          const key = result.missingKey;
+          throw new Error(
+            key && !message.includes(key) ? `${message} (missing input: ${key})` : message,
+          );
+        }
         return output;
       };
 
