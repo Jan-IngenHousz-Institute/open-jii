@@ -14,6 +14,7 @@ export type WorkbookIssueCode =
 export interface WorkbookIssue {
   level: WorkbookIssueLevel;
   code: WorkbookIssueCode;
+  path: (string | number)[];
   /** Cell the issue is anchored to; absent for workbook-wide issues. */
   cellId?: string;
   /** Display label for the offending cell, when it has one. */
@@ -65,20 +66,17 @@ export function validateWorkbook(
   const issues: WorkbookIssue[] = [];
   const cellIds = new Set(cells.map((c) => c.id));
   const families = new Set<SensorFamily>();
-  const seenBranchRefs = new Set<string>();
-  // A macro ultimately consumes the output of an upstream measurement. Approximate
-  // that as "some protocol cell precedes it in document order" so a protocol-less
-  // macro chain flags every macro, not just the first. Tracked in one pass (O(n)).
-  let sawProtocol = false;
+  let sawMeasurement = false;
 
-  for (const cell of cells) {
+  for (const [index, cell] of cells.entries()) {
+    if (cell.type === "protocol" || cell.type === "command") sawMeasurement = true;
     if (cell.type === "protocol") {
-      sawProtocol = true;
       const protocol = ctx.protocols[cell.payload.protocolId];
       if (!protocol) {
         issues.push({
           level: "error",
           code: "missing-protocol",
+          path: ["cells", index, "payload", "protocolId"],
           cellId: cell.id,
           cellLabel: cellLabelOf(cell),
           ref: cell.payload.protocolId,
@@ -93,15 +91,17 @@ export function validateWorkbook(
         issues.push({
           level: "error",
           code: "missing-macro",
+          path: ["cells", index, "payload", "macroId"],
           cellId: cell.id,
           cellLabel: cellLabelOf(cell),
           ref: cell.payload.macroId,
         });
       }
-      if (!sawProtocol) {
+      if (!sawMeasurement) {
         issues.push({
           level: "warning",
           code: "macro-without-input",
+          path: ["cells", index],
           cellId: cell.id,
           cellLabel: cellLabelOf(cell),
         });
@@ -109,26 +109,44 @@ export function validateWorkbook(
     }
 
     if (cell.type === "branch") {
-      for (const path of cell.paths) {
-        for (const cond of path.conditions) {
-          const key = `s:${cell.id}:${cond.sourceCellId}`;
-          if (cond.sourceCellId && !cellIds.has(cond.sourceCellId) && !seenBranchRefs.has(key)) {
-            seenBranchRefs.add(key);
+      const missingSources = new Set<string>();
+      const missingTargets = new Set<string>();
+      for (const [pathIndex, path] of cell.paths.entries()) {
+        for (const [conditionIndex, cond] of path.conditions.entries()) {
+          if (
+            cond.sourceCellId &&
+            !cellIds.has(cond.sourceCellId) &&
+            !missingSources.has(cond.sourceCellId)
+          ) {
+            missingSources.add(cond.sourceCellId);
             issues.push({
               level: "error",
               code: "dangling-branch-source",
+              path: [
+                "cells",
+                index,
+                "paths",
+                pathIndex,
+                "conditions",
+                conditionIndex,
+                "sourceCellId",
+              ],
               cellId: cell.id,
               cellLabel: cellLabelOf(cell),
               ref: cond.sourceCellId,
             });
           }
         }
-        const gotoKey = `g:${cell.id}:${path.gotoCellId}`;
-        if (path.gotoCellId && !cellIds.has(path.gotoCellId) && !seenBranchRefs.has(gotoKey)) {
-          seenBranchRefs.add(gotoKey);
+        if (
+          path.gotoCellId &&
+          !cellIds.has(path.gotoCellId) &&
+          !missingTargets.has(path.gotoCellId)
+        ) {
+          missingTargets.add(path.gotoCellId);
           issues.push({
             level: "error",
             code: "dangling-branch-goto",
+            path: ["cells", index, "paths", pathIndex, "gotoCellId"],
             cellId: cell.id,
             cellLabel: cellLabelOf(cell),
             ref: path.gotoCellId,
@@ -142,6 +160,7 @@ export function validateWorkbook(
     issues.push({
       level: "warning",
       code: "mixed-sensor-families",
+      path: ["cells"],
       detail: [...families].sort().join(", "),
     });
   }

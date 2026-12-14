@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { zRowRevision } from "../../shared/revision.ts";
 import { zJsonValue, zProtocolFamily } from "../protocol/protocol.schema.ts";
+import { zWorkbookCellArrayInput } from "../workbook/workbook-cells.schema.ts";
 
 export const zValidateProtocolJson = z.strictObject({
   family: zProtocolFamily,
@@ -13,18 +14,60 @@ export const zValidateWorkbookDraft = z.strictObject({
   cells: z.array(zJsonValue),
 });
 
+export const MAX_DRAFT_DIAGNOSTICS = 20;
+export const MAX_DIAGNOSTIC_LABEL = 128;
+
 export const zDraftDiagnostic = z.object({
   level: z.enum(["error", "warning"]),
-  code: z.string().min(1),
-  cellId: z.string().optional(),
-  field: z.string().optional(),
-  path: z.array(z.union([z.string(), z.int().nonnegative()])),
-  message: z.string().min(1),
+  code: z.string().min(1).max(64),
+  cellId: z.string().max(MAX_DIAGNOSTIC_LABEL).optional(),
+  field: z.string().max(MAX_DIAGNOSTIC_LABEL).optional(),
+  path: z.array(z.union([z.string().max(MAX_DIAGNOSTIC_LABEL), z.int().nonnegative()])).max(16),
+  message: z.string().min(1).max(384).describe("What went wrong and how to retry"),
 });
 
 export const zDraftValidation = z.object({
   ok: z.boolean(),
-  diagnostics: z.array(zDraftDiagnostic),
+  diagnostics: z.array(zDraftDiagnostic).max(MAX_DRAFT_DIAGNOSTICS),
+});
+
+export const zAgentWorkbookCells = zWorkbookCellArrayInput.min(1).superRefine((cells, ctx) => {
+  const ids = new Set<string>();
+  cells.forEach((cell, index) => {
+    if (ids.has(cell.id)) {
+      ctx.addIssue({
+        code: "custom",
+        params: { diagnosticCode: "duplicate-cell-id" },
+        path: [index, "id"],
+        message: "Duplicate cell ID. Give this cell a unique ID and update its references",
+      });
+    }
+    ids.add(cell.id);
+    if (cell.type === "output") {
+      ctx.addIssue({
+        code: "custom",
+        params: { diagnosticCode: "run-data" },
+        path: [index, "type"],
+        message: "Remove output cells from the draft",
+      });
+    }
+    if (cell.type === "question" && (cell.answer !== undefined || cell.isAnswered)) {
+      ctx.addIssue({
+        code: "custom",
+        params: { diagnosticCode: "run-data" },
+        path: [index, cell.answer !== undefined ? "answer" : "isAnswered"],
+        message: "Remove the answer and clear isAnswered",
+      });
+    }
+    if (cell.type === "branch" && cell.evaluatedPathId !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        params: { diagnosticCode: "run-data" },
+        path: [index, "evaluatedPathId"],
+        message: "Remove the evaluated path from the draft",
+      });
+    }
+  });
 });
 
 export const zRevision = zRowRevision;

@@ -90,6 +90,7 @@ describe("validateWorkbook", () => {
         code: "dangling-branch-source",
         cellId: "b1",
         ref: "removed-source",
+        path: ["cells", 1, "paths", 0, "conditions", 0, "sourceCellId"],
       }),
     );
     expect(result.issues).toContainEqual(
@@ -97,6 +98,7 @@ describe("validateWorkbook", () => {
         code: "dangling-branch-goto",
         cellId: "b1",
         ref: "removed-target",
+        path: ["cells", 1, "paths", 0, "gotoCellId"],
       }),
     );
   });
@@ -119,7 +121,20 @@ describe("validateWorkbook", () => {
     );
   });
 
-  it("warns for every macro in a chain with no protocol upstream", () => {
+  it("counts a command as a measurement for subsequent macros only", () => {
+    const command: WorkbookCell = {
+      id: "schedule",
+      type: "command",
+      isCollapsed: false,
+      payload: { format: "string", content: "read" },
+    };
+    const cells = [macroCell("before", "mac"), command, macroCell("after", "mac")];
+    const result = validateWorkbook(cells, ctx({}, { mac: {} }));
+    expect(result.ok).toBe(true);
+    expect(result.issues).toMatchObject([{ code: "macro-without-input", cellId: "before" }]);
+  });
+
+  it("warns for every macro in a chain without an upstream measurement", () => {
     const cells = [macroCell("m1", "mac-1"), macroCell("m2", "mac-2")];
     const result = validateWorkbook(cells, ctx({}, { "mac-1": {}, "mac-2": {} }));
     const flagged = result.issues
