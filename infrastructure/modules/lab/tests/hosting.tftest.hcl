@@ -358,13 +358,34 @@ run "independent_ingest_rate" {
   }
   assert {
     condition = try(alltrue([
-      for match in [
-        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "public-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].not_statement[0].statement[0].byte_match_statement[0],
-        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].byte_match_statement[0]
-      ] : match.search_string == "/ingest/" && match.positional_constraint == "STARTS_WITH" &&
-      length(match.field_to_match[0].uri_path) == 1 && one(match.text_transformation).type == "NORMALIZE_PATH"
+      for scope in [
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "public-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].not_statement[0].statement[0].and_statement[0],
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].and_statement[0]
+        ] : length(scope.statement) == 2 && toset([
+          for part in scope.statement : one(part.byte_match_statement[0].text_transformation).type
+          if part.byte_match_statement[0].search_string == "/ingest/" &&
+          part.byte_match_statement[0].positional_constraint == "STARTS_WITH" &&
+          length(part.byte_match_statement[0].field_to_match[0].uri_path) == 1
+      ]) == toset(["NONE", "NORMALIZE_PATH"])
     ]), false)
-    error_message = "Only the analytics limit may count the ingest prefix."
+    error_message = "The two rate rules must use the same raw and normalized prefix checks, negated only for public traffic."
+  }
+  assert {
+    condition = try(alltrue([
+      for sample in [
+        { NONE = "/ingest/x", NORMALIZE_PATH = "/ingest/x", rule = "ingest-rate" },
+        { NONE = "/ingest/static/x", NORMALIZE_PATH = "/ingest/static/x", rule = "ingest-rate" },
+        { NONE = "//ingest/x", NORMALIZE_PATH = "/ingest/x", rule = "public-rate" },
+        { NONE = "/./ingest/x", NORMALIZE_PATH = "/ingest/x", rule = "public-rate" },
+        { NONE = "/INGEST/x", NORMALIZE_PATH = "/INGEST/x", rule = "public-rate" },
+        { NONE = "/%69ngest/x", NORMALIZE_PATH = "/%69ngest/x", rule = "public-rate" },
+        { NONE = "/ingest/../api/live", NORMALIZE_PATH = "/api/live", rule = "public-rate" }
+        ] : (alltrue([
+          for part in one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].and_statement[0].statement :
+          startswith(sample[one(part.byte_match_statement[0].text_transformation).type], part.byte_match_statement[0].search_string)
+      ]) ? "ingest-rate" : "public-rate") == sample.rule
+    ]), false)
+    error_message = "Only requests inside the ingest prefix in both WAF path forms qualify for the higher rate."
   }
   assert {
     condition = try(alltrue([
@@ -377,7 +398,13 @@ run "independent_ingest_rate" {
   assert {
     condition = length([
       for r in aws_wafv2_web_acl.app.rule : r if try(
-      r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].byte_match_statement[0].search_string == "/ingest/", false)
+        toset([
+          for part in r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].and_statement[0].statement :
+          one(part.byte_match_statement[0].text_transformation).type
+          if part.byte_match_statement[0].search_string == "/ingest/" &&
+          part.byte_match_statement[0].positional_constraint == "STARTS_WITH" &&
+          length(part.byte_match_statement[0].field_to_match[0].uri_path) == 1
+      ]) == toset(["NONE", "NORMALIZE_PATH"]), false)
     ]) == 2
     error_message = "Keep analytics payloads out of both managed rule groups."
   }

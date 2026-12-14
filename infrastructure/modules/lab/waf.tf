@@ -8,7 +8,9 @@ variable "waf_managed_rules_mode" {
   }
 }
 locals {
-  ingest_path = "/ingest/"
+  # CloudFront selects the behaviour after normalization but sends the original path to the origin.
+  ingest_transforms = ["NONE", "NORMALIZE_PATH"]
+  ingest_path       = "/ingest/"
 }
 
 resource "aws_wafv2_web_acl" "app" {
@@ -51,15 +53,22 @@ resource "aws_wafv2_web_acl" "app" {
           scope_down_statement {
             not_statement {
               statement {
-                byte_match_statement {
-                  field_to_match {
-                    uri_path {}
-                  }
-                  positional_constraint = "STARTS_WITH"
-                  search_string         = local.ingest_path
-                  text_transformation {
-                    priority = 0
-                    type     = "NORMALIZE_PATH"
+                and_statement {
+                  dynamic "statement" {
+                    for_each = local.ingest_transforms
+                    content {
+                      byte_match_statement {
+                        field_to_match {
+                          uri_path {}
+                        }
+                        positional_constraint = "STARTS_WITH"
+                        search_string         = local.ingest_path
+                        text_transformation {
+                          priority = 0
+                          type     = statement.value
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -87,9 +96,9 @@ resource "aws_wafv2_web_acl" "app" {
   }
   dynamic "rule" {
     for_each = {
-      auth-rate   = { priority = 1, limit = 300, path = "/api/auth/", transform = "URL_DECODE" }
-      public-rate = { priority = 2, limit = 2000, path = local.ingest_path, transform = "NORMALIZE_PATH" }
-      ingest-rate = { priority = 3, limit = 12000, path = local.ingest_path, transform = "NORMALIZE_PATH" }
+      auth-rate   = { priority = 1, limit = 300 }
+      public-rate = { priority = 2, limit = 2000 }
+      ingest-rate = { priority = 3, limit = 12000 }
     }
     content {
       name     = rule.key
@@ -120,31 +129,59 @@ resource "aws_wafv2_web_acl" "app" {
               for_each = rule.key == "public-rate" ? [1] : []
               content {
                 statement {
-                  byte_match_statement {
-                    field_to_match {
-                      uri_path {}
+                  and_statement {
+                    dynamic "statement" {
+                      for_each = local.ingest_transforms
+                      content {
+                        byte_match_statement {
+                          field_to_match {
+                            uri_path {}
+                          }
+                          positional_constraint = "STARTS_WITH"
+                          search_string         = local.ingest_path
+                          text_transformation {
+                            priority = 0
+                            type     = statement.value
+                          }
+                        }
+                      }
                     }
-                    positional_constraint = "STARTS_WITH"
-                    search_string         = rule.value.path
-                    text_transformation {
-                      priority = 0
-                      type     = rule.value.transform
+                  }
+                }
+              }
+            }
+            dynamic "and_statement" {
+              for_each = rule.key == "ingest-rate" ? [1] : []
+              content {
+                dynamic "statement" {
+                  for_each = local.ingest_transforms
+                  content {
+                    byte_match_statement {
+                      field_to_match {
+                        uri_path {}
+                      }
+                      positional_constraint = "STARTS_WITH"
+                      search_string         = local.ingest_path
+                      text_transformation {
+                        priority = 0
+                        type     = statement.value
+                      }
                     }
                   }
                 }
               }
             }
             dynamic "byte_match_statement" {
-              for_each = rule.key == "public-rate" ? [] : [1]
+              for_each = rule.key == "auth-rate" ? [1] : []
               content {
                 field_to_match {
                   uri_path {}
                 }
                 positional_constraint = "STARTS_WITH"
-                search_string         = rule.value.path
+                search_string         = "/api/auth/"
                 text_transformation {
                   priority = 0
-                  type     = rule.value.transform
+                  type     = "URL_DECODE"
                 }
               }
             }
