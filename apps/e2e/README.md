@@ -96,7 +96,7 @@ all browser traffic and serves the production cookie domain from loopback.
 export NEXT_PUBLIC_POSTHOG_KEY=phc_fixture NEXT_PUBLIC_ENVIRONMENT=prod NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:1
 pnpm --filter web build
 cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
-HOSTNAME=127.0.0.1 PORT=31777 node apps/web/.next/standalone/apps/web/server.js
+pnpm --filter @repo/e2e exec playwright test -c playwright.analytics.config.ts
 ```
 
-In another terminal run `pnpm --filter @repo/e2e exec playwright test -c playwright.analytics.config.ts`.
+Playwright starts and stops the server. PR checks run this test when web, analytics or e2e changes.

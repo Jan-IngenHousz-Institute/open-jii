@@ -109,6 +109,7 @@ jobs:
                {name: "types", label: "Type Check", task: "types", filters: $apps, shard: ""},
                {name: "lint", label: "Lint", task: "lint", filters: $apps, shard: ""}]
               + (if affected("web") then shards("web"; 2) else [] end)
+              + (if affected("web") or affected("@repo/analytics") or affected("@repo/e2e") then [{name: "test-web-analytics", label: "Test (Web analytics)", task: "web-analytics", filters: ["web"], shard: ""}] else [] end)
               + (if affected("backend") then shards("backend"; 2) else [] end)
               + (if affected("lab") then alone("lab"; "lab") + [{name: "test-lab-a11y", label: "Test (Lab accessibility)", task: "a11y", filters: ["lab"], shard: ""}] else [] end)
               + (if affected("mobile") then alone("mobile"; "mobile") else [] end)
@@ -592,6 +593,20 @@ jobs:
         uses: ./.github/actions/lint-packages
         with:
           affected_apps: ${{ toJSON(matrix.filters) }}
+
+      - name: Test the web consent banner in Chromium
+        if: matrix.task == 'web-analytics'
+        shell: bash
+        env:
+          NEXT_PUBLIC_POSTHOG_KEY: phc_fixture
+          NEXT_PUBLIC_POSTHOG_HOST: http://127.0.0.1:1
+          NEXT_PUBLIC_ENVIRONMENT: prod
+        run: |
+          pnpm build:packages
+          pnpm --filter web build
+          cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          pnpm --filter @repo/e2e exec playwright install --with-deps --only-shell chromium
+          pnpm --filter @repo/e2e exec playwright test -c playwright.analytics.config.ts
 
       - name: Get Playwright version
         if: matrix.task == 'a11y'
