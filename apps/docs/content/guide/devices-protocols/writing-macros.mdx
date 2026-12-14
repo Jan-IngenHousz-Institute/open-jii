@@ -98,6 +98,10 @@ macro code; there is no `ctx.byId` API.
 
 ### Treat `json` as one measurement
 
+Each measurement runs in isolation. State does not carry between rows.
+Reprocessing can change the results of a JavaScript macro that relied on
+state from earlier rows, such as a running total.
+
 Write macros against the direct measurement value. In particular, do **not**
 write `json.sample[0]`: the legacy transport envelope is not part of the macro
 authoring contract.
