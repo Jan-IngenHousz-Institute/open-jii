@@ -6,6 +6,16 @@ let script = { actions: [{ text: "OK" }] };
 let log = [];
 let counter = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const canonical = (v) =>
+  Array.isArray(v)
+    ? v.map(canonical)
+    : v && typeof v === "object"
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, canonical(v[k])]),
+        )
+      : v;
 
 export function setScript(next) {
   script = next;
@@ -41,11 +51,17 @@ function shape(path, body) {
       tools.map((t) => [
         t.name,
         createHash("sha256")
-          .update(JSON.stringify(t.parameters ?? {}))
+          .update(JSON.stringify(canonical(t.parameters ?? {})))
           .digest("hex")
           .slice(0, 16),
       ]),
     ),
+    toolDefs: tools.map((t) => ({
+      name: t.name,
+      description: t.description ?? null,
+      parameters: canonical(t.parameters ?? {}),
+      strict: t.strict ?? null,
+    })),
     toolChoice: body.tool_choice ?? null,
     replayedReasoning: replayed,
     hasSystem: responses

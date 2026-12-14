@@ -1,0 +1,982 @@
+{
+  "nest": {
+    "requests": 2,
+    "api": "responses",
+    "model": "system.ai.gpt-6-2-sol",
+    "effort": "medium",
+    "parallelOff": true,
+    "storeNotTrue": true,
+    "maxOutput": 1024,
+    "hasSystem": false,
+    "tools": [
+      "call_operation",
+      "fetch",
+      "find_operation",
+      "list_experiment_tables",
+      "list_experiments",
+      "read_experiment_rows",
+      "search",
+      "who_am_i"
+    ],
+    "toolSchemas": {
+      "who_am_i": "f973399805c1c233",
+      "search": "2f3a61f50a3ecf74",
+      "list_experiments": "89d3ad2b63e20afe",
+      "fetch": "05af0e46a13d1fcb",
+      "find_operation": "7702c3c5152cb1b8",
+      "call_operation": "e17ecdec461f8b20",
+      "list_experiment_tables": "3096f87cd3d33a65",
+      "read_experiment_rows": "421987a689ed0986"
+    },
+    "reasoningReplayed": true,
+    "encryptedRequested": true,
+    "completed": true
+  },
+  "databricks": {
+    "requests": 2,
+    "api": "responses",
+    "model": "system.ai.gpt-6-2-sol",
+    "effort": "medium",
+    "parallelOff": true,
+    "storeNotTrue": true,
+    "maxOutput": 1024,
+    "hasSystem": false,
+    "tools": [
+      "call_operation",
+      "fetch",
+      "find_operation",
+      "list_experiment_tables",
+      "list_experiments",
+      "read_experiment_rows",
+      "search",
+      "who_am_i"
+    ],
+    "toolSchemas": {
+      "who_am_i": "71fc596a20f27da3",
+      "search": "82d2e1b5e03dd7ea",
+      "list_experiments": "f80196c2178efb8a",
+      "fetch": "38527456cf74d9ff",
+      "find_operation": "cba164261c278e02",
+      "call_operation": "457e96e926e75a39",
+      "list_experiment_tables": "e700a11b47575c42",
+      "read_experiment_rows": "742706b00a806cd2"
+    },
+    "reasoningReplayed": true,
+    "encryptedRequested": true,
+    "completed": true
+  },
+  "diff": {
+    "sameModel": true,
+    "sameEffort": true,
+    "sameTools": true,
+    "eightTools": true,
+    "schemaDifferences": [
+      "who_am_i",
+      "search",
+      "list_experiments",
+      "fetch",
+      "find_operation",
+      "call_operation",
+      "list_experiment_tables",
+      "read_experiment_rows"
+    ],
+    "descriptionDifferences": [],
+    "parameterDifferencesIgnoringDialect": [
+      "call_operation"
+    ],
+    "bothParallelOff": true,
+    "sameMaxOutput": true,
+    "neitherHasSystem": true,
+    "toolDefs": {
+      "nest": {
+        "who_am_i": {
+          "name": "who_am_i",
+          "description": "Returns your openJII account's id, name and email, and the id, name and your role for each organization you belong to. Use this to verify the connection or check which account is active.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "strict": false
+        },
+        "search": {
+          "name": "search",
+          "description": "Runs openJII search for your account and returns ranked matches with their type, id, title, subtitle (a short summary line or, for a device, its serial number), type-specific details and parent experiment when available, and a link. Use it when you know words from the work but do not know its id.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "excludeTypes": {
+                "description": "Exclude these kinds even if included in types",
+                "items": {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "minItems": 1,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum results to return",
+                "maximum": 32,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "description": "Search term",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "sort": {
+                "description": "Sort by display name across resource kinds. Defaults to relevance.",
+                "items": {
+                  "properties": {
+                    "direction": {
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ],
+                      "type": "string"
+                    },
+                    "field": {
+                      "enum": [
+                        "name"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "direction"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 1,
+                "minItems": 1,
+                "type": "array"
+              },
+              "types": {
+                "description": "Only search these resource kinds",
+                "items": {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "list_experiments": {
+          "name": "list_experiments",
+          "description": "Lists experiments you can open, one page at a time, with their ids, names, status, visibility and links. Archived experiments are excluded. Use it to browse experiments or find an id for fetch.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "page": {
+                "default": 1,
+                "description": "Page number, starting at 1",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "pageSize": {
+                "default": 20,
+                "description": "Experiments per page",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "scope": {
+                "default": "all",
+                "description": "All readable experiments or only related ones",
+                "enum": [
+                  "related",
+                  "all"
+                ],
+                "type": "string"
+              },
+              "search": {
+                "description": "Search the experiment list",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "strict": false
+        },
+        "fetch": {
+          "name": "fetch",
+          "description": "Reads one experiment, protocol, macro or workbook you can open, by the id that search or list_experiments returned, and returns its link, its openjii:// address and its content as JSON: the fields shown on its page, a protocol's code, a macro's source or a workbook's cells. Pass the type search returned with the id when you have it. Content longer than 50,000 characters comes in parts: while nextOffset is not null, call fetch again with the same id, offset set to nextOffset and revision set to the revision the first part returned. If the item changes between parts, fetch refuses, and you read it again from offset 0.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "ID of the item, as search or list_experiments returned it",
+                "format": "uuid",
+                "type": "string"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Where to start reading the content, in UTF-16 code units; pass the previous part's nextOffset",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "revision": {
+                "description": "The revision the earlier parts returned; required when offset is above 0",
+                "type": "string"
+              },
+              "type": {
+                "description": "The type search returned with the ID",
+                "enum": [
+                  "experiment",
+                  "protocol",
+                  "macro",
+                  "workbook"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "find_operation": {
+          "name": "find_operation",
+          "description": "Searches the openJII API reads you can run with call_operation and returns up to ten matches, each with its name, description and input schema. Pass words for what you need, such as \"macros compatible with a protocol\", or a read's exact name to get that read alone. Use it for what the other tools do not cover, such as listing protocols, macros or workbooks, or reading a workbook's published versions.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "description": "Words to search for, or an exact read name",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "call_operation": {
+          "name": "call_operation",
+          "description": "Runs one openJII API read as you, by the exact name find_operation returned and with input that fits the input schema it returned, and returns the read's answer as result. You get the answer or refusal the openJII web app would get. A read that takes too long or answers with too much is stopped with a message; narrow the request, for example with a search term or a page, and try again.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "additionalProperties": {},
+                "default": {},
+                "description": "The read's input, fitting the inputSchema find_operation returned",
+                "type": "object"
+              },
+              "name": {
+                "description": "The exact name find_operation returned",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "list_experiment_tables": {
+          "name": "list_experiment_tables",
+          "description": "Lists the tables on an experiment's Data tab, with their identifiers, display names, columns and row counts. Use an identifier as tableName in read_experiment_rows.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Experiment ID",
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "read_experiment_rows": {
+          "name": "read_experiment_rows",
+          "description": "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. Use columns or filters to narrow the read. The result gives totalRows and nextPage. While nextPage is not null, repeat the same request with page set to nextPage.",
+          "parameters": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "description": "Use one array entry per exact listed column name, including any spaces or commas",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "filters": {
+                "description": "Filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.",
+                "items": {
+                  "properties": {
+                    "column": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "operator": {
+                      "enum": [
+                        "equals",
+                        "not_equals",
+                        "greater_than",
+                        "less_than",
+                        "greater_than_or_equal",
+                        "less_than_or_equal",
+                        "between",
+                        "contains",
+                        "in",
+                        "not_in"
+                      ],
+                      "type": "string"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "last": {
+                                  "anyOf": [
+                                    {
+                                      "const": 1,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 24,
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "const": "hours",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "last",
+                                "unit"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "last": {
+                                  "anyOf": [
+                                    {
+                                      "const": 7,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 30,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 90,
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "const": "days",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "last",
+                                "unit"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "operator",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "id": {
+                "description": "Experiment ID",
+                "format": "uuid",
+                "type": "string"
+              },
+              "page": {
+                "default": 1,
+                "description": "Page number, starting at 1",
+                "maximum": 90071992547409,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "pageSize": {
+                "default": 100,
+                "description": "Rows per page, at most 100",
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "tableName": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "raw_data",
+                      "device"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                ],
+                "description": "Table identifier from list_experiment_tables"
+              }
+            },
+            "required": [
+              "id",
+              "tableName"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        }
+      },
+      "databricks": {
+        "who_am_i": {
+          "name": "who_am_i",
+          "description": "Returns your openJII account's id, name and email, and the id, name and your role for each organization you belong to. Use this to verify the connection or check which account is active.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "strict": false
+        },
+        "search": {
+          "name": "search",
+          "description": "Runs openJII search for your account and returns ranked matches with their type, id, title, subtitle (a short summary line or, for a device, its serial number), type-specific details and parent experiment when available, and a link. Use it when you know words from the work but do not know its id.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "excludeTypes": {
+                "description": "Exclude these kinds even if included in types",
+                "items": {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "minItems": 1,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum results to return",
+                "maximum": 32,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "description": "Search term",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "sort": {
+                "description": "Sort by display name across resource kinds. Defaults to relevance.",
+                "items": {
+                  "properties": {
+                    "direction": {
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ],
+                      "type": "string"
+                    },
+                    "field": {
+                      "enum": [
+                        "name"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "direction"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 1,
+                "minItems": 1,
+                "type": "array"
+              },
+              "types": {
+                "description": "Only search these resource kinds",
+                "items": {
+                  "enum": [
+                    "experiment",
+                    "protocol",
+                    "macro",
+                    "workbook",
+                    "calibration_definition",
+                    "organization",
+                    "device",
+                    "dashboard",
+                    "visualization"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "list_experiments": {
+          "name": "list_experiments",
+          "description": "Lists experiments you can open, one page at a time, with their ids, names, status, visibility and links. Archived experiments are excluded. Use it to browse experiments or find an id for fetch.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "page": {
+                "default": 1,
+                "description": "Page number, starting at 1",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "pageSize": {
+                "default": 20,
+                "description": "Experiments per page",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "scope": {
+                "default": "all",
+                "description": "All readable experiments or only related ones",
+                "enum": [
+                  "related",
+                  "all"
+                ],
+                "type": "string"
+              },
+              "search": {
+                "description": "Search the experiment list",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "strict": false
+        },
+        "fetch": {
+          "name": "fetch",
+          "description": "Reads one experiment, protocol, macro or workbook you can open, by the id that search or list_experiments returned, and returns its link, its openjii:// address and its content as JSON: the fields shown on its page, a protocol's code, a macro's source or a workbook's cells. Pass the type search returned with the id when you have it. Content longer than 50,000 characters comes in parts: while nextOffset is not null, call fetch again with the same id, offset set to nextOffset and revision set to the revision the first part returned. If the item changes between parts, fetch refuses, and you read it again from offset 0.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "ID of the item, as search or list_experiments returned it",
+                "format": "uuid",
+                "type": "string"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Where to start reading the content, in UTF-16 code units; pass the previous part's nextOffset",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "revision": {
+                "description": "The revision the earlier parts returned; required when offset is above 0",
+                "type": "string"
+              },
+              "type": {
+                "description": "The type search returned with the ID",
+                "enum": [
+                  "experiment",
+                  "protocol",
+                  "macro",
+                  "workbook"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "find_operation": {
+          "name": "find_operation",
+          "description": "Searches the openJII API reads you can run with call_operation and returns up to ten matches, each with its name, description and input schema. Pass words for what you need, such as \"macros compatible with a protocol\", or a read's exact name to get that read alone. Use it for what the other tools do not cover, such as listing protocols, macros or workbooks, or reading a workbook's published versions.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "description": "Words to search for, or an exact read name",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "call_operation": {
+          "name": "call_operation",
+          "description": "Runs one openJII API read as you, by the exact name find_operation returned and with input that fits the input schema it returned, and returns the read's answer as result. You get the answer or refusal the openJII web app would get. A read that takes too long or answers with too much is stopped with a message; narrow the request, for example with a search term or a page, and try again.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "additionalProperties": {},
+                "default": {},
+                "description": "The read's input, fitting the inputSchema find_operation returned",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "name": {
+                "description": "The exact name find_operation returned",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "list_experiment_tables": {
+          "name": "list_experiment_tables",
+          "description": "Lists the tables on an experiment's Data tab, with their identifiers, display names, columns and row counts. Use an identifier as tableName in read_experiment_rows.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Experiment ID",
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        },
+        "read_experiment_rows": {
+          "name": "read_experiment_rows",
+          "description": "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. Use columns or filters to narrow the read. The result gives totalRows and nextPage. While nextPage is not null, repeat the same request with page set to nextPage.",
+          "parameters": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "description": "Use one array entry per exact listed column name, including any spaces or commas",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "filters": {
+                "description": "Filter conditions applied as a WHERE clause. A read accepts at most 100 filters and 1000 values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.",
+                "items": {
+                  "properties": {
+                    "column": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "operator": {
+                      "enum": [
+                        "equals",
+                        "not_equals",
+                        "greater_than",
+                        "less_than",
+                        "greater_than_or_equal",
+                        "less_than_or_equal",
+                        "between",
+                        "contains",
+                        "in",
+                        "not_in"
+                      ],
+                      "type": "string"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "last": {
+                                  "anyOf": [
+                                    {
+                                      "const": 1,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 24,
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "const": "hours",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "last",
+                                "unit"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "last": {
+                                  "anyOf": [
+                                    {
+                                      "const": 7,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 30,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "const": 90,
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "const": "days",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "last",
+                                "unit"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "operator",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "id": {
+                "description": "Experiment ID",
+                "format": "uuid",
+                "type": "string"
+              },
+              "page": {
+                "default": 1,
+                "description": "Page number, starting at 1",
+                "maximum": 90071992547409,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "pageSize": {
+                "default": 100,
+                "description": "Rows per page, at most 100",
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "tableName": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "raw_data",
+                      "device"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                ],
+                "description": "Table identifier from list_experiment_tables"
+              }
+            },
+            "required": [
+              "id",
+              "tableName"
+            ],
+            "type": "object"
+          },
+          "strict": false
+        }
+      }
+    }
+  }
+}

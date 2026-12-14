@@ -1,8 +1,9 @@
 // Loopback PostHog stand-in: store-experiment-reads and external-agent-access on, events dropped.
-// node flag-stub.mjs --port 4820
+// node flag-stub.mjs --port 4820   (FLAGS_OFF=key,... turns flags off)
 import { createServer } from "node:http";
 
-const ON = ["store-experiment-reads", "external-agent-access"];
+const OFF = (process.env.FLAGS_OFF ?? "").split(",");
+const ON = ["store-experiment-reads", "external-agent-access"].filter((k) => !OFF.includes(k));
 export const flagRequests = [];
 
 export function startFlagStub(port = 0) {

@@ -2,10 +2,9 @@
 // node probes.mjs --api <url> --manifest <m.json> --out <dir> --runtime nest|databricks --gateway-port <p> --scenarios stop-text,F1,.. [--env-note "..."]
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 
 import { gatewayLog, setScript, startFakeGateway } from "./fake-gateway.mjs";
-import { call, signIn } from "./lib/auth.mjs";
+import { call, postgres, signIn } from "./lib/auth.mjs";
 import { waitForQuietHost } from "./lib/load.mjs";
 import { digest, streamTurn } from "./lib/stream.mjs";
 
@@ -96,14 +95,6 @@ export const SCENARIOS = {
   },
 };
 
-async function postgres() {
-  const require = createRequire(
-    new URL("../../../../tooling/devkit/package.json", import.meta.url),
-  );
-  const mod = await import(require.resolve("postgres"));
-  return (mod.default ?? mod)(process.env.DATABASE_URL, { max: 1, idle_timeout: 1 });
-}
-
 async function sessionToken(cookie) {
   return decodeURIComponent(cookie.split("=").slice(1).join("=")).split(".")[0];
 }
@@ -113,26 +104,25 @@ async function revokeGrant(api, manifest, cookieB) {
     api,
     cookieB,
     "GET",
-    `/api/v1/experiments/${manifest.exp.shared}/collaborators`,
+    `/api/v1/experiment/${manifest.exp.shared}/collaborators`,
   );
   const rows = Array.isArray(list) ? list : (list.items ?? list.collaborators ?? []);
-  const grant = rows.find(
-    (r) => r.userId === manifest.users.A.id || r.user?.id === manifest.users.A.id,
-  );
+  const grant = rows.find((r) => r.kind === "grant" && r.granteeId === manifest.users.A.id);
   if (!grant) throw new Error("A's grant on the shared experiment was not found");
   await call(
     api,
     cookieB,
     "DELETE",
-    `/api/v1/experiments/${manifest.exp.shared}/collaborators/${grant.id ?? grant.grantId}`,
+    `/api/v1/experiment/${manifest.exp.shared}/collaborators/${grant.id ?? grant.grantId}`,
   );
 }
 
 async function restoreGrant(api, manifest, cookieB) {
-  await call(api, cookieB, "POST", `/api/v1/experiments/${manifest.exp.shared}/collaborators`, {
-    userId: manifest.users.A.id,
-    role: "contributor",
-  }).catch((e) => console.warn(`restore grant by hand: ${e.message}`));
+  await call(api, cookieB, "POST", `/api/v1/experiment/${manifest.exp.shared}/collaborators`, {
+    granteeType: "user",
+    granteeId: manifest.users.A.id,
+    role: "viewer",
+  });
 }
 
 export async function probe({ api, manifest, runtime, name, cookies, envNote }) {
@@ -143,6 +133,7 @@ export async function probe({ api, manifest, runtime, name, cookies, envNote }) 
   if (s.revoke === "session") cookieA = await signIn(api, manifest.users.A.email);
   let revokedAt = null;
   let expiredAt = null;
+  let hookError = null;
   const loadBefore = await waitForQuietHost();
   const turnStart = Date.now();
   const rec = await streamTurn({
@@ -152,28 +143,35 @@ export async function probe({ api, manifest, runtime, name, cookies, envNote }) 
     abortWhen: s.abortWhen,
     timeoutMs: s.timeoutMs ?? 90_000,
     onChunk: async (chunk) => {
-      if (s.revoke && chunk.type === "tool-output-available" && !revokedAt) {
-        if (s.revoke === "grant") await revokeGrant(api, manifest, cookies.B);
-        else {
-          const sql = await postgres();
-          await sql`delete from sessions where token = ${await sessionToken(cookieA)}`;
-          await sql.end();
-        }
-        revokedAt = Date.now();
-      }
-      if (
-        name === "F7" &&
-        runtime === "nest" &&
-        chunk.type === "tool-output-available" &&
-        !expiredAt
-      ) {
-        const sql = await postgres();
-        await sql`update sessions set expires_at = now() - interval '1 minute' where token = ${await sessionToken(cookieA)}`;
-        await sql.end();
-        expiredAt = Date.now();
+      try {
+        await hook(chunk);
+      } catch (e) {
+        hookError = e.message.slice(0, 200);
       }
     },
   });
+  async function hook(chunk) {
+    if (s.revoke && chunk.type === "tool-output-available" && !revokedAt) {
+      if (s.revoke === "grant") await revokeGrant(api, manifest, cookies.B);
+      else {
+        const sql = await postgres();
+        await sql`delete from sessions where token = ${await sessionToken(cookieA)}`;
+        await sql.end();
+      }
+      revokedAt = Date.now();
+    }
+    if (
+      name === "F7" &&
+      runtime === "nest" &&
+      chunk.type === "tool-output-available" &&
+      !expiredAt
+    ) {
+      const sql = await postgres();
+      await sql`update sessions set expires_at = now() - interval '1 minute' where token = ${await sessionToken(cookieA)}`;
+      await sql.end();
+      expiredAt = Date.now();
+    }
+  }
   await sleep(3000);
   const abortAt = rec.aborted ? turnStart + rec.aborted.atMs : null;
   const requests = gatewayLog().map((r) => ({
@@ -197,6 +195,7 @@ export async function probe({ api, manifest, runtime, name, cookies, envNote }) 
     envNote: envNote ?? s.needsEnv ?? null,
     at: new Date(turnStart).toISOString(),
     loadBefore,
+    hookError,
     turnId: rec.turnId,
     status: rec.status,
     preStreamBody: rec.preStreamBody,
