@@ -22,7 +22,7 @@ export async function mintAssistantGrant(
   if (!Number.isInteger(ttl) || ttl < 1 || ttl > 300)
     throw new RangeError("Invalid grant lifetime");
   const lookup = async () => {
-    const [row] = await database
+    const rows = await database
       .select({ organizationId: sessions.activeOrganizationId, expires: sessions.expiresAt })
       .from(sessions)
       .where(
@@ -32,7 +32,7 @@ export async function mintAssistantGrant(
           gt(sessions.expiresAt, new Date()),
         ),
       );
-    return row;
+    return rows.at(0);
   };
   const session = await lookup();
   if (!session) throw new UnauthorizedException();

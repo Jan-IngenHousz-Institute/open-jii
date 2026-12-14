@@ -13,6 +13,7 @@ logging.getLogger("mcp").disabled = True
 logging.getLogger("mcp.client.streamable_http").setLevel(logging.CRITICAL)
 app = DurableAgentServer()
 app.invoke(invoke)
+admitted: set[str] = set()
 
 
 @app.middleware("http")
@@ -30,8 +31,9 @@ async def foreground(request: Request, call_next):
             return Response(status_code=400)
     except (ValueError, TypeError, KeyError, AttributeError):
         return Response(status_code=400)
-    if key in calls:
+    if key in admitted:
         return Response(status_code=409)
+    admitted.add(key)
     call = calls[key] = Call(token)
     try:
         response = await call_next(request)
