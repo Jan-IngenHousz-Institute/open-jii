@@ -349,12 +349,13 @@ describe(`first-party session contract (${ADR})`, { timeout: 30_000 }, () => {
   });
 
   it.each([
-    ["prod", production.cookieName, ".openjii.org"],
+    ["prod", "__Secure-better-auth.prod.session_token", ".openjii.org"],
     ["local", "better-auth.dev.session_token", undefined],
-    ["dev", hostedSession("dev").cookieName, ".dev.openjii.org"],
+    ["dev", "__Secure-better-auth.dev.session_token", ".dev.openjii.org"],
   ] as const)(
     "pins the configured %s cookie name and attributes",
     async (environment, name, domain) => {
+      if (environment !== "local") expect(hostedSession(environment).cookieName).toBe(name);
       const auth = await configuredServer(environment);
       const { authCookies } = await auth.$context;
       expect(
