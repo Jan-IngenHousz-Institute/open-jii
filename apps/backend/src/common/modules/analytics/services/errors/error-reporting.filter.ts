@@ -4,7 +4,7 @@ import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { McpExecutionContext } from "@nestjs/mcp";
 import { ORPCHttpException } from "@orpc/nest";
 import { APIError } from "better-auth/api";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
 import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
@@ -59,12 +59,32 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
       );
     }
 
+    const retryAfter = this.retryAfterOf(exception);
+    if (retryAfter !== undefined) {
+      host.switchToHttp().getResponse<Response>().setHeader("Retry-After", retryAfter);
+    }
+
     // Nest answers 500 for an error without the http-errors shape, which Better Auth's lack.
     const isAuthRefusal = exception instanceof APIError && exception.statusCode < 500;
     super.catch(
       isAuthRefusal ? new HttpException(exception.message, exception.statusCode) : exception,
       host,
     );
+  }
+
+  // A key over its rate limit gives the wait in milliseconds; Retry-After counts whole seconds.
+  private retryAfterOf(exception: unknown): string | undefined {
+    if (!(exception instanceof APIError) || exception.statusCode !== 429) {
+      return undefined;
+    }
+
+    const details: unknown = exception.body?.details;
+    return typeof details === "object" &&
+      details !== null &&
+      "tryAgainIn" in details &&
+      typeof details.tryAgainIn === "number"
+      ? String(Math.max(1, Math.ceil(details.tryAgainIn / 1000)))
+      : undefined;
   }
 
   // The matched route pattern when Express has one, so ids in the path do not split an issue.

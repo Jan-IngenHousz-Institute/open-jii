@@ -118,19 +118,21 @@ describe("AppModule", () => {
       expect(reports).not.toHaveBeenCalled();
     });
 
-    it("answers a rate-limited API key with 429, and does not report it", async () => {
+    it("answers a rate-limited API key with 429 and Retry-After, and does not report it", async () => {
       testApp.sessionLookup.mockRejectedValue(
         new APIError("TOO_MANY_REQUESTS", {
           message: "Rate limit exceeded.",
           code: "RATE_LIMITED",
-          details: { tryAgainIn: 1000 },
+          details: { tryAgainIn: 41250 },
         }),
       );
 
-      await searchWithApiKey().expect(StatusCodes.TOO_MANY_REQUESTS, {
+      const response = await searchWithApiKey().expect(StatusCodes.TOO_MANY_REQUESTS, {
         statusCode: StatusCodes.TOO_MANY_REQUESTS,
         message: "Rate limit exceeded.",
       });
+
+      expect(response.headers["retry-after"]).toBe("42");
       expect(reports).not.toHaveBeenCalled();
     });
 
