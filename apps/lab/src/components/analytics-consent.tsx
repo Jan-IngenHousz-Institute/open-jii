@@ -1,7 +1,8 @@
-import { useLocation } from "@tanstack/react-router";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 
+import type { Environment } from "@repo/analytics/browser/consent";
+import { useAnalyticsConsent } from "@repo/analytics/react";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -11,47 +12,30 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 
-import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent.ts";
-import { getAnalytics } from "../modules/analytics/presentation/analytics-client.ts";
+import { createLabClient, connectLab } from "../modules/analytics/presentation/analytics-client.ts";
+import { getAnalyticsIdentity } from "../modules/analytics/presentation/analytics.functions.ts";
 
-const ConsentContext = createContext<{ open: () => void } | null>(null);
+const ConsentContext = createContext<{
+  open: () => void;
+  client: ReturnType<typeof createLabClient>;
+  accepted: boolean;
+} | null>(null);
 
 export function AnalyticsProvider({
   children,
   projectKey,
+  environment = "local",
 }: {
   children?: ReactNode;
   projectKey: string;
+  environment?: Environment;
 }) {
-  const [consent, setConsent] = useState<AnalyticsConsent>("pending");
-  const [ready, setReady] = useState(false);
-  const [settings, setSettings] = useState(false);
-  const pathname = useLocation({ select: (location) => location.pathname });
-  useEffect(() => {
-    const client = getAnalytics();
-    client?.setKey(projectKey);
-    // oxlint-disable-next-line react/set-state-in-effect -- Consent stays hidden until the SDK subscription is connected. Test project-key changes before moving this.
-    setReady(false);
-    if (!client?.enabled) return;
-    client.setPage(window.location.pathname);
-    const unsubscribe = client.subscribe(() => setConsent(client.consent));
-    const disconnect = client.connect();
-    setConsent(client.consent);
-    setReady(true);
-    return () => {
-      unsubscribe();
-      disconnect();
-    };
-  }, [projectKey]);
-  useEffect(() => {
-    getAnalytics()?.setPage(pathname);
-  }, [pathname]);
-  function choose(accepted: boolean) {
-    getAnalytics()?.choose(accepted);
-    setSettings(false);
-  }
+  const client = useMemo(() => createLabClient(projectKey, environment), [projectKey, environment]);
+  const { ready, consent, choose, settingsOpen, openSettings, closeSettings } =
+    useAnalyticsConsent(client);
+  useEffect(() => connectLab(client), [client]);
   const explanation =
-    "With your permission, PostHog records page visits, selected button clicks, equipment actions and browser errors. We leave out form values, search text, names and email addresses. Signed-in activity uses your internal user ID. Session recording is off.";
+    "With your permission, PostHog records page visits, clicks, Lab actions, errors and masked session recordings on openJII and Lab. We link signed-in activity to your account ID and email. Without permission, we send cookieless events that PostHog discards. Your choice applies to both sites.";
   const choices = (
     <div className="flex flex-wrap gap-3">
       <Button variant="outline" onClick={() => choose(false)}>
@@ -63,9 +47,11 @@ export function AnalyticsProvider({
     </div>
   );
   return (
-    <ConsentContext.Provider value={ready ? { open: () => setSettings(true) } : null}>
+    <ConsentContext.Provider
+      value={ready ? { open: openSettings, client, accepted: consent === "accepted" } : null}
+    >
       {children}
-      {ready && consent === "pending" && !settings && (
+      {ready && consent === "pending" && !settingsOpen && (
         <section
           aria-label="Analytics choice"
           className="fixed inset-x-0 bottom-0 z-50 border-t bg-background p-4 shadow-lg sm:p-6"
@@ -84,7 +70,10 @@ export function AnalyticsProvider({
           </div>
         </section>
       )}
-      <Dialog open={settings} onOpenChange={setSettings}>
+      <Dialog
+        open={settingsOpen}
+        onOpenChange={(open) => (open ? openSettings() : closeSettings())}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Cookie settings</DialogTitle>
@@ -92,7 +81,7 @@ export function AnalyticsProvider({
           </DialogHeader>
           <p className="text-sm">
             Necessary sign-in and preference storage stays on. Analytics is{" "}
-            {consent === "accepted" ? "on" : "off"}. We remember your choice for 180 days.
+            {consent === "accepted" ? "on" : "off"}. We remember your choice for 365 days.
           </p>
           {choices}
           <a href="/legal/cookies" className="text-sm underline underline-offset-4">
@@ -119,9 +108,21 @@ export function CookieSettingsButton({ className }: { className?: string }) {
 }
 
 export function AnalyticsIdentity({ userId }: { userId: string }) {
+  const context = useContext(ConsentContext);
+  const client = context?.client;
+  const accepted = context?.accepted;
   useEffect(() => {
-    getAnalytics()?.setUser(userId);
-    return () => getAnalytics()?.setUser(null);
-  }, [userId]);
+    if (!client || !accepted) return;
+    let current = true;
+    void getAnalyticsIdentity()
+      .then((user) => {
+        if (current) client.setUser(user);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+      client.setUser(null);
+    };
+  }, [client, accepted, userId]);
   return null;
 }

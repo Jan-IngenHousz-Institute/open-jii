@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import {
   createMemoryHistory,
   createRootRoute,
@@ -9,24 +10,31 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { CONSENT_COOKIE, readConsent } from "../modules/analytics/core/models/analytics-consent.ts";
-// @vitest-environment happy-dom
-import type * as AnalyticsClientModule from "../modules/analytics/presentation/analytics-client.ts";
+import { AnalyticsClient } from "@repo/analytics/browser/client";
+import { consentCookieName, readConsent } from "@repo/analytics/browser/consent";
+import { fakeSdk } from "@repo/analytics/testing";
+
 import {
-  AnalyticsClient,
-  getAnalytics,
-} from "../modules/analytics/presentation/analytics-client.ts";
+  analyticsEvents,
+  analyticsPage,
+} from "../modules/analytics/core/models/analytics-events.ts";
+import type * as AnalyticsModule from "../modules/analytics/presentation/analytics-client.ts";
+import { createLabClient } from "../modules/analytics/presentation/analytics-client.ts";
 import { AnalyticsProvider, CookieSettingsButton } from "./analytics-consent.tsx";
 
-vi.mock("../modules/analytics/presentation/analytics-client.ts", async (original) => ({
-  ...(await original<typeof AnalyticsClientModule>()),
-  getAnalytics: vi.fn(),
+const CONSENT_COOKIE = consentCookieName("local");
+vi.mock("../modules/analytics/presentation/analytics.functions.ts", () => ({
+  getAnalyticsIdentity: vi.fn(),
+}));
+vi.mock("../modules/analytics/presentation/analytics-client.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof AnalyticsModule>()),
+  createLabClient: vi.fn(),
 }));
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  document.cookie = `${CONSENT_COOKIE}=; Max-Age=0; Path=/`;
+  document.cookie = `${CONSENT_COOKIE}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/`;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -37,17 +45,17 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 async function mount(key: string) {
-  const sdk = {
-    capture: vi.fn(),
-    identify: vi.fn(),
-    reset: vi.fn(),
-    set_config: vi.fn(),
-    opt_out_capturing: vi.fn(),
-    shutdown: vi.fn().mockResolvedValue(undefined),
-  };
-  const loader = vi.fn(async () => sdk);
-  const client = new AnalyticsClient(key, loader);
-  vi.mocked(getAnalytics).mockReturnValue(client);
+  const sdk = fakeSdk();
+  const loader = vi.fn(() => Promise.resolve(sdk));
+  const client = new AnalyticsClient({
+    key,
+    service: "lab",
+    environment: "local",
+    events: analyticsEvents,
+    routeTemplate: analyticsPage,
+    load: loader,
+  });
+  vi.mocked(createLabClient).mockReturnValue(client);
   const route = createRootRoute({
     component: () => h(AnalyticsProvider, { projectKey: key }, h(CookieSettingsButton)),
   });
@@ -80,18 +88,18 @@ it("hides consent UI and loads no SDK when the public token is unset", async () 
 it("lets visitors decline, reopen settings, accept and withdraw", async () => {
   const { loader } = await mount("phc_fixture");
   expect(document.querySelector('[aria-label="Analytics choice"]')).not.toBeNull();
-  expect(loader).not.toHaveBeenCalled();
+  expect(loader).toHaveBeenCalledTimes(1);
   await act(async () => button("Decline analytics").click());
-  expect(readConsent(document.cookie)).toBe("declined");
+  expect(readConsent(document.cookie, CONSENT_COOKIE)).toBe("declined");
   expect(document.querySelector('[aria-label="Analytics choice"]')).toBeNull();
   await act(async () => button("Cookie settings").click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Analytics is off");
   await act(async () => button("Accept analytics").click());
-  expect(loader).toHaveBeenCalledTimes(1);
-  expect(readConsent(document.cookie)).toBe("accepted");
+  expect(loader).toHaveBeenCalledTimes(3);
+  expect(readConsent(document.cookie, CONSENT_COOKIE)).toBe("accepted");
   await act(async () => button("Cookie settings").click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Analytics is on");
   await act(async () => button("Withdraw consent").click());
-  expect(readConsent(document.cookie)).toBe("declined");
+  expect(readConsent(document.cookie, CONSENT_COOKIE)).toBe("declined");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

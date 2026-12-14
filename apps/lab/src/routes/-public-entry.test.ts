@@ -27,7 +27,11 @@ import { Route as Login } from "./login.tsx";
 
 function routerFor(path: string) {
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-    loader: async () => ({ posthogKey: "", allowSearchIndexing: false }),
+    loader: async () => ({
+      environment: "local" as "local" | "prod" | "dev",
+      posthogKey: "",
+      allowSearchIndexing: false,
+    }),
   });
   const home = createRoute({
     getParentRoute: () => root,

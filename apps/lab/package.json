@@ -67,6 +67,7 @@
     "@playwright/test": "^1.66.0",
     "@repo/api": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@repo/analytics": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@tailwindcss/typography": "^0.5.16",

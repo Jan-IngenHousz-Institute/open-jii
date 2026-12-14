@@ -82,7 +82,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           enableSystem
           disableTransitionOnChange
         >
-          <AnalyticsProvider projectKey={analytics?.posthogKey ?? ""}>{children}</AnalyticsProvider>
+          <AnalyticsProvider
+            environment={analytics?.environment}
+            projectKey={analytics?.posthogKey ?? ""}
+          >
+            {children}
+          </AnalyticsProvider>
         </ThemeProvider>
         <TanStackDevtools
           config={{
