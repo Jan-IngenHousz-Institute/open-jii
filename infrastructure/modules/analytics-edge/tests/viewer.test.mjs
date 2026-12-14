@@ -66,6 +66,14 @@ for (const stage of ["prod", "dev"]) {
       }
     });
   }
+  test(stage + " never treats the acceptance timestamp as a choice or forwards it", () => {
+    const timestamp = { [name + "_accepted_at"]: { value: "1" } };
+    assert.equal(handle(event("/s/", timestamp)).statusCode, 403);
+    assert.equal(handle(event("/s/", { ...timestamp, [name]: declined })).statusCode, 403);
+    const forwarded = handle(event("/s/", { ...timestamp, [name]: accepted }));
+    assert.equal(forwarded.uri, "/s/");
+    assert.deepEqual(Object.keys(forwarded.cookies), []);
+  });
   test(stage + " keeps legacy clients working until enforcement", () => {
     assert.equal(viewer(stage, false)(event("/s/", {})).uri, "/s/");
     assert.equal(handle(event("/s/", {}, "GET")).uri, "/s/");
