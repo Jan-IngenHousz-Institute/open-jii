@@ -499,6 +499,73 @@ describe("StoreAggregation", () => {
     expect(query.value.sql).toContain("ORDER BY `device_name` ASC NULLS FIRST");
   });
 
+  it("counts a capped aggregate's groups onto each row it returns, before it sorts and stops", () => {
+    const query = adapter.buildExperimentQuery({
+      tableName: "m1",
+      tableType: "macro",
+      experimentId: "charts",
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      ordering: { column: "device_name", direction: "ASC" },
+      limit: 3,
+      isChartRead: true,
+    });
+
+    assertSuccess(query);
+    expect(query.value).toEqual({
+      sql:
+        "SELECT `device_name`, toString(`count_count`) AS `count_count`, `__total_rows` FROM (SELECT *, count() OVER () AS `__total_rows` FROM (SELECT `device_name` AS `device_name`, count() AS `count_count` FROM (SELECT device_name AS `device_name`\n" +
+        "FROM macro_results FINAL\n" +
+        "WHERE ifNull(macro_id, '') = 'm1' AND experiment_id = 'charts') GROUP BY `device_name`) ORDER BY `device_name` ASC NULLS FIRST LIMIT 3)",
+      columns: [
+        { name: "device_name", type: "STRING" },
+        { name: "count_count", type: "BIGINT" },
+      ],
+      carriesTotal: true,
+      experiment: "charts",
+    });
+  });
+
+  it.each([
+    ["an aggregate read whole, as its count reads it", { ordering: undefined, limit: undefined }],
+    [
+      "rows kept beside their windows, which may stop at the first ones",
+      storeRead("rowCumsumCapped"),
+    ],
+    ["rows read as they are", { aggregation: undefined, columns: ["id", "v"] }],
+    [
+      "an aggregate with an output under the total's name",
+      {
+        aggregation: {
+          groupBy: [{ column: "device_name" }],
+          functions: [{ column: "*", function: "count", alias: "__total_rows" }],
+        },
+        ordering: undefined,
+      },
+    ],
+    [
+      "an aggregate grouped by a payload field under the total's name",
+      {
+        variants: [
+          { columnName: "macro_output", schema: "OBJECT<__total_rows: STRING>", suffix: "output" },
+        ],
+        aggregation: {
+          groupBy: [{ column: "__total_rows" }],
+          functions: [{ column: "*", function: "count" }],
+        },
+        ordering: undefined,
+      },
+    ],
+  ] satisfies [string, Partial<StoreQueryParams>][])("counts no total in %s", (_case, read) => {
+    const query = adapter.buildExperimentQuery({ ...storeRead("groupedStats"), ...read });
+
+    assertSuccess(query);
+    expect(query.value.carriesTotal).not.toBe(true);
+    expect(query.value.sql).not.toContain("OVER ()");
+  });
+
   it("ranks NaN above every number in a double's min, max, latest and earliest, as Spark does", () => {
     const extremes = adapter.buildExperimentQuery(storeRead("extremesNaN"));
     const picks = adapter.buildExperimentQuery(storeRead("latestAndEarliestByNaN"));
@@ -2532,6 +2599,85 @@ describe("StoreAggregation against a store", () => {
         .map(({ explain }) => explain.trim().replace(/^Header: /, ""))
         .filter((line) => line.startsWith("macro_output"));
       expect(payload.sort()).toEqual(["macro_output.fvfm Dynamic", "macro_output.passed Dynamic"]);
+    });
+  });
+
+  describe("a chart's groups past its cap", () => {
+    const experiment = "capped-groups";
+    const read: StoreQueryParams = {
+      ...storeRead("groupedStats", experiment),
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      ordering: { column: "device_name", direction: "ASC" },
+      limit: 3,
+    };
+    const reading = (id: number, deviceName: string, version = 1) => ({
+      ...emptyMacroRow(experiment),
+      id,
+      raw_id: id,
+      timestamp: "2026-09-07 10:00:00",
+      device_name: deviceName,
+      _commit_version: version,
+    });
+
+    beforeAll(async () => {
+      // The newer copy stays apart, as on a store that has not merged it yet.
+      await admin.command({ query: "SYSTEM STOP MERGES store.macro_results" });
+      await admin.insert({
+        table: "macro_results",
+        values: [reading(1, "A"), reading(2, "B"), reading(3, "C"), reading(4, "D")],
+        format: "JSONEachRow",
+      });
+      // Row 4's newer copy moves it from D to E.
+      await admin.insert({
+        table: "macro_results",
+        values: [reading(4, "E", 2)],
+        format: "JSONEachRow",
+      });
+    });
+
+    afterAll(async () => {
+      await admin.command({ query: "SYSTEM START MERGES store.macro_results" });
+    });
+
+    it("carries on its rows the count of groups its count read gives, each row's newest copy once", async () => {
+      const whole = adapter.buildExperimentQuery({
+        ...read,
+        ordering: undefined,
+        limit: undefined,
+      });
+      assertSuccess(whole);
+      const counted = await adapter.executeQuery(adapter.countQuery(whole.value));
+      assertSuccess(counted);
+
+      const data = await rowsOf(read);
+
+      expect(data.rows).toEqual([
+        ["A", "1"],
+        ["B", "1"],
+        ["C", "1"],
+      ]);
+      expect(data.totalRows).toBe(4);
+      expect(counted.value.rows).toEqual([["4"]]);
+    });
+
+    it("answers a chart whose own output takes the total's name, uncounted", async () => {
+      const data = await rowsOf({
+        ...read,
+        aggregation: {
+          groupBy: [{ column: "device_name" }],
+          functions: [{ column: "*", function: "count", alias: "__total_rows" }],
+        },
+      });
+
+      expect(data.rows).toEqual([
+        ["A", "1"],
+        ["B", "1"],
+        ["C", "1"],
+      ]);
+      expect(data.totalRows).toBe(3);
     });
   });
 
