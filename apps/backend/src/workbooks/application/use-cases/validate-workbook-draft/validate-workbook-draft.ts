@@ -29,7 +29,7 @@ const messages = {
   "dangling-branch-goto":
     "The branch jumps to a missing cell. Set gotoCellId to an existing cell ID or remove the jump.",
   "dangling-branch-default":
-    "The default path is missing. Set defaultPathId to a path on this branch or remove the default.",
+    "The default path was removed. This branch has no default until one is set. Use an existing path ID or omit defaultPathId.",
   "missing-protocol": "Protocol unavailable. Choose a saved protocol you can open.",
   "missing-macro": "Macro unavailable. Choose a saved macro you can open.",
   "macro-without-input":

@@ -278,7 +278,8 @@ The reply has `result.ok: false`. The `dangling-branch-goto` diagnostic names ce
 `route`, field `gotoCellId` and path `["cells", 0, "paths", 0, "gotoCellId"]`.
 Add the missing `finish` cell or remove the jump and check again.
 If several jumps point to the same missing cell, each gets its own
-diagnostic. A branch's `defaultPathId` must name one of its paths.
+diagnostic. If `defaultPathId` names a deleted path, the check warns that
+the branch has no default until one is set.
 
 Each diagnostic gives a level, code, path and message with a suggested fix.
 Warnings alone leave `ok` true. Both checks return up to 20 diagnostics.

@@ -105,6 +105,22 @@ describe("BranchCellComponent", () => {
     expect(updated.paths[1].conditions).toHaveLength(1);
   });
 
+  it.each([
+    ["path-1", undefined],
+    ["path-2", "path-2"],
+  ])("removes a path and clears only a matching default (%s)", async (defaultPathId, remaining) => {
+    const user = userEvent.setup();
+    const paths = [
+      { id: "path-1", label: "First", color: "", conditions: [] },
+      { id: "path-2", label: "Second", color: "", conditions: [] },
+    ];
+    const { onUpdate, cell } = renderBranch({ paths, defaultPathId });
+
+    await user.click(screen.getByRole("button", { name: "Remove path First" }));
+
+    expect(onUpdate).toHaveBeenCalledWith({ ...cell, paths: [paths[1]], defaultPathId: remaining });
+  });
+
   it("adds a condition when the user clicks '+ condition'", async () => {
     const user = userEvent.setup();
     const { onUpdate } = renderBranch();

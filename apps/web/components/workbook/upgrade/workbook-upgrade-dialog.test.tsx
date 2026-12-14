@@ -217,7 +217,7 @@ describe("WorkbookUpgradeDialog", () => {
     expect(screen.getByText("flow.upgradeDiff.issue.danglingGoto")).toBeInTheDocument();
   });
 
-  it("blocks an upgrade when a branch still names a removed default path", async () => {
+  it("warns about a removed branch default and still allows the upgrade", async () => {
     mountPinned([]);
     const branch = createBranchCell({
       id: "route",
@@ -228,11 +228,14 @@ describe("WorkbookUpgradeDialog", () => {
       body: createWorkbook({ id: WORKBOOK_ID, cells: [branch] }),
     });
 
-    renderDialog();
+    const { props } = renderDialog();
 
-    expect(await screen.findByText("flow.upgradeDiff.issue.danglingDefault")).toBeInTheDocument();
-    expect(screen.getByText("flow.upgradeDiff.verdict.errors")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /flow\.confirmUpgrade/ })).toBeDisabled();
+    expect(await screen.findByText("flow.upgradeDiff.issue.danglingDefault")).toBeVisible();
+    expect(screen.getByText("flow.upgradeDiff.verdict.warnings")).toBeVisible();
+    const confirm = screen.getByRole("button", { name: /flow\.confirmUpgrade/ });
+    expect(confirm).toBeEnabled();
+    await userEvent.setup().click(confirm);
+    expect(props.onConfirm).toHaveBeenCalledOnce();
   });
 
   it("warns on mixed sensor families, shows an added cell, and cancels", async () => {

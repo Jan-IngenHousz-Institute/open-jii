@@ -181,7 +181,11 @@ export function BranchCellComponent({
 
   const handleRemovePath = useCallback(
     (pathId: string) => {
-      onUpdate({ ...cell, paths: cell.paths.filter((p) => p.id !== pathId) });
+      onUpdate({
+        ...cell,
+        paths: cell.paths.filter((p) => p.id !== pathId),
+        defaultPathId: cell.defaultPathId === pathId ? undefined : cell.defaultPathId,
+      });
     },
     [cell, onUpdate],
   );
@@ -402,6 +406,7 @@ export function BranchCellComponent({
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground hover:text-destructive h-6 w-6 p-0 opacity-0 transition-opacity group-hover/path:opacity-100"
+                aria-label={`Remove path ${path.label}`}
                 onClick={() => handleRemovePath(path.id)}
               >
                 <X className="size-3.5" />

@@ -166,8 +166,15 @@ describe("draft validation routes", () => {
     const { cells } = agentChangeFixture(userId).draft;
     const validTargets = [{ ...cells[0], id: "double" }, branch, cells[5]];
     expect(await workbook(validTargets)).toMatchObject({
-      ok: false,
-      diagnostics: [{ code: "dangling-branch-default", cellId: "route", field: "defaultPathId" }],
+      ok: true,
+      diagnostics: [
+        {
+          level: "warning",
+          code: "dangling-branch-default",
+          cellId: "route",
+          field: "defaultPathId",
+        },
+      ],
     });
     branch.defaultPathId = "another";
     expect(await workbook(validTargets)).toEqual({ ok: true, diagnostics: [] });
