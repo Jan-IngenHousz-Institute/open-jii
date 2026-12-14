@@ -164,6 +164,7 @@ try {
     JSON.stringify({
       status: "error",
       results: [],
+      errorKind: "runtime_error",
       errors: [`Script compilation failed: ${e.message}`],
     }),
   );
@@ -179,6 +180,7 @@ for (const item of batchItems) {
   sandbox.ctx = item.context ? deepFreezeClone(item.context) : Object.create(null);
   sandbox.output = Object.create(null);
 
+  let errorKind = "runtime_error";
   try {
     script.runInContext(context, { timeout: 1000, displayErrors: false });
     // Serialised per item, so an output JSON cannot carry, such as a BigInt or a cycle, fails its
@@ -186,6 +188,7 @@ for (const item of batchItems) {
     try {
       JSON.stringify(sandbox.output);
     } catch (e) {
+      errorKind = "invalid_output";
       throw new Error(`output cannot be sent as JSON: ${errorMessage(e)}`);
     }
     results.push({
@@ -194,9 +197,15 @@ for (const item of batchItems) {
       output: sandbox.output,
     });
   } catch (e) {
+    try {
+      if (e?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") errorKind = "timeout";
+    } catch {
+      // A macro can throw an object whose code getter throws too.
+    }
     results.push({
       id: item.id,
       success: false,
+      errorKind,
       error: errorMessage(e),
     });
   }

@@ -1,3 +1,5 @@
+import ast
+from functools import cache
 import sys
 import json
 import traceback
@@ -61,8 +63,34 @@ if isinstance(__macro_result__, dict):
     # Pre-compile the script once
     compiled_code = compile(wrapped_code, script_path, 'exec')
 except Exception as e:
-    print(json.dumps({"status": "error", "results": [], "errors": [f"Failed to compile script: {str(e)}"]}))
+    print(json.dumps({"status": "error", "errorKind": "runtime_error", "results": [], "errors": [f"Failed to compile script: {str(e)}"]}))
     sys.exit(0)
+
+
+@cache
+def _input_lookups():
+    # Match the failing instruction to json[...] without replacing the input dict.
+    # A KeyError from ctx, a nested value or a local dict is not a missing input.
+    return {
+        (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset)
+        for node in ast.walk(ast.parse(wrapped_code))
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+        and node.value.id == "json" and isinstance(node.ctx, ast.Load)
+    }
+
+
+def _missing_input_key(error, data):
+    if not isinstance(data, dict) or len(error.args) != 1 or not isinstance(error.args[0], str):
+        return None
+    tb = error.__traceback__
+    while tb.tb_next:
+        tb = tb.tb_next
+    frame = tb.tb_frame
+    if frame.f_code.co_filename != script_path or frame.f_locals.get("json", frame.f_globals.get("json")) is not data:
+        return None
+    location = traceback.extract_tb(tb)[0]
+    if (location.lineno, location.end_lineno, location.colno, location.end_colno) in _input_lookups():
+        return error.args[0]
 
 
 def _referenced_names(code):
@@ -448,6 +476,7 @@ for item in batch_items:
         "json_module": SafeModule(json)
     }
     
+    error_kind = "runtime_error"
     try:
         # 1s per-item timeout via SIGALRM
         signal.signal(signal.SIGALRM, lambda signum, frame: (_ for _ in ()).throw(TimeoutError("Script execution timed out")))
@@ -465,6 +494,7 @@ for item in batch_items:
         except MemoryError:
             raise
         except Exception as e:
+            error_kind = "invalid_output"
             raise TypeError(f"output cannot be sent as JSON: {e}") from None
 
         results.append({
@@ -478,11 +508,15 @@ for item in batch_items:
         signal.alarm(0)
 
         err_msg = "".join(traceback.format_exception_only(type(e), e)).strip()
-        results.append({
-            "id": row_id,
-            "success": False,
-            "error": err_msg
-        })
+        failure = {"id": row_id, "success": False, "error": err_msg, "errorKind": error_kind}
+        if isinstance(e, TimeoutError):
+            failure["errorKind"] = "timeout"
+        elif isinstance(e, KeyError):
+            key = _missing_input_key(e, row_data)
+            if key is not None:
+                failure["errorKind"] = "missing_input"
+                failure["missingKey"] = key
+        results.append(failure)
 
 # 5. OUTPUT
 print(json.dumps({"status": "success", "results": results}))

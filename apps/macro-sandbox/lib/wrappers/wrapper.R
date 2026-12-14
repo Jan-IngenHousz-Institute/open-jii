@@ -197,9 +197,11 @@ for (item in batch_items) {
     list(
       id = item$id,
       success = FALSE,
+      errorKind = "runtime_error",
       error = parse_error
     )
   } else {
+    error_kind <- "runtime_error"
     tryCatch({
     # 1s per-item timeout
     setTimeLimit(cpu = 1.0, elapsed = 1.0, transient = TRUE)
@@ -207,7 +209,7 @@ for (item in batch_items) {
     
     eval(parsed_code, envir = run_env)
 
-    # Success
+    error_kind <- "invalid_output"
     # Convert output env back to a list for JSON.
     output <- as.list(run_env$output)
     # An empty list serialises as [], which is not an output; named, it serialises as {}.
@@ -229,6 +231,7 @@ for (item in batch_items) {
     list(
       id = item$id,
       success = FALSE,
+      errorKind = if (e$message %in% c("reached elapsed time limit", "reached CPU time limit")) "timeout" else error_kind,
       error = as.character(e$message)
     )
   })

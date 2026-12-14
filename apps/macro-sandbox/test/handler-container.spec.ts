@@ -22,6 +22,7 @@ interface LangSpec {
   // Sets an output JSON cannot carry when the item asks for one.
   unsendableScript: string;
   silentScript: string;
+  timeoutScript: string;
 }
 
 const JAVASCRIPT_PORT = 9101;
@@ -38,6 +39,7 @@ const LANGS: LangSpec[] = [
     isolationScript: 'if (json["fail"]) throw new Error("boom"); output["tag"] = json["tag"]',
     unsendableScript: 'output["value"] = json["bad"] ? BigInt(1) : 1',
     silentScript: "const unused = 1",
+    timeoutScript: "while (true) {}",
   },
   {
     language: "python",
@@ -49,6 +51,7 @@ const LANGS: LangSpec[] = [
       'if json.get("fail"):\n    raise ValueError("boom")\noutput["tag"] = json["tag"]',
     unsendableScript: 'output["value"] = np.int64(1) if json.get("bad") else 1',
     silentScript: "unused = 1",
+    timeoutScript: "while True: pass",
   },
   {
     language: "r",
@@ -59,6 +62,7 @@ const LANGS: LangSpec[] = [
     isolationScript: 'if (isTRUE(json$fail)) stop("boom"); output$tag <- json$tag',
     unsendableScript: "output$value <- if (isTRUE(json$bad)) emptyenv() else 1",
     silentScript: "unused <- 1",
+    timeoutScript: "while (TRUE) {}",
   },
 ];
 
@@ -92,6 +96,8 @@ interface ResultRow {
   success: boolean;
   output?: Record<string, unknown>;
   error?: string;
+  errorKind?: string;
+  missingKey?: string;
 }
 
 interface Envelope {
@@ -194,6 +200,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
         expect(response.results.map((result) => result.id)).toEqual(["dup", "dup", "", "dup"]);
         expect(response.results.map((result) => result.success)).toEqual([true, false, true, true]);
         expect(response.results[0]?.output).toEqual({ tag: "first" });
+        expect(response.results[1]?.errorKind).toBe("runtime_error");
         expect(response.results[1]?.error).toContain("boom");
         expect(response.results[2]?.output).toEqual({ tag: "third" });
         expect(response.results[3]?.output).toEqual({ tag: "fourth" });
@@ -212,7 +219,18 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
         expect(response.status).toBe("success");
         expect(response.results[0]).toEqual({ id: "good", success: true, output: { value: 1 } });
         expect(response.results[1]?.success).toBe(false);
+        expect(response.results[1]?.errorKind).toBe("invalid_output");
         expect(response.results[1]?.error).toContain("output cannot be sent as JSON");
+      });
+
+      it("distinguishes per-item timeouts from script failures", async () => {
+        const response = await invoke(spec.port, {
+          script: b64(spec.timeoutScript),
+          items: [{ id: "timeout", data: {} }],
+          timeout: 10,
+        });
+
+        expect(response.results[0]).toMatchObject({ success: false, errorKind: "timeout" });
       });
 
       it("returns an empty object for a macro that sets no output", async () => {
@@ -228,6 +246,15 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   }
 
   describe("javascript errors", () => {
+    it("keeps a thrown timeout message as a runtime error", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64('throw new Error("Script execution timed out after 1000ms")'),
+        items: [{ id: "thrown", data: {} }],
+      });
+
+      expect(response.results[0]?.errorKind).toBe("runtime_error");
+    });
+
     it("keeps the message of a thrown value that is not an Error", async () => {
       const response = await invoke(JAVASCRIPT_PORT, {
         script: b64('throw "plain words"'),
@@ -235,7 +262,12 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
         timeout: 10,
       });
 
-      expect(response.results[0]).toEqual({ id: "thrown", success: false, error: "plain words" });
+      expect(response.results[0]).toEqual({
+        id: "thrown",
+        success: false,
+        errorKind: "runtime_error",
+        error: "plain words",
+      });
     });
 
     it("fails only its own item when the thrown value cannot be read", async () => {
@@ -252,9 +284,47 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       expect(response.results[0]).toEqual({
         id: "bad",
         success: false,
+        errorKind: "runtime_error",
         error: "the macro threw a value that cannot be read as an error message",
       });
       expect(response.results[1]).toEqual({ id: "good", success: true, output: { ok: true } });
+    });
+  });
+
+  describe("python input errors", () => {
+    it("identifies missing input keys without parsing the exception message", async () => {
+      const key = "light_'value";
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(`output["value"] = json["${key}"]`),
+        items: [
+          { id: "missing", data: { light: 1 } },
+          { id: "present", data: { [key]: 2 } },
+        ],
+      });
+
+      expect(response.results[0]).toMatchObject({
+        success: false,
+        errorKind: "missing_input",
+        missingKey: key,
+      });
+      expect(response.results[0]?.error).toContain("KeyError");
+      expect(response.results[1]?.output).toEqual({ value: 2 });
+    });
+
+    it.each([
+      '{}["light_value"]',
+      'ctx["light_value"]',
+      'json["nested"]["light_value"]',
+      'json = {}\njson["light_value"]',
+      'raise KeyError("light_value")',
+    ])("does not attribute %s to the input", async (script) => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(script),
+        items: [{ id: "other", data: { light: 1, nested: {} } }],
+      });
+
+      expect(response.results[0]?.errorKind).toBe("runtime_error");
+      expect(response.results[0]?.missingKey).toBeUndefined();
     });
   });
 
