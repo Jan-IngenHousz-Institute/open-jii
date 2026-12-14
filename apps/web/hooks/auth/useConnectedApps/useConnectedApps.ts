@@ -56,6 +56,15 @@ export function connectedAppsOptions(userId: string | undefined) {
 }
 
 export function useConnectedApps() {
-  const { userId } = usePrincipal();
-  return useQuery({ ...connectedAppsOptions(userId), enabled: !!userId });
+  const { userId, isPending } = usePrincipal();
+  const apps = useQuery({ ...connectedAppsOptions(userId), enabled: !!userId });
+  if (userId) return apps;
+
+  // A disabled query stays pending even after the session lookup fails.
+  return {
+    data: undefined,
+    isPending,
+    isFetching: isPending,
+    refetch: () => authClient.$store.notify("$sessionSignal"),
+  };
 }

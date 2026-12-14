@@ -14,6 +14,10 @@ import { onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type {
+  PrincipalProvider as PrincipalProviderComponent,
+  BrowserPrincipalProvider as BrowserPrincipalProviderComponent,
+} from "~/components/auth/principal-context";
 import { env } from "~/env";
 import type { connectedAppsKey as getConnectedAppsKey } from "~/hooks/auth/useConnectedApps/useConnectedApps";
 
@@ -45,11 +49,16 @@ const fieldApp = "Field Data Collector";
 const empty = "No apps are connected to your account.";
 
 let ConnectedAppsCard: typeof ConnectedAppsCardComponent;
+let PrincipalProvider: typeof PrincipalProviderComponent;
+let BrowserPrincipalProvider: typeof BrowserPrincipalProviderComponent;
 let connectedAppsKey: typeof getConnectedAppsKey;
 let useSession: typeof useAuthSession;
 
 beforeAll(async () => {
   ({ useSession } = await import("@repo/auth/client"));
+  ({ PrincipalProvider, BrowserPrincipalProvider } = await import(
+    "~/components/auth/principal-context"
+  ));
   ({ connectedAppsKey } = await import("~/hooks/auth/useConnectedApps/useConnectedApps"));
   ({ ConnectedAppsCard } = await import("./connected-apps-card"));
   await i18n.init({
@@ -187,6 +196,110 @@ it("uses the unnamed app label if one approval has no name and displays the othe
   expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
   expect(screen.getByText(notebook)).toBeVisible();
   expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
+});
+
+it("retries the session after a 503 without a cached principal before requesting approvals", async () => {
+  const user = userEvent.setup();
+  const session = renderHook(() => useSession());
+  server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(null)));
+  await act(() => session.result.current.refetch());
+  const lookup = Promise.withResolvers<Response>();
+  const list = vi.fn(() => HttpResponse.json([]));
+  server.use(
+    http.get(`${authUrl}/get-session`, () => lookup.promise),
+    http.get(approvalsUrl, list),
+  );
+  const pending = session.result.current.refetch();
+  await waitFor(() => expect(session.result.current.isPending).toBe(true));
+  showCard();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading connected apps");
+  await act(async () => {
+    lookup.resolve(new HttpResponse(null, { status: 503 }));
+    await pending;
+  });
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not load your connected apps.");
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(list).not.toHaveBeenCalled();
+  server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(list).toHaveBeenCalledOnce();
+});
+
+it("keeps denied approvals hidden across a pending and then failed session recheck until success", async () => {
+  const user = userEvent.setup();
+  const session = renderHook(() => useSession());
+  const list = vi.fn(() => HttpResponse.json([{ ...createOAuthApproval(), appName: notebook }]));
+  server.use(http.get(approvalsUrl, list));
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({ queries: { staleTime: 30_000 } });
+  showCard(i18n, queryClient);
+  await openDisconnect(user);
+  server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
+  await act(() => session.result.current.refetch());
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+
+  const recheck = Promise.withResolvers<Response>();
+  server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
+  const pending = session.result.current.refetch();
+  await waitFor(() => expect(session.result.current.isRefetching).toBe(true));
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  await act(async () => {
+    recheck.resolve(new HttpResponse(null, { status: 503 }));
+    await pending;
+  });
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(list).toHaveBeenCalledOnce();
+
+  server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(notebook)).toBeVisible();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+it("keeps denied data hidden if the platform remounts during a session outage", async () => {
+  const user = userEvent.setup();
+  const session = renderHook(() => useSession());
+  mountApps([createOAuthApproval(), notebook]);
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({ queries: { staleTime: 30_000 } });
+  function securityTab(open: boolean) {
+    return (
+      <I18nextProvider i18n={i18n}>
+        <BrowserPrincipalProvider>
+          {open ? (
+            <PrincipalProvider userId="user-1" sessionId="session-1">
+              <ConnectedAppsCard />
+            </PrincipalProvider>
+          ) : (
+            <p>FAQ</p>
+          )}
+        </BrowserPrincipalProvider>
+      </I18nextProvider>
+    );
+  }
+  const { rerender } = render(securityTab(true), { queryClient });
+  expect(await screen.findByText(notebook)).toBeVisible();
+  server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
+  await act(() => session.result.current.refetch());
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 503 })));
+  await act(() => session.result.current.refetch());
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+
+  rerender(securityTab(false));
+  expect(screen.getByText("FAQ")).toBeVisible();
+  rerender(securityTab(true));
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+
+  const next = createSession({ user: { id: "user-2" }, session: { id: "session-2" } });
+  server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(next)));
+  mountApps([createOAuthApproval({ userId: next.user.id }), fieldApp]);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(fieldApp)).toBeVisible();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 });
 
 it("offers a retry when the list fails", async () => {

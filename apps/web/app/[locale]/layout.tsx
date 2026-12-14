@@ -1,3 +1,4 @@
+import { BrowserPrincipalProvider } from "@/components/auth/principal-context";
 import { TranslationsProvider } from "@/components/translations-provider";
 import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
@@ -49,8 +50,10 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <TranslationsProvider locale={locale} namespaces={PAGE_NAMESPACES} resources={resources}>
           <AlertsBar locale={locale} preview={preview} />
           <QueryProvider>
-            <PostHogIdentifier />
-            {children}
+            <BrowserPrincipalProvider>
+              <PostHogIdentifier />
+              {children}
+            </BrowserPrincipalProvider>
           </QueryProvider>
         </TranslationsProvider>
       </ContentfulPreviewProvider>

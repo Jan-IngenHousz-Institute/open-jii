@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 
 import { useSession } from "@repo/auth/client";
 
@@ -30,13 +30,38 @@ interface Principal {
   isPending: boolean;
 }
 
+type SessionPhase = "initial" | "settled" | "denied";
+const SessionPhaseContext = createContext<SessionPhase | null>(null);
+
+function useSessionPhase({ error, isPending, isRefetching }: ReturnType<typeof useSession>) {
+  const inherited = useContext(SessionPhaseContext);
+  const [previous, setPrevious] = useState<SessionPhase>("initial");
+  if (inherited) return inherited;
+  if (isPending || isRefetching) return previous;
+
+  // Better Auth clears errors when rechecking but retains session data after a
+  // 403. Only a successful lookup may lift a previous denial.
+  const refused = error?.status === 401 || error?.status === 403;
+  const phase = refused || (error && previous === "denied") ? "denied" : "settled";
+  if (previous !== phase) setPrevious(phase);
+  return phase;
+}
+
+/** Keep the browser's lookup history when navigation unmounts the platform layout. */
+export function BrowserPrincipalProvider({ children }: { children: ReactNode }) {
+  const phase = useSessionPhase(useSession());
+  return <SessionPhaseContext.Provider value={phase}>{children}</SessionPhaseContext.Provider>;
+}
+
 function usePrincipalSource() {
-  const { data, error, isPending } = useSession();
-  // Better Auth can retain the previous session on a 403 as well as a transient outage.
-  if (error?.status === 401 || error?.status === 403) {
-    return { session: null, isPending: false };
-  }
-  return { session: data, isPending };
+  const serverPrincipal = useContext(ServerPrincipalContext);
+  const session = useSession();
+  const phase = useSessionPhase(session);
+  return {
+    session: phase === "denied" ? null : session.data,
+    isPending: session.isPending || (phase === "denied" && session.isRefetching),
+    serverPrincipal: phase === "initial" ? serverPrincipal : null,
+  };
 }
 
 /**
@@ -45,8 +70,7 @@ function usePrincipalSource() {
  * there is nothing to stand in, so queries wait for the session as before.
  */
 export function usePrincipal(): Principal {
-  const serverPrincipal = useContext(ServerPrincipalContext);
-  const { session, isPending } = usePrincipalSource();
+  const { session, isPending, serverPrincipal } = usePrincipalSource();
 
   if (!isPending) {
     return { userId: session?.user.id, isPending: false };
@@ -59,8 +83,7 @@ export function usePrincipal(): Principal {
 
 /** The session rendered by the platform until Better Auth resolves the browser's session. */
 export function usePrincipalSession() {
-  const serverPrincipal = useContext(ServerPrincipalContext);
-  const { session, isPending } = usePrincipalSource();
+  const { session, isPending, serverPrincipal } = usePrincipalSource();
   if (isPending && serverPrincipal) return serverPrincipal;
   return { userId: session?.user.id, sessionId: session?.session.id };
 }
