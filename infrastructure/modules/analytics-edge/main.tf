@@ -6,6 +6,7 @@ variable "environment" {
     error_message = "Choose the environment whose browser consent is required."
   }
 }
+variable "deployment" { type = string }
 variable "recording_gate" {
   type    = bool
   default = false
@@ -18,11 +19,11 @@ locals {
 resource "aws_cloudfront_function" "posthog_rewrite" {
   name    = "${var.project_name}-posthog-rewrite"
   runtime = "cloudfront-js-1.0"
-  comment = "Check recording consent and strip /ingest for PostHog"
+  comment = "Strip /ingest prefix for PostHog origin"
   publish = true
   code = templatefile("${path.module}/viewer.js.tftpl", {
     cookie = jsonencode(local.cookies[var.environment])
-    gate   = jsonencode(var.recording_gate)
+    gate   = var.recording_gate
   })
 }
 
@@ -44,7 +45,8 @@ resource "aws_cloudfront_origin_request_policy" "posthog_passthrough" {
 }
 
 resource "aws_cloudfront_response_headers_policy" "posthog" {
-  name = "${var.project_name}-posthog-response"
+  count = var.recording_gate ? 1 : 0
+  name  = "${var.project_name}-${var.deployment}-posthog-response"
   remove_headers_config {
     items { header = "Set-Cookie" }
   }
@@ -55,7 +57,7 @@ output "analytics_edge" {
     recording_gate = var.recording_gate
     viewer_arn     = aws_cloudfront_function.posthog_rewrite.arn
     request_id     = aws_cloudfront_origin_request_policy.posthog_passthrough.id
-    response_id    = aws_cloudfront_response_headers_policy.posthog.id
+    response_id    = one(aws_cloudfront_response_headers_policy.posthog[*].id)
     routes         = jsondecode(file("${path.module}/routes.json"))
   }
 }

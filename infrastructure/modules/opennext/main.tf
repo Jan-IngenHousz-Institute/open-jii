@@ -435,6 +435,7 @@ resource "aws_lambda_permission" "allow_eventbridge" {
 module "cloudfront" {
   source = "./opennext-cloudfront"
 
+  deployment               = var.environment
   analytics_environment    = coalesce(var.analytics_environment, var.environment)
   analytics_recording_gate = var.analytics_recording_gate
 

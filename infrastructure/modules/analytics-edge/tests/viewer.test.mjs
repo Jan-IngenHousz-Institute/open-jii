@@ -13,7 +13,7 @@ const template = read("viewer.js.tftpl");
 function viewer(environment, gate = true) {
   const code = template
     .replace("${cookie}", JSON.stringify(names[environment]))
-    .replace("${gate}", JSON.stringify(gate));
+    .replace(/%\{ if gate ~\}\n([\s\S]*)%\{ endif ~\}\n/, gate ? "$1" : "");
   assert.ok(Buffer.byteLength(code) <= 10240);
   return runInNewContext(code + "\nhandler");
 }
@@ -115,4 +115,14 @@ test("the installed SDK finishes a refusal and queues a temporary failure", (t) 
   send();
   assert.equal(queue.length, 1);
   assert.deepEqual(completed, [403]);
+});
+
+test("DR follows the production rollout and selects the primary cookie", () => {
+  const config = (path) => JSON.parse(read("../../env/" + path + ".auto.tfvars.json"));
+  const prod = config("prod/lab").analytics_recording_gate;
+  assert.equal(typeof prod, "boolean");
+  assert.equal(config("dr/analytics").analytics_recording_gate, prod);
+  const root = read("../../env/dr/main.tf");
+  assert.match(root, /analytics_recording_gate += var.analytics_recording_gate/);
+  assert.match(root, /analytics_environment += var.primary_environment/);
 });

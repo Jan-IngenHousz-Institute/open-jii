@@ -119,8 +119,9 @@ variable "analytics_edge" {
   validation {
     condition = try(
       [for route in var.analytics_edge.routes : route.pattern] == ["/ingest/static/*", "/ingest/*"] &&
-      alltrue([for id in [var.analytics_edge.viewer_arn, var.analytics_edge.request_id, var.analytics_edge.response_id] : length(id) > 0]), false
+      alltrue([for id in [var.analytics_edge.viewer_arn, var.analytics_edge.request_id] : length(id) > 0]) &&
+      (var.analytics_edge.recording_gate ? length(var.analytics_edge.response_id) > 0 : var.analytics_edge.response_id == null), false
     )
-    error_message = "Lab hosting requires both shared OpenNext ingest routes, the viewer function and both policies."
+    error_message = "Lab hosting requires both shared OpenNext ingest routes, the viewer, the request policy and the response policy when enforcing consent."
   }
 }

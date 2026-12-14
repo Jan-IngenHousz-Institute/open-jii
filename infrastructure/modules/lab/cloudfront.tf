@@ -80,7 +80,7 @@ resource "aws_cloudfront_distribution" "app" {
       cached_methods             = ["GET", "HEAD"]
       compress                   = route.value.compress
       cache_policy_id            = route.value.cache
-      origin_request_policy_id   = var.analytics_edge.request_id
+      origin_request_policy_id   = route.value.id == "PostHogIngest" ? var.analytics_edge.request_id : null
       response_headers_policy_id = var.analytics_edge.response_id
 
       function_association {

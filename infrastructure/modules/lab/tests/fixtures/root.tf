@@ -19,6 +19,7 @@ module "ses" { source = "./platform" }
 module "opennext" {
   source         = "../../modules/analytics-edge"
   project_name   = "open-jii"
+  deployment     = var.environment
   environment    = var.environment
   recording_gate = var.analytics_recording_gate
 }

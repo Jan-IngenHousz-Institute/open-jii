@@ -140,3 +140,8 @@ variable "posthog_host" {
   type        = string
   default     = "https://eu.i.posthog.com"
 }
+
+variable "analytics_recording_gate" {
+  type    = bool
+  default = false
+}

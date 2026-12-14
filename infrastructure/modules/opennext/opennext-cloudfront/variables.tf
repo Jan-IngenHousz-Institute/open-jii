@@ -85,3 +85,5 @@ variable "tags" {
 
 variable "analytics_environment" { type = string }
 variable "analytics_recording_gate" { type = bool }
+
+variable "deployment" { type = string }

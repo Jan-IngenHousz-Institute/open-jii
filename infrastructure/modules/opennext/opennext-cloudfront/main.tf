@@ -162,6 +162,7 @@ moved {
 module "analytics_edge" {
   source         = "../../analytics-edge"
   project_name   = var.project_name
+  deployment     = var.deployment
   environment    = var.analytics_environment
   recording_gate = var.analytics_recording_gate
 }
@@ -321,7 +322,7 @@ resource "aws_cloudfront_distribution" "distribution" {
       cached_methods             = ["GET", "HEAD"]
       compress                   = route.value.compress
       cache_policy_id            = route.value.cache
-      origin_request_policy_id   = module.analytics_edge.analytics_edge.request_id
+      origin_request_policy_id   = route.value.id == "PostHogIngest" ? module.analytics_edge.analytics_edge.request_id : null
       response_headers_policy_id = module.analytics_edge.analytics_edge.response_id
 
       function_association {

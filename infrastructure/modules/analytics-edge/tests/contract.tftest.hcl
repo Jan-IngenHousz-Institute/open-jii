@@ -1,6 +1,7 @@
 mock_provider "aws" {}
 variables {
   project_name = "open-jii"
+  deployment   = "dev"
   environment  = "dev"
 }
 
@@ -18,23 +19,48 @@ run "upstream_boundary" {
     error_message = "Forward flags queries and only content-type and origin. Never forward cookies, authorization or referer."
   }
   assert {
-    condition     = one(one(aws_cloudfront_response_headers_policy.posthog.remove_headers_config).items).header == "Set-Cookie"
-    error_message = "Discard upstream cookies on every response."
-  }
-  assert {
-    condition     = !output.analytics_edge.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "false", cookie = jsonencode(jsondecode(file("consent.json")).dev) })
-    error_message = "Roll out the shared consent cookie before enforcing recording consent."
+    condition     = !output.analytics_edge.recording_gate && output.analytics_edge.response_id == null && length(aws_cloudfront_response_headers_policy.posthog) == 0 && sha256(aws_cloudfront_function.posthog_rewrite.code) == "1150401312dbdc7126f106f007d5fe90be559aef8fe4b27664f6d85d89d2eda4"
+    error_message = "Keep the original byte-for-byte prefix rewrite and no response policy before rollout."
   }
 }
 
 run "prod_gate" {
   command = plan
   variables {
+    deployment     = "prod"
     environment    = "prod"
     recording_gate = true
   }
   assert {
-    condition     = output.analytics_edge.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "true", cookie = jsonencode(jsondecode(file("consent.json")).prod) })
+    condition     = output.analytics_edge.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = true, cookie = jsonencode(jsondecode(file("consent.json")).prod) })
     error_message = "Use the production cookie in the enabled function."
+  }
+  assert {
+    condition     = one(one(aws_cloudfront_response_headers_policy.posthog[0].remove_headers_config).items).header == "Set-Cookie"
+    error_message = "Discard upstream cookies on every response."
+  }
+}
+
+run "dr_off" {
+  command = plan
+  variables {
+    deployment  = "dr"
+    environment = "prod"
+  }
+  assert {
+    condition     = output.analytics_edge.response_id == null && sha256(aws_cloudfront_function.posthog_rewrite.code) == "1150401312dbdc7126f106f007d5fe90be559aef8fe4b27664f6d85d89d2eda4"
+    error_message = "DR must preserve the existing rewrite before the joint rollout."
+  }
+}
+run "dr_on" {
+  command = plan
+  variables {
+    deployment     = "dr"
+    environment    = "prod"
+    recording_gate = true
+  }
+  assert {
+    condition     = one(one(aws_cloudfront_response_headers_policy.posthog[0].remove_headers_config).items).header == "Set-Cookie" && aws_cloudfront_response_headers_policy.posthog[0].name == "open-jii-dr-posthog-response" && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = true, cookie = jsonencode(jsondecode(file("consent.json")).prod) })
+    error_message = "DR must apply the primary cookie and strip response cookies with its own policy."
   }
 }

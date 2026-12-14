@@ -1,7 +1,8 @@
 function handler(event) {
   var request = event.request;
   request.uri = request.uri.replace(/^\/ingest/, '');
-  if (${gate} && request.method === 'POST' && /^\/s(?:\/|$)/.test(request.uri)) {
+%{ if gate ~}
+  if (request.method === 'POST' && /^\/s(?:\/|$)/.test(request.uri)) {
     var consent = (request.cookies || {})[${cookie}];
     if (!consent || consent.value !== '1' || consent.multiValue) {
       return { statusCode: 403, statusDescription: 'Forbidden', headers: { 'cache-control': { value: 'no-store' } } };
@@ -10,5 +11,6 @@ function handler(event) {
   request.cookies = {};
   delete request.headers.authorization;
   delete request.headers.referer;
+%{ endif ~}
   return request;
 }

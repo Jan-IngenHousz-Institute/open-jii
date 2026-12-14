@@ -68,7 +68,8 @@ run "dev" {
       for b in aws_cloudfront_distribution.app.ordered_cache_behavior :
       b.target_origin_id == (b.path_pattern == "/ingest/*" ? "PostHogIngest" : "PostHogAssets") &&
       b.cache_policy_id == (b.path_pattern == "/ingest/*" ? "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" : "658327ea-f89d-4fab-a63d-7e88639e58f6") &&
-      b.origin_request_policy_id == var.analytics_edge.request_id &&
+      b.origin_request_policy_id == (b.path_pattern == "/ingest/*" ? var.analytics_edge.request_id : null) &&
+      var.analytics_edge.response_id != null &&
       b.response_headers_policy_id == var.analytics_edge.response_id &&
       one(b.function_association).event_type == "viewer-request" &&
       one(b.function_association).function_arn == var.analytics_edge.viewer_arn
@@ -289,4 +290,27 @@ run "refuse_missing_edge" {
     }
   }
   expect_failures = [var.analytics_edge]
+}
+
+run "before_rollout" {
+  command = plan
+  variables {
+    analytics_edge = {
+      viewer_arn     = "arn:aws:cloudfront::123456789012:function/analytics"
+      request_id     = "request"
+      response_id    = null
+      recording_gate = false
+      routes         = jsondecode(file("../analytics-edge/routes.json"))
+    }
+  }
+  assert {
+    condition = [for b in aws_cloudfront_distribution.app.ordered_cache_behavior : b.path_pattern if startswith(b.path_pattern, "/ingest/")] == ["/ingest/static/*", "/ingest/*"] && alltrue([
+      for b in aws_cloudfront_distribution.app.ordered_cache_behavior :
+      b.cache_policy_id == (b.path_pattern == "/ingest/*" ? "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" : "658327ea-f89d-4fab-a63d-7e88639e58f6") &&
+      b.origin_request_policy_id == (b.path_pattern == "/ingest/*" ? var.analytics_edge.request_id : null) &&
+      b.response_headers_policy_id == null && one(b.function_association).function_arn == var.analytics_edge.viewer_arn
+      if startswith(b.path_pattern, "/ingest/")
+    ])
+    error_message = "Retain the original web ingest settings until both environments have the new client."
+  }
 }
