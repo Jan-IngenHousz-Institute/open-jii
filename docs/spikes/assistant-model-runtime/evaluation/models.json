@@ -36,6 +36,86 @@
     }
   },
   "candidates": {
+    "databricks-gpt-5-6-sol": {
+      "service": "system.ai.gpt-5-6-sol",
+      "date": "2026-07-09",
+      "source": "https://artificialanalysis.ai/models/gpt-5-6-sol",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [71.429, 428.571],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [5.500033, 32.999967]
+    },
+    "databricks-gpt-5-6-terra": {
+      "service": "system.ai.gpt-5-6-terra",
+      "date": "2026-07-09",
+      "source": "https://artificialanalysis.ai/models/gpt-5-6-terra",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [28.571, 171.429],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [2.199967, 13.200033]
+    },
+    "databricks-gpt-5-6-luna": {
+      "service": "system.ai.gpt-5-6-luna",
+      "date": "2026-07-09",
+      "source": "https://artificialanalysis.ai/models/gpt-5-6-luna",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [2.857, 17.143],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [0.219989, 1.320011]
+    },
+    "databricks-gpt-6-sol": {
+      "service": "system.ai.gpt-6-sol",
+      "date": "2026-09-22",
+      "source": "https://openai.com/research/index/release/",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [28.571, 142.857],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [2.199967, 10.999989]
+    },
+    "databricks-gpt-6-astra": {
+      "service": "system.ai.gpt-6-astra",
+      "date": "2026-09-03",
+      "source": "https://artificialanalysis.ai/models/gpt-6-astra",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [142.857, 714.286],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [10.999989, 55.000022]
+    },
+    "databricks-gpt-6-1-sol": {
+      "service": "system.ai.gpt-6-1-sol",
+      "date": "2026-09-29",
+      "source": "https://openai.com/research/index/release/",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [28.571, 142.857],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [2.199967, 10.999989]
+    },
+    "databricks-gpt-6-2-astra": {
+      "service": "system.ai.gpt-6-2-astra",
+      "date": "2026-11-17",
+      "source": "https://openai.com/research/index/release/",
+      "status": "Europe",
+      "sku": "ENTERPRISE_OPENAI_MODEL_SERVING",
+      "dbuPerMillion": [114.286, 571.429],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [8.800022, 44.000033]
+    },
+    "databricks-claude-opus-5": {
+      "service": "system.ai.claude-opus-5",
+      "date": "2026-07-24",
+      "source": "https://artificialanalysis.ai/models/claude-opus-5",
+      "status": "Europe",
+      "sku": "ENTERPRISE_ANTHROPIC_MODEL_SERVING",
+      "dbuPerMillion": [71.429, 357.143],
+      "regionalMultiplier": 1.1,
+      "usdPerMillion": [5.500033, 27.500011]
+    },
     "databricks-gpt-6-2-sol": {
       "service": "system.ai.gpt-6-2-sol",
       "date": "2026-11-17",
@@ -111,11 +191,11 @@
       "service": "system.ai.claude-fable-5-2",
       "date": "2026-11-09",
       "source": "https://www.anthropic.com/claude-fable-and-mythos-5-2",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_ANTHROPIC_MODEL_SERVING",
       "dbuPerMillion": [114.286, 571.429],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [8.800022, 44.000033]
+      "regionalMultiplier": 1,
+      "usdPerMillion": [8.00002, 40.00003]
     },
     "databricks-gemini-4-neon": {
       "service": "system.ai.gemini-4-neon",
@@ -141,59 +221,68 @@
       "service": "system.ai.gemini-4-hydrogen",
       "date": "2026-11-12",
       "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions",
-      "status": "Not run: Cross-Geo",
+      "status": "No Frankfurt listing",
       "sku": "ENTERPRISE_GEMINI_MODEL_SERVING",
       "dbuPerMillion": [26.786, 133.929],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [2.062522, 10.312533],
+      "regionalMultiplier": 1,
+      "usdPerMillion": [1.87502, 9.37503],
       "note": "The model page requires global routing. The function list does not confirm this adapter."
     },
     "databricks-gemini-4-argon": {
       "service": "system.ai.gemini-4-argon",
       "date": "2026-10-13",
       "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_GEMINI_MODEL_SERVING",
       "dbuPerMillion": [71.429, 357.143],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [5.500033, 27.500011]
+      "regionalMultiplier": 1,
+      "usdPerMillion": [5.00003, 25.00001]
     },
     "databricks-gemini-3-8-flash": {
       "service": "system.ai.gemini-3-8-flash",
       "date": "2026-09-02",
       "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_GEMINI_MODEL_SERVING",
       "dbuPerMillion": [10.714, 53.571],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [0.824978, 4.124967],
+      "regionalMultiplier": 1,
+      "usdPerMillion": [0.74998, 3.74997],
+      "promoThrough": "2026-12-31",
+      "discount": 0.5,
+      "standardDbuPerMillion": [21.428, 107.142],
       "note": "The region list shows no arrow but the model page requires global routing."
     },
     "databricks-gemini-3-5-flash-lite": {
       "service": "system.ai.gemini-3-5-flash-lite",
       "date": "2026-07-21",
       "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_GEMINI_MODEL_SERVING",
-      "dbuPerMillion": [5.357, 44.643],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [0.412489, 3.437511]
+      "dbuPerMillion": [4.2856, 35.7144],
+      "regionalMultiplier": 1,
+      "usdPerMillion": [0.299992, 2.500008],
+      "promoThrough": "2027-01-31",
+      "discount": 0.2,
+      "standardDbuPerMillion": [5.357, 44.643]
     },
     "databricks-grok-4-7": {
       "service": "system.ai.grok-4-7",
       "date": "2026-09-21",
       "source": "https://x.ai/news/grok-4-7",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_XAI_MODEL_SERVING",
-      "dbuPerMillion": [35.714, 107.143],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [2.749978, 8.250011]
+      "dbuPerMillion": [28.5712, 85.7144],
+      "regionalMultiplier": 1,
+      "usdPerMillion": [1.999984, 6.000008],
+      "promoThrough": "2027-01-31",
+      "discount": 0.2,
+      "standardDbuPerMillion": [35.714, 107.143]
     },
     "databricks-glm-5-4": {
       "service": "system.ai.glm-5-4",
       "date": "2026-11-23",
       "source": "https://z.ai/blog/glm-5.4?lang=en",
-      "status": "Not run: no Frankfurt listing",
+      "status": "No Frankfurt listing",
       "sku": "ENTERPRISE_SERVERLESS_REAL_TIME_INFERENCE_EUROPE_FRANKFURT",
       "dbuPerMillion": [20, 62.857],
       "regionalMultiplier": 1,
@@ -204,7 +293,7 @@
       "service": "system.ai.glm-5-3-flash",
       "date": "2026-08-26",
       "source": "https://artificialanalysis.ai/models/glm-5-3-flash",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_SERVERLESS_REAL_TIME_INFERENCE_EUROPE_FRANKFURT",
       "dbuPerMillion": [2.143, 7.143],
       "regionalMultiplier": 1,
@@ -214,17 +303,17 @@
       "service": "system.ai.kimi-k3",
       "date": "2026-07-16",
       "source": "https://www.kimi.com/code/docs/en/kimi-code/whats-new.html",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_MOONSHOT_MODEL_SERVING",
       "dbuPerMillion": [42.857, 214.286],
-      "regionalMultiplier": 1.1,
-      "usdPerMillion": [3.299989, 16.500022]
+      "regionalMultiplier": 1,
+      "usdPerMillion": [2.99999, 15.00002]
     },
     "databricks-deepseek-v4-1-flash-1017": {
       "service": "system.ai.deepseek-v4-1-flash-1017",
       "date": "2026-10-17",
       "source": "https://artificialanalysis.ai/models/deepseek-v4-1-flash-1017",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "sku": "ENTERPRISE_SERVERLESS_REAL_TIME_INFERENCE_EUROPE_FRANKFURT",
       "dbuPerMillion": [4.286, 17.143],
       "regionalMultiplier": 1,
@@ -234,7 +323,7 @@
       "service": "system.ai.amazon-ergo-1-0",
       "date": "2026-12-01",
       "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
-      "status": "Not run: Cross-Geo",
+      "status": "Cross-Geo",
       "note": "Databricks waives launch token charges. No ongoing rate published."
     }
   }
