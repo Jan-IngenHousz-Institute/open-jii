@@ -21,6 +21,11 @@ export interface TableQuery {
   limitAfterDetails?: number;
   /** The experiment a store read names to the tables' row policy. */
   experiment?: string;
+  /**
+   * Set on a store read whose result's `totalRows` counts every row it holds before its limit, so
+   * a read stopped short needs no count of its own.
+   */
+  carriesTotal?: boolean;
 }
 
 /** Where experiment data is read from: the warehouse's views, or the serving store. */
