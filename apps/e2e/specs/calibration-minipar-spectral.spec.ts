@@ -9,6 +9,8 @@ test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_C
 test.use({ video: "on" });
 test.setTimeout(180_000);
 
+const PROCEDURE = /MiniPAR spectral PAR calibration, manual bench/;
+
 const TRUTH: MiniParTruth = {
   slope: 1,
   intercept: -2.5,
@@ -40,24 +42,70 @@ const SWEEP: { cover: string; par: number; spectrum: number[] }[] = [
   { cover: "the dark cap", par: 0, spectrum: FLAT },
 ];
 
+/** The seeded check after the write covers three of the sweep's points again. */
+const CHECK = ["no filter", "filter e004", "the dark cap"];
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual / expected - 1);
+}
+
+async function coverAndRecord(
+  wizard: CalibrationWizardPage,
+  model: BenchModel,
+  cover: string,
+): Promise<void> {
+  const point = SWEEP.find((candidate) => candidate.cover === cover);
+  if (point === undefined) {
+    throw new Error(`The sweep has no point for ${cover}`);
+  }
+
+  await wizard.waitForPrompt(`Cover both sensors with ${cover}, then wait`);
+  model.setLight(point.par, point.spectrum);
+  await wizard.continue();
+  await wizard.recordReference(model.referencePar);
+}
+
 test("runs the seeded manual MiniPAR spectral PAR calibration from Connect to Done", async ({
   page,
   serialBench,
 }) => {
   const model = new BenchModel(2882);
-  serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
+  const unit = new MiniParConsole("minipar-01", model.miniParSensor(TRUTH));
+  serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
 
-  await wizard.open("[Seed] MiniPAR Sensor 01", /MiniPAR spectral PAR calibration, manual bench/);
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  const sessionsBefore = await wizard.approvedSessions(PROCEDURE);
+  await wizard.start(PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
 
   await wizard.acknowledge(/so both see the same light through the same filter/);
   for (const point of SWEEP) {
-    await wizard.waitForPrompt(`Cover both sensors with ${point.cover}, then wait`);
-    model.setLight(point.par, point.spectrum);
-    await wizard.continue();
-    await wizard.recordReference(model.referencePar);
+    await coverAndRecord(wizard, model, point.cover);
   }
 
-  await expect(page.getByText("spec_sweep: 12 rows captured")).toBeVisible({ timeout: 30_000 });
+  await wizard.approveAndWrite(2);
+  for (const cover of CHECK) {
+    await coverAndRecord(wizard, model, cover);
+  }
+  await wizard.finish();
+
+  const written = serialBench.written("minipar-01");
+  expect(written).toContain("get_spec_coeff\n");
+  expect(written).toContain("get_cal_par\n");
+
+  // par = slope * sum(coefficient * channel) + intercept, and the run writes a slope of 1.
+  const stored = unit.stored;
+  const fitted = TRUTH.channelCoefficients.map((coefficient, channel) => ({
+    held: stored.channelCoefficients[channel] ?? Number.NaN,
+    truth: TRUTH.slope * coefficient,
+  }));
+  for (const { held, truth } of fitted) {
+    expect(relativeError(held, truth)).toBeLessThan(0.01);
+  }
+  expect(stored.slope).toBe(1);
+  expect(relativeError(stored.intercept, TRUTH.intercept)).toBeLessThan(0.01);
+
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  await expect.poll(() => wizard.approvedSessions(PROCEDURE)).toBe(sessionsBefore + 1);
 });
