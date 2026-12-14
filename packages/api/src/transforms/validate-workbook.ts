@@ -8,6 +8,7 @@ export type WorkbookIssueCode =
   | "missing-macro"
   | "dangling-branch-source"
   | "dangling-branch-goto"
+  | "dangling-branch-default"
   | "mixed-sensor-families"
   | "macro-without-input";
 
@@ -154,6 +155,15 @@ export function validateWorkbook(
             ref: path.gotoCellId,
           });
         }
+      }
+      if (cell.defaultPathId && !cell.paths.some((path) => path.id === cell.defaultPathId)) {
+        issues.push({
+          level: "error",
+          code: "dangling-branch-default",
+          path: ["cells", index, "defaultPathId"],
+          cellId: cell.id,
+          ref: cell.defaultPathId,
+        });
       }
     }
   }

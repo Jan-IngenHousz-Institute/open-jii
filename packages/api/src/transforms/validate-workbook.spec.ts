@@ -113,6 +113,27 @@ describe("validateWorkbook", () => {
     ).toHaveLength(4);
   });
 
+  it("requires the default path to exist on its own branch", () => {
+    const branch = branchCell("route", "question");
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    const cells = [questionCell("question"), branch];
+    branch.defaultPathId = "removed";
+    expect(validateWorkbook(cells, ctx({}))).toEqual({
+      ok: false,
+      issues: [
+        {
+          level: "error",
+          code: "dangling-branch-default",
+          cellId: "route",
+          ref: "removed",
+          path: ["cells", 1, "defaultPathId"],
+        },
+      ],
+    });
+    branch.defaultPathId = "path-1";
+    expect(validateWorkbook(cells, ctx({})).ok).toBe(true);
+  });
+
   it("accepts branch references that resolve to existing cells", () => {
     const cells = [questionCell("q1"), branchCell("b1", "q1", "q1")];
     const result = validateWorkbook(cells, ctx({}));
