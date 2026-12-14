@@ -5,7 +5,7 @@ export const zRowRevision = z
   .regex(/^[1-9][0-9]*$/)
   .describe("Monotonic row revision in decimal");
 
-export const zIdempotencyKey = z.string().trim().min(1).max(128);
+export const zIdempotencyKey = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 
 export const staleSourceError = {
   stale_source: {

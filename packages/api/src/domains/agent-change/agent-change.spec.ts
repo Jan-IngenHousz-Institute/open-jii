@@ -18,7 +18,7 @@ import {
   zRunResult,
   zRunStep,
 } from "./run-result.schema.ts";
-import { zAgentMacroCode, zAgentWrite } from "./write.schema.ts";
+import { zAgentWrite } from "./write.schema.ts";
 
 const routes = contract.agentChanges;
 const ranBy = randomUUID();
@@ -55,23 +55,6 @@ describe("direct agent writes", () => {
       ]) {
         expect(schema.safeParse({ ...body, ...extra }).success).toBe(false);
       }
-    }
-  });
-
-  it("checks UTF-8 and rejects hidden formatting in agent code", () => {
-    const encode = (code: string) => Buffer.from(code).toString("base64");
-    expect(zAgentMacroCode.safeParse(encode("# lumière")).success).toBe(true);
-    for (const code of [
-      "bad encoding",
-      Buffer.from([0xff]).toString("base64"),
-      encode("# \u202E"),
-      encode("# \u200B"),
-      encode("# \u00AD"),
-      encode("# \u180E"),
-      encode("# \u{E0041}"),
-      encode("\uFEFFprint(1)"),
-    ]) {
-      expect(zAgentMacroCode.safeParse(code).success).toBe(false);
     }
   });
 

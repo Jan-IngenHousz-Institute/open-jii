@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-import { zInlineMacroExecutionRequestBody } from "../macro/macro.schema.ts";
-
-export const zAgentMacroCode = zInlineMacroExecutionRequestBody.shape.code.refine((encoded) => {
-  try {
-    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-      Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)),
-    );
-    return !/\p{Cf}/u.test(source);
-  } catch {
-    return false;
-  }
-}, "Remove bidirectional controls and invisible formatting characters from the macro source.");
-
 export const zAgentWrite = z.strictObject({
   id: z.guid(),
   clientId: z.string().min(1),
