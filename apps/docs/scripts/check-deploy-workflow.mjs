@@ -550,6 +550,20 @@ assert.ok(
   "the required check does not wait for the deploy workflow guard",
 );
 
+const hosting = stepByName(guardSteps, "Verify Lab hosting without credentials").run;
+for (const required of [
+  ".github/lab/",
+  "infrastructure/modules/{lab,alb,ecs,iam-oidc}/",
+  "src/testing/infra-contracts/",
+  "tests/canonical.test.mjs",
+  "unittest discover -s .github/lab",
+  "tests/roots.sh",
+  "tests/provision.sh\n",
+  "tests/provision.sh contracts",
+]) {
+  assert.ok(hosting.includes(required), `Missing hosting guard for ${required.trim()}`);
+}
+
 const sharedInputs = stepByName(
   workflowSteps(prWorkflow, "detect"),
   "Detect Changes to Shared Test Inputs",
