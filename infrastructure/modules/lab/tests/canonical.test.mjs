@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { runInNewContext } from "node:vm";
 
+import { consentCookieName } from "../../../../packages/analytics/src/browser/consent.ts";
+
 const template = readFileSync(new URL("../canonical.js.tftpl", import.meta.url), "utf8");
 const hosts = { dev: "lab.dev.openjii.org", prod: "lab.openjii.org" };
 const distribution = "distribution.invalid";
@@ -40,10 +42,13 @@ for (const [stage, host] of Object.entries(hosts)) {
     test("only the dev edge strips production cookies, including chunks", () => {
       const input = request(host, "/l/example");
       const prod = "__Secure-better-auth.prod.session_token.0";
-      input.cookies = { [prod]: { value: "synthetic" }, preference: { value: "local" } };
+      input.cookies = {
+        [prod]: { value: "synthetic" },
+        [consentCookieName(stage)]: { value: "1" },
+      };
       const result = handle({ context, request: input });
       assert.equal(Object.hasOwn(result.cookies, prod), stage === "prod");
-      assert.equal(result.cookies.preference.value, "local");
+      assert.equal(result.cookies[consentCookieName(stage)].value, "1");
     });
 
     test("redirects the distribution hostname before contacting the TLS origin", () => {

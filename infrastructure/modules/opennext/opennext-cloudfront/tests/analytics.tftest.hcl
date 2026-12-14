@@ -32,6 +32,12 @@ run "web_ingest" {
     image_function_url_domain  = "image.invalid"
   }
   assert {
+    condition = { for origin in aws_cloudfront_distribution.distribution.origin :
+      origin.origin_id => origin.domain_name if startswith(origin.origin_id, "PostHog")
+    } == { PostHogAssets = "eu-assets.i.posthog.com", PostHogIngest = "eu.i.posthog.com" }
+    error_message = "Use the fixed EU PostHog endpoints."
+  }
+  assert {
     condition = output.analytics_edge.recording_gate && [for b in aws_cloudfront_distribution.distribution.ordered_cache_behavior :
       b.path_pattern if startswith(b.path_pattern, "/ingest/")] == ["/ingest/static/*", "/ingest/*"] && alltrue([
         for b in aws_cloudfront_distribution.distribution.ordered_cache_behavior :

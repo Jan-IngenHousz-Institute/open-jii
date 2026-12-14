@@ -247,7 +247,7 @@ resource "aws_cloudfront_distribution" "distribution" {
   }
 
   dynamic "origin" {
-    for_each = module.analytics_edge.config.routes
+    for_each = module.analytics_edge.analytics_edge.routes
     content {
       origin_id   = origin.value.id
       domain_name = origin.value.host
@@ -311,7 +311,7 @@ resource "aws_cloudfront_distribution" "distribution" {
   }
 
   dynamic "ordered_cache_behavior" {
-    for_each = module.analytics_edge.config.routes
+    for_each = module.analytics_edge.analytics_edge.routes
     iterator = route
     content {
       path_pattern               = route.value.pattern
@@ -321,12 +321,12 @@ resource "aws_cloudfront_distribution" "distribution" {
       cached_methods             = ["GET", "HEAD"]
       compress                   = route.value.compress
       cache_policy_id            = route.value.cache
-      origin_request_policy_id   = module.analytics_edge.config.request_id
-      response_headers_policy_id = module.analytics_edge.config.response_id
+      origin_request_policy_id   = module.analytics_edge.analytics_edge.request_id
+      response_headers_policy_id = module.analytics_edge.analytics_edge.response_id
 
       function_association {
         event_type   = "viewer-request"
-        function_arn = module.analytics_edge.config.viewer_arn
+        function_arn = module.analytics_edge.analytics_edge.viewer_arn
       }
     }
   }

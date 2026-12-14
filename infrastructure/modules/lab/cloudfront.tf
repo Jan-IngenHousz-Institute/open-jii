@@ -41,6 +41,21 @@ resource "aws_cloudfront_distribution" "app" {
       origin_read_timeout = 90
     }
   }
+  dynamic "origin" {
+    for_each = var.analytics_edge.routes
+    content {
+      origin_id   = origin.value.id
+      domain_name = origin.value.host
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
   default_cache_behavior {
     target_origin_id         = local.name
     viewer_protocol_policy   = "redirect-to-https"
@@ -54,7 +69,28 @@ resource "aws_cloudfront_distribution" "app" {
       function_arn = aws_cloudfront_function.canonical.arn
     }
   }
-  # Only build files may be served from the edge cache. Origin and
+  dynamic "ordered_cache_behavior" {
+    for_each = var.analytics_edge.routes
+    iterator = route
+    content {
+      path_pattern               = route.value.pattern
+      target_origin_id           = route.value.id
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = route.value.methods
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = route.value.compress
+      cache_policy_id            = route.value.cache
+      origin_request_policy_id   = var.analytics_edge.request_id
+      response_headers_policy_id = var.analytics_edge.response_id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = var.analytics_edge.viewer_arn
+      }
+    }
+  }
+
+  # Only app build files may be served from the Lab cache. Origin and
   # viewer request handling match the default behavior.
   ordered_cache_behavior {
     path_pattern             = "/_build/*"

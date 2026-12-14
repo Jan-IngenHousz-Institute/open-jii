@@ -98,3 +98,29 @@ variable "development" {
     error_message = "Dev supports optional test delivery and no lakehouse."
   }
 }
+
+variable "analytics_edge" {
+  description = "Shared OpenNext CloudFront routes and policy IDs."
+  nullable    = false
+  type = object({
+    viewer_arn     = string
+    request_id     = string
+    response_id    = string
+    recording_gate = bool
+    routes = list(object({
+      pattern  = string
+      id       = string
+      host     = string
+      methods  = list(string)
+      cache    = string
+      compress = bool
+    }))
+  })
+  validation {
+    condition = try(
+      [for route in var.analytics_edge.routes : route.pattern] == ["/ingest/static/*", "/ingest/*"] &&
+      alltrue([for id in [var.analytics_edge.viewer_arn, var.analytics_edge.request_id, var.analytics_edge.response_id] : length(id) > 0]), false
+    )
+    error_message = "Lab hosting requires both shared OpenNext ingest routes, the viewer function and both policies."
+  }
+}

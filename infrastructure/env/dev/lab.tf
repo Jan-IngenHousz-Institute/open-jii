@@ -31,8 +31,9 @@ variable "lab_stage" {
 }
 
 module "lab" {
-  count = var.lab_stage == "off" ? 0 : 1
-  stage = var.lab_stage
+  count          = var.lab_stage == "off" ? 0 : 1
+  stage          = var.lab_stage
+  analytics_edge = module.opennext.analytics_edge
   development = {
     notification_delivery = "disabled"
     telemetry_source      = "disabled"

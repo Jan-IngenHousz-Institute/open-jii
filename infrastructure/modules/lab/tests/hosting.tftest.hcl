@@ -22,6 +22,13 @@ mock_provider "random" {}
 
 # Same placeholder account as the WAF module's provider mocks.
 variables {
+  analytics_edge = {
+    viewer_arn     = "arn:aws:cloudfront::123456789012:function/analytics"
+    request_id     = "request"
+    response_id    = "response"
+    recording_gate = true
+    routes         = jsondecode(file("../analytics-edge/routes.json"))
+  }
   environment = "dev"
   seed_gate   = "{\"mode\":\"closed\"}"
   platform = {
@@ -50,6 +57,25 @@ variables {
 
 run "dev" {
   command = plan
+  assert {
+    condition = { for origin in aws_cloudfront_distribution.app.origin :
+      origin.origin_id => origin.domain_name if startswith(origin.origin_id, "PostHog")
+    } == { PostHogAssets = "eu-assets.i.posthog.com", PostHogIngest = "eu.i.posthog.com" }
+    error_message = "Use the fixed EU PostHog endpoints."
+  }
+  assert {
+    condition = [for b in aws_cloudfront_distribution.app.ordered_cache_behavior : b.path_pattern] == ["/ingest/static/*", "/ingest/*", "/_build/*"] && alltrue([
+      for b in aws_cloudfront_distribution.app.ordered_cache_behavior :
+      b.target_origin_id == (b.path_pattern == "/ingest/*" ? "PostHogIngest" : "PostHogAssets") &&
+      b.cache_policy_id == (b.path_pattern == "/ingest/*" ? "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" : "658327ea-f89d-4fab-a63d-7e88639e58f6") &&
+      b.origin_request_policy_id == var.analytics_edge.request_id &&
+      b.response_headers_policy_id == var.analytics_edge.response_id &&
+      one(b.function_association).event_type == "viewer-request" &&
+      one(b.function_association).function_arn == var.analytics_edge.viewer_arn
+      if startswith(b.path_pattern, "/ingest/")
+    ])
+    error_message = "Both Lab ingest paths must precede the build route and use the shared viewer and policies."
+  }
   assert {
     condition     = aws_cloudwatch_log_group.waf.retention_in_days == 14
     error_message = "Keep firewall logs for 14 days."
@@ -209,7 +235,7 @@ run "prod_live" {
       canonical_host = jsonencode("lab.openjii.org"), dev = false, allow_search_indexing = true
       }) && alltrue([for behavior in concat(
         tolist(aws_cloudfront_distribution.app.default_cache_behavior),
-        tolist(aws_cloudfront_distribution.app.ordered_cache_behavior)
+        [for b in aws_cloudfront_distribution.app.ordered_cache_behavior : b if b.path_pattern == "/_build/*"]
         ) : anytrue([for fn in behavior.function_association :
           fn.event_type == "viewer-request" && fn.function_arn == aws_cloudfront_function.canonical.arn
     ])])
@@ -249,4 +275,18 @@ run "github_only_backout" {
     condition     = local.web.AUTH_PROVIDERS == "github" && local.jobs.bootstrap.environment.AUTH_PROVIDERS == "github" && local.web.OPENJII_AUTH_URL == "https://api.openjii.org/api/v1/auth" && local.web.OPENJII_LOGIN_URL == "https://openjii.org/login" && local.web.OPENJII_ADMIN_ORG_ID == "1beb5413-3b39-4d16-81b9-87ea686dfb45" && local.web.OPENJII_SESSION_COOKIE == "__Secure-better-auth.prod.session_token" && length(local.jobs.privacy.secrets) == 0
     error_message = "GitHub-only backout must preserve the production org, URLs and cookie without injecting privacy credentials."
   }
+}
+
+run "refuse_missing_edge" {
+  command = plan
+  variables {
+    analytics_edge = {
+      viewer_arn     = ""
+      request_id     = ""
+      response_id    = ""
+      recording_gate = false
+      routes         = []
+    }
+  }
+  expect_failures = [var.analytics_edge]
 }

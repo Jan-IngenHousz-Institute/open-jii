@@ -67,8 +67,9 @@ variable "lab_notifications" {
 }
 
 module "lab" {
-  count = var.lab_stage == "off" ? 0 : 1
-  stage = var.lab_stage
+  count          = var.lab_stage == "off" ? 0 : 1
+  stage          = var.lab_stage
+  analytics_edge = module.opennext.analytics_edge
   production = {
     allow_search_indexing = var.lab_stage == "live" && var.lab_allow_search_indexing
     import_version        = var.lab_import_version

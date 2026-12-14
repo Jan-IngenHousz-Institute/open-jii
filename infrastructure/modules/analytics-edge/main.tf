@@ -50,29 +50,12 @@ resource "aws_cloudfront_response_headers_policy" "posthog" {
   }
 }
 
-output "config" {
+output "analytics_edge" {
   value = {
     recording_gate = var.recording_gate
     viewer_arn     = aws_cloudfront_function.posthog_rewrite.arn
     request_id     = aws_cloudfront_origin_request_policy.posthog_passthrough.id
     response_id    = aws_cloudfront_response_headers_policy.posthog.id
-    routes = [
-      {
-        pattern  = "/ingest/static/*"
-        id       = "PostHogAssets"
-        host     = "eu-assets.i.posthog.com"
-        methods  = ["GET", "HEAD"]
-        cache    = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-        compress = true
-      },
-      {
-        pattern  = "/ingest/*"
-        id       = "PostHogIngest"
-        host     = "eu.i.posthog.com"
-        methods  = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
-        cache    = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
-        compress = false
-      }
-    ]
+    routes         = jsondecode(file("${path.module}/routes.json"))
   }
 }

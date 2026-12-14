@@ -22,7 +22,7 @@ run "upstream_boundary" {
     error_message = "Discard upstream cookies on every response."
   }
   assert {
-    condition     = !output.config.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "false", cookie = jsonencode(jsondecode(file("consent.json")).dev) })
+    condition     = !output.analytics_edge.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "false", cookie = jsonencode(jsondecode(file("consent.json")).dev) })
     error_message = "Roll out the shared consent cookie before enforcing recording consent."
   }
 }
@@ -34,7 +34,7 @@ run "prod_gate" {
     recording_gate = true
   }
   assert {
-    condition     = output.config.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "true", cookie = jsonencode(jsondecode(file("consent.json")).prod) })
+    condition     = output.analytics_edge.recording_gate && aws_cloudfront_function.posthog_rewrite.code == templatefile("viewer.js.tftpl", { gate = "true", cookie = jsonencode(jsondecode(file("consent.json")).prod) })
     error_message = "Use the production cookie in the enabled function."
   }
 }

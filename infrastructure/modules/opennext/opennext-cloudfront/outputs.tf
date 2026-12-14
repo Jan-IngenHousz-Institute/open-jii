@@ -24,5 +24,5 @@ output "origin_access_control_id" {
 }
 
 output "analytics_edge" {
-  value = module.analytics_edge.config
+  value = module.analytics_edge.analytics_edge
 }

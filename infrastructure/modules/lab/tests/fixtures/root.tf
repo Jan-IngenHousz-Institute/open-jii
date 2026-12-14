@@ -15,3 +15,10 @@ module "aurora_db" { source = "./platform" }
 module "migration_runner_ecs" { source = "./platform" }
 module "migration_runner_ecr" { source = "./platform" }
 module "ses" { source = "./platform" }
+
+module "opennext" {
+  source         = "../../modules/analytics-edge"
+  project_name   = "open-jii"
+  environment    = var.environment
+  recording_gate = var.analytics_recording_gate
+}
