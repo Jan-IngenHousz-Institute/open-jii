@@ -20,6 +20,7 @@ export const createProtocolSchema = createInsertSchema(protocols, {
   id: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
@@ -31,6 +32,7 @@ export const updateProtocolSchema = createInsertSchema(protocols, {
     id: true,
     createdAt: true,
     updatedAt: true,
+    revision: true,
     createdBy: true,
   });
 
@@ -39,6 +41,7 @@ export const selectProtocolSchema = createSelectSchema(protocols, {
 })
   .omit({ searchVector: true })
   .extend({
+    revision: z.string().optional(),
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

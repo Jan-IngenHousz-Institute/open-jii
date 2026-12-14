@@ -18,6 +18,7 @@ export const createMacroSchema = createInsertSchema(macros).omit({
   filename: true, // filename is derived from name
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
@@ -26,10 +27,12 @@ export const updateMacroSchema = createInsertSchema(macros).partial().omit({
   filename: true, // filename is derived from name
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
 export const selectMacroSchema = createSelectSchema(macros).omit({ searchVector: true }).extend({
+  revision: z.string().optional(),
   createdByName: z.string().optional(),
   /** Display name of the owning organization; `null` for a personal workspace. */
   organizationName: z.string().nullish(),

@@ -8,6 +8,7 @@ export const createWorkbookSchema = createInsertSchema(workbooks).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
@@ -15,6 +16,7 @@ export const updateWorkbookSchema = createInsertSchema(workbooks).partial().omit
   id: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
@@ -23,6 +25,7 @@ export const selectWorkbookSchema = createSelectSchema(workbooks)
   .extend({
     cells: zWorkbookCellArray,
     metadata: z.record(z.string(), z.unknown()),
+    revision: z.string().optional(),
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

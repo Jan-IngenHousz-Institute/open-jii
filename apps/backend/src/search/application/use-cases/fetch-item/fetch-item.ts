@@ -192,6 +192,7 @@ export class FetchItemUseCase {
             forkedFrom: protocol.forkedFrom,
             createdAt: protocol.createdAt,
             updatedAt: protocol.updatedAt,
+            revision: protocol.revision,
             code: parseProtocolCode(protocol.code, this.logger),
           },
         });
@@ -212,6 +213,8 @@ export class FetchItemUseCase {
             forkedFrom: macro.forkedFrom,
             createdAt: macro.createdAt,
             updatedAt: macro.updatedAt,
+            revision: macro.revision,
+            codeHash: createHash("sha256").update(macro.code, "base64").digest("hex"),
             code: bytesToText(Buffer.from(macro.code, "base64")),
           },
         });
@@ -231,6 +234,7 @@ export class FetchItemUseCase {
             forkedFrom: workbook.forkedFrom,
             createdAt: workbook.createdAt,
             updatedAt: workbook.updatedAt,
+            revision: workbook.revision,
             metadata: workbook.metadata,
             cells: zWorkbookCellArray.parse(workbook.cells),
           },

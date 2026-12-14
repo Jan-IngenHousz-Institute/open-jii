@@ -209,7 +209,13 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         macro: {
           id: macro.id,
           title: macro.name,
-          fields: { name: macro.name, language: "python", code: "output['phi2'] = 0.71\n" },
+          fields: {
+            name: macro.name,
+            revision: macro.revision,
+            codeHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+            language: "python",
+            code: "output['phi2'] = 0.71\n",
+          },
         },
         workbook: {
           id: workbook.id,
@@ -263,6 +269,8 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
           .record(z.string(), z.unknown())
           .parse(JSON.parse((await fetchItem(client, { id, type })).content));
         expect(content[field], type).toEqual(rest[field]);
+        expect(rest.revision).toMatch(/^[1-9]\d*$/);
+        expect(content.revision).toBe(rest.revision);
       }
       expect(
         JSON.parse((await fetchItem(client, { id: protocol.id, type: "protocol" })).content),
