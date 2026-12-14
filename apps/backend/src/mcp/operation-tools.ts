@@ -157,7 +157,12 @@ export class OperationTools {
       throw new BadRequestException("Pass idempotencyKey beside input.");
     const deadline = AbortSignal.timeout(this.dispatch.timeoutMs);
     const signal = AbortSignal.any([cancellationSignal(context), deadline]);
+    let committed = false;
+    const onWriteConfirmed = () => {
+      committed = true;
+    };
     const stopped = () => {
+      if (committed) return new ConfirmedWriteFailure();
       if (!deadline.aborted) return new OperationCancelledException(!!write);
       return new GatewayTimeoutException(
         write
@@ -173,7 +178,7 @@ export class OperationTools {
     });
     try {
       const action = write
-        ? this.write(write, input, context, signal, idempotencyKey)
+        ? this.write(write, input, context, signal, onWriteConfirmed, idempotencyKey)
         : this.read(name, input, context, signal);
       return await Promise.race([action, aborted]);
     } finally {
@@ -213,11 +218,21 @@ export class OperationTools {
     input: unknown,
     context: McpContext,
     signal: AbortSignal,
+    onWriteConfirmed: () => void,
     idempotencyKey?: string,
   ) {
     this.calls.nameOperation(operation.name);
     try {
-      return { result: await this.save(operation, input, context, signal, idempotencyKey) };
+      return {
+        result: await this.save(
+          operation,
+          input,
+          context,
+          signal,
+          onWriteConfirmed,
+          idempotencyKey,
+        ),
+      };
     } catch (error) {
       if (error instanceof WriteConflict) return error.result();
       if (error instanceof ORPCError) {
@@ -235,6 +250,7 @@ export class OperationTools {
     input: unknown,
     context: McpContext,
     signal: AbortSignal,
+    onWriteConfirmed: () => void,
     idempotencyKey?: string,
   ) {
     const auth = context.authInfo;
@@ -290,6 +306,7 @@ export class OperationTools {
       result = await this.dispatch.write(encoded.request, principal, {
         requestId,
         signal,
+        onWriteConfirmed,
         operation: operation.name,
         agent: auth,
       });

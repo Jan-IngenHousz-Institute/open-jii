@@ -1,4 +1,4 @@
-import { Body, Controller, HttpException, Post } from "@nestjs/common";
+import { Body, Controller, HttpException, Post, Res } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { McpModule } from "@nestjs/mcp";
@@ -6,6 +6,7 @@ import { connectMcpClient } from "@nestjs/mcp/testing";
 import { Test } from "@nestjs/testing";
 import { ORPCError } from "@orpc/server";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
+import type { Response } from "express";
 import type { App } from "supertest/types";
 
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
@@ -57,8 +58,14 @@ const save = vi.fn((_body: unknown): unknown => ({ id, name: "Saved", revision: 
 class WriteRoutes {
   @Post(["protocols", "macros", "workbooks"])
   @CanCreateInOrg()
-  create(@Body() body: unknown) {
-    return save(body);
+  create(@Body() body: unknown, @Res() response: Response) {
+    const result = save(body);
+    if (result === undefined) {
+      response.flushHeaders();
+      setImmediate(() => response.destroy());
+      return;
+    }
+    response.json(result);
   }
 }
 
@@ -355,6 +362,17 @@ describe("direct MCP writes through the HTTP guards", () => {
     );
   });
 
+  it("records success if the connection closes after 2xx headers", async () => {
+    save.mockReturnValueOnce(undefined);
+    const result = await call(...cases[1]);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("Read the item again");
+    expect(finish).toHaveBeenCalledWith(
+      writeId,
+      expect.objectContaining({ outcome: "succeeded", response: null }),
+    );
+  });
+
   it("bounds a large committed response and still records success", async () => {
     save.mockReturnValueOnce({ id, code: "x".repeat(1024 * 1024) });
     const result = await call(...cases[1]);
@@ -380,7 +398,9 @@ describe("direct MCP writes through the HTTP guards", () => {
       try {
         const result = await call(...cases[1]);
         expect(result.isError).toBe(true);
-        expect(JSON.stringify(result.content)).toContain("Check Connected apps");
+        expect(JSON.stringify(result.content)).toContain(
+          phase === "finish" ? "Read the item again" : "Check Connected apps",
+        );
         expect(save).toHaveBeenCalledTimes(phase === "finish" ? 1 : 0);
       } finally {
         limit.mockRestore();

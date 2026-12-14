@@ -41,7 +41,7 @@ export class ConfirmedWriteFailure extends HttpException {
     super(
       tooLarge
         ? "Saved. The answer is larger than 1 MiB. Narrow the request when reading the result. Do not repeat this write."
-        : "Saved, but the answer is unavailable. Read the item again. Do not repeat this write.",
+        : "Saved, but the answer is unavailable. Read the item again. Narrow the request. Do not repeat this write.",
       tooLarge ? 413 : 502,
     );
   }
@@ -63,6 +63,7 @@ export class ReportedOperationFailure extends BadGatewayException {}
 
 /** What a read carries from the MCP call that runs it. */
 export interface OperationCall {
+  onWriteConfirmed?: () => void;
   /** The MCP request's log id, which the read's own log lines then carry. */
   requestId?: string;
   /** The MCP call's: when the caller leaves, the read is abandoned as a browser's would be. */
@@ -196,6 +197,8 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     try {
       signal.throwIfAborted();
       const response = await this.send({ port, method, path, body, nonce, signal });
+      const status = response.statusCode ?? 500;
+      if (access === "write" && status >= 200 && status < 300) caller.onWriteConfirmed?.();
       return await this.readResponse(
         addAbortSignal(signal, response),
         dispatch.bridge,
