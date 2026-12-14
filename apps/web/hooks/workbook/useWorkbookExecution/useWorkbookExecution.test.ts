@@ -675,7 +675,38 @@ describe("useWorkbookExecution", () => {
       await act(() => result.current.runAll());
       expect(inline.body).toMatchObject({ code: "" });
       expect(fallback.called).toBe(false);
-      expect(result.current.executionStates[macro.id].status).toBe("error");
+      const state = result.current.executionStates[macro.id];
+      expect(state.status).toBe("error");
+      expect(state.error).toBeTruthy();
+      expect(state.macroRuns).toEqual([
+        { executionOrder: 1, codeSource: "inline", success: false, error: state.error },
+      ]);
+    });
+
+    it("keeps all device failures from only the last twenty execution orders", async () => {
+      const proto = createProtocolCell();
+      const output = createOutputCell({
+        producedBy: proto.id,
+        data: { value: 1 },
+        deviceResults: [
+          { deviceId: "a", deviceLabel: "A", data: { value: 1 } },
+          { deviceId: "b", deviceLabel: "B", data: { value: 2 } },
+        ],
+      });
+      const macro = createMacroCell();
+      const { result } = renderExecution([proto, output, macro]);
+      server.mount(contract.macros.executeMacro, { status: 413 });
+      for (let i = 0; i < 21; i++) await act(() => result.current.runCell(macro.id));
+      const runs = result.current.executionStates[macro.id].macroRuns;
+      expect(runs).toHaveLength(40);
+      expect(runs?.[0]).toMatchObject({
+        executionOrder: 2,
+        deviceId: "a",
+        codeSource: "saved",
+        success: false,
+      });
+      expect(runs?.at(-1)).toMatchObject({ executionOrder: 21, deviceId: "b" });
+      expect(runs?.every((run) => run.error)).toBe(true);
     });
 
     it("executes macro with preceding output data", async () => {

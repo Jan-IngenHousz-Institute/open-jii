@@ -45,6 +45,8 @@ import {
 
 type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 
+const MACRO_RUN_HISTORY_LIMIT = 20;
+
 type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
   executionOrder: number;
   deviceId?: string;
@@ -220,8 +222,13 @@ export function useWorkbookExecution({
       setExecutionStates((prev) => {
         const existing = prev[cellId] as CellExecutionState | undefined;
         const next = { ...state, executionOrder: existing?.executionOrder };
-        if (existing?.macroRuns)
-          next.macroRuns = [...existing.macroRuns, ...(state.macroRuns ?? [])];
+        if (existing?.macroRuns) {
+          const firstOrder = existing.executionOrder?.at(-MACRO_RUN_HISTORY_LIMIT) ?? 0;
+          next.macroRuns = [
+            ...existing.macroRuns.filter((run) => run.executionOrder >= firstOrder),
+            ...(state.macroRuns ?? []),
+          ];
+        }
         return { ...prev, [cellId]: next };
       });
     },
@@ -443,7 +450,15 @@ export function useWorkbookExecution({
             ? await orpcClient.macros.executeMacroInline({ ...inline, data, context })
             : await orpcClient.macros.executeMacro({ id: cell.payload.macroId, data, context });
         } catch (err) {
-          throw new Error(parseApiError(err)?.message ?? "Macro execution failed");
+          const error = parseApiError(err)?.message ?? "Macro execution failed";
+          macroRuns.push({
+            success: false,
+            codeSource: inline ? "inline" : "saved",
+            error,
+            executionOrder: order,
+            deviceId,
+          });
+          throw new Error(error);
         }
         const { macro_id: _id, output, ...details } = result;
         macroRuns.push({ ...details, executionOrder: order, deviceId });
