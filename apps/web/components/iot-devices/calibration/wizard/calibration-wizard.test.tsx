@@ -1117,8 +1117,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   describe("a refusal from the platform", () => {
     const serials = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
-    const unitMismatchSentence =
-      "iot.calibration.refusal.unitMismatch:A4:CF:12:AA:93:B0:a4cf12aa93b1";
+    const unitMismatchSentence = "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1";
 
     function refusal(code: string, message: string, details?: unknown) {
       return { defined: false, code: "BAD_REQUEST", status: 400, message, data: { code, details } };
@@ -1134,7 +1133,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
 
-      expect(await screen.findByText(unitMismatchSentence)).toBeInTheDocument();
+      expect(await screen.findByText(unitMismatchSentence)).not.toHaveClass("font-mono");
       expect(screen.queryByText("Wrong unit")).not.toBeInTheDocument();
     });
 
@@ -1175,7 +1174,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
 
-      expect(await screen.findByText("The payload misses a series")).toBeInTheDocument();
+      expect(await screen.findByText("The payload misses a series")).toHaveClass("font-mono");
     });
 
     it("shows the message when a unit refusal arrives without both serials", async () => {
