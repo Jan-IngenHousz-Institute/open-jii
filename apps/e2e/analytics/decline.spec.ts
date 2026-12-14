@@ -41,6 +41,11 @@ test("declining in the web banner leaves only a shared decline and timestamp", a
   const beforeReload = events.length;
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.getByText("Disabled", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Your choice applies to openJII and Lab for 365 days. You can change it here.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect.poll(() => events.length).toBeGreaterThan(beforeReload);
   for (const event of events)
     expect(event).toMatchObject({

@@ -1451,7 +1451,7 @@
     "essentialFeatureChecksText": "To decide which features to show you, we ask PostHog. It receives your organization memberships and, from our servers, your email address. These checks set no cookies and create no analytics profile.",
     "essentialStatus": "Status: Always Active",
     "analyticsTitle": "Analytics Cookies",
-    "analyticsDescription": "Your choice applies to openJII and Lab for 365 days. You can change it here or in Lab.",
+    "analyticsDescription": "Your choice applies to openJII and Lab for 365 days. You can change it here.",
     "analyticsPurposeLabel": "Purpose:",
     "analyticsPurposeText": "Product analytics, usage tracking, feature improvement",
     "analyticsProviderLabel": "Provider:",
