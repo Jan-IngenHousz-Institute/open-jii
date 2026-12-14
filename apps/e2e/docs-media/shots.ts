@@ -3,6 +3,7 @@ import postgres from "postgres";
 
 import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
+import { openTimedListChart, openTimedListDashboard } from "../timed-list-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { enterPulseExample, pulseExample } from "./multispeq.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
@@ -236,7 +237,68 @@ const privacyShots: readonly Shot[] = privacyCaptureEmail
     ]
   : [];
 
+const timedListShots: readonly Shot[] = process.env.E2E_STORE_URL
+  ? [
+      ...(["line", "scatter"] as const).map(
+        (type): Shot => ({
+          slug: `timed-list-${type}`,
+          publish: `img/guide/web/timed-list-${type}.webp`,
+          frame: "desktop",
+          route: "/platform",
+          async prepare(page) {
+            await openTimedListChart(page, type, { filtered: true });
+            await page
+              .getByRole("tabpanel", { name: "Data", exact: true })
+              .locator("..")
+              .evaluate((container) => {
+                const heading = [...container.querySelectorAll("h3")].find(
+                  (item) => item.textContent === "Y axis",
+                );
+                if (heading)
+                  container.scrollTop +=
+                    heading.getBoundingClientRect().top - container.getBoundingClientRect().top;
+              });
+            await page
+              .getByText(
+                "Each reading uses its own time (t) and value (v). Filters select rows before readings are expanded.",
+              )
+              .first()
+              .waitFor();
+            await assertNoSecretVisible(page);
+          },
+          scope: `${type} chart with independent timed list points, a scalar baseline and matched second-table readings from the real local ClickHouse store`,
+        }),
+      ),
+      {
+        slug: "timed-list-dashboard",
+        publish: "img/guide/web/timed-list-dashboard.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openTimedListDashboard(page);
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "A dashboard cohort filter selects parent rows before independent list expansion in the real local stack",
+      },
+      {
+        slug: "timed-list-truncation",
+        publish: "img/guide/web/timed-list-truncation.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openTimedListChart(page, "line", { cap: true });
+          await page.getByText(/100,000.*100,001/).scrollIntoViewIfNeeded();
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "A single parent row expands to 100001 readings and the chart reports the 100000 point read cap",
+      },
+    ]
+  : [];
+
 export const SHOTS: readonly Shot[] = [
+  ...timedListShots,
   ...privacyShots,
   {
     slug: "ordered-aggregates-gap",
