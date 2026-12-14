@@ -1,9 +1,13 @@
+import { withPrincipal } from "@/hooks/principal-query-key";
+import { orpc } from "@/lib/orpc";
 import { createOrganizationProfile, createRorOrganization } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { QueryClient, focusManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
+import { FRESH_FOR_MS } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
 import type { OrganizationProfile } from "@repo/api/domains/organization/organization.schema";
@@ -59,6 +63,58 @@ function openDialog(
   );
   return { dialog: screen.getByRole("dialog"), onClose, onLinked, readSpy };
 }
+
+/** The app's own freshness and no garbage collection, so a copy the web holds stays usable. */
+function createAppLikeClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: FRESH_FOR_MS } },
+  });
+}
+
+type ReadAnswer = RorOrganization | { status: number; body: Record<string, unknown> };
+
+/** Answers the record reads in turn; the last answer repeats. */
+function mountReadSequence(answers: ReadAnswer[]) {
+  let reads = 0;
+  server.use(
+    http.get(`${API_URL}/api/v1/ror/organizations/:rorId`, () => {
+      const answer = answers[Math.min(reads, answers.length - 1)];
+      reads += 1;
+      return "status" in answer
+        ? HttpResponse.json(answer.body, { status: answer.status })
+        : HttpResponse.json(answer);
+    }),
+  );
+  return { reads: () => reads };
+}
+
+/** Opens the dialog for the default record on a given client, with reads stubbed elsewhere. */
+function openDialogWith(queryClient: QueryClient, saved: Partial<OrganizationProfile>) {
+  const organization = createOrganizationProfile({ id: "org-1", ...saved });
+  render(
+    <OrganizationRorFillDialog
+      organization={organization}
+      record={searchRow(createRorOrganization())}
+      onClose={vi.fn()}
+      onLinked={vi.fn()}
+      disabled={false}
+      returnFocus={vi.fn()}
+    />,
+    { queryClient },
+  );
+  return { dialog: screen.getByRole("dialog") };
+}
+
+const CHANGED = {
+  status: 409,
+  body: {
+    defined: false,
+    code: "CONFLICT",
+    status: 409,
+    message: "ROR record 04qw24q55 has changed: website",
+    data: { code: "ROR_RECORD_CHANGED" },
+  },
+};
 
 /** Opens the dialog and waits for the record's rows. */
 async function renderDialog(
@@ -319,17 +375,147 @@ describe("<OrganizationRorFillDialog />", () => {
 
   it.each([
     ["ROR cannot be reached", UNREACHABLE, "organizations.ror.dialog.recordUnreachable"],
-    ["the read fails otherwise", { status: 500 }, "organizations.ror.dialog.recordFailed"],
-  ])("says so and offers Cancel only when %s", async (_, read, line) => {
-    const { dialog } = openDialog(EMPTY, createRorOrganization(), read);
+    [
+      "the read fails otherwise",
+      { status: 500, body: {} },
+      "organizations.ror.dialog.recordFailed",
+    ],
+  ])(
+    "says so with Try again and Cancel when %s, and Try again reads it",
+    async (_, failure, line) => {
+      const user = userEvent.setup();
+      const reads = mountReadSequence([failure, createRorOrganization()]);
+      const { dialog } = openDialogWith(createAppLikeClient(), EMPTY);
 
-    expect(await within(dialog).findByText(line, {}, FIND)).toBeVisible();
-    expect(within(dialog).queryByRole("table")).toBeNull();
-    expect(
-      within(dialog)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["common.cancel", expect.stringContaining("Close")]);
+      expect(await within(dialog).findByText(line, {}, FIND)).toBeVisible();
+      expect(within(dialog).queryByRole("table")).toBeNull();
+      expect(
+        within(dialog)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["common.cancel", "errors.tryAgain", expect.stringContaining("Close")]);
+
+      await user.click(within(dialog).getByRole("button", { name: "errors.tryAgain" }));
+
+      expect(await within(dialog).findByRole("table", {}, FIND)).toBeVisible();
+      // The first details to arrive, so nothing has changed.
+      expect(within(dialog).queryByText("organizations.ror.dialog.changed")).toBeNull();
+      expect(reads.reads()).toBe(2);
+    },
+  );
+
+  describe("the record it shows", () => {
+    const before = createRorOrganization();
+    const after = createRorOrganization({
+      fill: { ...before.fill, website: "https://changed.example.org/" },
+    });
+    const recordKey = withPrincipal(
+      orpc.ror.getRorOrganization.queryKey({ input: { rorId: "04qw24q55" } }),
+      undefined,
+    );
+    /**
+     * Refetches the record the way the app does in the background, outside the dialog, and
+     * lets React render whatever that changes.
+     */
+    const refetchInBackground = (queryClient: QueryClient) =>
+      act(async () => {
+        await queryClient.refetchQueries({ queryKey: orpc.ror.getRorOrganization.key() });
+        // Observers hear of it on a later tick; give any that would re-render the time to.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+    it("does not reload the record when the window regains focus after the freshness window", async () => {
+      const reads = mountReadSequence([before, after]);
+      const queryClient = createAppLikeClient();
+      const { dialog } = openDialogWith(queryClient, { ...DIFFERENT, location: null });
+      await within(dialog).findByRole("table", {}, FIND);
+      const later = Date.now() + 2 * FRESH_FOR_MS;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+
+      try {
+        await act(async () => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+      } finally {
+        clock.mockRestore();
+        focusManager.setFocused(undefined);
+      }
+
+      expect(reads.reads()).toBe(1);
+      expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(before.fill.website ?? "");
+      expect(within(dialog).queryByText("organizations.ror.dialog.changed")).toBeNull();
+    });
+
+    it("starts the rows and ticks over under the changed line when another reader reloads a changed record", async () => {
+      const user = userEvent.setup();
+      const reads = mountReadSequence([before, after]);
+      const link = mountLink({ location: before.fill.location });
+      const queryClient = createAppLikeClient();
+      const { dialog } = openDialogWith(queryClient, { ...DIFFERENT, location: null });
+      await within(dialog).findByRole("table", {}, FIND);
+      await user.click(fillBox(dialog, "website"));
+
+      await refetchInBackground(queryClient);
+
+      expect(reads.reads()).toBe(2);
+      expect(within(dialog).getByText("organizations.ror.dialog.changed")).toBeVisible();
+      expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(after.fill.website ?? "");
+      expect(fillBox(dialog, "website")).not.toBeChecked();
+      expect(fillBox(dialog, "location")).toBeChecked();
+
+      await user.click(
+        within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:1" }),
+      );
+
+      await waitFor(() => expect(link.called).toBe(true));
+      expect(link.body).toEqual({ rorId: "04qw24q55", fill: ["location"], shown: after.fill });
+    });
+
+    it("is read again on opening, though the web holds a copy", async () => {
+      const reads = mountReadSequence([after]);
+      const queryClient = createAppLikeClient();
+      queryClient.setQueryData(recordKey, before);
+
+      const { dialog } = openDialogWith(queryClient, { ...DIFFERENT, location: null });
+
+      // Reading, not the copy, until the answer lands.
+      expect(within(dialog).getByText("organizations.ror.dialog.loading")).toBeVisible();
+      expect(within(dialog).queryByRole("table")).toBeNull();
+      await within(dialog).findByRole("table", {}, FIND);
+      expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(after.fill.website ?? "");
+      expect(reads.reads()).toBe(1);
+    });
+
+    it("stays on the failed reload, with Try again, when a background refetch succeeds", async () => {
+      const user = userEvent.setup();
+      const reads = mountReadSequence([before, UNREACHABLE, after]);
+      server.mount(contract.organizations.linkOrganizationRor, CHANGED);
+      const queryClient = createAppLikeClient();
+      const { dialog } = openDialogWith(queryClient, { ...DIFFERENT, location: null });
+      await within(dialog).findByRole("table", {}, FIND);
+      await user.click(
+        within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:1" }),
+      );
+      await within(dialog).findByText("organizations.ror.dialog.recordUnreachable", {}, FIND);
+
+      await refetchInBackground(queryClient);
+
+      expect(reads.reads()).toBe(3);
+      expect(queryClient.getQueryState(recordKey)?.status).toBe("success");
+      expect(within(dialog).getByText("organizations.ror.dialog.recordUnreachable")).toBeVisible();
+      expect(within(dialog).queryByText("organizations.ror.dialog.loading")).toBeNull();
+      expect(within(dialog).queryByRole("table")).toBeNull();
+
+      await user.click(within(dialog).getByRole("button", { name: "errors.tryAgain" }));
+
+      expect(
+        await within(dialog).findByText("organizations.ror.dialog.changed", {}, FIND),
+      ).toBeVisible();
+      expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(after.fill.website ?? "");
+      expect(reads.reads()).toBe(4);
+    });
   });
 
   describe("when the re-read after a refused link fails", () => {

@@ -43,6 +43,43 @@ const FILL_FIELDS = zOrganizationRorFillField.options;
 
 type Blocked = "rorHasNone" | "noMatchingType" | "alreadyMatches" | null;
 
+type Fill = RorOrganization["fill"];
+
+/** The dialog's own re-read of the record, after a refused link or Try again. */
+type Reload = { status: "idle" } | { status: "reading" } | { status: "failed"; error: unknown };
+
+/** What the dialog shows in place of the rows, or the record whose rows it shows. */
+type RecordView =
+  | { status: "reading" }
+  | { status: "failed"; error: unknown }
+  | { status: "ready"; record: RorOrganization };
+
+const fillKey = (fill: Fill) => JSON.stringify([fill.type, fill.location, fill.website]);
+
+/**
+ * The checks run in this order. A copy the web kept before the dialog opened is never shown:
+ * the opening read must land first, and if it fails that is a failure even with a copy in hand.
+ */
+function recordView({
+  reload,
+  isFetchedAfterMount,
+  hasShownRecord,
+  error,
+  record,
+}: {
+  reload: Reload;
+  isFetchedAfterMount: boolean;
+  hasShownRecord: boolean;
+  error: unknown;
+  record: RorOrganization | undefined;
+}): RecordView {
+  if (reload.status !== "idle") return reload;
+  if (!isFetchedAfterMount) return { status: "reading" };
+  if (!hasShownRecord && error) return { status: "failed", error };
+  if (record) return { status: "ready", record };
+  return { status: "reading" };
+}
+
 // Addresses break anywhere so the three columns fit a phone; other values break between words.
 function valueCellClass(field: OrganizationRorFillField): string {
   return field === "website" ? "wrap-anywhere whitespace-normal" : "whitespace-normal";
@@ -71,8 +108,11 @@ function rorFillRows(
 /**
  * Confirms a ROR link and which of the record's details to copy. The details are read from
  * the record, not taken from the search row, and the link sends back what was shown, so a
- * record that changed in between is refused rather than written. "On openJII now" is the
- * saved organization, not the settings form, because the link writes over what is saved.
+ * record that changed in between is refused rather than written. The record is read afresh on
+ * opening and again only after a refusal or Try again. Should it change anyway, the rows and
+ * ticks start over under the changed line, so no tick stands for details no longer shown.
+ * "On openJII now" is the saved organization, not the settings form, because the link writes
+ * over what is saved.
  */
 export function OrganizationRorFillDialog({
   organization,
@@ -93,19 +133,29 @@ export function OrganizationRorFillDialog({
 }) {
   const { t } = useTranslation();
   const { mutate: link, isPending } = useLinkOrganizationRor();
-  const { data: record, error, refetch } = useRorOrganization(picked.rorId);
-  // Bumped once a refused link has re-read the record, so its rows and ticks start over.
-  const [version, setVersion] = useState(0);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  // A failed re-read keeps the old record in the query, which must not be shown as current.
-  const [hasReloadFailed, setHasReloadFailed] = useState(false);
+  const {
+    data: record,
+    error,
+    isFetchedAfterMount,
+    refetch,
+  } = useRorOrganization(picked.rorId, { reloadInBackground: false });
+  const [reload, setReload] = useState<Reload>({ status: "idle" });
+  const [firstShown, setFirstShown] = useState<Fill | null>(null);
 
-  const showNewDetails = async () => {
-    setIsRefreshing(true);
+  const view = recordView({
+    reload,
+    isFetchedAfterMount,
+    hasShownRecord: firstShown !== null,
+    error,
+    record,
+  });
+
+  if (view.status === "ready" && firstShown === null) setFirstShown(view.record.fill);
+
+  const readAgain = async () => {
+    setReload({ status: "reading" });
     const reread = await refetch();
-    setHasReloadFailed(reread.isError);
-    if (!reread.isError) setVersion((current) => current + 1);
-    setIsRefreshing(false);
+    setReload(reread.isError ? { status: "failed", error: reread.error } : { status: "idle" });
   };
 
   const submit = (shown: RorOrganization, fill: OrganizationRorFillField[]) => {
@@ -118,7 +168,7 @@ export function OrganizationRorFillDialog({
           onClose();
         },
         onError: (linkError) => {
-          if (isRorRecordChanged(linkError)) void showNewDetails();
+          if (isRorRecordChanged(linkError)) void readAgain();
         },
       },
     );
@@ -144,23 +194,23 @@ export function OrganizationRorFillDialog({
           <DialogDescription>{t("organizations.ror.dialog.description")}</DialogDescription>
         </DialogHeader>
 
-        {record && !isRefreshing && !hasReloadFailed ? (
+        {view.status === "ready" ? (
           <FillChoice
-            key={version}
+            key={fillKey(view.record.fill)}
             organization={organization}
-            record={record}
-            hasChanged={version > 0}
+            record={view.record}
+            hasChanged={firstShown !== null && fillKey(firstShown) !== fillKey(view.record.fill)}
             isPending={isPending}
             disabled={disabled}
             onCancel={onClose}
-            onSubmit={(fill) => submit(record, fill)}
+            onSubmit={(fill) => submit(view.record, fill)}
           />
         ) : (
           <>
             <DialogBody>
-              {error && !isRefreshing ? (
+              {view.status === "failed" ? (
                 <p className="text-destructive text-sm">
-                  {isRorUnavailable(error)
+                  {isRorUnavailable(view.error)
                     ? t("organizations.ror.dialog.recordUnreachable")
                     : t("organizations.ror.dialog.recordFailed")}
                 </p>
@@ -175,8 +225,8 @@ export function OrganizationRorFillDialog({
               <Button variant="ghost" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
-              {hasReloadFailed && !isRefreshing ? (
-                <Button onClick={() => void showNewDetails()}>{t("errors.tryAgain")}</Button>
+              {view.status === "failed" ? (
+                <Button onClick={() => void readAgain()}>{t("errors.tryAgain")}</Button>
               ) : null}
             </DialogFooter>
           </>
