@@ -19,7 +19,8 @@ locals {
   serving_store_feed = true
 
   # Dev's always-on pipelines run on weekdays between these hours. The stream keeps a week, so what
-  # arrives over a weekend waits for Monday's start.
+  # arrives over a weekend waits for Monday's start. The bundle's dev schedules carry the same hours
+  # (apps/data/resources/pipeline_hours.job.yml), so change both in one pull request.
   pipeline_hours = {
     start_hour = 7
     stop_hour  = 19
