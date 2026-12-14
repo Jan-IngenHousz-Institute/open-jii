@@ -1,14 +1,15 @@
-import { QRCodeSVG } from "qrcode.react";
+import { QrCode } from "@repo/ui/components/qr-code";
 
 import type { SeedLabel } from "../../modules/seeds/core/models/label.ts";
 
 export function PrintedSeedLabel({ label }: { label: SeedLabel }) {
   return (
     <div className="seed-packet-label">
-      <QRCodeSVG
+      <QrCode
         value={label.scanText}
         size={88}
-        marginSize={4}
+        level="L"
+        color="#000000"
         title={`Seed packet ${label.packetCode}`}
       />
       <div className="seed-label-text">

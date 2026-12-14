@@ -50,7 +50,7 @@ describe("QrCode", () => {
     expect(paths(container).background?.getAttribute("d")).toBe(`M0,0 h${width}v${width}H0z`);
   });
 
-  it("keeps a three-prop signature, so no call site can override the colours", () => {
+  it("keeps the default ink when size and class are set", () => {
     const { container } = render(<QrCode value={VALUE} size={132} className="rounded-md" />);
     const svg = container.querySelector("svg");
 
@@ -58,6 +58,17 @@ describe("QrCode", () => {
     expect(svg).toHaveAttribute("width", "132");
     expect(svg).toHaveClass("rounded-md");
     expect(paths(container).foreground?.getAttribute("fill")).toBe("#18181b");
+  });
+
+  it("preserves the module matrix and title of a black level L label", () => {
+    const label = { value: VALUE, size: 88, title: "Instrument" };
+    const original = render(<QRCodeSVG {...label} marginSize={4} />).container;
+    const shared = render(<QrCode {...label} level="L" color="#000000" />).container;
+    expect(shared.querySelector("title")).toHaveTextContent(label.title);
+    expect(paths(shared).foreground).toHaveAttribute("fill", "#000000");
+    expect(paths(shared).foreground?.getAttribute("d")).toBe(
+      paths(original).foreground?.getAttribute("d"),
+    );
   });
 
   it("encodes the value it is given", () => {

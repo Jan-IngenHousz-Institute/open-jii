@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page, Route } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import jsQR from "jsqr";
 import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
@@ -1499,6 +1500,33 @@ test("finder waits for hydration before accepting filter changes after reload", 
   }
 });
 
+async function decodeLabel(svg: Locator) {
+  const { pixels, size } = await svg.evaluate((node) => {
+    if (!(node instanceof SVGSVGElement)) throw new Error("Missing QR label");
+    const canvas = document.createElement("canvas");
+    const size = node.viewBox.baseVal.width * 4;
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No canvas");
+    context.scale(4, 4);
+    for (const path of node.querySelectorAll("path")) {
+      context.fillStyle = getComputedStyle(path).fill;
+      context.fill(new Path2D(path.getAttribute("d") ?? ""));
+    }
+    return { pixels: Array.from(context.getImageData(0, 0, size, size).data), size };
+  });
+  return jsQR(new Uint8ClampedArray(pixels), size, size)?.data;
+}
+
+test("printed equipment labels decode to the canonical asset URL", async ({ page }) => {
+  await signIn(page, "member");
+  await page.goto(`${origin}/labels?tags=%5B%22AMB-0001%22%5D`);
+  await page.emulateMedia({ media: "print" });
+  expect(await decodeLabel(page.locator(".instrument-label svg"))).toBe(
+    "https://lab.openjii.org/assets/AMB-0001",
+  );
+});
+
 for (const width of [320, 1280]) {
   test(`seed labels queue, downloads, exact packet resolution and manual scan: ${width}`, async ({
     page,
@@ -1545,6 +1573,9 @@ for (const width of [320, 1280]) {
     const paper = await page.context().newPage();
     await paper.setContent(html);
     await paper.emulateMedia({ media: "print" });
+    expect(await decodeLabel(paper.locator(".seed-packet-label svg"))).toBe(
+      "https://lab.openjii.org/l/S01234567",
+    );
     const label = await paper.locator(".seed-packet-label").boundingBox();
     expect(label?.width).toBeCloseTo((62 * 96) / 25.4, 0);
     expect(label?.height).toBeCloseTo((28 * 96) / 25.4, 0);

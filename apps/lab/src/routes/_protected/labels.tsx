@@ -1,9 +1,9 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { QRCodeSVG } from "qrcode.react";
 import { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
+import { QrCode } from "@repo/ui/components/qr-code";
 
 import { labelOrigin } from "../../modules/equipment/presentation/csv.functions.ts";
 import { registerQuery } from "../../modules/equipment/presentation/register-query.ts";
@@ -34,10 +34,11 @@ function Labels() {
             // oxlint-disable-next-line theme/tokens -- QR labels must print black on white regardless of theme.
             className="instrument-label flex items-center gap-3 rounded-md border bg-white p-3 text-black"
           >
-            <QRCodeSVG
+            <QrCode
               value={new URL(`/assets/${encodeURIComponent(unit.assetTag)}`, origin).toString()}
               size={88}
-              marginSize={4}
+              level="L"
+              color="#000000"
               title={unit.assetTag}
             />
             <div className="min-w-0">

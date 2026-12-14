@@ -2,12 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 
-/**
- * Scanners assume dark modules on a light field, and the QR spec requires a
- * four-module quiet zone around them. Both are fixed here rather than tied to
- * theme tokens: a themed code inverts in dark mode and a transparent one has no
- * quiet zone at all, and either failure is invisible to whoever displays it.
- */
+// A solid white field and four quiet modules keep labels scannable in either theme.
 const FOREGROUND = "#18181b";
 const BACKGROUND = "#ffffff";
 const QUIET_ZONE_MODULES = 4;
@@ -18,16 +13,27 @@ interface QrCodeProps {
   /** Rendered edge length in pixels, quiet zone included. */
   size?: number;
   className?: string;
+  title?: string;
+  level?: "L" | "M" | "Q" | "H";
+  color?: string;
 }
 
-export function QrCode({ value, size = 192, className }: QrCodeProps) {
+export function QrCode({
+  value,
+  size = 192,
+  className,
+  title,
+  level = "M",
+  color = FOREGROUND,
+}: QrCodeProps) {
   return (
     <QRCodeSVG
       value={value}
       size={size}
-      level="M"
+      title={title}
+      level={level}
       bgColor={BACKGROUND}
-      fgColor={FOREGROUND}
+      fgColor={color}
       marginSize={QUIET_ZONE_MODULES}
       className={className}
     />
