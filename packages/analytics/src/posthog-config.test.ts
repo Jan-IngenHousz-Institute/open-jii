@@ -1,16 +1,24 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
-import { createPostHogClientConfig } from "./posthog-config.ts";
+import { browserConfig } from "./browser/browser-config.ts";
 
-describe("createPostHogClientConfig", () => {
+const configuration = (accepted = true) =>
+  browserConfig(
+    { service: "web", environment: "prod", routeTemplate: (path) => path, events: {} },
+    accepted,
+    new AbortController().signal,
+  );
+
+describe("web browser configuration", () => {
   it("keeps dead-click capture off whatever the project settings say", () => {
-    const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com");
+    const config = configuration();
 
     expect(config.capture_dead_clicks).toBe(false);
   });
 
   it("masks the token query parameter in every URL it records", () => {
-    const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com");
+    const config = configuration();
 
     expect(config.mask_personal_data_properties).toBe(true);
     expect(config.custom_personal_data_properties).toEqual(["token"]);
@@ -19,9 +27,8 @@ describe("createPostHogClientConfig", () => {
   describe("the session replay network mask", () => {
     const TOKEN = "eyJ2IjoxfQ.c2lnbmF0dXJl";
     const mask = (name: string) => {
-      const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com");
-      const maskRequest = config.session_recording?.maskCapturedNetworkRequestFn;
-      if (!maskRequest) throw new Error("No maskCapturedNetworkRequestFn in the client config");
+      const config = configuration();
+      const maskRequest = config.session_recording.maskCapturedNetworkRequestFn;
       return maskRequest({ name, method: "POST", initiatorType: "fetch" });
     };
 
@@ -37,32 +44,28 @@ describe("createPostHogClientConfig", () => {
 
     it("takes the token out of the page's query string", () => {
       expect(mask(`https://openjii.org/en-US/unsubscribe?token=${TOKEN}`).name).toBe(
-        "https://openjii.org/en-US/unsubscribe?token=[redacted]",
+        "https://openjii.org/en-US/unsubscribe",
       );
     });
 
-    it("leaves any other request as it was", () => {
+    it("strips even non-token query parameters", () => {
       const name = "https://openjii.org/_next/static/chunks/main.js?v=2";
 
-      expect(mask(name)).toEqual({ name, method: "POST", initiatorType: "fetch" });
+      expect(mask(name)).toEqual({
+        name: name.split("?")[0],
+        method: "POST",
+        initiatorType: "fetch",
+      });
     });
   });
 
-  it("keeps the network mask beside a caller's own session recording options", () => {
-    const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com", {
-      session_recording: { recordCrossOriginIframes: true },
-    });
-
-    expect(config.session_recording?.recordCrossOriginIframes).toBe(true);
-    expect(config.session_recording?.maskCapturedNetworkRequestFn).toBeTypeOf("function");
+  it("keeps credentials on same-origin requests", () => {
+    expect(configuration().api_host).toBe("/ingest");
+    expect(configuration().fetch_options.credentials).toBe("same-origin");
   });
 
-  it("lets the caller's options win over the defaults", () => {
-    const config = createPostHogClientConfig("/ingest", "https://eu.posthog.com", {
-      capture_pageview: false,
-    });
-
-    expect(config.capture_pageview).toBe(false);
-    expect(config.api_host).toBe("/ingest");
+  it("disables replay until accepted", () => {
+    expect(configuration(false).disable_session_recording).toBe(true);
+    expect(configuration().disable_session_recording).toBe(false);
   });
 });
