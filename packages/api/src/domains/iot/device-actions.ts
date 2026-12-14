@@ -25,6 +25,7 @@ export const DEVICE_ACTION_ACCESS = {
   viewFirmwareHistory: { access: "read" },
   viewCalibrationHistory: { access: "read" },
   onboard: { access: "manage" },
+  addToGroup: { access: "manage" },
   retire: { access: "manage" },
   reinstate: { access: "manage" },
   delete: { access: "manage" },
@@ -43,10 +44,20 @@ export const DEVICE_ACTION_ACCESS = {
 
 export type DeviceAction = keyof typeof DEVICE_ACTION_ACCESS;
 
-/** Whether a caller's device capabilities reach an action's level. Organization roles are checked where the action runs. */
+/** The actions whose row needs no organization role, so device access alone decides them. */
+export type DeviceActionWithoutOrgRole = {
+  [Action in DeviceAction]: (typeof DEVICE_ACTION_ACCESS)[Action] extends { orgRoles: unknown }
+    ? never
+    : Action;
+}[DeviceAction];
+
+/**
+ * Whether a caller's device capabilities reach an action's level. Capabilities carry
+ * no organization role, so an action whose row needs one cannot be asked here.
+ */
 export function allowsDeviceAction(
   capabilities: Pick<ResourceCapabilities, "canManage">,
-  action: DeviceAction,
+  action: DeviceActionWithoutOrgRole,
 ): boolean {
   const rule: DeviceActionRule = DEVICE_ACTION_ACCESS[action];
 

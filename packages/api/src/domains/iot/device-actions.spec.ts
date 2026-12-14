@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { allowsDeviceAction, DEVICE_ACTION_ACCESS } from "./device-actions.ts";
-import type { DeviceAccess } from "./device-actions.ts";
+import type { DeviceAccess, DeviceActionWithoutOrgRole } from "./device-actions.ts";
 
 function actionsAt(access: DeviceAccess): string[] {
   return Object.entries(DEVICE_ACTION_ACCESS)
@@ -21,6 +21,7 @@ describe("DEVICE_ACTION_ACCESS", () => {
 
   it("asks Can edit for every action that changes a device or a unit", () => {
     expect(actionsAt("manage").sort()).toEqual([
+      "addToGroup",
       "approveCalibration",
       "calibrate",
       "checkUnit",
@@ -68,10 +69,17 @@ describe("DEVICE_ACTION_ACCESS", () => {
     expect(allowsDeviceAction(viewer, "writeCalibration")).toBe(false);
   });
 
-  it("shows an editor every action", () => {
+  it("shows an editor every action it can be asked about", () => {
     const editor = { canManage: true };
 
     expect(allowsDeviceAction(editor, "viewCalibrationHistory")).toBe(true);
     expect(allowsDeviceAction(editor, "calibrate")).toBe(true);
+  });
+
+  it("cannot be asked about an action that also needs an organization role", () => {
+    expectTypeOf(allowsDeviceAction).parameter(1).toEqualTypeOf<DeviceActionWithoutOrgRole>();
+    expectTypeOf<"calibrate">().toMatchTypeOf<DeviceActionWithoutOrgRole>();
+    expectTypeOf<"move">().not.toMatchTypeOf<DeviceActionWithoutOrgRole>();
+    expectTypeOf<"deliverOverTheAir">().not.toMatchTypeOf<DeviceActionWithoutOrgRole>();
   });
 });
