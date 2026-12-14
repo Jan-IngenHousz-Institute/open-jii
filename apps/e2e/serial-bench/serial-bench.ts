@@ -16,14 +16,10 @@ export interface TrafficEntry {
   text: string;
 }
 
-export interface Pacing {
-  /** The most bytes one read hands the page. */
-  chunkSize: number;
-  /** The gap before each chunk, so no reply lands in the tick of the write that asked for it. */
-  chunkGapMs: number;
-}
-
-const DEFAULT_PACING: Pacing = { chunkSize: 8, chunkGapMs: 3 };
+/** The most bytes one read hands the page. */
+const CHUNK_SIZE = 8;
+/** The gap before each chunk, so no reply lands in the tick of the write that asked for it. */
+const CHUNK_GAP_MS = 3;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -34,11 +30,9 @@ export class SerialBench {
   private readonly unplugged = new Set<string>();
   private chosen: string | null = null;
   private delivery: Promise<void> = Promise.resolve();
+  private readonly failures: string[] = [];
 
-  constructor(
-    private readonly link: PageLink,
-    private readonly pacing: Pacing = DEFAULT_PACING,
-  ) {}
+  constructor(private readonly link: PageLink) {}
 
   plug(unit: SimulatedUnit): void {
     this.units.set(unit.id, unit);
@@ -72,9 +66,9 @@ export class SerialBench {
     return this.joined(unitId, "fromUnit");
   }
 
-  /** Resolves once every reply queued so far has reached the page. */
-  settled(): Promise<void> {
-    return this.delivery;
+  /** Replies that never reached the page, each with the reason its delivery failed. */
+  get failedDeliveries(): readonly string[] {
+    return [...this.failures];
   }
 
   requestPort(): string | null {
@@ -92,13 +86,20 @@ export class SerialBench {
     this.record(portId, "toUnit", text);
     const reply = unit.receive(text);
     if (reply.length > 0) {
-      this.delivery = this.delivery.then(() => this.send(portId, reply));
+      // One failed delivery is recorded, and the replies queued after it still go out.
+      this.delivery = this.delivery
+        .then(() => this.send(portId, reply))
+        .catch((error: unknown) => {
+          this.failures.push(
+            `${portId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
     }
   }
 
   private async send(portId: string, reply: string): Promise<void> {
     for (const chunk of this.chunks(reply)) {
-      await sleep(this.pacing.chunkGapMs);
+      await sleep(CHUNK_GAP_MS);
       if (this.unplugged.has(portId)) {
         return;
       }
@@ -110,7 +111,7 @@ export class SerialBench {
 
   /** At least two chunks for any reply longer than one byte, as a real port splits them. */
   private chunks(reply: string): string[] {
-    const size = Math.max(1, Math.min(this.pacing.chunkSize, Math.ceil(reply.length / 2)));
+    const size = Math.max(1, Math.min(CHUNK_SIZE, Math.ceil(reply.length / 2)));
     const chunks: string[] = [];
     for (let start = 0; start < reply.length; start += size) {
       chunks.push(reply.slice(start, start + size));

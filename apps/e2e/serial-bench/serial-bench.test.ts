@@ -7,9 +7,15 @@ import type { SerialStandIn, SimulatedPort } from "./serial-stand-in.ts";
 
 const SHOUTER: SimulatedUnit = { id: "shouter", receive: (text) => text.toUpperCase() };
 
-function wiredBench() {
+/** A bench wired to a stand-in, whose first `failingDeliveries` deliveries reject as a navigating page does. */
+function wiredBench(failingDeliveries = 0) {
+  let failuresLeft = failingDeliveries;
   const bench = new SerialBench({
     deliver: (portId, chunk) => {
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        return Promise.reject(new Error("Execution context was destroyed"));
+      }
       standIn.deliver(portId, chunk);
       return Promise.resolve();
     },
@@ -115,6 +121,20 @@ describe("the simulated serial ports", () => {
 
     expect(bench.written("shouter")).toBe("par\n");
     expect(bench.answered("shouter")).toBe("PAR\n");
+  });
+
+  it("records a reply that never reached the page and still delivers the next one", async () => {
+    const { bench, serial } = wiredBench(1);
+    bench.choose("shouter");
+    const port = await serial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    await write(port, "lost\n");
+    await write(port, "par\n");
+    const chunks = await readUntil(port, "PAR\n");
+
+    expect(chunks.join("")).toBe("PAR\n");
+    expect(bench.failedDeliveries).toEqual(["shouter: Execution context was destroyed"]);
   });
 
   it("unplugging fires disconnect at the port and fails its reader", async () => {

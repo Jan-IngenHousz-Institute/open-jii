@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as base } from "../fixtures.ts";
+import { test as base, expect } from "../fixtures.ts";
 import { SerialBench } from "./serial-bench.ts";
 import { serialStandInScript } from "./serial-stand-in.ts";
 import type { SerialStandIn } from "./serial-stand-in.ts";
@@ -38,6 +38,8 @@ export async function attachSerialBench(page: Page): Promise<SerialBench> {
 
 export const test = base.extend<{ serialBench: SerialBench }>({
   serialBench: async ({ page }, use) => {
-    await use(await attachSerialBench(page));
+    const bench = await attachSerialBench(page);
+    await use(bench);
+    expect(bench.failedDeliveries, "replies that never reached the page").toEqual([]);
   },
 });
