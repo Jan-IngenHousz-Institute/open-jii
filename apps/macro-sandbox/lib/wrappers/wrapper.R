@@ -203,8 +203,9 @@ for (item in batch_items) {
   } else {
     error_kind <- "runtime_error"
     tryCatch({
-    # 1s per-item timeout
-    setTimeLimit(cpu = 1.0, elapsed = 1.0, transient = TRUE)
+    limit <- 1.0
+    started <- proc.time()[["elapsed"]]
+    setTimeLimit(cpu = limit, elapsed = limit, transient = TRUE)
     on.exit(setTimeLimit(cpu = Inf, elapsed = Inf, transient = FALSE))
     
     eval(parsed_code, envir = run_env)
@@ -228,11 +229,13 @@ for (item in batch_items) {
       output = output
     )
   }, error = function(e) {
+    # R reports both time limits as simpleError with no distinct timeout class.
+    timed_out <- e$message %in% c("reached elapsed time limit", "reached CPU time limit") &&
+      proc.time()[["elapsed"]] - started >= limit - 0.05
     list(
       id = item$id,
       success = FALSE,
-      # R reports both time limits as simpleError with no distinct timeout class.
-      errorKind = if (e$message %in% c("reached elapsed time limit", "reached CPU time limit")) "timeout" else error_kind,
+      errorKind = if (timed_out) "timeout" else error_kind,
       error = as.character(e$message)
     )
   })

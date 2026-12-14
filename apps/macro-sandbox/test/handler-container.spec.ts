@@ -27,6 +27,7 @@ interface LangSpec {
 
 const JAVASCRIPT_PORT = 9101;
 const PYTHON_PORT = 9102;
+const R_PORT = 9103;
 
 // Unique localhost tags rebuilt every run, so stale images cannot satisfy the suite.
 const LANGS: LangSpec[] = [
@@ -57,7 +58,7 @@ const LANGS: LangSpec[] = [
     language: "r",
     image: "localhost/macro-sandbox-passthrough-r",
     dockerfile: "functions/r/Dockerfile.local",
-    port: 9103,
+    port: R_PORT,
     echoScript: "output$seen <- json; invisible(NULL)",
     isolationScript: 'if (isTRUE(json$fail)) stop("boom"); output$tag <- json$tag',
     unsendableScript: "output$value <- if (isTRUE(json$bad)) emptyenv() else 1",
@@ -245,6 +246,17 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     });
   }
 
+  it.each(["reached elapsed time limit", "reached CPU time limit"])(
+    "keeps an immediate R error with the text %s as a runtime error",
+    async (message) => {
+      const response = await invoke(R_PORT, {
+        script: b64(`stop("${message}")`),
+        items: [{ id: "error", data: {} }],
+      });
+      expect(response.results[0]).toMatchObject({ errorKind: "runtime_error", error: message });
+    },
+  );
+
   describe("javascript errors", () => {
     it("reads errors with the original descriptor helper and keeps the next row intact", async () => {
       const response = await invoke(JAVASCRIPT_PORT, {
@@ -385,6 +397,22 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("python input errors", () => {
+    it("preserves the timeout message and continues with the next item", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64('if json.get("slow"):\n    while True: pass\noutput["ok"] = True'),
+        items: [
+          { id: "timeout", data: { slow: true } },
+          { id: "good", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results[0]).toMatchObject({
+        errorKind: "timeout",
+        error: "TimeoutError: Script execution timed out",
+      });
+      expect(response.results[1]).toMatchObject({ success: true, output: { ok: true } });
+    });
+
     it("distinguishes deleted keys from absent keys and keeps running siblings", async () => {
       const response = await invoke(PYTHON_PORT, {
         script: b64(
