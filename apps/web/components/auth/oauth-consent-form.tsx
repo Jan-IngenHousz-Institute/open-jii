@@ -17,6 +17,7 @@ type ConsentError =
 
 interface ConsentDetails {
   name: string;
+  hadWriteGrant?: boolean;
   email: string;
   clientHost?: string;
   redirectHost: string;
@@ -37,7 +38,11 @@ type OAuthConsentFormProps =
 export function OAuthConsentForm(props: OAuthConsentFormProps) {
   const { t } = useTranslation();
   const [submissionError, setSubmissionError] = useState<ConsentError>();
-  const [allowWrites, setAllowWrites] = useState(false);
+  const [allowWrites, setAllowWrites] = useState(
+    "app" in props &&
+      !!props.app.hadWriteGrant &&
+      props.app.permissionKeys.includes("auth.consent.write"),
+  );
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<"approved" | "declined">();
   const submitStarted = useRef(false);
@@ -111,6 +116,15 @@ export function OAuthConsentForm(props: OAuthConsentFormProps) {
                   </li>
                 ))}
             </ul>
+          )}
+          {app.hadWriteGrant && (
+            <p className="text-sm">
+              {t(
+                app.permissionKeys.includes("auth.consent.write")
+                  ? "auth.consent.removeWrites"
+                  : "auth.consent.loseWrites",
+              )}
+            </p>
           )}
           {app.permissionKeys.includes("auth.consent.write") && (
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm [overflow-wrap:anywhere]">

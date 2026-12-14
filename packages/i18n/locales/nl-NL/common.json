@@ -1072,6 +1072,8 @@
     "consent": {
       "changes": "Als je ook wijzigingen toestaat, kan {{app}} alles wat je in openJII kunt bewerken aanmaken, bewerken en publiceren. De app kan ook je werk delen, mensen uitnodigen en wijzigen wie je werk kan zien. Als een experiment naar een nieuwe werkboekversie gaat, verandert wat er in het veld wordt uitgevoerd. {{app}} kan niets verwijderen of macro’s en protocollen uitvoeren. openJII toont elke wijziging van {{app}} onder Gekoppelde apps. Na het verbreken van de verbinding kan de app geen wijzigingen meer aanbrengen. Eerdere wijzigingen blijven behouden.",
       "share": "Als je toestemming geeft, kan {{app}} alles lezen wat je in openJII kunt openen, inclusief privé-experimenten, metingen en zichtbare gegevens van deelnemers. Dit omvat ook je naam, e-mailadres, organisaties en rollen. De app kan ook de resultaten lezen van concepten die je in de editor uitvoert. openJII stuurt de resultaten naar {{app}} en de aanbieder. Je beslist zelf of je deze gegevens deelt en bent daarvoor verantwoordelijk. Lees eerst de voorwaarden van de aanbieder. De verbinding verbreken haalt gedeelde gegevens niet terug.",
+      "removeWrites": "Deze app mag al wijzigingen aanbrengen. Haal het vinkje weg en kies Goedkeuren om de schrijftoegang in te trekken.",
+      "loseWrites": "Als je dit verzoek goedkeurt, verliest de app de huidige schrijftoegang.",
       "allowWrites": "Wijzigingen toestaan (optioneel)",
       "write": "Kan werk dat je kunt bewerken aanmaken, bewerken, publiceren en delen, mensen uitnodigen en de zichtbaarheid wijzigen",
       "title": "{{app}} verbinden",

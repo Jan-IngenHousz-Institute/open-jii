@@ -61,6 +61,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.mocked(headers).mockResolvedValue(new Headers({ cookie: sessionCookie }));
   mountSession();
+  server.use(http.get(`${provider}/get-consents`, () => HttpResponse.json([])));
 });
 
 afterEach(() => {
@@ -173,6 +174,33 @@ describe("App consent", () => {
       );
     },
   );
+
+  it("shows an existing grant checked and explains how to withdraw it", async () => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json([
+          { clientId: "research-app", userId: createSession().user.id, hasWriteGrant: true },
+        ]),
+      ),
+    );
+    await showConsent(request({ scope: "openid openjii:read openjii:write", prompt: "consent" }));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.getByText(common.auth.consent.removeWrites)).toBeVisible();
+  });
+  it("warns before replacing a write grant with an unrelated read request", async () => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json([
+          { clientId: "research-app", userId: createSession().user.id, hasWriteGrant: true },
+        ]),
+      ),
+    );
+    await showConsent();
+    expect(screen.getByText(common.auth.consent.loseWrites)).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
 
   it("hides write permission for an earlier request when writes are disabled", async () => {
     mountApp();

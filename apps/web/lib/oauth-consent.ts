@@ -26,6 +26,36 @@ export async function offersOAuthWrites() {
 
 export const providerUrl = `${mcpIssuer}/oauth2`;
 
+export async function previousWriteGrant(clientId: string, cookie: string, userId: string) {
+  try {
+    const response = await fetch(
+      `${providerUrl}/get-consents?${new URLSearchParams({ clientId })}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (!response.ok) return null;
+    const grants: unknown = await response.json();
+    if (!Array.isArray(grants)) return null;
+    return grants.some(
+      (grant: unknown) =>
+        !!grant &&
+        typeof grant === "object" &&
+        "clientId" in grant &&
+        grant.clientId === clientId &&
+        "userId" in grant &&
+        grant.userId === userId &&
+        "hasWriteGrant" in grant &&
+        grant.hasWriteGrant === true,
+    );
+  } catch {
+    return null;
+  }
+}
+
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],
   [MCP_SCOPES.write, "auth.consent.write"],

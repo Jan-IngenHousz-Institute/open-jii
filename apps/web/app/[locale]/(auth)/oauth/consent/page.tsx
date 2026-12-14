@@ -9,6 +9,7 @@ import {
   getOAuthConsentRequest,
   getVerifiedOAuthApp,
   offersOAuthWrites,
+  previousWriteGrant,
 } from "~/lib/oauth-consent";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
@@ -41,6 +42,8 @@ async function consentContent({
 
   const userId = session.user.id;
   const query = request.query;
+  const hadWriteGrant = await previousWriteGrant(request.clientId, cookie, userId);
+  if (hadWriteGrant === null) return <OAuthConsentForm error="appUnavailable" />;
   const canOfferWrites =
     request.permissionKeys.includes("auth.consent.write") && (await offersOAuthWrites());
   const submitAction = async (accept: boolean, allowWrites: boolean) => {
@@ -53,6 +56,7 @@ async function consentContent({
       key={request.query}
       app={{
         name: app.name,
+        hadWriteGrant,
         email: session.user.email,
         clientHost: request.clientHost,
         redirectHost: request.redirectHost,
