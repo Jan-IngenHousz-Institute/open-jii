@@ -409,6 +409,41 @@ describe("ExperimentStoreReadsService", () => {
     expect(result.value).toMatchObject({ totalRows: 1, truncated: true });
   });
 
+  it("keeps the total a capped chart's groups carry past the rows it cuts once filled in", async () => {
+    const columns = [
+      { name: "device_name", type_name: "STRING", type_text: "STRING", position: 0 },
+      { name: "count_count", type_name: "LONG", type_text: "BIGINT", position: 1 },
+    ];
+    const query = await reads.buildQuery({
+      ...page,
+      aggregation: {
+        groupBy: [{ column: "device_name" }],
+        functions: [{ column: "*", function: "count" }],
+      },
+      limit: 3,
+      isChartRead: true,
+    });
+    assertSuccess(query);
+    vi.spyOn(store, "executeQuery").mockResolvedValue(
+      success({
+        columns,
+        rows: [
+          ["a", "1"],
+          ["x".repeat(PAGE_BYTE_LIMIT), "1"],
+          ["c", "1"],
+        ],
+        totalRows: 9,
+        truncated: false,
+      }),
+    );
+
+    const result = await reads.runQuery(query.value);
+
+    assertSuccess(result);
+    expect(query.value.carriesTotal).toBe(true);
+    expect(result.value).toMatchObject({ rows: [["a", "1"]], totalRows: 9, truncated: true });
+  });
+
   it("gives an aggregation over devices every registered device, a blank serial as none", async () => {
     const owner = await testApp.createTestUser({});
     await testApp.createIotDevice({ createdBy: owner, serialNumber: "SN-1", thingName: "thing-1" });

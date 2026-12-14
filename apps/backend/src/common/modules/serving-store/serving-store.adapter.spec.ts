@@ -339,6 +339,30 @@ describe("ServingStoreAdapter", () => {
     expect(sent.handed).toBe(2);
   });
 
+  it("takes a counted read's total from the cell past its columns, even where its first row passes the page limit", async () => {
+    const counted = {
+      sql: "SELECT …",
+      columns: [{ name: "device_name", type: "STRING" }],
+      carriesTotal: true,
+    };
+
+    storeSends([
+      ["a", 2],
+      ["b", 2],
+    ]);
+    const whole = await adapter.executeQuery(counted);
+    storeSends([
+      ["x".repeat(PAGE_BYTE_LIMIT), 5],
+      ["b", 5],
+    ]);
+    const cut = await adapter.executeQuery(counted);
+
+    assertSuccess(whole);
+    assertSuccess(cut);
+    expect(whole.value).toMatchObject({ rows: [["a"], ["b"]], totalRows: 2, truncated: false });
+    expect(cut.value).toMatchObject({ rows: [], totalRows: 5, truncated: true });
+  });
+
   it.each([
     ["page", { columns: ["id"] }],
     [

@@ -3549,7 +3549,7 @@ describe("ExperimentDataRepository", () => {
       expect(warehouse).not.toHaveBeenCalled();
     });
 
-    it("filters a chart's read in the store by its flags, and counts it the same way", async () => {
+    it("filters a chart's read in the store by its flags, and counts it in the same statement", async () => {
       const execute = vi.spyOn(servingStore, "executeQuery").mockResolvedValue(
         success({
           columns: storeColumns,
@@ -3574,15 +3574,16 @@ describe("ExperimentDataRepository", () => {
         });
 
       const result = await chart(100);
-      // A chart past its limit is counted, through the same flag filter.
+      // A chart past its limit counts its groups in its own read, behind the flag filter.
       const counted = await chart(1);
 
       assertSuccess(result);
       assertSuccess(counted);
       const statements = execute.mock.calls.map(([query]) => query.sql);
-      expect(statements).toHaveLength(3);
+      expect(statements).toHaveLength(2);
       for (const sql of statements) {
         expect(sql).toContain("NOT (toString(id) IN (SELECT arrayJoin(__flagged_row_ids))");
+        expect(sql).toContain("count() OVER ()");
       }
     });
 
@@ -3773,6 +3774,63 @@ describe("ExperimentDataRepository", () => {
         assertSuccess(result);
         expect(result.value[0]).toMatchObject({ totalRows: 5 });
         expect(result.value[0].data?.rows).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ["store", 1, 0],
+      [WAREHOUSE, 0, 2],
+    ] satisfies [ExperimentDataSource, number, number][])(
+      "counts a capped aggregate's groups past its cap in the read itself only on the store: %s",
+      async (source, storeStatements, warehouseStatements) => {
+        const isCount = (sql: string) => /^SELECT (?:toString\(count\(\)\)|COUNT\(\*\))/.test(sql);
+        const groups = {
+          columns: storeColumns,
+          rows: [
+            ["A1", "1"],
+            ["B2", "1"],
+          ],
+          totalRows: 2,
+          truncated: false,
+        };
+        const counted = {
+          columns: [{ name: "total", type_name: "LONG", type_text: "BIGINT", position: 0 }],
+          rows: [["5"]],
+          totalRows: 1,
+          truncated: false,
+        };
+        const store = vi
+          .spyOn(servingStore, "executeQuery")
+          .mockImplementation(({ sql }) =>
+            Promise.resolve(success(isCount(sql) ? counted : { ...groups, totalRows: 5 })),
+          );
+        const warehouse = vi
+          .spyOn(databricksPort, "executeSqlQuery")
+          .mockImplementation((_schema, sql) =>
+            Promise.resolve(success(isCount(sql) ? counted : groups)),
+          );
+        vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+          success([largeTable]),
+        );
+
+        const result = await repository.getTableData({
+          experimentId,
+          experiment: mockExperiment,
+          tableName: "raw_data",
+          aggregation: {
+            groupBy: [{ column: "plot" }],
+            functions: [{ column: "*", function: "count" }],
+          },
+          limit: 1,
+          source,
+        });
+
+        assertSuccess(result);
+        expect(result.value[0]).toMatchObject({ totalRows: 5 });
+        expect(result.value[0].data).toMatchObject({ totalRows: 5, truncated: true });
+        expect(result.value[0].data?.rows).toHaveLength(1);
+        expect(store).toHaveBeenCalledTimes(storeStatements);
+        expect(warehouse).toHaveBeenCalledTimes(warehouseStatements);
       },
     );
 

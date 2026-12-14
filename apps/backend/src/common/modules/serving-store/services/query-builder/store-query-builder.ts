@@ -72,6 +72,12 @@ const DEVICE_CLIENT_IDS = "__device_client_ids";
 const DEVICE_SERIALS = "__device_serials";
 const FLAGGED_ROW_IDS = "__flagged_row_ids";
 
+/**
+ * The name each row of a counted aggregate carries its total under, which no payload field may
+ * take either.
+ */
+export const TOTAL_ROWS = "__total_rows";
+
 const CUSTOM_METADATA = "custom_metadata";
 
 const STORE_SCALARS: Record<string, string> = {
@@ -123,6 +129,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     DEVICE_CLIENT_IDS,
     DEVICE_SERIALS,
     FLAGGED_ROW_IDS,
+    TOTAL_ROWS,
   ];
 
   private experiment = "";
@@ -174,6 +181,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   private limitValue?: number;
   private offsetValue?: number;
   private plotsValues = false;
+  private countsAggregate = false;
   private rowNames = new Set<string>();
   private rowTypes = new Map<string, string>();
   private outputTypeOf?: (output: NamedOutput) => string | undefined;
@@ -472,6 +480,12 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   offset(value: number): this {
     this.offsetValue = value;
+    return this;
+  }
+
+  /** Counts an aggregate's rows onto each of them, under `TOTAL_ROWS`, before it sorts and stops. */
+  countAggregateRows(): this {
+    this.countsAggregate = true;
     return this;
   }
 
@@ -886,10 +900,14 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   /**
    * Under prefer_column_name_to_alias the store reads a name in the aggregate's own ORDER BY as a
    * column of the rows it reads, where they hold one, before the aggregate's output of that name.
-   * Around the aggregate only its outputs have names, so it sorts and pages there.
+   * Around the aggregate only its outputs have names, so it sorts and pages there, and a window
+   * there counts every row the aggregate holds before its limit.
    */
   sortedAggregate(statement: string, clauses: string): string {
-    return clauses === "" ? statement : `SELECT * FROM (${statement})${clauses}`;
+    const total = this.countsAggregate ? `, count() OVER () AS ${this.quoteName(TOTAL_ROWS)}` : "";
+    return clauses === "" && total === ""
+      ? statement
+      : `SELECT *${total} FROM (${statement})${clauses}`;
   }
 
   /** Spark groups and counts every NaN as one value, and -0.0 as 0.0. */
