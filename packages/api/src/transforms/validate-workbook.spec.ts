@@ -113,16 +113,16 @@ describe("validateWorkbook", () => {
     ).toHaveLength(4);
   });
 
-  it("requires the default path to exist on its own branch", () => {
+  it("warns without blocking when the default path is missing", () => {
     const branch = branchCell("route", "question");
     if (branch.type !== "branch") throw new Error("Missing branch");
     const cells = [questionCell("question"), branch];
     branch.defaultPathId = "removed";
     expect(validateWorkbook(cells, ctx({}))).toEqual({
-      ok: false,
+      ok: true,
       issues: [
         {
-          level: "error",
+          level: "warning",
           code: "dangling-branch-default",
           cellId: "route",
           ref: "removed",
@@ -131,7 +131,7 @@ describe("validateWorkbook", () => {
       ],
     });
     branch.defaultPathId = "path-1";
-    expect(validateWorkbook(cells, ctx({})).ok).toBe(true);
+    expect(validateWorkbook(cells, ctx({})).issues).toEqual([]);
   });
 
   it("accepts branch references that resolve to existing cells", () => {

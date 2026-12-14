@@ -158,7 +158,7 @@ export function validateWorkbook(
       }
       if (cell.defaultPathId && !cell.paths.some((path) => path.id === cell.defaultPathId)) {
         issues.push({
-          level: "error",
+          level: "warning",
           code: "dangling-branch-default",
           path: ["cells", index, "defaultPathId"],
           cellId: cell.id,
