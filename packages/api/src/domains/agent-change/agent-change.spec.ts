@@ -85,6 +85,7 @@ describe("direct agent writes", () => {
       clientId: "test",
       clientName: "Test",
       userId: ranBy,
+      outcome: "succeeded",
       operation: "macros.updateMacro",
       targetKind: "macro",
       targetId: macro.id,
