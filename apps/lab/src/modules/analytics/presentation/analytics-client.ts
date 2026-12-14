@@ -31,3 +31,7 @@ export function captureAnalytics<K extends AnalyticsEvent>(
 ) {
   browserClient?.capture(event, properties);
 }
+
+export function forgetLabUser() {
+  browserClient?.setUser(null);
+}
