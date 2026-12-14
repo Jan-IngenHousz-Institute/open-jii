@@ -19,9 +19,9 @@ The Nest backend already knows who signed in. It also serves the tools external 
 
 ## Decision
 
-Run the loop in Nest. Start the pilot with **GPT-6.2 Sol** through Databricks Unity Gateway. Keep **Claude Sonnet 5.5** available for operators to switch to. Both meet the Europe Geo requirement, work with the same Nest loop and matched all ten synthetic cases. Neither the panel nor its API accepts a model choice.
+Run the loop in Nest. Start the pilot with **GPT-6.2 Sol** at medium effort through Databricks Unity Gateway. Let operators switch to **GPT-6.1 Terra** at medium effort to cut costs. Both work in the Europe Geo, use the same API and matched all ten synthetic cases. Neither the panel nor its API accepts a model choice.
 
-The two models cost the same per token for short requests. In the sandbox, Sol used about half as many tokens as Sonnet, saving an estimated USD 189 per month across the pilot. Sonnet finished the median turn 290 ms sooner. Databricks recommends Claude for multi-turn tool use, so try Sonnet first if Sol struggles with longer sequences. Reserve Claude Haiku 5.5 for a spending emergency. Require an explicit operator switch even then.
+Sol finished the median turn about 1.1 seconds sooner than Terra. At 24,000 turns a month, Terra would save about USD 87 before cache discounts. Luna costs much less but requested 50 experiments when asked for one. Astra 6.3 showed no gain on these cases at a much higher estimated cost. Sonnet 5.5 finished sooner than Sol but used about twice as many input tokens. We include it as a reference.
 
 The pilot accepts uncertainty about scientific quality. Ten synthetic questions tell us little about the accuracy of an interpretation, whether a citation supports a claim or how a model handles long threads. Revisit the default when scientists have reviewed a set of evaluation questions.
 
@@ -33,28 +33,27 @@ Keep a map of approved models and one active key per environment. For example, t
 {
   "active": "sol",
   "models": {
-    "sol": { "api": "responses", "model": "system.ai.gpt-6-2-sol" },
-    "sonnet": { "api": "messages", "model": "system.ai.claude-sonnet-5-5", "effort": "low" },
-    "haiku": { "api": "chat", "model": "system.ai.claude-haiku-5-5" }
+    "sol": { "api": "responses", "model": "system.ai.gpt-6-2-sol", "effort": "medium" },
+    "terra": { "api": "responses", "model": "system.ai.gpt-6-1-terra", "effort": "medium" }
   }
 }
 ```
 
-Store the active key alongside the daily limit in a new Postgres settings row. Validate changes against the map and record who made them. If an operator selects `sonnet` during a search, Sol still handles the fetch and answer. The next turn uses Sonnet. Switching back works the same way, without a deploy. Reject unknown keys and stop on provider failure.
+Store the active key alongside the daily limit in a new Postgres settings row. Validate changes against the map and record who made them. If an operator selects `terra` during a search, Sol still handles the fetch and answer. The next turn uses Terra. Switching back works the same way, without a deploy. Reject unknown keys and stop on provider failure.
 
-A server-side evaluation command can take `--model sonnet` for one run without updating the row. Use a test identity and tag the calls as evaluations. Additional models on these interfaces need a configured entry, prices and permission to query the model. A different provider needs an adapter and credentials.
+A server-side evaluation command can take `--model terra` for one run without updating the row. Use a test identity and tag the calls as evaluations. Additional models on these interfaces need a configured entry, prices and permission to query the model. A different provider needs an adapter and credentials.
 
 Build a Vercel AI SDK model for each [Databricks route](https://docs.databricks.com/aws/en/unity-gateway/concepts). For each request, call `DatabricksAuthService.getAccessToken()`, handle failure and unwrap the successful `Result<string>`. The service caches the OAuth token. Keep the history in Nest.
 
-- Sol requires [Responses for tool calls](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models) and runs only on Unity Gateway. Use [OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) with `store: false` at `/ai-gateway/mlflow/v1/responses`. Databricks [recommends Unified Responses](https://docs.databricks.com/aws/en/ai-gateway/query-model-services) over Chat Completions.
-- Use [Anthropic](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) at `/ai-gateway/anthropic/v1/messages` for Sonnet. This is its documented native tool interface. The older serving endpoint is `databricks-claude-sonnet-5-5`.
-- Haiku's tested route uses the [OpenAI-compatible client](https://ai-sdk.dev/providers/openai-compatible-providers) at `/ai-gateway/mlflow/v1/chat/completions`. Check the same cases before moving it to another interface.
+Use the Vercel [OpenAI provider](https://ai-sdk.dev/providers/ai-sdk-providers/openai) at `/ai-gateway/mlflow/v1/responses` for all four tested GPT models. Databricks [recommends Unified Responses](https://docs.databricks.com/aws/en/ai-gateway/query-model-services) over Chat Completions. [Sol 6.2 and Astra 6.3](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models) require Unity Gateway and Responses for tool calls. For the Sonnet comparison we used [Anthropic](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) at `/ai-gateway/anthropic/v1/messages`, its native tool interface.
+
+Pin effort in the serialized request. The [Sol service](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models) sets no default. Give the OpenAI SDK `forceReasoning: true`, `reasoningEffort: "medium"` and `store: false` so it builds a stateless history for the qualified model name. Remove `store` before sending because the [Databricks API reference](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/api-reference) lists it as unsupported. Send `reasoning.effort` set to `medium` and include `reasoning.encrypted_content`. Replay any returned encrypted items in order during tool steps and keep them out of telemetry. For Sonnet send `output_config.effort` set to `medium`.
 
 ### Use the researcher's session for tools
 
 Give the panel its own PostHog flag, `research-assistant`, through `packages/analytics`. In Nest, resolve the active researcher from the session and pass that identity to a shared read-only tool dispatcher. External agents still enter through `/mcp`, where the verified OAuth token identifies the researcher. Switching off `external-agent-access` affects only that route.
 
-This requires extracting the tool logic behind the current MCP handlers. Share names and descriptions from `packages/mcp`, the handlers' input and output schemas, permission checks and use cases. Keep caller identity outside model arguments. For `call_operation`, reuse the [private loopback dispatch](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/25cfb3356ea053feaf13dfc8f039494826451710/apps/backend/src/mcp/internal-operation-dispatch.ts#L189-L211). It binds the researcher to one request in memory and runs an enrolled GET through the Nest guards. Direct tools such as search keep using their scoped use cases.
+Today each tool calls [McpCaller.resolve](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/25cfb3356ea053feaf13dfc8f039494826451710/apps/backend/src/mcp/mcp-caller.ts#L14-L27) with MCP authentication. Split the open-account lookup from the OAuth adapter and extract the read handlers into a dispatcher both entry points can call. Share names and descriptions from `packages/mcp`, the handlers' input and output schemas, permission checks and use cases. Keep caller identity outside model arguments. For `call_operation`, reuse the [private loopback dispatch](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/25cfb3356ea053feaf13dfc8f039494826451710/apps/backend/src/mcp/internal-operation-dispatch.ts#L187-L211). It binds the researcher to one request in memory and runs an enrolled GET through the Nest guards. Direct tools such as search keep using their scoped use cases.
 
 The [OAuth configuration](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/25cfb3356ea053feaf13dfc8f039494826451710/packages/auth/src/server.ts#L44-L62) supports authorization codes and refresh tokens. The [verifier](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/25cfb3356ea053feaf13dfc8f039494826451710/apps/backend/src/mcp/better-auth-token.verifier.ts#L71-L107) expects an issuer, audience, subject, expiry and client identity. In-process dispatch avoids adding a token issuer or sending the panel through the public edge.
 
@@ -62,10 +61,10 @@ The [OAuth configuration](https://github.com/Jan-IngenHousz-Institute/open-jii/b
 
 1. Nest verifies the session, checks panel access and reserves the daily allowance. Pin the model. Bound elapsed time, calls and tokens per turn.
 2. Send the relevant history and tools to [`streamText`](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text) with usage enabled, `maxRetries: 0`, `streamRetries: 0` and `toolCallConcurrency: 1`. Forward progress and text deltas immediately over a typed event stream defined in `packages/api`. A provider may send a single text chunk.
-3. Validate each complete call with the original schema. Return bounded results to the model, stop a refused read and build citations from authorized links. Databricks [optimizes preview function calls for one turn](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling) and excludes parallel calls. Set `parallelToolCalls: false` for Sol and `disableParallelToolUse: true` for Sonnet. Reject batches before dispatch even with sequential SDK execution.
+3. Validate each complete call with the original schema. Return bounded results to the model, stop a refused read and build citations from authorized links. Databricks [excludes parallel calls during preview](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling). Set `parallelToolCalls: false` for Responses and `disableParallelToolUse: true` for Sonnet. Reject batches before dispatch even with sequential SDK execution.
 4. If the researcher cancels during a fetch, close the panel stream, abort inference and start no further work. The operation bridge accepts an abort signal. Search and fetch currently pass none to their use cases, so an in-flight read can finish. Discard its result, record cancellation and account for requests already sent.
 
-Start a trace at the Nest turn handler. Give each provider attempt and tool dispatch a child span. End each once, including cancellations. Record panel calls as `assistant-panel` with tool name, duration and outcome. Keep external MCP records and OAuth client IDs separate. Apply the same content redaction to both paths, including loopback logs. Exclude arguments, answers, results and prompts from traces and analytics.
+Start a trace at the Nest turn handler. Give each provider attempt and tool dispatch a child span. End each once, including cancellations. Record panel calls as `assistant-panel` with tool name, duration and outcome. Keep external MCP records and OAuth client IDs separate. The current `runAsAgent` logging policy expects an external token. Add an explicit panel context and restore it in the loopback receiver. Apply the same field allowlist to both paths and report server errors once with a safe code. Test authorization and redaction on both direct and loopback reads before the pilot. Exclude arguments, answers, results and prompts from traces and analytics.
 
 Limit the catalogue to 32 tools and each schema to 16 keys. Of the eight current inputs, only `read_experiment_rows` emitted keywords on the Databricks exclusion list in the draft-7 conversion. Its table identifier and filters produced five `anyOf` and one `oneOf`. For the sandbox we exposed the table name as a string and omitted optional filters. Reject unsupported filter requests until the adapter can express them safely. Check for `pattern`, `$ref`, `allOf`, `prefixItems` and unsupported unions whenever the catalogue changes. The OpenAI adapter also stripped `propertyNames` from `call_operation`. Enforce key and size constraints in Nest. The current input schemas describe IDs as strings. GUID patterns occur in outputs, which we exclude from tool definitions.
 
@@ -73,7 +72,7 @@ Limit the catalogue to 32 tools and each schema to 16 keys. Of the eight current
 
 OJD-2096 owns the daily balance across models. Reserve a turn atomically, then reserve an upper cost estimate before each model request using the bounded input and maximum output. Refuse work that would exceed the balance. Settle from returned counts and dated rates. If cancellation loses the usage chunk, hold the reservation for reconciliation. A model change cannot reset the balance.
 
-OJD-2089 adds a shared [gateway rate limit](https://docs.databricks.com/aws/en/ai-gateway/rate-limits), daily spend alert and emergency stop. Check the stop before every inference attempt, including evaluations. Keep saved threads, drafts and usage readable. [Enterprise defaults](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits) for each lead model are 1,000,000 input and 100,000 output tokens per minute and 360,000 requests per hour. Check the workspace quotas before setting lower limits for the service principal.
+OJD-2089 sets a [gateway rate limit](https://docs.databricks.com/aws/en/ai-gateway/rate-limits) per service, shared by the service principal's traffic to that service. Concurrent requests can pass before the gateway counts them. Nest's atomic reservation enforces each researcher's ceiling across models. OJD-2089 also adds a daily spend alert and emergency stop. Check the stop before every inference attempt, including evaluations. Keep saved threads, drafts and usage readable. [Enterprise defaults](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits) for each tested model are 1,000,000 input and 100,000 output tokens per minute and 360,000 requests per hour. Check the workspace quotas before setting lower limits for the service principal.
 
 For OJD-2091 send opaque researcher, organization, turn and call identifiers, model key and run type as a JSON string map in `Databricks-Ai-Gateway-Request-Tags`. Record the resolved model, counts and outcome immediately. [Gateway records](https://docs.databricks.com/aws/en/ai-gateway/usage-tracking) in `system.ai_gateway.usage` typically arrive within an hour and can take longer. Use `request_tags` there to check the estimates. Only [service tags reach billing](https://docs.databricks.com/aws/en/ai-gateway/cost-observability) for hosted models. Reconcile totals by service, SKU and period against `system.billing.usage` and `system.billing.list_prices`. Label each researcher's share as estimated and restrict the breakdown to operators.
 
@@ -81,53 +80,69 @@ For OJD-2091 send opaque researcher, organization, turn and call identifiers, mo
 
 ### Sandbox evidence on 14 December 2026
 
-The AWS sandbox in Frankfurt (`eu-central-1`) ran the same ten synthetic prompts per model with canned results and AI SDK 7.1.5. Each turn allowed three model calls, 520 output tokens per call and no retries. Sonnet requested low effort. The OpenAI adapter treated Sol's qualified service name as a non-reasoning model and dropped the low effort setting. Treat Sol's effort as unspecified. Haiku used gateway defaults in an earlier run.
+The AWS sandbox in Frankfurt (`eu-central-1`) ran the same ten synthetic prompts per model with canned results and AI SDK 7.1.5. Each turn allowed three model calls, 520 output tokens per call and no retries. The transport checked medium effort and the parallel-call settings on all 105 requests. It also checked that each Responses request omitted `store` and requested encrypted reasoning. Only Luna returned an encrypted item, at the end of the long answer. No tool step needed to replay one. A local SDK test verified replay with a synthetic item.
 
-| Model                        | Answered | Exact | Mean input / output tokens per answer | Median completion | Requests |
-| ---------------------------- | -------- | ----- | ------------------------------------- | ----------------- | -------- |
-| GPT-6.2 Sol                  | 10/10    | 10/10 | 3,066 / 53                            | 1,782.5 ms        | 20       |
-| Claude Sonnet 5.5            | 10/10    | 10/10 | 6,326 / 116                           | 1,492.5 ms        | 20       |
-| Claude Haiku 5.5 (emergency) | 10/10    | 10/10 | 6,328 / 149                           | 1,252.5 ms        | 20       |
+| Model             | Answered | Exact | Mean input / output tokens per answer | Median completion | Long answer first text / completion |
+| ----------------- | -------- | ----- | ------------------------------------- | ----------------- | ----------------------------------- |
+| GPT-6.2 Sol       | 10/10    | 10/10 | 3,066 / 50                            | 1,725 ms          | 549 / 8,312 ms                      |
+| GPT-6.1 Terra     | 10/10    | 10/10 | 3,067 / 55                            | 2,821.5 ms        | 1,042 / 9,148 ms                    |
+| GPT-6 Luna        | 10/10    | 8/10  | 3,068 / 48                            | 1,575 ms          | 1,792 / 4,435 ms                    |
+| GPT-6.3 Astra     | 10/10    | 10/10 | 3,066 / 58                            | 2,888.5 ms        | 1,037 / 8,258 ms                    |
+| Claude Sonnet 5.5 | 10/10    | 10/10 | 6,326 / 115                           | 1,457 ms          | 411 / 8,217 ms                      |
 
 An answer requires no error, a final `stop` and a case-insensitive match for the expected phrase after Unicode NFKC normalization. An exact turn also requires the expected tool sequence and arguments after schema defaults. Each call the SDK emits must be valid and match an executed call in order. An extra read fails this check. Latency runs through completion for answered turns only.
 
-For a separate 35-tip answer with a 1,400-token limit, Sol delivered its first text at 512 ms and finished at 9,813 ms (523 chunks). Sonnet started at 389 ms and finished at 7,759 ms (223 chunks). This measures the SDK stream. Verify incremental delivery through the deployed panel.
+Luna missed the page size and changed a search limit from the default 20 to 10. The second difference counts against exactness even though the researcher specified no limit. All five models completed the search, fetch and answer sequence. The [single-turn guidance](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling) accompanies the Chat Completions example and specifically calls out Llama 4 Maverick in the limitations. The tests exercised seven tools. No model called `call_operation`, so they tell us nothing about the guarded loopback.
 
-The [fixture, sanitized events and scorer](https://github.com/Jan-IngenHousz-Institute/open-jii/tree/d204e66020ea4d936d56f9a1ac3c3ab01ae5ae21/docs/spikes/assistant-model-runtime) include every attempt for these runs. Run `node docs/spikes/assistant-model-runtime/score.mjs` from the repository root to reproduce the figures offline. Canned replies add negligible latency and cannot test access control.
+Each model made 20 requests for the ten cases. One separate request per model asked for 35 tips with a 1,400-token limit. The final column measures delivery through the SDK. Verify streaming through the deployed panel before launch.
+
+The [fixture, sanitized events and scorer](https://github.com/Jan-IngenHousz-Institute/open-jii/tree/5c3ade89723c86454c7d4b5dbbda56268e0ca811/docs/spikes/assistant-model-runtime) include every attempt for these runs. Run `node docs/spikes/assistant-model-runtime/score.mjs` from the repository root to reproduce the figures offline. Canned replies add negligible latency and cannot test access control.
 
 ### Pilot cost
 
 Assume 20 researchers each use 40 turns every day for 30 days. The OJD-2096 sketch illustrates 40 turns. The actual allowance and display unit remain open. The estimates use the ten-turn mix excluding the separate streaming check, with no caching or discounts. Longer histories and real tool results can raise costs.
 
-| Model                        | Input / output tokens over ten turns | USD per turn | USD per 24,000 turns | Tracking included per month |
-| ---------------------------- | ------------------------------------ | ------------ | -------------------- | --------------------------- |
-| GPT-6.2 Sol                  | 30,661 / 529                         | 0.007337     | 176.09               | 0.241                       |
-| Claude Sonnet 5.5            | 63,262 / 1,162                       | 0.015198     | 364.76               | 0.065                       |
-| Claude Haiku 5.5 (emergency) | 63,283 / 1,491                       | 0.000782     | 18.76                | 0.079                       |
+| Model                 | Input / output tokens over ten turns | USD per turn | USD per 24,000 turns | Tracking included per month | USD at 0.084 per DBU per month |
+| --------------------- | ------------------------------------ | ------------ | -------------------- | --------------------------- | ------------------------------ |
+| GPT-6.2 Sol           | 30,661 / 503                         | 0.007309     | 175.41               | 0.239                       | 210.44                         |
+| GPT-6.1 Terra         | 30,665 / 547                         | 0.003684     | 88.42                | 0.243                       | 106.06                         |
+| GPT-6 Luna            | 30,677 / 480                         | 0.000374     | 8.97                 | 0.236                       | 10.72                          |
+| GPT-6.3 Astra (proxy) | 30,661 / 577                         | 0.029531     | 708.74               | 0.245                       | 850.44                         |
+| Claude Sonnet 5.5     | 63,262 / 1,146                       | 0.015181     | 364.34               | 0.064                       | 437.19                         |
 
-Multiply input and output tokens by the respective [pay-per-token rates](https://www.databricks.com/product/pricing/proprietary-foundation-model-serving) below and divide by one million. Apply the 10% regional uplift and the [Frankfurt list price](https://www.databricks.com/en-pricing-assets/data/pricing/cards.json) of USD 0.070 per Databricks unit (DBU) for both providers.
+Multiply input and output tokens by the respective [pay-per-token rates](https://www.databricks.com/product/pricing/proprietary-foundation-model-serving) below and divide by one million. Apply the 10% regional uplift and USD 0.070 per Databricks unit (DBU).
 
-[Usage tracking](https://www.databricks.com/product/pricing/ai-gateway) costs USD 0.120 per GB in Frankfurt in 1 KB increments when enabled. The estimate rounds each request and streamed response body up separately to decimal KB. That gives 837 KB for Sol and 224 KB for Sonnet across 20 requests each. The gateway may log a different payload. Without tracking, monthly inference alone costs USD 175.85 and USD 364.70 respectively. Keep inference tables off. Nest adds no always-on service, though connections, memory and logs consume backend capacity outside this estimate.
+The sandbox [list price table](https://docs.databricks.com/aws/en/admin/system-tables/pricing) gives USD 0.070 per DBU for AWS `ENTERPRISE_OPENAI_MODEL_SERVING` from 23 September 2025 and `ENTERPRISE_ANTHROPIC_MODEL_SERVING` from 18 March 2025. Both rows in `system.billing.list_prices` had that `pricing.effective_list.default` and no end date on 14 December 2026. The USD 0.084 rate belongs to `ENTERPRISE_SERVERLESS_REAL_TIME_INFERENCE_EUROPE_FRANKFURT`. The last column shows how the estimates change if the calls bill to that SKU. Check the actual service and SKU in `system.billing.usage` before setting pilot limits.
+
+Keep the tool definitions and system instructions stable at the start of the prompt. The first call used roughly 1,500 to 3,100 input tokens. Cache reads cost about 5% of regular input for Sol, Terra and Sonnet, and 10% for Luna. The SDK reported 30,484 cached tokens for Sol and none for Sonnet across the ten cases. The estimate assumes no cache hits because these short, repeated prompts may overstate reuse.
+
+[Usage tracking](https://www.databricks.com/product/pricing/ai-gateway) costs USD 0.120 per GB in Frankfurt in 1 KB increments when enabled. The AWS Frankfurt pricing page displays the first figure in the [rate card](https://www.databricks.com/en-pricing-assets/data/pricing/cards.json) entry `0.120|0.048` in USD per GB. Use it directly without a DBU conversion. The estimate rounds each request and streamed response body up separately to decimal KB. That gives 831 KB for Sol and 843 KB for Terra across 20 requests each. The gateway may log a different payload. Without tracking, monthly inference alone costs USD 175.17 and USD 88.18 respectively. Keep inference tables off. Nest adds no always-on service, though connections, memory and logs consume backend capacity outside this estimate.
 
 ### Model prices and processing on 14 December 2026
 
-The pilot calls for a frontier model that can process requests within the Europe Geo from Frankfurt. We require pay-per-token pricing, tool calls, incremental answers and operator switching. That rules out selecting a smaller model on price alone. Haiku stays available only if the team accepts lower capability to contain spend.
+We tested the latest model in each GPT-6 tier with a Frankfurt pay-per-token route inside the Europe Geo. None of those routes requires cross-Geo processing. Each uses the OpenAI SKU assumption above. The comparison uses Sonnet's Anthropic SKU. Require all ten exact cases for a cheaper alternative and review scientific quality separately.
 
-The [Artificial Analysis](https://artificialanalysis.ai/?intelligence-category=open-weights-vs-proprietary) v5.0.2 index provides context. Effort and fallback settings differ from the sandbox, so the scores cannot rank the tested configurations. The table gives low-effort reference prices and standard short-context Databricks rates per million uncached input / output tokens.
+The [Artificial Analysis](https://artificialanalysis.ai/?intelligence-category=open-weights-vs-proprietary) v5.0.2 index provides context. The index uses different tasks and fallback settings and cannot rank the tested configurations. The table gives low-effort reference prices and standard short-context Databricks rates per million uncached input / output tokens.
 
-| Model                                                                                 | Index low / max            | Reference USD | Base DBU         | Regional USD |
-| ------------------------------------------------------------------------------------- | -------------------------- | ------------- | ---------------- | ------------ |
-| [GPT-6.2 Sol](https://artificialanalysis.ai/models/gpt-6-2-sol)                       | 41 / 57                    | 2 / 10        | 28.571 / 142.857 | 2.20 / 11    |
-| [Claude Sonnet 5.5](https://artificialanalysis.ai/models/claude-sonnet-5-5)           | 26 / 55 (default fallback) | 2 / 10        | 28.571 / 142.857 | 2.20 / 11    |
-| [Claude Haiku 5.5](https://artificialanalysis.ai/models/claude-haiku-5-5) (emergency) | 19 low                     | 0.10 / 0.50   | 1.429 / 7.143    | 0.11 / 0.55  |
+| Model                                                                       | Index medium / max (not comparable across rows) | Reference USD | Base DBU         | Regional USD      | Unity Gateway service         |
+| --------------------------------------------------------------------------- | ----------------------------------------------- | ------------- | ---------------- | ----------------- | ----------------------------- |
+| [GPT-6.2 Sol](https://artificialanalysis.ai/models/gpt-6-2-sol)             | 52 / 57                                         | 2 / 10        | 28.571 / 142.857 | 2.20 / 11         | `system.ai.gpt-6-2-sol`       |
+| [GPT-6.1 Terra](https://artificialanalysis.ai/models/gpt-6-1-terra)         | 38 / 51                                         | 1 / 5         | 14.286 / 71.429  | 1.10 / 5.50       | `system.ai.gpt-6-1-terra`     |
+| [GPT-6 Luna](https://artificialanalysis.ai/models/gpt-6-luna)               | 18 / 28                                         | 0.10 / 0.50   | 1.429 / 7.143    | 0.11 / 0.55       | `system.ai.gpt-6-luna`        |
+| [GPT-6.3 Astra](https://artificialanalysis.ai/models/gpt-6-3-astra)         | 57 / 64                                         | 8 / 40        | Unlisted         | 8.80 / 44 (proxy) | `system.ai.gpt-6-3-astra`     |
+| [Claude Sonnet 5.5](https://artificialanalysis.ai/models/claude-sonnet-5-5) | 31 / 55 (default fallback)                      | 2 / 10        | 28.571 / 142.857 | 2.20 / 11         | `system.ai.claude-sonnet-5-5` |
 
-For long context, Sol rises to 57.143 / 214.286 DBU and Haiku to 7.143 / 35.714. Sonnet has one published rate. Reprice long threads before raising limits.
+Databricks lists Astra 6.3 for Frankfurt but omits it from the token price table. [OpenAI charges the same for Astra 6.3 and 6.2](https://openai.com/index/introducing-gpt-6-3-astra/). For planning only, we used Databricks' Astra 6.2 rate of 114.286 / 571.429 DBU and the same regional uplift. Confirm the price before enabling Astra.
 
-All three have [Frankfurt routes](https://docs.databricks.com/aws/en/unity-gateway/model-region-availability) within the [Europe Geo](https://docs.databricks.com/aws/en/resources/databricks-geos). This includes the EEA, Switzerland and the UK. If processing must stay strictly within the EU, obtain a narrower commitment before sending researcher content.
+The older Europe Geo services offer no lower published rates. GPT-6 and 6.1 Sol cost the same as 6.2 Sol for uncached short prompts. GPT-6 Astra costs 142.857 / 714.286 DBU. We skipped those versions and Astra 6.2 in the sandbox.
 
-**Open decision for Dominik.** Keep "Enforce data processing within workspace Geography for Designated Services" enabled unless Dominik approves cross-Geo processing. Disabling it affects all designated services in the workspace. Neither lead needs that change.
+For long context, Sol rises to 57.143 / 214.286 DBU, Terra to 28.571 / 107.143 and Luna to 2.857 / 10.71. Sonnet has one published rate. Reprice long threads before raising limits.
 
-[Databricks may retain inputs and outputs](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/compliance) in the workspace region for up to 30 days for security and abuse investigations. Partner providers may also retain data for safety. OpenAI specifies additional retention for flagged content from certain coding and routing customers on GPT-5.5 and later. Confirm applicability before rollout. The [model terms](https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models) require OpenAI's usage policy and high-risk mitigations for Sol and Anthropic's usage policy for both Claude models.
+All five have [Frankfurt routes](https://docs.databricks.com/aws/en/unity-gateway/model-region-availability) within the [Europe Geo](https://docs.databricks.com/aws/en/resources/databricks-geos). This includes the EEA, Switzerland and the UK. If processing must stay strictly within the EU, obtain a narrower commitment before sending researcher content.
+
+**Open decision for the project lead.** Keep "Enforce data processing within workspace Geography for Designated Services" enabled unless the project lead approves cross-Geo processing. Disabling it affects all designated services in the workspace. None of the tested models needs that change.
+
+[Databricks may retain inputs and outputs](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/compliance) in the workspace region for up to 30 days for security and abuse investigations. Partner providers may also retain data for safety. OpenAI specifies additional retention for flagged content from certain coding and routing customers on GPT-5.5 and later. For other customers, OpenAI may apply additional retention with advance notice. Confirm applicability before rollout. The [model terms](https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models) require OpenAI's usage policy and high-risk mitigations for every GPT model above and Anthropic's usage policy for Sonnet.
 
 ## Alternatives considered
 
