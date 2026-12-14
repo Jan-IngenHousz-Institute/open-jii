@@ -7,11 +7,12 @@ export const useWorkbookDelete = () => {
 
   return useMutation(
     orpc.workbooks.deleteWorkbook.mutationOptions({
-      onMutate: async (variables) => {
+      onMutate: async () => {
         for (const queryKey of listQueryKeys.workbooks()) {
           await queryClient.cancelQueries({ queryKey });
         }
-
+      },
+      onSuccess: (_data, variables) => {
         queryClient.removeQueries({
           queryKey: orpc.workbooks.getWorkbook.queryKey({ input: { id: variables.id } }),
         });
