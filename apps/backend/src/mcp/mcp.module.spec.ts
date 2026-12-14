@@ -468,7 +468,7 @@ describe("openJII tools", () => {
   });
 
   it("uses the token's account when the request also has another researcher's session cookie", async () => {
-    const email = "browser-session@example.com";
+    const email = `browser-session-${crypto.randomUUID()}@example.com`;
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
     const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
     if (!otp) throw new Error("No sign-in code was stored");
