@@ -31,7 +31,7 @@ pnpm --filter lab db:seed
 pnpm --filter lab dev
 ```
 
-`db:up` uses Podman Compose. With Docker, use `docker compose -f apps/lab/compose.yaml up -d`. Wait for Postgres before migrating. The optional local seed adds sample inventory and workflows without creating sign-in accounts or sessions. Never run it in a hosted environment.
+`db:up` runs `docker compose up -d` in the Lab workspace. Wait for Postgres before migrating. The optional local seed adds sample inventory and workflows without creating sign-in accounts or sessions. Never run it in a hosted environment.
 
 Visit <http://localhost:3100>. **Open Lab** takes you to the private dashboard or sign-in. Current terms are required for private workflows. Pending, rejected and revoked accounts can see their own request at `/access`. Account rights remain available at `/account`.
 

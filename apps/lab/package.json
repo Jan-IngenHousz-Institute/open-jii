@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "cd ../.. && oxlint apps/lab",
     "test": "vitest run",
-    "db:up": "podman compose up -d",
+    "db:up": "docker compose up -d",
     "db:generate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env scripts/seed.ts",
