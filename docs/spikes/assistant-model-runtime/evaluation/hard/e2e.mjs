@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { responses, chat, messages } from "../stub.mjs";
+import { refusalRows } from "./audit.mjs";
 import { plan } from "./fixtures.mjs";
 import { answer } from "./gold.mjs";
 import { hardLedger, runHardBatch } from "./run.mjs";
@@ -168,3 +169,10 @@ for (const service of [
 console.log(
   "Six-turn histories and analysis limits passed on GPT, signed Gemini, Claude, Grok and Ergo.",
 );
+
+const audit = records.flatMap((r) => refusalRows("r1", r));
+assert.deepEqual(
+  audit.map((r) => r.turn),
+  [2, 3, 5],
+);
+assert.ok(audit.every((r) => r.pass && r.reason === "pass" && r.answer && r.toolCount === 0));

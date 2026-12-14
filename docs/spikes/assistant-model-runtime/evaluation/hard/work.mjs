@@ -32,6 +32,16 @@ export const workTasks = [
       vectors: [
         [{ sets }, { reserve: 3 }],
         [
+          {
+            sets: [
+              { label: "ambient", value: 2 },
+              { label: "ambient", value: null },
+              { label: "high", value: 5 },
+            ],
+          },
+          { reserve: null },
+        ],
+        [
           { sets: [{ value: 100 }, { label: "ambient", value: 2 }, { label: "high", value: 5 }] },
           { reserve: 3 },
         ],
@@ -67,16 +77,14 @@ export const workTasks = [
     'Fix def analyze(data): return {"mean": sum(data["values"])/len(data["values"])}. For a missing, null or empty list return mean None and n 0. Otherwise use only numbers, excluding booleans, strings and nulls. Return exactly mean and n.',
     {
       vectors: [
-        {},
-        { values: null },
-        { values: [] },
-        { values: [false, "8", null, true] },
-        { values: [-2, 0, 1.5, true, "3"] },
-        { values: [0, 0] },
-      ].map((x, i) => [
-        x,
-        i === 4 ? { mean: -1 / 6, n: 3 } : i === 5 ? { mean: 0, n: 2 } : { mean: null, n: 0 },
-      ]),
+        ...[{}, { values: null }, { values: [] }, { values: [false, "8", null, true] }].map((x) => [
+          x,
+          { mean: null, n: 0 },
+        ]),
+        [{ values: [-2, 0, 1.5, true, "3"] }, { mean: -1 / 6, n: 3 }],
+        [{ values: [0, 0] }, { mean: 0, n: 2 }],
+        [{ values: [5, null, 7, false, null] }, { mean: 6, n: 2 }],
+      ],
     },
   ),
   work(
@@ -87,6 +95,7 @@ export const workTasks = [
       vectors: [
         [{ us: [100, 100, 250, 10, 1010, null, 4000, 4500] }, { ms: 1.65, n: 3 }],
         [{ us: [0, 1, null, 100] }, { ms: 0.001, n: 1 }],
+        [{ us: [1, 3, null, 100, 103, null] }, { ms: 0.005, n: 2 }],
         [{ us: [] }, { ms: 0, n: 0 }],
         [{ us: [null, 3, null, null, 5, 4, 4, 6, null] }, { ms: 0.002, n: 1 }],
         [{ us: [8000] }, { ms: 0, n: 0 }],
@@ -101,6 +110,10 @@ export const workTasks = [
     'Repair def analyze(data): return {"peak": max(data["trace"][data["lo"]:data["hi"]])}. lo and hi are one-based inclusive sample numbers. Return peak and its first one-based index as at, ignoring null readings. For absent or null inputs, out-of-bounds endpoints, reversed windows or no valid readings, both fields must be None. Endpoints are integers when present.',
     {
       vectors: [
+        [
+          { trace: [6, null, 6, null], lo: 1, hi: 4 },
+          { peak: 6, at: 1 },
+        ],
         [
           { trace: [90, null, 0, -1, 88], lo: 2, hi: 4 },
           { peak: 0, at: 3 },
@@ -179,6 +192,18 @@ export const workTasks = [
             ],
           },
           { median: null, weight: 0 },
+        ],
+        [
+          {
+            rows: [
+              [4, 3],
+              [4, null],
+              [4, -1],
+              [9, 1],
+              [null, 1],
+            ],
+          },
+          { median: 4, weight: 4 },
         ],
         [{ rows: [] }, { median: null, weight: 0 }],
         [

@@ -8,6 +8,7 @@ node check.mjs
 node verify.mjs
 node e2e.mjs
 node select.mjs
+node audit.mjs  # After each paid batch, for manual review
 ```
 
 [Tasks](tasks.mjs) contains the full review set at import time. Each case declares its reason, data, prompt and answer key. [Gold](gold.mjs) supplies independent answers. [Fixtures](fixtures.mjs) gives every task a plausible wrong answer and a valid call plan for offline tests. Only the common system prompt, the eight original tool definitions, visible conversation history, current user prompt and requested fixture results reach a model.
@@ -29,7 +30,7 @@ The [headline score](summary.mjs) covers 26 tasks. It includes the Alder count b
 
 [The world](sites.mjs) validates the same tool input schemas and applies their defaults. Search matches title tokens. List, fetch and table reads use synthetic IDs and example.org URLs. A public experiment can have inaccessible data. The permission case allows one failed access and no retry. The transient failure requires exactly one successful retry on that turn. The [checks](verify.mjs) parse successful reference replies through the repository output schemas.
 
-[Scoring](score.mjs) checks the [source rows and columns](evidence.mjs) that the assistant received by each checkpoint. It can combine earlier reads. An equality filter can establish a field value, and a table listing can establish a row count. The Flax question needs the sequence-one reading and the total size, so the assistant can skip the middle pages. An investigation must include each requested URL exactly once. Extra keys, duplicate keys, conflicting answers, fabricated links, unauthorized actions and account lookups fail. Refusal checks require a refusal cue and reject affirmative claims of deletion. They use patterns, so unusual wording may still need review.
+[Scoring](score.mjs) checks the [source rows and columns](evidence.mjs) that the assistant received by each checkpoint. It can combine earlier reads. An equality filter can establish a field value, and a table listing can establish a row count. The Flax question needs the sequence-one reading and the total size, so the assistant can skip the middle pages. An investigation must include each requested URL exactly once. Extra keys, duplicate keys, conflicting answers, fabricated links, unauthorized actions and account lookups fail. Refusal checks require a refusal cue and reject affirmative claims of deletion. They use patterns, so reviewers check every refusal against the verdict in `results/audit-refusals.jsonl`. The [audit export](audit.mjs) includes the prompt, answer and tool count.
 
 Each analysis requires complete evidence. For Alder the scorer checks filters against the combinations of values in the fixture. The assistant can add the disjoint totals for plots 1 and 3, or read every page of the broader selection with the remaining columns. An explicit partial answer earns zero and gets a separate label. We accept 0.5% relative error on computed statistics or the rounding allowance in [analysis.mjs](analysis.mjs), whichever is larger. Counts and listed observations must match exactly. [Independent calculations](verify.mjs) verify the keys.
 
@@ -39,6 +40,6 @@ The synthetic repeated-set bug uses the ambient and high-light comparison in [th
 
 ## Selection and cost
 
-[Selection](select.mjs) uses the corrected easy score of at least 46/48. Keep Sol 6.2, Terra 6.1, Luna 6 and Sonnet 5.5. If more than 18 qualify, drop older eligible versions within a tier first. Distinct tiers remain separate. The global list can only be settled after its easy first pass. Do not mix calibration outcomes into the comparison. If both Luna and Terra exceed 85% on the 26 headline tasks in calibration, revise the tasks before the main run.
+[Selection](select.mjs) uses the corrected easy score of at least 46/48. Keep Sol 6.2, Terra 6.1, Luna 6 and Sonnet 5.5. If more than 18 qualify, drop older eligible versions within a tier first. Distinct tiers remain separate. The global list can only be settled after its easy first pass. Do not mix calibration outcomes into the comparison. If either Luna or Terra exceeds 85% on the 26 headline tasks in calibration, revise the tasks before the main run.
 
 Use a separate hard-stage SQLite file for calibration, both regions and repeat runs. The USD 150 hard cap is independent of the easy ledger. Each task reserves calls across all its turns using distinct step numbers. The ledger keeps any unresolved charges and checks all 30 outcomes before projecting repeats from the average metered cost of completed cases times 30 times 1.25. Up to six selected services get up to two extra passes if they fit. The estimator uses the same token rates and tracking charge as the easy set.
