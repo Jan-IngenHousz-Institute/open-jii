@@ -36,12 +36,13 @@ function fifoDevice(id: string, holdConfig?: Promise<void>) {
     command: string;
     params?: { protocol: { label: string }[] };
   }) {
-    tail = tail.then(async () => {
+    const run = async () => {
       if (params) active = params.protocol[0].label;
       commands.push(`${command}:${active}`);
-      if (command === "SET_CONFIG") await holdConfig;
+      if (commands.length === 1 && command === "SET_CONFIG") await holdConfig;
       return { success: true, data: { active } };
-    });
+    };
+    tail = tail.then(run, run);
     return tail;
   }
   return {
@@ -58,14 +59,15 @@ const secondRun = ["SET_CONFIG:second", "RUN:second", "GET_DATA:second"];
 const firstRun = ["SET_CONFIG:first", "RUN:first", "GET_DATA:first"];
 
 it.each([
-  ["queues a delayed protocol GET behind the active measurement", false, false],
+  ["queues a delayed protocol GET behind the active measurement", false, "resolve"],
+  ["runs the queued protocol after SET_CONFIG rejects", false, "reject"],
   [
     "drops a queued protocol after Clear all without interrupting the active measurement",
     false,
-    true,
+    "clear",
   ],
-  ["queues Run all resuming after a macro behind the active measurement", true, false],
-] as const)("%s", async (_, resumeAll, clear) => {
+  ["queues Run all resuming after a macro behind the active measurement", true, "resolve"],
+] as const)("%s", async (_, resumeAll, action) => {
   const delayed = Promise.withResolvers<void>();
   const config = Promise.withResolvers<void>();
   const slow = fifoDevice("slow", config.promise);
@@ -101,20 +103,21 @@ it.each([
     await waitFor(() => expect(slow.commands).toEqual(["SET_CONFIG:second"]));
     delayed.resolve();
     await waitFor(() => expect(fast.commands).toEqual([...secondRun, ...firstRun]));
-    if (clear) act(() => result.current.clearOutputs());
+    if (action === "clear") act(() => result.current.clearOutputs());
   } finally {
     delayed.resolve();
-    config.resolve();
+    if (action === "reject") config.reject(new Error("SET_CONFIG failed"));
+    else config.resolve();
     await act(async () => {
       await Promise.all([pending, running]);
     });
   }
   expect(slow.commands).toEqual([
-    ...secondRun,
-    ...(clear ? [] : firstRun),
+    ...(action === "reject" ? ["SET_CONFIG:second"] : secondRun),
+    ...(action === "clear" ? [] : firstRun),
     ...(resumeAll ? secondRun : []),
   ]);
-  if (clear) {
+  if (action === "clear") {
     expect(result.current.executionStates).toEqual({});
     expect(onCellsChange).toHaveBeenCalledTimes(1);
   }
