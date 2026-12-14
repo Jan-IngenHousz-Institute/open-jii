@@ -1,3 +1,4 @@
+import type { ResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import type { OrganizationRole } from "../organization/organization.schema.ts";
 
 /**
@@ -41,3 +42,13 @@ export const DEVICE_ACTION_ACCESS = {
 } as const satisfies Record<string, DeviceActionRule>;
 
 export type DeviceAction = keyof typeof DEVICE_ACTION_ACCESS;
+
+/** Whether a caller's device capabilities reach an action's level. Organization roles are checked where the action runs. */
+export function allowsDeviceAction(
+  capabilities: Pick<ResourceCapabilities, "canManage">,
+  action: DeviceAction,
+): boolean {
+  const rule: DeviceActionRule = DEVICE_ACTION_ACCESS[action];
+
+  return rule.access === "read" || capabilities.canManage;
+}

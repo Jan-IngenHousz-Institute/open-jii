@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEVICE_ACTION_ACCESS } from "./device-actions.ts";
+import { allowsDeviceAction, DEVICE_ACTION_ACCESS } from "./device-actions.ts";
 import type { DeviceAccess } from "./device-actions.ts";
 
 function actionsAt(access: DeviceAccess): string[] {
@@ -58,5 +58,20 @@ describe("DEVICE_ACTION_ACCESS", () => {
       orgRoles: ["owner", "admin"],
       orgRolesWaivedWhenUnheld: true,
     });
+  });
+
+  it("shows a viewer every read action and no manage action", () => {
+    const viewer = { canManage: false };
+
+    expect(allowsDeviceAction(viewer, "viewCalibrationHistory")).toBe(true);
+    expect(allowsDeviceAction(viewer, "calibrate")).toBe(false);
+    expect(allowsDeviceAction(viewer, "writeCalibration")).toBe(false);
+  });
+
+  it("shows an editor every action", () => {
+    const editor = { canManage: true };
+
+    expect(allowsDeviceAction(editor, "viewCalibrationHistory")).toBe(true);
+    expect(allowsDeviceAction(editor, "calibrate")).toBe(true);
   });
 });

@@ -67,8 +67,8 @@ export function IotDeviceDetailTabs({
     // Hidden, not shown-then-redirected: gating parity with Credentials.
     if (tab.value === "onboarding") return canManage && !isMobileFamily;
     if (tab.value === "firmware") return hasManagedFirmware;
-    // Coefficients are written to hardware: manage, and never a phone.
-    if (tab.value === "calibration") return isCalibrationEnabled && canManage && !isMobileFamily;
+    // A phone has no coefficients to write.
+    if (tab.value === "calibration") return isCalibrationEnabled && !isMobileFamily;
     return true;
   });
   // Match all routes first so a filtered-out tab does not highlight Overview.
