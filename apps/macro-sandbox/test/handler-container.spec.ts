@@ -246,6 +246,32 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   }
 
   describe("javascript errors", () => {
+    it.each([
+      ['{ message: "original", get code() { touched = true; return "unused"; } }', "original"],
+      [
+        "new Proxy({}, { get() { touched = true; }, getOwnPropertyDescriptor() { touched = true; } })",
+        "the macro threw a value that cannot be read as an error message",
+      ],
+      ['{ message: "original", code: "ERR_SCRIPT_EXECUTION_TIMEOUT" }', "original"],
+      [
+        'Object.assign(new Error("original"), { code: "ERR_SCRIPT_EXECUTION_TIMEOUT" })',
+        "original",
+      ],
+    ])("does not run accessors or trust timeout codes on %s", async (value, message) => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`if (json.bad) { touched = false; throw ${value}; }
+          output.touched = touched;`),
+        items: [
+          { id: "bad", data: { bad: true } },
+          { id: "good", data: {} },
+        ],
+      });
+      expect(response.results).toEqual([
+        { id: "bad", success: false, errorKind: "runtime_error", error: message },
+        { id: "good", success: true, output: { touched: false } },
+      ]);
+    });
+
     it("keeps a thrown timeout message as a runtime error", async () => {
       const response = await invoke(JAVASCRIPT_PORT, {
         script: b64('throw new Error("Script execution timed out after 1000ms")'),

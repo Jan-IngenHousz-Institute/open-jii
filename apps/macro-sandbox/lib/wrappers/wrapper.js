@@ -1,5 +1,6 @@
 const fs = require("fs");
 const vm = require("vm");
+const { isNativeError, isProxy } = require("node:util/types");
 
 // 1. PATHS
 const args = process.argv.slice(2);
@@ -52,24 +53,27 @@ const wrappedCode = `
 function executeMacro() { 
 ${userCode} 
 }
-var macroResult = executeMacro();
-if (macroResult !== undefined) {
-    output = macroResult;
+try {
+    var macroResult = executeMacro();
+    if (macroResult !== undefined) {
+        output = macroResult;
+    }
+    null;
+} catch (error) {
+    ({ error });
 }
 `;
 
-// A macro can throw any value. One thrown from the sandbox context is not an instance of this
-// realm's Error, so the message is read by shape. Reading it can throw too, for an object with no
-// prototype or a throwing getter, and that must still fail only the macro's own item.
+// The VM timer has stopped. Inspect only own data properties on non-proxies.
 function errorMessage(thrown) {
-  try {
-    if (thrown !== null && typeof thrown === "object" && typeof thrown.message === "string") {
-      return thrown.message;
-    }
+  if (thrown === null || (typeof thrown !== "object" && typeof thrown !== "function")) {
     return String(thrown);
-  } catch {
-    return "the macro threw a value that cannot be read as an error message";
   }
+  if (!isProxy(thrown)) {
+    const message = Object.getOwnPropertyDescriptor(thrown, "message")?.value;
+    if (typeof message === "string") return message;
+  }
+  return "the macro threw a value that cannot be read as an error message";
 }
 
 // Clone data preserving its type (array vs plain object).
@@ -182,7 +186,13 @@ for (const item of batchItems) {
 
   let errorKind = "runtime_error";
   try {
-    script.runInContext(context, { timeout: 1000, displayErrors: false });
+    // Node 26 creates timeout errors in the VM realm. A macro throw completes
+    // the in-context catch above, whereas a VM timeout interrupts the script.
+    const failure = script.runInContext(context, { timeout: 1000, displayErrors: false });
+    if (failure) {
+      results.push({ id: item.id, success: false, errorKind, error: errorMessage(failure.error) });
+      continue;
+    }
     // Serialised per item, so an output JSON cannot carry, such as a BigInt or a cycle, fails its
     // own item instead of the whole batch.
     try {
@@ -197,10 +207,11 @@ for (const item of batchItems) {
       output: sandbox.output,
     });
   } catch (e) {
-    try {
-      if (e?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") errorKind = "timeout";
-    } catch {
-      // A macro can throw an object whose code getter throws too.
+    if (
+      isNativeError(e) &&
+      Object.getOwnPropertyDescriptor(e, "code")?.value === "ERR_SCRIPT_EXECUTION_TIMEOUT"
+    ) {
+      errorKind = "timeout";
     }
     results.push({
       id: item.id,
