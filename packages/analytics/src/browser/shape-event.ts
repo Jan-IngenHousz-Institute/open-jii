@@ -23,15 +23,17 @@ export interface CapturedEvent {
 const campaigns = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]);
 export function scrub(text: string) {
   // Decode individual runs so malformed escapes elsewhere cannot hide an address.
-  for (let pass = 0; pass < 2 && text.includes("%"); pass++)
+  for (let pass = 0; pass < 8 && /%[a-f\d]{2}/i.test(text); pass++)
     text = text.replace(/(?:%[a-f\d]{2})+/gi, (encoded) =>
       new TextDecoder().decode(
         Uint8Array.from(encoded.slice(1).split("%"), (hex) => parseInt(hex, 16)),
       ),
     );
+  // Never send an only partially decoded value when the nesting limit is reached.
+  if (/%[a-f\d]{2}/i.test(text)) return "[redacted]";
   return text
     .replace(/(\/join\/)[^\s/?#]+/gi, "$1:code")
-    .replace(/[?#][^\s]*/g, "")
+    .replace(/[?#]\S+/g, "")
     .replace(/\blab:[\w-]+/gi, "[id]")
     .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
     .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")

@@ -266,6 +266,11 @@ it("blocks Lab portals outside protected content", () => {
 
 it.each([
   ["upper ABCDEFGH%40example.org", "upper [email]"],
+  ["triple fixture%252540example.invalid", "triple [email]"],
+  ["six fixture%" + "25".repeat(5) + "40example.invalid", "six [email]"],
+  ["deep fixture%" + "25".repeat(12) + "40example.invalid", "[redacted]"],
+  ["Retry? Attempt # 2", "Retry? Attempt # 2"],
+  ["DATABASE", "[code]"],
   ["label caf%C3%A9", "label café"],
   ["Lookup failed for alice%40example.org", "Lookup failed for [email]"],
   ["encoded carol%2540example.org", "encoded [email]"],
