@@ -129,7 +129,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (action) this.send("ui_clicked", { action });
   };
   private refresh = () => this.reconcile(false);
-  private reconcile(force: boolean) {
+  private reconcile(force: boolean, afterReset = false) {
     const cookie = consentCookie(this.options.environment);
     const state = this.consent;
     const withdrawal = values(document.cookie, cookie.name + "_out_at")[0];
@@ -142,7 +142,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.previousWithdrawal = withdrawal;
     const controller = new AbortController();
     this.controller = controller;
-    void this.start(controller.signal);
+    void this.start(controller.signal, afterReset);
     for (const listener of this.listeners) listener();
   }
   choose = (accepted: boolean) => {
@@ -151,7 +151,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (this.connected) this.refresh();
     this.channel?.postMessage("changed");
   };
-  private async start(signal: AbortSignal) {
+  private async start(signal: AbortSignal, afterReset: boolean) {
     try {
       const sdk = await this.options.load();
       if (signal.aborted) return;
@@ -166,8 +166,9 @@ export class AnalyticsClient<R extends Registry = Registry> {
       sdk.init(this.key, config);
       this.sdk = sdk;
       this.unsubscribeFlags = sdk.onFeatureFlags(this.notifyFlags);
-      if (this.user === null && sdk.get_property("$user_state") === "identified") {
-        this.forgetIdentity();
+      if (this.user !== undefined && this.identityConflict(sdk, this.user)) {
+        if (afterReset) this.stop();
+        else this.forgetIdentity();
         return;
       }
       this.viewedPath = location.pathname;
@@ -199,6 +200,28 @@ export class AnalyticsClient<R extends Registry = Registry> {
     void this.sdk?.shutdown().catch(() => undefined);
     this.sdk = undefined;
   }
+  private identityConflict(sdk: BrowserSdk, user: User | null) {
+    if (
+      sdk.get_property("$user_state") === "identified" &&
+      (!user || sdk.get_property("distinct_id") !== user.id)
+    )
+      return true;
+    if (!this.active || !user) return false;
+    // A sibling tab may have identified the anonymous device that this instance still holds.
+    const environment = this.options.environment;
+    const name = environment === "prod" ? "ph_" + this.key + "_posthog" : "ph_" + environment;
+    const stored = values(document.cookie, name);
+    if (!stored.length) return false;
+    try {
+      const current = JSON.parse(decodeURIComponent(stored[0])) as {
+        distinct_id?: string;
+        $user_state?: string;
+      };
+      return current.$user_state === "identified" && current.distinct_id !== user.id;
+    } catch {
+      return true;
+    }
+  }
   private forgetIdentity() {
     // SDK reset removes consent. Recreate it anonymously without extending the choice.
     this.stop();
@@ -207,7 +230,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
       this.key,
       this.options.environment,
     );
-    this.reconcile(true);
+    this.reconcile(true, true);
   }
   setUser(user: User | null) {
     if (user && !/^(?:lab:)?[a-zA-Z0-9_-]{1,256}$/.test(user.id)) user = null;
@@ -215,11 +238,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (changed) this.flags = undefined;
     this.user = user;
     if (!this.sdk) return;
-    if (
-      (!user && changed) ||
-      (this.sdk.get_property("$user_state") === "identified" &&
-        (!user || this.sdk.get_property("distinct_id") !== user.id))
-    ) {
+    if ((!user && changed) || this.identityConflict(this.sdk, user)) {
       this.forgetIdentity();
     } else this.identify();
   }

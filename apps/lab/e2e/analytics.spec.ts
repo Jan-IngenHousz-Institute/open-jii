@@ -464,3 +464,53 @@ test("web autocapture preserves the platform selector without link or label attr
     /Fixture(Code|Query|Title|Label)|attr__href|attr__title|attr__aria-label/,
   );
 });
+
+test("linked devices survive matching accounts but reset before a different identity", async ({
+  page,
+  context,
+}) => {
+  const sibling = await context.newPage();
+  const web = await setup(page, "web");
+  const lab = await setup(sibling, "lab");
+  await context.addCookies([
+    { name: consent, value: "1", domain: "." + domain, path: "/", secure: true },
+  ]);
+  const device = (tab: Page) =>
+    tab.evaluate(() => Reflect.get(window, "sdk").get_property("$device_id") as string);
+  const setUser = async (tab: Page, id: string | null) => {
+    await tab.evaluate((id) => Reflect.get(window, "client").setUser(id ? { id } : null), id);
+    await inventory(tab, true);
+    const distinct = () =>
+      tab.evaluate(() => Reflect.get(window, "sdk").get_distinct_id() as string);
+    if (id) await expect.poll(distinct).toBe(id);
+    else expect(await distinct()).toBe(await device(tab));
+  };
+  await page.goto(web.origin);
+  await inventory(page, true);
+  await sibling.goto(lab.origin);
+  await inventory(sibling, true);
+  const original = await device(page);
+  expect(await device(sibling)).toBe(original);
+  await setUser(page, "accountA");
+  await setUser(sibling, "lab:accountB");
+  expect(await device(sibling)).not.toBe(original);
+  for (const tab of [page, sibling]) {
+    const prior = await device(tab);
+    await setUser(tab, "accountC");
+    const next = await device(tab);
+    expect(next).not.toBe(prior);
+    await setUser(tab, null);
+    expect(await device(tab)).not.toBe(next);
+  }
+  await setUser(page, "linked");
+
+  const linked = await context.newPage();
+  await setup(linked, "lab");
+  await linked.goto(lab.origin);
+  await inventory(linked, true);
+  await setUser(linked, "linked");
+  const same = await device(linked);
+  await setUser(linked, "linked");
+  expect(await device(linked)).toBe(same);
+  expect(await page.evaluate(() => Reflect.get(window, "sdk").get_distinct_id())).toBe("linked");
+});

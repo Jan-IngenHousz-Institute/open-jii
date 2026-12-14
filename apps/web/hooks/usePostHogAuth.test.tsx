@@ -139,7 +139,7 @@ describe("usePostHogAuth", () => {
 
   it("leaves PostHog alone while the session is loading", () => {
     mockSession(null, true);
-    vi.mocked(posthog.get_property).mockReturnValueOnce("identified");
+    vi.mocked(posthog.get_property).mockReturnValue("identified");
 
     renderHook(() => usePostHogAuth());
 
@@ -154,12 +154,15 @@ describe("usePostHogAuth", () => {
     expect(posthog.shutdown).not.toHaveBeenCalled();
   });
 
-  it("resets PostHog when it still holds a user who is now signed out", () => {
-    vi.mocked(posthog.get_property).mockReturnValueOnce("identified");
-
+  it("resets PostHog when it still holds a user who is now signed out", async () => {
+    vi.mocked(posthog.get_property).mockReturnValue("identified");
+    posthog.init.mockImplementationOnce(() => {
+      posthog.get_property.mockReturnValue("anonymous");
+    });
     renderHook(() => usePostHogAuth());
-
+    await waitFor(() => expect(posthog.get_property("$user_state")).toBe("anonymous"));
     expect(posthog.shutdown).toHaveBeenCalledOnce();
+    expect(posthog.identify).not.toHaveBeenCalled();
   });
 
   it("clears the flag properties when a user signs out before consenting", async () => {
@@ -172,6 +175,9 @@ describe("usePostHogAuth", () => {
     mockSession(null);
     rerender();
 
+    await vi.dynamicImportSettled();
     expect(posthog.shutdown).toHaveBeenCalledOnce();
+    expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledTimes(1);
+    expect(posthog.identify).not.toHaveBeenCalled();
   });
 });
