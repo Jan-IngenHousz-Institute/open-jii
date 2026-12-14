@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { validated } from "../world.mjs";
+import { validated, matches } from "../world.mjs";
 
 export const site = (name, description, tables, options = {}) => ({
   name,
@@ -37,35 +37,6 @@ function columns(rows) {
       type_text: numeric ? "double" : "string",
     };
   });
-}
-export function matches(row, { column, operator, value }) {
-  const x = row[column];
-  if (x === null) return operator === "not_in";
-  const cast = (v) => (typeof x === "number" ? Number(v) : String(v));
-  const v = cast(value);
-  switch (operator) {
-    case "equals":
-      return x === v;
-    case "not_equals":
-      return x !== v;
-    case "contains":
-      return String(x).includes(v);
-    case "greater_than":
-      return x > v;
-    case "less_than":
-      return x < v;
-    case "greater_than_or_equal":
-      return x >= v;
-    case "less_than_or_equal":
-      return x <= v;
-    case "between":
-      return x >= cast(value[0]) && x <= cast(value[1]);
-    case "in":
-    case "not_in":
-      return value.map(cast).includes(x) === (operator === "in");
-    default:
-      return false;
-  }
 }
 const words = (s) =>
   s

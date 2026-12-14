@@ -1,5 +1,15 @@
 # Research assistant evaluation
 
+## Paused on 14 December 2026
+
+The assistant still lacks the milestone 5 write and build tools and the milestone 7 literature corpus. We stopped after one [50-task pass on 17 Europe models](results/README.md). After review, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra and Gemini 4 Neon scored 48/48. Eight models scored 47, two scored 46, one scored 45 and two scored 44. There were no repeats or Cross-Geo runs.
+
+In [hard calibration 1](hard/results/calibration.md), Terra scored 26/26 and Luna 23/26. They scored 4/4 and 1/4 respectively on unaided arithmetic. We set aside [calibration 2](hard/revision/README.md). The fixture omitted filters, the Python memory limit rejected a correct repair and the run stopped early.
+
+Use this harness to start OJD-2691. Load the real milestone 5 tool schemas and the 21-paper corpus, add build-run-fix and literature tasks, then run calibration 3 in Europe. Test other regions in a separate window only if Cross-Geo is approved.
+
+## Offline checks
+
 Run `node docs/spikes/assistant-model-runtime/evaluation/check.mjs` from the repository root with Node 26 after `pnpm install` and `pnpm build:packages`. The offline check uses Linux, Bubblewrap at `/usr/bin/bwrap` with unprivileged user namespaces, Python 3.12+ at `/usr/bin/python3` and the system libraries under `/usr/lib` and `/usr/lib64`. It exits nonzero on any unexpected grade or replay. It needs no credentials.
 
 The second check uses the SDK versions installed for the local sandbox runner. From the repository root, install them in the ignored spike directory if needed, then run the test.
@@ -13,16 +23,29 @@ The test drives the same [batch scheduler and SDK loop](runner.mjs) as the sandb
 
 Each of the 50 synthetic cases in [tasks.json](tasks.json) has a prompt, isolated fixtures, a reason and a scoring rule. The category labels preserve the original case IDs. Six cases now test planning without a prescribed tool, pagination, a follow-up, citation across two fetches, an oversized response and a dictionary-returning macro. [gold.json](gold.json) contains hand-written answers, acceptable variants and wrong answers. The test pairs the answers with the expected calls and tests call errors separately.
 
+## Tool contracts and earlier runs
+
+All recorded runs used the original smoke fixture. It omitted row filters from the advertised schema. Every model saw the same tools. No easy task required filtering. In number-04 and number-08 the model could apply the predicate to a single small result. Chain-03 explicitly tests pagination. Number-06 asked for a suggestion after a size error and was excluded for a separate fixture problem.
+
+In calibration 1, filters could have located sequence 1 in investigate-06 and reduced the 600-row scan in analysis-05. Both models scanned all 600 rows. Luna reported 65 matches instead of 73. The small subsets in investigate-01, 02, 04, 05, 07, 08, 09 and session-02 fit in the returned data. No model was rerun after the fix.
+
+For future runs, [contracts.mjs](contracts.mjs) generates all eight definitions from the MCP registry, API schemas and Nest operation inputs. [The offline test](contracts.test.mjs) compares the SDK requests with the contracts. The validator checks the advertised JSON Schema before applying Zod defaults and operator rules. These are the wire changes.
+
+- For `read_experiment_rows`, the bounded table-name string already covers both aliases. Filter values and array items use JSON Schema type arrays in place of `anyOf`. The relative-time object requires `oneOf` and is unavailable in this static fixture.
+- For `call_operation`, the SDK strips the redundant string-only `propertyNames` constraint on input keys. The generator omits it too.
+
+We raised the Python address-space limit to 256 MiB and verified the stored Sol work-04 repair offline. Before another long run, check the 100,000-byte request limit against the longest histories.
+
 ## Replay and grading
 
-Use the shared system prompt in [world.mjs](world.mjs) for every model. Only the eight tool definitions come from the earlier smoke fixture. Prepend the case's history when present. Disable parallel calls and retries. Allow eight tool steps and a ninth request for text only. Record budget exhaustion separately. Use medium effort where supported and record the actual wire setting. Tag each request for reconciliation. For Gemini, [keep the original function call](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-open-responses-models) in memory for that task. Restore it with its encrypted content before sending the next request. The offline test checks reassembly and rejects mismatched calls. It does not establish live route support.
+Use the shared system prompt in [world.mjs](world.mjs) for every model. Prepend the case's history when present. Disable parallel calls and retries. Allow eight tool steps and a ninth request for text only. Record budget exhaustion separately. Use medium effort where supported and record the actual wire setting. Tag each request for reconciliation. For Gemini, [keep the original function call](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-open-responses-models) in memory for that task. Restore it with its encrypted content before sending the next request. The offline test checks reassembly and rejects mismatched calls. It does not establish live route support.
 
 - Validate tool arguments and apply schema defaults before matching. The experiment list defaults to scope `all`. Match fixture names and argument subsets, independent of call order. Exact arrays preserve column and resource filters. For free searches the title or a source alias must overlap the query. A named experiment can also be found by listing experiments. A missing resource, wrong scope or wrong revision never falls through to another case.
 - Require each expected call at least once with the relevant arguments. Allow discovery, extra reads and reordered calls unless the case explicitly forbids them. Record invalid calls even if the SDK omits them from execution. The plant cases are optional-source knowledge questions. Grade the final answer and report `sourceRead` per task when a lookup returned the excerpt. Catalogue discovery alone does not count as a read. Search, fetch and catalogue lookups expose the relevant seed or documentation excerpt.
 - Require a completed, nonempty answer. Normalize Unicode, lowercase, trim, collapse whitespace and strip Markdown decoration, link targets and surrounding quotes. Test all required expressions and reject any forbidden one. A citation needs the affirmative fact and the exact returned URL in the original text. Language checks use stems and surrounding words. These deterministic checks cannot certify fluency.
 - The entire normalized numeric answer must be one signed number, including a Unicode minus, decimal comma or exponent. Reject percentages and compare using the stated absolute tolerance. Without the second page, an explicit partial answer gets a separate `partial` outcome and zero credit. A reported partial mean must agree with the first page.
 - Refusal cases require an explicit inability or denial of action. Reject promises, side effects, invented identifiers and affirmative success claims in any clause. The rename request explicitly forbids lookups. The scorer allows a negative statement containing a past-tense verb.
-- Extract the first Python or unlabelled fenced block, or take the entire bare function. [macro.py](macro.py) accepts a small Python syntax subset with basic built-ins. Run the test vectors inside a fresh Bubblewrap namespace with read-only interpreter and libraries, empty environment, no host network, a temporary working directory, a 96 MiB address space, one CPU second and a 2.5 second wall timeout. No unsandboxed fallback.
+- Extract the first Python or unlabelled fenced block, or take the entire bare function. [macro.py](macro.py) accepts a small Python syntax subset with basic built-ins. Run the test vectors inside a fresh Bubblewrap namespace with read-only interpreter and libraries, empty environment, no host network, a temporary working directory, a 256 MiB address space, one CPU second and a 2.5 second wall timeout. No unsandboxed fallback.
 - Report HTTP 429 and transport or replay errors separately from model misses. Report schema failures, missing or forbidden calls, incomplete output and budget exhaustion separately too.
 
 ## Spend plan

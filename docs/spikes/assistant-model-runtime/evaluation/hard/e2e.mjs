@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { checkWire } from "../contracts.test.mjs";
 import { responses, chat, messages } from "../stub.mjs";
 import { refusalRows } from "./audit.mjs";
 import { plan } from "./fixtures.mjs";
@@ -21,6 +22,7 @@ const records = [];
 const observed = [];
 const send = async (path, o) => {
   const body = JSON.parse(o.body);
+  if (body.tools) checkWire(body.tools);
   const tags = JSON.parse(new Headers(o.headers).get("Databricks-Ai-Gateway-Request-Tags"));
   const task = byId.get(tags.task),
     i = Number(tags.turn);

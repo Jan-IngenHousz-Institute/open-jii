@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import "./contracts.test.mjs";
 import { grade } from "./grade.mjs";
 import { geminiReplay } from "./replay.mjs";
 import { MAX_TOOLS, MAX_REQUESTS, prepareStep, tasks, lookup, validated } from "./world.mjs";

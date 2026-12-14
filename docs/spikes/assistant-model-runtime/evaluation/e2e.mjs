@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { checkWire } from "./contracts.test.mjs";
 import { Ledger, SpendLimit, price } from "./ledger.mjs";
 import { runBatch, runTurn } from "./runner.mjs";
 import { responses, chat, messages } from "./stub.mjs";
@@ -67,6 +68,7 @@ async function scenario(name, extra = 0, unsigned = false) {
     assert.equal(b.model, tags.model);
     assert.ok(JSON.stringify(b).includes(system));
     assert.equal(b.tools?.length, step === 8 ? undefined : 8);
+    if (step < 8) checkWire(b.tools);
     if (isChat) {
       assert.ok(path.endsWith("/chat/completions"));
       assert.equal(b.max_tokens, 1500);

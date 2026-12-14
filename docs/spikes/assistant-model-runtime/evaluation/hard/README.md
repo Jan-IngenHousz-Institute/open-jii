@@ -22,7 +22,7 @@ node audit.mjs  # After each paid batch, for manual review
 
 ## Reading the scores
 
-The [Luna and Terra calibration](results/calibration.md) pairs every task verdict with its token counts and estimated cost. Run `node calibration.mjs` to rebuild that report offline. The original run used `9e18a84c1d66`. Commit `99d6cdb8eb4b` accepts the full lowercase site name on investigate-10. The local extraction step (`node calibration.mjs --extract`) replays every saved turn against the corrected scorer and verifies each charge before writing the sanitized measurements.
+The [Luna and Terra calibration](results/calibration.md) pairs every task verdict with its token counts and estimated cost. Run `node calibration.mjs` to rebuild that report offline. The corrected scorer accepts the full lowercase site name on investigate-10. The local extraction step (`node calibration.mjs --extract`) replays every saved turn against the corrected scorer and verifies each charge before writing the sanitized measurements.
 
 The [headline score](summary.mjs) covers 26 tasks. It includes the Alder count because the assistant can ask for filtered totals. We report the other four analyses separately as **unaided arithmetic**. The assistant has no calculation tool. A model can plan the reads correctly and still miss a regression coefficient. Work-08 is an easier control within the headline score. The prompt narrows down the explanation, leaving the yield calculation as its main challenge.
 

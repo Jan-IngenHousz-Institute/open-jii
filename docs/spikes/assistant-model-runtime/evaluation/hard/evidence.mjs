@@ -1,4 +1,4 @@
-import { matches } from "./sites.mjs";
+import { matches } from "../world.mjs";
 
 // Each requirement names the source rows and fields needed for one fact.
 // Row indices refer to the unfiltered fixture, never the offset within a response.

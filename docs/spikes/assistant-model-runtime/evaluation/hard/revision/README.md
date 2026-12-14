@@ -1,5 +1,7 @@
 # Second calibration
 
+We stopped this run early. The [fixture and memory limits](../../README.md#tool-contracts-and-earlier-runs) affected the results, so we excluded this run from model comparisons.
+
 The IDs in [this set](tasks.mjs) refer to this revision. Compare models on the same revision. The first calibration remains [available separately](../results/calibration.md). All records are synthetic.
 
 The two models differed on six earlier tasks. We kept work-06, session-07 and all five analyses, including the shared outlier success. Four anchors also stay unchanged. These are investigate-04, work-01 and sessions 04 and 05. The other 19 cases include 15 replacements and four extended sessions. Several cases vary the same rule, so report the paired outcomes as well as the headline.

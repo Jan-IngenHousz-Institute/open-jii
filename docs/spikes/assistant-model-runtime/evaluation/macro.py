@@ -7,7 +7,8 @@ import resource
 import sys
 
 resource.setrlimit(resource.RLIMIT_CPU, (1, 1))
-resource.setrlimit(resource.RLIMIT_AS, (96 << 20, 96 << 20))
+# Recent CPython builds can reserve over 192 MiB of virtual space at compile time.
+resource.setrlimit(resource.RLIMIT_AS, (256 << 20, 256 << 20))
 resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 resource.setrlimit(resource.RLIMIT_NOFILE, (4, 4))
