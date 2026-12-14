@@ -1,0 +1,305 @@
+// Follows the MiniPAR firmware at 7bc7716, Firmware/src/app/commands.cpp, with its line loop in Firmware/src/main.cpp.
+import type { SpectralSensor } from "./bench-model.ts";
+import type { SimulatedUnit } from "./serial-bench.ts";
+
+const PRODUCT = "MiniPAR";
+const VERSION = "1.1";
+const FIRMWARE = "1.05";
+const MODEL = "AS7341";
+const STORED_CHANNELS = 18;
+const NAME_MAX_CHARS = 19;
+
+/** The AS7341 as the firmware initialises it: ATIME 100, ASTEP 999, gain register 2 (2x). */
+const ATIME = 100;
+const ASTEP = 999;
+const GAIN_REGISTER = 2;
+/** Register n above zero is a gain of 2^(n-1). */
+const GAIN = 2 ** (GAIN_REGISTER - 1);
+
+const f32 = Math.fround;
+
+/** Arduino's `Print::printFloat`: round half up at `digits`, then print digit by digit. */
+export function arduinoFloat(value: number, digits = 2): string {
+  if (Number.isNaN(value)) return "nan";
+  if (!Number.isFinite(value)) return "inf";
+  if (Math.abs(value) > 4_294_967_040) return "ovf";
+
+  const sign = value < 0 ? "-" : "";
+  let number = Math.abs(value);
+  let rounding = 0.5;
+  for (let i = 0; i < digits; i++) rounding /= 10;
+  number += rounding;
+
+  const integer = Math.trunc(number);
+  let remainder = number - integer;
+  let fraction = "";
+  for (let i = 0; i < digits; i++) {
+    remainder *= 10;
+    const digit = Math.trunc(remainder);
+    fraction += String(digit);
+    remainder -= digit;
+  }
+  return digits > 0 ? `${sign}${integer}.${fraction}` : `${sign}${integer}`;
+}
+
+/** C's atof and atoi: the leading number, or zero when there is none. */
+function atof(text: string): number {
+  const parsed = Number.parseFloat(text);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function atoi(text: string): number {
+  const parsed = Number.parseInt(text, 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/** The trailing ",<count>" of par, spec and tph; none, or below one, is one. */
+function repeatCount(cmd: string): number {
+  const comma = cmd.indexOf(",");
+  if (comma < 0) return 1;
+  const count = atoi(cmd.slice(comma + 1));
+  return count < 1 ? 1 : count;
+}
+
+interface ConsoleCommand {
+  matches: (cmd: string) => boolean;
+  run: (cmd: string) => string;
+}
+
+/** A MiniPAR's serial console in LINE mode, reading its light through a sensor on the bench. */
+export class MiniParConsole implements SimulatedUnit {
+  private rx = "";
+  private mode: "unknown" | "line" | "json" = "unknown";
+  private slope = f32(1);
+  private intercept = f32(0);
+  private name = "NoName";
+  private readonly parCoefficients: number[];
+
+  /** Firmware order matters: the first command whose test passes runs. */
+  private readonly commands: ConsoleCommand[] = [
+    { matches: (cmd) => cmd === "hello", run: () => `${PRODUCT},${VERSION},${FIRMWARE}` },
+    { matches: (cmd) => cmd === "battery", run: () => "NaN" },
+    { matches: (cmd) => cmd === "i2c_scan", run: (cmd) => this.notSimulated(cmd) },
+    {
+      matches: (cmd) => cmd === "spec" || cmd.startsWith("spec,"),
+      run: (cmd) => this.repeated(cmd, () => this.spec()),
+    },
+    { matches: (cmd) => cmd === "spec_raw", run: () => this.specRaw() },
+    { matches: (cmd) => cmd.startsWith("set_led"), run: (cmd) => this.notSimulated(cmd) },
+    { matches: (cmd) => cmd.startsWith("spec_flash"), run: (cmd) => this.notSimulated(cmd) },
+    { matches: (cmd) => cmd.startsWith("spec_set_atime"), run: (cmd) => this.notSimulated(cmd) },
+    { matches: (cmd) => cmd.startsWith("spec_set_astep"), run: (cmd) => this.notSimulated(cmd) },
+    { matches: (cmd) => cmd.startsWith("spec_set_gain"), run: (cmd) => this.notSimulated(cmd) },
+    { matches: (cmd) => cmd === "spec_status" || cmd === "status", run: () => this.status() },
+    { matches: (cmd) => cmd === "par_raw", run: () => arduinoFloat(this.parRaw()) },
+    {
+      matches: (cmd) => cmd === "par" || cmd.startsWith("par,"),
+      run: (cmd) => this.repeated(cmd, () => arduinoFloat(this.par())),
+    },
+    {
+      matches: (cmd) => cmd.startsWith("cal_par_slope"),
+      run: (cmd) =>
+        this.writeScalar(cmd, (value) => {
+          this.slope = value;
+        }),
+    },
+    {
+      matches: (cmd) => cmd.startsWith("cal_par_intercept"),
+      run: (cmd) =>
+        this.writeScalar(cmd, (value) => {
+          this.intercept = value;
+        }),
+    },
+    {
+      matches: (cmd) => cmd === "get_cal_par",
+      run: () =>
+        `slope=${arduinoFloat(this.slope, 6)},intercept=${arduinoFloat(this.intercept, 6)}`,
+    },
+    { matches: (cmd) => cmd.startsWith("set_name"), run: (cmd) => this.setName(cmd) },
+    { matches: (cmd) => cmd.startsWith("get_name"), run: () => this.name },
+    { matches: (cmd) => cmd.startsWith("set_spec_coeff"), run: (cmd) => this.setSpecCoeff(cmd) },
+    { matches: (cmd) => cmd.startsWith("get_spec_coeff"), run: (cmd) => this.getSpecCoeff(cmd) },
+    {
+      matches: (cmd) =>
+        cmd.startsWith("bme_") ||
+        cmd === "tph" ||
+        cmd.startsWith("tph,") ||
+        cmd.startsWith("delay_ms") ||
+        cmd === "reboot",
+      run: (cmd) => this.notSimulated(cmd),
+    },
+  ];
+
+  /**
+   * The unit stores the channel coefficients its sensor was built with, as if an earlier
+   * spectral calibration had written them, and the firmware's default line of slope 1 and
+   * intercept 0.
+   */
+  constructor(
+    readonly id: string,
+    private readonly sensor: SpectralSensor,
+  ) {
+    this.parCoefficients = Array.from({ length: STORED_CHANNELS }, (_, index) =>
+      f32(sensor.truth.channelCoefficients[index] ?? 0),
+    );
+  }
+
+  /** What the unit holds now, at the float precision it stores. */
+  get stored() {
+    return {
+      slope: this.slope,
+      intercept: this.intercept,
+      channelCoefficients: [...this.parCoefficients],
+      name: this.name,
+    };
+  }
+
+  receive(text: string): string {
+    let output = "";
+    for (const c of text) {
+      if (c === "\r") continue;
+      this.rx += c;
+
+      if (this.mode === "unknown") {
+        const first = this.rx.trimStart().charAt(0);
+        if (first === "{" || first === "[") {
+          this.mode = "json";
+        } else if (first !== "") {
+          this.mode = "line";
+        }
+      }
+
+      if (this.mode === "json") {
+        this.reset();
+        throw new Error("The simulated MiniPAR does not answer the JSON protocol yet");
+      }
+
+      if (this.mode === "line" && c === "\n") {
+        const cmd = this.rx.trim();
+        this.reset();
+        if (cmd.length > 0) {
+          output += this.handle(cmd);
+        }
+        output += "\r\n";
+      }
+    }
+    return output;
+  }
+
+  private reset(): void {
+    this.rx = "";
+    this.mode = "unknown";
+  }
+
+  private handle(cmd: string): string {
+    const command = this.commands.find((candidate) => candidate.matches(cmd));
+    return command === undefined ? "error:unknown_command" : command.run(cmd);
+  }
+
+  private notSimulated(cmd: string): never {
+    throw new Error(`The simulated MiniPAR does not answer "${cmd}" yet`);
+  }
+
+  private repeated(cmd: string, printOne: () => string): string {
+    return Array.from({ length: repeatCount(cmd) }, printOne).join(";");
+  }
+
+  /** `gain * (atime + 1) * (astep + 1) * 2.78e-6`, in the firmware's float arithmetic. */
+  private basicCountDivisor(): number {
+    return f32(f32(f32(GAIN * (ATIME + 1)) * (ASTEP + 1)) * f32(2.78e-6));
+  }
+
+  private basicCounts(): number[] {
+    const divisor = this.basicCountDivisor();
+    return this.sensor.rawCounts(divisor).map((raw) => f32(raw / divisor));
+  }
+
+  private parRawOf(basicCounts: number[]): number {
+    return basicCounts.reduce(
+      (sum, basic, index) => f32(sum + f32(basic * (this.parCoefficients[index] ?? 0))),
+      0,
+    );
+  }
+
+  private parRaw(): number {
+    return this.parRawOf(this.basicCounts());
+  }
+
+  private calibrated(parRaw: number): number {
+    return f32(f32(parRaw * this.slope) + this.intercept);
+  }
+
+  private par(): number {
+    return this.calibrated(this.parRaw());
+  }
+
+  private spec(): string {
+    const basic = this.basicCounts();
+    const channels = basic.map((count) => arduinoFloat(count, 4)).join(",");
+    return `${MODEL},${channels},PAR,${arduinoFloat(this.calibrated(this.parRawOf(basic)))}`;
+  }
+
+  private specRaw(): string {
+    return `${MODEL},${this.sensor.rawCounts(this.basicCountDivisor()).join(",")}`;
+  }
+
+  private status(): string {
+    return `model=${MODEL},available=1,atime=${ATIME},astep=${ASTEP},gain=${GAIN_REGISTER}`;
+  }
+
+  /** Stores the full float and echoes it at the two decimals `Serial.print(float)` prints. */
+  private writeScalar(cmd: string, store: (value: number) => void): string {
+    const comma = cmd.indexOf(",");
+    const arg = comma > 0 ? cmd.slice(comma + 1) : "";
+    if (comma <= 0 || arg === "") {
+      return "error:missing_args";
+    }
+
+    const value = f32(atof(arg));
+    store(value);
+    return arduinoFloat(value);
+  }
+
+  private setName(cmd: string): string {
+    const comma = cmd.indexOf(",");
+    if (comma <= 0) {
+      return "error:missing_args";
+    }
+
+    this.name = cmd.slice(comma + 1).slice(0, NAME_MAX_CHARS);
+    return this.name;
+  }
+
+  /** The firmware answers this one in JSON even in LINE mode. */
+  private setSpecCoeff(cmd: string): string {
+    const firstComma = cmd.indexOf(",");
+    const remaining = firstComma > 0 ? cmd.slice(firstComma + 1) : "";
+    const secondComma = remaining.indexOf(",");
+    if (firstComma <= 0 || secondComma <= 0) {
+      return "error:missing_args";
+    }
+
+    const channel = atoi(remaining);
+    if (channel < 0 || channel >= STORED_CHANNELS) {
+      return '{"spectrometer_coeff":{"error":"channel_out_of_range"}}';
+    }
+
+    const value = f32(atof(remaining.slice(secondComma + 1)));
+    this.parCoefficients[channel] = value;
+    return `{"spectrometer_coeff":{"channel":${channel},"value":${arduinoFloat(value, 6)}}}`;
+  }
+
+  private getSpecCoeff(cmd: string): string {
+    const comma = cmd.indexOf(",");
+    if (comma <= 0) {
+      return this.parCoefficients.map((value) => arduinoFloat(value, 6)).join(",");
+    }
+
+    const channel = atoi(cmd.slice(comma + 1));
+    if (channel < 0 || channel >= STORED_CHANNELS) {
+      return '{"spectrometer_coeff":{"error":"channel_out_of_range"}}';
+    }
+    const value = this.parCoefficients[channel] ?? 0;
+    return `{"spectrometer_coeff":{"channel":${channel},"value":${arduinoFloat(value, 6)}}}`;
+  }
+}

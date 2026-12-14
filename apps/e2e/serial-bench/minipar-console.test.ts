@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+
+import { BenchModel } from "./bench-model.ts";
+import type { MiniParTruth } from "./bench-model.ts";
+import { arduinoFloat, MiniParConsole } from "./minipar-console.ts";
+
+const TRUTH: MiniParTruth = {
+  slope: 1.1,
+  intercept: -4.2,
+  channelCoefficients: [
+    0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
+  ],
+};
+
+function unitOnBench() {
+  const bench = new BenchModel(11);
+  const unit = new MiniParConsole("minipar", bench.miniParSensor(TRUTH));
+  return { bench, unit };
+}
+
+/** One LINE reply: the text, then the CRLF of the firmware's `Serial.println()`. */
+function lineOf(reply: string): string {
+  expect(reply.endsWith("\r\n")).toBe(true);
+  return reply.slice(0, -2);
+}
+
+describe("arduinoFloat", () => {
+  it.each([
+    [0.96, 2, "0.96"],
+    [0.005, 2, "0.01"],
+    [-0.001, 2, "-0.00"],
+    [-1.08, 2, "-1.08"],
+    [1, 2, "1.00"],
+    [Math.fround(0.961234), 6, "0.961234"],
+    [12.34567, 4, "12.3457"],
+    [Number.NaN, 2, "nan"],
+  ])("prints %d at %d decimals as %s", (value, digits, printed) => {
+    expect(arduinoFloat(value, digits)).toBe(printed);
+  });
+});
+
+describe("MiniParConsole", () => {
+  it("answers hello with product, version and firmware, whatever the line ending", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("hello\r\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    expect(unit.receive("hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
+  });
+
+  it("waits for the newline before it answers", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("hel")).toBe("");
+    expect(unit.receive("lo\n")).toBe("MiniPAR,1.1,1.05\r\n");
+  });
+
+  it("says nothing to a blank line and keeps it until a command follows", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("\n")).toBe("");
+    expect(unit.receive("battery\n")).toBe("NaN\r\n");
+  });
+
+  it("answers get_name with the default name until one is set", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("get_name\n")).toBe("NoName\r\n");
+    expect(unit.receive("set_name,Bench unit with a long name\n")).toBe("Bench unit with a l\r\n");
+  });
+
+  it("answers an unknown command as the firmware does", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("frobnicate\n")).toBe("error:unknown_command\r\n");
+  });
+
+  it("reads par_raw at two decimals from the light on the bench", () => {
+    const { bench, unit } = unitOnBench();
+    bench.setLight(600);
+
+    const parRaw = Number(lineOf(unit.receive("par_raw\n")));
+
+    expect(lineOf(unit.receive("par_raw\n"))).toMatch(/^\d+\.\d{2}$/);
+    expect(Math.abs((TRUTH.slope * parRaw + TRUTH.intercept) / 600 - 1)).toBeLessThan(0.002);
+  });
+
+  it("reads par through the stored line and repeats it on request", () => {
+    const { bench, unit } = unitOnBench();
+    bench.setLight(600);
+    unit.receive(`cal_par_slope,${TRUTH.slope}\ncal_par_intercept,${TRUTH.intercept}\n`);
+
+    const readings = lineOf(unit.receive("par,3\n")).split(";").map(Number);
+
+    expect(readings).toHaveLength(3);
+    for (const reading of readings) {
+      expect(Math.abs(reading / 600 - 1)).toBeLessThan(0.002);
+    }
+  });
+
+  it("prints spec as the model, ten basic counts at four decimals and the PAR", () => {
+    const { bench, unit } = unitOnBench();
+    bench.setLight(600);
+
+    const fields = lineOf(unit.receive("spec\n")).split(",");
+
+    expect(fields[0]).toBe("AS7341");
+    expect(fields.slice(1, 11).every((field) => /^\d+\.\d{4}$/.test(field))).toBe(true);
+    expect(fields[11]).toBe("PAR");
+    expect(fields[12]).toMatch(/^\d+\.\d{2}$/);
+    expect(fields).toHaveLength(13);
+  });
+
+  it("reports the spectrometer settings for status", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("status\n")).toBe(
+      "model=AS7341,available=1,atime=100,astep=999,gain=2\r\n",
+    );
+  });
+
+  it("echoes a written slope and intercept at two decimals while storing the full value", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("cal_par_slope,0.961234\n")).toBe("0.96\r\n");
+    expect(unit.receive("cal_par_intercept,-1.08765\n")).toBe("-1.09\r\n");
+    expect(unit.receive("get_cal_par\n")).toBe("slope=0.961234,intercept=-1.087650\r\n");
+    expect(unit.stored.slope).toBe(Math.fround(0.961234));
+  });
+
+  it("refuses a slope write with no value", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("cal_par_slope\n")).toBe("error:missing_args\r\n");
+    expect(unit.receive("cal_par_slope,\n")).toBe("error:missing_args\r\n");
+  });
+
+  it("answers set_spec_coeff in JSON with the stored value at six decimals", () => {
+    const { unit } = unitOnBench();
+
+    expect(unit.receive("set_spec_coeff,3,0.00785612\n")).toBe(
+      '{"spectrometer_coeff":{"channel":3,"value":0.007856}}\r\n',
+    );
+    expect(unit.stored.channelCoefficients[3]).toBe(Math.fround(0.00785612));
+    expect(unit.receive("set_spec_coeff,18,1\n")).toBe(
+      '{"spectrometer_coeff":{"error":"channel_out_of_range"}}\r\n',
+    );
+    expect(unit.receive("set_spec_coeff,3\n")).toBe("error:missing_args\r\n");
+  });
+
+  it("lists all eighteen stored channel coefficients for get_spec_coeff", () => {
+    const { unit } = unitOnBench();
+
+    const values = lineOf(unit.receive("get_spec_coeff\n")).split(",");
+
+    expect(values).toHaveLength(18);
+    expect(values[0]).toBe("0.001600");
+    expect(values[17]).toBe("0.000000");
+    expect(unit.receive("get_spec_coeff,1\n")).toBe(
+      '{"spectrometer_coeff":{"channel":1,"value":0.001200}}\r\n',
+    );
+  });
+
+  it("fails loudly on a command the firmware knows but the simulator does not answer", () => {
+    const { unit } = unitOnBench();
+
+    expect(() => unit.receive("spec_set_gain,4\n")).toThrow(/does not answer/);
+    expect(() => unit.receive('[{"set":[{"label":"par"}]}]\n')).toThrow(/JSON protocol/);
+  });
+});
