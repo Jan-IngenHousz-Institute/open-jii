@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zExperimentFlowGraph } from "../experiment.schema.ts";
+import { zExperimentFlowGraph, zExperimentFlowGraphInput } from "../experiment.schema.ts";
 
 export const zExperimentFlow = z.object({
   id: z.string().guid(),
@@ -10,7 +10,7 @@ export const zExperimentFlow = z.object({
   updatedAt: z.string().datetime(),
 });
 
-export const zExperimentUpsertFlowBody = zExperimentFlowGraph;
+export const zExperimentUpsertFlowBody = zExperimentFlowGraphInput;
 
 export type ExperimentFlow = z.infer<typeof zExperimentFlow>;
 export type ExperimentUpsertFlowBody = z.infer<typeof zExperimentUpsertFlowBody>;

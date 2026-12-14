@@ -1,6 +1,8 @@
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
+import type { ExperimentFlowGraph } from "@repo/api/domains/experiment/experiment.schema";
+import { flows } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { TestHarness } from "../../test/test-harness";
@@ -44,6 +46,33 @@ describe("ExperimentFlowsController", () => {
       const { experiment } = await testApp.createExperiment({ name: "Exp", userId: ownerId });
       const path = testApp.resolveOrpcPath(contract.experiments.getFlow, { id: experiment.id });
       await testApp.get(path).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
+    });
+
+    it("reads a stored flow that a save would refuse", async () => {
+      const { experiment } = await testApp.createExperiment({ name: "Exp", userId: ownerId });
+      const longLabel = "Leaf temperature at the youngest fully expanded leaf, on the sunlit side";
+      const graph: ExperimentFlowGraph = {
+        nodes: [
+          {
+            id: "n1",
+            type: "question",
+            name: longLabel,
+            content: { kind: "open_ended", text: "?", required: false },
+            isStart: true,
+          },
+        ],
+        edges: [],
+      };
+      await testApp.database.insert(flows).values({ experimentId: experiment.id, graph });
+      const path = testApp.resolveOrpcPath(contract.experiments.getFlow, { id: experiment.id });
+
+      const res = await testApp.get(path).withAuth(ownerId).expect(StatusCodes.OK);
+
+      expect(res.body).toMatchObject({ graph });
+      const updatePath = testApp.resolveOrpcPath(contract.experiments.updateFlow, {
+        id: experiment.id,
+      });
+      await testApp.put(updatePath).withAuth(ownerId).send(graph).expect(StatusCodes.BAD_REQUEST);
     });
   });
 

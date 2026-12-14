@@ -13,6 +13,7 @@ import {
   zExperimentDataAggregation,
   zExperimentDataFilter,
   zExperimentDataJoin,
+  zExperimentDataStoredFilter,
   zExperimentWindowColumn,
 } from "../data/experiment-data.schema.ts";
 
@@ -242,16 +243,19 @@ function validateChartWrite(
 
 // Data configuration schema for visualization data sources. tableName allows
 // empty strings to match the draft state of zExperimentDataSourceConfig.
-export const zExperimentChartDataConfig = z
-  .object({
-    tableName: z.string(),
-    join: zExperimentDataJoin.optional(),
-    dataSources: z.array(zExperimentDataSourceConfig).min(1),
-    // Optional filtering: applied as a WHERE clause when the chart is rendered.
-    filters: z.array(zExperimentDataFilter).optional(),
-    // Optional aggregation: when present the rendered rows are aggregated.
-    aggregation: zExperimentDataAggregation.optional(),
-  })
+// Reads take it as a chart was saved; zExperimentChartDataConfigForWrite holds the rules a save meets.
+export const zExperimentChartDataConfig = z.object({
+  tableName: z.string(),
+  join: zExperimentDataJoin.optional(),
+  dataSources: z.array(zExperimentDataSourceConfig).min(1),
+  // Optional filtering: applied as a WHERE clause when the chart is rendered.
+  filters: z.array(zExperimentDataStoredFilter).optional(),
+  // Optional aggregation: when present the rendered rows are aggregated.
+  aggregation: zExperimentDataAggregation.optional(),
+});
+
+export const zExperimentChartDataConfigForWrite = zExperimentChartDataConfig
+  .extend({ filters: z.array(zExperimentDataFilter).optional() })
   .superRefine((config, ctx) => {
     const hasTimedLists = config.dataSources.some((source) => source.timedList);
     if (
@@ -348,7 +352,7 @@ export const zCreateExperimentVisualizationBody = z
     chartFamily: zExperimentChartFamily,
     chartType: zExperimentChartType,
     config: zExperimentChartConfigForWrite,
-    dataConfig: zExperimentChartDataConfig,
+    dataConfig: zExperimentChartDataConfigForWrite,
   })
   .superRefine(validateChartWrite);
 
@@ -360,7 +364,7 @@ export const zUpdateExperimentVisualizationBody = z
     chartFamily: zExperimentChartFamily,
     chartType: zExperimentChartType,
     config: zExperimentChartConfigForWrite,
-    dataConfig: zExperimentChartDataConfig,
+    dataConfig: zExperimentChartDataConfigForWrite,
   })
   .superRefine(validateChartWrite);
 

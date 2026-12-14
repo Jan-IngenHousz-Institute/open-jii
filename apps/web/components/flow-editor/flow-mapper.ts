@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { stripHtml } from "~/util/strip-html";
 
 import {
-  zExperimentFlowGraph,
+  zExperimentFlowGraphInput,
   zExperimentQuestionContent,
   zExperimentInstructionContent,
   zExperimentMeasurementContent,
@@ -350,7 +350,7 @@ export class FlowMapper {
     });
 
     const flowGraph = { nodes: apiNodes, edges: apiEdges };
-    const result = zExperimentFlowGraph.safeParse(flowGraph);
+    const result = zExperimentFlowGraphInput.safeParse(flowGraph);
     if (!result.success) {
       throw new Error(result.error.issues[0].message);
     }

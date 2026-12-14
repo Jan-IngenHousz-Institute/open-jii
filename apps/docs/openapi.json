@@ -6910,7 +6910,6 @@
                       "type": "object",
                       "properties": {
                         "nodes": {
-                          "minItems": 1,
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -6930,9 +6929,7 @@
                                 ]
                               },
                               "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "type": "string"
                               },
                               "content": {
                                 "anyOf": [
@@ -7217,14 +7214,9 @@
                                 "minLength": 1
                               },
                               "label": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               },
                               "sourceHandle": {
@@ -7655,7 +7647,6 @@
                       "type": "object",
                       "properties": {
                         "nodes": {
-                          "minItems": 1,
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -7675,9 +7666,7 @@
                                 ]
                               },
                               "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "type": "string"
                               },
                               "content": {
                                 "anyOf": [
@@ -7962,14 +7951,9 @@
                                 "minLength": 1
                               },
                               "label": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               },
                               "sourceHandle": {
@@ -8400,7 +8384,6 @@
                       "type": "object",
                       "properties": {
                         "nodes": {
-                          "minItems": 1,
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -8420,9 +8403,7 @@
                                 ]
                               },
                               "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
+                                "type": "string"
                               },
                               "content": {
                                 "anyOf": [
@@ -8707,14 +8688,9 @@
                                 "minLength": 1
                               },
                               "label": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               },
                               "sourceHandle": {
@@ -12621,8 +12597,7 @@
                               "type": "object",
                               "properties": {
                                 "column": {
-                                  "type": "string",
-                                  "minLength": 1
+                                  "type": "string"
                                 },
                                 "operator": {
                                   "type": "string",
@@ -12640,7 +12615,29 @@
                                   ]
                                 },
                                 "value": {
-                                  "$ref": "#/components/schemas/ExperimentDataFilterValue"
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": [
+                                          "string",
+                                          "number"
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/components/schemas/ExperimentRelativeTimeWindow"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -13438,8 +13435,7 @@
                             "type": "object",
                             "properties": {
                               "column": {
-                                "type": "string",
-                                "minLength": 1
+                                "type": "string"
                               },
                               "operator": {
                                 "type": "string",
@@ -13457,7 +13453,29 @@
                                 ]
                               },
                               "value": {
-                                "$ref": "#/components/schemas/ExperimentDataFilterValue"
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "type": [
+                                        "string",
+                                        "number"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/components/schemas/ExperimentRelativeTimeWindow"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -13891,8 +13909,7 @@
                             "type": "object",
                             "properties": {
                               "column": {
-                                "type": "string",
-                                "minLength": 1
+                                "type": "string"
                               },
                               "operator": {
                                 "type": "string",
@@ -13910,7 +13927,29 @@
                                 ]
                               },
                               "value": {
-                                "$ref": "#/components/schemas/ExperimentDataFilterValue"
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "type": [
+                                        "string",
+                                        "number"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/components/schemas/ExperimentRelativeTimeWindow"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -14718,8 +14757,7 @@
                             "type": "object",
                             "properties": {
                               "column": {
-                                "type": "string",
-                                "minLength": 1
+                                "type": "string"
                               },
                               "operator": {
                                 "type": "string",
@@ -14737,7 +14775,29 @@
                                 ]
                               },
                               "value": {
-                                "$ref": "#/components/schemas/ExperimentDataFilterValue"
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "type": [
+                                        "string",
+                                        "number"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/components/schemas/ExperimentRelativeTimeWindow"
+                                  }
+                                ]
                               }
                             },
                             "required": [

@@ -197,10 +197,7 @@ export const zExperimentBranchContent = z.object({
 export const zExperimentFlowNode = z.object({
   id: z.string().min(1),
   type: zExperimentFlowNodeType,
-  name: z
-    .string()
-    .min(1, "Node label is required")
-    .max(64, "Node label must be 64 characters or less"),
+  name: z.string(),
   content: z.union([
     zExperimentQuestionContent,
     zExperimentInstructionContent,
@@ -220,18 +217,28 @@ export const zExperimentFlowNode = z.object({
     .optional(),
 });
 
+export const zExperimentFlowNodeInput = zExperimentFlowNode.extend({
+  name: z
+    .string()
+    .min(1, "Node label is required")
+    .max(64, "Node label must be 64 characters or less"),
+});
+
 export const zExperimentFlowEdge = z.object({
   id: z.string().min(1),
   source: z.string().min(1),
   target: z.string().min(1),
-  label: z.string().max(64, "Edge label must be 64 characters or less").optional().nullable(),
+  label: z.string().optional().nullable(),
   sourceHandle: z.string().max(64).optional().nullable(),
 });
 
+export const zExperimentFlowEdgeInput = zExperimentFlowEdge.extend({
+  label: z.string().max(64, "Edge label must be 64 characters or less").optional().nullable(),
+});
+
 /**
- * Column names that are reserved by the centrum gold tables. User-supplied
- * column keys (sanitized question labels, custom-metadata column names) must
- * not collide with these, since both questions_data and custom_metadata get
+ * Column names that are reserved by the centrum gold tables. Custom-metadata
+ * column names must not collide with these, since custom_metadata gets
  * flattened to top-level alongside the system columns.
  *
  * Keep in sync with the Gold table definitions under
@@ -269,10 +276,20 @@ export const RESERVED_EXPERIMENT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   "_id",
 ]);
 
-export const zExperimentFlowGraph = z
+// Output schemas use this plain graph: a stored flow must serialize even when it breaks a rule a
+// save applies, or one row turns every read of it into a 500.
+export const zExperimentFlowGraph = z.object({
+  nodes: z.array(zExperimentFlowNode),
+  edges: z.array(zExperimentFlowEdge),
+});
+
+// Input-side variant with the authoring rules; use wherever clients submit a flow.
+export const zExperimentFlowGraphInput = z
   .object({
-    nodes: z.array(zExperimentFlowNode).min(1, "At least one node is required to create a flow"),
-    edges: z.array(zExperimentFlowEdge),
+    nodes: z
+      .array(zExperimentFlowNodeInput)
+      .min(1, "At least one node is required to create a flow"),
+    edges: z.array(zExperimentFlowEdgeInput),
   })
   .superRefine((graph, ctx) => {
     // Require exactly one start node when nodes are present
@@ -285,21 +302,11 @@ export const zExperimentFlowGraph = z
       });
     }
 
-    // Reject duplicate question-node labels (canonicalized) and any whose
-    // canonical form collides with a reserved experiment-data column name: both
-    // shadow/collide as column keys in `questions_data` and lose answers.
+    // Canonicalised duplicate labels collide as column keys in `questions_data` and lose answers.
     const seen = new Map<string, number>();
     graph.nodes.forEach((node, index) => {
       if (node.type !== "question") return;
       const canonical = sanitizeQuestionLabel(node.name);
-      if (RESERVED_EXPERIMENT_COLUMN_NAMES.has(canonical)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Question label "${node.name}" resolves to reserved column "${canonical}"`,
-          path: ["nodes", index, "name"],
-        });
-        return;
-      }
       if (seen.has(canonical)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

@@ -251,6 +251,20 @@ export const zExperimentDataFilter = z
     }
   });
 
+// A filter as a saved chart holds it. A chart saved before a rule existed, or with a filter left
+// unfinished, still has to load; zExperimentDataFilter carries the rules a save meets.
+export const zExperimentDataStoredFilter = z.object({
+  column: z.string(),
+  operator: zExperimentDataFilterOperator,
+  value: z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.array(z.union([z.string(), z.number()])),
+    zExperimentRelativeTimeWindow,
+  ]),
+});
+
 // date_trunc units we expose. Kept to whole units that Databricks supports
 // natively; sub-second buckets aren't useful for sensor data.
 export const zExperimentTimeBucketUnit = z.enum([

@@ -21,6 +21,7 @@ import {
   zExperimentFlowNode,
   zExperimentFlowEdge,
   zExperimentFlowGraph,
+  zExperimentFlowGraphInput,
   // Creation / update & filters
   zCreateExperimentBody,
   zUpdateExperimentBody,
@@ -271,7 +272,7 @@ describe("Experiment Schema", () => {
       expect(zExperimentFlowEdge.parse(edge)).toEqual(edge);
     });
 
-    it("zExperimentFlowGraph enforces exactly one start node", () => {
+    it("zExperimentFlowGraphInput enforces exactly one start node", () => {
       const goodGraph = {
         nodes: [
           {
@@ -291,22 +292,22 @@ describe("Experiment Schema", () => {
         ],
         edges: [{ id: "e1", source: "n1", target: "n2", label: null }],
       };
-      expect(zExperimentFlowGraph.parse(goodGraph)).toEqual(goodGraph);
+      expect(zExperimentFlowGraphInput.parse(goodGraph)).toEqual(goodGraph);
 
       const zeroStart = {
         ...goodGraph,
         nodes: goodGraph.nodes.map((n) => ({ ...n, isStart: false })),
       };
-      expect(() => zExperimentFlowGraph.parse(zeroStart)).toThrow();
+      expect(() => zExperimentFlowGraphInput.parse(zeroStart)).toThrow();
 
       const twoStart = {
         ...goodGraph,
         nodes: goodGraph.nodes.map((n) => ({ ...n, isStart: true })),
       };
-      expect(() => zExperimentFlowGraph.parse(twoStart)).toThrow();
+      expect(() => zExperimentFlowGraphInput.parse(twoStart)).toThrow();
     });
 
-    it("zExperimentFlowGraph rejects duplicate question-node labels", () => {
+    it("zExperimentFlowGraphInput rejects duplicate question-node labels", () => {
       const graph = {
         nodes: [
           {
@@ -326,7 +327,7 @@ describe("Experiment Schema", () => {
         ],
         edges: [{ id: "e1", source: "n1", target: "n2", label: null }],
       };
-      const result = zExperimentFlowGraph.safeParse(graph);
+      const result = zExperimentFlowGraphInput.safeParse(graph);
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) => i.path.join(".") === "nodes.1.name");
@@ -335,7 +336,7 @@ describe("Experiment Schema", () => {
       }
     });
 
-    it("zExperimentFlowGraph allows duplicate labels across node types", () => {
+    it("zExperimentFlowGraphInput allows duplicate labels across node types", () => {
       // Only question-node labels become column keys downstream — other types
       // can share labels with each other or with a question without conflict.
       const graph = {
@@ -357,10 +358,10 @@ describe("Experiment Schema", () => {
         ],
         edges: [{ id: "e1", source: "n1", target: "n2", label: null }],
       };
-      expect(zExperimentFlowGraph.parse(graph)).toEqual(graph);
+      expect(zExperimentFlowGraphInput.parse(graph)).toEqual(graph);
     });
 
-    it("zExperimentFlowGraph rejects question labels that collide after canonicalization", () => {
+    it("zExperimentFlowGraphInput rejects question labels that collide after canonicalization", () => {
       // "Question Node" and "QUESTION-node!" both reduce to `question_node`,
       // i.e. the same pipeline column key.
       const graph = {
@@ -382,7 +383,7 @@ describe("Experiment Schema", () => {
         ],
         edges: [{ id: "e1", source: "n1", target: "n2", label: null }],
       };
-      const result = zExperimentFlowGraph.safeParse(graph);
+      const result = zExperimentFlowGraphInput.safeParse(graph);
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) => i.path.join(".") === "nodes.1.name");
@@ -390,30 +391,54 @@ describe("Experiment Schema", () => {
       }
     });
 
-    it("zExperimentFlowGraph rejects question labels that resolve to a reserved column", () => {
-      // "Device ID" sanitizes to `device_id`, which is a top-level column on
-      // experiment_raw_data. Letting it through would shadow the system column
-      // when questions_data is flattened to top-level on read or export.
+    it("zExperimentFlowGraphInput accepts a question label that names a system column", () => {
       const graph = {
         nodes: [
           {
             id: "n1",
             type: "question",
-            name: "Device ID",
+            name: "Date",
             content: { kind: "open_ended", text: "?", required: false },
             isStart: true,
           },
         ],
         edges: [],
       };
-      const result = zExperimentFlowGraph.safeParse(graph);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        const issue = result.error.issues.find((i) => i.path.join(".") === "nodes.0.name");
-        expect(issue?.message).toContain("device_id");
-        expect(issue?.message.toLowerCase()).toContain("reserved");
-      }
+      expect(zExperimentFlowGraphInput.parse(graph)).toEqual(graph);
     });
+
+    const question = (id: string, name: string, isStart: boolean) => ({
+      id,
+      type: "question",
+      name,
+      content: { kind: "open_ended", text: "?", required: false },
+      isStart,
+    });
+
+    it.each([
+      {
+        rule: "a label over 64 characters",
+        graph: { nodes: [question("n1", "x".repeat(70), true)], edges: [] },
+      },
+      { rule: "no nodes", graph: { nodes: [], edges: [] } },
+      {
+        rule: "duplicate question labels",
+        graph: { nodes: [question("n1", "Plot", true), question("n2", "plot", false)], edges: [] },
+      },
+      {
+        rule: "an edge label over 64 characters",
+        graph: {
+          nodes: [question("n1", "A", true), question("n2", "B", false)],
+          edges: [{ id: "e1", source: "n1", target: "n2", label: "y".repeat(70) }],
+        },
+      },
+    ])(
+      "zExperimentFlowGraph reads a stored flow with $rule that the input refuses",
+      ({ graph }) => {
+        expect(zExperimentFlowGraph.safeParse(graph).success).toBe(true);
+        expect(zExperimentFlowGraphInput.safeParse(graph).success).toBe(false);
+      },
+    );
   });
 
   describe("Create/Update bodies & filters", () => {

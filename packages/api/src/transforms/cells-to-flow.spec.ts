@@ -123,6 +123,28 @@ describe("cellsToFlowGraph", () => {
     expect(nodes[1].name).toBe(`Macro ${uuidB.slice(0, 8)}`);
   });
 
+  it("cuts protocol and macro names to the 64 characters a flow label takes", () => {
+    const longName = "n".repeat(80);
+    const cells: WorkbookCell[] = [
+      {
+        id: "p1",
+        type: "protocol",
+        isCollapsed: false,
+        payload: { protocolId: uuidA, version: 1, name: longName },
+      },
+      {
+        id: "m1",
+        type: "macro",
+        isCollapsed: false,
+        payload: { macroId: uuidB, language: "python", name: longName },
+      },
+    ];
+
+    const { nodes } = cellsToFlowGraph(cells);
+
+    expect(nodes.map((node) => node.name)).toEqual(["n".repeat(64), "n".repeat(64)]);
+  });
+
   it("skips output cells", () => {
     const cells: WorkbookCell[] = [
       { id: "o1", type: "output", isCollapsed: false, producedBy: "p1" },
