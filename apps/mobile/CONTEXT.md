@@ -118,7 +118,7 @@ Constructor takes a `transportFactory` so tests inject a fake instead of mocking
 
 ### Organization directory
 
-The server-ordered list from `GET /organizations` with `scope: "all"`: every public organization plus the private ones the caller belongs to; personal workspaces never appear. Unpaged. Searched server-side, not filtered locally.
+`GET /api/v1/search?view=organization&scope=all` returns every public organization and the private ones the caller belongs to. Personal workspaces never appear. The server searches and orders the directory without pagination.
 
 ### Membership status
 
