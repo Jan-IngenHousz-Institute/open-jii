@@ -1939,7 +1939,7 @@ describe("internal operation dispatch", () => {
 
 describe("assistant spike", () => {
   it("runs both agent reads as the signed-in researcher through SessionGuard", async () => {
-    const owner = await researcher("signed-in@example.com");
+    const owner = await researcher(`signed-in-${crypto.randomUUID()}@example.com`);
     const other = await app.createTestUser();
     await app.createExperiment({ name: "Mine", userId: owner.id });
     await app.createExperiment({ name: "Private", userId: other });
@@ -1966,7 +1966,7 @@ describe("assistant spike", () => {
   });
 
   it("runs an agent-only function without Can and keeps it out of MCP tools/list", async () => {
-    const owner = await researcher("library@example.com");
+    const owner = await researcher(`library-${crypto.randomUUID()}@example.com`);
     const session = await auth.api.getSession({ headers: new Headers({ cookie: owner.cookie }) });
     const caller = { request: { session, user: session?.user } };
     await expect(callTool(app.application, "who_am_i", {}, { caller })).resolves.toMatchObject({
@@ -1990,7 +1990,7 @@ describe("assistant spike", () => {
   });
 
   it("streams a tool step and answer to TanStack ChatClient through fromChatTransport", async () => {
-    const owner = await researcher("stream@example.com");
+    const owner = await researcher(`stream-${crypto.randomUUID()}@example.com`);
     app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
     const transport = new DefaultChatTransport({
       api: new URL("/assistant-spike/stream", await app.application.getUrl()).href,
