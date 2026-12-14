@@ -7,8 +7,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
@@ -18,25 +16,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui/components/sidebar";
-import { useTheme } from "@repo/ui/components/theme";
-import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
 
 import { authClient } from "../../modules/identity/presentation/auth-client.ts";
-
-export function ThemeMenuItems() {
-  const { theme, setTheme } = useTheme();
-  const mounted = useIsHydrated();
-  return (
-    <>
-      <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={mounted ? theme : undefined} onValueChange={setTheme}>
-        <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
-    </>
-  );
-}
 
 export interface ShellUser {
   name: string;
@@ -84,8 +65,6 @@ export function NavUser({ user }: { user: ShellUser }) {
               <span className="truncate font-medium">{user.name}</span>
               <span className="truncate text-xs text-muted-foreground">{user.email}</span>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <ThemeMenuItems />
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={pending}

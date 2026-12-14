@@ -10,15 +10,9 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 import { ThemeProvider, ThemeToggle } from "@repo/ui/components/theme";
 
-import { ThemeMenuItems } from "./nav-user.tsx";
 import { navigationForRole, pageTitle } from "./navigation-config.ts";
 import { NavigationSidebar } from "./navigation-sidebar.tsx";
 
@@ -165,25 +159,18 @@ it("flips the effective theme and persists it under openJII's theme key", async 
   expect(document.documentElement.classList.contains("light")).toBe(true);
 });
 
-it("offers Light, Dark and System and follows system changes after selecting System", async () => {
-  localStorage.setItem("theme", "light");
+it("honors a saved system theme until the first explicit toggle", async () => {
+  localStorage.setItem("theme", "system");
   await act(async () =>
     root.render(
       h(
         ThemeProvider,
         { attribute: "class", defaultTheme: "system", enableSystem: true },
-        h(
-          DropdownMenu,
-          { defaultOpen: true },
-          h(DropdownMenuTrigger, null, "Appearance"),
-          h(DropdownMenuContent, null, h(ThemeMenuItems)),
-        ),
+        h(ThemeToggle),
       ),
     ),
   );
-  const choices = Array.from(document.querySelectorAll('[role="menuitemradio"]'));
-  expect(choices.map((node) => node.textContent)).toEqual(["Light", "Dark", "System"]);
-  await act(async () => choices[2]?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(document.documentElement.classList.contains("light")).toBe(true);
   expect(localStorage.getItem("theme")).toBe("system");
   dark = true;
   await act(async () => {
@@ -196,6 +183,11 @@ it("offers Light, Dark and System and follows system changes after selecting Sys
       );
   });
   expect(document.documentElement.classList.contains("dark")).toBe(true);
+  const button = host.querySelector("button");
+  expect(button?.getAttribute("aria-label")).toBe("Switch to light mode");
+  await act(async () => button?.click());
+  expect(localStorage.getItem("theme")).toBe("light");
+  expect(document.documentElement.classList.contains("light")).toBe(true);
 });
 
 it("shows Seeds only when the server has granted access, retaining Equipment links", async () => {
