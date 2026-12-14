@@ -73,7 +73,13 @@ it("reserves one pending write, replays a finished result and rejects changed in
     clientName: request.clientName,
     requestId: request.requestId,
   });
-  const response = { id: workbookId, name: "Light", revision: "1", outcome: "succeeded" };
+  const response = {
+    id: workbookId,
+    name: "Light",
+    revision: "1",
+    cells: [{ id: "note", type: "markdown", content: "private workbook content" }],
+    metadata: { experiment: "private label" },
+  };
   const result = {
     outcome: "succeeded" as const,
     targetId: workbookId,
@@ -108,12 +114,29 @@ it("reserves one pending write, replays a finished result and rejects changed in
       afterRevision: "1",
     },
   ]);
+  const activity = await app.database.select().from(agentWrites);
+  expect(JSON.stringify(activity)).not.toContain("private workbook content");
+  expect(JSON.stringify(activity)).not.toContain("private label");
   expect((await store.listForClient(userId, randomUUID())).totalCount).toBe(0);
   expect((await store.listForClient(await app.createTestUser(), request.clientId)).totalCount).toBe(
     0,
   );
   await app.database.delete(workbooks).where(eq(workbooks.id, workbookId));
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
+it("keeps a successful reservation when the answer was too large to keep", async () => {
+  const request = write();
+  const started = await store.begin(request);
+  if (started.replayed) throw new Error("Unexpected replay");
+  await store.finish(started.writeId, {
+    outcome: "succeeded",
+    targetId: workbookId,
+    afterRevision: "1",
+    response: null,
+  });
+  expect(await store.begin(request)).toEqual({ replayed: true, response: null });
+  expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(1);
 });
 
 it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvitation"])(
@@ -129,7 +152,7 @@ it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvit
     const request = { ...write(), operation, targetKind: "experiment" as const, targetId };
     const started = await store.begin(request);
     if (started.replayed) throw new Error("Unexpected replay");
-    const response = { id: targetId, name: null, revision: null, outcome: "succeeded" };
+    const response = { id: targetId, name: "Light" };
     await store.finish(started.writeId, {
       outcome: "succeeded",
       targetId,
@@ -162,7 +185,7 @@ it("logs unversioned writes but denies replay without a resource access check", 
     outcome: "succeeded",
     targetId,
     afterRevision: null,
-    response: { id: targetId, name: null, revision: null, outcome: "succeeded" },
+    response: { id: targetId, name: "Light" },
   });
   const page = await store.listForClient(userId, request.clientId);
   expect(page.items).toMatchObject([
@@ -171,7 +194,7 @@ it("logs unversioned writes but denies replay without a resource access check", 
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
 
-it("records an unknown target without returning the receipt on a retry", async () => {
+it("records an unknown target without returning the answer on a retry", async () => {
   const request = write();
   const started = await store.begin(request);
   if (started.replayed) throw new Error("Unexpected replay");
@@ -179,7 +202,7 @@ it("records an unknown target without returning the receipt on a retry", async (
     outcome: "succeeded",
     targetId: null,
     afterRevision: null,
-    response: { id: null, name: null, revision: null, outcome: "succeeded" },
+    response: null,
   });
   const page = await store.listForClient(userId, request.clientId);
   expect(page.items).toMatchObject([{ outcome: "succeeded", targetId: null }]);
