@@ -3,7 +3,7 @@ import { z } from "zod";
 import { zRegisterableDeviceType } from "../iot/iot.schema.ts";
 import { zMacroExecutionResponse } from "../macro/macro.schema.ts";
 import { zJsonValue } from "../protocol/protocol.schema.ts";
-import { zMacroRevision } from "./draft.schema.ts";
+import { zRevision } from "./draft.schema.ts";
 
 export const MAX_STEP_OUTPUT_BYTES = 4096;
 export const MAX_RUN_RESULT_BYTES = 256 * 1024;
@@ -46,7 +46,12 @@ export const zRunStep = z
     zStep.extend({ kind: z.enum(["protocol", "command", "question"]) }),
     zStep.extend({
       kind: z.literal("macro"),
-      macro: zMacroRevision.partial({ updatedAt: true }).optional(),
+      macro: zMacroExecutionResponse
+        .pick({ updatedAt: true, codeHash: true })
+        .required({ codeHash: true })
+        .extend({ id: z.guid() })
+        .strict()
+        .optional(),
       error: zMacroError.optional(),
     }),
     zStep.extend({ kind: z.literal("branch"), branch: zBranchDecision.optional() }),
@@ -80,7 +85,7 @@ export const zRecordRunResult = z
   .strictObject({
     workbookId: z.guid(),
     runId: z.guid(),
-    draftRevision: z.iso.datetime().describe("Workbook updatedAt at the start of the run"),
+    draftRevision: zRevision,
     startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime(),
     devices: z

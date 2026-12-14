@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { AgentWorkbookDraft, MacroRevision } from "../domains/agent-change/draft.schema.ts";
+import type { AgentWorkbookDraft } from "../domains/agent-change/draft.schema.ts";
 import type { RecordRunResult, RunStep } from "../domains/agent-change/run-result.schema.ts";
 import type { Macro } from "../domains/macro/macro.schema.ts";
 import type { Protocol } from "../domains/protocol/protocol.schema.ts";
@@ -98,15 +98,15 @@ export function agentChangeFixture(createdBy: string) {
     },
   ];
 
-  const revision = (saved: Macro): MacroRevision => ({
+  const revision = (saved: Macro) => ({
     id: saved.id,
     updatedAt: saved.updatedAt,
     codeHash: createHash("sha256").update(saved.code, "base64").digest("hex"),
   });
   const draft: AgentWorkbookDraft = {
     cells,
-    protocols: [{ id: protocol.id, updatedAt: protocol.updatedAt }],
-    macros: [revision(macro)],
+    protocols: [{ id: protocol.id, revision: "1" }],
+    macros: [{ id: macro.id, revision: "1", codeHash: revision(macro).codeHash }],
   };
   const reading = { light: 12 };
   const start: RunStep[] = [
@@ -115,7 +115,7 @@ export function agentChangeFixture(createdBy: string) {
   ];
   const failure: RecordRunResult = {
     workbookId: "44444444-4444-4444-8444-444444444444",
-    draftRevision: createdAt,
+    draftRevision: "1",
     runId: "55555555-5555-4555-8555-555555555555",
     startedAt: "2026-01-01T10:00:10.000Z",
     finishedAt: "2026-01-01T10:00:20.000Z",

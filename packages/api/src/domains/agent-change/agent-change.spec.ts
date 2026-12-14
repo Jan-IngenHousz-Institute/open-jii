@@ -28,7 +28,7 @@ const routes = contract.agentChanges;
 const ranBy = randomUUID();
 const { protocol, macro, correctedMacro, draft, reading, failure, success } =
   agentChangeFixture(ranBy);
-const expected = { id: failure.workbookId, updatedAt: failure.draftRevision };
+const expected = { id: failure.workbookId, revision: failure.draftRevision };
 const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
 
 describe("private change proposals", () => {
@@ -47,7 +47,7 @@ describe("private change proposals", () => {
   const updateWorkbook = { kind: "update_workbook", expected, draft };
 
   it("supports new work, versioned copy sources and conditional updates", () => {
-    const forkedFrom = { id: randomUUID(), updatedAt: macro.updatedAt };
+    const forkedFrom = { id: randomUUID(), revision: "1" };
     for (const change of [
       request.change,
       createWorkbook,
@@ -63,6 +63,36 @@ describe("private change proposals", () => {
         zCreateProposal.safeParse({ ...request, change: { ...change, expected: undefined } })
           .success,
       ).toBe(false);
+    }
+  });
+
+  it("checks monotonic revisions independently of exposed save times", () => {
+    for (const change of [updateMacro, updateWorkbook]) {
+      const expected = { ...change.expected, revision: "9007199254740993" };
+      expect(
+        zCreateProposal.safeParse({ ...request, change: { ...change, expected } }).success,
+      ).toBe(true);
+      for (const revision of [undefined, macro.updatedAt, 1, "0", "01"]) {
+        expect(
+          zCreateProposal.safeParse({
+            ...request,
+            change: { ...change, expected: { ...expected, revision } },
+          }).success,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("types each refusal for the approval and decline actions", () => {
+    for (const decision of [routes.approveProposal, routes.declineProposal]) {
+      expect(decision["~orpc"].errorMap).toMatchObject({
+        expired: { status: 410 },
+        declined: { status: 409 },
+        replaced: { status: 409 },
+        already_committed: { status: 409 },
+        hash_mismatch: { status: 409 },
+        access_lost: { status: 403 },
+      });
     }
   });
 

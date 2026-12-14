@@ -28,16 +28,19 @@ export const zDraftValidation = z.object({
   diagnostics: z.array(zDraftDiagnostic),
 });
 
+export const zRevision = z
+  .string()
+  .regex(/^[1-9][0-9]*$/)
+  .describe("Monotonic row revision in decimal");
+
 export const zSourceRevision = z.strictObject({
   id: z.guid(),
-  updatedAt: z.iso.datetime(),
+  revision: zRevision,
 });
 
-export const zMacroRevision = zMacroExecutionResponse
-  .pick({ codeHash: true, updatedAt: true })
-  .required()
-  .extend({ id: zMacroExecutionResponse.shape.macro_id })
-  .strict();
+export const zMacroRevision = zSourceRevision.extend({
+  codeHash: zMacroExecutionResponse.shape.codeHash.unwrap(),
+});
 
 export const zAgentWorkbookDraft = z
   .strictObject({
