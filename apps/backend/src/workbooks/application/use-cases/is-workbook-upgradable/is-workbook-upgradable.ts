@@ -1,32 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common";
 
-import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
-
 import { Result, success } from "../../../../common/utils/fp-utils";
 import { stableStringify } from "../../../../common/utils/stable-json";
 import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
 import { ProtocolRepository } from "../../../../protocols/core/repositories/protocol.repository";
+import { sameWorkbookDesign } from "../../../core/models/workbook-version.model";
 import { WorkbookDto } from "../../../core/models/workbook.model";
 import { WorkbookVersionRepository } from "../../../core/repositories/workbook-version.repository";
-
-const RUNTIME_FIELDS = new Set([
-  "isCollapsed",
-  "isAnswered",
-  "answer",
-  "evaluatedPathId",
-  "data",
-  "executionTime",
-  "messages",
-]);
-
-// Output cells are runtime artifacts produced by execution; they are not part
-// of the workbook's design and must not register as "upgradable" drift.
-const designOf = (cells: WorkbookCell[]) =>
-  cells
-    .filter((cell) => cell.type !== "output")
-    .map((cell) =>
-      Object.fromEntries(Object.entries(cell).filter(([k]) => !RUNTIME_FIELDS.has(k))),
-    );
 
 @Injectable()
 export class IsWorkbookUpgradableUseCase {
@@ -50,10 +30,7 @@ export class IsWorkbookUpgradableUseCase {
     const latest = latestResult.value;
     if (!latest) return success(false);
 
-    // Key-order-insensitive: jsonb snapshots come back re-normalised (OJD-1626).
-    const cellsChanged =
-      stableStringify(designOf(workbook.cells)) !== stableStringify(designOf(latest.cells));
-    if (cellsChanged) return success(true);
+    if (!sameWorkbookDesign(workbook, latest)) return success(true);
 
     const protocolIds = [
       ...new Set(

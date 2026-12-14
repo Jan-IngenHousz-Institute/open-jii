@@ -1,10 +1,12 @@
 import { Injectable, Inject } from "@nestjs/common";
+import { isDeepStrictEqual } from "node:util";
 
 import { and, desc, eq, inArray, workbooks, workbookVersions } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
 import { expectedRevision, staleSource } from "../../../common/utils/revision";
+import { sameWorkbookDesign } from "../models/workbook-version.model";
 import type {
   CreateWorkbookVersionDto,
   WorkbookVersionDto,
@@ -80,43 +82,45 @@ export class WorkbookVersionRepository {
     });
   }
 
-  /** Insert a new version. If a concurrent transaction wins the race on
-   *  the `(workbook_id, version)` unique, we return whatever's now the
-   *  latest row instead of bubbling a unique-violation up the stack —
-   *  both racing attaches end up pinned to the same version. */
   async create(
-    data: CreateWorkbookVersionDto,
-    expected?: string,
-  ): Promise<Result<WorkbookVersionDto>> {
+    data: Required<Omit<CreateWorkbookVersionDto, "version">>,
+    options: { revision: string; reuseLatest: boolean },
+  ): Promise<Result<{ version: WorkbookVersionDto; created: boolean }>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        if (expected !== undefined) {
-          const draft = await tx
-            .select({ id: workbooks.id })
-            .from(workbooks)
-            .where(
-              and(
-                eq(workbooks.id, data.workbookId),
-                expectedRevision(workbooks.revision, expected),
-              ),
-            )
-            .for("share");
-          if (!draft.length) throw staleSource();
-        }
-        const inserted = await tx
-          .insert(workbookVersions)
-          .values(data)
-          .onConflictDoNothing()
-          .returning();
-        if (inserted.length > 0) return inserted[0] as WorkbookVersionDto;
+        // Every publisher locks the draft before reading the last allocated number.
+        const draft = await tx
+          .select({ id: workbooks.id })
+          .from(workbooks)
+          .where(
+            and(
+              eq(workbooks.id, data.workbookId),
+              expectedRevision(workbooks.revision, options.revision),
+            ),
+          )
+          .for("update");
+        if (!draft.length) throw staleSource();
 
-        const [latest] = await tx
+        const [row] = await tx
           .select()
           .from(workbookVersions)
           .where(eq(workbookVersions.workbookId, data.workbookId))
           .orderBy(desc(workbookVersions.version))
           .limit(1);
-        return latest as WorkbookVersionDto;
+        const latest = row as WorkbookVersionDto | undefined;
+        if (
+          options.reuseLatest &&
+          latest &&
+          sameWorkbookDesign(data, latest) &&
+          isDeepStrictEqual(data.entitySnapshots, latest.entitySnapshots)
+        ) {
+          return { version: latest, created: false };
+        }
+        const [created] = await tx
+          .insert(workbookVersions)
+          .values({ ...data, version: (latest?.version ?? 0) + 1 })
+          .returning();
+        return { version: created as WorkbookVersionDto, created: true };
       }),
     );
   }

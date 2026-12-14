@@ -5,7 +5,7 @@ import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-versio
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
+import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import { staleSource } from "../../../../common/utils/revision";
 import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
@@ -30,11 +30,10 @@ export class PublishVersionUseCase {
     private readonly notifications: NotificationDispatchService,
   ) {}
 
-  // Always mints a new version. Callers gate via IsWorkbookUpgradableUseCase; reuse the latest if undrifted.
   async execute(
     workbookId: string,
     userId: string,
-    options?: { forExperimentId?: string; expectedRevision?: string },
+    options?: { forExperimentId?: string; expectedRevision?: string; reuseLatest?: boolean },
   ): Promise<Result<WorkbookVersionDto>> {
     const workbookResult = await this.workbookRepository.findById(workbookId);
     if (workbookResult.isFailure()) return workbookResult;
@@ -81,9 +80,7 @@ export class PublishVersionUseCase {
     )
       return failure(staleSource());
 
-    const latestResult = await this.workbookVersionRepository.getLatestVersion(workbookId);
-    if (latestResult.isFailure()) return latestResult;
-    const nextVersion = latestResult.value ? latestResult.value.version + 1 : 1;
+    if (!workbook.revision) return failure(staleSource());
 
     const cells = workbook.cells as WorkbookCell[];
     const protocolIds = [
@@ -137,23 +134,15 @@ export class PublishVersionUseCase {
       entitySnapshots.macros[id] = { code: m.code, language: m.language };
     }
 
-    this.logger.log({
-      msg: "Publishing new workbook version",
-      operation: "publishVersion",
-      workbookId,
-      version: nextVersion,
-    });
-
     const createResult = await this.workbookVersionRepository.create(
       {
         workbookId,
-        version: nextVersion,
         cells: workbook.cells,
         metadata: workbook.metadata,
         entitySnapshots,
         createdBy: userId,
       },
-      options?.expectedRevision,
+      { revision: workbook.revision, reuseLatest: options?.reuseLatest ?? false },
     );
 
     if (createResult.isFailure()) {
@@ -162,19 +151,15 @@ export class PublishVersionUseCase {
         errorCode: ErrorCodes.WORKBOOK_VERSION_CREATE_FAILED,
         operation: "publishVersion",
         workbookId,
-        version: nextVersion,
       });
       return createResult;
     }
 
-    await this.notifyExperimentsBehind(
-      workbook,
-      createResult.value,
-      userId,
-      options?.forExperimentId,
-    );
-
-    return createResult;
+    const { version, created } = createResult.value;
+    if (created) {
+      await this.notifyExperimentsBehind(workbook, version, userId, options?.forExperimentId);
+    }
+    return success(version);
   }
 
   /**

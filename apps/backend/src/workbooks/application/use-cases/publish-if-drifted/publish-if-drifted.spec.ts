@@ -1,5 +1,6 @@
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { AttachWorkbookUseCase } from "../../../../experiments/application/use-cases/attach-workbook/attach-workbook";
+import { barrier } from "../../../../test/barrier";
 import { notificationsFor } from "../../../../test/resource-audience";
 import { TestHarness } from "../../../../test/test-harness";
 import { WorkbookVersionRepository } from "../../../core/repositories/workbook-version.repository";
@@ -74,6 +75,51 @@ describe("PublishIfDriftedUseCase", () => {
     assertFailure(result);
     expect(result.error.code).toBe("stale_source");
     expect(await versionsOf(workbookId)).toEqual([]);
+  });
+
+  it("never returns a legacy publisher's older snapshot to a conditional publisher", async () => {
+    const create = (...args: Parameters<WorkbookVersionRepository["create"]>) =>
+      versionRepo.create(...args);
+    const spy = vi.spyOn(versionRepo, "create");
+    const ready = barrier();
+    const resume = barrier();
+    spy.mockImplementationOnce(async (...args) => {
+      ready.release();
+      await resume.wait;
+      return create(...args);
+    });
+    try {
+      const legacy = useCase.execute(workbookId, userId);
+      await ready.wait;
+      await drift("R2");
+      spy.mockImplementationOnce(async (...args) => {
+        spy.mockRestore();
+        resume.release();
+        await legacy;
+        return create(...args);
+      });
+      const current = await useCase.execute(workbookId, userId, { expectedRevision: "2" });
+      assertSuccess(current);
+      expect(current.value.cells[0]).toMatchObject({ content: "R2" });
+      assertFailure(await legacy);
+    } finally {
+      resume.release();
+      spy.mockRestore();
+    }
+  });
+
+  it("publishes a metadata-only change once across two concurrent publishers", async () => {
+    assertSuccess(await useCase.execute(workbookId, userId));
+    assertSuccess(await workbookRepo.update(workbookId, { metadata: { scale: 2 } }));
+    const [legacy, conditional] = await Promise.all([
+      useCase.execute(workbookId, userId),
+      useCase.execute(workbookId, userId, { expectedRevision: "2" }),
+    ]);
+    assertSuccess(legacy);
+    assertSuccess(conditional);
+    expect(conditional.value.metadata).toEqual({ scale: 2 });
+    expect(conditional.value.id).toBe(legacy.value.id);
+    expect(await versionsOf(workbookId)).toEqual([2, 1]);
   });
 
   it("publishes version 1 for a workbook with no version yet", async () => {

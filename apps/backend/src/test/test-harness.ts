@@ -68,6 +68,7 @@ import { ExportRunReconcilerService } from "../experiments/application/services/
 import { UploadRunReconcilerService } from "../experiments/application/services/upload-run-reconciler.service";
 import { NewsletterQueueWorker } from "../newsletter/application/services/newsletter-queue.worker";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
+import type { CreateWorkbookVersionDto } from "../workbooks/core/models/workbook-version.model";
 import { requestsTo } from "./local-requests";
 import { MockAnalyticsAdapter } from "./mocks/adapters/analytics.adapter.mock";
 import { QuietExperimentDataOutboxWorker } from "./quiet-experiment-data-outbox.worker";
@@ -917,6 +918,11 @@ export class TestHarness {
       })
       .returning();
     return definition;
+  }
+
+  public async createWorkbookVersion(data: CreateWorkbookVersionDto) {
+    const [version] = await this.database.insert(workbookVersions).values(data).returning();
+    return version;
   }
 
   public async createWorkbook(data: {

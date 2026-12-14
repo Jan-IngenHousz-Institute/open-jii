@@ -2,13 +2,11 @@ import { faker } from "@faker-js/faker";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
-import { WorkbookVersionRepository } from "../../../workbooks/core/repositories/workbook-version.repository";
 import { macroSnapshotKey, MacroSnapshotRepository } from "./macro-snapshot.repository";
 
 describe("MacroSnapshotRepository", () => {
   const testApp = TestHarness.App;
   let repository: MacroSnapshotRepository;
-  let workbookVersionRepository: WorkbookVersionRepository;
   let userId: string;
 
   beforeAll(async () => {
@@ -19,7 +17,6 @@ describe("MacroSnapshotRepository", () => {
     await testApp.beforeEach();
     userId = await testApp.createTestUser({});
     repository = testApp.module.get(MacroSnapshotRepository);
-    workbookVersionRepository = testApp.module.get(WorkbookVersionRepository);
   });
 
   afterEach(() => testApp.afterEach());
@@ -39,7 +36,7 @@ describe("MacroSnapshotRepository", () => {
         name: "Snapshot workbook",
         createdBy: userId,
       });
-      const versionResult = await workbookVersionRepository.create({
+      const versionResult = await testApp.createWorkbookVersion({
         workbookId: workbook.id,
         version: 1,
         cells: [
@@ -65,12 +62,11 @@ describe("MacroSnapshotRepository", () => {
         },
         createdBy: userId,
       });
-      assertSuccess(versionResult);
 
-      const result = await repository.findScriptsByVersionIds([versionResult.value.id]);
+      const result = await repository.findScriptsByVersionIds([versionResult.id]);
 
       assertSuccess(result);
-      expect(result.value.get(macroSnapshotKey(versionResult.value.id, macroId))).toEqual({
+      expect(result.value.get(macroSnapshotKey(versionResult.id, macroId))).toEqual({
         id: macroId,
         name: "Pinned analysis",
         language: "python",
@@ -85,7 +81,7 @@ describe("MacroSnapshotRepository", () => {
       name: "Stale cell workbook",
       createdBy: userId,
     });
-    const versionResult = await workbookVersionRepository.create({
+    const versionResult = await testApp.createWorkbookVersion({
       workbookId: workbook.id,
       version: 1,
       cells: [
@@ -103,20 +99,17 @@ describe("MacroSnapshotRepository", () => {
       },
       createdBy: userId,
     });
-    assertSuccess(versionResult);
 
-    const result = await repository.findScriptsByVersionIds([versionResult.value.id]);
+    const result = await repository.findScriptsByVersionIds([versionResult.id]);
 
     assertSuccess(result);
-    expect(result.value.get(macroSnapshotKey(versionResult.value.id, macroId))?.language).toBe(
-      "python",
-    );
+    expect(result.value.get(macroSnapshotKey(versionResult.id, macroId))?.language).toBe("python");
   });
 
   it("does not invent a script when a referenced snapshot is missing", async () => {
     const macroId = faker.string.uuid();
     const workbook = await testApp.createWorkbook({ name: "Old workbook", createdBy: userId });
-    const versionResult = await workbookVersionRepository.create({
+    const versionResult = await testApp.createWorkbookVersion({
       workbookId: workbook.id,
       version: 1,
       cells: [
@@ -131,9 +124,8 @@ describe("MacroSnapshotRepository", () => {
       entitySnapshots: { protocols: {}, macros: {} },
       createdBy: userId,
     });
-    assertSuccess(versionResult);
 
-    const result = await repository.findScriptsByVersionIds([versionResult.value.id]);
+    const result = await repository.findScriptsByVersionIds([versionResult.id]);
 
     assertSuccess(result);
     expect(result.value.size).toBe(0);
