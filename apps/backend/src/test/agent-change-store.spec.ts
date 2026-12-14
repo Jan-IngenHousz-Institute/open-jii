@@ -9,7 +9,9 @@ import {
   agentRunResults,
   agentWrites,
   eq,
+  experiments,
   organizationMembers,
+  resourceGrants,
   sql,
   workbooks,
 } from "@repo/database";
@@ -100,6 +102,43 @@ it("reserves one pending write, replays a finished result and rejects changed in
   await app.database.delete(workbooks).where(eq(workbooks.id, workbookId));
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
+
+it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvitation"])(
+  "withholds a stored %s result from a former administrator who can still read",
+  async (operation) => {
+    const { experiment } = await app.createExperiment({
+      userId: await app.createTestUser(),
+      name: "Light",
+      visibility: "public",
+    });
+    const targetId = experiment.id;
+    await app.addExperimentAdmin(targetId, userId);
+    const request = { ...write(), operation, targetKind: "experiment" as const, targetId };
+    const started = await store.begin(request);
+    if (started.replayed) throw new Error("Unexpected replay");
+    const response = { id: randomUUID() };
+    await store.finish(started.writeId, {
+      outcome: "succeeded",
+      targetId,
+      afterRevision: null,
+      response,
+    });
+    expect(await store.begin(request)).toEqual({ replayed: true, response });
+    if (operation === "users.createInvitation") {
+      await app.database
+        .update(experiments)
+        .set({ status: "archived" })
+        .where(eq(experiments.id, targetId));
+      await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+      await app.database
+        .update(experiments)
+        .set({ status: "active" })
+        .where(eq(experiments.id, targetId));
+    }
+    await app.database.delete(resourceGrants).where(eq(resourceGrants.granteeId, userId));
+    await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+  },
+);
 
 it("logs unversioned writes but denies replay without a resource access check", async () => {
   const request = { ...write(), operation: "teams.createTeam", targetKind: "team" as const };

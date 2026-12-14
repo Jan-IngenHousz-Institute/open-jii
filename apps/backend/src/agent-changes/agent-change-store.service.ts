@@ -18,6 +18,7 @@ import {
   count,
   desc,
   eq,
+  experiments,
   gt,
   isLivingUser,
   lockUserAccount,
@@ -119,14 +120,7 @@ export class AgentChangeStore implements McpChangeStore {
             conflict(
               "The original request's outcome is unknown. Check the target before retrying.",
             );
-          const resourceType = resourceTypeEnum.enumValues.find((type) => type === targetKind);
-          if (!resourceType) denied();
-          const access = await this.auth.can(
-            userId,
-            { resourceType, resourceId: targetId, action: "read" },
-            tx,
-          );
-          if (!access.allow) denied();
+          await this.checkReplayAccess(tx, userId, operation, targetKind, targetId);
           return { replayed: true as const, response: original.request.result };
         }
       }
@@ -137,6 +131,30 @@ export class AgentChangeStore implements McpChangeStore {
       if (key) await tx.insert(agentCreateRequests).values({ ...key, writeId: write.id });
       return { replayed: false as const, writeId: write.id };
     });
+  }
+
+  private async checkReplayAccess(
+    tx: Transaction,
+    userId: string,
+    operation: string,
+    targetKind: string,
+    resourceId: string,
+  ) {
+    const resourceType = resourceTypeEnum.enumValues.find((type) => type === targetKind);
+    if (!resourceType) denied();
+    const invitation = operation === "users.createInvitation";
+    const sharing =
+      operation === "experiments.createJoinCode" || operation === "sharing.createGrant";
+    const action = invitation ? "manage" : sharing ? "share" : "read";
+    const access = await this.auth.can(userId, { resourceType, resourceId, action }, tx);
+    if (!access.allow) denied();
+    if (invitation) {
+      const rows = await tx
+        .select({ status: experiments.status })
+        .from(experiments)
+        .where(eq(experiments.id, resourceId));
+      if (resourceType !== "experiment" || !rows.length || rows[0].status === "archived") denied();
+    }
   }
 
   async finish(writeId: string, result: FinishWrite) {
