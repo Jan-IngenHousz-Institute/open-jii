@@ -267,7 +267,7 @@ it("keeps the failure and recent branch decisions under both budgets", () => {
 it("retains complete outputs up to 4 KiB, then removes only enough to fit", () => {
   const input = report();
   const step = { ...input.steps[1], output: "é".repeat(2047) };
-  input.steps = Array.from({ length: 64 }, () => step);
+  input.steps = Array.from({ length: 64 }, () => ({ ...step }));
   const bounded = boundReport(input);
   expect(bounded.steps).toHaveLength(64);
   expect(bounded.stepsTruncated).toBe(false);
