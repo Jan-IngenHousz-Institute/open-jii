@@ -24,20 +24,28 @@ while true; do
 
   # 3. Run R handler
   EXIT_CODE=0
-  HANDLER_STDERR=$(mktemp)
-  WRAPPER_STDERR=$(mktemp)
-  RESPONSE=$(Rscript /var/task/handler.R "$EVENT_FILE" "$WRAPPER_STDERR" 2>"$HANDLER_STDERR") || EXIT_CODE=$?
+  # Both R processes may emit measurement values. Drain their stderr without storing it.
+  DIAGNOSTICS=$(mktemp -d)
+  mkfifo "$DIAGNOSTICS/stderr"
+  wc -c <"$DIAGNOSTICS/stderr" >"$DIAGNOSTICS/bytes" &
+  DRAIN_PID=$!
+  RESPONSE=$(Rscript /var/task/handler.R "$EVENT_FILE" "$DIAGNOSTICS" 2>"$DIAGNOSTICS/stderr") || EXIT_CODE=$?
+  wait "$DRAIN_PID"
 
-  # R warnings can quote measurements. Only the diagnostic category leaves this process.
-  if [ -s "$WRAPPER_STDERR" ] || [ -s "$HANDLER_STDERR" ] || [ "$EXIT_CODE" -ne 0 ] || [ -z "$RESPONSE" ]; then
-    ITEM_COUNT=$(jq 'if (.items | type) == "array" then (.items | length) else 0 end' "$EVENT_FILE" 2>/dev/null || echo 0)
+  KIND=
+  if [ -f "$DIAGNOSTICS/no_output" ] || [ -z "$RESPONSE" ]; then
+    KIND=no_output
+  elif [ "$EXIT_CODE" -ne 0 ]; then
+    KIND=invocation_failed
+  elif [ "$(cat "$DIAGNOSTICS/bytes")" -gt 0 ]; then
     KIND=wrapper_stderr
-    if [ "$EXIT_CODE" -ne 0 ] || [ -z "$RESPONSE" ]; then
-      KIND=invocation_failed
-    fi
+  fi
+  if [ -n "$KIND" ]; then
+    ITEM_COUNT=$(jq 'if (.items | type) == "array" then (.items | length) else 0 end' "$EVENT_FILE" 2>/dev/null || echo 0)
     printf '{"language":"r","itemCount":%s,"errorKind":"%s"}\n' "$ITEM_COUNT" "$KIND" >&2
   fi
-  rm -f "$EVENT_FILE" "$HANDLER_STDERR" "$WRAPPER_STDERR"
+  rm -f "$EVENT_FILE"
+  rm -rf "$DIAGNOSTICS"
 
   # Signal kills (segfault=139, SIGKILL=137) -> force cold start.
   if [ "$EXIT_CODE" -ge 128 ]; then

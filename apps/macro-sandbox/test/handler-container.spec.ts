@@ -282,10 +282,13 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("javascript errors", () => {
-    it("logs only fixed fields when the wrapper emits malformed JSON and stderr", () => {
+    it.each([
+      ["invalid_output", "Wrapper returned invalid JSON"],
+      ["no_output", "Wrapper returned no output"],
+    ])("logs only fixed fields on %s with private stderr", (kind, message) => {
       const probe = `
         const marker = "private-decoder-input";
-        require("node:child_process").execFile = (_, args, options, done) => done(null, marker, marker);
+        require("node:child_process").execFile = (_, args, options, done) => done(null, "${kind}" === "no_output" ? "" : marker, marker);
         const { handler } = require("/var/task/handler.js");
         handler({ script: "YQ==", items: [{ id: "sample", data: { marker } }] }).then(result => {
           const body = require("node:zlib").gunzipSync(Buffer.from(result.payload, "base64"));
@@ -301,10 +304,10 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       );
       expect(result.status).toBe(0);
       expect(result.stdout + result.stderr).not.toContain("private-decoder-input");
-      expect(result.stderr).toContain("invalid_output");
+      expect(result.stderr).toContain(kind);
       expect(JSON.parse(result.stdout)).toMatchObject({
         status: "error",
-        errors: ["Wrapper returned invalid JSON"],
+        errors: [message],
       });
     });
 

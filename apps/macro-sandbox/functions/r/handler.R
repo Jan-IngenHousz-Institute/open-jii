@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Lambda handler for R macro execution.
-# Called by the bootstrap: Rscript handler.R <event_file> <wrapper_stderr_file>
+# Called by the bootstrap: Rscript handler.R <event_file> <diagnostic_directory>
 
 suppressPackageStartupMessages({
   library(jsonlite)
@@ -81,6 +81,11 @@ output_path <- file.path(tmpdir, "output.json")
 writeLines(script_content, script_path)
 writeLines(toJSON(items, auto_unbox = TRUE, null = "null"), input_path)
 
+no_output <- function(message) {
+  if (length(args) >= 2) file.create(file.path(args[2], "no_output"))
+  list(status = "error", results = list(), errors = list(message))
+}
+
 # Run wrapper in a subprocess with stripped environment (env -i).
 # Output file (3rd arg) prevents user cat()/print() from corrupting JSON.
 result <- tryCatch({
@@ -94,7 +99,7 @@ result <- tryCatch({
       "Rscript", WRAPPER_PATH, script_path, input_path, output_path
     ),
     stdout = FALSE,
-    stderr = if (length(args) >= 2) args[2] else FALSE
+    stderr = if (length(args) >= 2) file.path(args[2], "stderr") else FALSE
   )
 
   if (exit_code == 124) {
@@ -108,11 +113,11 @@ result <- tryCatch({
       if (nchar(output_str) > 0) {
         fromJSON(output_str, simplifyVector = FALSE)
       } else {
-        list(status = "error", results = list(), errors = list("Wrapper returned no output"))
+        no_output("Wrapper returned no output")
       }
     }
   } else {
-    list(status = "error", results = list(), errors = list("Wrapper produced no output file"))
+    no_output("Wrapper produced no output file")
   }
 }, error = function(e) {
   list(status = "error", results = list(), errors = list(paste0("Execution failed: ", e$message)))

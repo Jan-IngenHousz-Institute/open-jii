@@ -140,6 +140,11 @@ async function _runMacroBatch(event) {
               });
             }
           } else {
+            console.error({
+              language: "javascript",
+              itemCount: items.length,
+              errorKind: "no_output",
+            });
             resolve({
               status: "error",
               results: [],
