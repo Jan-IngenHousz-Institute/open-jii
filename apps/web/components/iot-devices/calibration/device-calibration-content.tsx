@@ -61,8 +61,9 @@ export default function DeviceCalibrationContent() {
     return null;
   }
 
-  const canManage = device.capabilities.canManage;
   const mayCalibrate = allowsDeviceAction(device.capabilities, "calibrate");
+  const mayApprove = allowsDeviceAction(device.capabilities, "approveCalibration");
+  const mayReject = allowsDeviceAction(device.capabilities, "rejectCalibration");
   const mayWrite = allowsDeviceAction(device.capabilities, "writeCalibration");
   const serialNumber = device.serialNumber;
 
@@ -93,7 +94,8 @@ export default function DeviceCalibrationContent() {
       <CalibrationRunDetail
         runId={runId}
         deviceId={deviceId}
-        canManage={canManage}
+        mayApprove={mayApprove}
+        mayReject={mayReject}
         onBack={() => setSelectedRunId(null)}
         onWriteToDevice={mayWrite ? startWriteSession : undefined}
       />

@@ -27,7 +27,13 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 
 function renderDetail(onBack = vi.fn()) {
   render(
-    <CalibrationRunDetail runId={RUN_ID} deviceId={DEVICE_ID} canManage={false} onBack={onBack} />,
+    <CalibrationRunDetail
+      runId={RUN_ID}
+      deviceId={DEVICE_ID}
+      mayApprove={false}
+      mayReject={false}
+      onBack={onBack}
+    />,
   );
   return onBack;
 }
@@ -37,7 +43,8 @@ function renderManaged(onWriteToDevice = vi.fn()) {
     <CalibrationRunDetail
       runId={RUN_ID}
       deviceId={DEVICE_ID}
-      canManage
+      mayApprove
+      mayReject
       onBack={vi.fn()}
       onWriteToDevice={onWriteToDevice}
     />,

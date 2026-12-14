@@ -43,6 +43,23 @@ describe("IotDeviceDetailTabs", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers Credentials and Onboarding only with Can edit", () => {
+    const { unmount } = renderTabs(true, false);
+
+    expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.credentials" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.onboarding" })).toBeNull();
+
+    unmount();
+    renderTabs(true, true);
+
+    expect(
+      screen.getByRole("tab", { name: "iot.devices.detailTabs.credentials" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "iot.devices.detailTabs.onboarding" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the calibration tab out while calibration is flagged off", () => {
     renderTabs(false);
 
