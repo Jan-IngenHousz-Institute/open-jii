@@ -12,6 +12,12 @@
 !tooling/vitest-config/tsconfig.json
 !tooling/vitest-config/turbo.json
 !tooling/vitest-config/src/**
+!packages/analytics/package.json
+!packages/analytics/tsconfig.json
+!packages/analytics/tsconfig.build.json
+!packages/analytics/src/**
+packages/analytics/src/**/*.test.ts
+packages/analytics/src/**/__snapshots__/**
 !packages/api/package.json
 !packages/api/tsconfig.json
 !packages/api/scripts/write-contract-routes.js
