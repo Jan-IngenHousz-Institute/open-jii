@@ -69,6 +69,7 @@ function repairMessage(issue: z.ZodIssue) {
     case "invalid_type":
       return `Expected ${issue.expected}. Supply that type and validate again.`;
     case "invalid_union":
+      if (issue.path.at(-1) === "type") return issue.message + ". Choose a listed cell type.";
       return "This value has the wrong format. Check the allowed forms for this field and retry.";
     case "too_small":
       if (issue.origin === "number") {

@@ -26,6 +26,8 @@ export interface WorkbookIssue {
 }
 
 export interface WorkbookValidationContext {
+  /** Report every broken field instead of grouping identical references per branch. */
+  reportEachBranchField?: boolean;
   /** Referenced protocols by id with sensor family. A missing id means the protocol no longer exists. */
   protocols: Record<string, { family?: SensorFamily } | undefined>;
   /** Referenced macros by id. A missing id means the macro no longer exists. */
@@ -116,7 +118,7 @@ export function validateWorkbook(
           if (
             cond.sourceCellId &&
             !cellIds.has(cond.sourceCellId) &&
-            !missingSources.has(cond.sourceCellId)
+            (ctx.reportEachBranchField || !missingSources.has(cond.sourceCellId))
           ) {
             missingSources.add(cond.sourceCellId);
             issues.push({
@@ -140,7 +142,7 @@ export function validateWorkbook(
         if (
           path.gotoCellId &&
           !cellIds.has(path.gotoCellId) &&
-          !missingTargets.has(path.gotoCellId)
+          (ctx.reportEachBranchField || !missingTargets.has(path.gotoCellId))
         ) {
           missingTargets.add(path.gotoCellId);
           issues.push({

@@ -689,6 +689,52 @@ describe.each(protocolEras)("draft validation over %s", (era) => {
     expect(await app.database.select().from(workbooks)).toEqual([]);
   });
 
+  it("reports each broken branch field and a removed default path in one pass", async () => {
+    const branch = agentChangeFixture(userId).draft.cells[3];
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    branch.paths.push({ ...branch.paths[0], id: "another" });
+    branch.defaultPathId = "deleted";
+    const result = await workbook([branch]);
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.map(({ path }) => path)).toEqual([
+      ["cells", 0, "paths", 0, "conditions", 0, "sourceCellId"],
+      ["cells", 0, "paths", 0, "gotoCellId"],
+      ["cells", 0, "paths", 1, "conditions", 0, "sourceCellId"],
+      ["cells", 0, "paths", 1, "gotoCellId"],
+      ["cells", 0, "defaultPathId"],
+    ]);
+    const { cells } = agentChangeFixture(userId).draft;
+    const validTargets = [{ ...cells[0], id: "double" }, branch, cells[5]];
+    expect(await workbook(validTargets)).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: "dangling-branch-default", cellId: "route", field: "defaultPathId" }],
+    });
+    branch.defaultPathId = "another";
+    expect(await workbook(validTargets)).toEqual({ ok: true, diagnostics: [] });
+  });
+
+  it("checks raw IDs, run data and question names alongside malformed cell content", async () => {
+    const result = await workbook([
+      { id: "first", type: "unknown" },
+      { id: "first", type: "question", name: "Plot number", answer: "1" },
+      {
+        id: "next",
+        type: "question",
+        name: "plot_NUMBER",
+        question: { kind: "number", text: "Plot?" },
+      },
+    ]);
+    expect(result.diagnostics).toMatchObject([
+      { path: ["cells", 0, "type"], code: "invalid_union" },
+      { path: ["cells", 1, "question"], code: "invalid_type" },
+      { path: ["cells", 1, "id"], code: "duplicate-cell-id" },
+      { path: ["cells", 1, "answer"], code: "run-data" },
+      { path: ["cells", 2, "name"], code: "duplicate-question-name" },
+    ]);
+    expect(result.diagnostics[0].message).toContain("'protocol'");
+    expect(result.diagnostics[0].message).toContain("'markdown'");
+  });
+
   it("returns field errors for malformed cells, duplicate IDs and run data", async () => {
     const { cells } = agentChangeFixture(userId).draft;
     expect(await workbook([{ ...cells[1], payload: { version: 1 } }])).toMatchObject({

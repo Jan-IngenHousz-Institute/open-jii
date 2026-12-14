@@ -103,6 +103,16 @@ describe("validateWorkbook", () => {
     );
   });
 
+  it("groups repeated branch references by default and can report each field", () => {
+    const branch = branchCell("b", "missing", "missing");
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    branch.paths.push({ ...branch.paths[0], id: "path-2" });
+    expect(validateWorkbook([branch], ctx({})).issues).toHaveLength(2);
+    expect(
+      validateWorkbook([branch], { ...ctx({}), reportEachBranchField: true }).issues,
+    ).toHaveLength(4);
+  });
+
   it("accepts branch references that resolve to existing cells", () => {
     const cells = [questionCell("q1"), branchCell("b1", "q1", "q1")];
     const result = validateWorkbook(cells, ctx({}));

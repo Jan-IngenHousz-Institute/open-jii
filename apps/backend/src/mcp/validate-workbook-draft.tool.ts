@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
-import { z } from "zod";
+import type { z } from "zod";
 
 import {
   zAgentWorkbookCells,
@@ -10,7 +10,6 @@ import {
 } from "@repo/api/domains/agent-change/draft.schema";
 import type { DraftDiagnostic } from "@repo/api/domains/agent-change/draft.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
-import { zWorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { validateWorkbook } from "@repo/api/transforms/validate-workbook";
 import type {
@@ -42,8 +41,6 @@ const messages = {
     "The protocols use different sensor families. Check that you can connect all the required devices.",
 } satisfies Record<WorkbookIssueCode, string>;
 
-const cellByType = z.discriminatedUnion("type", zWorkbookCell.options);
-
 function* cellDiagnostics(cells: Draft["cells"], issues: z.ZodIssue[]): Generator<DraftDiagnostic> {
   for (const issue of issues) {
     const index = issue.path[0];
@@ -52,15 +49,6 @@ function* cellDiagnostics(cells: Draft["cells"], issues: z.ZodIssue[]): Generato
       cell && typeof cell === "object" && "id" in cell && typeof cell.id === "string"
         ? cell.id
         : undefined;
-    // The cell union reports all seven alternatives on a malformed payload.
-    if (issue.code === "invalid_union" && typeof index === "number" && issue.path.length === 1) {
-      const parsed = cellByType.safeParse(cell);
-      if (!parsed.success) {
-        for (const error of parsed.error.issues)
-          yield* schemaDiagnostics(error, ["cells", index], id);
-        continue;
-      }
-    }
     yield* schemaDiagnostics(issue, ["cells"], id);
   }
 }
@@ -86,17 +74,39 @@ export class ValidateWorkbookDraftTool {
       return validationResult("cells", cellDiagnostics(cells, parsed.error.issues));
 
     const references = await this.readableReferences(id, parsed.data);
-    const { issues, ok } = validateWorkbook(parsed.data, references);
-    const diagnostics = issues
-      .sort((a, b) => Number(a.level === "warning") - Number(b.level === "warning"))
-      .map(({ level, code, path, cellId }) => ({
-        level,
-        code,
-        path,
-        cellId,
-        message: messages[code],
-      }));
-    return validationResult("cells", diagnostics, ok);
+    const { issues } = validateWorkbook(parsed.data, {
+      ...references,
+      reportEachBranchField: true,
+    });
+    const diagnostics: DraftDiagnostic[] = issues.map(({ level, code, path, cellId }) => ({
+      level,
+      code,
+      path,
+      cellId,
+      message: messages[code],
+    }));
+    for (const [index, cell] of parsed.data.entries()) {
+      if (
+        cell.type === "branch" &&
+        cell.defaultPathId &&
+        !cell.paths.some((path) => path.id === cell.defaultPathId)
+      ) {
+        diagnostics.push({
+          level: "error",
+          code: "dangling-branch-default",
+          cellId: cell.id,
+          path: ["cells", index, "defaultPathId"],
+          message:
+            "The default path is missing. Set defaultPathId to a path on this branch or remove the default.",
+        });
+      }
+    }
+    diagnostics.sort((a, b) => Number(a.level === "warning") - Number(b.level === "warning"));
+    return validationResult(
+      "cells",
+      diagnostics,
+      diagnostics.every((d) => d.level !== "error"),
+    );
   }
 
   private async readableReferences(
