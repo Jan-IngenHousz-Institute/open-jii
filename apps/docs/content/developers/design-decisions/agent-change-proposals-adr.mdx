@@ -3,7 +3,7 @@ title: "ADR: Review each agent change in openJII"
 description: "How researchers approve edits to private workbooks and macros and let an assistant inspect results from a connected device."
 ---
 
-{/* verified: code@d7421c282 2026-12-14 */}
+{/* verified: code@5f9b19106 2026-12-14 */}
 
 # ADR: Review each agent change in openJII
 
@@ -215,7 +215,8 @@ of the decoded bytes on success and failure.
   Record its ID and UTC `updatedAt`. Refresh clean cells before a rerun. If
   the cell displays an explicit source buffer, run those bytes inline even
   when they happen to match a save.
-- **Inline.** The researcher can try unsaved code through inline execution.
+- **Inline.** The editor sends the displayed language and code to
+  `POST /api/v1/macros/execute-inline`. MCP exposes no execution tool.
   To try an `update_macro`, substitute the proposed source in the cell with
   the same macro ID. For `create_macro`, use a temporary cell in an existing
   private draft with the proposed language and code. Omit the macro ID until
@@ -233,9 +234,12 @@ Published snapshots stay cached by version.
 
 ### Record what executed
 
-`useWorkbookExecution` currently returns output or throws an error string,
-continues past cell failures and writes changed cells back. Capture execution
-metadata before returning or throwing. Keep transient results out of autosave.
+`useWorkbookExecution` keeps macro details in
+`executionStates[cellId].macroRuns` before returning output or throwing.
+Match these records to visits by execution order and device. Derive saved
+IDs from the cells and omit any temporary execution IDs. The current loop
+continues past failures and writes changed cells back. Stop on failure in
+this workflow and keep transient results out of autosave.
 For each visit record `cellId`, `kind`, `status`, bounded output and any
 structured error. Each device execution gets its own step with a run-local
 `deviceIndex`, including macros run once per device. Record the protocol ID
@@ -304,10 +308,11 @@ own evidence.
 
 Use shared backend counters across tasks by researcher and operation, with
 per-client counts and a researcher total across clients. Check saved and inline
-execution before invoking the runner and meter result uploads separately. Charge a commit
-in the save transaction after deduplication. Retrying a receipt costs no second
-commit. Return HTTP 429 with retry timing on exhaustion. Set quotas from measured
-costs before rollout. Edge request counts alone miss in-app calls.
+execution before invoking the runner and meter result uploads separately.
+Charge a commit in the save transaction after deduplication. Retrying a receipt
+costs no second commit. Return HTTP 429 with retry timing on exhaustion.
+Set quotas from measured costs before rollout. Edge request counts alone
+miss in-app calls.
 
 ## Consequences
 
