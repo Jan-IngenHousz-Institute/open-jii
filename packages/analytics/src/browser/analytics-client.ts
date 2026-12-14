@@ -301,7 +301,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
   }
   captureException(error: unknown, properties?: Record<string, string>) {
     if (this.sdk) this.sdk.captureException(error, properties);
-    else if (this.enabled) {
+    else if (this.active) {
       this.pendingExceptions.push({ error, properties });
       if (this.pendingExceptions.length > 5) this.pendingExceptions.shift();
     }

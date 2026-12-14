@@ -1,6 +1,6 @@
 import { posthog } from "@/test/analytics";
 import { render, screen, waitFor } from "@/test/test-utils";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import GlobalError from "./global-error";
 
@@ -9,12 +9,24 @@ vi.mock("~/env", () => ({
 }));
 
 describe("GlobalError", () => {
+  afterEach(() => {
+    document.cookie = "openjii_analytics_consent_local=; Max-Age=0; Path=/";
+  });
+
+  it("does not queue a global error before a choice", async () => {
+    const { unmount } = render(<GlobalError error={new Error("pending")} />);
+    await waitFor(() => expect(posthog.init).toHaveBeenCalledOnce());
+    expect(posthog.captureException).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("renders the maintenance page", () => {
     render(<GlobalError error={new Error("boom")} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/we'll be back soon/i);
   });
 
-  it("reports the error it caught to PostHog, since nothing else would", async () => {
+  it("reports the error it caught to PostHog after acceptance", async () => {
+    document.cookie = "openjii_analytics_consent_local=1; Path=/";
     const error = Object.assign(new Error("boom"), { digest: "abc123" });
 
     const { unmount } = render(<GlobalError error={error} />);

@@ -348,7 +348,19 @@ it("keeps a resolved flag stable while an acceptance reloads flag results", asyn
   sdk.onFeatureFlags.mock.calls.at(-1)?.[0]();
   expect(results.at(-1)).toBe(false);
 });
+it("queues only errors captured after acceptance during import", async () => {
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  client.captureException("pending");
+  client.choose(true);
+  client.captureException("accepted");
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledOnce());
+  expect(sdk.captureException.mock.calls.map(([error]) => error)).toEqual(["accepted"]);
+});
+
 it("keeps only the newest five exceptions through a pending import and discards them on withdrawal", async () => {
+  writeConsent("accepted", cookie);
   const sdk = fakeSdk();
   const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
   disconnect = client.connect();

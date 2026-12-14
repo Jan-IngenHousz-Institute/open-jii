@@ -757,3 +757,25 @@ test("a live host keeps its device when its own acceptance reaches both tabs", a
   await inventory(page, false, true);
   await inventory(sibling, false, true);
 });
+
+test("an acceptance during import cannot identify an earlier error", async ({ page }) => {
+  const t = await setup(page, "web");
+  await page.addInitScript(() =>
+    Object.assign(window, {
+      hold: new Promise<void>((resolve) => Reflect.set(window, "resumeSDK", resolve)),
+    }),
+  );
+  await page.goto(t.origin);
+  await page.evaluate(() => {
+    const client = Reflect.get(window, "client");
+    client.captureException(new Error("before choice"));
+    client.choose(true);
+    client.captureException(new Error("after choice"));
+    Reflect.get(window, "resumeSDK")();
+  });
+  await page.waitForFunction(() => Reflect.get(window, "sdk")?.__loaded);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => JSON.stringify(t.bodies)).toContain("after choice");
+  expect(JSON.stringify(t.bodies)).not.toContain("before choice");
+  expect(t.unexpected.concat(t.external)).toEqual([]);
+});
