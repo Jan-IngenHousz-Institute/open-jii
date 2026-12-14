@@ -297,6 +297,7 @@ export const oauthConsents = pgTable(
     requestedUserInfoClaims: text("requested_user_info_claims").array(),
     scopes: text("scopes").array().notNull(),
     writeGrantVersion: integer("write_grant_version").notNull().default(1),
+    writeDeclined: boolean("write_declined").notNull().default(false),
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").notNull(),
   },

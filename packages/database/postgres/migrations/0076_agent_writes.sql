@@ -41,6 +41,7 @@ CREATE TABLE "agent_writes" (
 --> statement-breakpoint
 ALTER TABLE "macros" ADD COLUMN "revision" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "oauth_consents" ADD COLUMN "write_grant_version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "oauth_consents" ADD COLUMN "write_declined" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "protocols" ADD COLUMN "revision" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "workbooks" ADD COLUMN "revision" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "agent_create_requests" ADD CONSTRAINT "agent_create_requests_write_id_agent_writes_id_fk" FOREIGN KEY ("write_id") REFERENCES "public"."agent_writes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
