@@ -154,10 +154,18 @@ email field and pick your passkey from the browser's autofill suggestion.
 
 Open **Account → Security** and scroll past **Passkeys** to **Connected apps**.
 Each app or assistant you've approved appears with the date you connected it
-and the permissions you granted. If two apps have the same name and date, use
+and the permissions you granted. **Can write** means you allowed the app to
+[make changes](/guide/get-started/create-account#allow-an-agent-to-make-changes).
+**No write access** means it cannot save changes. If two apps have the same name and date, use
 the identifier next to the name to tell them apart.
 
-![Research Notebook under Connected apps, with its connection date and permissions.](/img/guide/web/account-security/connected-apps.webp)
+Open **Recent changes** to see what the app tried to do in the past 90 days.
+Each entry shows the action, the time and the outcome. Select the item name to
+open it when a link is available. **Outcome unknown** means openJII recorded the
+request but could not confirm whether it succeeded. Check the item before you
+ask the app to try again.
+
+![Research Notebook under Connected apps, with write access and a link to the workbook it edited.](/img/guide/web/account-security/connected-apps.webp)
 
 To stop an app from accessing your account, select **Disconnect** next to it.
 Check the name and date in the dialog, then select **Disconnect** again.
@@ -165,9 +173,10 @@ Select **Cancel** to keep the connection.
 
 ![The Disconnect app dialog names Research Notebook and explains when its access ends.](/img/guide/web/account-security/connected-apps-disconnect.webp)
 
-The app disappears from the list. It can no longer renew its access, but an
-existing access token can still work for up to 15 minutes. To reconnect, start
-the connection from the app and approve its request again.
+The app disappears from the list and can no longer make changes. Earlier
+changes stay in place. The app cannot renew its access, though it may still
+read data for up to 15 minutes. To switch to read-only access, reconnect from
+the app and leave **Allow changes (optional)** unchecked.
 
 ## App notifications
 
@@ -178,8 +187,8 @@ The notices open **Account → Security**. These emails are always on.
 
 An app can ask to sign you in with your openJII account, see your name and
 profile picture, stay connected after you sign out, or read what you can open
-in openJII, including your name and email address. Apps cannot use these
-permissions to make changes in openJII.
+in openJII, including your name and email address. The app needs separate
+permission to make changes.
 
 ## API keys
 

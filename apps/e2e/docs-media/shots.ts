@@ -1,5 +1,7 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
+import postgres from "postgres";
 
+import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
@@ -131,23 +133,44 @@ async function showConnectedApps(page: Page, confirm = false): Promise<void> {
   await page.route(`${callback}**`, (route) => route.fulfill({ body: "App callback" }));
 
   await withOAuthApp(callback, async (clientId) => {
-    const request = authorization(clientId, callback, "openid offline_access openjii:read");
+    const request = authorization(
+      clientId,
+      callback,
+      "openid offline_access openjii:read openjii:write",
+    );
     await page.goto(request.url);
     await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
+    await page.getByRole("checkbox", { name: /Allow changes/ }).check();
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL(`${callback}?**`);
 
-    await page.goto(account);
-    await page.getByRole("tab", { name: "Security" }).click();
-    const button = page.getByRole("button", {
-      name: /Disconnect .*Research Notebook.*connected on/,
-    });
-    await button.scrollIntoViewIfNeeded();
-    if (confirm) {
-      await button.click();
-      await page.getByRole("alertdialog", { name: "Disconnect app?" }).waitFor();
+    const sql = postgres(databaseUrl, { max: 1 });
+    try {
+      await sql`insert into agent_writes
+        (user_id,client_id,client_name,operation,target_kind,outcome,target_id,target_name,after_revision,request_id)
+        select user_id,client_id,${appName},'workbooks.updateWorkbook','workbook','succeeded',
+          ${await workbookId(SEED_WORKBOOK)},${SEED_WORKBOOK},'2',gen_random_uuid()
+        from oauth_consents where client_id=${clientId}`;
+      await page.goto(account);
+      await page.getByRole("tab", { name: "Security" }).click();
+      const button = page.getByRole("button", {
+        name: /Disconnect .*Research Notebook.*connected on/,
+      });
+      await button.scrollIntoViewIfNeeded();
+      await page.getByText("Recent changes", { exact: true }).click();
+      const target = page.getByRole("link", { name: SEED_WORKBOOK });
+      await target.waitFor();
+      await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      if (confirm) {
+        await dismissCookieBanner(page);
+        await button.click();
+        await page.getByRole("alertdialog", { name: "Disconnect app?" }).waitFor();
+      }
+      await assertNoSecretVisible(page);
+    } finally {
+      await sql`delete from agent_writes where client_id=${clientId}`;
+      await sql.end({ timeout: 1 });
     }
-    await assertNoSecretVisible(page);
   });
 }
 
@@ -540,21 +563,23 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/oauth/consent",
     async prepare(page) {
-      const callback = new URL("/oauth-fixture-callback", page.url()).href;
+      const callback = "https://notebook.example/callback";
       await withOAuthApp(callback, async (clientId) => {
         const request = authorization(
           clientId,
           callback,
-          "openid profile offline_access openjii:read",
+          "openid profile offline_access openjii:read openjii:write",
         );
         await page.goto(request.url, { waitUntil: "networkidle" });
         await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
         await page.getByText("openJII account: seed@openjii.local", { exact: true }).waitFor();
         await page.getByRole("button", { name: "Approve", exact: true }).waitFor();
+        const changes = page.getByRole("checkbox", { name: /Allow changes/ });
+        if (await changes.isChecked()) throw new Error("Write permission must start unchecked");
         await assertNoSecretVisible(page);
       });
     },
-    scope: "App connection with the signed-in account and requested permissions",
+    scope: "App connection with the signed-in account and optional write permission",
   },
 
   // --------------------------------------- tier 2: transfers, blockers, embargo
@@ -769,7 +794,7 @@ export const SHOTS: readonly Shot[] = [
     frame: "desktop",
     route: "/platform/account",
     prepare: showConnectedApps,
-    scope: "Connected apps on the Security tab with an app's permissions and connection date",
+    scope: "Connected apps on the Security tab with write permission and an example workbook edit",
   },
   {
     slug: "connected-apps-disconnect",
