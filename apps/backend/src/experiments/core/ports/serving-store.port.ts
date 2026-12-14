@@ -39,6 +39,11 @@ export interface StoreQuery {
    * none.
    */
   experiment?: string;
+  /**
+   * Set where each row ends, one cell past `columns`, with how many rows the read holds before its
+   * limit, which its result gives as `totalRows`.
+   */
+  carriesTotal?: boolean;
 }
 
 /** A metadata sheet as the store holds it, from the lakehouse's copy of the sheets. */

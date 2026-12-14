@@ -532,7 +532,8 @@ export class ServingStoreAdapter
    * whose cells pass the page limit stops before the row that passes it, keeps the rows that fit
    * and is marked truncated, so the rest is never held. Filling a contributor or a device in only
    * lengthens its cell, so a device counts as nothing until then, and a read stopped here would
-   * also be refused once filled.
+   * also be refused once filled. A read that carries its total takes it from its first row, kept
+   * or not.
    */
   async executeQuery(query: StoreQuery): Promise<Result<SchemaData>> {
     // A built read was measured by its count; a statement wrapping it, such as its device labels,
@@ -543,7 +544,11 @@ export class ServingStoreAdapter
 
     const rows: (string | null)[][] = [];
     const size = new PageBytes();
+    const counted: { total?: number } = {};
     const read = await this.client.stream(query.sql, this.settingsOf(query), (row) => {
+      if (query.carriesTotal === true) {
+        counted.total ??= Number(row[query.columns.length]);
+      }
       const cells = this.cells(query.columns, row);
       size.add(cells.map((cell, index) => (query.columns[index].idOf === "device" ? null : cell)));
       if (size.exceedsLimit) {
@@ -562,7 +567,12 @@ export class ServingStoreAdapter
       type_text: type,
       position,
     }));
-    return success({ columns, rows, totalRows: rows.length, truncated: !read.value.complete });
+    return success({
+      columns,
+      rows,
+      totalRows: counted.total ?? rows.length,
+      truncated: !read.value.complete,
+    });
   }
 
   private settingsOf({ experiment }: StoreQuery): Record<string, string> {

@@ -15,7 +15,7 @@ import type {
 import { QueryBuilderInputError } from "../../../databricks/services/query-builder/query-builder.types";
 import { SparkDecimal } from "./spark-decimal";
 import { SparkWidthBucket } from "./spark-width-bucket";
-import { StoreQueryBuilder } from "./store-query-builder";
+import { StoreQueryBuilder, TOTAL_ROWS } from "./store-query-builder";
 import type { FirstRows, StoreOutputColumn } from "./store-query-builder";
 
 /**
@@ -42,6 +42,8 @@ export class StoreAggregation {
   }): {
     sql: string;
     columns: StoreOutputColumn[];
+    /** Whether each row ends with the read's total, one cell past its columns. */
+    carriesTotal: boolean;
   } {
     if (this.aggregation.explode !== undefined) {
       throw new QueryBuilderInputError("The store does not expand arrays into rows");
@@ -83,6 +85,16 @@ export class StoreAggregation {
     dialect.outputTypes(
       (output) => this.outputColumns(output, inner).find(({ name }) => name === output.name)?.type,
     );
+    // An aggregate holds every group before it sorts and stops, so it counts them there at little
+    // cost. A read that keeps its rows may read only the first ones, and one that already holds a
+    // column or an output under the total's name cannot carry it; both leave the count to a read
+    // of its own.
+    const aliases = (this.aggregation.functions ?? []).map(({ alias }) => alias);
+    const isNameFree = ![...names, ...aliases].includes(TOTAL_ROWS);
+    const isCounted = page.limit !== undefined && !keepsEveryRow(this.aggregation) && isNameFree;
+    if (isCounted) {
+      dialect.countAggregateRows();
+    }
 
     const { sql, outputs } = buildAggregation(
       this.rows.buildValues(),
@@ -120,9 +132,11 @@ export class StoreAggregation {
     // The outer statement keeps the aggregate's order; under prefer_column_name_to_alias each text
     // conversion reads the inner column, not its own alias.
     const projection = cells.map(({ column, sql: source }) => this.cell(dialect, column, source));
+    const total = isCounted ? [dialect.quoteName(TOTAL_ROWS)] : [];
     return {
-      sql: dialect.buildOver(`SELECT ${projection.join(", ")} FROM (${sql})`),
+      sql: dialect.buildOver(`SELECT ${[...projection, ...total].join(", ")} FROM (${sql})`),
       columns: cells.map(({ column }) => column),
+      carriesTotal: isCounted,
     };
   }
 
