@@ -25,7 +25,7 @@ export const workbookContract = {
       successStatus: 200,
       deprecated: true,
       description:
-        "Use GET /api/v1/search?view=workbook with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+        "Use GET /api/v1/search?view=workbook. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
     })
     .input(zWorkbookFilterQuery)
     .output(zWorkbookListResponse),

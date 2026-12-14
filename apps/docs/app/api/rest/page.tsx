@@ -63,10 +63,18 @@ export default async function RestApiPage() {
         <p className="text-fd-muted-foreground mt-2">
           Use <code>GET /api/v1/search</code> with <code>view</code> set to <code>experiment</code>,{" "}
           <code>protocol</code>, <code>macro</code>, <code>workbook</code>,{" "}
-          <code>organization</code> or <code>device</code>. Keep your filters, sort and page. Rename
-          the <code>search</code> parameter to <code>query</code> or omit it to browse. Read the
-          original list or page from <code>data</code>. Only collection GETs change. Creation,
-          detail and nested routes keep their URLs.
+          <code>organization</code> or <code>device</code>. Rename <code>search</code> to{" "}
+          <code>query</code> or omit it to browse. Read the original list or page from{" "}
+          <code>data</code>.
+        </p>
+        <p className="text-fd-muted-foreground mt-2">
+          Replace <code>filter=member</code> for experiments and <code>filter=my</code> for
+          protocols, macros and workbooks with <code>scope=related</code>. If you already set{" "}
+          <code>scope</code>, keep its value and remove <code>filter</code>. Keep all other filters,
+          sorting and pagination.
+        </p>
+        <p className="text-fd-muted-foreground mt-2">
+          Only collection GETs change. Creation, detail and nested routes keep their URLs.
         </p>
       </section>
       <OpenAPIPage payload={{ bundled }} operations={operations} showTitle showDescription />
