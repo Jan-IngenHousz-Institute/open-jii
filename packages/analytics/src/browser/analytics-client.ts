@@ -172,7 +172,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.previousWithdrawal = withdrawal;
     const controller = new AbortController();
     this.controller = controller;
-    void this.start(controller.signal, afterReset);
+    void this.start(controller, afterReset);
     for (const listener of this.listeners) listener();
   }
   choose = (accepted: boolean) => {
@@ -182,13 +182,13 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (this.connected) this.refresh();
     this.channel?.postMessage("changed");
   };
-  private async start(signal: AbortSignal, afterReset: boolean) {
+  private async start(controller: AbortController, afterReset: boolean) {
     try {
       const sdk = await this.options.load();
-      if (signal.aborted) return;
+      if (controller.signal.aborted) return;
       this.refresh();
-      if (this.controller?.signal !== signal) return;
-      const config = browserConfig(this.options, this.active, signal);
+      if (this.controller !== controller) return;
+      const config = browserConfig(this.options, this.active, controller, this.acceptedAt);
       // PostHog patches history once per document. Router commits belong to the current instance.
       config.capture_pageview =
         this.viewedPath !== location.pathname || (this.active && !this.viewedWithConsent);

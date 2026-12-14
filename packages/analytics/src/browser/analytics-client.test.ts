@@ -57,7 +57,7 @@ it("limits public configuration to non-placeholder project tokens", () => {
   expect(readConsent("x=1; x=0", "x")).toBe("declined");
 });
 it("pins the shared recorder and transport configuration", () => {
-  const config = browserConfig(options, true, new AbortController().signal);
+  const config = browserConfig(options, true, new AbortController());
   expect({
     ...config,
     fetch_options: { ...config.fetch_options, signal: undefined },
@@ -191,7 +191,7 @@ it("the installed SDK reads the same cookie and captures without storage after d
   vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(Response.json({})));
   const { PostHog } = await import("posthog-js");
   const sdk = new PostHog();
-  const config = browserConfig(options, false, new AbortController().signal);
+  const config = browserConfig(options, false, new AbortController());
   writeConsent("declined", cookie);
   sdk.init(key, {
     ...config,
@@ -236,7 +236,7 @@ it("validates data-attr actions and rejects email as an identity", async () => {
 it.each(["lab", "web"] as const)(
   "prevents remote canvas, header, body or console capture on %s",
   (service) => {
-    const config = browserConfig({ ...options, service }, true, new AbortController().signal);
+    const config = browserConfig({ ...options, service }, true, new AbortController());
     expect(config.enable_recording_console_log).toBe(false);
     expect(config.session_recording).toMatchObject({
       captureCanvas: { recordCanvas: false },
@@ -256,7 +256,7 @@ it.each(["lab", "web"] as const)(
 );
 
 it("blocks Lab portals outside protected content", () => {
-  const config = browserConfig(options, true, new AbortController().signal);
+  const config = browserConfig(options, true, new AbortController());
   const { blockSelector } = config.session_recording;
   for (const role of ["dialog", "alertdialog", "listbox", "menu", "tooltip"]) {
     const portal = document.createElement("div");

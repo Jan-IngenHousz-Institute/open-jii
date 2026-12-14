@@ -7,7 +7,7 @@ const configuration = (accepted = true) =>
   browserConfig(
     { service: "web", environment: "prod", routeTemplate: (path) => path, events: {} },
     accepted,
-    new AbortController().signal,
+    new AbortController(),
   );
 
 describe("web browser configuration", () => {

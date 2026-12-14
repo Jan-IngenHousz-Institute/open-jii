@@ -779,3 +779,152 @@ test("an acceptance during import cannot identify an earlier error", async ({ pa
   expect(JSON.stringify(t.bodies)).not.toContain("before choice");
   expect(t.unexpected.concat(t.external)).toEqual([]);
 });
+
+for (const scenario of [
+  "decline",
+  "renewal",
+  "early renewal",
+  "pagehide",
+  "focus",
+  "network failure",
+]) {
+  test("an identified retry respects " + scenario, async ({ page, context }) => {
+    const t = await setup(page, "web");
+    const shared = { domain: "." + domain, path: "/", secure: true };
+    await context.addCookies([
+      { ...shared, name: consent, value: "1" },
+      { ...shared, name: acceptedAt, value: "123" },
+    ]);
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.addInitScript(() => {
+      // Model a sibling that has not received cookieStore notifications. The
+      // paused clock also prevents the periodic check from settling the race.
+      window.cookieStore.addEventListener("change", (event) => event.stopImmediatePropagation());
+      const Native = CompressionStream;
+      Reflect.set(
+        window,
+        "CompressionStream",
+        class {
+          readonly readable;
+          readonly writable;
+          constructor(format: CompressionFormat) {
+            const stream = new Native(format);
+            this.writable = stream.writable;
+            this.readable = stream.readable.pipeThrough(
+              new TransformStream({
+                async transform(chunk, controller) {
+                  if (Reflect.get(window, "gate")) {
+                    Reflect.set(window, "compressing", true);
+                    await Reflect.get(window, "gate");
+                  }
+                  controller.enqueue(chunk);
+                },
+              }),
+            );
+          }
+        },
+      );
+    });
+    await page.goto(t.origin);
+    await inventory(page, true);
+    await expect.poll(() => t.requests.includes("flags/")).toBe(true);
+    await page.clock.pauseAt(now + 5000);
+    const original = await page.evaluateHandle(() => Reflect.get(window, "sdk"));
+    const device = await original.evaluate((sdk) => sdk.get_property("$device_id") as string);
+    const renew = () =>
+      context.addCookies([
+        { ...shared, name: consent, value: "1" },
+        { ...shared, name: acceptedAt, value: "456" },
+      ]);
+    let retries = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/ingest/e/") && request.url().includes("retry_count=")) retries++;
+    });
+    const pending = () =>
+      original.evaluate((sdk) => {
+        // The SDK minifies its private queue name. Locate the real retry queue by its API.
+        const queue = Object.values(sdk).find(
+          (item) => item && typeof item === "object" && "retriableRequest" in item,
+        ) as { length: number };
+        return queue.length;
+      });
+    const start = t.bodies.length;
+    const identified = () =>
+      t.bodies
+        .slice(start)
+        .some(
+          (b) =>
+            (scenario !== "network failure" || b.path === "e/") &&
+            JSON.stringify(b.data).includes("retryFixture"),
+        );
+    let failures = 0;
+    if (scenario === "network failure")
+      await page.route(
+        "**/ingest/e/**",
+        (route) => {
+          failures++;
+          return route.fulfill({ status: 503 });
+        },
+        { times: 1 },
+      );
+    await page.evaluate(() => {
+      Reflect.set(
+        window,
+        "gate",
+        new Promise<void>((resolve) => Reflect.set(window, "release", resolve)),
+      );
+      Reflect.get(window, "client").setUser({ id: "retryFixture" });
+    });
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "compressing"))).toBe(true);
+    if (scenario !== "network failure")
+      await context.addCookies([{ ...shared, name: consent, value: "0" }]);
+    if (scenario === "early renewal") await renew();
+    await page.evaluate(() => Reflect.get(window, "release")());
+    await expect.poll(async () => (identified() ? "sent" : pending())).toBe(1);
+    expect(await original.evaluate((sdk) => sdk === Reflect.get(window, "sdk"))).toBe(true);
+    if (scenario === "renewal") await renew();
+    if (scenario === "focus" || scenario === "pagehide") {
+      // Observe the state after our capture listener, before SDK unload handlers.
+      const disabled = await original.evaluate((sdk, event) => {
+        let stopped = false;
+        window.addEventListener(
+          event,
+          () => {
+            stopped = sdk.config.disable_beacon === true;
+          },
+          { once: true, capture: event === "pagehide" },
+        );
+        window.dispatchEvent(new Event(event));
+        return stopped;
+      }, scenario);
+      expect(disabled).toBe(true);
+      await expect.poll(pending).toBe(0);
+
+      await page.clock.runFor(60000);
+    } else {
+      // Go beyond each backoff without firing the consent poll. The SDK's
+      // online listener flushes retries whose deadline has elapsed.
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        await page.clock.setSystemTime(now + attempt * 60000);
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        if (scenario === "network failure") {
+          expect(failures).toBe(1);
+          await expect.poll(identified).toBe(true);
+          break;
+        }
+        if (attempt < 3) await expect.poll(pending).toBe(1);
+      }
+    }
+    await expect.poll(pending).toBe(0);
+    expect(identified()).toBe(scenario === "network failure");
+    // A replacement SDK may identify the signed-in user on a new device.
+    // The old retry, with the original anonymous device, must stay dead.
+    await page.clock.runFor(60000);
+    await expect.poll(pending).toBe(0);
+    expect(retries).toBe(scenario === "network failure" ? 1 : 0);
+    if (scenario !== "network failure")
+      expect(JSON.stringify(t.bodies.slice(start))).not.toContain(device);
+    expect(t.unexpected.concat(t.external)).toEqual([]);
+  });
+}

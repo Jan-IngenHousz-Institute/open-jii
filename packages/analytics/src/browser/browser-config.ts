@@ -1,4 +1,4 @@
-import { readConsent, consentCookieName, identityScope } from "./consent.ts";
+import { acceptanceTime, consentCookie, readConsent, identityScope } from "./consent.ts";
 import { shapeEvent, templateUrl, storeAttribution } from "./shape-event.ts";
 import type { BrowserOptions, CapturedEvent } from "./shape-event.ts";
 
@@ -15,9 +15,19 @@ const layoutAttributes = new Set([
   "data-slot",
 ]);
 
-export function browserConfig(options: BrowserOptions, accepted: boolean, signal: AbortSignal) {
+export function browserConfig(
+  options: BrowserOptions,
+  accepted: boolean,
+  controller: AbortController,
+  acceptedAt?: string,
+) {
   const { environment, routeTemplate, service } = options;
   const identity = identityScope(options);
+  const cookie = consentCookie(environment);
+  const { signal } = controller;
+  const current = () =>
+    readConsent(document.cookie, cookie.name) === "accepted" &&
+    acceptanceTime(cookie) === acceptedAt;
   let store: Parameters<typeof storeAttribution>[0] | undefined;
   const shape = shapeEvent(options, accepted, () => store?.sessionPersistence);
   return {
@@ -29,7 +39,7 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     persistence_save_debounce_ms: 0,
     cross_subdomain_cookie: identity.shared,
     ...(identity.name ? { persistence_name: identity.name } : {}),
-    consent_persistence_name: consentCookieName(environment),
+    consent_persistence_name: cookie.name,
     opt_out_capturing_persistence_type: "cookie" as const,
     opt_out_capturing_by_default: true,
     cookieless_mode: "on_reject" as const,
@@ -98,10 +108,19 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     disable_external_dependency_loading: false,
     strict_script_versioning: true,
     ...(!accepted ? { __extensionClasses: { toolbar: undefined } } : {}),
-    fetch_options: { cache: "no-store" as const, credentials: "same-origin" as const, signal },
+    fetch_options: {
+      cache: "no-store" as const,
+      credentials: "same-origin" as const,
+      // PostHog copies these options at dispatch, after asynchronous compression.
+      // Abort the whole instance so retries cannot revive an earlier acceptance.
+      get signal() {
+        if (accepted && !signal.aborted && !current()) controller.abort();
+        return signal;
+      },
+    },
     before_send: <T extends CapturedEvent>(event: T | null): T | null =>
       signal.aborted ||
-      accepted !== (readConsent(document.cookie, consentCookieName(environment)) === "accepted")
+      (accepted ? !current() : readConsent(document.cookie, cookie.name) === "accepted")
         ? null
         : shape(event),
   };
