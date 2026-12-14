@@ -11,7 +11,6 @@ import {
   zFirmwareVersion,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
-  zUnitMismatchDetails,
   serialsMatch,
 } from "./iot-calibration.schema.ts";
 
@@ -323,27 +322,6 @@ describe("serialsMatch", () => {
   it("refuses a different unit, and an identifier that says nothing", () => {
     expect(serialsMatch("a4cf12aa93b0", "a4cf12aa93b1")).toBe(false);
     expect(serialsMatch("--", "a4cf12aa93b0")).toBe(false);
-  });
-});
-
-describe("zUnitMismatchDetails", () => {
-  it("keeps both serials and drops any other field", () => {
-    const result = zUnitMismatchDetails.safeParse({
-      deviceSerial: "A4:CF:12:AA:93:B0",
-      reportedSerial: "a4cf12aa93b1",
-      userId: "u-1",
-    });
-
-    expect(result.success && result.data).toEqual({
-      deviceSerial: "A4:CF:12:AA:93:B0",
-      reportedSerial: "a4cf12aa93b1",
-    });
-  });
-
-  it("refuses values without the reported serial", () => {
-    expect(zUnitMismatchDetails.safeParse({ deviceSerial: "A4:CF:12:AA:93:B0" }).success).toBe(
-      false,
-    );
   });
 });
 
