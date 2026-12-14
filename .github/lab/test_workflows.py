@@ -127,6 +127,20 @@ class LabTests(unittest.TestCase):
         self.verify.assert_not_called()
         self.assertEqual(self.lab.run.call_args.args[2][:2], ["node", "-e"])
 
+    def test_live_restart_requires_the_last_released_revision(self):
+        self.lab.target = "prod"
+        self.lab.service.return_value["desiredCount"] = 0
+        with patch(
+            "deploy.parameter", return_value={"stage": "live", "web": "other"}
+        ) as receipt:
+            with self.assertRaises(ValueError):
+                deploy.deploy(self.lab)
+            self.lab.run.assert_not_called()
+            receipt.return_value["web"] = "old"
+            deploy.deploy(self.lab)
+        self.update.assert_called_once_with(self.lab, "web", 1)
+        self.import_evidence.assert_not_called()
+
     def test_running_import_rechecks_the_current_version(self):
         self.lab.target = "prod"
         self.lab.stage = "imported"

@@ -495,6 +495,11 @@ on errors. Dev has no scheduled sync.
 
 ### Rollback and credential changes
 
+- To resume a paused prod service at `live`, verify the service still names
+  the web revision in `/lab/prod/released`. Dispatch `deploy_app=lab` with
+  infrastructure disabled from the aligned live commit. A matching live
+  receipt allows restart at one task. The first rollout after DNS publication
+  still requires the approved import binding and deadline.
 - Failed provisioning, migration or bootstrap stops before the service update.
   If service rollout or verification fails, the job attempts to restore the prior
   task revision and count. Verify both in ECS. Database changes, outbound effects,

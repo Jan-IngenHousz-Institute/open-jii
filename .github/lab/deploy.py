@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from runner import aws, main, require, save
+from runner import aws, main, parameter, require, save
 
 
 def import_evidence(lab):
@@ -139,7 +139,19 @@ def deploy(lab):
         )
         binding = {"importVersion": evidence["importVersion"]}
     elif lab.target == "prod" and lab.stage == "live":
-        require(old["desiredCount"] > 0)
+        previous = parameter(f"{lab.path}/released")
+        require(previous["web"] == old["taskDefinition"])
+        if previous["stage"] == "imported":
+            evidence = import_evidence(lab)
+            require(evidence["verified"] is True)
+            require(
+                all(
+                    previous[key] == evidence[key]
+                    for key in ("image", "sha", "importVersion")
+                )
+            )
+        else:
+            require(previous["stage"] == "live")
     if lab.stage == "prepare":
         require(old["desiredCount"] == 0)
 
