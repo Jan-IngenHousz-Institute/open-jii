@@ -23,7 +23,7 @@
   },
   "external-agent-access": {
     "name": "External agent access",
-    "active": false,
+    "active": true,
     "continuity": false,
     "tags": ["backend", "feature"],
     "filters": {
