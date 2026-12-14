@@ -5,7 +5,6 @@ const SECTION_HEADINGS = {
   "finding-work": "Finding work",
   "reading-work": "Reading work",
   "reading-data": "Reading data",
-  "writing-work": "Writing work",
 } satisfies Record<CatalogueSection, string>;
 
 export function renderToolCatalogue(entries: readonly ToolEntry[]): string {

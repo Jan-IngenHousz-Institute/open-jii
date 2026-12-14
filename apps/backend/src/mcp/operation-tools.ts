@@ -1,20 +1,12 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import {
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-  Inject,
-  Injectable,
-  Optional,
-  ServiceUnavailableException,
-} from "@nestjs/common";
+import { ForbiddenException, HttpException, Inject, Injectable, Optional } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext, McpPrimitives, McpServing } from "@nestjs/mcp";
+import type { McpContext } from "@nestjs/mcp";
 import { ORPCError } from "@orpc/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { zGetRunResult, zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import type { zGetRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -31,11 +23,7 @@ import {
   WRITE_OPERATIONS,
   enrolledOperation,
   findOperations,
-  publishVersion,
-  pinVersion,
-  saveMacroInput,
-  saveProtocolInput,
-  saveWorkbookInput,
+  READS_WITH_RUN_RESULTS,
 } from "./operation-catalogue";
 import type { WriteOperation } from "./operation-catalogue";
 
@@ -52,7 +40,6 @@ const findOutput = z.object({
     z.object({
       name: z.string(),
       description: z.string(),
-      tool: z.string().optional(),
       requiredScope: z.literal(MCP_SCOPES.write).optional(),
       inputSchema: z.record(z.string(), z.unknown()),
     }),
@@ -122,16 +109,6 @@ const receipt = z.object({
   revision: z.string().max(128).nullable(),
   outcome: z.literal("succeeded"),
 });
-const writeOutput = receipt.extend({ warning: z.string().optional() });
-
-export function filterWriteTools(available: () => boolean) {
-  return ({ tools }: McpPrimitives, { authInfo }: McpServing) => ({
-    tools:
-      available() && authInfo?.scopes.includes(MCP_SCOPES.write)
-        ? tools
-        : tools.filter(({ options }) => !options.scopes?.includes(MCP_SCOPES.write)),
-  });
-}
 
 @Injectable()
 export class OperationTools {
@@ -145,7 +122,11 @@ export class OperationTools {
     @Optional() @Inject(MCP_CHANGE_STORE) private readonly store?: McpChangeStore,
   ) {}
 
-  writesEnabled() {
+  private reads() {
+    return this.store ? READS_WITH_RUN_RESULTS : ENROLLED_OPERATIONS;
+  }
+
+  private writesEnabled() {
     return process.env.AGENT_WRITES_ENABLED === "true" && !!this.store && !!this.requireWriteGrant;
   }
 
@@ -156,86 +137,20 @@ export class OperationTools {
     return {
       operations: findOperations(
         query,
-        writes ? [...ENROLLED_OPERATIONS, ...WRITE_OPERATIONS] : ENROLLED_OPERATIONS,
+        writes ? [...this.reads(), ...WRITE_OPERATIONS] : this.reads(),
       ),
     };
   }
 
-  @Tool({
-    ...TOOL_REGISTRY.get_workbook_run_result,
-    inputSchema: zGetRunResult,
-    outputSchema: zRunResult,
-  })
-  async runResult(input: z.infer<typeof zGetRunResult>, context: McpContext) {
-    const principal = await this.caller.resolve(context);
-    if (!context.authInfo?.scopes.includes(MCP_SCOPES.read))
-      throw new ForbiddenException("Reading results requires openjii:read.");
-    if (!this.store) throw new ServiceUnavailableException("Run results are not available.");
-    try {
-      return await this.store.getRunResult(principal.id, input);
-    } catch (error) {
-      if (error instanceof ORPCError) throw storeException(error);
-      throw error;
-    }
-  }
-
-  @Tool({ ...TOOL_REGISTRY.save_macro, inputSchema: saveMacroInput, outputSchema: writeOutput })
-  saveMacro({ input }: z.infer<typeof saveMacroInput>, context: McpContext) {
-    return this.write(
-      { name: "id" in input ? "macros.updateMacro" : "macros.createMacro", input },
-      context,
-    );
-  }
-
-  @Tool({
-    ...TOOL_REGISTRY.save_protocol,
-    inputSchema: saveProtocolInput,
-    outputSchema: writeOutput,
-  })
-  saveProtocol({ input }: z.infer<typeof saveProtocolInput>, context: McpContext) {
-    return this.write(
-      { name: "id" in input ? "protocols.updateProtocol" : "protocols.createProtocol", input },
-      context,
-    );
-  }
-
-  @Tool({
-    ...TOOL_REGISTRY.save_workbook,
-    inputSchema: saveWorkbookInput,
-    outputSchema: writeOutput,
-  })
-  saveWorkbook({ input }: z.infer<typeof saveWorkbookInput>, context: McpContext) {
-    return this.write(
-      { name: "id" in input ? "workbooks.updateWorkbook" : "workbooks.createWorkbook", input },
-      context,
-    );
-  }
-
-  @Tool({
-    ...TOOL_REGISTRY.publish_workbook_version,
-    inputSchema: publishVersion,
-    outputSchema: writeOutput,
-  })
-  publish(input: z.infer<typeof publishVersion>, context: McpContext) {
-    return this.write({ name: "workbooks.publishWorkbookVersion", input }, context);
-  }
-
-  @Tool({
-    ...TOOL_REGISTRY.set_experiment_workbook_version,
-    inputSchema: pinVersion,
-    outputSchema: writeOutput,
-  })
-  pin(input: z.infer<typeof pinVersion>, context: McpContext) {
-    return this.write({ name: "experiments.setWorkbookVersion", input }, context);
-  }
-
   @Tool({ ...TOOL_REGISTRY.call_operation, inputSchema: callInput, outputSchema: callOutput })
   async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
+    const write = WRITE_OPERATIONS.find((candidate) => candidate.name === name);
+    if (write) return this.write(write, input, context);
     const signal = cancellationSignal(context);
     checkReadCancellation(signal);
     const principal = await this.caller.resolve(context);
     checkReadCancellation(signal);
-    const operation = enrolledOperation(name);
+    const operation = enrolledOperation(name, this.reads());
     this.calls.nameOperation(operation.name);
     const path = await operation.requestPath(input);
     checkReadCancellation(signal);
@@ -249,12 +164,10 @@ export class OperationTools {
     };
   }
 
-  private async write({ name, input }: z.infer<typeof callInput>, context: McpContext) {
-    const operation = WRITE_OPERATIONS.find((candidate) => candidate.name === name);
-    if (!operation) throw new BadRequestException("Unknown write operation.");
-    this.calls.nameOperation(name);
+  private async write(operation: WriteOperation, input: unknown, context: McpContext) {
+    this.calls.nameOperation(operation.name);
     try {
-      return await this.save(operation, input, context);
+      return { result: await this.save(operation, input, context) };
     } catch (error) {
       if (error instanceof WriteConflict) return error.result();
       if (error instanceof ORPCError) {

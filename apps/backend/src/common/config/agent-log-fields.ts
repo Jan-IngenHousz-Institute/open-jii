@@ -10,7 +10,7 @@ import {
   UNKNOWN_TARGET,
 } from "../../mcp/mcp-calls";
 import { MCP_PATH } from "../../mcp/mcp-routes";
-import { ENROLLED_OPERATIONS, WRITE_OPERATIONS } from "../../mcp/operation-catalogue";
+import { READS_WITH_RUN_RESULTS, WRITE_OPERATIONS } from "../../mcp/operation-catalogue";
 import { isClassName, isErrorCode } from "../utils/error-names";
 import { agentCaller, agentLogClientId, isUuid } from "./agent-requests";
 
@@ -77,7 +77,7 @@ const isDataOperation = oneOf([...experimentReads, "query", "executeSqlQuery", "
 
 const isHttpMethod = oneOf(METHODS);
 const operationMethods = new Map<string, string>([
-  ...ENROLLED_OPERATIONS.map(({ name }) => [name, "GET"] as const),
+  ...READS_WITH_RUN_RESULTS.map(({ name }) => [name, "GET"] as const),
   ...WRITE_OPERATIONS.map(({ name, method }) => [name, method] as const),
 ]);
 const isEnrolledOperationName = oneOf([...operationMethods.keys()]);

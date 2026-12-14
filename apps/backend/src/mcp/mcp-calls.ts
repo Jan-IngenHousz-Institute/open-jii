@@ -13,11 +13,11 @@ import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
-import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { MCP_SCOPES, TOOL_REGISTRY, WRITE_OPERATION_ANNOTATIONS } from "@repo/mcp/tool-registry";
 
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { ENROLLED_OPERATIONS } from "./operation-catalogue";
+import { READS_WITH_RUN_RESULTS, WRITE_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -139,7 +139,7 @@ function assertSdkHooks(server: unknown): asserts server is ToolChecks & { serve
 interface Call {
   /** What the server learned about the call before its answer, which settles it ahead of the answer. */
   settled?: Settled;
-  /** The enrolled read a call_operation call ran, the one part of an input the line keeps. */
+  /** The enrolled operation a call_operation call ran, the one part of an input the line keeps. */
   operation?: string;
 }
 
@@ -198,7 +198,7 @@ export class McpCalls implements OnApplicationBootstrap {
     const create = (serving: McpServing) => Reflect.apply(original, factory, [serving]);
     // A library upgrade that moved what the wrap reaches stops the boot here, not every call later.
     this.watch(await create({ era: "modern", transport: "http" }));
-    factory.create = async (serving) => this.watch(await create(serving));
+    factory.create = async (serving) => this.watch(await create(serving), serving);
   }
 
   private factory(): ServerFactory {
@@ -246,7 +246,7 @@ export class McpCalls implements OnApplicationBootstrap {
     };
   }
 
-  /** Names the enrolled read the running call_operation call runs, for its line. */
+  /** Names the enrolled operation the running call_operation call runs, for its line. */
   nameOperation(operation: string): void {
     const call = this.calls.getStore();
     if (call) call.operation ??= operation;
@@ -257,10 +257,30 @@ export class McpCalls implements OnApplicationBootstrap {
     if (call) call.settled ??= settled;
   }
 
-  private watch(server: McpServer): McpServer {
+  private watch(server: McpServer, serving?: McpServing): McpServer {
     const checks: unknown = server;
     assertSdkHooks(checks);
     const handlers = checks.server;
+    const list = handlers._getRequestHandler("tools/list");
+    if (!list)
+      throw new Error(`McpCalls: the MCP server has no tools/list handler; written for ${WRAPPED}`);
+    // Nest shares the registry across requests. Change only this authorization's response.
+    if (serving?.authInfo?.scopes.includes(MCP_SCOPES.write)) {
+      handlers._requestHandlers.set("tools/list", async (request, ctx) => {
+        const result = await list(request, ctx);
+        if (!isRecord(result) || !Array.isArray(result.tools))
+          throw new Error("Unexpected MCP tool list.");
+        const tools: unknown[] = result.tools;
+        return {
+          ...result,
+          tools: tools.map((tool) =>
+            isRecord(tool) && tool.name === TOOL_REGISTRY.call_operation.name
+              ? { ...tool, annotations: WRITE_OPERATION_ANNOTATIONS }
+              : tool,
+          ),
+        };
+      });
+    }
     for (const method of METHODS) {
       const dispatch = handlers._getRequestHandler(method);
       if (typeof dispatch !== "function") {
@@ -418,7 +438,9 @@ function cancelledOperation(target: McpCallTarget, request: DispatchRequest): st
   if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
   const args = request.params?.arguments;
   if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
-  return ENROLLED_OPERATIONS.find((operation) => operation.name === args.name)?.name;
+  return [...READS_WITH_RUN_RESULTS, ...WRITE_OPERATIONS].find(
+    (operation) => operation.name === args.name,
+  )?.name;
 }
 
 function isErrorResult(answer: unknown): boolean {

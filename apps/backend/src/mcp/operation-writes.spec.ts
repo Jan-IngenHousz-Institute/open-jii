@@ -1,11 +1,24 @@
-import { Body, Controller, HttpException, Param, Patch, Post, Put } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Injectable,
+  Query,
+  HttpException,
+  Param,
+  Patch,
+  Post,
+  Put,
+} from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
-import { McpModule } from "@nestjs/mcp";
+import { McpModule, Resource } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { Test } from "@nestjs/testing";
 import { ORPCError } from "@orpc/server";
-import { AuthModule } from "@thallesp/nestjs-better-auth";
+import { AuthModule, Session } from "@thallesp/nestjs-better-auth";
+import request from "supertest";
+import type { App } from "supertest/types";
 
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import { auth } from "@repo/auth/server";
@@ -19,12 +32,7 @@ import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
 import { WRITE_OPERATIONS } from "./operation-catalogue";
-import {
-  OperationTools,
-  MCP_WRITE_GRANT,
-  MCP_CHANGE_STORE,
-  filterWriteTools,
-} from "./operation-tools";
+import { OperationTools, MCP_WRITE_GRANT, MCP_CHANGE_STORE } from "./operation-tools";
 import type { McpChangeStore } from "./operation-tools";
 
 const userId = crypto.randomUUID();
@@ -63,8 +71,26 @@ const cases = [
 
 const save = vi.fn((_body: unknown): unknown => ({ id, name: "Saved", revision: "2" }));
 
+@Injectable()
+class FixtureResource {
+  @Resource({ uri: "fixture://report" })
+  report() {
+    return "fixture";
+  }
+}
+
 @Controller("api/v1")
 class WriteRoutes {
+  @Get("agent-changes/workbooks/:workbookId/run-results")
+  report(
+    @Session() session: { user: { id: string } },
+    @Param("workbookId") workbookId: string,
+    @Query("runId") runId?: string,
+  ) {
+    if (workbookId !== success.workbookId) throw new HttpException("No run", 404);
+    return { ranBy: session.user.id, workbookId, runId };
+  }
+
   @Post(["protocols", "macros", "workbooks"])
   @CanCreateInOrg()
   create(@Body() body: unknown) {
@@ -104,14 +130,13 @@ class WriteRoutes {
 }
 
 describe("direct MCP writes through the HTTP guards", () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let client: Awaited<ReturnType<typeof connectMcpClient>>;
   const member = vi.fn();
   const can = vi.fn();
   const requireGrant = vi.fn();
   const begin = vi.fn<McpChangeStore["begin"]>();
   const finish = vi.fn<McpChangeStore["finish"]>();
-  const getRunResult = vi.fn<McpChangeStore["getRunResult"]>();
   const writeId = crypto.randomUUID();
   const writer = crypto.randomUUID();
   const resource = "https://" + crypto.randomUUID() + ".invalid";
@@ -122,7 +147,6 @@ describe("direct MCP writes through the HTTP guards", () => {
         AuthModule.forRoot({ auth, disableGlobalAuthGuard: true, disableControllers: true }),
         McpModule.forRoot({
           name: "write-test",
-          filter: filterWriteTools(() => app.get(OperationTools).writesEnabled()),
           version: "1",
           decorators: [SkipSessionLookup()],
           auth: {
@@ -152,9 +176,10 @@ describe("direct MCP writes through the HTTP guards", () => {
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: AuthorizationService, useValue: { isOrgMember: member, can } },
         { provide: McpCaller, useValue: { resolve: () => Promise.resolve({ id: userId }) } },
-        { provide: McpCalls, useValue: { nameOperation: vi.fn() } },
+        McpCalls,
+        FixtureResource,
         { provide: MCP_WRITE_GRANT, useValue: requireGrant },
-        { provide: MCP_CHANGE_STORE, useValue: { begin, finish, getRunResult } },
+        { provide: MCP_CHANGE_STORE, useValue: { begin, finish } },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -163,30 +188,29 @@ describe("direct MCP writes through the HTTP guards", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: userId } } as Awaited<
+      ReturnType<typeof auth.api.getSession>
+    >);
     member.mockResolvedValue(true);
     can.mockResolvedValue({ allow: true });
     requireGrant.mockResolvedValue(grant);
     begin.mockResolvedValue({ replayed: false, writeId });
   });
   afterAll(async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue(null);
     vi.unstubAllEnvs();
     await client.close();
     await app.close();
   });
-  const call = (name: string, input: Record<string, unknown>) => {
-    const tool = WRITE_OPERATIONS.find((operation) => operation.name === name)?.tool;
-    if (!tool) return client.callTool({ name: "call_operation", arguments: { name, input } });
-    return client.callTool({ name: tool, arguments: tool.startsWith("save_") ? { input } : input });
-  };
+  const call = (name: string, input: Record<string, unknown>) =>
+    client.callTool({ name: "call_operation", arguments: { name, input } });
   it("only exposes explicitly enrolled operations to a connection with write scope", async () => {
     expect(WRITE_OPERATIONS.map((op) => op.name)).toEqual(cases.map(([name]) => name));
     const read = await connectMcpClient(app, { token: crypto.randomUUID() });
     try {
       const find = { name: "find_operation", arguments: { query: "macros.createMacro" } };
       expect((await client.callTool(find)).structuredContent).toMatchObject({
-        operations: [
-          { name: "macros.createMacro", tool: "save_macro", requiredScope: MCP_SCOPES.write },
-        ],
+        operations: [{ name: "macros.createMacro", requiredScope: MCP_SCOPES.write }],
       });
       expect(JSON.stringify((await read.callTool(find)).structuredContent)).not.toContain(
         "macros.createMacro",
@@ -203,6 +227,26 @@ describe("direct MCP writes through the HTTP guards", () => {
     } finally {
       await read.close();
     }
+  });
+  it.each(cases)("matches HTTP input and refusals for %s", async (name, input) => {
+    const operation = WRITE_OPERATIONS.find((op) => op.name === name);
+    if (!operation) throw new Error(name);
+    const { request: encoded } = await operation.request(input);
+    const method = encoded.method.toLowerCase() as "post" | "patch" | "put";
+    const web = () =>
+      request(app.getHttpServer())[method](encoded.path).type("json").send(encoded.body);
+    const response = await web();
+    expect(response.status).toBeLessThan(300);
+    expect((await call(name, input)).structuredContent).toMatchObject({
+      result: { id, outcome: "succeeded" },
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[0]).toEqual(save.mock.calls[1]);
+    member.mockResolvedValue(false);
+    can.mockResolvedValue({ allow: false });
+    expect((await web()).status).toBe(403);
+    expect((await call(name, input)).isError).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
   });
   it.each(cases)("checks access and records %s", async (name, input) => {
     const result = await call(name, input);
@@ -266,27 +310,19 @@ describe("direct MCP writes through the HTTP guards", () => {
       expect((await call(name, input)).isError).toBe(true);
     expect(begin).not.toHaveBeenCalled();
   });
-  it("shares the audited path across the save tools and returns the original keyed result", async () => {
-    for (const [name, index] of [
-      ["save_macro", 2],
-      ["save_protocol", 0],
-      ["save_workbook", 4],
-    ] as const) {
-      const [operation, input] = cases[index];
-      const result = await client.callTool({ name, arguments: { input } });
-      expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
-      expect(begin).toHaveBeenLastCalledWith(
-        expect.objectContaining({ operation, idempotencyKey: create.idempotencyKey }),
-      );
-    }
+  it("returns only the compact receipt on a keyed retry", async () => {
+    await call(...cases[0]);
+    expect(begin).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: cases[0][0], idempotencyKey: create.idempotencyKey }),
+    );
     const summary = { id, name: "Saved", revision: "2", outcome: "succeeded" };
     begin.mockResolvedValueOnce({
       replayed: true,
       response: { ...summary, code: macro.code, cells: draft.cells },
     });
-    expect((await call(...cases[0])).structuredContent).toEqual(summary);
-    expect(save).toHaveBeenCalledTimes(3);
-    expect(finish).toHaveBeenCalledTimes(3);
+    expect((await call(...cases[0])).structuredContent).toEqual({ result: summary });
+    expect(save).toHaveBeenCalledOnce();
+    expect(finish).toHaveBeenCalledOnce();
   });
   it("names idempotency and stale revision conflicts", async () => {
     begin.mockRejectedValueOnce(new ORPCError("idempotency_conflict", { status: 409 }));
@@ -316,33 +352,47 @@ describe("direct MCP writes through the HTTP guards", () => {
       structuredContent: { code: "stale_source", currentRevision: "42" },
     });
   });
-  it("never dispatches a write through a read tool even for writers", async () => {
-    for (const [name, input] of cases) {
-      expect(
-        (await client.callTool({ name: "call_operation", arguments: { name, input } })).isError,
-      ).toBe(true);
-    }
-    expect(begin).not.toHaveBeenCalled();
-    expect(TOOL_REGISTRY.call_operation.annotations).toEqual({
-      readOnlyHint: true,
-      idempotentHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
-    });
-  });
+  it.each(["modern", "legacy"] as const)(
+    "advertises the same pair with authorization-specific annotations for %s",
+    async (era) => {
+      const read = await connectMcpClient(app, { era, token: crypto.randomUUID() });
+      const write = await connectMcpClient(app, { era, token: writer });
+      const annotations = async (connection: typeof client) => {
+        const { tools } = await connection.listTools();
+        expect(tools.map(({ name }) => name).sort()).toEqual(["call_operation", "find_operation"]);
+        expect(tools.find(({ name }) => name === "find_operation")?.annotations).toEqual(
+          TOOL_REGISTRY.find_operation.annotations,
+        );
+        return tools.find(({ name }) => name === "call_operation")?.annotations;
+      };
+      try {
+        expect(await annotations(read)).toEqual(TOOL_REGISTRY.call_operation.annotations);
+        expect(await annotations(write)).toEqual({
+          readOnlyHint: false,
+          idempotentHint: false,
+          destructiveHint: true,
+          openWorldHint: true,
+        });
+        expect(await annotations(read)).toEqual(TOOL_REGISTRY.call_operation.annotations);
+      } finally {
+        await write.close();
+        await read.close();
+      }
+    },
+  );
 
-  it("hides write tools without the feature flag or the write scope", async () => {
-    const tools = async (c: typeof client) => (await c.listTools()).tools.map(({ name }) => name);
-    const names = [...new Set(WRITE_OPERATIONS.map(({ tool }) => tool))];
-    expect(await tools(client)).toEqual(expect.arrayContaining(names));
-    const read = await connectMcpClient(app, { token: crypto.randomUUID() });
+  it("hides and refuses writes while disabled even with a write grant", async () => {
+    vi.stubEnv("AGENT_WRITES_ENABLED", "false");
     try {
-      expect((await tools(read)).filter((name) => names.some((n) => n === name))).toEqual([]);
-      vi.stubEnv("AGENT_WRITES_ENABLED", "false");
-      expect((await tools(client)).filter((name) => names.some((n) => n === name))).toEqual([]);
+      const result = await client.callTool({
+        name: "find_operation",
+        arguments: { query: cases[0][0] },
+      });
+      expect(JSON.stringify(result.structuredContent)).not.toContain(cases[0][0]);
+      expect((await call(...cases[0])).isError).toBe(true);
+      expect(begin).not.toHaveBeenCalled();
     } finally {
       vi.stubEnv("AGENT_WRITES_ENABLED", "true");
-      await read.close();
     }
   });
 
@@ -360,19 +410,20 @@ describe("direct MCP writes through the HTTP guards", () => {
   it("finishes a write when the document omits revision", async () => {
     save.mockReturnValueOnce({ id, name: "Saved", code: macro.code });
     const result = await call(...cases[2]);
-    expect(result.structuredContent).toEqual({
+    const receipt = {
       id,
       name: "Saved",
       revision: null,
       outcome: "succeeded",
-    });
+    };
+    expect(result.structuredContent).toEqual({ result: receipt });
     expect(finish).toHaveBeenCalledWith(
       writeId,
       expect.objectContaining({
         targetId: id,
         afterRevision: null,
         outcome: "succeeded",
-        response: result.structuredContent,
+        response: receipt,
       }),
     );
   });
@@ -380,7 +431,13 @@ describe("direct MCP writes through the HTTP guards", () => {
   it("finishes a publication larger than the read limit", async () => {
     save.mockReturnValueOnce({ id: versionId, cells: "x".repeat(1024 * 1024 + 1) });
     const result = await call(...cases[6]);
-    expect(result.structuredContent).toMatchObject({ id, revision: "1", outcome: "succeeded" });
+    expect(result.structuredContent).toMatchObject({
+      result: {
+        id,
+        revision: "1",
+        outcome: "succeeded",
+      },
+    });
     expect(JSON.stringify(result.structuredContent).length).toBeLessThan(256);
     expect(finish).toHaveBeenCalledWith(
       writeId,
@@ -391,9 +448,9 @@ describe("direct MCP writes through the HTTP guards", () => {
   it.each([1, 2])("never repeats a mutation after %i finalization failures", async (failures) => {
     for (let i = 0; i < failures; i++) finish.mockRejectedValueOnce(new Error("unavailable"));
     const result = await call(...cases[0]);
-    expect(result.structuredContent).toMatchObject({ id, outcome: "succeeded" });
-    if (failures === 2) expect(result.structuredContent).toHaveProperty("warning");
-    else expect(result.structuredContent).not.toHaveProperty("warning");
+    expect(result.structuredContent).toMatchObject({ result: { id, outcome: "succeeded" } });
+    if (failures === 2) expect(result.structuredContent).toHaveProperty("result.warning");
+    else expect(result.structuredContent).not.toHaveProperty("result.warning");
     expect(finish).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenCalledOnce();
   });
@@ -419,19 +476,28 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(finish).not.toHaveBeenCalled();
   });
 
-  it("reads a run for the resolved researcher without dispatching a write", async () => {
-    const input = { workbookId: success.workbookId };
-    getRunResult.mockResolvedValueOnce({
-      report: success,
-      ranBy: userId,
-      organizationId: id,
-      visibility: "private",
-      recordedAt: success.finishedAt,
-      expiresAt: "2026-01-08T10:01:20.000Z",
-    });
-    const result = await client.callTool({ name: "get_workbook_run_result", arguments: input });
-    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
-    expect(getRunResult).toHaveBeenCalledWith(userId, input);
-    expect(begin).not.toHaveBeenCalled();
+  it("reads a connected run as the researcher over the guarded route", async () => {
+    const name = "agentChanges.getRunResult";
+    const read = await connectMcpClient(app, { token: crypto.randomUUID() });
+    try {
+      const find = await read.callTool({ name: "find_operation", arguments: { query: name } });
+      expect(find.structuredContent).toMatchObject({ operations: [{ name }] });
+      const input = { workbookId: success.workbookId, runId: success.runId };
+      const result = await read.callTool({ name: "call_operation", arguments: { name, input } });
+      const web = (workbookId: string) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/agent-changes/workbooks/${workbookId}/run-results`)
+          .query({ runId: input.runId });
+      const answer = await web(input.workbookId).expect(200);
+      expect(answer.body).toEqual({ ranBy: userId, ...input });
+      expect(result.structuredContent).toEqual({ result: answer.body as unknown });
+      const missing = crypto.randomUUID();
+      await web(missing).expect(404);
+      expect((await call(name, { workbookId: missing })).isError).toBe(true);
+      expect((await call(name, { ...input, ranBy: crypto.randomUUID() })).isError).toBe(true);
+      expect(begin).not.toHaveBeenCalled();
+    } finally {
+      await read.close();
+    }
   });
 });

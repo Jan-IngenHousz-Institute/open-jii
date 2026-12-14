@@ -12,7 +12,6 @@ import { contract } from "@repo/api/contract";
 import { zAgentMacroCode } from "@repo/api/domains/agent-change/write.schema";
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
 import { zIdempotencyKey, zRowRevision } from "@repo/api/shared/revision";
-import type { ToolName } from "@repo/mcp/tool-registry";
 import { MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 /** The most operations one find_operation call returns, so a broad search cannot pull in every schema. */
@@ -24,7 +23,6 @@ export interface OperationDescription {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  tool?: ToolName;
   requiredScope?: typeof MCP_SCOPES.write;
 }
 
@@ -180,6 +178,15 @@ export const ENROLLED_OPERATIONS: readonly Operation[] = [
   ),
 ];
 
+export const READS_WITH_RUN_RESULTS = [
+  ...ENROLLED_OPERATIONS,
+  enrol(
+    "agentChanges",
+    "getRunResult",
+    "Read your private connected run report by workbookId and optional runId. Omit runId for the latest result. This never runs the workbook.",
+  ),
+];
+
 function words(value: string): string[] {
   return (
     value
@@ -216,11 +223,11 @@ export function findOperations(
         .filter(({ score }, _index, [best]) => score * 2 > best.score)
         .map(({ operation }) => operation);
 
-  return ranked.slice(0, limit).map(({ name, description, inputSchema, requiredScope, tool }) => ({
+  return ranked.slice(0, limit).map(({ name, description, inputSchema, requiredScope }) => ({
     name,
     description,
     inputSchema,
-    ...(requiredScope ? { requiredScope, tool } : {}),
+    ...(requiredScope ? { requiredScope } : {}),
   }));
 }
 
@@ -243,7 +250,6 @@ export interface WriteRequest {
   body: string;
 }
 export interface WriteOperation extends OperationDescription {
-  tool: ToolName;
   method: WriteRequest["method"];
   targetKind: AgentWrite["targetKind"];
   request(input: unknown): Promise<{ request: WriteRequest; input: Record<string, unknown> }>;
@@ -253,7 +259,6 @@ function write<D extends Domain, S extends z.ZodObject>(
   domain: D,
   procedureName: ProcedureName<D>,
   targetKind: AgentWrite["targetKind"],
-  tool: ToolName,
   schema: S,
   description: string,
 ): WriteOperation {
@@ -268,7 +273,6 @@ function write<D extends Domain, S extends z.ZodObject>(
     description,
     targetKind,
     method,
-    tool,
     requiredScope: MCP_SCOPES.write,
     inputSchema: publishedSchema(schema),
     async request(input) {
@@ -295,14 +299,12 @@ function input<S extends z.ZodObject>(schema: S | undefined): S {
 }
 
 const createProtocol = input(contract.protocols.createProtocol["~orpc"].inputSchema?.out)
-  .required({ visibility: true })
   .extend({ idempotencyKey: zIdempotencyKey })
   .strict();
 const updateProtocol = input(contract.protocols.updateProtocol["~orpc"].inputSchema?.out)
   .extend({ expectedRevision: zRowRevision })
   .strict();
 const createMacro = input(contract.macros.createMacro["~orpc"].inputSchema?.out)
-  .required({ visibility: true })
   .extend({ idempotencyKey: zIdempotencyKey })
   .extend({ code: zAgentMacroCode })
   .strict();
@@ -311,43 +313,30 @@ const updateMacro = input(contract.macros.updateMacro["~orpc"].inputSchema?.out)
   .extend({ code: zAgentMacroCode.optional() })
   .strict();
 const createWorkbook = input(contract.workbooks.createWorkbook["~orpc"].inputSchema?.out)
-  .required({ visibility: true })
   .extend({ idempotencyKey: zIdempotencyKey })
   .strict();
 const updateWorkbook = input(contract.workbooks.updateWorkbook["~orpc"].inputSchema?.out)
   .extend({ expectedRevision: zRowRevision })
   .strict();
-export const publishVersion = input(
-  contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema?.out,
-)
+const publishVersion = input(contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema?.out)
   .extend({ expectedRevision: zRowRevision, idempotencyKey: zIdempotencyKey })
   .strict();
-export const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.out)
+const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.out)
   .extend({ expectedVersionId: z.guid() })
   .strict();
-
-export const saveProtocolInput = z.strictObject({
-  input: z.union([createProtocol, updateProtocol]),
-});
-export const saveMacroInput = z.strictObject({ input: z.union([createMacro, updateMacro]) });
-export const saveWorkbookInput = z.strictObject({
-  input: z.union([createWorkbook, updateWorkbook]),
-});
 
 export const WRITE_OPERATIONS: readonly WriteOperation[] = [
   write(
     "protocols",
     "createProtocol",
     "protocol",
-    "save_protocol",
     createProtocol,
-    "Create or copy a protocol. Set visibility and reuse the same idempotencyKey for retries.",
+    "Create or copy a protocol. Visibility defaults to public. Reuse the same idempotencyKey for retries.",
   ),
   write(
     "protocols",
     "updateProtocol",
     "protocol",
-    "save_protocol",
     updateProtocol,
     "Edit a protocol at expectedRevision.",
   ),
@@ -355,15 +344,13 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "macros",
     "createMacro",
     "macro",
-    "save_macro",
     createMacro,
-    "Create or copy a macro with base64-encoded UTF-8 code, explicit visibility and a unique idempotencyKey.",
+    "Create or copy a macro with base64-encoded UTF-8 code and a unique idempotencyKey. Visibility defaults to public.",
   ),
   write(
     "macros",
     "updateMacro",
     "macro",
-    "save_macro",
     updateMacro,
     "Edit a macro at expectedRevision. Send code as base64-encoded UTF-8.",
   ),
@@ -371,15 +358,13 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "workbooks",
     "createWorkbook",
     "workbook",
-    "save_workbook",
     createWorkbook,
-    "Create or copy a workbook draft. Set visibility and idempotencyKey.",
+    "Create or copy a workbook draft with an idempotencyKey. Visibility defaults to public.",
   ),
   write(
     "workbooks",
     "updateWorkbook",
     "workbook",
-    "save_workbook",
     updateWorkbook,
     "Edit a workbook draft at expectedRevision. This leaves experiment pins unchanged.",
   ),
@@ -387,7 +372,6 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "workbooks",
     "publishWorkbookVersion",
     "workbook",
-    "publish_workbook_version",
     publishVersion,
     "Publish an immutable version of this revision. Existing experiment pins stay unchanged.",
   ),
@@ -395,7 +379,6 @@ export const WRITE_OPERATIONS: readonly WriteOperation[] = [
     "experiments",
     "setWorkbookVersion",
     "experiment",
-    "set_experiment_workbook_version",
     pinVersion,
     "Change the experiment from expectedVersionId to versionId. This changes what field devices run.",
   ),

@@ -44,8 +44,6 @@ it("renders the full catalogue for a fixed set of tools", () => {
       "- `fetch`: Reads one item. Requires `openjii:read`. Built by OJD-1002.",
       "## Reading data",
       "No tool yet.",
-      "## Writing work",
-      "No tool yet.",
       "## Permissions",
       "Writes require opt-in `openjii:write` permission. Ask before each write. The client controls confirmation prompts.",
       "",
@@ -59,7 +57,6 @@ it("lists every registered tool under its catalogue heading", () => {
     "finding-work": "Finding work",
     "reading-work": "Reading work",
     "reading-data": "Reading data",
-    "writing-work": "Writing work",
   } satisfies Record<CatalogueSection, string>;
   const entries = Object.values(TOOL_REGISTRY);
   const markdown = renderToolCatalogue(entries);
