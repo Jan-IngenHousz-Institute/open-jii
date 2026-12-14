@@ -562,7 +562,8 @@ for (const required of [
   "node --test infrastructure/modules/analytics-edge/tests/viewer.test.mjs",
   "infrastructure/modules/{lab,iam-oidc,analytics-edge,opennext/opennext-cloudfront,posthog}",
   "unittest discover -s .github/lab",
-  "tests/roots.sh",
+  "modules/posthog/tests/roots.sh",
+  "modules/lab/tests/roots.sh",
   "tests/provision.sh\n",
   "tests/provision.sh contracts",
 ]) {

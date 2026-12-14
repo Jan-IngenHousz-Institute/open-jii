@@ -496,6 +496,7 @@ jobs:
             tofu -chdir="$module" init -backend=false -input=false
             tofu -chdir="$module" test
           done
+          bash infrastructure/modules/posthog/tests/roots.sh
           bash infrastructure/modules/lab/tests/roots.sh
           bash infrastructure/modules/lab/tests/provision.sh
           bash infrastructure/modules/lab/tests/provision.sh contracts

@@ -761,8 +761,8 @@ for that check.
 For local review use the pinned OpenTofu version, backend-free initialization and
 mock providers. From `infrastructure/modules`, run `tofu test` inside each of
 `lab`, `iam-oidc`, `analytics-edge`, `opennext/opennext-cloudfront` and `posthog`.
-Run `node --test infrastructure/modules/analytics-edge/tests/viewer.test.mjs` and
-`bash infrastructure/modules/lab/tests/roots.sh` from the repository root.
+From the repository root, run `node --test infrastructure/modules/analytics-edge/tests/viewer.test.mjs`,
+`bash infrastructure/modules/posthog/tests/roots.sh` and `bash infrastructure/modules/lab/tests/roots.sh`.
 No cloud credentials are needed. From the root with Node 26, Docker Compose,
 OpenSSL, `pg_isready`, `psql` and Lab dependencies installed, run
 `bash infrastructure/modules/lab/tests/provision.sh`. The test uses this checkout's `apps/lab`.
@@ -844,8 +844,10 @@ the decision privately. Keeping Lab live without analytics is supported.
 5. **Release the key.** Only after gate 13, set `lab_analytics` true in the
    production stage file at `live`. Do not override it at apply time.
    Confirm the dev root has applied the shared project's URL list and
-   insight filters from the same commit. Check that the only new application
-   URL is `https://lab.openjii.org`. Apply production infrastructure with
+   insight filters from the same commit. If the roots use different commits,
+   the toolbar and heatmap URL list can differ from the live deployment
+   without affecting ingestion or granting a key. Check that the only new
+   application URL is `https://lab.openjii.org`. Apply production infrastructure with
    `deploy_app=none`, then roll `deploy_app=lab` at that revision. Only
    Lab's web task gets the existing public project key as `POSTHOG_KEY`.
    Confirm acceptance, withdrawal and a Lab event tagged `service=lab`.
