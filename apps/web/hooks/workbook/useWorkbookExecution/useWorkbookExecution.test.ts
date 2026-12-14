@@ -684,6 +684,13 @@ describe("useWorkbookExecution", () => {
     });
 
     it.each([
+      [
+        400,
+        { message: "private input" },
+        "The macro code is empty, not valid UTF-8 or larger than 1 MiB.",
+      ],
+      [403, { message: "private input" }, "You no longer have access to this macro."],
+      [404, { message: "private input" }, "Macro not found."],
       [413, { message: "private input" }, "The macro code or its data is too large"],
       [
         429,
@@ -718,6 +725,74 @@ describe("useWorkbookExecution", () => {
         });
         const cells = onCellsChange.mock.calls[0][0] as WorkbookCell[];
         expect(findOutput(cells, macro.id)?.messages).toEqual([message]);
+      },
+    );
+
+    it("does not mistake an unrelated TypeError for a network failure", async () => {
+      const macro = createMacroCell();
+      const { result } = renderExecution([createOutputCell({ data: { value: 1 } }), macro]);
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValueOnce(new TypeError("private detail"));
+      try {
+        await act(() => result.current.runCell(macro.id));
+        expect(result.current.executionStates[macro.id].error).toBe("Macro execution failed");
+      } finally {
+        fetch.mockRestore();
+      }
+    });
+
+    it.each([
+      ["runCell", "clearOutputs"],
+      ["runAll", "clearOutputs"],
+      ["runAll", "runAll"],
+    ] as const)(
+      "ignores a pending %s macro after %s resets execution order",
+      async (start, reset) => {
+        const macro = createMacroCell();
+        const { result, onCellsChange } = renderExecution([
+          createOutputCell({ data: { value: 1 } }),
+          macro,
+        ]);
+        result.current.registerDraftMacro(macro.id, { ...macro.payload, code: "draft" });
+        let release!: () => void;
+        const unblock = new Promise<void>((resolve) => (release = resolve));
+        const first = server.mount(contract.macros.executeMacroInline, {
+          unblock,
+          ...(start === "runCell"
+            ? { body: { success: true, codeSource: "inline", output: { value: 1 } } }
+            : { status: 413 }),
+        });
+        let pending!: Promise<void>;
+        act(() => {
+          pending =
+            start === "runCell" ? result.current.runCell(macro.id) : result.current.runAll();
+        });
+        try {
+          await waitFor(() => expect(first.called).toBe(true));
+          server.mount(contract.macros.executeMacroInline, {
+            body: { success: true, codeSource: "inline", output: { value: 2 } },
+          });
+          if (reset === "clearOutputs") act(() => result.current.clearOutputs());
+          else await act(() => result.current.runAll());
+        } finally {
+          release();
+          await act(() => pending);
+        }
+        expect(result.current.isRunningAll).toBe(false);
+        expect(onCellsChange).toHaveBeenCalledTimes(1);
+        const updated = onCellsChange.mock.calls[0][0] as WorkbookCell[];
+        if (reset === "clearOutputs") {
+          expect(result.current.executionStates).toEqual({});
+          expect(updated).toEqual([macro]);
+        } else {
+          const state = result.current.executionStates[macro.id];
+          expect(state.status).toBe("completed");
+          expect(state.macroRuns).toEqual([
+            { executionOrder: 1, codeSource: "inline", success: true },
+          ]);
+          expect(findOutput(updated, macro.id)?.data).toEqual({ value: 2 });
+        }
       },
     );
 

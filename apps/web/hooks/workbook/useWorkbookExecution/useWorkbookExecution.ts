@@ -53,9 +53,17 @@ type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
 
 function macroRequestError(error: unknown): string {
   const status = getOrpcError(error)?.status;
+  if (status === 400) return "The macro code is empty, not valid UTF-8 or larger than 1 MiB.";
+  if (status === 403) return "You no longer have access to this macro.";
+  if (status === 404) return "Macro not found.";
   if (status === 413) return "The macro code or its data is too large";
   if (status === 429) return "Too many macro runs. Wait a minute and run again.";
-  if (status == null || status >= 500) return "Could not reach the macro runner";
+  const fetchFailed =
+    error instanceof TypeError &&
+    /^(failed to fetch|fetch failed|load failed|networkerror when attempting to fetch resource\.?)$/i.test(
+      error.message,
+    );
+  if (fetchFailed || (status != null && status >= 500)) return "Could not reach the macro runner";
   return "Macro execution failed";
 }
 
@@ -242,6 +250,14 @@ export function useWorkbookExecution({
   );
 
   const execCounterRef = useRef(0);
+  // Clear Outputs and Run All reuse order numbers while prior requests can still settle.
+  const executionGeneration = useRef(0);
+  const resetExecution = useCallback(() => {
+    executionGeneration.current++;
+    execCounterRef.current = 0;
+    setExecutionStates({});
+    return executionGeneration.current;
+  }, []);
 
   // Collapse per-device settled outcomes into one output cell. Primary `data`
   // keeps the legacy result shape, while `deviceResults` now carries identity
@@ -311,7 +327,9 @@ export function useWorkbookExecution({
       currentCells: WorkbookCell[],
       deviceSubset?: IotDeviceConnection[],
     ) => {
+      const generation = executionGeneration.current;
       const protocolCode = await getProtocolCode(cell);
+      if (generation !== executionGeneration.current) return currentCells;
       if (!protocolCode) {
         setCellState(cell.id, { status: "error", error: "Invalid or missing protocol code" });
         return insertOutputAfterCell(
@@ -347,6 +365,7 @@ export function useWorkbookExecution({
       const settled = await Promise.allSettled(
         devices.map((d) => executeProtocolWithDriver(d.driver, d.family, protocolCode)),
       );
+      if (generation !== executionGeneration.current) return currentCells;
       return finishDeviceFanOut(
         cell.id,
         devices,
@@ -366,6 +385,7 @@ export function useWorkbookExecution({
       currentCells: WorkbookCell[],
       deviceSubset?: IotDeviceConnection[],
     ) => {
+      const generation = executionGeneration.current;
       let command: string | Record<string, unknown> | unknown[];
       try {
         command = resolveInlineCommand(cell.payload);
@@ -394,6 +414,7 @@ export function useWorkbookExecution({
       const settled = await Promise.allSettled(
         devices.map((d) => executeCommandWithDriver(d.driver, command)),
       );
+      if (generation !== executionGeneration.current) return currentCells;
       return finishDeviceFanOut(
         cell.id,
         devices,
@@ -417,6 +438,7 @@ export function useWorkbookExecution({
 
   const runMacroCell = useCallback(
     async (cell: MacroCell, cellIndex: number, currentCells: WorkbookCell[], order: number) => {
+      const generation = executionGeneration.current;
       const input = findPrecedingOutput(currentCells, cellIndex);
       // A macro can run from ctx alone; error only when there is neither a
       // nearest measurement nor any upstream output to read.
@@ -501,6 +523,7 @@ export function useWorkbookExecution({
           } catch (err) {
             settled.push({ status: "rejected", reason: err });
           }
+          if (generation !== executionGeneration.current) return currentCells;
         }
         const executionTime = performance.now() - startTime;
 
@@ -556,6 +579,7 @@ export function useWorkbookExecution({
           ns.ctx,
           inputResults?.[0]?.deviceId,
         );
+        if (generation !== executionGeneration.current) return currentCells;
         const executionTime = performance.now() - startTime;
         setCellState(cell.id, { macroRuns, status: "completed" });
         const singleInputIdentity = inputResults?.length === 1 ? inputResults[0] : undefined;
@@ -576,6 +600,7 @@ export function useWorkbookExecution({
             : {}),
         });
       } catch (err) {
+        if (generation !== executionGeneration.current) return currentCells;
         const executionTime = performance.now() - startTime;
         const message = err instanceof Error ? err.message : "Macro execution failed";
         setCellState(cell.id, { macroRuns, status: "error", error: message });
@@ -612,6 +637,7 @@ export function useWorkbookExecution({
         );
       }
 
+      const generation = executionGeneration.current;
       const promptFn = onPromptQuestionRef.current;
       if (!promptFn) return currentCells;
 
@@ -619,6 +645,7 @@ export function useWorkbookExecution({
 
       try {
         const answer = await promptFn(cell);
+        if (generation !== executionGeneration.current) return currentCells;
         if (answer === undefined) {
           setCellState(cell.id, { status: "idle" });
           return currentCells;
@@ -630,6 +657,7 @@ export function useWorkbookExecution({
         );
         return insertOutputAfterCell(updated, cell.id, makeOutputCell(cell.id, { answer }, 0, []));
       } catch {
+        if (generation !== executionGeneration.current) return currentCells;
         setCellState(cell.id, { status: "error", error: "Question prompt failed" });
         return currentCells;
       }
@@ -679,6 +707,7 @@ export function useWorkbookExecution({
         }
       });
 
+      const generation = executionGeneration.current;
       let updated = currentCells;
       const messages: string[] = [];
       for (const path of cell.paths) {
@@ -694,6 +723,7 @@ export function useWorkbookExecution({
             : target.type === "command"
               ? await runCommandCell(target, updated, group)
               : updated;
+        if (generation !== executionGeneration.current) return currentCells;
       }
       for (const s of skipped) {
         messages.push(
@@ -735,9 +765,11 @@ export function useWorkbookExecution({
       }
 
       if (isDeviceScopedBranch(cell)) {
+        const generation = executionGeneration.current;
         try {
           return await runDeviceDispatchBranch(cell, currentCells);
         } catch (err) {
+          if (generation !== executionGeneration.current) return currentCells;
           if (!isOutputDataNormalizationError(err)) throw err;
           setCellState(cell.id, { status: "error", error: err.message });
           return insertOutputAfterCell(
@@ -830,12 +862,14 @@ export function useWorkbookExecution({
 
   const runCell = useCallback(
     async (cellId: string) => {
+      const generation = executionGeneration.current;
       let currentCells = cellsRef.current;
       const cell = currentCells.find((c) => c.id === cellId);
       if (!cell) return;
 
       dispatchConsumedRef.current.clear();
       currentCells = await dispatchCell(cell, currentCells);
+      if (generation !== executionGeneration.current) return;
       onCellsChangeRef.current(currentCells);
 
       if (cell.type === "branch") {
@@ -858,6 +892,7 @@ export function useWorkbookExecution({
             visitCounts.set(c.id, count + 1);
 
             currentCells = await dispatchCell(c, currentCells, count + 1);
+            if (generation !== executionGeneration.current) return;
             onCellsChangeRef.current(currentCells);
 
             if (c.type === "branch") {
@@ -877,8 +912,7 @@ export function useWorkbookExecution({
   const runAll = useCallback(async () => {
     setIsRunningAll(true);
     abortRef.current = false;
-    execCounterRef.current = 0;
-    setExecutionStates({});
+    const generation = resetExecution();
 
     let currentCells = [...cellsRef.current];
     const visitCounts = new Map<string, number>();
@@ -905,6 +939,7 @@ export function useWorkbookExecution({
       visitCounts.set(cell.id, count + 1);
 
       currentCells = await dispatchCell(cell, currentCells, count + 1);
+      if (generation !== executionGeneration.current) return;
       onCellsChangeRef.current(currentCells);
 
       if (cell.type === "branch") {
@@ -914,18 +949,18 @@ export function useWorkbookExecution({
     }
 
     setIsRunningAll(false);
-  }, [dispatchCell]);
+  }, [dispatchCell, resetExecution]);
 
   const stopExecution = useCallback(() => {
     abortRef.current = true;
   }, []);
 
   const clearOutputs = useCallback(() => {
+    resetExecution();
+    setIsRunningAll(false);
     const filtered = cellsRef.current.filter((c) => c.type !== "output");
     onCellsChangeRef.current(filtered);
-    execCounterRef.current = 0;
-    setExecutionStates({});
-  }, []);
+  }, [resetExecution]);
 
   const connectDevice = useCallback(() => connect(connectionType), [connect, connectionType]);
 
