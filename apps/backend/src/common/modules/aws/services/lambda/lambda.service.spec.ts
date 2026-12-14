@@ -211,6 +211,23 @@ describe("AwsLambdaService", () => {
       expect(result.value.payload).toEqual(responsePayload);
     });
 
+    it.each(["raw", "compressed"])("redacts malformed %s Lambda responses", async (encoding) => {
+      const marker = "PRIVATE_RESPONSE";
+      const payload =
+        encoding === "raw"
+          ? Object.assign(new TextEncoder().encode(marker), { transformToString: () => marker })
+          : lambdaPayload({
+              encoding: "gzip+base64",
+              payload: zlib.gzipSync(marker).toString("base64"),
+            });
+      lambdaMock.on(InvokeCommand).resolves({ StatusCode: 200, Payload: payload });
+      const result = await service.invoke({ functionName: "my-function", payload: {} });
+      assertFailure(result);
+      expect(result.error.code).toBe("AWS_LAMBDA_DECODE_FAILED");
+      expect(result.error.message).toBe("Could not decode Lambda response");
+      expect(JSON.stringify(result.error)).not.toContain(marker);
+    });
+
     it("should apply the decompression cap", async () => {
       // 60 MB of repeated zeros
       const huge = Buffer.alloc(60 * 1024 * 1024, 0);
@@ -227,7 +244,7 @@ describe("AwsLambdaService", () => {
       });
 
       assertFailure(result);
-      expect(result.error.code).toBe("AWS_OPERATION_FAILED");
+      expect(result.error.code).toBe("AWS_LAMBDA_DECODE_FAILED");
     });
   });
 

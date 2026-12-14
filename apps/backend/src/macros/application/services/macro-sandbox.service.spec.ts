@@ -61,7 +61,7 @@ describe("MacroSandboxService", () => {
     );
   });
 
-  it("never logs malformed response contents or arbitrary error codes and causes", async () => {
+  it("keeps malformed responses, arbitrary codes and causes out of logs and results", async () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     const { sandbox, invoke } = setup();
     const marker = "ROW_MARKER";
@@ -74,13 +74,24 @@ describe("MacroSandboxService", () => {
       invoke.mockResolvedValueOnce(
         failure(AppError.internal(error.message, ErrorCodes.AWS_OPERATION_FAILED)),
       );
-      await run();
+      const transport = await run();
+      expect(transport.results[0].error).toBe("Could not reach the macro sandbox");
       invoke.mockRejectedValueOnce(new Error(marker, { cause: error }));
-      await run();
+      const thrown = await run();
       invoke.mockResolvedValueOnce(failure(AppError.internal(marker, marker)));
-      await run();
+      const unknown = await run();
+      invoke.mockResolvedValueOnce(
+        failure(AppError.internal(marker, ErrorCodes.AWS_LAMBDA_DECODE_FAILED)),
+      );
+      const decode = await run();
+      expect(decode.results[0].message).toBe("The macro sandbox returned an unreadable response");
+      expect(JSON.stringify([transport, thrown, unknown, decode])).not.toContain(marker);
     }
-    expect(log).toHaveBeenCalledTimes(3);
+    expect(log).toHaveBeenCalledTimes(4);
+    expect(log.mock.calls[3]?.[0]).toMatchObject({
+      stage: "decoding",
+      errorCode: ErrorCodes.AWS_LAMBDA_DECODE_FAILED,
+    });
     expect(log.mock.calls[0]?.[0]).toMatchObject({
       stage: "invocation",
       errorCode: ErrorCodes.AWS_OPERATION_FAILED,
@@ -130,6 +141,21 @@ describe("MacroSandboxService", () => {
     expect(logs).not.toContain(macro.code);
     expect(logs).not.toContain("light_value");
     expect(logs).not.toContain(data.reading);
+  });
+
+  it("provides a message for an error with no text", async () => {
+    const { sandbox, invoke } = setup();
+    invoke.mockResolvedValue(
+      success({
+        statusCode: 200,
+        payload: { status: "success", results: [{ id: "row", success: false, error: "" }] },
+      }),
+    );
+    const run = await sandbox.run(macro, macro.id, [{ id: "row", data: {} }], 10);
+    expect(run.results[0]).toMatchObject({
+      error: "Macro execution failed",
+      message: "Macro execution failed",
+    });
   });
 
   it("keeps revisions and input keys positional and never guesses a key from text", async () => {

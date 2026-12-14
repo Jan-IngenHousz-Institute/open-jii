@@ -139,7 +139,7 @@ export class MacroSandboxService {
       const result = validResults[validIndex++];
       if (result.success) return { ...identity, success: true, output: result.output };
 
-      const error = result.error ?? "Macro execution failed";
+      const error = result.error?.trim() ? result.error : "Macro execution failed";
       const errorKind = result.errorKind ?? "runtime_error";
       const failure: MacroBatchExecutionResultItem = {
         ...identity,
@@ -251,19 +251,21 @@ export class MacroSandboxService {
     }
 
     if (lambdaResult.isFailure()) {
-      const awsErrorCode: string = ErrorCodes.AWS_OPERATION_FAILED;
+      const decodeCode: string = ErrorCodes.AWS_LAMBDA_DECODE_FAILED;
+      const awsCode: string = ErrorCodes.AWS_OPERATION_FAILED;
+      const code = lambdaResult.error.code;
+      const decodeFailure = code === decodeCode;
       this.logger.error({
         ...logContext,
         msg: "Lambda invocation failed",
-        stage,
-        // The adapter can forward JSON parser messages containing measurement values.
-        errorCode:
-          lambdaResult.error.code === awsErrorCode
-            ? awsErrorCode
-            : ErrorCodes.MACRO_EXECUTION_FAILED,
-        cause: "Lambda request or response decoding failed",
+        stage: decodeFailure ? "decoding" : stage,
+        errorCode: decodeFailure || code === awsCode ? code : ErrorCodes.MACRO_EXECUTION_FAILED,
       });
-      return failAll(lambdaResult.error.message);
+      return failAll(
+        decodeFailure
+          ? "The macro sandbox returned an unreadable response"
+          : "Could not reach the macro sandbox",
+      );
     }
 
     const parseResult = LambdaExecutionResponseSchema.safeParse(lambdaResult.value.payload);
@@ -279,7 +281,8 @@ export class MacroSandboxService {
     const lambdaResponse = parseResult.data;
 
     if (lambdaResponse.status === "error") {
-      const message = lambdaResponse.errors?.join("; ") ?? "Lambda execution failed";
+      const details = lambdaResponse.errors?.filter((text) => text.trim()).join("; ");
+      const message = details?.length ? details : "Lambda execution failed";
       const errorKind =
         message === "Execution timed out"
           ? "timeout"

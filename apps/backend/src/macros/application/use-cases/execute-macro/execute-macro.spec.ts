@@ -236,7 +236,7 @@ describe("ExecuteMacroUseCase", () => {
 
       assertSuccess(result);
       expect(result.value.success).toBe(false);
-      expect(result.value.error).toBe("Lambda connection timeout");
+      expect(result.value.error).toBe("Could not reach the macro sandbox");
     });
 
     it("should return success with error when Lambda returns empty results array", async () => {

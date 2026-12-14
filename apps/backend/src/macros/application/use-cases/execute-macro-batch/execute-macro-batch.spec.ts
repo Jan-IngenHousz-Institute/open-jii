@@ -388,7 +388,8 @@ describe("ExecuteMacroBatchUseCase", () => {
       assertSuccess(result);
       expect(result.value.results).toHaveLength(2);
       expect(result.value.results.every((r) => !r.success)).toBe(true);
-      expect(result.value.results[0].error).toContain("Lambda timeout");
+      expect(result.value.results[0].error).toBe("Could not reach the macro sandbox");
+      expect(JSON.stringify(result.value)).not.toContain("Lambda timeout");
       expect(result.value.errors).toBeDefined();
     });
   });

@@ -63,6 +63,7 @@ export enum ErrorCodes {
   AWS_CLOUDWATCH_READ_FAILED = "AWS_CLOUDWATCH_READ_FAILED", // CloudWatch GetMetricData failed
   AWS_CLOUDWATCH_PUBLISH_FAILED = "AWS_CLOUDWATCH_PUBLISH_FAILED", // CloudWatch PutMetricData failed
   AWS_RDS_DESCRIBE_FAILED = "AWS_RDS_DESCRIBE_FAILED", // RDS DescribeDBClusters failed
+  AWS_LAMBDA_DECODE_FAILED = "AWS_LAMBDA_DECODE_FAILED",
   AWS_OPERATION_FAILED = "AWS_OPERATION_FAILED", // Other AWS operations failed
 
   // ==================== Email Operations ====================

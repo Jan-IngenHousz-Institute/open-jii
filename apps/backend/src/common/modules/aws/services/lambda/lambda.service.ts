@@ -43,11 +43,18 @@ export class AwsLambdaService {
         const command = new InvokeCommand(input);
         const response = await this.clientFor(endpoint).send(command);
 
-        const rawPayload: unknown = response.Payload
-          ? JSON.parse(new TextDecoder().decode(response.Payload))
-          : {};
-
-        const responsePayload = this.maybeDecompress(rawPayload) as TPayload;
+        let responsePayload: TPayload;
+        try {
+          const rawPayload: unknown = response.Payload
+            ? JSON.parse(new TextDecoder().decode(response.Payload))
+            : {};
+          responsePayload = this.maybeDecompress(rawPayload) as TPayload;
+        } catch {
+          throw AppError.internal(
+            "Could not decode Lambda response",
+            ErrorCodes.AWS_LAMBDA_DECODE_FAILED,
+          );
+        }
 
         if (response.FunctionError) {
           throw AppError.internal(
