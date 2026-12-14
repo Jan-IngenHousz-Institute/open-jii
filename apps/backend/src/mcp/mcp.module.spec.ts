@@ -1431,8 +1431,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
 
   it("returns the web API's draft-too-large for deeply nested objects on both routes", async () => {
     const { owner } = await fixtures();
-    // Insert the JSON on the wire so the client's JSON.stringify cannot overflow first.
-    const deep = '{"nested":'.repeat(20_000) + "null" + "}".repeat(20_000);
+    // Numeric keys force Node 26 off its iterative JSON.stringify fast path.
+    // Insert the JSON on the wire so the client doesn't overflow first.
+    const deep = '{"0":'.repeat(20_000) + "null" + "}".repeat(20_000);
     const expand = (json: string) => json.replace('"nested-draft"', deep);
     const client = new Client(
       { name: "draft-limits-spec", version: "1.0" },
