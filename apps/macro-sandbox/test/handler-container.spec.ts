@@ -326,6 +326,94 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       expect(response.results[1]).toMatchObject({ success: true, output: { ok: true } });
     });
 
+    it("allows own properties that override inherited methods and error names", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          "use strict";
+          class VErr extends Error {
+            constructor(message) { super(message); this.name = "VErr"; }
+          }
+          const o = {};
+          o.toString = () => "custom";
+          const error = new Error();
+          error.message = "assigned";
+          return { name: new VErr("bad").name, text: String(o), message: error.message };
+        `),
+        items: [{ id: "own", data: {} }],
+      });
+      expect(response.results[0]?.output).toEqual({
+        name: "VErr",
+        text: "custom",
+        message: "assigned",
+      });
+    });
+
+    it("uses context intrinsics for literals, nested input, and read-only context", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          function blocksCodeGeneration(array) {
+            try {
+              array.constructor.constructor("return 1")();
+              return false;
+            } catch (error) {
+              return error instanceof EvalError;
+            }
+          }
+          return {
+            isolated: [[], json.x, input_data.x, ctx.x].every(blocksCodeGeneration),
+            local: Object.getPrototypeOf(json.x[0]) === Object.prototype && json.x instanceof Array,
+            frozen: Object.isFrozen(ctx.x[0]),
+            runtime: typeof process,
+          };
+        `),
+        items: [{ id: "realm", data: { x: [{}] }, context: { x: [{}] } }],
+      });
+      expect(response.results[0]?.output).toEqual({
+        isolated: true,
+        local: true,
+        frozen: true,
+        runtime: "undefined",
+      });
+    });
+
+    it("counts promise work against the item timeout", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          if (json.slow) Promise.resolve().then(() => { while (true) {} });
+          output.ok = true;
+        `),
+        items: [
+          { id: "slow", data: { slow: true } },
+          { id: "good", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results[0]?.errorKind).toBe("timeout");
+      expect(response.results[1]?.output).toEqual({ ok: true });
+    });
+
+    it("serializes output arrays without calling species or changing the next input", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          Object.defineProperty(Array, Symbol.species, { get() { throw new Error("unexpected species"); } });
+          output.values = json;
+        `),
+        items: [
+          { id: "one", data: [1] },
+          { id: "two", data: [2] },
+        ],
+      });
+      expect(response.results.map((row) => row.output)).toEqual([{ values: [1] }, { values: [2] }]);
+    });
+
+    it("passes the original output property name to a root toJSON", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64("return { toJSON(key) { return { key }; } };"),
+        items: [{ id: "key", data: {} }],
+      });
+      expect(response.results[0]?.output).toEqual({ key: "output" });
+    });
+
     it("protects the VM prototypes used for timeout errors", async () => {
       const response = await invoke(JAVASCRIPT_PORT, {
         script: b64(`
@@ -335,8 +423,8 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
             }
             while (true) {}
           }
-          output.frozen = [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
-            TypeError, URIError, AggregateError, SuppressedError].every(type => Object.isFrozen(type.prototype));
+          output.protected = [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
+            TypeError, URIError, AggregateError, SuppressedError].every(type => !Object.isExtensible(type.prototype));
         `),
         items: [
           { id: "timeout", data: { slow: true } },
@@ -345,7 +433,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
         timeout: 10,
       });
       expect(response.results[0]).toMatchObject({ errorKind: "timeout" });
-      expect(response.results[1]).toMatchObject({ success: true, output: { frozen: true } });
+      expect(response.results[1]).toMatchObject({ success: true, output: { protected: true } });
     });
 
     it("times out slow output serialization and serializes healthy rows only once", async () => {
@@ -376,9 +464,12 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     });
 
     it.each([
-      ['{ message: "original", get code() { touched = true; return "unused"; } }', "original"],
       [
-        "new Proxy({}, { get() { touched = true; }, getOwnPropertyDescriptor() { touched = true; } })",
+        '{ message: "original", get code() { this.message = "unexpected getter"; return "unused"; } }',
+        "original",
+      ],
+      [
+        "new Proxy({}, { get() { return 'unexpected trap'; }, getOwnPropertyDescriptor() { return { value: 'unexpected trap' }; } })",
         "the macro threw a value that cannot be read as an error message",
       ],
       ['{ message: "original", code: "ERR_SCRIPT_EXECUTION_TIMEOUT" }', "original"],
@@ -388,8 +479,8 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       ],
     ])("does not run accessors or trust timeout codes on %s", async (value, message) => {
       const response = await invoke(JAVASCRIPT_PORT, {
-        script: b64(`if (json.bad) { touched = false; throw ${value}; }
-          output.touched = touched;`),
+        script: b64(`if (json.bad) throw ${value};
+          output.ok = true;`),
         items: [
           { id: "bad", data: { bad: true } },
           { id: "good", data: {} },
@@ -397,7 +488,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       });
       expect(response.results).toEqual([
         { id: "bad", success: false, errorKind: "runtime_error", error: message },
-        { id: "good", success: true, output: { touched: false } },
+        { id: "good", success: true, output: { ok: true } },
       ]);
     });
 

@@ -1,9 +1,7 @@
 const fs = require("fs");
 const vm = require("vm");
-const { isNativeError, isProxy } = require("node:util/types");
+const { isNativeError } = require("node:util/types");
 
-const { assign, create, freeze, getOwnPropertyDescriptor, keys } = Object;
-const { isArray } = Array;
 const { parse, stringify } = JSON;
 
 // 1. PATHS
@@ -52,135 +50,86 @@ try {
   process.exit(0);
 }
 
-// Wrap user code in a function to allow top-level 'return' statements
+// Compiled once, evaluated in each row's own realm. Only JSON strings cross
+// the boundary, including the result of a user-defined toJSON or a thrown value.
 const wrappedCode = `
-function executeMacro() { 
-${userCode} 
+${helpersCode}
+function executeMacro() {
+${userCode}
 }
+
+let json, input_data, ctx, output;
 (() => {
-    let invalidOutput = false;
-    try {
-        output = { __proto__: null };
-        const result = executeMacro();
-        invalidOutput = true;
-        const serialized = stringifyMacroOutput(result === undefined ? output : result);
-        if (serialized === undefined) throw "unsupported output";
-        return serialized;
-    } catch (error) {
-        return { error, invalidOutput };
+  const { getOwnPropertyDescriptor, freeze, values } = Object;
+  const { parse, stringify } = JSON;
+  const isError = Error.isError;
+  const asString = String;
+  const unreadable = "the macro threw a value that cannot be read as an error message";
+
+  // Node constructs timeout errors after interrupting the script. Prevent new
+  // setters on the prototypes while allowing subclasses to override name/message.
+  for (const type of [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
+                      TypeError, URIError, AggregateError, SuppressedError]) {
+    Object.preventExtensions(type.prototype);
+  }
+
+  // Descriptor inspection itself would invoke a proxy trap.
+  const proxies = new WeakSet();
+  const isProxy = proxies.has.bind(proxies);
+  const mark = proxies.add.bind(proxies);
+  const NativeProxy = Proxy;
+  const revocable = NativeProxy.revocable;
+  Proxy = new NativeProxy(NativeProxy, {
+    construct(_, args) {
+      const proxy = new NativeProxy(args[0], args[1]);
+      mark(proxy);
+      return proxy;
+    },
+  });
+  Proxy.revocable = (target, handler) => {
+    const pair = revocable(target, handler);
+    mark(pair.proxy);
+    return pair;
+  };
+
+  function errorMessage(error) {
+    if (error === null || (typeof error !== "object" && typeof error !== "function")) {
+      return asString(error);
     }
+    if (isProxy(error)) return unreadable;
+    const message = getOwnPropertyDescriptor(error, "message")?.value;
+    if (typeof message === "string") return message;
+    return isError(error) ? "" : unreadable;
+  }
+
+  function deepFreeze(value) {
+    if (value !== null && typeof value === "object") {
+      for (const entry of values(value)) deepFreeze(entry);
+      freeze(value);
+    }
+    return value;
+  }
+
+  let invalidOutput = false;
+  try {
+    const item = parse(inputJSON);
+    json = item.data;
+    input_data = parse(inputJSON).data;
+    ctx = deepFreeze(item.context ?? {});
+    output = { __proto__: null };
+    const result = executeMacro();
+    invalidOutput = true;
+    return stringify({ __proto__: null, output: result === undefined ? output : result });
+  } catch (error) {
+    const message = errorMessage(error);
+    return stringify({
+      __proto__: null,
+      errorKind: invalidOutput ? "invalid_output" : "runtime_error",
+      error: invalidOutput ? "output cannot be sent as JSON: " + message : message,
+    });
+  }
 })();
 `;
-
-// The VM timer has stopped. Inspect only own data properties on non-proxies.
-function ownData(value, key) {
-  if (value == null || isProxy(value)) return undefined;
-  return getOwnPropertyDescriptor(value, key)?.value;
-}
-
-function errorMessage(thrown) {
-  if (thrown === null || (typeof thrown !== "object" && typeof thrown !== "function")) {
-    return String(thrown);
-  }
-  const message = ownData(thrown, "message");
-  if (typeof message === "string") return message;
-  if (isNativeError(thrown)) return "";
-  return "the macro threw a value that cannot be read as an error message";
-}
-
-// Clone data preserving its type (array vs plain object).
-function cloneData(data) {
-  if (isArray(data)) return data.slice();
-  if (data !== null && typeof data === "object") {
-    const obj = create(null);
-    assign(obj, data);
-    return obj;
-  }
-  return data;
-}
-
-// Deep-clone and recursively freeze, so `ctx` is read-only to macro code and a
-// mutation can never leak into the next item through the shared compiled context.
-function deepFreezeClone(value) {
-  if (isArray(value)) {
-    return freeze(value.map(deepFreezeClone));
-  }
-  if (value !== null && typeof value === "object") {
-    const obj = create(null);
-    for (const key of keys(value)) {
-      obj[key] = deepFreezeClone(value[key]);
-    }
-    return freeze(obj);
-  }
-  return value;
-}
-
-// 4. CREATE CONTEXT ONCE
-// Minimal sandbox: no Date, performance, setTimeout, process, require, eval
-const sandbox = {
-  json: null,
-  input_data: null,
-  ctx: create(null),
-  console: { log: () => {} },
-  Date: undefined,
-  performance: undefined,
-  Temporal: undefined,
-  setTimeout: undefined,
-  setInterval: undefined,
-  setImmediate: undefined,
-  clearTimeout: undefined,
-  clearInterval: undefined,
-  clearImmediate: undefined,
-  process: undefined,
-  require: undefined,
-  global: undefined,
-  globalThis: undefined,
-  Function: undefined,
-  eval: undefined,
-  Array: Array,
-  String: String,
-  Number: Number,
-  Boolean: Boolean,
-  Math: Math,
-  JSON: create(null, {
-    parse: { value: parse, enumerable: true },
-    stringify: { value: stringify, enumerable: true },
-  }),
-};
-
-const context = vm.createContext(sandbox, {
-  codeGeneration: {
-    strings: false,
-    wasm: false,
-  },
-});
-
-freeze(Object.prototype);
-freeze(Array.prototype);
-freeze(String.prototype);
-freeze(Number.prototype);
-freeze(Boolean.prototype);
-
-try {
-  vm.runInContext(helpersCode, context);
-  // Node constructs timeout errors in the VM realm after interrupting the script.
-  vm.runInContext(
-    `
-      let output;
-      const stringifyMacroOutput = JSON.stringify;
-      for (const type of [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
-                          TypeError, URIError, AggregateError, SuppressedError]) {
-        Object.freeze(type.prototype);
-      }
-    `,
-    context,
-  );
-} catch (e) {
-  console.log(
-    stringify({ status: "error", results: [], errors: [`Helper setup failed: ${e.message}`] }),
-  );
-  process.exit(0);
-}
 
 let script;
 try {
@@ -197,41 +146,47 @@ try {
   process.exit(0);
 }
 
-let results = [];
+const results = [];
 
-// 5. EXECUTION LOOP
 for (const item of batchItems) {
-  sandbox.json = cloneData(item.data);
-  sandbox.input_data = cloneData(item.data);
-  sandbox.ctx = item.context ? deepFreezeClone(item.context) : create(null);
+  const context = vm.createContext(vm.constants.DONT_CONTEXTIFY, {
+    codeGeneration: { strings: false, wasm: false },
+    microtaskMode: "afterEvaluate",
+  });
+  Object.assign(context, {
+    inputJSON: stringify(item),
+    Date: undefined,
+    performance: undefined,
+    Temporal: undefined,
+    globalThis: undefined,
+    Function: undefined,
+    eval: undefined,
+  });
 
-  let errorKind = "runtime_error";
   try {
-    const result = script.runInContext(context, { timeout: 1000, displayErrors: false });
-    if (typeof result === "string") {
-      results.push({ id: item.id, success: true, output: parse(result) });
+    const text = script.runInContext(context, { timeout: 1000, displayErrors: false });
+    const row = typeof text === "string" ? parse(text) : null;
+    if (row && Object.hasOwn(row, "output")) {
+      results.push({ id: item.id, success: true, output: row.output });
     } else {
-      const message = errorMessage(ownData(result, "error"));
-      const invalid = ownData(result, "invalidOutput") === true;
       results.push({
         id: item.id,
         success: false,
-        errorKind: invalid ? "invalid_output" : "runtime_error",
-        error: invalid ? `output cannot be sent as JSON: ${message}` : message,
+        errorKind: row?.errorKind ?? "invalid_output",
+        error: row?.error ?? "output cannot be sent as JSON",
       });
     }
   } catch (e) {
-    if (isNativeError(e) && ownData(e, "code") === "ERR_SCRIPT_EXECUTION_TIMEOUT") {
-      errorKind = "timeout";
-    }
+    const timedOut =
+      isNativeError(e) &&
+      Object.getOwnPropertyDescriptor(e, "code")?.value === "ERR_SCRIPT_EXECUTION_TIMEOUT";
     results.push({
       id: item.id,
       success: false,
-      errorKind,
-      error: errorMessage(e),
+      errorKind: timedOut ? "timeout" : "runtime_error",
+      error: timedOut ? "Script execution timed out after 1000ms" : "Macro execution failed",
     });
   }
 }
 
-// 6. OUTPUT
-console.log(stringify({ status: "success", results: results }));
+console.log(stringify({ status: "success", results }));
