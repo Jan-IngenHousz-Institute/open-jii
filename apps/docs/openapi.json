@@ -34393,11 +34393,60 @@
                       "type": "string"
                     },
                     "description": "Fields to copy from the ROR record; one ROR has no value for is skipped"
+                  },
+                  "shown": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "research_institute",
+                              "non_profit",
+                              "private_company",
+                              "government_agency",
+                              "university"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "location": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "website": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "location",
+                      "website"
+                    ],
+                    "description": "The record's values as the caller showed them; a field in `fill` that ROR now holds differently is refused"
                   }
                 },
                 "required": [
                   "rorId",
-                  "fill"
+                  "fill",
+                  "shown"
                 ]
               }
             }
@@ -36999,60 +37048,12 @@
                               }
                             ],
                             "description": "\"City, Country\" of the first place ROR lists"
-                          },
-                          "fill": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "anyOf": [
-                                  {
-                                    "enum": [
-                                      "research_institute",
-                                      "non_profit",
-                                      "private_company",
-                                      "government_agency",
-                                      "university"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "location": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "website": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "type",
-                              "location",
-                              "website"
-                            ]
                           }
                         },
                         "required": [
                           "rorId",
                           "name",
-                          "location",
-                          "fill"
+                          "location"
                         ]
                       },
                       "description": "At most ten active records"

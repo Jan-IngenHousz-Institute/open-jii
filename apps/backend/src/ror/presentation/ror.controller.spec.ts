@@ -73,11 +73,6 @@ describe("RorController", () => {
           rorId: "04qw24q55",
           name: "Wageningen University & Research",
           location: "Wageningen, The Netherlands",
-          fill: {
-            type: "university",
-            location: "Wageningen, The Netherlands",
-            website: "https://www.wur.nl/",
-          },
         },
       ]);
     });
@@ -138,6 +133,11 @@ describe("RorController", () => {
         .expect(StatusCodes.OK);
 
       expect(response.body.name).toBe("Wageningen University & Research");
+      expect(response.body.fill).toEqual({
+        type: "university",
+        location: "Wageningen, The Netherlands",
+        website: "https://www.wur.nl/",
+      });
     });
 
     it("answers 404 for a record ROR does not know", async () => {

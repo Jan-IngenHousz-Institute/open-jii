@@ -334,12 +334,22 @@ export const zGranteeTeamList = z.array(zGranteeTeam);
 /** The fields a ROR link may fill, each copied only when the owner ticked it. */
 export const zOrganizationRorFillField = z.enum(["type", "location", "website"]);
 
+/** What a ROR record would copy onto an organization; a null is a field ROR has no usable value for. */
+export const zOrganizationRorFill = z.object({
+  type: zOrganizationType.nullable(),
+  location: z.string().nullable(),
+  website: z.string().nullable(),
+});
+
 export const zLinkOrganizationRorBody = z.object({
   rorId: zRorId,
   fill: z
     .array(zOrganizationRorFillField)
     .max(3)
     .describe("Fields to copy from the ROR record; one ROR has no value for is skipped"),
+  shown: zOrganizationRorFill.describe(
+    "The record's values as the caller showed them; a field in `fill` that ROR now holds differently is refused",
+  ),
 });
 
 /**
@@ -357,6 +367,7 @@ export type OrganizationRole = z.infer<typeof zOrganizationRole>;
 export type OrganizationMembershipStatus = z.infer<typeof zOrganizationMembershipStatus>;
 export type OrganizationDirectoryQuery = z.infer<typeof zOrganizationDirectoryQuery>;
 export type OrganizationRorFillField = z.infer<typeof zOrganizationRorFillField>;
+export type OrganizationRorFill = z.infer<typeof zOrganizationRorFill>;
 export type LinkOrganizationRorBody = z.infer<typeof zLinkOrganizationRorBody>;
 export type OrganizationDirectoryEntry = z.infer<typeof zOrganizationDirectoryEntry>;
 export type OrganizationDirectory = z.infer<typeof zOrganizationDirectory>;

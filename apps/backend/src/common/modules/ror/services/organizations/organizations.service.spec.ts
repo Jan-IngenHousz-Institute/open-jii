@@ -60,7 +60,7 @@ describe("RorOrganizationsService", () => {
   });
 
   describe("search", () => {
-    it("maps what ROR finds, keeps ten and sends no status filter", async () => {
+    it("maps what ROR finds without what a link would copy, keeps ten and sends no status filter", async () => {
       let sentQuery: Record<string, string> = {};
       let userAgent: string | undefined;
       nock(ROR)
@@ -90,14 +90,33 @@ describe("RorOrganizationsService", () => {
         rorId: "04qw24q00",
         name: "Wageningen University & Research",
         location: "Wageningen, The Netherlands",
-        fill: {
-          type: "university",
-          location: "Wageningen, The Netherlands",
-          website: "https://www.wur.nl/",
-        },
       });
       expect(sentQuery).toEqual({ query: "wageningen wageningen*" });
       expect(userAgent).toBe("openJII");
+    });
+
+    it("keeps and stores only the items ROR marks active", async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, {
+          items: [
+            record({ id: "https://ror.org/04qw24q55", status: "active" }),
+            record({ id: "https://ror.org/05inactive", status: "inactive" }),
+            record({ id: "https://ror.org/05withdrwn", status: "withdrawn" }),
+            record({ id: "https://ror.org/05nostatus", status: undefined }),
+          ],
+        });
+
+      const result = await service.search("wageningen");
+
+      assertSuccess(result);
+      expect(result.value.map((item) => item.rorId)).toEqual(["04qw24q55"]);
+      const store = testApp.module.get<Cache>(ROR_CACHE);
+      for (const rorId of ["05inactive", "05withdrwn", "05nostatus"]) {
+        expect(await store.get(`ror-record:${rorId}`)).toBeUndefined();
+      }
+      expect(await store.get("ror-record:04qw24q55")).toBeDefined();
     });
 
     it("answers no results when ROR finds none", async () => {
@@ -289,11 +308,21 @@ describe("RorOrganizationsService", () => {
       const read = await service.getRecord("04qw24q55");
 
       assertSuccess(read);
-      expect(read.value).toEqual({ organization: searched.value[0], status: "active" });
+      expect(read.value).toEqual({
+        organization: {
+          ...searched.value[0],
+          fill: {
+            type: "university",
+            location: "Wageningen, The Netherlands",
+            website: "https://www.wur.nl/",
+          },
+        },
+        status: "active",
+      });
       expect(nock.pendingMocks()).toHaveLength(0);
     });
 
-    it("reads one record with its status", async () => {
+    it("reads one record with its status and what a link would copy", async () => {
       nock(ROR)
         .get(`${SEARCH_PATH}/04qw24q55`)
         .reply(200, record({ status: "withdrawn" }));
@@ -303,6 +332,11 @@ describe("RorOrganizationsService", () => {
       assertSuccess(result);
       expect(result.value.status).toBe("withdrawn");
       expect(result.value.organization.rorId).toBe("04qw24q55");
+      expect(result.value.organization.fill).toEqual({
+        type: "university",
+        location: "Wageningen, The Netherlands",
+        website: "https://www.wur.nl/",
+      });
     });
 
     it("answers 404 for a record ROR does not know, without backing off", async () => {

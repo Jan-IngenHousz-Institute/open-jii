@@ -32,7 +32,12 @@ const MARINE = createRorOrganization({
 function renderCard(overrides: Partial<OrganizationProfile> = {}) {
   const organization = createOrganizationProfile({ id: "org-1", rorId: null, ...overrides });
   const { container } = render(
-    <OrganizationRorCard organization={organization} onLinked={vi.fn()} disabled={false} />,
+    <OrganizationRorCard
+      organization={organization}
+      onLinked={vi.fn()}
+      disabled={false}
+      hasUnsavedChanges={false}
+    />,
   );
   return { card: within(container), container };
 }
@@ -110,6 +115,7 @@ describe("<OrganizationRorCard />", () => {
   it("opens the fill dialog for the row picked and closes the dropdown", async () => {
     const user = userEvent.setup();
     server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    server.mount(contract.ror.getRorOrganization, { body: MARINE });
     const { card } = renderCard();
 
     await user.type(searchBox(card), "marine");
@@ -227,6 +233,7 @@ describe("<OrganizationRorCard />", () => {
     /** Opens the dialog for Marine Research by keyboard, as a person without a mouse would. */
     async function openDialog(user: ReturnType<typeof userEvent.setup>) {
       server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+      server.mount(contract.ror.getRorOrganization, { body: MARINE });
       const { card } = renderCard();
       await user.type(searchBox(card), "marine");
       (
@@ -272,7 +279,11 @@ describe("<OrganizationRorCard />", () => {
       const { dialog } = await openDialog(user);
 
       await user.click(
-        within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkOnly" }),
+        await within(dialog).findByRole(
+          "button",
+          { name: "organizations.ror.dialog.linkOnly" },
+          FIND,
+        ),
       );
 
       await waitFor(() =>
@@ -290,7 +301,12 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
   function renderSwitchable() {
     const organization = createOrganizationProfile({ id: "org-1", rorId: null });
     const view = render(
-      <OrganizationRorCard organization={organization} onLinked={vi.fn()} disabled={false} />,
+      <OrganizationRorCard
+        organization={organization}
+        onLinked={vi.fn()}
+        disabled={false}
+        hasUnsavedChanges={false}
+      />,
     );
     return {
       card: within(view.container),
@@ -300,6 +316,7 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
             organization={organization}
             onLinked={vi.fn()}
             disabled={disabled}
+            hasUnsavedChanges={false}
           />,
         ),
     };
@@ -327,6 +344,7 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
   it("keeps an open fill dialog open with its link buttons disabled, until the save ends", async () => {
     const user = userEvent.setup();
     server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    server.mount(contract.ror.getRorOrganization, { body: MARINE });
     const link = server.mount(contract.organizations.linkOrganizationRor, {
       body: createOrganizationProfile({ id: "org-1", rorId: MARINE.rorId }),
     });
@@ -335,11 +353,13 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
     await user.click(
       await within(dropdown()).findByRole("button", { name: /Wageningen Marine Research/u }, FIND),
     );
+    const dialog = screen.getByRole("dialog", { name: /organizations\.ror\.dialog\.title/u });
+    await within(dialog).findByRole("table", {}, FIND);
 
     setDisabled(true);
 
     // Still open: the save only holds the link back.
-    const dialog = screen.getByRole("dialog", { name: /organizations\.ror\.dialog\.title/u });
+    expect(fillDialog()).toBe(dialog);
     const linkOnly = within(dialog).getByRole("button", {
       name: "organizations.ror.dialog.linkOnly",
     });

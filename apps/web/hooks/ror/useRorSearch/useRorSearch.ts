@@ -5,14 +5,14 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 
 const MIN_QUERY_LENGTH = 2;
 
 export type RorSearchState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "results"; organizations: RorOrganization[] }
+  | { status: "results"; organizations: RorSearchItem[] }
   | { status: "empty" }
   | { status: "unreachable" }
   | { status: "error" };

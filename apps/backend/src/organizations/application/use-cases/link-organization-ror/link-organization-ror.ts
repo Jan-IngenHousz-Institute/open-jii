@@ -1,6 +1,9 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
-import type { OrganizationRorFillField } from "@repo/api/domains/organization/organization.schema";
+import type {
+  OrganizationRorFill,
+  OrganizationRorFillField,
+} from "@repo/api/domains/organization/organization.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
@@ -13,8 +16,9 @@ import { GetOrganizationUseCase } from "../get-organization/get-organization";
 
 /**
  * Links an organization to a ROR record and copies the named fields from it. The values
- * come from the backend's own read of the record, never from the caller. Access answers
- * as the reads do: 404 for what the caller may not see, personal workspaces included.
+ * come from the backend's own read of the record, never from the caller; `shown` only
+ * refuses a write of values the owner did not see. Access answers as the reads do: 404 for
+ * what the caller may not see, personal workspaces included.
  */
 @Injectable()
 export class LinkOrganizationRorUseCase {
@@ -32,6 +36,7 @@ export class LinkOrganizationRorUseCase {
     userId: string,
     rorId: string,
     fill: OrganizationRorFillField[],
+    shown: OrganizationRorFill,
   ): Promise<Result<OrganizationProfileDto>> {
     this.logger.log({
       msg: "Linking an organization to a ROR record",
@@ -68,6 +73,16 @@ export class LinkOrganizationRorUseCase {
     }
 
     const values = record.value.organization.fill;
+    const changed = fill.filter((field) => values[field] !== shown[field]);
+    if (changed.length > 0) {
+      return failure(
+        AppError.conflict(
+          `ROR record ${rorId} has changed: ${changed.join(", ")}`,
+          ErrorCodes.ROR_RECORD_CHANGED,
+        ),
+      );
+    }
+
     const written = await this.organizationRepository.updateRorLink(organizationId, {
       rorId,
       ...(fill.includes("type") && values.type !== null ? { type: values.type } : {}),

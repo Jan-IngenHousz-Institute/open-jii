@@ -4,7 +4,7 @@ import { isAxiosError } from "axios";
 import type { AxiosError } from "axios";
 import type { Cache } from "cache-manager";
 
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";
@@ -89,11 +89,11 @@ export class RorOrganizationsService {
     private readonly cache: Cache,
   ) {}
 
-  async search(text: string): Promise<Result<RorOrganization[]>> {
+  async search(text: string): Promise<Result<RorSearchItem[]>> {
     // Lower-cased so a capital AND, OR or NOT in a name is a word, not an operator.
     const query = text.trim().toLowerCase();
 
-    const cached = await this.readCache<RorOrganization[]>(`${SEARCH_PREFIX}${query}`);
+    const cached = await this.readCache<RorSearchItem[]>(`${SEARCH_PREFIX}${query}`);
     if (cached) {
       return success(cached);
     }
@@ -116,7 +116,10 @@ export class RorOrganizationsService {
       if (response.data.errors && !response.data.items) {
         refusal = JSON.stringify(response.data.errors);
       } else {
-        items = (response.data.items ?? []).slice(0, MAX_RESULTS);
+        // Only what ROR marks active: a missing status is not taken as active.
+        items = (response.data.items ?? [])
+          .filter((item) => item.status === "active")
+          .slice(0, MAX_RESULTS);
       }
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 429) {
@@ -148,9 +151,9 @@ export class RorOrganizationsService {
 
     const records: RorRecord[] = items.map((item) => ({
       organization: toRorOrganization(item),
-      status: item.status ?? "active",
+      status: "active",
     }));
-    // A link reads the record the dialog showed, without asking ROR again.
+    // The dialog's record read and the link that follows it, without asking ROR again.
     for (const record of records) {
       await this.writeCache(
         `${RECORD_PREFIX}${record.organization.rorId}`,
@@ -158,7 +161,11 @@ export class RorOrganizationsService {
         RECORD_TTL_MS,
       );
     }
-    const organizations = records.map((record) => record.organization);
+    const organizations: RorSearchItem[] = records.map(({ organization }) => ({
+      rorId: organization.rorId,
+      name: organization.name,
+      location: organization.location,
+    }));
     await this.writeCache(`${SEARCH_PREFIX}${query}`, organizations, SEARCH_TTL_MS);
     return success(organizations);
   }

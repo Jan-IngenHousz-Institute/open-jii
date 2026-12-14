@@ -99,6 +99,7 @@ export class OrganizationController {
         session.user.id,
         input.rorId,
         input.fill,
+        input.shown,
       );
 
       if (result.isSuccess()) {

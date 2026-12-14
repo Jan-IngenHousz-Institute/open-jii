@@ -207,10 +207,7 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
   const FILLED_LOCATION = "Wageningen, The Netherlands";
 
   /** Renders the settings, then links to ROR with only Location ticked. */
-  async function renderAndFillLocation(
-    user: ReturnType<typeof userEvent.setup>,
-    beforeLink?: (container: HTMLElement) => Promise<void>,
-  ) {
+  async function renderAndFillLocation(user: ReturnType<typeof userEvent.setup>) {
     mockSession({ id: "user-1" });
     mountProfile(SAVED);
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
@@ -231,7 +228,6 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
     const { container } = render(<OrganizationSettingsSurface organizationId="org-1" />);
     const form = within(container);
     await form.findByLabelText("organizations.fields.location");
-    await beforeLink?.(container);
 
     await user.type(form.getByRole("textbox", { name: "organizations.ror.searchLabel" }), "wagen");
     // The results are in a dropdown rendered outside the form's container.
@@ -240,15 +236,21 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
       screen.getByRole("dialog", { name: /organizations\.ror\.dialog\.title/u }),
     );
     await user.click(
-      dialog.getByRole("checkbox", {
-        name: "organizations.ror.dialog.fillField:organizations.fields.location",
-      }),
+      await dialog.findByRole(
+        "checkbox",
+        { name: "organizations.ror.dialog.fillField:organizations.fields.location" },
+        { timeout: 2000 },
+      ),
     );
     await user.click(
       dialog.getByRole("button", { name: "organizations.ror.dialog.linkAndFill:1" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(link.body).toEqual({ rorId: "04qw24q55", fill: ["location"] });
+    expect(link.body).toEqual({
+      rorId: "04qw24q55",
+      fill: ["location"],
+      shown: createRorOrganization().fill,
+    });
     return form;
   }
 
@@ -290,23 +292,6 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
     expect(form.queryByText("organizations.settings.unsaved")).toBeNull();
   });
 
-  it("keeps an unsaved edit to another field through a fill", async () => {
-    const user = userEvent.setup();
-
-    const form = await renderAndFillLocation(user, async (container) => {
-      await user.type(
-        within(container).getByLabelText("organizations.fields.description"),
-        " and roots",
-      );
-    });
-
-    expect(form.getByLabelText("organizations.fields.description")).toHaveValue(
-      "We study leaves and roots",
-    );
-    expect(form.getByText("organizations.settings.unsaved")).toBeInTheDocument();
-    expect(form.getByLabelText("organizations.fields.location")).toHaveValue(FILLED_LOCATION);
-  });
-
   it("does not write the old location back on Save", async () => {
     const user = userEvent.setup();
 
@@ -331,13 +316,23 @@ describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
   async function renderWithHeldSave(saved: Partial<OrganizationProfile>) {
     const user = userEvent.setup();
     mockSession({ id: "user-1" });
-    mountProfile({ role: "owner", ...saved });
+    // The profile read answers what the server holds, so the form is clean once the Save lands.
+    let current = createOrganizationProfile({
+      id: "org-1",
+      name: "Greenhouse Lab",
+      role: "owner",
+      ...saved,
+    });
+    server.mount(contract.organizations.getOrganization, { body: () => current });
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
     server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
     let release = () => undefined as void;
     update().mockReturnValueOnce(
       new Promise((resolve) => {
-        release = () => resolve({ data: null, error: null });
+        release = () => {
+          current = { ...current, name: "Greenhouse Lab II" };
+          resolve({ data: null, error: null });
+        };
       }) as ReturnType<typeof authClient.organization.update>,
     );
 
@@ -361,6 +356,8 @@ describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
     const box = form.getByRole("textbox", { name: "organizations.ror.searchLabel" });
 
     expect(box).toBeDisabled();
+    // Unsaved until the Save lands, but the reason shown is the Save, not the edit.
+    expect(form.queryByText("organizations.ror.saveFirst")).toBeNull();
     await user.type(box, "wagen");
     expect(box).toHaveValue("");
     expect(search.called).toBe(false);
@@ -391,5 +388,108 @@ describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
     release();
 
     await waitFor(() => expect(remove).toBeEnabled(), { timeout: 2000 });
+  });
+});
+
+describe("<OrganizationSettingsSurface /> with unsaved changes to the profile", () => {
+  afterEach(() => {
+    mockSession(null);
+    update().mockResolvedValue({ data: null, error: null });
+  });
+
+  const SAVED = {
+    role: "owner" as const,
+    rorId: null,
+    slug: "greenhouse-lab",
+    location: "Bennekom, Netherlands",
+    website: "https://lab.example.org/",
+    description: "We study leaves",
+  };
+
+  /** Renders the settings, with the profile read answering what the server holds. */
+  async function renderSettings(saved: Partial<OrganizationProfile> = {}) {
+    const user = userEvent.setup();
+    mockSession({ id: "user-1" });
+    const held = {
+      current: createOrganizationProfile({
+        id: "org-1",
+        name: "Greenhouse Lab",
+        ...SAVED,
+        ...saved,
+      }),
+    };
+    server.mount(contract.organizations.getOrganization, { body: () => held.current });
+    server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
+    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    const search = server.mount(contract.ror.searchRorOrganizations, {
+      body: { organizations: [createRorOrganization()] },
+    });
+    const { container } = render(<OrganizationSettingsSurface organizationId="org-1" />);
+    const form = within(container);
+    await form.findByLabelText("organizations.fields.name");
+    return { user, form, search, held };
+  }
+
+  const searchBox = () => screen.getByRole("textbox", { name: "organizations.ror.searchLabel" });
+
+  it.each(["name", "slug", "description", "website", "location"])(
+    "holds back the search while %s has an unsaved edit, and says why",
+    async (field) => {
+      const { user, form, search } = await renderSettings();
+
+      await user.type(form.getByLabelText(`organizations.fields.${field}`), "x");
+
+      expect(searchBox()).toBeDisabled();
+      expect(form.getByText("organizations.ror.saveFirst")).toBeVisible();
+      await user.type(searchBox(), "wagen");
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(search.called).toBe(false);
+    },
+  );
+
+  it("offers the search again once the edit is discarded", async () => {
+    const { user, form } = await renderSettings();
+    await user.type(form.getByLabelText("organizations.fields.description"), " and roots");
+
+    await user.click(form.getByRole("button", { name: "common.discard" }));
+
+    expect(searchBox()).toBeEnabled();
+    expect(form.queryByText("organizations.ror.saveFirst")).toBeNull();
+    await user.type(searchBox(), "wagen");
+    expect(
+      await screen.findByRole("button", { name: /Wageningen University/u }, { timeout: 2000 }),
+    ).toBeEnabled();
+  });
+
+  it("offers the search again once the Save has landed", async () => {
+    const { user, form, held } = await renderSettings();
+    await user.type(form.getByLabelText("organizations.fields.description"), " and roots");
+    // What the server holds once the Save lands; the form re-reads it after the Save.
+    held.current = { ...held.current, description: "We study leaves and roots" };
+
+    await user.click(form.getByRole("button", { name: "common.save" }));
+
+    await waitFor(() => expect(searchBox()).toBeEnabled(), { timeout: 2000 });
+    expect(form.queryByText("organizations.ror.saveFirst")).toBeNull();
+  });
+
+  it("lets Remove link run with an unsaved edit, and leaves the edit in the form", async () => {
+    const unlink = server.mount(contract.organizations.unlinkOrganizationRor, {
+      status: 200,
+      body: createOrganizationProfile({ id: "org-1", name: "Greenhouse Lab", ...SAVED }),
+    });
+    const { user, form } = await renderSettings({ rorId: "04qw24q55" });
+    await user.type(form.getByLabelText("organizations.fields.description"), " and roots");
+    const remove = form.getByRole("button", { name: "organizations.ror.removeLink" });
+
+    expect(remove).toBeEnabled();
+    expect(form.queryByText("organizations.ror.saveFirst")).toBeNull();
+    await user.click(remove);
+
+    await waitFor(() => expect(unlink.called).toBe(true));
+    expect(form.getByLabelText("organizations.fields.description")).toHaveValue(
+      "We study leaves and roots",
+    );
+    expect(form.getByText("organizations.settings.unsaved")).toBeInTheDocument();
   });
 });

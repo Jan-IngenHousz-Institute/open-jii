@@ -32,6 +32,13 @@ function stubRecord(overrides: Record<string, unknown> = {}, rorId = ROR_ID) {
   return nock(ROR).get(`/v2/organizations/${rorId}`).reply(200, rorRecord(overrides));
 }
 
+/** What the default record would copy, as a dialog showing it sends back. */
+const SHOWN = {
+  type: "university",
+  location: "Wageningen, The Netherlands",
+  website: "https://www.wur.nl/",
+};
+
 const BEFORE = {
   type: "research_institute" as const,
   location: "Bennekom, Netherlands",
@@ -102,8 +109,12 @@ describe("OrganizationController ROR link", () => {
     return row;
   }
 
+  /** Sends the default record's values as `shown` unless the body names its own. */
   function link(organizationId: string, userId: string, body: Record<string, unknown>) {
-    return testApp.put(linkPath(organizationId)).withAuth(userId).send(body);
+    return testApp
+      .put(linkPath(organizationId))
+      .withAuth(userId)
+      .send({ shown: SHOWN, ...body });
   }
 
   describe("linkOrganizationRor", () => {
@@ -189,6 +200,7 @@ describe("OrganizationController ROR link", () => {
       await link(organizationId, ownerId, {
         rorId: ROR_ID,
         fill: ["type", "website", "location"],
+        shown: { type: null, location: "Wageningen, The Netherlands", website: null },
       }).expect(StatusCodes.OK);
 
       expect(await storedRow(organizationId)).toMatchObject({
@@ -264,6 +276,7 @@ describe("OrganizationController ROR link", () => {
     it.each([
       ["a malformed identifier", { rorId: "https://ror.org/04qw24q55", fill: [] }],
       ["an unknown field", { rorId: ROR_ID, fill: ["name"] }],
+      ["no shown values", { rorId: ROR_ID, fill: [], shown: undefined }],
     ])("answers 400 for %s and stores nothing", async (_, body) => {
       const organizationId = await seedOrganization();
 
@@ -272,28 +285,83 @@ describe("OrganizationController ROR link", () => {
       expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
     });
 
-    it("writes the values the search showed, without reading the record again", async () => {
+    it("answers 409 and writes nothing when a ticked field differs from what was shown", async () => {
       const organizationId = await seedOrganization();
+      const before = await storedRow(organizationId);
+      stubRecord();
+
+      const response = await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["type", "website"],
+        shown: { ...SHOWN, website: "https://old.example.org/" },
+      }).expect(StatusCodes.CONFLICT);
+
+      expect((response.body as { data?: { code?: string } }).data?.code).toBe("ROR_RECORD_CHANGED");
+      expect(await storedRow(organizationId)).toEqual(before);
+    });
+
+    it("links when only a field that is not ticked differs from what was shown", async () => {
+      const organizationId = await seedOrganization();
+      stubRecord();
+
+      await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["type"],
+        shown: { ...SHOWN, website: "https://old.example.org/" },
+      }).expect(StatusCodes.OK);
+
+      expect(await storedRow(organizationId)).toMatchObject({
+        rorId: ROR_ID,
+        type: "university",
+        website: BEFORE.website,
+      });
+    });
+
+    it("writes what the dialog's record read showed after a later search changed the record", async () => {
+      const organizationId = await seedOrganization();
+      const WEBSITE_A = "https://www.wur.nl/";
+      const WEBSITE_B = "https://changed.example.org/";
+      const asked = (text: string) => (query: { query?: string }) =>
+        query.query?.startsWith(`${text} `) ?? false;
       nock(ROR)
         .get("/v2/organizations")
-        .query(true)
+        .query(asked("wagen"))
         .reply(200, { items: [rorRecord()] });
-      // A newer answer ROR would give for the record alone; the link must not use it.
-      const recordRoute = stubRecord({
-        links: [{ type: "website", value: "https://changed.example.org/" }],
-      });
+      nock(ROR)
+        .get("/v2/organizations")
+        .query(asked("wageningen"))
+        .reply(200, {
+          items: [rorRecord({ links: [{ type: "website", value: WEBSITE_B }] })],
+        });
+      const search = (query: string) =>
+        testApp
+          .get(testApp.resolveOrpcPath(contract.ror.searchRorOrganizations))
+          .query({ query })
+          .withAuth(ownerId)
+          .expect(StatusCodes.OK);
 
-      await testApp
-        .get(testApp.resolveOrpcPath(contract.ror.searchRorOrganizations))
-        .query({ query: "wageningen" })
+      await search("wagen");
+      await search("wageningen");
+      // Served from the cache, as the first answer.
+      await search("wagen");
+      const read: SuperTestResponse<{ fill: typeof SHOWN }> = await testApp
+        .get(testApp.resolveOrpcPath(contract.ror.getRorOrganization, { rorId: ROR_ID }))
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
-      await link(organizationId, ownerId, { rorId: ROR_ID, fill: ["website"] }).expect(
-        StatusCodes.OK,
-      );
 
-      expect((await storedRow(organizationId)).website).toBe("https://www.wur.nl/");
-      expect(recordRoute.isDone()).toBe(false);
+      expect(read.body.fill.website).toBe(WEBSITE_B);
+      await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["website"],
+        shown: { ...SHOWN, website: WEBSITE_A },
+      }).expect(StatusCodes.CONFLICT);
+      await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["website"],
+        shown: read.body.fill,
+      }).expect(StatusCodes.OK);
+      expect((await storedRow(organizationId)).website).toBe(WEBSITE_B);
+      expect(nock.pendingMocks()).toHaveLength(0);
     });
 
     it("allows thirty links a minute per person, then returns 429", async () => {

@@ -12,7 +12,7 @@ import type {
   OrganizationProfile,
   OrganizationRorFillField,
 } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
@@ -30,18 +30,22 @@ export function OrganizationRorCard({
   organization,
   onLinked,
   disabled,
+  hasUnsavedChanges,
 }: {
   organization: OrganizationProfile;
   onLinked: (profile: OrganizationProfile, fill: OrganizationRorFillField[]) => void;
   /** While the profile form saves: its answer would put back what a link fills in. */
   disabled: boolean;
+  /** A fill would write over them, so the search waits; removing a link writes no field. */
+  hasUnsavedChanges: boolean;
 }) {
   const { t } = useTranslation();
   // Held here rather than in the search, which unmounts as soon as the link lands.
-  const [picked, setPicked] = useState<RorOrganization | null>(null);
+  const [picked, setPicked] = useState<RorSearchItem | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLAnchorElement>(null);
   const [focusSearchOnMount, setFocusSearchOnMount] = useState(false);
+  const isLinked = organization.rorId !== null;
 
   return (
     <Card className="flex flex-col gap-4 p-5">
@@ -50,6 +54,11 @@ export function OrganizationRorCard({
         <p className="text-muted-foreground text-xs leading-relaxed">
           {t("organizations.ror.description")}
         </p>
+        {!isLinked && hasUnsavedChanges && !disabled ? (
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            {t("organizations.ror.saveFirst")}
+          </p>
+        ) : null}
       </div>
 
       {organization.rorId ? (
@@ -65,7 +74,7 @@ export function OrganizationRorCard({
           onPick={setPicked}
           inputRef={searchRef}
           focusOnMount={focusSearchOnMount}
-          disabled={disabled}
+          disabled={disabled || hasUnsavedChanges}
         />
       )}
 
@@ -152,7 +161,7 @@ function RorSearch({
   focusOnMount,
   disabled,
 }: {
-  onPick: (record: RorOrganization) => void;
+  onPick: (record: RorSearchItem) => void;
   inputRef: RefObject<HTMLInputElement | null>;
   /** After Remove link, which replaced the focused button with this search. */
   focusOnMount: boolean;
@@ -166,7 +175,7 @@ function RorSearch({
     if (focusOnMount) inputRef.current?.focus();
   }, [focusOnMount, inputRef]);
 
-  const rows: PickerRow<RorOrganization>[] =
+  const rows: PickerRow<RorSearchItem>[] =
     search.status === "results"
       ? search.organizations.map((record) => ({
           key: record.rorId,

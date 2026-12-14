@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 
 import type { Result } from "../../../../common/utils/fp-utils";
 import { ROR_PORT } from "../../../core/ports/ror.port";
@@ -13,7 +13,7 @@ export class SearchRorOrganizationsUseCase {
     private readonly rorPort: RorPort,
   ) {}
 
-  execute(query: string): Promise<Result<RorOrganization[]>> {
+  execute(query: string): Promise<Result<RorSearchItem[]>> {
     return this.rorPort.searchOrganizations(query);
   }
 }

@@ -16,6 +16,7 @@ export function useUnlinkOrganizationRor() {
 
   return useMutation(
     orpc.organizations.unlinkOrganizationRor.mutationOptions({
+      meta: { errorToast: false },
       onSuccess: async (profile) => {
         await storeRorWrite(queryClient, userId, profile);
         toast({ description: t("organizations.ror.unlinked") });

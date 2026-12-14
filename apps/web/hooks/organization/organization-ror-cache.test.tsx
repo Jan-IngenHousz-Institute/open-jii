@@ -95,7 +95,12 @@ describe("storeRorWrite", () => {
     await waitFor(() => expect(profileReads.reads()).toBe(2));
 
     if (operation === "a link") {
-      await result.current.link.mutateAsync({ id: "org-1", rorId: "04qw24q55", fill: [] });
+      await result.current.link.mutateAsync({
+        id: "org-1",
+        rorId: "04qw24q55",
+        fill: [],
+        shown: { type: null, location: null, website: null },
+      });
     } else {
       await result.current.unlink.mutateAsync({ id: "org-1" });
     }
@@ -108,4 +113,37 @@ describe("storeRorWrite", () => {
     expect(queryClient.getQueryData<OrganizationProfile>(detailKey)?.rorId).toBe(after.rorId);
     expect(result.current.profile.data?.rorId).toBe(after.rorId);
   });
+});
+
+describe("storeRorWrite, what it re-reads", () => {
+  it.each(["a link", "an unlink"])(
+    "invalidates the directory and the global search after %s",
+    async (operation) => {
+      server.mount(contract.organizations.linkOrganizationRor, { body: LINKED });
+      server.mount(contract.organizations.unlinkOrganizationRor, { status: 200, body: UNLINKED });
+      const queryClient = createTestQueryClient();
+      const directory = orpc.organizations.listOrganizations.key();
+      const palette = orpc.search.globalSearch.key();
+      queryClient.setQueryData(directory, { seeded: true });
+      queryClient.setQueryData(palette, { seeded: true });
+      const { result } = renderHook(
+        () => ({ link: useLinkOrganizationRor(), unlink: useUnlinkOrganizationRor() }),
+        { queryClient },
+      );
+
+      if (operation === "a link") {
+        await result.current.link.mutateAsync({
+          id: "org-1",
+          rorId: "04qw24q55",
+          fill: [],
+          shown: { type: null, location: null, website: null },
+        });
+      } else {
+        await result.current.unlink.mutateAsync({ id: "org-1" });
+      }
+
+      expect(queryClient.getQueryState(directory)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(palette)?.isInvalidated).toBe(true);
+    },
+  );
 });

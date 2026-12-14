@@ -132,6 +132,7 @@ export enum ErrorCodes {
   ROR_UNAVAILABLE = "ROR_UNAVAILABLE", // The Research Organization Registry could not be reached
   ROR_RECORD_NOT_FOUND = "ROR_RECORD_NOT_FOUND", // ROR has no record with that identifier
   ROR_RECORD_NOT_ACTIVE = "ROR_RECORD_NOT_ACTIVE", // The ROR record is inactive or withdrawn
+  ROR_RECORD_CHANGED = "ROR_RECORD_CHANGED", // ROR now holds a value other than the one the owner was shown
 
   // ==================== Domain Operations - Users ====================
   // Location: src/users/application/use-cases/

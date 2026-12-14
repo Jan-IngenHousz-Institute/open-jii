@@ -109,7 +109,9 @@ export const organizationContract = {
   /**
    * Links the organization to a ROR record and copies the named fields from it, in one
    * write. Owner only. The record is read from ROR first, so only an identifier ROR lists
-   * as active is stored: 404 for one it does not know, 400 for one that is not active.
+   * as active is stored: 404 for one it does not know, 400 for one that is not active, and
+   * 409 `ROR_RECORD_CHANGED`, with nothing written, when a field named in `fill` differs
+   * from `shown`.
    */
   linkOrganizationRor: oc
     .route({ method: "PUT", path: "/api/v1/organizations/{id}/ror", successStatus: 200 })

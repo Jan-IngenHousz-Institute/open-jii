@@ -280,6 +280,7 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
         organization={organization}
         onLinked={applyRorFill}
         disabled={isSaving}
+        hasUnsavedChanges={isDirty}
       />
 
       <Card padding="none" className="p-5">

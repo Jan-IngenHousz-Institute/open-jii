@@ -5,36 +5,67 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { OrganizationProfile } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorOrganization, RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationRorFillDialog } from "./organization-ror-fill-dialog";
 
 const EMPTY = { type: null, location: null, website: null } as const;
+const SHOWN = createRorOrganization().fill;
+// Shorter than the suite's own limit, so a miss names what the dialog held.
+const FIND = { timeout: 2000 };
+const UNREACHABLE = {
+  status: 503,
+  body: {
+    defined: false,
+    code: "SERVICE_UNAVAILABLE",
+    status: 503,
+    message: "ROR could not be reached",
+    data: { code: "ROR_UNAVAILABLE" },
+  },
+};
 const DIFFERENT = {
   type: "research_institute",
   location: "Bennekom, Netherlands",
   website: "https://lab.example.org/",
 } as const;
 
-function renderDialog(
+/** The row a search returned: enough to name the record, none of what a link would copy. */
+function searchRow(record: RorOrganization): RorSearchItem {
+  return { rorId: record.rorId, name: record.name, location: record.location };
+}
+
+/** Opens the dialog for a picked row, with the record read answering `record`. */
+function openDialog(
   saved: Partial<OrganizationProfile>,
   record: RorOrganization = createRorOrganization(),
+  read: Parameters<typeof server.mount>[1] = { body: record },
 ) {
   const organization = createOrganizationProfile({ id: "org-1", ...saved });
   const onClose = vi.fn();
   const onLinked = vi.fn();
+  const readSpy = server.mount(contract.ror.getRorOrganization, read);
   render(
     <OrganizationRorFillDialog
       organization={organization}
-      record={record}
+      record={searchRow(record)}
       onClose={onClose}
       onLinked={onLinked}
       disabled={false}
       returnFocus={vi.fn()}
     />,
   );
-  return { dialog: screen.getByRole("dialog"), onClose, onLinked };
+  return { dialog: screen.getByRole("dialog"), onClose, onLinked, readSpy };
+}
+
+/** Opens the dialog and waits for the record's rows. */
+async function renderDialog(
+  saved: Partial<OrganizationProfile>,
+  record: RorOrganization = createRorOrganization(),
+) {
+  const opened = openDialog(saved, record);
+  await within(opened.dialog).findByRole("table", {}, FIND);
+  return opened;
 }
 
 function fillBox(dialog: HTMLElement, field: "type" | "location" | "website") {
@@ -50,8 +81,8 @@ function mountLink(body: Partial<OrganizationProfile> = {}) {
 }
 
 describe("<OrganizationRorFillDialog />", () => {
-  it("ticks every row for an organization whose three fields are empty", () => {
-    const { dialog } = renderDialog(EMPTY);
+  it("ticks every row for an organization whose three fields are empty", async () => {
+    const { dialog } = await renderDialog(EMPTY);
 
     expect(
       within(dialog).getByRole("heading", {
@@ -67,8 +98,8 @@ describe("<OrganizationRorFillDialog />", () => {
     ).toBeInTheDocument();
   });
 
-  it("leaves rows unticked but tickable where the organization has a different value", () => {
-    const { dialog } = renderDialog(DIFFERENT);
+  it("leaves rows unticked but tickable where the organization has a different value", async () => {
+    const { dialog } = await renderDialog(DIFFERENT);
 
     for (const field of ["type", "location", "website"] as const) {
       expect(fillBox(dialog, field)).not.toBeChecked();
@@ -86,8 +117,8 @@ describe("<OrganizationRorFillDialog />", () => {
     ).toBeInTheDocument();
   });
 
-  it("blocks a row whose value already matches", () => {
-    const { dialog } = renderDialog({ ...EMPTY, location: "Wageningen, The Netherlands" });
+  it("blocks a row whose value already matches", async () => {
+    const { dialog } = await renderDialog({ ...EMPTY, location: "Wageningen, The Netherlands" });
 
     expect(fillBox(dialog, "location")).toBeDisabled();
     expect(fillBox(dialog, "location")).not.toBeChecked();
@@ -97,8 +128,8 @@ describe("<OrganizationRorFillDialog />", () => {
     expect(fillBox(dialog, "type")).toBeChecked();
   });
 
-  it("blocks a row ROR has no value for", () => {
-    const { dialog } = renderDialog(
+  it("blocks a row ROR has no value for", async () => {
+    const { dialog } = await renderDialog(
       EMPTY,
       createRorOrganization({
         fill: { type: "university", location: "Wageningen, The Netherlands", website: null },
@@ -114,8 +145,8 @@ describe("<OrganizationRorFillDialog />", () => {
     ).toBeInTheDocument();
   });
 
-  it("blocks the type row when ROR's type has no match", () => {
-    const { dialog } = renderDialog(
+  it("blocks the type row when ROR's type has no match", async () => {
+    const { dialog } = await renderDialog(
       EMPTY,
       createRorOrganization({
         fill: { type: null, location: "Wageningen, The Netherlands", website: null },
@@ -134,7 +165,7 @@ describe("<OrganizationRorFillDialog />", () => {
   it("sends no fields for Link only", async () => {
     const user = userEvent.setup();
     const spy = mountLink();
-    const { dialog } = renderDialog(EMPTY);
+    const { dialog } = await renderDialog(EMPTY);
 
     await user.click(
       within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkOnly" }),
@@ -142,13 +173,13 @@ describe("<OrganizationRorFillDialog />", () => {
 
     await waitFor(() => expect(spy.called).toBe(true));
     expect(spy.params.id).toBe("org-1");
-    expect(spy.body).toEqual({ rorId: "04qw24q55", fill: [] });
+    expect(spy.body).toEqual({ rorId: "04qw24q55", fill: [], shown: SHOWN });
   });
 
   it("sends exactly the ticked fields, counted on the button", async () => {
     const user = userEvent.setup();
     const spy = mountLink();
-    const { dialog } = renderDialog({ ...DIFFERENT, location: null });
+    const { dialog } = await renderDialog({ ...DIFFERENT, location: null });
 
     // Location starts ticked as the one empty field; website is ticked by hand.
     expect(
@@ -160,13 +191,13 @@ describe("<OrganizationRorFillDialog />", () => {
     );
 
     await waitFor(() => expect(spy.called).toBe(true));
-    expect(spy.body).toEqual({ rorId: "04qw24q55", fill: ["location", "website"] });
+    expect(spy.body).toEqual({ rorId: "04qw24q55", fill: ["location", "website"], shown: SHOWN });
   });
 
   it("closes, says so and hands back the saved profile on success", async () => {
     const user = userEvent.setup();
     mountLink({ location: "Wageningen, The Netherlands" });
-    const { dialog, onClose, onLinked } = renderDialog({ ...DIFFERENT, location: null });
+    const { dialog, onClose, onLinked } = await renderDialog({ ...DIFFERENT, location: null });
 
     await user.click(
       within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:1" }),
@@ -194,7 +225,7 @@ describe("<OrganizationRorFillDialog />", () => {
         data: { code: "ROR_UNAVAILABLE" },
       },
     });
-    const { dialog, onClose } = renderDialog(EMPTY);
+    const { dialog, onClose } = await renderDialog(EMPTY);
 
     await user.click(
       within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkOnly" }),
@@ -213,7 +244,7 @@ describe("<OrganizationRorFillDialog />", () => {
   it("says the link could not be saved for any other failure", async () => {
     const user = userEvent.setup();
     server.mount(contract.organizations.linkOrganizationRor, { status: 500 });
-    const { dialog } = renderDialog(EMPTY);
+    const { dialog } = await renderDialog(EMPTY);
 
     await user.click(
       within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkOnly" }),
@@ -236,7 +267,7 @@ describe("<OrganizationRorFillDialog />", () => {
         release = resolve;
       }),
     });
-    const { dialog, onClose } = renderDialog(EMPTY);
+    const { dialog, onClose } = await renderDialog(EMPTY);
 
     await user.click(
       within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:3" }),
@@ -253,5 +284,100 @@ describe("<OrganizationRorFillDialog />", () => {
 
     release();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("reads the record when a row is picked, saying so until it answers", async () => {
+    const { dialog, readSpy } = openDialog(EMPTY, createRorOrganization(), { delay: "infinite" });
+
+    expect(within(dialog).getByText("organizations.ror.dialog.loading")).toBeVisible();
+    expect(within(dialog).queryByRole("table")).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: /organizations\.ror\.dialog\.link/u }),
+    ).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "common.cancel" })).toBeEnabled();
+    await waitFor(() => expect(readSpy.called).toBe(true));
+    expect(readSpy.params.rorId).toBe("04qw24q55");
+  });
+
+  it("builds its rows from the record, not from the row the search returned", async () => {
+    const record = createRorOrganization({
+      fill: {
+        type: "university",
+        location: "Ede, The Netherlands",
+        website: "https://ede.example.org/",
+      },
+    });
+
+    const { dialog } = await renderDialog(EMPTY, record);
+
+    expect(fillBox(dialog, "location").closest("tr")).toHaveTextContent("Ede, The Netherlands");
+    expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent("https://ede.example.org/");
+    expect(within(dialog).queryByText("Wageningen, The Netherlands")).toBeNull();
+  });
+
+  it.each([
+    ["ROR cannot be reached", UNREACHABLE, "organizations.ror.dialog.recordUnreachable"],
+    ["the read fails otherwise", { status: 500 }, "organizations.ror.dialog.recordFailed"],
+  ])("says so and offers Cancel only when %s", async (_, read, line) => {
+    const { dialog } = openDialog(EMPTY, createRorOrganization(), read);
+
+    expect(await within(dialog).findByText(line, {}, FIND)).toBeVisible();
+    expect(within(dialog).queryByRole("table")).toBeNull();
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["common.cancel", expect.stringContaining("Close")]);
+  });
+
+  it("re-reads the record and shows the new details when ROR changed it before the link", async () => {
+    const user = userEvent.setup();
+    const before = createRorOrganization();
+    const after = createRorOrganization({
+      fill: { ...before.fill, website: "https://changed.example.org/" },
+    });
+    let reads = 0;
+    const read = {
+      body: () => {
+        reads += 1;
+        return reads === 1 ? before : after;
+      },
+    };
+    const link = server.mount(contract.organizations.linkOrganizationRor, {
+      status: 409,
+      body: {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "ROR record 04qw24q55 has changed: website",
+        data: { code: "ROR_RECORD_CHANGED" },
+      },
+    });
+    const { dialog, onClose } = openDialog({ ...DIFFERENT, location: null }, before, read);
+    await within(dialog).findByRole("table", {}, FIND);
+    await user.click(fillBox(dialog, "website"));
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:2" }),
+    );
+
+    expect(
+      await within(dialog).findByText("organizations.ror.dialog.changed", {}, FIND),
+    ).toBeVisible();
+    expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(
+      "https://changed.example.org/",
+    );
+    // The owner's ticks start over from the new details: only the empty location again.
+    expect(fillBox(dialog, "website")).not.toBeChecked();
+    expect(fillBox(dialog, "location")).toBeChecked();
+    expect(link.callCount).toBe(1);
+    expect(link.body).toEqual({
+      rorId: "04qw24q55",
+      fill: ["location", "website"],
+      shown: before.fill,
+    });
+    expect(reads).toBe(2);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(vi.mocked(toast)).not.toHaveBeenCalled();
   });
 });

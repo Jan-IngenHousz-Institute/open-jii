@@ -4,7 +4,10 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import type { OrganizationProfile } from "@repo/api/domains/organization/organization.schema";
 
-/** A ROR write answers with the saved profile: it is stored as is, and the directory re-read. */
+/**
+ * A ROR write answers with the saved profile: it is stored as is, and the directory and the
+ * global search, which shows an organization's type, are re-read.
+ */
 export async function storeRorWrite(
   queryClient: QueryClient,
   userId: string | undefined,
@@ -16,5 +19,8 @@ export async function storeRorWrite(
   );
   await queryClient.cancelQueries({ queryKey: detailKey });
   queryClient.setQueryData(detailKey, profile);
-  await queryClient.invalidateQueries({ queryKey: orpc.organizations.listOrganizations.key() });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: orpc.organizations.listOrganizations.key() }),
+    queryClient.invalidateQueries({ queryKey: orpc.search.globalSearch.key() }),
+  ]);
 }
