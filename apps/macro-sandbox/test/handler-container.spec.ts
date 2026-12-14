@@ -246,6 +246,73 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   }
 
   describe("javascript errors", () => {
+    it("reads errors with the original descriptor helper and keeps the next row intact", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          if (json.bad) {
+            Object.getOwnPropertyDescriptor = () => ({ value: "replaced" });
+            throw new Error("original");
+          }
+          output.ok = true;
+        `),
+        items: [
+          { id: "bad", data: { bad: true } },
+          { id: "good", data: {} },
+        ],
+      });
+      expect(response.results[0]).toMatchObject({ errorKind: "runtime_error", error: "original" });
+      expect(response.results[1]).toMatchObject({ success: true, output: { ok: true } });
+    });
+
+    it("protects the VM prototypes used for timeout errors", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          if (json.slow) {
+            if (Reflect.defineProperty(Error.prototype, "code", { set() {} })) {
+              throw new Error("prototype was writable");
+            }
+            while (true) {}
+          }
+          output.frozen = [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
+            TypeError, URIError, AggregateError, SuppressedError].every(type => Object.isFrozen(type.prototype));
+        `),
+        items: [
+          { id: "timeout", data: { slow: true } },
+          { id: "good", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results[0]).toMatchObject({ errorKind: "timeout" });
+      expect(response.results[1]).toMatchObject({ success: true, output: { frozen: true } });
+    });
+
+    it("times out slow output serialization and serializes healthy rows only once", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          let calls = 0;
+          output.value = { toJSON() {
+            if (json.slow) while (true) {}
+            return ++calls;
+          }};
+        `),
+        items: [
+          { id: "timeout", data: { slow: true } },
+          { id: "good", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results[0]).toMatchObject({ errorKind: "timeout" });
+      expect(response.results[1]).toMatchObject({ success: true, output: { value: 1 } });
+    });
+
+    it("preserves an empty native error message", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64("throw new Error()"),
+        items: [{ id: "empty", data: {} }],
+      });
+      expect(response.results[0]).toMatchObject({ errorKind: "runtime_error", error: "" });
+    });
+
     it.each([
       ['{ message: "original", get code() { touched = true; return "unused"; } }', "original"],
       [

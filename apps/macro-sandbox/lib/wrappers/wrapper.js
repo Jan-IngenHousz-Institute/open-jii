@@ -2,6 +2,10 @@ const fs = require("fs");
 const vm = require("vm");
 const { isNativeError, isProxy } = require("node:util/types");
 
+const { assign, create, freeze, getOwnPropertyDescriptor, keys } = Object;
+const { isArray } = Array;
+const { parse, stringify } = JSON;
+
 // 1. PATHS
 const args = process.argv.slice(2);
 const scriptPath = args[0];
@@ -9,7 +13,7 @@ const inputPath = args[1];
 
 if (!scriptPath || !inputPath) {
   console.log(
-    JSON.stringify({
+    stringify({
       status: "error",
       results: [],
       errors: ["Missing required arguments: expected <script_path> and <input_path>"],
@@ -26,7 +30,7 @@ try {
   helpersCode = fs.readFileSync(helpersPath, "utf8");
 } catch (e) {
   console.log(
-    JSON.stringify({
+    stringify({
       status: "error",
       results: [],
       errors: [`Failed to load helpers: ${e.message}`],
@@ -41,10 +45,10 @@ let userCode = "";
 
 try {
   const inputContent = fs.readFileSync(inputPath, "utf8");
-  batchItems = JSON.parse(inputContent);
+  batchItems = parse(inputContent);
   userCode = fs.readFileSync(scriptPath, "utf8");
 } catch (e) {
-  console.log(JSON.stringify({ status: "error", results: [], errors: [`IO Error: ${e.message}`] }));
+  console.log(stringify({ status: "error", results: [], errors: [`IO Error: ${e.message}`] }));
   process.exit(0);
 }
 
@@ -53,35 +57,43 @@ const wrappedCode = `
 function executeMacro() { 
 ${userCode} 
 }
-try {
-    var macroResult = executeMacro();
-    if (macroResult !== undefined) {
-        output = macroResult;
+(() => {
+    let invalidOutput = false;
+    try {
+        output = { __proto__: null };
+        const result = executeMacro();
+        invalidOutput = true;
+        const serialized = stringifyMacroOutput(result === undefined ? output : result);
+        if (serialized === undefined) throw "unsupported output";
+        return serialized;
+    } catch (error) {
+        return { error, invalidOutput };
     }
-    null;
-} catch (error) {
-    ({ error });
-}
+})();
 `;
 
 // The VM timer has stopped. Inspect only own data properties on non-proxies.
+function ownData(value, key) {
+  if (value == null || isProxy(value)) return undefined;
+  return getOwnPropertyDescriptor(value, key)?.value;
+}
+
 function errorMessage(thrown) {
   if (thrown === null || (typeof thrown !== "object" && typeof thrown !== "function")) {
     return String(thrown);
   }
-  if (!isProxy(thrown)) {
-    const message = Object.getOwnPropertyDescriptor(thrown, "message")?.value;
-    if (typeof message === "string") return message;
-  }
+  const message = ownData(thrown, "message");
+  if (typeof message === "string") return message;
+  if (isNativeError(thrown)) return "";
   return "the macro threw a value that cannot be read as an error message";
 }
 
 // Clone data preserving its type (array vs plain object).
 function cloneData(data) {
-  if (Array.isArray(data)) return data.slice();
+  if (isArray(data)) return data.slice();
   if (data !== null && typeof data === "object") {
-    const obj = Object.create(null);
-    Object.assign(obj, data);
+    const obj = create(null);
+    assign(obj, data);
     return obj;
   }
   return data;
@@ -90,15 +102,15 @@ function cloneData(data) {
 // Deep-clone and recursively freeze, so `ctx` is read-only to macro code and a
 // mutation can never leak into the next item through the shared compiled context.
 function deepFreezeClone(value) {
-  if (Array.isArray(value)) {
-    return Object.freeze(value.map(deepFreezeClone));
+  if (isArray(value)) {
+    return freeze(value.map(deepFreezeClone));
   }
   if (value !== null && typeof value === "object") {
-    const obj = Object.create(null);
-    for (const key of Object.keys(value)) {
+    const obj = create(null);
+    for (const key of keys(value)) {
       obj[key] = deepFreezeClone(value[key]);
     }
-    return Object.freeze(obj);
+    return freeze(obj);
   }
   return value;
 }
@@ -108,8 +120,7 @@ function deepFreezeClone(value) {
 const sandbox = {
   json: null,
   input_data: null,
-  ctx: Object.create(null),
-  output: Object.create(null),
+  ctx: create(null),
   console: { log: () => {} },
   Date: undefined,
   performance: undefined,
@@ -126,15 +137,14 @@ const sandbox = {
   globalThis: undefined,
   Function: undefined,
   eval: undefined,
-  Object: Object,
   Array: Array,
   String: String,
   Number: Number,
   Boolean: Boolean,
   Math: Math,
-  JSON: Object.create(null, {
-    parse: { value: JSON.parse, enumerable: true },
-    stringify: { value: JSON.stringify, enumerable: true },
+  JSON: create(null, {
+    parse: { value: parse, enumerable: true },
+    stringify: { value: stringify, enumerable: true },
   }),
 };
 
@@ -145,17 +155,29 @@ const context = vm.createContext(sandbox, {
   },
 });
 
-Object.freeze(Object.prototype);
-Object.freeze(Array.prototype);
-Object.freeze(String.prototype);
-Object.freeze(Number.prototype);
-Object.freeze(Boolean.prototype);
+freeze(Object.prototype);
+freeze(Array.prototype);
+freeze(String.prototype);
+freeze(Number.prototype);
+freeze(Boolean.prototype);
 
 try {
   vm.runInContext(helpersCode, context);
+  // Node constructs timeout errors in the VM realm after interrupting the script.
+  vm.runInContext(
+    `
+      let output;
+      const stringifyMacroOutput = JSON.stringify;
+      for (const type of [Object, Error, EvalError, RangeError, ReferenceError, SyntaxError,
+                          TypeError, URIError, AggregateError, SuppressedError]) {
+        Object.freeze(type.prototype);
+      }
+    `,
+    context,
+  );
 } catch (e) {
   console.log(
-    JSON.stringify({ status: "error", results: [], errors: [`Helper setup failed: ${e.message}`] }),
+    stringify({ status: "error", results: [], errors: [`Helper setup failed: ${e.message}`] }),
   );
   process.exit(0);
 }
@@ -165,7 +187,7 @@ try {
   script = new vm.Script(wrappedCode);
 } catch (e) {
   console.log(
-    JSON.stringify({
+    stringify({
       status: "error",
       results: [],
       errorKind: "runtime_error",
@@ -181,36 +203,25 @@ let results = [];
 for (const item of batchItems) {
   sandbox.json = cloneData(item.data);
   sandbox.input_data = cloneData(item.data);
-  sandbox.ctx = item.context ? deepFreezeClone(item.context) : Object.create(null);
-  sandbox.output = Object.create(null);
+  sandbox.ctx = item.context ? deepFreezeClone(item.context) : create(null);
 
   let errorKind = "runtime_error";
   try {
-    // Node 26 creates timeout errors in the VM realm. A macro throw completes
-    // the in-context catch above, whereas a VM timeout interrupts the script.
-    const failure = script.runInContext(context, { timeout: 1000, displayErrors: false });
-    if (failure) {
-      results.push({ id: item.id, success: false, errorKind, error: errorMessage(failure.error) });
-      continue;
+    const result = script.runInContext(context, { timeout: 1000, displayErrors: false });
+    if (typeof result === "string") {
+      results.push({ id: item.id, success: true, output: parse(result) });
+    } else {
+      const message = errorMessage(ownData(result, "error"));
+      const invalid = ownData(result, "invalidOutput") === true;
+      results.push({
+        id: item.id,
+        success: false,
+        errorKind: invalid ? "invalid_output" : "runtime_error",
+        error: invalid ? `output cannot be sent as JSON: ${message}` : message,
+      });
     }
-    // Serialised per item, so an output JSON cannot carry, such as a BigInt or a cycle, fails its
-    // own item instead of the whole batch.
-    try {
-      JSON.stringify(sandbox.output);
-    } catch (e) {
-      errorKind = "invalid_output";
-      throw new Error(`output cannot be sent as JSON: ${errorMessage(e)}`);
-    }
-    results.push({
-      id: item.id,
-      success: true,
-      output: sandbox.output,
-    });
   } catch (e) {
-    if (
-      isNativeError(e) &&
-      Object.getOwnPropertyDescriptor(e, "code")?.value === "ERR_SCRIPT_EXECUTION_TIMEOUT"
-    ) {
+    if (isNativeError(e) && ownData(e, "code") === "ERR_SCRIPT_EXECUTION_TIMEOUT") {
       errorKind = "timeout";
     }
     results.push({
@@ -223,4 +234,4 @@ for (const item of batchItems) {
 }
 
 // 6. OUTPUT
-console.log(JSON.stringify({ status: "success", results: results }));
+console.log(stringify({ status: "success", results: results }));
