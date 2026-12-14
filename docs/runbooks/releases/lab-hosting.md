@@ -813,8 +813,10 @@ the decision privately. Keeping Lab live without analytics is supported.
    `deploy.yml`. Leave `analytics_recording_gate` false until the new web
    client is live in each environment. Verify that accepted sessions use
    `openjii_analytics_consent_dev` in dev and `openjii_analytics_consent` in
-   production. Check that older clients have refreshed. An old cookie alone
-   cannot authorize a recording once the gate is on.
+   production. Leave several days between the web release and enabling the
+   switch so older tabs can refresh. A tab with only the old cookie gets
+   403 on every recording upload until reload, even after earlier acceptance.
+   The SDK does not retry those uploads.
 3. **Enable and verify the edge.** Test the switch in dev first. Change it in
    `env/prod/lab.auto.tfvars.json` and `env/dr/analytics.auto.tfvars.json`
    together under `infrastructure/`. Update the reviewed default assertions
