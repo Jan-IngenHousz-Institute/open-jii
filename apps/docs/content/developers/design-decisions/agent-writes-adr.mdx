@@ -1,0 +1,230 @@
+---
+title: "ADR: Direct writes from connected apps"
+description: "How MCP clients save research, handle concurrent edits and read results from a connected workbook run."
+---
+
+{/* verified: code@6d3c4a306 2026-12-14 */}
+
+# ADR: Direct writes from connected apps
+
+**Date:** 2026-12-14
+
+**Status:** Proposed
+
+## Context
+
+A researcher connects an instrument and runs a workbook. The reading contains
+`light`, but a Python macro looks for `light_value`. An assistant can inspect
+the failed step and correct the macro. In the meantime a collaborator might
+have edited it. The researcher needs to know which app saved the correction,
+what changed and which revision the next run used.
+
+## Decision
+
+An agent can make the same changes as the signed-in researcher in the web
+app, subject to the exclusions and rollout below. The source of this rule is
+JII's decision record, Linear project document 16, "What researchers share
+with external agents", section "What the app can change" (14 December 2026).
+
+The researcher grants the separate, optional `openjii:write` permission when
+connecting an app. Existing read grants stay read-only. Before release, update
+the consent text and OAuth and MCP metadata to cover writes and access to
+private measurements (OJD-2821). Explain that the app and its provider can
+keep copies of results. Paper answers, private uploads and memory belong to
+the in-app assistant and stay out of external discovery.
+
+The client asks before each write according to its settings. A successful
+write takes effect immediately. MCP annotations help the client decide how to
+prompt. They cannot guarantee that it will ask. A researcher who wants to
+prevent all edits should grant read access alone.
+
+### How a write reaches the API
+
+`find_operation` returns the input schema, description and required write
+scope for each matching write on a write-enabled connection. `call_operation`
+routes a named operation to the existing API. It supports both reads and
+writes, so treat it as potentially destructive and open to outside effects.
+Mark it and the save tools with `readOnlyHint: false`. Save tools can replace
+existing content and use revision checks or create keys to prevent duplicate
+effects. Mark them with `destructiveHint: true` and `idempotentHint: true`.
+Operations that send invitations must carry `openWorldHint: true` because
+they email other people.
+
+The three save tools use the same catalogue entries, validation, grant check,
+activity log and dispatch as `call_operation`. Check the token scope, active
+account, originating client and live grant before every write, including a
+retry. Disconnect or scope removal stops new writes immediately. Existing
+bearer credentials can still read for up to 15 minutes. Refuse writes if
+the grant check or activity store is unavailable.
+
+Enrol operations explicitly. The bridge takes the HTTP method and path from
+the contract and sends only the parsed input through the ordinary session,
+organization and resource guards. The caller cannot supply a URL or headers.
+The bridge carries the researcher and verified client context. It confers
+no extra roles. The same rules apply to the in-app assistant.
+
+### Rollout
+
+| First release of writes | Catalogue operations                                   | Effect                                                         |
+| ----------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| `save_protocol`         | `protocols.createProtocol`, `protocols.updateProtocol` | Save JSON or edit a protocol.                                  |
+| `save_macro`            | `macros.createMacro`, `macros.updateMacro`             | Save source or edit a macro in place.                          |
+| `save_workbook`         | `workbooks.createWorkbook`, `workbooks.updateWorkbook` | Save draft cells and metadata.                                 |
+| Publish                 | `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
+| Move a pin              | `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
+
+A create can make a copy with `forkedFrom`. Choose visibility explicitly on
+MCP creates because omitted visibility on the web API defaults to public.
+An omitted organization means the researcher's personal workspace. The same
+permissions cover editing existing private or shared work.
+
+The second part of wave one adds experiment creation and edits, metadata,
+locations, dashboards, visualizations, flows, annotations (including bulk),
+exports and compatibility links between macros and protocols. It also adds
+visibility changes, grant creation, editing and revocation, invitations and
+their revocation, join codes and requests, and leaving a resource. These
+operations can change who sees research. Revoking access counts as a sharing
+change. **Attaching and detaching a workbook also change what field devices
+run**, alongside moving an experiment's pin.
+
+After review of the second part, the next group covers transfer requests,
+admin and organization transfers, calibration decisions and eligible device
+operations, including registration, retirement, reinstatement and device
+groups.
+
+Exclude deletes, member and device removal and all code execution, including
+saved, inline and batch macro execution. Never expose webhooks, credentials,
+onboarding secrets, device or mobile-only callbacks, anonymous or emailed
+link workflows, screen housekeeping, streams or account lifecycle operations.
+The assistant cannot start a measurement, supply readings or replay a run.
+
+### Concurrent edits and retries
+
+Use the positive decimal `revision` of each workbook, protocol or macro.
+Storage increments it on every edit. Postgres timestamps keep microseconds
+while API timestamps lose them, so two writes can share a displayed time.
+The revision inside a fetched document is distinct from the cursor used to
+fetch its next chunk.
+
+MCP requires `expectedRevision` on document updates and publication. Check
+it under lock in the write transaction. A pin change compares the current
+`expectedVersionId` with the experiment's actual pin before switching to
+`versionId`. Older web clients can omit these fields. On HTTP 409
+`stale_source`, fetch the current resource, reconcile the edits and retry
+against the fresh revision. Other operations rely on the route's own checks.
+
+For creates, copies and publication require an `idempotencyKey` of 1 to 128
+characters. Reserve it by account, client and operation before dispatch.
+For an identical retry after a lost reply, check current access to the target
+and return the original response. A different request or a key still pending
+returns `idempotency_conflict`. Do not retry an uncertain create with a new
+key. Check Connected apps first.
+
+Open a pending activity entry before dispatch. Record the client name, signed-in
+researcher, operation, request ID, target and before and after revision when
+available. A create has no previous revision. Publication leaves the draft
+revision unchanged. For a pin change record the old and new version IDs.
+Finish the entry with the result on success or a definite refusal. If the
+connection fails after dispatch, the save may have succeeded. Leave the entry
+pending until its outcome is known. Show 90 days of activity by app on the
+researcher's Connected apps card. Keep code, readings and request bodies out
+of that feed and telemetry.
+
+### Authoring and publishing
+
+Before writing, call `validate_protocol_json` or `validate_workbook_draft`.
+Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
+`cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.
+Use the MultispeQ validator only for that family. The API still enforces its
+own checks. Reject invalid base64, invalid UTF-8, bidirectional controls and
+invisible formatting in macro source. Identify command cells as device actions
+and show their raw commands before asking to save.
+
+Standalone `PATCH /api/v1/workbooks/{id}` edits the live draft without
+publishing. The experiment Design tab also requests an upgrade after saving.
+Upgrade and attach can publish a snapshot on drift (OJD-2599). An agent
+saves the standalone draft, publishes separately and moves an experiment
+only by an explicit pin change. A draft can reference another owner's
+changing macro. A [published version](/developers/design-decisions/workbook-versioning-adr)
+preserves its dependencies.
+
+Refetch affected resources in the editor after a save and on focus. Adopt
+the new revision only in an idle, clean editor. Preserve local changes during
+an edit, run or autosave and pause conflicting saves for reconciliation.
+Conditional editor writes prevent an older autosave from overwriting the
+agent's changes (OJD-2788).
+
+### Connected runs
+
+Only the researcher starts Run All in the standalone draft editor. Require
+a connected Web Serial or Web Bluetooth device on entry and at execution.
+The current header checks for cells alone. Only connected Run All attempts
+produce reports. Running a single cell produces none.
+
+Record the saved workbook revision at start. For unsaved cells use
+`draftRevision.kind` of `unsaved`, the saved `baseRevision` and `cellsHash`,
+the SHA-256 of RFC 8785 canonical authored cells encoded as UTF-8.
+The researcher can try unsaved source in the editor. The web app sends
+the displayed language and code to `POST /api/v1/macros/execute-inline`.
+Without a source buffer the editor executes the latest saved code by ID.
+A per-task cache could serve stale code after a save on another task. Live
+execution now reads Postgres on every request. Published versions remain
+cached by version.
+
+Use `executionStates[cellId].macroRuns` to match results by execution order
+and device. Capture `codeSource` and the lowercase SHA-256 `codeHash` of
+decoded source bytes on success and failure. Saved code also carries its ID
+and UTC `updatedAt`. Snapshots carry an ID and hash. Inline code has no save
+time and may have no ID. Omit temporary execution IDs. Hash the protocol
+JSON that actually ran using the same canonical encoding as cells because
+the editor may use inline protocol changes.
+
+Each visited step records `cellId`, `kind`, `status`, bounded output and
+any error. Preserve repeated visits and one step per device execution using
+a run-local index. Record branch path, matching conditions, default choice
+and next cell. Omit jumped-over cells. A visited optional question can be
+`skipped`. End on a failed cell after its in-flight devices settle. Use
+`cell_stopped` when a script is missing and cannot start. Keep measurements
+and execution state separate from authored cells and autosave.
+
+Deploy the updated macro runtime images to receive `errorKind`, `message`,
+`availableInputKeys` for normalized object inputs and `missingKey` when
+confirmed. Never infer a key from error text. Apply per-researcher and
+per-operation limits across backend tasks before sandbox invocation, report
+storage and writes. Deduplicate before metering and include retry timing
+on HTTP 429.
+
+### Private results
+
+The editor uploads one report at run end, including failure, cancellation
+or disconnect. Record workbook and run IDs, start and finish times, stop
+reason, device family and transport. Omit serial numbers. Require an
+interactive openJII session for recording reports and listing app activity.
+Reject API-key sessions, OAuth bearer calls and MCP principals for those
+actions. Derive the researcher and organization on the server.
+
+Limit `POST /api/v1/agent-changes/workbooks/{workbookId}/run-results` to
+512 KiB before the general 10 MiB JSON parser. Store at most 256 steps and
+256 KiB of UTF-8 JSON with 4 KiB per output. Trim oversized outputs first.
+Preserve the failure, its revision, missing key and nearby branch decisions.
+Keep complete key names, flag omissions with `outputTruncated` and
+`stepsTruncated`, and preserve the order of retained steps.
+
+Deduplicate by researcher, workbook and run ID. Reject a different report
+under the same key. Return the original result on retry. Expire and purge
+seven days after first receipt or delete with the workbook. Stop retries at
+purge. A failed upload can be retried without another measurement.
+
+`get_workbook_run_result` requires read access and returns the latest
+accessible result or a specific run. Restrict results to the researcher
+and authorized readers in the owning organization. Check membership and
+workbook access. Public workbook visibility never makes measurements public.
+
+## Consequences
+
+The agent reads a failed step showing that `light_value` is missing and
+`light` is available. The client asks before saving the correction to the
+same macro ID. The researcher runs the draft again. With `light` equal to
+12 the result is 24. The branch jumps over `dim` to `finish` and the
+researcher skips the optional question. A run of locally edited source is
+marked inline, so it remains distinguishable from a run of the saved revision.

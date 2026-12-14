@@ -123,12 +123,22 @@ organization's ID and name and your role.
   revision of the content. A later part is read with that revision, and it is
   refused if the item changed after the first part, so parts from two versions
   never join.
-- `find_operation` searches the available API reads by name or description.
+- `find_operation` searches available API operations by name or description.
   It returns up to ten matches with their names, descriptions and input
-  schemas. An exact name returns just that read.
-- `call_operation` runs one of those reads with its exact name and an input
+  schemas. An exact name returns just that operation.
+- `call_operation` runs one of those operations with its exact name and an input
   object that fits its schema. The web API checks your access and the tool
   returns the response in `result`.
+
+Where [direct writes](/developers/design-decisions/agent-writes-adr) are
+enabled, the researcher can opt into `openjii:write` at connection time.
+The client controls when to ask before saving. `save_protocol`, `save_macro`
+and `save_workbook` use the same permission and route checks as the matching
+`call_operation` writes. Disconnecting stops writes immediately. The
+researcher can see the app's changes on its Connected apps card.
+
+`get_workbook_run_result` reads the latest accessible connected run or one
+specific run by ID. The researcher starts each measurement in the draft editor.
 
 An app can also read an item at its address. It gets the same answer as
 `fetch` without an offset. Addresses are not listed as resources.
@@ -139,7 +149,7 @@ Clients must keep cached results separate for each account. On MCP revision
 your access on every read.
 
 After you disconnect an app, it cannot refresh its access token. A token the
-app already holds can still call the tools for up to fifteen minutes after
+app already holds can still read for up to fifteen minutes after
 disconnection, until that token expires. Closing your account stops the tools
 from returning information for your account immediately.
 

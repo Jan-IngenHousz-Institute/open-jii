@@ -573,6 +573,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
+          },
           "organizationId": {
             "anyOf": [
               {
@@ -723,6 +728,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
           },
           "organizationId": {
             "anyOf": [
@@ -888,6 +898,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
           },
           "isUpgradable": {
             "type": "boolean"
@@ -10440,6 +10455,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedVersionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "versionId": {
                     "type": "string",
                     "format": "uuid"
@@ -10479,6 +10498,66 @@
                     "workbookId",
                     "workbookVersionId",
                     "version"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "stale_source"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Refresh the changed resource and reapply your edit to its current revision."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -30652,6 +30731,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -30772,6 +30856,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -30813,6 +30902,66 @@
                     "updatedAt",
                     "organizationId",
                     "visibility"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "idempotency_conflict"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key already identifies a different request. Use a new key for a new action."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -30909,6 +31058,11 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
                     },
                     "organizationId": {
                       "anyOf": [
@@ -31010,6 +31164,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -31109,6 +31268,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -31150,6 +31314,66 @@
                     "updatedAt",
                     "organizationId",
                     "visibility"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "stale_source"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Refresh the changed resource and reapply your edit to its current revision."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -35974,6 +36198,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -36260,6 +36489,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -36301,6 +36535,66 @@
                     "updatedAt",
                     "organizationId",
                     "visibility"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "idempotency_conflict"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key already identifies a different request. Use a new key for a new action."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -36487,6 +36781,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -36587,6 +36886,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -36853,6 +37157,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -36894,6 +37203,66 @@
                     "updatedAt",
                     "organizationId",
                     "visibility"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "stale_source"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Refresh the changed resource and reapply your edit to its current revision."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -41989,6 +42358,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -43043,6 +43417,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -43063,6 +43442,66 @@
                     "createdBy",
                     "createdAt",
                     "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "idempotency_conflict"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key already identifies a different request. Use a new key for a new action."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -43636,6 +44075,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -43715,6 +44159,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -44751,6 +45200,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -44771,6 +45225,66 @@
                     "createdBy",
                     "createdAt",
                     "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "stale_source"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Refresh the changed resource and reapply your edit to its current revision."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -44953,6 +45467,28 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -45520,6 +46056,91 @@
                     "metadata",
                     "createdAt",
                     "createdBy"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "stale_source"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Refresh the changed resource and reapply your edit to its current revision."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "idempotency_conflict"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key already identifies a different request. Use a new key for a new action."
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
