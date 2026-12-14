@@ -281,6 +281,73 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     expect(response.results[0]).toMatchObject({ errorKind, error: message });
   });
 
+  describe("javascript row globals", () => {
+    it.each(["json", "input_data", "ctx"])(
+      "preserves the non-strict this.%s alias",
+      async (name) => {
+        const response = await invoke(JAVASCRIPT_PORT, {
+          script: b64(`return { same: this.${name} === ${name}, reading: this.${name}.reading };`),
+          items: [
+            { id: "first", data: { reading: 2 }, context: { reading: 5 } },
+            { id: "second", data: { reading: 3 }, context: { reading: 7 } },
+          ],
+        });
+        expect(response.results.map((row) => row.output)).toEqual([
+          { same: true, reading: name === "ctx" ? 5 : 2 },
+          { same: true, reading: name === "ctx" ? 7 : 3 },
+        ]);
+      },
+    );
+
+    it("starts each measurement with a fresh global running total", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64("this.total = (this.total || 0) + json.reading; output.total = this.total;"),
+        items: [
+          { id: "first", data: { reading: 2 } },
+          { id: "second", data: { reading: 3 } },
+        ],
+      });
+      expect(response.results.map((row) => row.output?.total)).toEqual([2, 3]);
+    });
+
+    it("freezes context records without inherited keys and keeps local arrays", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          const records = [ctx, ctx.source, ctx.source.items[0]];
+          return {
+            plain: records.every(record => Object.getPrototypeOf(record) === null && !("constructor" in record)),
+            frozen: records.every(Object.isFrozen) && Object.isFrozen(ctx.source.items),
+            array: ctx.source.items instanceof Array,
+          };
+        `),
+        items: [{ id: "one", data: {}, context: { source: { items: [{ value: 1 }] } } }],
+      });
+      expect(response.results[0]?.output).toEqual({ plain: true, frozen: true, array: true });
+    });
+
+    it("prevents deferred cleanup jobs and flushes large sibling results", async () => {
+      const response = await invoke(JAVASCRIPT_PORT, {
+        script: b64(`
+          if (json.register) {
+            const registry = new FinalizationRegistry(() => {});
+            registry.register({}, "cleanup");
+          }
+          return { weakRef: typeof WeakRef, registry: typeof FinalizationRegistry, value: "x".repeat(256 * 1024) };
+        `),
+        items: [
+          { id: "cleanup", data: { register: true } },
+          { id: "good", data: {} },
+        ],
+      });
+      expect(response.results[0]).toMatchObject({ success: false, errorKind: "runtime_error" });
+      expect(response.results[1]?.output).toMatchObject({
+        weakRef: "undefined",
+        registry: "undefined",
+      });
+      expect(response.results[1]?.output?.value).toHaveLength(256 * 1024);
+    });
+  });
+
   describe("javascript errors", () => {
     it.each([
       ["invalid_output", "Wrapper returned invalid JSON"],

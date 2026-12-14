@@ -58,7 +58,8 @@ function executeMacro() {
 ${userCode}
 }
 
-let json, input_data, ctx, output;
+// Top-level var preserves this.json, this.input_data and this.ctx in non-strict macros.
+var json, input_data, ctx, output;
 (() => {
   const { getOwnPropertyDescriptor, freeze, values } = Object;
   const { parse, stringify } = JSON;
@@ -102,9 +103,10 @@ let json, input_data, ctx, output;
     return isError(error) ? "" : unreadable;
   }
 
-  function deepFreeze(value) {
+  function freezeContext(value) {
     if (value !== null && typeof value === "object") {
-      for (const entry of values(value)) deepFreeze(entry);
+      if (!Array.isArray(value)) Object.setPrototypeOf(value, null);
+      for (const entry of values(value)) freezeContext(entry);
       freeze(value);
     }
     return value;
@@ -115,7 +117,7 @@ let json, input_data, ctx, output;
     const item = parse(inputJSON);
     json = item.data;
     input_data = parse(inputJSON).data;
-    ctx = deepFreeze(item.context ?? {});
+    ctx = freezeContext(item.context ?? {});
     output = { __proto__: null };
     const result = executeMacro();
     invalidOutput = true;
@@ -158,6 +160,8 @@ for (const item of batchItems) {
     Date: undefined,
     performance: undefined,
     Temporal: undefined,
+    FinalizationRegistry: undefined,
+    WeakRef: undefined,
     globalThis: undefined,
     Function: undefined,
     eval: undefined,
@@ -189,4 +193,5 @@ for (const item of batchItems) {
   }
 }
 
-console.log(stringify({ status: "success", results }));
+// Wait for the pipe to flush before exiting, including for large batches.
+process.stdout.write(stringify({ status: "success", results }) + "\n", () => process.exit(0));
