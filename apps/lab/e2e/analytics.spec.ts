@@ -117,10 +117,13 @@ for (const service of ["lab", "web"]) {
     await page.click("button");
     await expect.poll(() => t.requests.includes("s/")).toBe(true);
     await page.evaluate(() => Reflect.get(window, "client").setUser({ id: "member" }));
+    const distinctId = () => page.evaluate(() => Reflect.get(window, "sdk").get_distinct_id());
+    expect(await distinctId()).toBe("member");
     await page.evaluate(() => Reflect.get(window, "client").setUser(null));
     await inventory(page, true);
     await page.reload();
     await inventory(page, true);
+    expect(await distinctId()).not.toBe("member");
     await page.context().clearCookies({ name: consent });
     await inventory(page, undefined);
     await page.reload();
@@ -215,18 +218,28 @@ for (const service of ["lab", "web"]) {
     },
   );
 
-  test(service + " consent before the lazy import resolves", async ({ page }) => {
-    const t = await setup(page, service);
-    await page.addInitScript(() =>
-      Object.assign(window, {
-        hold: new Promise<void>((resolve) => Reflect.set(window, "resumeSDK", resolve)),
-      }),
+  for (const accept of [true, false]) {
+    test(
+      service + (accept ? " accepts" : " declines") + " before the lazy import resolves",
+      async ({ page }) => {
+        const t = await setup(page, service);
+        await page.addInitScript(() =>
+          Object.assign(window, {
+            hold: new Promise<void>((resolve) => Reflect.set(window, "resumeSDK", resolve)),
+          }),
+        );
+        await page.goto(t.origin);
+        await choose(page, accept);
+        const resume = () => page.evaluate(() => Reflect.get(window, "resumeSDK")());
+        await resume();
+        await inventory(page, accept, !accept);
+        await page.reload();
+        await resume();
+        await inventory(page, accept, !accept);
+        if (!accept) expect(t.requests).not.toContain("s/");
+      },
     );
-    await page.goto(t.origin);
-    await choose(page, true);
-    await page.evaluate(() => Reflect.get(window, "resumeSDK")());
-    await inventory(page, true);
-  });
+  }
   test(service + " toolbar links require acceptance", async ({ page }) => {
     const t = await setup(page, service);
     await page.goto(t.origin + "/" + state);
