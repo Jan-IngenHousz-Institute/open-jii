@@ -179,7 +179,20 @@ export function serializeDraft(body: unknown): string {
   return tokens.join("");
 }
 
-export const READ_POSTS: readonly ReadPost[] = [];
+export const READ_POSTS: readonly ReadPost[] = [
+  enrolReadPost(
+    "protocols",
+    "validateProtocolJson",
+    "Check MultispeQ protocol JSON before saving. Supply family and code. Check unknown fields " +
+      "against the firmware reference before removing them. This never saves or runs the protocol.",
+  ),
+  enrolReadPost(
+    "workbooks",
+    "validateWorkbookDraft",
+    "Check draft cells, branch targets and access to saved protocols and macros. Leave out answers " +
+      "and outputs. This never saves or runs the workbook.",
+  ),
+];
 
 /** The top-level field that takes the most of an encoded query string. */
 function longestField(search: string): string {

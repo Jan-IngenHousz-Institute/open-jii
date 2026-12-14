@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import { zDraftValidation } from "@repo/api/domains/agent-change/draft.schema";
 import { zExperimentDataResponse } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   zListExperimentTablesToolOutput,
@@ -55,7 +56,7 @@ import {
 } from "./internal-operation-dispatch";
 import type { OperationLimits } from "./internal-operation-dispatch";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
-import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
+import { ENROLLED_OPERATIONS, READ_POSTS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
@@ -1309,7 +1310,126 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     }
   }
 
-  it("answers and refuses every enrolled read as the web API does for each researcher", async () => {
+  it("matches the web API for both draft reads, including private and missing references", async () => {
+    const { owner, other, protocol, macro } = await fixtures();
+    const protocolName = "protocols.validateProtocolJson";
+    const workbookName = "workbooks.validateWorkbookDraft";
+    const paths = {
+      [protocolName]: app.resolveOrpcPath(contract.protocols.validateProtocolJson),
+      [workbookName]: app.resolveOrpcPath(contract.workbooks.validateWorkbookDraft),
+    };
+    expect(READ_POSTS.map(({ name }) => name).sort()).toEqual(Object.keys(paths).sort());
+    const workbook = (protocolId: string, macroId: string) => ({
+      cells: [
+        { id: "reading", type: "protocol", payload: { protocolId, version: 1 } },
+        { id: "analysis", type: "macro", payload: { macroId, language: "python" } },
+      ],
+    });
+
+    await withClients([owner.token, other.token], async (mine, theirs) => {
+      async function compare(
+        client: Mcp,
+        researcher: Researcher,
+        name: keyof typeof paths,
+        input: Record<string, unknown>,
+      ) {
+        const web = await app
+          .post(paths[name])
+          .set("Cookie", researcher.cookie)
+          .send(input)
+          .expect(200);
+        const tool = await call(client, name, input);
+        expect(tool.isError).not.toBe(true);
+        const result: unknown = web.body;
+        expect(tool.structuredContent).toEqual({ result });
+        return zDraftValidation.parse(result);
+      }
+
+      const tools = (await mine.listTools()).tools;
+      expect(tools.find(({ name }) => name === "call_operation")?.annotations?.readOnlyHint).toBe(
+        true,
+      );
+      for (const [name, field, invalid] of [
+        [protocolName, "family", { family: "mobile", code: [] }],
+        [workbookName, "cells", { cells: {} }],
+      ] as const) {
+        const found = await mine.callTool({ name: "find_operation", arguments: { query: name } });
+        const { operations } = z
+          .object({
+            operations: z.tuple([
+              z.object({
+                name: z.literal(name),
+                requiredScope: z.undefined().optional(),
+                inputSchema: z.record(z.string(), z.unknown()),
+              }),
+            ]),
+          })
+          .parse(found.structuredContent);
+        expect(z.fromJSONSchema(operations[0].inputSchema).safeParse(invalid).success).toBe(false);
+        await app.post(paths[name]).set("Cookie", owner.cookie).send(invalid).expect(400);
+        const refused = await call(mine, name, invalid);
+        expect(refused.isError).toBe(true);
+        const [issue] = z
+          .tuple([z.object({ type: z.literal("text"), text: z.string() })])
+          .parse(refused.content);
+        expect(issue.text).toContain(field);
+        await app
+          .post(paths[name])
+          .set("Authorization", `Bearer ${owner.token}`)
+          .send(invalid)
+          .expect(401);
+      }
+
+      const valid = await compare(mine, owner, protocolName, {
+        family: "multispeq",
+        code: [{ averages: 1 }],
+      });
+      expect(valid).toEqual({ ok: true, diagnostics: [] });
+      const invalid = await compare(theirs, other, protocolName, {
+        family: "multispeq",
+        code: [{ averages: 0, firmware_marker: "draft-input-marker".repeat(600) }],
+      });
+      expect(invalid.diagnostics.map(({ level }) => level)).toEqual(["error", "warning"]);
+
+      const saved = workbook(protocol.id, macro.id);
+      expect(await compare(mine, owner, workbookName, saved)).toEqual({
+        ok: true,
+        diagnostics: [],
+      });
+      const hidden = await compare(theirs, other, workbookName, saved);
+      expect(hidden.diagnostics.map(({ code }) => code)).toEqual([
+        "missing-protocol",
+        "missing-macro",
+      ]);
+      expect(
+        await compare(
+          theirs,
+          other,
+          workbookName,
+          workbook(crypto.randomUUID(), crypto.randomUUID()),
+        ),
+      ).toEqual(hidden);
+
+      let nested: unknown = null;
+      for (let i = 0; i < 5_000; i++) nested = [nested];
+      for (const result of [
+        await compare(mine, owner, protocolName, { family: "multispeq", code: nested }),
+        await compare(mine, owner, workbookName, { cells: [nested] }),
+      ]) {
+        expect(result).toMatchObject({ ok: false, diagnostics: [{ code: "draft-too-large" }] });
+      }
+
+      const recorded = written.join("\n");
+      for (const name of [protocolName, workbookName]) {
+        expect(written.some((line) => line.includes("MCP call") && line.includes(name))).toBe(true);
+      }
+      expect(recorded).not.toMatch(
+        /draft-input-marker|firmware_marker|missing-macro|unrecognized_keys/,
+      );
+    });
+  });
+
+  it("answers and refuses every enrolled GET as the web API does for each researcher", async () => {
     const f = await fixtures();
     const searchTerm = "chlorophyll & ü/+";
     // One entry per enrolled read: a read joins the catalogue only with its comparison here.
