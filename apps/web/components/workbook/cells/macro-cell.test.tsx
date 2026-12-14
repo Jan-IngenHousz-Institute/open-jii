@@ -15,6 +15,7 @@ import { describe, it, expect, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 import type { MacroCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 
+import { DraftMacroContext, type DraftMacro } from "../draft-macro-context";
 import { WorkbookEntitySavedProvider } from "../workbook-entity-saved-context";
 import { MacroCellComponent } from "./macro-cell";
 
@@ -98,6 +99,66 @@ describe("MacroCellComponent", () => {
       const textarea = screen.getByRole("textbox");
       expect(textarea).toHaveValue("print('hello')");
     });
+  });
+
+  it("does not register an error message as source if decoding fails", async () => {
+    server.mount(contract.macros.getMacro, { body: { ...baseMacro, code: "%%%" } });
+    const register = vi.fn();
+    render(
+      <DraftMacroContext.Provider value={register}>
+        <MacroCellComponent cell={cell} onUpdate={vi.fn()} onDelete={vi.fn()} />
+      </DraftMacroContext.Provider>,
+    );
+    expect(await screen.findByText("Could not load macro code")).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("updates clean siblings after a save but keeps pending and failed edits", async () => {
+    const queryClient = new QueryClient();
+    const drafts = new Map<string, DraftMacro>();
+    const sibling = { ...cell, id: "cell-2" };
+    const register = (id: string, draft: DraftMacro) => {
+      drafts.set(id, draft);
+      return () => {
+        drafts.delete(id);
+      };
+    };
+    server.mount(contract.macros.getMacro, { body: baseMacro });
+    const user = userEvent.setup();
+    render(
+      <DraftMacroContext.Provider value={register}>
+        <MacroCellComponent cell={cell} onUpdate={vi.fn()} onDelete={vi.fn()} />
+        <MacroCellComponent cell={sibling} onUpdate={vi.fn()} onDelete={vi.fn()} />
+      </DraftMacroContext.Provider>,
+      { queryClient },
+    );
+    const [first, second] = await screen.findAllByRole("textbox");
+    const shared = "print('hello') # shared";
+    const saved = { ...baseMacro, code: btoa(shared) };
+    server.mount(contract.macros.getMacro, { body: saved });
+    const put = server.mount(contract.macros.updateMacro, { body: saved });
+    await user.type(first, " # shared");
+    await waitFor(() => expect(second).toHaveValue(shared), { timeout: 3000 });
+    expect(drafts.get(sibling.id)?.code).toBe(shared);
+    expect(put.calls).toHaveLength(1);
+
+    const failed = server.mount(contract.macros.updateMacro, { status: 400 });
+    await user.type(second, " # local");
+    const refetch = async (code: string) => {
+      server.mount(contract.macros.getMacro, {
+        body: { ...baseMacro, code: btoa(code), language: "r" },
+      });
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(first).toHaveValue(code));
+      expect(drafts.get(cell.id)).toMatchObject({ language: "r", code });
+      expect(second).toHaveValue(shared + " # local");
+      expect(drafts.get(sibling.id)?.code).toBe(shared + " # local");
+    };
+    await refetch("print(2)");
+    await waitFor(() => expect(failed.called).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    await refetch("print(3)");
+    expect(failed.calls).toHaveLength(1);
   });
 
   it("shows a loading spinner while macro data is fetching", () => {

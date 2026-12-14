@@ -8,13 +8,14 @@ import { useMacroCreate } from "@/hooks/macro/useMacroCreate/useMacroCreate";
 import { useMacroUpdate } from "@/hooks/macro/useMacroUpdate/useMacroUpdate";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
-import { decodeBase64, encodeBase64 } from "@/util/base64";
+import { encodeBase64 } from "@/util/base64";
 import { Check, Code, Copy, ExternalLink, GitFork, Loader2 } from "lucide-react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
 import type { MacroLanguage } from "@repo/api/domains/macro/macro.schema";
 import type { MacroCell as MacroCellType } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { decodeBase64Text } from "@repo/api/transforms/base64-text";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -77,7 +78,14 @@ export function MacroCellComponent({
   const macroLoading = !useSnapshot && liveLoading;
   const macroName = macroData?.name;
   const rawCode = useSnapshot ? snapshot.code : (macroData?.code ?? null);
-  const macroCode = rawCode ? decodeBase64(rawCode) : null;
+  const macroCode = useMemo(() => {
+    if (!rawCode) return null;
+    try {
+      return decodeBase64Text(rawCode);
+    } catch {
+      return null;
+    }
+  }, [rawCode]);
   // Live row in edit mode, pinned language in snapshot mode; the cell payload
   // copy is only a fallback because it can go stale.
   const macroLanguage = useSnapshot ? snapshot.language : macroData?.language;
@@ -100,23 +108,26 @@ export function MacroCellComponent({
   const { mutateAsync: forkMacro, isPending: isForking } = useMacroCreate();
   const onEntitySaved = useWorkbookEntitySaved();
 
-  const [localCode, setLocalCode] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (macroCode != null && localCode == null) {
-      setLocalCode(macroCode);
-    }
-  }, [macroCode, localCode]);
+  const [localCode, setLocalCode] = useState(macroCode);
+  const [revision, setRevision] = useState({ code: macroCode, adopted: false });
 
   const registerDraftMacro = useContext(DraftMacroContext);
   const displayedCode = localCode ?? macroCode;
   useLayoutEffect(() => {
-    if (!registerDraftMacro || useSnapshot || macroLoading || displayedCode == null) return;
+    if (
+      !registerDraftMacro ||
+      useSnapshot ||
+      macroLoading ||
+      macroCode == null ||
+      displayedCode == null
+    )
+      return;
     return registerDraftMacro(cell.id, { macroId, language: displayLanguage, code: displayedCode });
   }, [
     registerDraftMacro,
     useSnapshot,
     macroLoading,
+    macroCode,
     cell.id,
     macroId,
     displayLanguage,
@@ -145,6 +156,18 @@ export function MacroCellComponent({
     save,
     enabled: isEditable && localCode != null,
   });
+
+  // Another cell can save this same macro. Only replace a clean editor, and
+  // rebase its autosave so the refetch doesn't cause a second write.
+  const { rebase } = autosave;
+  if (!autosave.isSaving && revision.code !== macroCode) {
+    const adopted = !autosave.hasError && (localCode == null || localCode === autosave.savedKey);
+    setRevision({ code: macroCode, adopted });
+    if (adopted) setLocalCode(macroCode);
+  }
+  useLayoutEffect(() => {
+    if (revision.adopted) rebase();
+  }, [revision, rebase]);
 
   const handleCopy = () => {
     void copy(displayedCode ?? "");
