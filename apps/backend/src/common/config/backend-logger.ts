@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import type { Options } from "pino-http";
 
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
