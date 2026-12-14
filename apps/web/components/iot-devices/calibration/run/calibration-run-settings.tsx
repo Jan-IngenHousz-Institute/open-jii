@@ -22,7 +22,7 @@ export function CalibrationRunSettings({ settings }: { settings: CalibrationRunP
     return (
       <div key={name} className="contents">
         <dt className="text-muted-foreground">{name}</dt>
-        <dd className="truncate font-mono text-xs">{formatSetting(value)}</dd>
+        <dd className="whitespace-pre-wrap break-all font-mono text-xs">{formatSetting(value)}</dd>
       </div>
     );
   }
