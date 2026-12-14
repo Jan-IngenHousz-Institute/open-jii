@@ -54,13 +54,15 @@ export const zMacroCell = zBaseCell.extend({
   payload: zMacroPayload,
 });
 
+const MAX_QUESTION_NAME_LENGTH = 64;
+
 export const zQuestionCell = zBaseCell.extend({
   type: z.literal("question"),
   // Data pipeline canonicalises this into a column key in `questions_data`; must be unique within the workbook.
   name: z
     .string()
     .min(1, "Question name is required")
-    .max(64, "Question name must be 64 characters or less"),
+    .max(MAX_QUESTION_NAME_LENGTH, "Question name must be 64 characters or less"),
   question: zExperimentQuestionContent,
   answer: z.string().optional(),
   isAnswered: z.boolean().optional().default(false),
@@ -133,22 +135,30 @@ export const zWorkbookCell = z.union([
 // serialize, otherwise oRPC output validation turns one legacy row into a 500.
 export const zWorkbookCellArray = z.array(zWorkbookCell);
 
+export function checkQuestionName(
+  name: string,
+  index: number,
+  seen: Set<string>,
+  ctx: z.RefinementCtx,
+) {
+  if (name.length > MAX_QUESTION_NAME_LENGTH) return;
+  const canonical = sanitizeQuestionLabel(name);
+  if (seen.has(canonical)) {
+    ctx.addIssue({
+      code: "custom",
+      params: { diagnosticCode: "duplicate-question-name" },
+      path: [index, "name"],
+      message: "Question names must be unique after normalization. Choose a different name",
+    });
+  }
+  seen.add(canonical);
+}
+
 // Input-side variant with cross-cell rules; use wherever clients submit cells.
 export const zWorkbookCellArrayInput = zWorkbookCellArray.superRefine((cells, ctx) => {
-  // Canonicalised duplicate names collide as column keys in `questions_data` and lose answers. Mirrors zFlowGraph.
-  const seen = new Map<string, number>();
+  const names = new Set<string>();
   cells.forEach((cell, index) => {
-    if (cell.type !== "question") return;
-    const canonical = sanitizeQuestionLabel(cell.name);
-    if (seen.has(canonical)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Question cell name "${cell.name}" must be unique`,
-        path: [index, "name"],
-      });
-      return;
-    }
-    seen.set(canonical, index);
+    if (cell.type === "question") checkQuestionName(cell.name, index, names, ctx);
   });
 });
 
