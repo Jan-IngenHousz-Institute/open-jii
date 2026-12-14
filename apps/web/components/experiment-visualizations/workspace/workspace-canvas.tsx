@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import type { Control } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
-import { zExperimentChartDataConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { zExperimentChartDataConfigForWrite } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
 import { useTranslation } from "@repo/i18n";
@@ -55,7 +55,7 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
   const hasAnyColumn = configuredSources.length > 0;
   const joinReady = isDataJoinValid(dataConfig.join);
   const validation = useMemo(
-    () => zExperimentChartDataConfig.safeParse(sanitizeDataConfigForSave(dataConfig)),
+    () => zExperimentChartDataConfigForWrite.safeParse(sanitizeDataConfigForSave(dataConfig)),
     [dataConfig],
   );
   const dataConfigReady = validation.success;

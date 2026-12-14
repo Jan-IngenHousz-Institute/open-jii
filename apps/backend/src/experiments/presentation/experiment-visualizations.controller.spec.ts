@@ -147,7 +147,7 @@ describe("ExperimentVisualizationsController", () => {
     const malformedConfigs = [
       {
         ...validDataConfig,
-        filters: [{ column: "school", operator: "equals", value: "" }],
+        filters: [{ column: "school", operator: "near", value: "A" }],
       },
       { ...validDataConfig, dataSources: [{ role: "unknown" }] },
     ];
@@ -187,6 +187,27 @@ describe("ExperimentVisualizationsController", () => {
         .withAuth(testUserId)
         .expect(StatusCodes.OK)
         .expect([]);
+    });
+
+    it("reads a chart saved with an unfinished filter", async () => {
+      const unfinished = {
+        ...validDataConfig,
+        filters: [{ column: "school", operator: "equals", value: "" }],
+      };
+      const row = await insertVisualization(unfinished);
+      const listPath = testApp.resolveOrpcPath(contract.experiments.listExperimentVisualizations, {
+        id: readableExperimentId,
+      });
+      const path = testApp.resolveOrpcPath(contract.experiments.getExperimentVisualization, {
+        id: readableExperimentId,
+        visualizationId: row.id,
+      });
+
+      const list = await testApp.get(listPath).withAuth(testUserId).expect(StatusCodes.OK);
+      const read = await testApp.get(path).withAuth(testUserId).expect(StatusCodes.OK);
+
+      expect(list.body).toEqual([expect.objectContaining({ id: row.id })]);
+      expect(read.body).toMatchObject({ id: row.id, dataConfig: unfinished });
     });
 
     it.each(malformedConfigs)(

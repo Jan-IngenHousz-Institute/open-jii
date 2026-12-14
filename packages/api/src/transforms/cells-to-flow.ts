@@ -43,7 +43,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
         cell.id,
         "measurement",
         cell.payload.name?.trim()
-          ? cell.payload.name
+          ? cell.payload.name.slice(0, 64)
           : `Protocol ${cell.payload.protocolId.slice(0, 8)}`,
         { protocolId: cell.payload.protocolId },
         isStart,
@@ -71,7 +71,9 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
       return makeNode(
         cell.id,
         "analysis",
-        cell.payload.name?.trim() ? cell.payload.name : `Macro ${cell.payload.macroId.slice(0, 8)}`,
+        cell.payload.name?.trim()
+          ? cell.payload.name.slice(0, 64)
+          : `Macro ${cell.payload.macroId.slice(0, 8)}`,
         { macroId: cell.payload.macroId },
         isStart,
       );

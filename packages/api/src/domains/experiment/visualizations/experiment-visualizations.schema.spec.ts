@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   zCreateExperimentVisualizationBody,
   zExperimentChartDataConfig,
+  zExperimentChartDataConfigForWrite,
   zExperimentChartFamily,
   zExperimentChartType,
   zExperimentDataSourceConfig,
@@ -89,6 +90,17 @@ describe("zExperimentChartDataConfig", () => {
       aggregation: { functions: [{ column: "temp", function: "avg" }] },
     });
     expect(parsed.filters).toHaveLength(1);
+  });
+
+  it.each([
+    { column: "", operator: "equals", value: "A" },
+    { column: "site", operator: "equals", value: "" },
+    { column: "site", operator: "in", value: [] },
+  ])("reads a chart saved with an unfinished filter but refuses to save one", (filter) => {
+    const dataConfig = { tableName: "raw_data", dataSources: [source], filters: [filter] };
+
+    expect(zExperimentChartDataConfig.safeParse(dataConfig).success).toBe(true);
+    expect(zExperimentChartDataConfigForWrite.safeParse(dataConfig).success).toBe(false);
   });
 });
 
@@ -255,14 +267,14 @@ describe("ordered aggregate chart saves", () => {
       false,
     );
     expect(
-      zExperimentChartDataConfig.safeParse({
+      zExperimentChartDataConfigForWrite.safeParse({
         ...config,
         dataSources: [previous],
         aggregation: { groupBy: [{ column: "sensor" }] },
       }).success,
     ).toBe(false);
     expect(
-      zExperimentChartDataConfig.safeParse({
+      zExperimentChartDataConfigForWrite.safeParse({
         ...config,
         dataSources: [{ ...source, aggregate: "avg" }],
         aggregation: {
@@ -271,7 +283,7 @@ describe("ordered aggregate chart saves", () => {
       }).success,
     ).toBe(false);
     expect(
-      zExperimentChartDataConfig.safeParse({
+      zExperimentChartDataConfigForWrite.safeParse({
         ...config,
         dataSources: [previous, { ...source, aggregate: "cumsum" }],
       }).success,
@@ -320,8 +332,10 @@ describe("ordered aggregate chart saves", () => {
       { aggregate: "latest", orderColumn: "timestamp", partitionColumn: "sensor" },
     ]) {
       expect(
-        zExperimentChartDataConfig.safeParse({ ...config, dataSources: [{ ...source, ...fields }] })
-          .success,
+        zExperimentChartDataConfigForWrite.safeParse({
+          ...config,
+          dataSources: [{ ...source, ...fields }],
+        }).success,
       ).toBe(false);
     }
   });
