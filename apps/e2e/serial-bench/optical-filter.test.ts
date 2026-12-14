@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BENCH_FILTERS, OpticalFilter } from "./optical-filter.ts";
+import { OpticalFilter } from "./optical-filter.ts";
 
 describe("OpticalFilter", () => {
   it("passes most light at its centre and leaks a little far from it", () => {
@@ -24,13 +24,5 @@ describe("OpticalFilter", () => {
 
     expect(clear).toBeGreaterThan(0.05);
     expect(clear).toBeLessThan(Math.max(...spectrum));
-  });
-
-  it("names fifteen filters with distinct spectra", () => {
-    const names = new Set(BENCH_FILTERS.map((filter) => filter.name));
-    const spectra = new Set(BENCH_FILTERS.map((filter) => filter.spectrum().join(",")));
-
-    expect(names.size).toBe(15);
-    expect(spectra.size).toBe(15);
   });
 });

@@ -1,7 +1,6 @@
 import { test } from "../serial-bench/bench-fixture.ts";
 import { BenchModel } from "../serial-bench/bench-model.ts";
 import type { MiniParTruth } from "../serial-bench/bench-model.ts";
-import { CalibrationApi } from "../serial-bench/calibration-api.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 import { BENCH_FILTERS } from "../serial-bench/optical-filter.ts";
@@ -23,7 +22,7 @@ const TRUTH: MiniParTruth = {
 };
 
 /** The seeded sweep: the bare lamp, its ten filters and the dark cap. */
-const SWEEP = new SpectralSweep(BENCH_FILTERS.slice(0, 10));
+const SWEEP = new SpectralSweep(BENCH_FILTERS);
 
 const COLLINEAR = "channel readings are too close to collinear to determine the coefficients";
 
@@ -35,7 +34,7 @@ test("rejects the seeded manual MiniPAR spectral calibration at Review for condi
   serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
   const wizard = new CalibrationWizardPage(page);
 
-  const deviceId = await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
   await wizard.start(PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
 
@@ -45,7 +44,4 @@ test("rejects the seeded manual MiniPAR spectral calibration at Review for condi
   }
 
   await wizard.expectRejected(2, COLLINEAR);
-
-  const conditionNumber = await new CalibrationApi(page.request).latestConditionNumber(deviceId);
-  console.log(`condition number, 11 sources: ${String(conditionNumber)}`);
 });

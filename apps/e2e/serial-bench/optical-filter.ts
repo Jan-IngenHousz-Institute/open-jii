@@ -40,7 +40,7 @@ export class OpticalFilter {
   }
 }
 
-/** The bench's filters, the seeded procedure's ten first. */
+/** The filters the seeded spectral procedure sweeps through. */
 export const BENCH_FILTERS = [
   new OpticalFilter("filter e002", 415),
   new OpticalFilter("filter e003", 445),
@@ -52,9 +52,4 @@ export const BENCH_FILTERS = [
   new OpticalFilter("filter e013", 680),
   new OpticalFilter("filter e015", 760),
   new OpticalFilter("filter e017", 900),
-  new OpticalFilter("filter e005", 430),
-  new OpticalFilter("filter e006", 500),
-  new OpticalFilter("filter e011", 610),
-  new OpticalFilter("filter e012", 655),
-  new OpticalFilter("filter e014", 720),
 ];
