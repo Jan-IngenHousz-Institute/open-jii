@@ -96,6 +96,33 @@ async function inventory(
     .toEqual(expected);
 }
 
+// Declining does not generate a page view. Queue a known cookieless
+// navigation so the beacon assertion cannot pass on an incidental SDK event.
+async function flushDeclinedNavigation(page: Page) {
+  await page.waitForFunction(() => Reflect.get(window, "sdk").config.persistence === "memory");
+  await page.evaluate(() => {
+    history.pushState({}, "", "/declined-control");
+    Reflect.get(window, "client").pageChanged();
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  });
+}
+
+function isDeclinedNavigation({
+  path,
+  cookie,
+  data,
+}: {
+  path: string;
+  cookie: string;
+  data: unknown;
+}) {
+  return (
+    path === "e/" &&
+    cookie.includes(consent + "=0") &&
+    JSON.stringify(data).includes("/declined-control")
+  );
+}
+
 for (const service of ["lab", "web"]) {
   test(
     service + " counts router commits once across account and consent changes",
@@ -251,12 +278,10 @@ for (const service of ["lab", "web"]) {
       await inventory(page, undefined);
       await choose(page, false);
       await inventory(page, false, true);
-      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-      await expect
-        .poll(() => t.bodies.some((b) => b.cookie.includes(consent + "=0") && b.path === "e/"))
-        .toBe(true);
+      await flushDeclinedNavigation(page);
+      await expect.poll(() => t.bodies.some(isDeclinedNavigation)).toBe(true);
       expect(t.requests).not.toContain("s/");
-      await page.reload();
+      await page.goto(t.origin);
       await choose(page, true);
       await inventory(page, true, true);
       await page.click("button");
@@ -297,12 +322,8 @@ for (const service of ["lab", "web"]) {
         window.dispatchEvent(new PageTransitionEvent("pagehide"));
       }, consent);
       await inventory(page, false);
-      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-      await expect
-        .poll(() =>
-          t.bodies.slice(start).some((b) => b.path === "e/" && b.cookie.includes(consent + "=0")),
-        )
-        .toBe(true);
+      await flushDeclinedNavigation(page);
+      await expect.poll(() => t.bodies.slice(start).some(isDeclinedNavigation)).toBe(true);
       const later = t.bodies.slice(start);
       expect(JSON.stringify(later)).not.toContain("test_queue");
       expect(later.some((b) => b.path === "s/")).toBe(false);
