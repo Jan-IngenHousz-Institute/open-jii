@@ -1,0 +1,43 @@
+import type { Page } from "@playwright/test";
+
+import { test as base } from "../fixtures.ts";
+import { SerialBench } from "./serial-bench.ts";
+import { serialStandInScript } from "./serial-stand-in.ts";
+import type { SerialStandIn } from "./serial-stand-in.ts";
+
+declare global {
+  interface Window {
+    serialBench?: SerialStandIn;
+  }
+}
+
+/** Installs the simulated serial ports in the page and returns the Node side that drives them. */
+export async function attachSerialBench(page: Page): Promise<SerialBench> {
+  const bench = new SerialBench({
+    deliver: (portId, chunk) =>
+      page.evaluate(({ id, text }) => window.serialBench?.deliver(id, text), {
+        id: portId,
+        text: chunk,
+      }),
+    unplug: (portId) => page.evaluate((id) => window.serialBench?.unplug(id), portId),
+  });
+
+  await page.exposeBinding("serialBenchRequestPort", () => bench.requestPort());
+  await page.exposeBinding("serialBenchWrite", (_source, portId: string, text: string) => {
+    bench.write(portId, text);
+  });
+  await page.addInitScript({ content: serialStandInScript() });
+
+  // With a PostHog key set the browser's analytics client starts, and its calls would fail
+  // the browser error check.
+  await page.route("**/ingest/**", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+  );
+  return bench;
+}
+
+export const test = base.extend<{ serialBench: SerialBench }>({
+  serialBench: async ({ page }, use) => {
+    await use(await attachSerialBench(page));
+  },
+});
