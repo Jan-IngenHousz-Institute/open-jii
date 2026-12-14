@@ -1,3 +1,17 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 0daf907fe8896bae4767f1590d0712f0feb6e628..cbbff6964088d3ca2f9615dbdc44e10a3c23d915 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -32,6 +32,9 @@ android {
+         versionCode 1
+         versionName "1.0"
+     }
++    buildFeatures {
++        buildConfig true
++    }
+     lintOptions {
+         abortOnError false
+     }
 diff --git a/android/src/main/java/kjd/reactnative/bluetooth/RNBluetoothClassicModule.java b/android/src/main/java/kjd/reactnative/bluetooth/RNBluetoothClassicModule.java
 index 56a30b67c42c6649843abadb12d23512ffe722f7..5b47d0a8643f5c80ed429062a0a28c307b02ba71 100644
 --- a/android/src/main/java/kjd/reactnative/bluetooth/RNBluetoothClassicModule.java

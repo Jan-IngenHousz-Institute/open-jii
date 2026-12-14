@@ -15,7 +15,7 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let subscription: ReturnType<typeof AppState.addEventListener> | null = null;
-let lastState: AppStateStatus = AppState.currentState;
+let lastState: typeof AppState.currentState = AppState.currentState;
 
 // Cooldown collapses rapid background→active flaps (Android permission /
 // location dialogs briefly background the app even when the user perceives

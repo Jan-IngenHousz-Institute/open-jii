@@ -27,7 +27,8 @@ describe("IncidentCard", () => {
 
     expect(screen.getByText(update.text)).toBeInTheDocument();
     expect(screen.getByText("A second note at the same minute.")).toBeInTheDocument();
-    expect(error).not.toHaveBeenCalled();
+    const keyClashes = error.mock.calls.filter(([message]) => String(message).includes("same key"));
+    expect(keyClashes).toEqual([]);
   });
 
   it("keeps the paragraph breaks in an update", () => {

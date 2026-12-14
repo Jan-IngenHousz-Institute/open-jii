@@ -89,7 +89,7 @@ export function DiscoverResults<Row extends { id: string }>({
           <View className="py-6">
             <ActivityIndicator size="small" color={brand} />
           </View>
-        ) : null
+        ) : undefined
       }
       onEndReachedThreshold={0.5}
       onEndReached={

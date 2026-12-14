@@ -31,7 +31,7 @@ export function PythonMacroProvider({ children }: { children: React.ReactNode })
   const runtimeStatusRef = useRef<RuntimeStatus>("loading");
   // A new key remounts the WebView, which is how a failed runtime downloads again.
   const [sandboxKey, setSandboxKey] = useState(0);
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<object>>(null);
 
   const runPythonMacro = useCallback(
     async (
@@ -146,7 +146,7 @@ export function PythonMacroProvider({ children }: { children: React.ReactNode })
           pointerEvents: "none",
         }}
       >
-        <WebView
+        <WebView<object>
           key={sandboxKey}
           ref={webViewRef}
           originWhitelist={["*"]}
