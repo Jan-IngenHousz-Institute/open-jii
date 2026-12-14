@@ -5,7 +5,7 @@ export const { candidates } = JSON.parse(readFileSync(new URL("./models.json", i
 const taskIds = JSON.parse(readFileSync(new URL("./tasks.json", import.meta.url))).map((t) => t.id);
 const USD = 1_000_000;
 const LIMIT = 150 * USD;
-const PRIOR = 3 * USD;
+
 export function price(name, inputs, outputs, bytesIn, bytesOut) {
   const [a, b] = candidates["databricks-" + name].usdPerMillion ?? [8, 40];
   const kb = Math.ceil(bytesIn / 1000) + Math.ceil(bytesOut / 1000);
@@ -15,8 +15,23 @@ export function price(name, inputs, outputs, bytesIn, bytesOut) {
 export class SpendLimit extends Error {}
 export class Ledger {
   #db;
-  constructor(path) {
+  #ids;
+  constructor(path, hardIds = null) {
+    this.#ids = hardIds ?? taskIds;
+    if (hardIds && (hardIds.length !== 30 || new Set(hardIds).size !== 30))
+      throw Error("Expected 30 hard tasks");
     this.#db = new DatabaseSync(path, { timeout: 5000 });
+    const suite = this.hard ? "hard" : "easy";
+    if (
+      this.hard &&
+      this.#db.prepare("SELECT name FROM sqlite_master WHERE name='charges'").get() &&
+      !this.#db.prepare("SELECT name FROM sqlite_master WHERE name='suite'").get()
+    )
+      throw Error("Existing easy ledger");
+    this.#db.exec("CREATE TABLE IF NOT EXISTS suite (id INTEGER PRIMARY KEY, name TEXT NOT NULL)");
+    this.#db.prepare("INSERT OR IGNORE INTO suite(id,name) VALUES(1,?)").run(suite);
+    if (this.#db.prepare("SELECT name FROM suite WHERE id=1").get().name !== suite)
+      throw Error("Separate ledgers required");
     this.#db.exec(`CREATE TABLE IF NOT EXISTS charges (
     id INTEGER PRIMARY KEY, stage TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, step INTEGER NOT NULL,
     reserved INTEGER NOT NULL, actual INTEGER, UNIQUE(stage,model,task,step)
@@ -26,12 +41,15 @@ export class Ledger {
     PRIMARY KEY (stage,model,task)
    )`);
   }
+  get hard() {
+    return this.#ids !== taskIds;
+  }
   close() {
     this.#db.close();
   }
   get committed() {
     return (
-      PRIOR +
+      (this.hard ? 0 : 3 * USD) +
       this.#db
         .prepare("SELECT coalesce(sum(coalesce(actual,reserved)),0) AS total FROM charges")
         .get().total
@@ -95,8 +113,8 @@ export class Ledger {
         GROUP BY task HAVING count(actual)=count(*)
       )`,
     );
-    if (ranked.length > 8 || new Set(ranked).size !== ranked.length)
-      throw Error("Choose up to eight distinct services");
+    if (ranked.length > (this.hard ? 6 : 8) || new Set(ranked).size !== ranked.length)
+      throw Error("Too many or duplicate services");
     let remaining = LIMIT - this.committed;
     const schedule = [];
     for (const name of ranked) {
@@ -107,11 +125,11 @@ export class Ledger {
           .all(name)
           .map((r) => r.task),
       );
-      if (!cost || !taskIds.every((id) => final.has(id)))
+      if (!cost || !this.#ids.every((id) => final.has(id)))
         throw Error("First pass missing tasks for " + name);
       // Allow a quarter more than observed before launching another pass.
-      const projected = Math.ceil((cost / completed) * taskIds.length * 1.25);
-      const runs = Math.min(3, Math.max(0, Math.floor(remaining / projected)));
+      const projected = Math.ceil((cost / completed) * this.#ids.length * 1.25);
+      const runs = Math.min(this.hard ? 2 : 3, Math.max(0, Math.floor(remaining / projected)));
       remaining -= runs * projected;
       schedule.push({
         name,

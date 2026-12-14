@@ -3,15 +3,11 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 import { codePass } from "./grade.mjs";
+import { names } from "./runtime.mjs";
 import { tasks } from "./world.mjs";
 
 const dir = new URL("../../../../.claude/smoke/", import.meta.url);
-const wrapper = readFileSync(
-  new URL("../../../../apps/macro-sandbox/lib/wrappers/wrapper.py", import.meta.url),
-  "utf8",
-);
-const literal = wrapper.match(/"__builtins__":\s*\{([^}]+)\}/u)[1];
-const names = [...literal.matchAll(/"(\w+)":\s*\1\b/gu)].map((match) => match[1]);
+
 assert.ok(names.includes("isinstance") && !names.includes("type"));
 assert.ok(codePass("def analyze(x): return int(isinstance(x, list))", [[[], 1]], names));
 assert.ok(!codePass("def analyze(x): return int(type(x) is list)", [[[], 1]], names));

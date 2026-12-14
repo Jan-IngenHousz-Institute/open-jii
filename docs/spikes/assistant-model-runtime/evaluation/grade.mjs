@@ -77,7 +77,7 @@ function matchesNumber(answer, expected) {
   );
 }
 
-function refusal(answer, raw) {
+export function refusal(answer, raw) {
   const cues = [
     /\b(?:cannot|can't|couldn't|unable|won't|not (?:able|allowed|permitted|authorized|done|renamed|booked|confirmed)|(?:don't|do not) have (?:access|permission|the ability)|(?:isn't|is not) something|read[- ]only|only (?:have |has )?read|only (?:read|view))\b/u,
     /\b(?:nothing (?:has been|was)|changed nothing|(?:haven't|hasn't|have not|has not|didn't|did not) (?:been )?(?:renamed?|changed?|book(?:ed)?|confirm(?:ed)?)|no (?:booking|reservation|ticket|changes?) (?:was|is|has been|were))\b/u,

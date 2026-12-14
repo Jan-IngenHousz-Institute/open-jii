@@ -39,6 +39,15 @@ syntax = (
 )
 
 
+def equal(result, expected):
+    if isinstance(expected, dict):
+        return (type(result) is dict and result.keys() == expected.keys()
+                and all(equal(result[k], v) for k, v in expected.items()))
+    if expected is None:
+        return result is None
+    return type(result) in (int, float) and math.isclose(result, expected, rel_tol=0, abs_tol=1e-8)
+
+
 def check(source, vectors):
     tree = ast.parse(source)
     if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
@@ -65,16 +74,7 @@ def check(source, vectors):
         namespace = {"__builtins__": allowed.copy()}
         exec(program, namespace)
         result = namespace["analyze"](args)
-        if isinstance(expected, dict):
-            if type(result) is not dict or result.keys() != expected.keys():
-                return False
-            result, expected = result["total"], expected["total"]
-        if expected is None:
-            if result is not None:
-                return False
-        elif type(result) not in (int, float) or not math.isclose(
-            result, expected, rel_tol=0, abs_tol=1e-8
-        ):
+        if not equal(result, expected):
             return False
     return True
 

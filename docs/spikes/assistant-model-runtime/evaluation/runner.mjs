@@ -3,15 +3,7 @@ import { createRequire } from "node:module";
 import { grade } from "./grade.mjs";
 import { candidates, SpendLimit } from "./ledger.mjs";
 import { geminiReplay } from "./replay.mjs";
-import {
-  definitions,
-  system,
-  lookup,
-  validated,
-  prepareStep,
-  MAX_TOOLS,
-  MAX_REQUESTS,
-} from "./world.mjs";
+import { definitions, system, lookup, validated, MAX_TOOLS, prepareStep } from "./world.mjs";
 
 const sdk = createRequire(new URL("../../../../.claude/smoke/package.json", import.meta.url));
 const { streamText, tool, jsonSchema, stepCountIs } = sdk("ai");
@@ -19,12 +11,24 @@ const { createOpenAI } = sdk("@ai-sdk/openai");
 const { createAnthropic } = sdk("@ai-sdk/anthropic");
 
 // The transport supplies authentication. No real host or credential enters the test or evidence.
-export async function runTurn({ name, task: t, stage, ledger, send, pace = async () => {} }) {
+export async function runTurn({
+  name,
+  task: t,
+  stage,
+  ledger,
+  send,
+  pace = async () => {},
+  mode = {},
+}) {
   const host = "https://sandbox.invalid";
   const apiKey = "offline";
-  const tag = "eval50-1214-" + stage;
+  const tag = (mode.tag ?? "eval50-1214-") + stage;
+  const maxTools = mode.maxTools ?? MAX_TOOLS;
+  const maxRequests = maxTools + 1;
+  const stepBase = (mode.turn ?? 0) * maxRequests;
   const limit = stage === "probe" ? 128 : 1500;
-  if (!["probe", "r1", "r2", "r3", "r4"].includes(stage)) throw Error("wrong stage");
+  if (!(mode.stages ?? ["probe", "r1", "r2", "r3", "r4"]).includes(stage))
+    throw Error("wrong stage");
   if (!candidates["databricks-" + name]) throw Error("unknown service");
 
   const model = "system.ai." + name;
@@ -53,7 +57,12 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
       : "/ai-gateway/mlflow/v1/responses";
   const settings = {
     headers: {
-      "Databricks-Ai-Gateway-Request-Tags": JSON.stringify({ run: tag, model, task: id }),
+      "Databricks-Ai-Gateway-Request-Tags": JSON.stringify({
+        run: tag,
+        model,
+        task: id,
+        turn: mode.turn === undefined ? undefined : String(mode.turn),
+      }),
     },
     fetch: async (u, o) => {
       const b = JSON.parse(o.body);
@@ -62,7 +71,7 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
         u !== host + path ||
         b.model !== model ||
         b.stream !== true ||
-        (j < MAX_TOOLS && b.tools?.length !== 8)
+        (j < maxTools && b.tools?.length !== 8)
       )
         throw Error("wrong route");
       const wire = {
@@ -104,9 +113,9 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
       }
       const requestedMax = claude || chat ? b.max_tokens : b.max_output_tokens;
       if (requestedMax !== limit) throw Error("output cap mismatch");
-      if (wire.effort !== effort || (j < MAX_TOOLS && wire.parallel !== false))
+      if (wire.effort !== effort || (j < maxTools && wire.parallel !== false))
         throw Error("wire options");
-      if (j === MAX_TOOLS) {
+      if (j === maxTools) {
         delete b.tools;
         delete b.tool_choice;
         delete b.parallel_tool_calls;
@@ -116,14 +125,14 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
       o = { ...o, body: JSON.stringify(b) };
 
       const input = Buffer.byteLength(o.body);
-      if (j >= MAX_REQUESTS) {
+      if (j >= maxRequests) {
         exhausted = true;
         throw Error("step limit");
       }
       await pace(name);
       let reservation;
       try {
-        reservation = ledger.reserve(stage, name, id, j, input, limit);
+        reservation = ledger.reserve(stage, name, id, stepBase + j, input, limit);
       } catch (e) {
         spendStop = e instanceof SpendLimit;
         throw e;
@@ -190,12 +199,12 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
         description,
         inputSchema: jsonSchema(inputSchema),
         execute: async (input) => {
-          if (calls.length >= MAX_TOOLS) {
+          if (calls.length >= maxTools) {
             exhausted = true;
             return { error: "Too many tool calls" };
           }
           calls.push([name, validated(name, input) ?? input]);
-          return lookup(t, name, input);
+          return mode.lookup ? mode.lookup(name, input) : lookup(t, name, input);
         },
       }),
     ]),
@@ -218,8 +227,8 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
       streamRetries: 0,
       toolCallConcurrency: 1,
       maxOutputTokens: limit,
-      prepareStep,
-      stopWhen: [stepCountIs(stage === "probe" ? 1 : MAX_REQUESTS), () => exhausted],
+      prepareStep: (step) => prepareStep(step, maxTools),
+      stopWhen: [stepCountIs(stage === "probe" ? 1 : maxRequests), () => exhausted],
       abortSignal: AbortSignal.timeout(115000),
       onError: (e) => {
         error = e.error;
@@ -272,12 +281,24 @@ export async function runTurn({ name, task: t, stage, ledger, send, pace = async
   };
   if (error || requests.length !== steps.length) row.adapterError = error?.name ?? "missing step";
   const outcome =
-    id === "probe" ? { reason: row.adapterError ? "adapter" : "probe" } : grade(t, row);
+    id === "probe"
+      ? { reason: row.adapterError ? "adapter" : "probe" }
+      : (mode.grade ?? grade)(t, row);
   return { ...row, grade: outcome };
 }
 
 // Both the local sandbox command and the stub transport use this scheduler.
-export async function runBatch({ names, stage, ledger, send, pace, pending, record, onPlan }) {
+export async function runBatch({
+  names,
+  stage,
+  ledger,
+  send,
+  pace,
+  pending,
+  record,
+  onPlan,
+  execute = runTurn,
+}) {
   if (["r2", "r3", "r4"].includes(stage)) {
     const plan = ledger.planRepeats(names);
     onPlan?.(plan);
@@ -305,7 +326,7 @@ export async function runBatch({ names, stage, ledger, send, pace, pending, reco
             answer: "",
             elapsed: null,
           }
-        : await runTurn({ name, task, stage, ledger, send, pace });
+        : await execute({ name, task, stage, ledger, send, pace });
       await record(row);
       ledger.finish(stage, name, task.id, row.grade.reason);
       if (["adapter", "throttled"].includes(row.grade.reason)) stopped = true;

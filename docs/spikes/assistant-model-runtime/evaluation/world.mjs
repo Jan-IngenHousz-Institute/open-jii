@@ -4,9 +4,9 @@ import { isDeepStrictEqual } from "node:util";
 
 export const MAX_TOOLS = 8;
 export const MAX_REQUESTS = MAX_TOOLS + 1;
-export function prepareStep({ stepNumber }) {
-  if (stepNumber >= MAX_REQUESTS) throw Error("Task budget exhausted");
-  return stepNumber === MAX_TOOLS ? { toolChoice: "none" } : {};
+export function prepareStep({ stepNumber }, limit = MAX_TOOLS) {
+  if (stepNumber > limit) throw Error("Task budget exhausted");
+  return stepNumber === limit ? { toolChoice: "none" } : {};
 }
 export const tasks = JSON.parse(readFileSync(new URL("./tasks.json", import.meta.url), "utf8"));
 export const { tools: definitions } = JSON.parse(
