@@ -1,10 +1,11 @@
 "use client";
 
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { isOAuthRequestDocument } from "~/lib/oauth-request-url";
 import { usePostHog } from "~/providers/posthog-context";
 
+import { useAnalyticsConsent } from "@repo/analytics/react";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -17,41 +18,14 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { Switch } from "@repo/ui/components/switch";
-import { useIsHydrated } from "@repo/ui/hooks/use-is-hydrated";
-
-import type { ConsentStatus } from "../lib/cookie-consent";
-import { getConsentStatus, setAnalyticsConsent } from "../lib/cookie-consent";
 
 export function CookieBanner() {
-  const posthog = usePostHog();
-  const isHydrated = useIsHydrated();
-  const storedConsent = useMemo(() => (isHydrated ? getConsentStatus() : null), [isHydrated]);
-  const [chosenConsent, setChosenConsent] = useState<ConsentStatus | null>(null);
-  const consentGiven = chosenConsent ?? storedConsent;
-  const [showManage, setShowManage] = useState(false);
+  const { consent, ready, choose, settingsOpen, openSettings, closeSettings } =
+    useAnalyticsConsent(usePostHog());
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
   const { t } = useTranslation();
 
-  const handleAcceptCookies = () => {
-    setAnalyticsConsent(posthog, "accepted");
-    setChosenConsent("accepted");
-  };
-
-  const handleDeclineCookies = () => {
-    setAnalyticsConsent(posthog, "rejected");
-    setChosenConsent("rejected");
-  };
-
-  const handleSavePreferences = () => {
-    const status = analyticsEnabled ? "accepted" : "rejected";
-    setAnalyticsConsent(posthog, status);
-    setChosenConsent(status);
-    setShowManage(false);
-  };
-
-  if (consentGiven !== "pending" || isOAuthRequestDocument()) {
-    return null;
-  }
+  if (!ready || consent !== "pending" || isOAuthRequestDocument()) return null;
 
   return (
     <>
@@ -69,18 +43,21 @@ export function CookieBanner() {
           </p>
 
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
-            <Button variant="secondary" onClick={() => setShowManage(true)}>
+            <Button variant="secondary" onClick={openSettings}>
               {t("cookieBanner.managePreferences")}
             </Button>
-            <Button variant="secondary" onClick={handleDeclineCookies}>
+            <Button variant="secondary" onClick={() => choose(false)}>
               {t("cookieBanner.rejectAll")}
             </Button>
-            <Button onClick={handleAcceptCookies}>{t("cookieBanner.acceptAll")}</Button>
+            <Button onClick={() => choose(true)}>{t("cookieBanner.acceptAll")}</Button>
           </div>
         </div>
       </div>
 
-      <Dialog open={showManage} onOpenChange={setShowManage}>
+      <Dialog
+        open={settingsOpen}
+        onOpenChange={(open) => (open ? openSettings() : closeSettings())}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("cookieBanner.dialogTitle")}</DialogTitle>
@@ -112,7 +89,7 @@ export function CookieBanner() {
           </DialogBody>
 
           <DialogFooter>
-            <Button onClick={handleSavePreferences}>{t("cookieBanner.saveClose")}</Button>
+            <Button onClick={() => choose(analyticsEnabled)}>{t("cookieBanner.saveClose")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -51,8 +51,8 @@ These are already mocked globally. **Do not re-declare them in test files.**
 | `@repo/auth/client`               | `authClient` methods resolve `{ data: null, error: null }`, `useSession()` returns `{ data: null, isPending: false }`              |
 | `@repo/ui/hooks`                  | `toast()` noop spy                                                                                                                 |
 | `@/hooks/useLocale`               | Returns `"en-US"`                                                                                                                  |
-| `posthog-js`                      | Noop stubs (`init`, `capture`, `identify`, `reset`, `get_property`, the person-property setters, opt-in/out)                       |
-| `posthog-js/react`                | `usePostHog()` returns a **stable singleton** with spied methods — safe to assert on directly                                      |
+| `posthog-js`                      | The SDK fake from `@repo/analytics/testing` records calls without network access.                                                  |
+| `~/providers/posthog-context`     | Use `setupAnalytics()` from `@/test/analytics` to connect the shared client to that fake.                                          |
 | `React.use`                       | Spy wrapping real implementation                                                                                                   |
 
 Environment variables come from `.env.test` (Vitest auto-loads it). The zod schema in `env.ts` provides defaults for most values; `.env.test` only sets non-default ones like PostHog keys. To override env in a single test file, use `vi.mock("~/env")` — per-file mocks take precedence.

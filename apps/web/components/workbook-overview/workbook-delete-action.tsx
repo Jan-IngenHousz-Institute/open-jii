@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import { useTranslation } from "@repo/i18n";
 import {
   AlertDialog,

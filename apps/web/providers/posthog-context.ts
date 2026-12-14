@@ -1,26 +1,17 @@
 "use client";
 
-import type { PostHog } from "posthog-js";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext } from "react";
 
-export const PostHogContext = createContext<PostHog | null>(null);
+import { useFeatureFlag } from "@repo/analytics/react";
 
-/** The started PostHog client, or null while it loads and wherever PostHog is off. */
+import type { createWebAnalytics } from "../lib/web-analytics";
+
+export const PostHogContext = createContext<ReturnType<typeof createWebAnalytics> | null>(null);
+
 export function usePostHog() {
   return useContext(PostHogContext);
 }
 
-/** Whether a flag is on, or undefined until PostHog has loaded and evaluated its flags. */
-export function useFeatureFlagEnabled(flag: string): boolean | undefined {
-  const posthog = usePostHog();
-  const [enabled, setEnabled] = useState(() => posthog?.isFeatureEnabled(flag));
-
-  useEffect(() => {
-    if (!posthog) {
-      return;
-    }
-    return posthog.onFeatureFlags(() => setEnabled(posthog.isFeatureEnabled(flag)));
-  }, [posthog, flag]);
-
-  return enabled;
+export function useFeatureFlagEnabled(flag: string) {
+  return useFeatureFlag(usePostHog(), flag);
 }

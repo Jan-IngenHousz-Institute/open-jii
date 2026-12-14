@@ -1,24 +1,16 @@
+import { setupAnalytics } from "@/test/analytics";
 import { render, screen, userEvent } from "@/test/test-utils";
-import posthog from "posthog-js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { setAnalyticsConsent } from "~/lib/cookie-consent";
 
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import CookieSettingsPage from "./page";
 
-let mockConsentStatus = "pending";
-vi.mock("~/lib/cookie-consent", () => ({
-  getConsentStatus: () => mockConsentStatus,
-  setAnalyticsConsent: vi.fn((_posthog: unknown, s: string) => {
-    mockConsentStatus = s;
-  }),
-}));
+const client = setupAnalytics();
 
 describe("CookieSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockConsentStatus = "pending";
   });
 
   it("renders page title and cookie cards", () => {
@@ -34,14 +26,14 @@ describe("CookieSettingsPage", () => {
   });
 
   it("shows enabled status when consent is accepted", () => {
-    mockConsentStatus = "accepted";
+    client.choose(true);
     render(<CookieSettingsPage />);
     expect(screen.getByText("cookieSettings.statusEnabled")).toBeInTheDocument();
     expect(screen.getByText("cookieSettings.disableAnalytics")).toBeInTheDocument();
   });
 
   it("shows disabled status when consent is rejected", () => {
-    mockConsentStatus = "rejected";
+    client.choose(false);
     render(<CookieSettingsPage />);
     expect(screen.getByText("cookieSettings.statusDisabled")).toBeInTheDocument();
     expect(screen.getByText("cookieSettings.enableAnalytics")).toBeInTheDocument();
@@ -49,23 +41,23 @@ describe("CookieSettingsPage", () => {
 
   it("enables analytics when toggling from rejected", async () => {
     const user = userEvent.setup();
-    mockConsentStatus = "rejected";
+    client.choose(false);
     render(<CookieSettingsPage />);
 
     await user.click(screen.getByText("cookieSettings.enableAnalytics"));
 
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "accepted");
+    expect(client.consent).toBe("accepted");
     expect(toast).toHaveBeenCalledWith({ description: "cookieSettings.analyticsEnabledToast" });
   });
 
   it("disables analytics when toggling from accepted", async () => {
     const user = userEvent.setup();
-    mockConsentStatus = "accepted";
+    client.choose(true);
     render(<CookieSettingsPage />);
 
     await user.click(screen.getByText("cookieSettings.disableAnalytics"));
 
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "rejected");
+    expect(client.consent).toBe("declined");
     expect(toast).toHaveBeenCalledWith({ description: "cookieSettings.analyticsDisabledToast" });
   });
 });

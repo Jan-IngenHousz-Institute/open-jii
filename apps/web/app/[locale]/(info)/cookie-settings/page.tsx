@@ -1,22 +1,19 @@
 "use client";
 
 import { SettingsCard } from "@/components/shared/settings-card";
-import { useState } from "react";
 import { usePostHog } from "~/providers/posthog-context";
 
+import { useAnalyticsConsent } from "@repo/analytics/react";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/hooks/use-toast";
 import { cva } from "@repo/ui/lib/utils";
 
-import type { ConsentStatus } from "../../../../lib/cookie-consent";
-import { getConsentStatus, setAnalyticsConsent } from "../../../../lib/cookie-consent";
-
 const statusVariants = cva("", {
   variants: {
     status: {
       accepted: "text-primary",
-      rejected: "text-destructive",
+      declined: "text-destructive",
       pending: "text-status-stale-foreground",
     },
   },
@@ -32,18 +29,15 @@ const statusVariants = cva("", {
 export default function CookieSettingsPage() {
   const posthog = usePostHog();
   const { t } = useTranslation();
-  const [consentGiven, setConsentGiven] = useState<ConsentStatus>(getConsentStatus);
+  const { consent: consentGiven, ready, choose } = useAnalyticsConsent(posthog);
 
   const isAccepted = consentGiven === "accepted";
 
   const handleToggleAnalytics = () => {
+    choose(!isAccepted);
     if (isAccepted) {
-      setAnalyticsConsent(posthog, "rejected");
-      setConsentGiven("rejected");
       toast({ description: t("cookieSettings.analyticsDisabledToast") });
     } else {
-      setAnalyticsConsent(posthog, "accepted");
-      setConsentGiven("accepted");
       toast({ description: t("cookieSettings.analyticsEnabledToast") });
     }
   };
@@ -113,7 +107,7 @@ export default function CookieSettingsPage() {
                   <span className={statusVariants({ status: consentGiven })}>
                     {consentGiven === "accepted"
                       ? t("cookieSettings.statusEnabled")
-                      : consentGiven === "rejected"
+                      : consentGiven === "declined"
                         ? t("cookieSettings.statusDisabled")
                         : t("cookieSettings.statusNotSet")}
                   </span>
@@ -121,7 +115,7 @@ export default function CookieSettingsPage() {
               </div>
 
               <div className="flex gap-2">
-                <Button onClick={handleToggleAnalytics}>
+                <Button disabled={!ready} onClick={handleToggleAnalytics}>
                   {isAccepted
                     ? t("cookieSettings.disableAnalytics")
                     : t("cookieSettings.enableAnalytics")}

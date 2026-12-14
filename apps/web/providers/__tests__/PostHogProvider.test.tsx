@@ -1,6 +1,6 @@
+import { posthog } from "@/test/analytics";
 import { act, render, screen } from "@/test/test-utils";
 import { ReadonlyURLSearchParams, usePathname, useSearchParams } from "next/navigation";
-import posthog from "posthog-js";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanguageSwitcher as LanguageSwitcherComponent } from "~/components/language-switcher";
@@ -16,6 +16,7 @@ vi.unmock("@repo/i18n/client");
 vi.mock("~/env", () => ({
   env: {
     NEXT_PUBLIC_POSTHOG_KEY: "phc_test_public",
+    NEXT_PUBLIC_ENVIRONMENT: "local",
     NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.example",
   },
 }));
@@ -40,7 +41,7 @@ beforeEach(async () => {
   ({ LanguageSwitcher } = await import("~/components/language-switcher"));
   vi.mocked(posthog.isFeatureEnabled).mockReturnValue(true);
   vi.mocked(posthog.onFeatureFlags).mockImplementation((ready) => {
-    ready([], {});
+    ready();
     return () => undefined;
   });
 });
@@ -91,8 +92,6 @@ describe("PostHog on authentication routes", () => {
       expect(screen.queryByRole("button", { name: "Switch language" })).toBeNull();
       expect(posthog.init).not.toHaveBeenCalled();
       expect(posthog.capture).not.toHaveBeenCalled();
-      expect(posthog.captureLog).not.toHaveBeenCalled();
-      expect(posthog.startSessionRecording).not.toHaveBeenCalled();
     },
   );
 

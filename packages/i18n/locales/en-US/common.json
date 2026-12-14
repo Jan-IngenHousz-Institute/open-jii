@@ -1424,7 +1424,7 @@
     "cancel": "Cancel"
   },
   "cookieBanner": {
-    "intro": "We use cookies to improve your experience on OpenJII, analyze site usage, and support core functionality. You can accept all cookies, reject non-essential cookies, or manage your preferences. See our ",
+    "intro": "We use essential cookies to run openJII. If you accept analytics, PostHog can record visits and link them to your account. Your choice covers openJII and Lab for 365 days. Read our ",
     "cookiePolicy": "cookie policy.",
     "managePreferences": "Manage preferences",
     "rejectAll": "Reject all",
@@ -1435,7 +1435,7 @@
     "essentialDescription": "Required for authentication, security, and basic functionality. These cannot be disabled.",
     "essentialAlways": "Always Active",
     "analyticsTitle": "Analytics Cookies",
-    "analyticsDescription": "Help us understand how you use our platform to improve your experience. Powered by PostHog.",
+    "analyticsDescription": "PostHog records page visits, clicks, errors and session replays. When you sign in, we share your account ID and email.",
     "saveClose": "Save & Close"
   },
   "cookieSettings": {
@@ -1451,13 +1451,13 @@
     "essentialFeatureChecksText": "To decide which features to show you, we ask PostHog. It receives your organization memberships and, from our servers, your email address. These checks set no cookies and create no analytics profile.",
     "essentialStatus": "Status: Always Active",
     "analyticsTitle": "Analytics Cookies",
-    "analyticsDescription": "These cookies help us understand how visitors interact with our website.",
+    "analyticsDescription": "Your choice applies to openJII and Lab for 365 days. You can change it here or in Lab.",
     "analyticsPurposeLabel": "Purpose:",
     "analyticsPurposeText": "Product analytics, usage tracking, feature improvement",
     "analyticsProviderLabel": "Provider:",
     "analyticsProviderText": "PostHog (privacy-friendly analytics)",
     "analyticsDataLabel": "Data collected:",
-    "analyticsDataText": "Page views, button clicks, feature usage patterns",
+    "analyticsDataText": "Page views, clicks, feature use, errors and session replays. If you sign in, your account ID and email link this activity to you. Without acceptance, PostHog receives and discards cookieless events.",
     "currentStatus": "Current Status:",
     "statusEnabled": "Enabled",
     "statusDisabled": "Disabled",

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { MaintenancePage } from "~/components/maintenance-page";
-import { loadPostHog } from "~/lib/posthog-client";
+import { useReportError } from "~/hooks/useReportError";
 
 import "./globals.css";
 
@@ -14,11 +14,9 @@ import "./globals.css";
  * those are handled at the source via `safeMetadata`.)
  */
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
+  useReportError(error, "global");
   useEffect(() => {
     console.error("Unhandled application error:", error);
-    void loadPostHog().then((posthog) =>
-      posthog.captureException(error, { boundary: "global", digest: error.digest }),
-    );
   }, [error]);
 
   return (

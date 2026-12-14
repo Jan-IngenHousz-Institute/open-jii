@@ -11,7 +11,7 @@ import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 import { parseApiError } from "~/util/apiError";
 import { getSensorFamilyLabel, SENSOR_FAMILY_OPTIONS } from "~/util/sensor-family";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import type { ProtocolDetail } from "@repo/api/domains/protocol/protocol.schema";
 import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";

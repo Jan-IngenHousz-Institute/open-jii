@@ -13,7 +13,7 @@ import type { JsonFormatStyle } from "~/lib/json-format";
 import { formatJson, reformatJsonString } from "~/lib/json-format";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
-import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
+import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics/feature-flags";
 import {
   findProtocolErrorLine,
   getErrorMessage,

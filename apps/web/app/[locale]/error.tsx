@@ -2,14 +2,12 @@
 
 import { useEffect } from "react";
 import { MaintenancePage } from "~/components/maintenance-page";
-import { loadPostHog } from "~/lib/posthog-client";
+import { useReportError } from "~/hooks/useReportError";
 
 export default function LocaleError({ error }: { error: Error & { digest?: string } }) {
+  useReportError(error, "locale");
   useEffect(() => {
     console.error("Public page failed to render:", error);
-    void loadPostHog().then((posthog) =>
-      posthog.captureException(error, { boundary: "locale", digest: error.digest }),
-    );
   }, [error]);
 
   return (

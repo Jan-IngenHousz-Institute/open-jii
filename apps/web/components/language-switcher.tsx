@@ -5,7 +5,7 @@ import { Globe } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import { Button } from "@repo/ui/components/button";
 import {
   DropdownMenu,

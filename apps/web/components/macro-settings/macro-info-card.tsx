@@ -9,7 +9,7 @@ import { useState } from "react";
 import React from "react";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import type { Macro } from "@repo/api/domains/macro/macro.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";

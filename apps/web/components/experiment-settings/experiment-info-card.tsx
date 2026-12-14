@@ -2,7 +2,7 @@
 
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import type { Experiment } from "@repo/api/domains/experiment/experiment.schema";
 import { useTranslation } from "@repo/i18n";
 import { Separator } from "@repo/ui/components/separator";

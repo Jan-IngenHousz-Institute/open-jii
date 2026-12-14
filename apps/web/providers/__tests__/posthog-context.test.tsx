@@ -1,23 +1,21 @@
 import { act, renderHook } from "@testing-library/react";
-import type { PostHog } from "posthog-js";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { createWebAnalytics } from "~/lib/web-analytics";
 
 import { PostHogContext, useFeatureFlagEnabled } from "../posthog-context";
 
 vi.unmock("~/providers/posthog-context");
 
 /** An uninitialised client whose flags load when the test says so. */
-async function createClient() {
-  // oxlint-disable-next-line typescript/consistent-type-imports
-  const { PostHog } = await vi.importActual<typeof import("posthog-js")>("posthog-js");
-  const client = new PostHog();
+function createClient() {
+  const client = createWebAnalytics();
   const flags: Record<string, boolean> = {};
   const listeners: (() => void)[] = [];
 
   vi.spyOn(client, "isFeatureEnabled").mockImplementation((flag) => flags[flag]);
   vi.spyOn(client, "onFeatureFlags").mockImplementation((listener) => {
-    listeners.push(() => listener([], {}));
+    listeners.push(() => listener());
     return () => undefined;
   });
 
@@ -28,7 +26,7 @@ async function createClient() {
   return { client, loadFlags };
 }
 
-function withClient(client: PostHog | null) {
+function withClient(client: ReturnType<typeof createWebAnalytics> | null) {
   return ({ children }: { children: ReactNode }) => (
     <PostHogContext.Provider value={client}>{children}</PostHogContext.Provider>
   );
@@ -43,8 +41,8 @@ describe("useFeatureFlagEnabled", () => {
     expect(result.current).toBeUndefined();
   });
 
-  it("follows the flag once PostHog has loaded its flags", async () => {
-    const { client, loadFlags } = await createClient();
+  it("follows the flag once PostHog has loaded its flags", () => {
+    const { client, loadFlags } = createClient();
     const { result } = renderHook(() => useFeatureFlagEnabled("iot-devices"), {
       wrapper: withClient(client),
     });

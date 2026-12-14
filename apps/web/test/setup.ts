@@ -403,35 +403,22 @@ vi.mock("posthog-node", () => ({
   }),
 }));
 
-vi.mock("posthog-js", () => ({
-  default: {
-    init: vi.fn(),
-    capture: vi.fn(),
-    captureException: vi.fn(),
-    captureLog: vi.fn(),
-    startSessionRecording: vi.fn(),
-    isFeatureEnabled: vi.fn(),
-    onFeatureFlags: vi.fn(),
-    identify: vi.fn(),
-    reset: vi.fn(),
-    get_property: vi.fn(),
-    setPersonProperties: vi.fn(),
-    setPersonPropertiesForFlags: vi.fn(),
-    opt_in_capturing: vi.fn(),
-    opt_out_capturing: vi.fn(),
-    set_config: vi.fn(),
-    __loaded: false,
-  },
-}));
+vi.mock("posthog-js", async () => {
+  const { fakeSdk } = await import("@repo/analytics/testing");
+  const sdk = fakeSdk();
+  return {
+    PostHog: vi.fn(function () {
+      return sdk;
+    }),
+  };
+});
 
 vi.mock("~/providers/posthog-context", async () => {
   // oxlint-disable-next-line typescript/consistent-type-imports
   const React = await vi.importActual<typeof import("react")>("react");
-  // The posthog-js mock above, so components and hooks see one client.
-  const { default: posthog } = await import("posthog-js");
   return {
     PostHogContext: React.createContext(null),
-    usePostHog: vi.fn(() => posthog),
+    usePostHog: vi.fn(() => null),
     useFeatureFlagEnabled: vi.fn().mockReturnValue(false),
   };
 });

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 import { parseApiError } from "~/util/apiError";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
+import { FEATURE_FLAGS } from "@repo/analytics/feature-flags";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {

@@ -38,6 +38,7 @@ type Listener = () => void;
 
 export class AnalyticsClient<R extends Registry = Registry> {
   private sdk?: BrowserSdk;
+  private pendingException?: { error: unknown; properties?: Record<string, string> };
   private controller?: AbortController;
   private channel?: BroadcastChannel;
   private listeners = new Set<Listener>();
@@ -161,6 +162,11 @@ export class AnalyticsClient<R extends Registry = Registry> {
         this.forgetIdentity();
         return;
       }
+      if (this.pendingException) {
+        const { error, properties } = this.pendingException;
+        this.pendingException = undefined;
+        sdk.captureException(error, properties);
+      }
       this.identify();
       this.applyFlags();
       this.notifyFlags();
@@ -169,6 +175,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     }
   }
   private stop() {
+    if (this.controller) this.pendingException = undefined;
     this.controller?.abort();
     this.unsubscribeFlags?.();
     this.unsubscribeFlags = undefined;
@@ -196,7 +203,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (
       (!user && changed) ||
       (this.sdk.get_property("$user_state") === "identified" &&
-        this.sdk.get_property("distinct_id") !== user?.id)
+        (!user || this.sdk.get_property("distinct_id") !== user.id))
     ) {
       this.forgetIdentity();
     } else this.identify();
@@ -236,6 +243,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     }
   }
   captureException(error: unknown, properties?: Record<string, string>) {
-    this.sdk?.captureException(error, properties);
+    if (this.sdk) this.sdk.captureException(error, properties);
+    else this.pendingException = { error, properties };
   }
 }

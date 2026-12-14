@@ -1,8 +1,10 @@
+import { posthog, setupAnalytics } from "@/test/analytics";
 import { render, screen, waitFor } from "@/test/test-utils";
-import posthog from "posthog-js";
 import { describe, it, expect } from "vitest";
 
 import LocaleError from "./error";
+
+setupAnalytics();
 
 describe("LocaleError", () => {
   it("renders the maintenance page", () => {

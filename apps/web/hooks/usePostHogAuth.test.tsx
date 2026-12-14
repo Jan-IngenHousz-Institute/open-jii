@@ -1,14 +1,12 @@
+import { posthog, setupAnalytics } from "@/test/analytics";
 import { createMyOrganization, createSession } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import posthog from "posthog-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MockInstance } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
 
-import { setConsentStatus } from "../lib/cookie-consent";
 import { usePostHog } from "../providers/posthog-context";
 import { usePostHogAuth } from "./usePostHogAuth";
 
@@ -16,11 +14,7 @@ const session = createSession({ user: { id: "user-ana", email: "ana@example.com"
 const flagProperties = { email: "ana@example.com", organization_ids: "org-qa,org-lab" };
 const membershipProperties = { organization_ids: "org-qa,org-lab" };
 
-// jsdom serves http, where the Secure consent cookie cannot be stored, so read it as an https
-// browser would and let setConsentStatus announce the change.
-function storeConsent(status: "accepted" | "rejected") {
-  return vi.spyOn(document, "cookie", "get").mockReturnValue(`jii_cookie_consent=${status}`);
-}
+const client = setupAnalytics();
 
 function mockSession(data: typeof session | null, isPending = false) {
   vi.mocked(useSession).mockReturnValue({
@@ -33,10 +27,8 @@ function mockSession(data: typeof session | null, isPending = false) {
 }
 
 describe("usePostHogAuth", () => {
-  let storedConsent: MockInstance | undefined;
-
   beforeEach(() => {
-    vi.mocked(usePostHog).mockReturnValue(posthog);
+    vi.mocked(usePostHog).mockReturnValue(client);
     server.mount(contract.organizations.listMyOrganizations, {
       body: [createMyOrganization({ id: "org-qa" }), createMyOrganization({ id: "org-lab" })],
     });
@@ -45,19 +37,18 @@ describe("usePostHogAuth", () => {
   afterEach(() => {
     mockSession(null);
     vi.mocked(posthog.get_property).mockReset();
-    storedConsent?.mockRestore();
   });
 
   it("waits for PostHog to load, then brings it up to date", async () => {
     vi.mocked(usePostHog).mockReturnValue(null);
     mockSession(session);
-    storedConsent = storeConsent("accepted");
+    client.choose(true);
 
     const { rerender } = renderHook(() => usePostHogAuth());
     await waitFor(() => expect(vi.mocked(useSession)).toHaveBeenCalled());
     expect(posthog.identify).not.toHaveBeenCalled();
 
-    vi.mocked(usePostHog).mockReturnValue(posthog);
+    vi.mocked(usePostHog).mockReturnValue(client);
     rerender();
 
     await waitFor(() => {
@@ -84,10 +75,7 @@ describe("usePostHogAuth", () => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledOnce();
     });
 
-    storedConsent = storeConsent("accepted");
-    act(() => {
-      setConsentStatus("accepted");
-    });
+    act(() => client.choose(true));
 
     await waitFor(() => {
       expect(posthog.identify).toHaveBeenCalledWith("user-ana", { email: "ana@example.com" });
@@ -103,10 +91,7 @@ describe("usePostHogAuth", () => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledOnce();
     });
 
-    storedConsent = storeConsent("rejected");
-    act(() => {
-      setConsentStatus("rejected");
-    });
+    act(() => client.choose(false));
 
     await waitFor(() => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledTimes(2);
@@ -126,12 +111,7 @@ describe("usePostHogAuth", () => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledOnce();
     });
 
-    storedConsent = storeConsent("rejected");
-    act(() => {
-      setConsentStatus("rejected");
-      posthog.opt_out_capturing();
-      posthog.reset();
-    });
+    act(() => client.choose(false));
 
     await waitFor(() => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledTimes(2);
@@ -139,7 +119,7 @@ describe("usePostHogAuth", () => {
     const [lastApplied] = vi
       .mocked(posthog.setPersonPropertiesForFlags)
       .mock.invocationCallOrder.slice(-1);
-    const [lastReset] = vi.mocked(posthog.reset).mock.invocationCallOrder.slice(-1);
+    const [lastReset] = vi.mocked(posthog.shutdown).mock.invocationCallOrder.slice(-1);
     expect(lastApplied).toBeGreaterThan(lastReset);
   });
 
@@ -159,11 +139,11 @@ describe("usePostHogAuth", () => {
 
   it("leaves PostHog alone while the session is loading", () => {
     mockSession(null, true);
-    vi.mocked(posthog.get_property).mockReturnValue("identified");
+    vi.mocked(posthog.get_property).mockReturnValueOnce("identified");
 
     renderHook(() => usePostHogAuth());
 
-    expect(posthog.reset).not.toHaveBeenCalled();
+    expect(posthog.shutdown).not.toHaveBeenCalled();
   });
 
   it("leaves an anonymous visitor's id alone", () => {
@@ -171,15 +151,15 @@ describe("usePostHogAuth", () => {
 
     renderHook(() => usePostHogAuth());
 
-    expect(posthog.reset).not.toHaveBeenCalled();
+    expect(posthog.shutdown).not.toHaveBeenCalled();
   });
 
   it("resets PostHog when it still holds a user who is now signed out", () => {
-    vi.mocked(posthog.get_property).mockReturnValue("identified");
+    vi.mocked(posthog.get_property).mockReturnValueOnce("identified");
 
     renderHook(() => usePostHogAuth());
 
-    expect(posthog.reset).toHaveBeenCalledOnce();
+    expect(posthog.shutdown).toHaveBeenCalledOnce();
   });
 
   it("clears the flag properties when a user signs out before consenting", async () => {
@@ -192,6 +172,6 @@ describe("usePostHogAuth", () => {
     mockSession(null);
     rerender();
 
-    expect(posthog.reset).toHaveBeenCalledOnce();
+    expect(posthog.shutdown).toHaveBeenCalledOnce();
   });
 });

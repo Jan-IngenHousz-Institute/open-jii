@@ -1,17 +1,10 @@
+import { setupAnalytics } from "@/test/analytics";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import posthog from "posthog-js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { setAnalyticsConsent } from "~/lib/cookie-consent";
 
 import type { CookieBanner as CookieBannerComponent } from "./cookie-banner";
 
-let mockConsentStatus = "pending";
-vi.mock("~/lib/cookie-consent", () => ({
-  getConsentStatus: () => mockConsentStatus,
-  setAnalyticsConsent: vi.fn((_posthog: unknown, s: string) => {
-    mockConsentStatus = s;
-  }),
-}));
+const client = setupAnalytics();
 
 describe("CookieBanner", () => {
   let CookieBanner: typeof CookieBannerComponent;
@@ -20,7 +13,6 @@ describe("CookieBanner", () => {
     vi.resetModules();
     ({ CookieBanner } = await import("./cookie-banner"));
     vi.clearAllMocks();
-    mockConsentStatus = "pending";
   });
 
   const consent = "/en-US/oauth/consent?sig=example&ba_param=exp";
@@ -35,7 +27,6 @@ describe("CookieBanner", () => {
 
     expect(screen.queryByRole("button", { name: /cookieBanner.acceptAll/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /cookieBanner.rejectAll/i })).toBeNull();
-    expect(setAnalyticsConsent).not.toHaveBeenCalled();
     expect(document.cookie).toBe(cookies);
   });
 
@@ -51,7 +42,7 @@ describe("CookieBanner", () => {
   );
 
   it("hides the banner when already consented", () => {
-    mockConsentStatus = "accepted";
+    client.choose(true);
     render(<CookieBanner />);
     expect(screen.queryByText("cookieBanner.intro", { exact: false })).not.toBeInTheDocument();
   });
@@ -60,7 +51,7 @@ describe("CookieBanner", () => {
     const user = userEvent.setup();
     render(<CookieBanner />);
     await user.click(screen.getByRole("button", { name: /cookieBanner.acceptAll/i }));
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "accepted");
+    expect(client.consent).toBe("accepted");
     expect(screen.queryByText("cookieBanner.intro", { exact: false })).not.toBeInTheDocument();
   });
 
@@ -68,7 +59,7 @@ describe("CookieBanner", () => {
     const user = userEvent.setup();
     render(<CookieBanner />);
     await user.click(screen.getByRole("button", { name: /cookieBanner.rejectAll/i }));
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "rejected");
+    expect(client.consent).toBe("declined");
   });
 
   it("opens preferences dialog and saves analytics choice", async () => {
@@ -79,7 +70,7 @@ describe("CookieBanner", () => {
 
     await user.click(screen.getByRole("switch"));
     await user.click(screen.getByRole("button", { name: /cookieBanner.saveClose/i }));
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "accepted");
+    expect(client.consent).toBe("accepted");
   });
 
   it("saves rejection when analytics left disabled in preferences", async () => {
@@ -88,6 +79,6 @@ describe("CookieBanner", () => {
     await user.click(screen.getByRole("button", { name: /cookieBanner.managePreferences/i }));
     await waitFor(() => expect(screen.getByText("cookieBanner.dialogTitle")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /cookieBanner.saveClose/i }));
-    expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "rejected");
+    expect(client.consent).toBe("declined");
   });
 });
