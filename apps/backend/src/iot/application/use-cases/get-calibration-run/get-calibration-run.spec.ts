@@ -21,6 +21,8 @@ describe("GetCalibrationRunUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: GetCalibrationRunUseCase;
   let userId: string;
+  let deviceId: string;
+  let definitionId: string;
   let runId: string;
 
   beforeAll(async () => {
@@ -46,10 +48,12 @@ describe("GetCalibrationRunUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    deviceId = device.id;
+    definitionId = definition.value[0].id;
 
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
-      definitionId: definition.value[0].id,
-      deviceId: device.id,
+      definitionId,
+      deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",
@@ -72,6 +76,25 @@ describe("GetCalibrationRunUseCase", () => {
     assertSuccess(result);
     expect(result.value.id).toBe(runId);
     expect(result.value.definitionVersion).toBe(1);
+    expect(result.value.params).toBeNull();
+  });
+
+  it("returns the run settings the run was started with", async () => {
+    const params = { lamp_output: 1523.456789, fixture_id: "FX-07", dark_corrected: false };
+    const run = await testApp.module.get(IotCalibrationRunRepository).create({
+      definitionId,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "external_bench",
+      status: "computed",
+      params,
+    });
+    assertSuccess(run);
+
+    const result = await useCase.execute(run.value.id, userId);
+
+    assertSuccess(result);
+    expect(result.value.params).toEqual(params);
   });
 
   // The route carries a run id, not a device id, so no @CanAccess guard fires:

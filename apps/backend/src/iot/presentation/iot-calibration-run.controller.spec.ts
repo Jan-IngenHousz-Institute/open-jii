@@ -13,10 +13,11 @@ import type {
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
-import { success } from "../../common/utils/fp-utils";
+import { assertSuccess, success } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { IotCalibrationRunRepository } from "../core/repositories/iot-calibration-run.repository";
 
 const PROCEDURE: CaptureProcedure = {
   instruments: [{ role: "dut" }],
@@ -45,6 +46,8 @@ const DEFINITION_BODY = {
 };
 
 const PAYLOAD = { par_sweep: [{ par_raw: 148.2 }] };
+
+const PARAMS = { lamp_output: 1523.456789, fixture_id: "FX-07", dark_corrected: true };
 
 const COMPUTED = {
   status: "computed",
@@ -209,6 +212,74 @@ describe("IotCalibrationRunController", () => {
       // not.
       expect(single.body.payload).toEqual(PAYLOAD);
       expect(list.body[0]).not.toHaveProperty("payload");
+    });
+
+    // The fit script read these values, so a reviewer needs them beside the fit. Like the
+    // readings, they stay off the list every device page reads.
+    it("returns the run settings with the single run and leaves them off the list (200)", async () => {
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, params: PARAMS })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.params).toEqual(PARAMS);
+
+      const list: SuperTestResponse<CalibrationRun[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(list.body.map((run) => run.id)).toEqual([created.body.id]);
+      expect(list.body[0]).not.toHaveProperty("params");
+    });
+
+    it("returns the run settings an external bench recorded (200)", async () => {
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createExternalCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, blocks: COMPUTED.blocks, params: PARAMS })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.params).toEqual(PARAMS);
+    });
+
+    it("returns no run settings for a run started without them (200)", async () => {
+      const created = await createRun(definitionId);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.params).toBeNull();
+    });
+
+    // Every run has always stored its settings in the same column, so a row written before
+    // the response carried them reads back with them.
+    it("returns the run settings of a run already in the table (200)", async () => {
+      const stored = await testApp.module.get(IotCalibrationRunRepository).create({
+        definitionId,
+        deviceId,
+        requestedBy: userId,
+        inputSource: "external_bench",
+        status: "computed",
+        params: PARAMS,
+        blocks: COMPUTED.blocks,
+      });
+      assertSuccess(stored);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: stored.value.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.params).toEqual(PARAMS);
     });
 
     it("approves a run into the device's active calibration (201)", async () => {

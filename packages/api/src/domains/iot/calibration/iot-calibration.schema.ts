@@ -294,20 +294,21 @@ export const zCalibrationRun = z.object({
 
 export const zCalibrationRunList = z.array(zCalibrationRun);
 
-/**
- * One run with the readings it was computed from. They are what a fit can be re-derived,
- * re-examined or argued with afterwards, so they travel with the single run rather than
- * with the list, which is read on every device page.
- */
-export const zCalibrationRunDetail = zCalibrationRun.extend({
-  payload: zCalibrationRunPayload.nullable(),
-});
-
 /** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
 export const zCalibrationRunParams = z.record(
   z.string(),
   z.union([z.number(), z.string().max(512), z.boolean()]),
 );
+
+/**
+ * One run with the readings and run settings it was computed from. They are what a fit can
+ * be re-derived, re-examined or argued with afterwards, so they travel with the single run
+ * rather than with the list, which is read on every device page.
+ */
+export const zCalibrationRunDetail = zCalibrationRun.extend({
+  payload: zCalibrationRunPayload.nullable(),
+  params: zCalibrationRunParams.nullable(),
+});
 
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
