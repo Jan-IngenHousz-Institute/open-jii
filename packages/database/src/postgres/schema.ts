@@ -1785,6 +1785,20 @@ export const agentCreateRequests = pgTable(
   ],
 );
 
+export const agentRunKeys = pgTable(
+  "agent_run_keys",
+  {
+    ranBy: uuid("ran_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    workbookId: uuid("workbook_id")
+      .notNull()
+      .references(() => workbooks.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ranBy, t.workbookId, t.runId] })],
+);
+
 export const agentRunResults = pgTable(
   "agent_run_results",
   {

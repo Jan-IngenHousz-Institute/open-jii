@@ -11,6 +11,7 @@ import type { PaginatedList, PaginationQuery } from "@repo/api/shared/listing";
 import { idempotencyError } from "@repo/api/shared/revision";
 import {
   agentCreateRequests,
+  agentRunKeys,
   agentRunResults,
   agentWrites,
   and,
@@ -274,11 +275,22 @@ export class AgentChangeStore implements McpChangeStore {
         .for("share");
       const existing = matches.at(0);
       if (existing) {
-        if (!existing.live || existing.row.organizationId !== organizationId) denied();
+        if (!existing.live) throw new ORPCError("NOT_FOUND");
+        if (existing.row.organizationId !== organizationId) denied();
         if (existing.row.requestHash !== requestHash) conflict();
         return asResult(existing.row);
       }
+      const reserved = await tx
+        .insert(agentRunKeys)
+        .values({ ranBy, workbookId, runId })
+        .onConflictDoNothing()
+        .returning({ runId: agentRunKeys.runId });
+      if (!reserved.length) throw new ORPCError("NOT_FOUND");
       const report = boundReport(input);
+      if (Date.parse(report.finishedAt) > Date.now() + 5 * 60_000)
+        throw new ORPCError("BAD_REQUEST", {
+          message: "The run finish time is more than five minutes in the future.",
+        });
       if (Date.parse(report.finishedAt) < Date.now() - 7 * 86400000)
         throw new ORPCError("BAD_REQUEST", {
           message: "This run finished more than seven days ago.",

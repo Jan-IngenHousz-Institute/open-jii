@@ -257,8 +257,11 @@ Keep complete key names, flag omissions with `outputTruncated` and
 
 Deduplicate by researcher, workbook and run ID. Reject a different report
 under the same key. Return the original result on retry. Expire and purge
-seven days after first receipt or delete with the workbook. Stop retries at
-purge. A failed upload can be retried without another measurement.
+reports seven days after first receipt or delete them with the workbook.
+Keep only the researcher, workbook and run IDs after expiry so a retry
+cannot restore a report. Delete those IDs with the workbook or account.
+Allow five minutes of clock skew for the finish time. A failed upload can
+be retried without another measurement.
 
 `agentChanges.getRunResult` requires read access and returns the latest
 accessible result or a specific run. Restrict results to the researcher

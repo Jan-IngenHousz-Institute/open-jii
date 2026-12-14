@@ -199,6 +199,73 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.agent_run_keys": {
+      "name": "agent_run_keys",
+      "schema": "",
+      "columns": {
+        "ran_by": {
+          "name": "ran_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workbook_id": {
+          "name": "workbook_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "agent_run_keys_ran_by_users_id_fk": {
+          "name": "agent_run_keys_ran_by_users_id_fk",
+          "tableFrom": "agent_run_keys",
+          "tableTo": "users",
+          "columnsFrom": [
+            "ran_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_run_keys_workbook_id_workbooks_id_fk": {
+          "name": "agent_run_keys_workbook_id_workbooks_id_fk",
+          "tableFrom": "agent_run_keys",
+          "tableTo": "workbooks",
+          "columnsFrom": [
+            "workbook_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "agent_run_keys_ran_by_workbook_id_run_id_pk": {
+          "name": "agent_run_keys_ran_by_workbook_id_run_id_pk",
+          "columns": [
+            "ran_by",
+            "workbook_id",
+            "run_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.agent_run_results": {
       "name": "agent_run_results",
       "schema": "",

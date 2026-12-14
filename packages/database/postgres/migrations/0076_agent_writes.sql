@@ -1,3 +1,12 @@
+CREATE TABLE "agent_run_keys" (
+	"ran_by" uuid NOT NULL,
+	"workbook_id" uuid NOT NULL,
+	"run_id" uuid NOT NULL,
+	CONSTRAINT "agent_run_keys_ran_by_workbook_id_run_id_pk" PRIMARY KEY("ran_by","workbook_id","run_id")
+);
+--> statement-breakpoint
+ALTER TABLE "agent_run_keys" ADD CONSTRAINT "agent_run_keys_ran_by_users_id_fk" FOREIGN KEY ("ran_by") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "agent_run_keys" ADD CONSTRAINT "agent_run_keys_workbook_id_workbooks_id_fk" FOREIGN KEY ("workbook_id") REFERENCES "public"."workbooks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE TABLE "agent_create_requests" (
 	"user_id" uuid NOT NULL,
 	"client_id" text NOT NULL,

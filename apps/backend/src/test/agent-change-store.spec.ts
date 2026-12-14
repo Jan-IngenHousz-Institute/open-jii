@@ -6,6 +6,7 @@ import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import {
   agentCreateRequests,
+  agentRunKeys,
   agentRunResults,
   agentWrites,
   eq,
@@ -304,7 +305,9 @@ it("requires a live cookie for uploads and stores the result apart from the draf
     query: { disableCookieCache: true, disableRefresh: true },
   });
   expect(await app.database.select().from(workbooks)).toMatchObject([{ revision: "1", cells: [] }]);
+  expect(await app.database.select().from(agentRunKeys)).toHaveLength(1);
   await app.database.delete(workbooks).where(eq(workbooks.id, id));
+  expect(await app.database.select().from(agentRunKeys)).toEqual([]);
   expect(await app.database.select().from(agentRunResults)).toEqual([]);
 });
 
@@ -335,8 +338,33 @@ it("deduplicates on the original input, fences by runner and membership, and pur
   expect(await app.database.select().from(agentRunResults)).toEqual([]);
   const old = new Date(Date.now() - 8 * 86400000).toISOString();
   await expect(
-    store.recordRunResult(userId, { ...input, startedAt: old, finishedAt: old }),
+    store.recordRunResult(userId, {
+      ...input,
+      runId: randomUUID(),
+      startedAt: old,
+      finishedAt: old,
+    }),
   ).rejects.toMatchObject({ status: 400 });
+});
+
+it.each([false, true])(
+  "treats a run as expired even when the runner clock was ahead (purge=%s)",
+  async (purged) => {
+    const input = { ...report(), finishedAt: new Date(Date.now() + 60_000).toISOString() };
+    await store.recordRunResult(userId, input);
+    await app.database
+      .update(agentRunResults)
+      .set({ recordedAt: sql`now() - interval '168 hours'`, expiresAt: sql`now()` });
+    if (purged) await store.purge();
+    await expect(store.recordRunResult(userId, input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(store.getRunResult(userId, input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  },
+);
+
+it("refuses a run that claims to finish far in the future", async () => {
+  const input = { ...report(), finishedAt: new Date(Date.now() + 600_000).toISOString() };
+  await expect(store.recordRunResult(userId, input)).rejects.toMatchObject({ status: 400 });
+  expect(await app.database.select().from(agentRunResults)).toEqual([]);
 });
 
 it("keeps the failure and recent branch decisions under both budgets", () => {
