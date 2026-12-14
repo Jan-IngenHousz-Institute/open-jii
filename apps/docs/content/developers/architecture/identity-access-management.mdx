@@ -362,6 +362,37 @@ single role, and legacy membership rows can contain several. Unknown tokens gran
 is read nowhere in the access path. The member role's baseline is folded into
 the matrix instead; a configurable per-organization dial is deferred.
 
+### Device actions read one table
+
+A device uses two of the five actions. The product calls `read` **Can view** and
+`manage` **Can edit**, and no device action needs `contribute`. Which action
+needs which level is the constant `DEVICE_ACTION_ACCESS` in
+`packages/api/src/domains/iot/device-actions.ts`. Every device route passes its
+row's level to `@CanAccess`, the use cases that check access inside read the
+same rows, and the web shows a control for a `manage` row only when the
+caller's capabilities carry `canManage`.
+
+| Action                                                                        | Row                                                                              | Level    | Also needs                                                |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------- | --------------------------------------------------------- |
+| See details, monitoring, firmware and calibration history                     | `viewDetails`, `viewMonitoring`, `viewFirmwareHistory`, `viewCalibrationHistory` | `read`   |                                                           |
+| Onboard, retire, reinstate, delete                                            | `onboard`, `retire`, `reinstate`, `delete`                                       | `manage` |                                                           |
+| Issue, rotate or revoke the certificate                                       | `manageCredentials`                                                              | `manage` |                                                           |
+| Calibrate, approve, reject, record a write                                    | `calibrate`, `approveCalibration`, `rejectCalibration`, `writeCalibration`       | `manage` | `read` on the calibration, to calibrate                   |
+| Check a unit's firmware and configuration, write a configuration over a cable | `checkUnit`, `writeConfiguration`                                                | `manage` |                                                           |
+| Flash at the bench, install firmware from the phone                           | `flashAtBench`, `installFirmwareFromPhone`                                       | `manage` |                                                           |
+| Request or approve an over-the-air delivery                                   | `deliverOverTheAir`                                                              | `manage` | `owner` or `admin` in the holding organization            |
+| Move to another organization                                                  | `move`                                                                           | `manage` | `owner` or `admin`, unless the organization has none left |
+
+Registering is not a row, because the device does not exist yet. Any member of
+an organization may register a device into it, and a member, whose role is
+read-only on devices, gets a direct `admin` grant on the device they register,
+so they hold `manage` on it afterwards.
+
+`read` reaches a device three ways: the organization's `member` role, a `viewer`
+grant, and an experiment the device is bound to (step 4 of `can()`). None of
+them reaches `manage`, and a public calibration grants `read` on the
+calibration only, so neither allows a calibration run.
+
 ## The hybrid split: Better Auth writes, Nest reads
 
 Two systems own the organization surface, and the boundary is not arbitrary.
