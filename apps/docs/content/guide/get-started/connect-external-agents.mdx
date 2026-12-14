@@ -1,0 +1,90 @@
+---
+title: "Connect an external agent"
+description: "Connect an AI assistant to openJII over MCP, check which account it can read and disconnect it when you're done."
+---
+
+import { PLATFORM_ENV } from "@/lib/platform-url";
+
+{/* verified: code@25cfb3356 2026-12-14 */}
+
+You can ask an AI assistant outside openJII to find a protocol or show you the
+latest measurements from an experiment. The assistant connects through the
+Model Context Protocol (MCP). It can read work your account can open, including
+private work. **It cannot change anything in openJII.**
+
+## Connect your agent
+
+Use this server URL when your agent asks for an MCP server.
+
+<code>
+  {PLATFORM_ENV === "dev" ? "https://api.dev.openjii.org/mcp" : "https://api.openjii.org/mcp"}
+</code>
+
+Choose **OAuth** if asked how to sign in. You don't need an API key.
+
+{/* Claude on the web and desktop. Add verified steps and consent image /img/guide/web/external-agents/claude.webp after dev review. */}
+
+{/* Claude Code. Add verified steps and consent image /img/guide/web/external-agents/claude-code.webp after dev review. */}
+
+{/* ChatGPT. Add verified steps and consent image /img/guide/web/external-agents/chatgpt.webp after dev review. */}
+
+{/* VS Code. Add verified steps and consent image /img/guide/web/external-agents/vs-code.webp after dev review. */}
+
+## Check the connection
+
+1. Sign in to openJII if asked. On the **Connect** page, check the app name
+   and your email address. If either is wrong, select **Decline**.
+2. openJII labels the app **Unverified app**. Check the app's address and
+   where the browser will return. For an agent running on your computer, this
+   may be a service on your device.
+3. Review the permissions. If you see **Stays connected after you sign out**,
+   signing out of openJII will leave the agent connected. Select **Approve**
+   only if you agree to the permissions listed.
+4. Back in the agent, ask "Which openJII account am I using?" Check that the
+   email address and organizations match yours.
+
+## What the agent can read
+
+Even if you ask about just one experiment, you grant access across your account.
+
+- The agent can check your name, email address, account ID and role in each organization.
+- It can search openJII, list experiments and read experiment details, protocol
+  code, macro source code and workbook cells.
+- On an experiment's **Data** tab, it can list tables and read up to 100 rows
+  at a time, newest first. You can ask for specific columns or filter the rows.
+
+Try asking "Which macros work with this protocol?" The agent can use
+`find_operation` to find the matching request in openJII's read-only catalogue
+and `call_operation` to get the list. The catalogue also lets the agent list
+protocols, macros and workbooks and read published versions of a workbook.
+
+## Disconnect an agent
+
+In openJII, open <PlatformLink path="/en-US/platform/account/security">Account → Security</PlatformLink>
+and scroll to **Connected apps**. Select **Disconnect** next to the agent.
+Check its name and the date you connected it, then select **Disconnect** again.
+
+The agent disappears from the list immediately and can no longer renew its
+access. It may still read your work for **up to 15 minutes**.
+
+## Troubleshooting
+
+### The agent asks me to sign in again
+
+The connection can expire, for example after 30 days without use. Start the
+connection again in the agent, sign in to openJII and approve the request if
+prompted.
+
+### The agent shows the wrong account
+
+If the agent gives you an unfamiliar email address or lists the wrong
+experiments, [disconnect it](#disconnect-an-agent) from the account you
+approved. Sign out of openJII in your browser. Connect again and check the
+email address before you select **Approve**.
+
+### The agent can't open an experiment
+
+If the agent reports that it can't find the experiment or that access was
+denied, open the same link in openJII with the connected account. If you can't
+open it either, ask the experiment owner to share it with that account. Once
+you can open it, ask the agent to try the link again.
