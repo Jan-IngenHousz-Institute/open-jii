@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { Search, X } from "lucide-react-native";
-import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import React, { useLayoutEffect, useMemo, useState } from "react";
 import { ActivityIndicator, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Input } from "~/shared/ui/Input";
 import { TabBar } from "~/shared/ui/TabBar";
 import { Tag } from "~/shared/ui/Tag";
-import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from "~/shared/ui/hooks/use-debounced-value";
+import { useDebouncedValue } from "~/shared/ui/hooks/use-debounced-value";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import { ExperimentsSection } from "./experiments-section";
@@ -23,7 +23,7 @@ function resolveTab(raw: string | string[] | undefined): DiscoverTab {
 export function DiscoverScreen() {
   const themeColors = useThemeColors();
   const navigation = useNavigation();
-  const { t } = useTranslation(["discover", "common"]);
+  const { t } = useTranslation("discover");
   const params = useLocalSearchParams<{ tab?: string }>();
 
   // The param picks the landing tab; switching after that is local, so the
@@ -32,16 +32,13 @@ export function DiscoverScreen() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState({ count: 0, isFetching: false });
 
-  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  // Blank terms share the browse key with Home. Only the active query mounts.
+  const term = useDebouncedValue(search).trim() || undefined;
+  const Section = activeTab === "experiments" ? ExperimentsSection : OrganizationsSection;
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t("discover:title") });
   }, [navigation, t]);
-
-  const handleTabChange = useCallback((key: DiscoverTab) => {
-    setActiveTab(key);
-    setStatus({ count: 0, isFetching: false });
-  }, []);
 
   const tabs = useMemo(
     () => [
@@ -90,24 +87,12 @@ export function DiscoverScreen() {
         <TabBar<DiscoverTab>
           tabs={tabs}
           activeTab={activeTab}
-          onTabChange={handleTabChange}
+          onTabChange={setActiveTab}
           variant="underline"
         />
       </View>
 
-      {activeTab === "experiments" ? (
-        <ExperimentsSection
-          search={debouncedSearch}
-          enabled={activeTab === "experiments"}
-          onStatusChange={setStatus}
-        />
-      ) : (
-        <OrganizationsSection
-          search={debouncedSearch}
-          enabled={activeTab === "organizations"}
-          onStatusChange={setStatus}
-        />
-      )}
+      <Section search={term} onStatusChange={setStatus} />
     </View>
   );
 }

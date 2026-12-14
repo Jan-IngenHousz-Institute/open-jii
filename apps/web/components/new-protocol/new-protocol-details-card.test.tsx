@@ -9,16 +9,6 @@ import { Form } from "@repo/ui/components/form";
 import { NewProtocolDetailsCard } from "./new-protocol-details-card";
 import type { NewProtocolFormValues } from "./new-protocol-form-values";
 
-// Mock MacroSearchWithDropdown
-vi.mock("../macro-search-with-dropdown", () => ({
-  MacroSearchWithDropdown: () => <div data-testid="macro-search-dropdown" />,
-}));
-
-// Mock useDebounce
-vi.mock("@/hooks/useDebounce", () => ({
-  useDebounce: (value: string) => [value, true],
-}));
-
 // Mock RichTextarea (Quill editor)
 vi.mock("@repo/ui/components/rich-textarea", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();

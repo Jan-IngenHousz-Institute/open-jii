@@ -5,9 +5,7 @@ import { ExperimentStatus } from "@repo/api/domains/experiment/experiment.schema
 import type {
   ExperimentMembershipStatus,
   ExperimentSort,
-  ExperimentVisibility,
 } from "@repo/api/domains/experiment/experiment.schema";
-import type { ResourceScope } from "@repo/api/shared/listing";
 import {
   asc,
   desc,
@@ -42,13 +40,7 @@ import {
   sortsByActivity,
 } from "../../../common/utils/activity-sort";
 import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
-import {
-  crossTableBonus,
-  escapeLike,
-  ftsMatch,
-  ftsRank,
-  searchScore,
-} from "../../../common/utils/fts";
+import { escapeLike } from "../../../common/utils/fts";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedAvatarUrl,
@@ -56,14 +48,20 @@ import {
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
 import {
-  accessibleResourceCondition,
   contributingResourceCondition,
   readingResourceCondition,
-  relatedResourceCondition,
   resourceRoleExpression,
-  resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import {
+  listingOrder,
+  listingScope,
+  profileMatch,
+  rankedSearch,
+  readPage,
+  resourceColumns,
+} from "../../../common/utils/search-listing";
+import type { ListingFilter } from "../../../common/utils/search-listing";
 import { userIsSelectableGrantee } from "../../../sharing/core/grantee-selectability";
 import {
   findOwningOrgOwnerIds,
@@ -75,6 +73,13 @@ import {
   UpdateExperimentDto,
   ExperimentDto,
 } from "../models/experiment.model";
+
+export interface ExperimentListFilter extends ListingFilter {
+  userId: string;
+  statuses?: ExperimentStatus[];
+  includeArchived?: boolean;
+  sort?: ExperimentSort;
+}
 
 /**
  * A listing row plus its relevance score, which global search merges on across
@@ -299,36 +304,61 @@ export class ExperimentRepository {
     });
   }
 
-  /**
-   * Shared shape behind the array and paginated listings, so both apply identical
-   * scoping, ranking and ordering and the count matches the rows exactly.
-   */
-  private buildListing(
-    userId: string,
-    scope?: ResourceScope,
-    statuses?: ExperimentStatus[],
-    search?: string,
-    options?: {
-      organizationId?: string;
-      includeArchived?: boolean;
-      visibilities?: ExperimentVisibility[];
-    },
-    sort?: ExperimentSort,
-    activityTotals?: ReadonlyMap<string, number>,
-  ) {
-    const { organizationId, includeArchived = false, visibilities } = options ?? {};
+  private relatedMatches(term: string) {
+    // The creator join already uses profiles, so collaborator names need a separate alias.
+    const member = alias(profiles, "member_profiles");
+    const memberMatch = inArray(
+      experiments.id,
+      this.database
+        .select({ id: resourceGrants.resourceId })
+        .from(resourceGrants)
+        .innerJoin(member, eq(member.userId, resourceGrants.granteeId))
+        .where(
+          and(
+            eq(resourceGrants.resourceType, "experiment"),
+            eq(resourceGrants.granteeType, "user"),
+            profileMatch(term, member),
+          ),
+        ),
+    );
+    const like = `%${escapeLike(term)}%`;
+    const { name, country, region, municipality, addressLabel } = experimentLocations;
+    const locationMatch = inArray(
+      experiments.id,
+      this.database
+        .select({ id: experimentLocations.experimentId })
+        .from(experimentLocations)
+        .where(
+          or(
+            ...[name, country, region, municipality, addressLabel].map((field) =>
+              ilike(field, like),
+            ),
+          ),
+        ),
+    );
+    // A matching member and a matching location share one bonus.
+    return [profileMatch(term), sql`(${memberMatch} or ${locationMatch})`];
+  }
 
-    // What the caller may do with the row, not merely whether they can see it. Both
-    // arms are uncorrelated on the caller's side, so Postgres hash-builds them once
-    // per statement rather than per row.
+  listing(filter: ExperimentListFilter, activityTotals?: ReadonlyMap<string, number>) {
+    const { userId, statuses, includeArchived, sort } = filter;
+    const { scope, tier } = listingScope(this.database, "experiment", filter);
+    const search = rankedSearch(experiments, filter.search, tier, (term) =>
+      this.relatedMatches(term),
+    );
+    const where = and(
+      scope,
+      search.match,
+      includeArchived || statuses?.includes("archived")
+        ? undefined
+        : ne(experiments.status, "archived"),
+      statuses?.length ? inArray(experiments.status, statuses) : undefined,
+    );
+
+    // Contribution rights, not read access alone, determine the membership badge.
     const isMember =
-      contributingResourceCondition({
-        database: this.database,
-        resourceType: "experiment",
-        resourceIdColumn: experiments.id,
-        organizationIdColumn: experiments.organizationId,
-        userId,
-      }) ?? sql`false`;
+      contributingResourceCondition(resourceColumns(this.database, "experiment", userId)) ??
+      sql`false`;
     // No caller, no relationship to report: the `related` scope below reads `userId`
     // the same defensive way, because callers reach here with it unset.
     const hasPendingRequest = userId
@@ -346,20 +376,9 @@ export class ExperimentRepository {
         )
       : sql`false`;
 
-    const experimentFields = {
-      id: experiments.id,
-      name: experiments.name,
-      description: experiments.description,
-      status: experiments.status,
-      visibility: experiments.visibility,
-      embargoUntil: experiments.embargoUntil,
-      anonymizeContributors: experiments.anonymizeContributors,
-      workbookId: experiments.workbookId,
-      workbookVersionId: experiments.workbookVersionId,
-      organizationId: experiments.organizationId,
-      createdAt: experiments.createdAt,
-      createdBy: experiments.createdBy,
-      updatedAt: experiments.updatedAt,
+    const fields = {
+      ...experimentColumns,
+      score: search.score,
       ownerFirstName: getAnonymizedFirstName(),
       ownerLastName: getAnonymizedLastName(),
       organizationName: owningOrganizationNameSql("experiments"),
@@ -371,176 +390,45 @@ export class ExperimentRepository {
       END`,
     };
 
-    {
-      const conditions: (SQL | undefined)[] = [];
-
-      // Archived rows are hidden unless asked for, either by filtering to them or by
-      // opting in: a listing is a place to work, and archived means finished.
-      if (!includeArchived && !statuses?.includes("archived")) {
-        conditions.push(ne(experiments.status, "archived"));
-      }
-
-      // Unconditional, `related` included: a view may narrow what the caller sees but
-      // never widen it. Authorship is not an access path, so a creator since removed
-      // from the owning org must not get the body back through a listing.
-      const accessScope = accessibleResourceCondition({
-        database: this.database,
-        resourceType: "experiment",
-        resourceIdColumn: experiments.id,
-        organizationIdColumn: experiments.organizationId,
-        visibilityColumn: experiments.visibility,
-        userId,
-      });
-      if (accessScope) {
-        conditions.push(accessScope);
-      }
-
-      // Narrow to one owning organization (the org profile's resources showcase).
-      // Applied on top of the access scope, never instead of it: an org's page shows
-      // each viewer exactly the rows they could already reach.
-      if (organizationId) {
-        conditions.push(eq(experiments.organizationId, organizationId));
-      }
-
-      if (scope === "related") {
-        // Every personal path counts (grants, org/team access, authorship); only
-        // purely-public rows drop out. No caller: the scope admits nothing.
-        const related = relatedResourceCondition({
-          database: this.database,
-          resourceType: "experiment",
-          resourceIdColumn: experiments.id,
-          organizationIdColumn: experiments.organizationId,
-          userId,
-        });
-        conditions.push(userId ? or(related, eq(experiments.createdBy, userId)) : sql`false`);
-      }
-
-      if (statuses?.length) {
-        conditions.push(inArray(experiments.status, statuses));
-      }
-
-      if (visibilities?.length) {
-        conditions.push(inArray(experiments.visibility, visibilities));
-      }
-
-      // Cross-table fields matched at query time (can't live in the generated search_vector):
-      // creator via the `profiles` join, collaborators/locations via `exists` subqueries.
-      // `memberProfiles` is aliased to avoid colliding with the creator join.
-      // Deactivated/deleted accounts are excluded.
-      const memberProfiles = alias(profiles, "member_profiles");
-      const creatorName = sql<string>`(${profiles.firstName} || ' ' || ${profiles.lastName})`;
-      const creatorMatch = (term: string) =>
-        sql`(${profiles.activated} = true AND ${isNull(profiles.deletedAt)} AND ${ilike(creatorName, `%${escapeLike(term)}%`)})`;
-      const memberMatch = (term: string) =>
-        exists(
-          this.database
-            .select()
-            .from(resourceGrants)
-            .innerJoin(memberProfiles, eq(memberProfiles.userId, resourceGrants.granteeId))
-            .where(
-              and(
-                eq(resourceGrants.resourceType, "experiment"),
-                eq(resourceGrants.resourceId, experiments.id),
-                eq(resourceGrants.granteeType, "user"),
-                eq(memberProfiles.activated, true),
-                isNull(memberProfiles.deletedAt),
-                ilike(
-                  sql<string>`(${memberProfiles.firstName} || ' ' || ${memberProfiles.lastName})`,
-                  `%${escapeLike(term)}%`,
-                ),
-              ),
-            ),
-        );
-      const locationMatch = (term: string) => {
-        const like = `%${escapeLike(term)}%`;
-        return exists(
-          this.database
-            .select()
-            .from(experimentLocations)
-            .where(
-              and(
-                eq(experimentLocations.experimentId, experiments.id),
-                or(
-                  ilike(experimentLocations.name, like),
-                  ilike(experimentLocations.country, like),
-                  ilike(experimentLocations.region, like),
-                  ilike(experimentLocations.municipality, like),
-                  ilike(experimentLocations.addressLabel, like),
-                ),
-              ),
-            ),
-        );
-      };
-
-      if (search) {
-        // Match name/description (weighted vector) + name typos, plus creator/member/location names.
-        conditions.push(
-          sql`(${ftsMatch(experiments.searchVector, experiments.name, search)} OR ${creatorMatch(search)} OR ${memberMatch(search)} OR ${locationMatch(search)})`,
-        );
-      }
-
-      const tier = resourceTierExpression({
-        database: this.database,
-        resourceType: "experiment",
-        resourceIdColumn: experiments.id,
-        organizationIdColumn: experiments.organizationId,
-        createdByColumn: experiments.createdBy,
-        userId,
-      });
-
-      // Relevance: vector/name rank dominates; cross-table matches add a small capped bonus, so a
-      // name match always outranks one matched only by a related field. Browsing has no term to
-      // rank against, so it selects a constant rather than paying for empty-term probes per row.
-      const score = search
-        ? searchScore(
-            sql<number>`(${ftsRank(experiments.searchVector, experiments.name, search)} + ${crossTableBonus(
-              creatorMatch(search),
-              sql`(${memberMatch(search)} OR ${locationMatch(search)})`,
-            )})`,
-            tier,
-          )
-        : sql<number>`0::int`;
-
-      // Browse keeps tiers strict and recency within them; search folds tier into one
-      // score so a strong public match can still beat a weak owned one. Both end on
-      // `id` so paging never drops or repeats a row on ties.
-      const sortFields = {
-        name: experimentFields.name,
-        status: experimentFields.status,
-        owner: sql<
-          string | null
-        >`nullif(concat_ws(' ', ${experimentFields.ownerFirstName}, ${experimentFields.ownerLastName}), '')`,
-        organization: experimentFields.organizationName,
-        members: experimentFields.membersCount,
-        updated: experimentFields.updatedAt,
+    const orderBy = listingOrder(
+      experiments.id,
+      search,
+      sort,
+      {
+        name: fields.name,
+        status: fields.status,
+        owner: sql`nullif(concat_ws(' ', ${fields.ownerFirstName}, ${fields.ownerLastName}), '')`,
+        organization: fields.organizationName,
+        members: fields.membersCount,
+        updated: fields.updatedAt,
         activity: activityTotalSql,
-      };
-      // Sorted columns fall back to the default order, so ties keep a familiar order.
-      const defaultOrder = [desc(tier), desc(experiments.updatedAt), asc(experiments.id)];
-      const orderBy = sort?.length
-        ? [
-            ...sort.map(
-              ({ field, direction }) =>
-                sql`${direction === "asc" ? asc(sortFields[field]) : desc(sortFields[field])} nulls last`,
-            ),
-            ...defaultOrder,
-          ]
-        : search
-          ? [desc(score), asc(experiments.id)]
-          : defaultOrder;
-
-      const where = conditions.length > 0 ? and(...conditions) : undefined;
-
-      return {
-        where,
-        orderBy,
-        score,
-        fields: { ...experimentFields, score },
-        activitySource: sortsByActivity(sort)
-          ? activityTotalsSource(activityTotals ?? new Map())
-          : null,
-      };
+      },
+      desc(tier),
+      desc(experiments.updatedAt),
+    );
+    const creator = eq(experiments.createdBy, profiles.userId);
+    let rows = this.database
+      .select({ ...fields, organizationName: fields.organizationName.as("organization_name") })
+      .from(experiments)
+      .leftJoin(profiles, creator)
+      .$dynamic();
+    if (sortsByActivity(sort)) {
+      rows = rows.leftJoin(
+        activityTotalsSource(activityTotals ?? new Map()),
+        sql`${experiments.id} = activity_totals.id`,
+      );
     }
+    return {
+      rows: rows.where(where).orderBy(...orderBy),
+      count: () =>
+        this.database
+          .select({ count: sql<number>`count(*)::int` })
+          .from(experiments)
+          .leftJoin(profiles, creator)
+          .where(where),
+      where,
+      fields,
+    };
   }
 
   /**
@@ -548,54 +436,17 @@ export class ExperimentRepository {
    * `related` scope narrows to personal access paths or authorship without bypassing access checks.
    * Nonempty status and visibility filters match any value within each filter and must both match.
    * Empty arrays apply no restriction; archived rows are hidden unless `statuses` includes
-   * `archived` or `options.includeArchived` is true. `options.organizationId` narrows by owning
+   * `archived` or `filter.includeArchived` is true. `filter.organizationId` narrows by owning
    * organization. Query errors are converted to failure results.
    */
   async findAll(
-    userId: string,
-    scope?: ResourceScope,
-    statuses?: ExperimentStatus[],
-    search?: string,
+    filter: ExperimentListFilter,
     limit?: number,
-    options?: {
-      organizationId?: string;
-      includeArchived?: boolean;
-      visibilities?: ExperimentVisibility[];
-    },
-    sort?: ExperimentSort,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<ExperimentSearchRow[]>> {
-    return tryCatch(async () => {
-      const { where, orderBy, fields, activitySource } = this.buildListing(
-        userId,
-        scope,
-        statuses,
-        search,
-        options,
-        sort,
-        activityTotals,
-      );
-
-      let query = this.database
-        .select(fields)
-        .from(experiments)
-        .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (activitySource) {
-        query = query.leftJoin(activitySource, sql`${experiments.id} = activity_totals.id`);
-      }
-
-      if (where) {
-        query = query.where(where);
-      }
-      query = query.orderBy(...orderBy);
-
-      if (limit !== undefined) {
-        query = query.limit(limit);
-      }
-
-      return query;
+    return tryCatch(() => {
+      const { rows } = this.listing(filter, activityTotals);
+      return limit === undefined ? rows : rows.limit(limit);
     });
   }
 
@@ -605,61 +456,12 @@ export class ExperimentRepository {
    * Access, filters and ordering follow {@link findAll}. Query errors become failure results.
    */
   async findPage(
-    userId: string,
     page: number,
     pageSize: number,
-    scope?: ResourceScope,
-    statuses?: ExperimentStatus[],
-    search?: string,
-    options?: {
-      organizationId?: string;
-      includeArchived?: boolean;
-      visibilities?: ExperimentVisibility[];
-    },
-    sort?: ExperimentSort,
+    filter: ExperimentListFilter,
     activityTotals?: ReadonlyMap<string, number>,
   ): Promise<Result<{ items: ExperimentSearchRow[]; totalCount: number }>> {
-    return tryCatch(async () => {
-      const { where, orderBy, fields, activitySource } = this.buildListing(
-        userId,
-        scope,
-        statuses,
-        search,
-        options,
-        sort,
-        activityTotals,
-      );
-
-      let rows = this.database
-        .select(fields)
-        .from(experiments)
-        .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (activitySource) {
-        rows = rows.leftJoin(activitySource, sql`${experiments.id} = activity_totals.id`);
-      }
-      let total = this.database
-        .select({ count: sql<number>`count(*)::int` })
-        .from(experiments)
-        .leftJoin(profiles, eq(experiments.createdBy, profiles.userId))
-        .$dynamic();
-
-      if (where) {
-        rows = rows.where(where);
-        total = total.where(where);
-      }
-
-      const [items, [{ count }]] = await Promise.all([
-        rows
-          .orderBy(...orderBy)
-          .limit(pageSize)
-          .offset((page - 1) * pageSize),
-        total,
-      ]);
-
-      return { items, totalCount: count };
-    });
+    return tryCatch(() => readPage(this.listing(filter, activityTotals), page, pageSize));
   }
 
   /**
@@ -672,7 +474,7 @@ export class ExperimentRepository {
     limit: number,
   ): Promise<Result<RecentlyOpenedExperimentRow[]>> {
     return tryCatch(() => {
-      const { where } = this.buildListing(userId);
+      const { where } = this.listing({ userId });
 
       const callerRole = resourceRoleExpression({
         database: this.database,
@@ -711,7 +513,7 @@ export class ExperimentRepository {
     limit: number,
   ): Promise<Result<RelatedHomeExperimentRow[]>> {
     return tryCatch(async () => {
-      const { where, fields } = this.buildListing(userId, "related");
+      const { where, fields } = this.listing({ userId, scope: "related" });
       const callerRole = resourceRoleExpression({
         database: this.database,
         resourceType: "experiment",

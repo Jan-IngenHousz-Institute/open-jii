@@ -20,7 +20,14 @@ export const experimentContract = {
     .input(zCreateExperimentBody)
     .output(zExperiment),
   listExperiments: oc
-    .route({ method: "GET", path: "/api/v1/experiments", successStatus: 200 })
+    .route({
+      method: "GET",
+      path: "/api/v1/experiments",
+      successStatus: 200,
+      deprecated: true,
+      description:
+        "Use GET /api/v1/search?view=experiment. Replace filter=member with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
+    })
     .input(zExperimentFilterQuery)
     .output(zExperimentListResponse),
   listHomeExperiments: oc

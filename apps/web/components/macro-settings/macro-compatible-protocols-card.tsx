@@ -3,14 +3,12 @@
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { SettingsCard } from "@/components/shared/settings-card";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useLocale } from "@/hooks/useLocale";
 import { formatSensorFamily, getSensorFamilyBadgeTone } from "@/util/sensor-family";
 import { ExternalLink, FileJson2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import type { MacroProtocolEntry } from "@repo/api/domains/macro/macro.schema";
-import type { ProtocolListItem } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
@@ -18,8 +16,7 @@ import { Card } from "@repo/ui/components/card";
 import { useAddCompatibleProtocol } from "../../hooks/macro/useAddCompatibleProtocol/useAddCompatibleProtocol";
 import { useMacroCompatibleProtocols } from "../../hooks/macro/useMacroCompatibleProtocols/useMacroCompatibleProtocols";
 import { useRemoveCompatibleProtocol } from "../../hooks/macro/useRemoveCompatibleProtocol/useRemoveCompatibleProtocol";
-import { useProtocolSearch } from "../../hooks/protocol/useProtocolSearch/useProtocolSearch";
-import { ProtocolSearchWithDropdown } from "../protocol-search-with-dropdown";
+import { ProtocolSearchDropdown } from "../resource-search-dropdown";
 
 interface MacroCompatibleProtocolsCardProps {
   macroId: string;
@@ -46,27 +43,6 @@ export function MacroCompatibleProtocolsCard({
   const isAdding = addMutation.isPending;
   const isRemoving = removeMutation.isPending;
 
-  // Protocol search for the add dropdown
-  const [protocolSearch, setProtocolSearch] = useState("");
-  const [debouncedProtocolSearch, isDebounced] = useDebounce(protocolSearch, 300);
-  const { protocols: protocolList } = useProtocolSearch(debouncedProtocolSearch || undefined);
-
-  const compatibleProtocolIds = useMemo(
-    () => new Set(compatibleProtocols.map((entry) => entry.protocol.id)),
-    [compatibleProtocols],
-  );
-
-  // Filter out already-linked protocols from the search dropdown
-  const availableProtocols: ProtocolListItem[] = useMemo(
-    () => (protocolList ?? []).filter((p) => !compatibleProtocolIds.has(p.id)),
-    [protocolList, compatibleProtocolIds],
-  );
-
-  const handleAddProtocol = async (protocolId: string) => {
-    await addMutation.mutateAsync({ id: macroId, protocolIds: [protocolId] });
-    setProtocolSearch("");
-  };
-
   const handleRemoveProtocol = async (protocolId: string) => {
     await removeMutation.mutateAsync({ id: macroId, protocolId });
   };
@@ -74,15 +50,13 @@ export function MacroCompatibleProtocolsCard({
   const content = (
     <>
       {/* Add protocol dropdown */}
-      <ProtocolSearchWithDropdown
-        availableProtocols={availableProtocols}
-        value=""
+      <ProtocolSearchDropdown
+        excludeIds={compatibleProtocols.map(({ protocol }) => protocol.id)}
         placeholder={t("macroSettings.addCompatibleProtocol")}
-        loading={!isDebounced}
-        searchValue={protocolSearch}
-        onSearchChange={setProtocolSearch}
-        onAddProtocol={handleAddProtocol}
-        isAddingProtocol={isAdding}
+        onSelect={async ({ id }) => {
+          await addMutation.mutateAsync({ id: macroId, protocolIds: [id] });
+        }}
+        isAdding={isAdding}
       />
 
       {/* List of currently linked protocols */}

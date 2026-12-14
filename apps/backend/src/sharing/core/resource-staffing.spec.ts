@@ -48,9 +48,9 @@ describe("last-admin invariant (sharing use-cases)", () => {
   let authz: AuthorizationService;
   let owner: string;
 
-  // A repository on its own connection. The app's pool is `max: 1`, so two writes
-  // issued through `testApp` are serialized by the driver and never contend in
-  // Postgres — a race driven only through it would pass even with no lock at all.
+  // A repository on its own connection. Two writes issued through `testApp` can land
+  // on one pooled connection, where the driver runs them in turn and they never contend
+  // in Postgres — a race driven only through it could pass with no lock at all.
   // This second connection is what makes `SELECT … FOR UPDATE` actually block.
   let secondary: { database: DatabaseInstance; close: () => Promise<void> };
   let secondaryRepo: SharingRepository;

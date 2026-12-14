@@ -36,14 +36,11 @@ export class ExperimentTools {
   async listExperiments(input: z.infer<typeof zListExperimentsToolInput>, context: McpContext) {
     const user = await this.caller.resolve(context);
     const { page, pageSize, scope, search } = input;
-    const result = await this.experiments.findPage(
-      user.id,
-      page,
-      pageSize,
+    const result = await this.experiments.findPage(page, pageSize, {
+      userId: user.id,
       scope,
-      undefined,
       search,
-    );
+    });
     if (result.isFailure()) throwMcpFailure(result);
 
     return zListExperimentsToolOutput.parse(

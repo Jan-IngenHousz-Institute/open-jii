@@ -8,6 +8,15 @@ import {
   zExperimentDataFilterValue,
   zExperimentRelativeTimeWindow,
 } from "./domains/experiment/data/experiment-data.schema.ts";
+import {
+  zExperimentList,
+  zExperimentListResponse,
+} from "./domains/experiment/experiment.schema.ts";
+import { zIotDeviceList, zIotDeviceListResponse } from "./domains/iot/iot.schema.ts";
+import { zMacroList, zMacroListResponse } from "./domains/macro/macro.schema.ts";
+import { zOrganizationDirectoryEntry } from "./domains/organization/organization.schema.ts";
+import { zProtocolList, zProtocolListResponse } from "./domains/protocol/protocol.schema.ts";
+import { zWorkbookList, zWorkbookListResponse } from "./domains/workbook/workbook.schema.ts";
 
 const generator = new OpenAPIGenerator({
   schemaConverters: [new ZodToJsonSchemaConverter()],
@@ -15,8 +24,20 @@ const generator = new OpenAPIGenerator({
 
 export async function generateOpenApiDocument() {
   const openApiDocument = await generator.generate(contract, {
-    // Dashboard responses nest filters beyond the converter's inline depth limit.
     commonSchemas: {
+      // Browse and search return the same list rows in both arrays and pages.
+      ExperimentListItem: { schema: zExperimentList.element, strategy: "output" },
+      IotDeviceListItem: { schema: zIotDeviceList.element, strategy: "output" },
+      MacroListItem: { schema: zMacroList.element, strategy: "output" },
+      ProtocolListItem: { schema: zProtocolList.element, strategy: "output" },
+      WorkbookListItem: { schema: zWorkbookList.element, strategy: "output" },
+      OrganizationDirectoryEntry: { schema: zOrganizationDirectoryEntry, strategy: "output" },
+      ExperimentListResponse: { schema: zExperimentListResponse, strategy: "output" },
+      IotDeviceListResponse: { schema: zIotDeviceListResponse, strategy: "output" },
+      MacroListResponse: { schema: zMacroListResponse, strategy: "output" },
+      ProtocolListResponse: { schema: zProtocolListResponse, strategy: "output" },
+      WorkbookListResponse: { schema: zWorkbookListResponse, strategy: "output" },
+      // Dashboard responses nest filters beyond the converter's inline depth limit.
       ExperimentDataFilterValue: { schema: zExperimentDataFilterValue },
       ExperimentRelativeTimeWindow: { schema: zExperimentRelativeTimeWindow },
     },
@@ -37,6 +58,7 @@ export async function generateOpenApiDocument() {
   // HTTP adapter accepts the indexed bracket form used by the clients. Keep
   // that wire format explicit in the published document for generated clients.
   for (const [path, example] of [
+    ["/api/v1/search", "sort[0][field]=name&sort[0][direction]=asc"],
     [
       "/api/v1/devices",
       "sort[0][field]=registered&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
@@ -68,7 +90,9 @@ export async function generateOpenApiDocument() {
     const sortParameter = list?.get?.parameters?.find((parameter) => parameter.name === "sort");
     if (sortParameter) {
       sortParameter.description =
-        "Up to two ordered sort criteria. Encode as sort[0][field]=name&sort[0][direction]=asc (and sort[1] for a secondary criterion).";
+        path === "/api/v1/search"
+          ? "Global results default to relevance. To order by display name, send sort[0][field]=name&sort[0][direction]=asc or desc. A list view accepts up to two sort fields from its own listing."
+          : "Up to two ordered sort criteria. Encode as sort[0][field]=name&sort[0][direction]=asc (and sort[1] for a secondary criterion).";
       sortParameter.example = example;
     }
   }

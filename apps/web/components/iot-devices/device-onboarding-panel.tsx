@@ -14,6 +14,7 @@ import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Loader2, MoreHorizontal, RefreshCw, Rocket, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import type {
   DeviceAnswer,
@@ -96,7 +97,9 @@ export function DeviceOnboardingPanel({ device }: { device: IotDevice }) {
     isLoading: isLoadingExperiments,
     isError: isExperimentsError,
     refetch: refetchExperiments,
-  } = useQuery(orpc.experiments.listExperiments.queryOptions({ input: { scope: "related" } }));
+  } = useQuery(
+    listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+  );
   const selectable = useMemo(
     () => listItems(experimentsData).filter((experiment) => !boundIds.has(experiment.id)),
     [experimentsData, boundIds],

@@ -715,6 +715,22 @@ describe("StoreQueryBuilder", () => {
     expect(sql).toContain("uploaded_data_text AS `__order_ids_upload`");
   });
 
+  it("counts an aggregate's rows onto each of them before it sorts and stops, and renames no field for it", () => {
+    const aggregate = "SELECT `plot`, count() AS `n` FROM (SELECT 1) GROUP BY `plot`";
+    const clauses = " ORDER BY `plot` ASC NULLS FIRST LIMIT 3";
+    const fields = new StoreQueryBuilder()
+      .read(UPLOADS_TABLE, "e1", "t1")
+      .parseVariant("uploaded_data", "OBJECT<__total_rows: BIGINT>", "upload");
+
+    expect(new StoreQueryBuilder().countAggregateRows().sortedAggregate(aggregate, clauses)).toBe(
+      `SELECT *, count() OVER () AS \`__total_rows\` FROM (${aggregate})${clauses}`,
+    );
+    expect(new StoreQueryBuilder().sortedAggregate(aggregate, clauses)).toBe(
+      `SELECT * FROM (${aggregate})${clauses}`,
+    );
+    expect(fields.outputColumns().map(({ name }) => name)).toContain("__total_rows");
+  });
+
   it("sorts and filters a field by its extraction, never by its output name", () => {
     const sql = new StoreQueryBuilder()
       .read(UPLOADS_TABLE, "e1", "t1")

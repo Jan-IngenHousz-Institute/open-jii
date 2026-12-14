@@ -1,39 +1,22 @@
 import { ListMacros } from "@/components/list-macros";
-import { ResourceMetricsSummary } from "@/components/metrics/resource-metrics-summary";
-import { PageContainer } from "@/components/page-container";
-import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queries";
-import { macrosListQuery } from "@/hooks/macro/useMacros/macros-list-query";
-import type { Metadata } from "next";
+import type { ResourcePageProps } from "@/components/resource-list/resource-list-page";
+import {
+  ResourceListPage,
+  resourcePageMetadata,
+} from "@/components/resource-list/resource-list-page";
+import { macrosListQuery } from "@/hooks/resource-list-queries";
 
-import initTranslations from "@repo/i18n/server";
+export const generateMetadata = resourcePageMetadata("macros.title", "macro");
 
-interface MacroPageProps {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; sort?: string; language?: string; visibility?: string }>;
-}
-
-export async function generateMetadata({
-  params,
-}: Pick<MacroPageProps, "params">): Promise<Metadata> {
-  const { locale } = await params;
-  const { t } = await initTranslations({ locale, namespaces: ["macro"] });
-
-  return { title: t("macros.title") };
-}
-
-export default async function MacroPage({ searchParams }: MacroPageProps) {
-  // Only the default view is fetched ahead; other views use the client's parsing.
-  const { q, sort, language, visibility } = await searchParams;
-  const isDefaultView = !q && !sort && !language && !visibility;
-
+export default async function MacroPage({ searchParams }: ResourcePageProps) {
   return (
-    <PageContainer width="fluid" className="space-y-6">
-      <ResourceMetricsSummary kind="macro" />
-      <PrefetchedQueries
-        queries={(utils) => (isDefaultView ? [macrosListQuery(utils, { page: 1 })] : [])}
-      >
-        <ListMacros />
-      </PrefetchedQueries>
-    </PageContainer>
+    <ResourceListPage
+      kind="macro"
+      params={await searchParams}
+      filter="language"
+      query={macrosListQuery}
+    >
+      <ListMacros />
+    </ResourceListPage>
   );
 }

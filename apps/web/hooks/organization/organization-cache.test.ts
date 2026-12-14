@@ -1,6 +1,8 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
 import { orpc } from "@/lib/orpc";
+import { renderHook } from "@/test/test-utils";
 import type { QueryKey } from "@tanstack/react-query";
+import { QueryClient, useQuery } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,6 +13,9 @@ import {
   organizationProfileFamilies,
   organizationTeamFamilies,
 } from "./organization-cache";
+import { useDeleteOrganizationTeam } from "./useDeleteOrganizationTeam/useDeleteOrganizationTeam";
+import { useLeaveOrganization } from "./useLeaveOrganization/useLeaveOrganization";
+import { useOrganizationTeamMembership } from "./useOrganizationTeamMembership/useOrganizationTeamMembership";
 
 /**
  * These sets are what keeps the two data idioms on these screens agreeing: a Better
@@ -119,3 +124,45 @@ describe("organizationTeamFamilies", () => {
     }
   });
 });
+
+it.each(["leave", "remove team member", "delete team"])(
+  "clears private rows and refreshes the open list after %s",
+  async (change) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+    const input = { search: "leaf", page: 1 };
+    const open: QueryKey = orpc.experiments.listExperiments.queryKey({ input });
+    const cached: QueryKey[] = [
+      orpc.protocols.listProtocols.queryKey({ input }),
+      orpc.macros.listMacros.queryKey({ input }),
+      orpc.workbooks.listWorkbooks.queryKey({ input }),
+      orpc.iot.listIotDevices.queryKey({ input }),
+      withPrincipal(orpc.search.globalSearch.queryKey({ input: { query: "leaf" } }), "me"),
+    ];
+    for (const key of [open, ...cached]) queryClient.setQueryData(key, ["private"]);
+    const { result } = renderHook(
+      () => {
+        useQuery({ queryKey: open, queryFn: () => Promise.resolve([]) });
+        return {
+          leave: useLeaveOrganization(),
+          membership: useOrganizationTeamMembership("org"),
+          deleteTeam: useDeleteOrganizationTeam("org"),
+        };
+      },
+      { queryClient },
+    );
+    expect(queryClient.getQueryData(open)).toEqual(["private"]);
+
+    if (change === "leave") await result.current.leave.mutateAsync({ organizationId: "org" });
+    else if (change === "delete team")
+      await result.current.deleteTeam.mutateAsync({ teamId: "team" });
+    else
+      await result.current.membership.mutateAsync({
+        teamId: "team",
+        userId: "me",
+        action: "remove",
+      });
+
+    for (const key of cached) expect(queryClient.getQueryData(key)).toBeUndefined();
+    expect(queryClient.getQueryData(open)).toEqual([]);
+  },
+);

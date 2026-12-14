@@ -5,6 +5,7 @@ import {
   invalidateFamilies,
   myOrganizationInvitationsQueryKey,
   organizationMembershipFamilies,
+  resetOrganizationResources,
 } from "@/hooks/organization/organization-cache";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -30,6 +31,9 @@ export const useRespondToOrganizationInvitation = () => {
         return unwrapAuthResult(await authClient.organization.acceptInvitation(body));
       }
       return unwrapAuthResult(await authClient.organization.rejectInvitation(body));
+    },
+    onSuccess: async (_, { decision }) => {
+      if (decision === "accept") await resetOrganizationResources(queryClient);
     },
     onSettled: async () => {
       // The answered invitation leaves the recipient's own list, which is what the
