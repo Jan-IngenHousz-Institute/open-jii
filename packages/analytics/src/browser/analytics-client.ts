@@ -2,8 +2,22 @@ import type { input } from "zod";
 
 import { flagPersonProperties } from "../feature-flags.ts";
 import { browserConfig } from "./browser-config.ts";
-import { clearAnalyticsStorage, migrateLegacyConsent } from "./consent-migration.ts";
-import { identityStorage, consentCookie, readConsent, writeConsent, values } from "./consent.ts";
+import {
+  clearAnalyticsStorage,
+  hasCurrentAcceptance,
+  rememberAcceptance,
+  migrateLegacyConsent,
+} from "./consent-migration.ts";
+import {
+  acceptanceName,
+  acceptanceTime,
+  storeCookie,
+  identityStorage,
+  consentCookie,
+  readConsent,
+  writeConsent,
+  values,
+} from "./consent.ts";
 import type { AnalyticsConsent } from "./consent.ts";
 import { publicAnalyticsKey } from "./public-key.ts";
 import type { BrowserOptions, Registry } from "./shape-event.ts";
@@ -48,6 +62,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
   private unsubscribeFlags?: Listener;
   private user?: User | null;
   private flags?: FlagProperties;
+  private acceptedAt?: string;
   private previousWithdrawal?: string;
   private connected = false;
   private state: AnalyticsConsent = "pending";
@@ -134,13 +149,25 @@ export class AnalyticsClient<R extends Registry = Registry> {
     const cookie = consentCookie(this.options.environment);
     const state = this.consent;
     const withdrawal = values(document.cookie, cookie.name + "_out_at")[0];
-    if (!force && state === this.state && withdrawal === this.previousWithdrawal) return;
+    const accepted = state === "accepted";
+    const acceptedAt = accepted ? acceptanceTime(cookie) : undefined;
+    const changed = withdrawal !== this.previousWithdrawal || acceptedAt !== this.acceptedAt;
+    if (!force && state === this.state && !changed) return;
     this.stop();
-    if (state !== "accepted" || (!force && withdrawal !== this.previousWithdrawal)) {
+    const replaced = !force && changed && this.state === "accepted";
+    if (!accepted || replaced) {
       this.pendingExceptions = [];
-      clearAnalyticsStorage(cookie, this.key, this.options);
       if (this.state === "accepted") this.notifyFlags();
     }
+    // A closed host can miss both a withdrawal (or expiry) and the next acceptance.
+    // Invalidate its persisted identity before the SDK gets a chance to restore it.
+    if (!accepted || !hasCurrentAcceptance(cookie, acceptedAt)) {
+      clearAnalyticsStorage(cookie, this.key, this.options);
+      if (accepted && acceptedAt) rememberAcceptance(cookie, acceptedAt);
+    }
+    if (!accepted && values(document.cookie, acceptanceName(cookie)).length)
+      storeCookie({ ...cookie, name: acceptanceName(cookie) }, "");
+    this.acceptedAt = acceptedAt;
     this.state = state;
     this.previousWithdrawal = withdrawal;
     const controller = new AbortController();
@@ -158,10 +185,8 @@ export class AnalyticsClient<R extends Registry = Registry> {
     try {
       const sdk = await this.options.load();
       if (signal.aborted) return;
-      if (this.state !== this.consent) {
-        this.refresh();
-        return;
-      }
+      this.refresh();
+      if (this.controller?.signal !== signal) return;
       const config = browserConfig(this.options, this.active, signal);
       // PostHog patches history once per document. Router commits belong to the current instance.
       config.capture_pageview =

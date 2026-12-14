@@ -32,6 +32,7 @@ afterEach(() => {
   disconnect?.();
   disconnect = undefined;
   storeCookie(cookie, "");
+  storeCookie({ ...cookie, name: cookie.name + "_accepted_at" }, "");
   storeCookie({ ...cookie, name: cookie.name + "_out_at" }, "");
   localStorage.clear();
   sessionStorage.clear();
@@ -375,4 +376,40 @@ it.each(["pending", "declined", "no key"])("discards pre-connect errors with %s"
   if (state === "no key") expect(load).not.toHaveBeenCalled();
   else await vi.waitFor(() => expect(sdk.init).toHaveBeenCalled());
   expect(sdk.captureException).not.toHaveBeenCalled();
+});
+
+it("never restores an unmarked identity or lets a marker grant consent", () => {
+  const marker = cookie.name + "_accepted_at";
+  storeCookie({ ...cookie, name: marker }, "123");
+  localStorage.setItem(marker, "123");
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  expect(client.active).toBe(false);
+  expect(document.cookie).not.toContain(marker);
+  expect(localStorage.getItem(marker)).toBeNull();
+  disconnect();
+  storeCookie(cookie, "1");
+  localStorage.setItem("ph_lab_prod", "stale");
+  localStorage.setItem("ph_debug", "true");
+  disconnect = client.connect();
+  expect(client.active).toBe(true);
+  expect(localStorage.length).toBe(0);
+  expect(sdk.init).not.toHaveBeenCalled();
+});
+
+it("invalidates old storage when the acceptance changes during SDK import", async () => {
+  const marker = cookie.name + "_accepted_at";
+  writeConsent("accepted", cookie);
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  localStorage.setItem("ph_lab_prod", "old");
+  storeCookie({ ...cookie, name: marker }, "123");
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledOnce());
+  expect(localStorage.getItem("ph_lab_prod")).toBeNull();
+  expect(localStorage.getItem(marker)).toBe("123");
+  client.choose(false);
+  expect(localStorage.getItem(marker)).toBeNull();
+  expect(document.cookie).not.toContain(marker);
 });

@@ -13,6 +13,7 @@ import {
 const domain = "openjii.org";
 const webIdentity = "ph_" + token + "_posthog";
 const labIdentity = "ph_lab_prod";
+const acceptedAt = consent + "_accepted_at";
 const outstanding = consent + "_out_at";
 const toolbar = "_postHogToolbarParams";
 const state = "#__posthog=" + encodeURIComponent(JSON.stringify({ token, action: "ph_authorize" }));
@@ -81,10 +82,10 @@ async function inventory(
     cookies: [
       ...(accepted === undefined ? [] : [consent + "=" + Number(accepted)]),
       ...(withdrawn ? [outstanding] : []),
-      ...(accepted ? [identity] : []),
+      ...(accepted ? [identity, acceptedAt] : []),
       ...(webCookiePresent ? [webIdentity] : []),
     ].sort(),
-    local: [...(accepted ? [identity] : []), ...(staff ? [toolbar] : [])].sort(),
+    local: [...(accepted ? [identity, acceptedAt] : []), ...(staff ? [toolbar] : [])].sort(),
     session: accepted ? session : [],
     recording: !!accepted,
   };
@@ -665,4 +666,94 @@ test("web scrubs both a pre-connect boundary failure and a live exception", asyn
   await expect.poll(emitted).toContain("early [email]");
   expect(emitted()).not.toContain("example.invalid");
   expect(t.unexpected.concat(t.external)).toEqual([]);
+});
+
+for (const closed of ["web", "lab"]) {
+  for (const transition of ["withdrawal", "expiry"]) {
+    test(
+      closed + " forgets its closed identity after " + transition + " and reacceptance elsewhere",
+      async ({ page, context }) => {
+        const first = await setup(page, closed);
+        const oldId = closed === "lab" ? "lab:oldFixture" : "oldFixture";
+        await page.goto(first.origin);
+        await choose(page, true);
+        await page.waitForFunction(
+          () => Reflect.get(window, "sdk")?.config.persistence === "localStorage+cookie",
+        );
+        const prior = await page.evaluate((id) => {
+          Reflect.get(window, "client").setUser({ id });
+          return Reflect.get(window, "sdk").get_property("$device_id") as string;
+        }, oldId);
+        await page.reload();
+        await page.waitForFunction(() => Reflect.get(window, "sdk")?.__loaded);
+        expect(await page.evaluate(() => Reflect.get(window, "sdk").get_distinct_id())).toBe(oldId);
+        await page.close();
+        const other = await context.newPage();
+        const peer = await setup(other, closed === "lab" ? "web" : "lab");
+        await other.goto(peer.origin);
+        await other.waitForFunction(() => Reflect.get(window, "sdk")?.__loaded);
+        if (transition === "withdrawal") await choose(other, false);
+        else {
+          await context.clearCookies({ name: new RegExp("^" + consent + "(_accepted_at)?$") });
+          await other.reload();
+        }
+        await other.waitForFunction(
+          () => Reflect.get(window, "sdk")?.config.persistence === "memory",
+        );
+        await choose(other, true);
+        await other.waitForFunction(
+          () => Reflect.get(window, "sdk")?.config.persistence === "localStorage+cookie",
+        );
+        const reopened = await context.newPage();
+        const next = await setup(reopened, closed);
+        await reopened.goto(next.origin);
+        await reopened.waitForFunction(() => Reflect.get(window, "sdk")?.__loaded);
+        const state = await reopened.evaluate(() => {
+          const sdk = Reflect.get(window, "sdk");
+          window.dispatchEvent(new PageTransitionEvent("pagehide"));
+          return { device: sdk.get_property("$device_id"), id: sdk.get_distinct_id() };
+        });
+        expect(state.device).not.toBe(prior);
+        expect(state.id).toBe(state.device);
+        await expect.poll(() => next.bodies.some((b) => b.path === "e/")).toBe(true);
+        const payloads = JSON.stringify(next.bodies.map((b) => b.data));
+        expect(payloads).not.toContain(oldId);
+        expect(payloads).not.toContain(prior);
+        expect(next.unexpected.concat(next.external)).toEqual([]);
+      },
+    );
+  }
+}
+
+test("a live host keeps its device when its own acceptance reaches both tabs", async ({
+  page,
+  context,
+}) => {
+  const sibling = await context.newPage();
+  const web = await setup(page, "web");
+  const lab = await setup(sibling, "lab");
+  await page.goto(web.origin);
+  await sibling.goto(lab.origin);
+  await choose(sibling, true);
+  const device = (tab: Page) =>
+    tab.evaluate(() => Reflect.get(window, "sdk").get_property("$device_id") as string);
+  await sibling.waitForFunction(
+    () => Reflect.get(window, "sdk")?.config.persistence === "localStorage+cookie",
+  );
+  const before = await device(sibling);
+  await inventory(page, true);
+  await inventory(sibling, true, false, false, true);
+  const marker = (await context.cookies()).find((c) => c.name === acceptedAt);
+  expect(marker).toMatchObject({ domain: "." + domain, path: "/", secure: true, sameSite: "Lax" });
+  for (const tab of [page, sibling]) {
+    expect(await tab.evaluate((k) => localStorage.getItem(k), acceptedAt)).toBe(marker?.value);
+    await tab.evaluate(() => window.dispatchEvent(new Event("focus")));
+  }
+  await choose(sibling, true);
+  await sibling.reload();
+  await inventory(sibling, true, false, false, true);
+  expect(await device(sibling)).toBe(before);
+  await choose(page, false);
+  await inventory(page, false, true);
+  await inventory(sibling, false, true);
 });

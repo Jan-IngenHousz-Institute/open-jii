@@ -56,8 +56,27 @@ export function storeCookie({ name, domain, secure }: ConsentCookie, value: stri
   document.cookie = `${name}=${value}; ${value ? "Max-Age=31536000" : "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"}; Path=/; SameSite=Lax${domain ? "; Domain=" + domain : ""}${secure ? "; Secure" : ""}`;
 }
 
+export function acceptanceName(cookie: ConsentCookie) {
+  return cookie.name + "_accepted_at";
+}
+
+// The marker invalidates stale identities. It never grants consent.
+export function acceptanceTime(cookie: ConsentCookie) {
+  const times = values(document.cookie, acceptanceName(cookie));
+  return times.length === 1 && /^\d+$/.test(times[0]) ? times[0] : undefined;
+}
+
 export function writeConsent(choice: Exclude<AnalyticsConsent, "pending">, cookie: ConsentCookie) {
-  storeCookie(cookie, choice === "accepted" ? "1" : "0");
-  if (choice === "declined")
+  const marker = { ...cookie, name: acceptanceName(cookie) };
+  if (choice === "accepted") {
+    if (readConsent(document.cookie, cookie.name) === "accepted" && acceptanceTime(cookie)) return;
+    storeCookie(cookie, "1");
+    // A withdrawal or cookie deletion and a new choice can fall in the same second.
+    if (readConsent(document.cookie, cookie.name) === "accepted")
+      storeCookie(marker, String(Date.now()));
+  } else {
+    storeCookie(cookie, "0");
+    storeCookie(marker, "");
     storeCookie({ ...cookie, name: cookie.name + "_out_at" }, String(Date.now()));
+  }
 }

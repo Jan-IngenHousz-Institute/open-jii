@@ -50,6 +50,7 @@ Your browser sends requests to the site you are visiting. The service owner must
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
 | `openjii_analytics_consent` | Cookie | Your shared choice, 1 for accept or 0 for decline | 365 days |
+| `openjii_analytics_consent_accepted_at` | Cookie and local storage | Time of acceptance. Each site keeps its own copy to recognise a new choice and clear earlier identifiers. This time alone never grants consent. | Cookie for 365 days or until withdrawal. Each site clears or replaces its copy when it next sees a change. |
 | `openjii_analytics_consent_out_at` | Cookie | Time of the last decline or withdrawal, so other tabs can clear old identifiers | 365 days, including if you accept again |
 | `ph_lab_prod` | Cookie and local storage | Lab analytics identity and preferences after acceptance | Cookie for 365 days. Local storage until cleared. |
 | `ph_<project>_posthog` | Cookie | The openJII website sets this analytics identifier after acceptance. Your browser also sends it to Lab, which ignores it. | 365 days |
@@ -59,11 +60,11 @@ Your browser sends requests to the site you are visiting. The service owner must
 | `ph_debug` | Local storage | Old debugging preference. Lab disables debugging and clears this key during cleanup. | Until cleared |
 | `_postHogToolbarParams` | Local storage | Staff toolbar settings for a toolbar link after acceptance | Until cleared |
 
-The choice and withdrawal cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them and the openJII website’s analytics cookie to openjii.org and its subdomains. Lab’s own analytics cookie is host-only. Your browser sends it only to lab.openjii.org. Local and session storage belong to each site separately. We carry forward previous declines. If we find no previous decline, we ask again for the shared choice even if you accepted on both sites.
+The choice, acceptance time and withdrawal time cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them and the openJII website’s analytics cookie to openjii.org and its subdomains. Lab’s own analytics cookie is host-only. Your browser sends it only to lab.openjii.org. Local and session storage belong to each site separately. We carry forward previous declines. If we find no previous decline, we ask again for the shared choice even if you accepted on both sites.
 
 ## Cookie settings
 
-When Lab offers analytics, open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. A closed site clears its own remaining storage when you next open it. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
+When Lab offers analytics, open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. If a site was closed when you withdrew or your choice expired, it clears the old identifiers before starting analytics on your next visit. This also happens if you accepted again on the other site in the meantime. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
 
 You can also delete cookies and local storage through your browser's site-data settings. Clearing the choice cookie makes the service ask again when analytics is configured. Clearing the session cookie signs you out. Blocking sign-in cookies can prevent login; blocking preference storage can reset the interface to its defaults.
 

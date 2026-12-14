@@ -10,7 +10,7 @@ export const posthog = new PostHog() as unknown as ReturnType<typeof fakeSdk>;
 export function setupAnalytics() {
   const client = createWebAnalytics("phc_fixture");
   beforeEach(async () => {
-    for (const suffix of ["", "_out_at"]) {
+    for (const suffix of ["", "_out_at", "_accepted_at"]) {
       document.cookie = "openjii_analytics_consent_local" + suffix + "=; Max-Age=0; Path=/";
     }
     vi.mocked(usePostHog).mockReturnValue(client);

@@ -1,4 +1,4 @@
-import { identityStorage, storeCookie, values, writeConsent } from "./consent.ts";
+import { acceptanceName, identityStorage, storeCookie, values, writeConsent } from "./consent.ts";
 import type { ConsentCookie, IdentityScope } from "./consent.ts";
 
 // Keep migration for at least 365 days after the shared banner reaches production.
@@ -30,6 +30,22 @@ export function migrateLegacyConsent(cookie: ConsentCookie, key: string) {
   }
 }
 
+export function hasCurrentAcceptance(cookie: ConsentCookie, acceptedAt?: string) {
+  try {
+    return !!acceptedAt && localStorage.getItem(acceptanceName(cookie)) === acceptedAt;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberAcceptance(cookie: ConsentCookie, acceptedAt: string) {
+  try {
+    localStorage.setItem(acceptanceName(cookie), acceptedAt);
+  } catch {
+    // Without a local copy the next start must discard any remaining identity.
+  }
+}
+
 export function clearAnalyticsStorage(cookie: ConsentCookie, key: string, options: IdentityScope) {
   const { prefix, cookieName: identity, shared } = identityStorage(options, key);
   storeCookie(
@@ -41,6 +57,7 @@ export function clearAnalyticsStorage(cookie: ConsentCookie, key: string, option
       const storage = window[kind];
       for (const name of Object.keys(storage)) {
         if (
+          name === acceptanceName(cookie) ||
           name === identity ||
           name.startsWith(prefix + "_") ||
           name === "_postHogToolbarParams" ||
