@@ -45,6 +45,7 @@ import {
 type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 
 const MACRO_RUN_HISTORY_LIMIT = 20;
+const DROPPED_DEVICE_RUN = Symbol("dropped device run");
 
 type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
   macroId: string;
@@ -270,14 +271,16 @@ export function useWorkbookExecution({
     async (
       devices: IotDeviceConnection[],
       execute: (device: IotDeviceConnection) => Promise<unknown>,
-    ) => {
+    ): Promise<PromiseSettledResult<unknown>[] | typeof DROPPED_DEVICE_RUN> => {
       const generation = executionGeneration.current;
       const enqueue = (device: IotDeviceConnection) => {
         const { driver } = device;
         const tails = deviceTails.current;
         const previous = tails.get(driver);
         const start = () =>
-          generation === executionGeneration.current ? execute(device) : Promise.resolve();
+          generation === executionGeneration.current
+            ? execute(device)
+            : Promise.resolve(DROPPED_DEVICE_RUN);
         const operation = previous ? previous.then(start, start) : start();
         tails.set(driver, operation);
         return operation.finally(() => {
@@ -288,7 +291,8 @@ export function useWorkbookExecution({
       pendingDeviceRuns.current++;
       setIsDeviceBusy(true);
       try {
-        return await Promise.allSettled(devices.map(enqueue));
+        const settled = await Promise.allSettled(devices.map(enqueue));
+        return generation === executionGeneration.current ? settled : DROPPED_DEVICE_RUN;
       } finally {
         pendingDeviceRuns.current--;
         if (pendingDeviceRuns.current === 0) setIsDeviceBusy(false);
@@ -403,7 +407,8 @@ export function useWorkbookExecution({
       const settled = await runOnDevices(devices, (d) =>
         executeProtocolWithDriver(d.driver, d.family, protocolCode),
       );
-      if (generation !== executionGeneration.current) return currentCells;
+      if (settled === DROPPED_DEVICE_RUN || generation !== executionGeneration.current)
+        return currentCells;
       return finishDeviceFanOut(
         cell.id,
         devices,
@@ -452,7 +457,8 @@ export function useWorkbookExecution({
       const settled = await runOnDevices(devices, (d) =>
         executeCommandWithDriver(d.driver, command),
       );
-      if (generation !== executionGeneration.current) return currentCells;
+      if (settled === DROPPED_DEVICE_RUN || generation !== executionGeneration.current)
+        return currentCells;
       return finishDeviceFanOut(
         cell.id,
         devices,
