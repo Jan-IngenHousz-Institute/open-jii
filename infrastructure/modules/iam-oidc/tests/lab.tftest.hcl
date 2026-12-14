@@ -30,7 +30,7 @@ run "deploy_manages_the_response_policy" {
       for s in jsondecode(policy.policy).Statement : [
         for action in s.Action : action if startswith(action, "cloudfront:") && strcontains(action, "ResponseHeaders")
       ] if s.Effect == "Allow"
-    ]])) == toset([
+      ]])) == toset([
       "cloudfront:CreateResponseHeadersPolicy",
       "cloudfront:GetResponseHeadersPolicy",
       "cloudfront:UpdateResponseHeadersPolicy",

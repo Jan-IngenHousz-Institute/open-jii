@@ -478,19 +478,21 @@ jobs:
         run: |
           if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
               .opentofu-version .github/lab/ .github/workflows/ \
-              infrastructure/modules/{lab,alb,ecs,iam-oidc}/ infrastructure/env/{dev,prod}/; then
+              infrastructure/modules/{lab,alb,ecs,iam-oidc}/ infrastructure/env/{dev,prod,dr}/ \
+              infrastructure/modules/{analytics-edge,opennext,posthog}/ packages/analytics/ pnpm-lock.yaml; then
             exit 0
           fi
           pnpm turbo run build --filter=lab^...
           pnpm --filter lab exec vitest run src/testing/infra-contracts/ \
             retention-dispatch-compat.test.ts seeds-release-deployment.test.ts
           node --test infrastructure/modules/lab/tests/canonical.test.mjs
+          node --test infrastructure/modules/analytics-edge/tests/viewer.test.mjs
           uvx ruff@0.17.6 check .github/lab
           uvx ruff@0.17.6 format --check .github/lab
           python3 -B -m unittest discover -s .github/lab
           export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/lab-tofu"
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
-          for module in infrastructure/modules/{lab,iam-oidc}; do
+          for module in infrastructure/modules/{lab,iam-oidc,analytics-edge,opennext/opennext-cloudfront,posthog}; do
             tofu -chdir="$module" init -backend=false -input=false
             tofu -chdir="$module" test
           done
