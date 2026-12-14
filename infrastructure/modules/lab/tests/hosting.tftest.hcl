@@ -344,3 +344,41 @@ run "approved_live_key" {
     error_message = "Only the live production web task receives the public project key."
   }
 }
+
+run "independent_ingest_rate" {
+  command = plan
+  assert {
+    condition = { for r in aws_wafv2_web_acl.app.rule : r.name => r.statement[0].rate_based_statement[0].limit
+      if length(r.statement[0].rate_based_statement) == 1
+      && try(r.action[0].block[0].custom_response[0].response_code == 429, false)
+      && try(r.statement[0].rate_based_statement[0].aggregate_key_type == "IP", false)
+      && try(r.statement[0].rate_based_statement[0].evaluation_window_sec == 300, false)
+    } == { auth-rate = 300, public-rate = 2000, ingest-rate = 12000 }
+    error_message = "Keep separate per-IP limits with 429 responses for sign-in, application and analytics traffic."
+  }
+  assert {
+    condition = try(alltrue([
+      for match in [
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "public-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].not_statement[0].statement[0].byte_match_statement[0],
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].byte_match_statement[0]
+      ] : match.search_string == "/ingest/" && match.positional_constraint == "STARTS_WITH" &&
+      length(match.field_to_match[0].uri_path) == 1 && one(match.text_transformation).type == "NORMALIZE_PATH"
+    ]), false)
+    error_message = "Only the analytics limit may count the ingest prefix."
+  }
+  assert {
+    condition = try(alltrue([
+      for match in [one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "auth-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].byte_match_statement[0]] :
+      match.search_string == "/api/auth/" && match.positional_constraint == "STARTS_WITH" &&
+      length(match.field_to_match[0].uri_path) == 1 && one(match.text_transformation).type == "URL_DECODE"
+    ]), false)
+    error_message = "The sign-in rule still covers the decoded auth path."
+  }
+  assert {
+    condition = length([
+      for r in aws_wafv2_web_acl.app.rule : r if try(
+      r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].byte_match_statement[0].search_string == "/ingest/", false)
+    ]) == 2
+    error_message = "Keep analytics payloads out of both managed rule groups."
+  }
+}

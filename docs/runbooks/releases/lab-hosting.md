@@ -823,7 +823,10 @@ the decision privately. Keeping Lab live without analytics is supported.
    infrastructure enabled. Wait for distribution propagation. On both hosts
    verify that only a single accepted choice forwards a recording POST.
    Check that responses, including errors and static assets, contain no
-   upstream `Set-Cookie`. Keep the Lab key off if either check fails.
+   upstream `Set-Cookie`. Compare Lab's WAF counts for `ingest-rate`,
+   `public-rate` and `auth-rate` from the same test address. Confirm that
+   uploads count only toward the ingest limit and that sign-in still works.
+   Keep the Lab key off if any check fails.
 4. **Review masking and notices.** Require the built Lab replay test in
    `apps/lab/e2e/accessibility.spec.ts` from `pnpm --filter lab test:a11y`
    on isolated synthetic data. Check every page and role, including titles,
