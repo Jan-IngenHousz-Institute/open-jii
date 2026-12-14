@@ -13,8 +13,10 @@ import { hostedFixture, hostedProcessArgs } from "../scripts/hosted-fixture.ts";
 import { seedDemo } from "../src/db/demo-seed.server.ts";
 import * as s from "../src/db/schema.ts";
 import { parseMarkdown } from "../src/lib/markdown-metadata.ts";
+import { analyticsPage } from "../src/modules/analytics/core/models/analytics-events.ts";
 import { bootstrapTypes } from "../src/modules/equipment/application/use-cases/bootstrap-instrument-types/bootstrap-instrument-types.server.ts";
 import { bootstrapKitRules } from "../src/modules/equipment/application/use-cases/bootstrap-kit-rules/bootstrap-kit-rules.server.ts";
+import { defaultKitParameters } from "../src/modules/equipment/core/models/kit-rule.ts";
 import { seedAuthorization } from "../src/modules/seeds/application/services/seed-authorization.server.ts";
 import { runSeedCommand } from "../src/modules/seeds/application/services/seed-command.server.ts";
 import { applyStockMovements } from "../src/modules/seeds/application/services/seed-stock.server.ts";
@@ -287,13 +289,14 @@ async function stopLab(server?: ChildProcess) {
 }
 
 test.afterAll(async () => {
+  await stopLab(workflowLab?.server);
   await stopLab(server);
   await openjii?.close();
   await store?.dispose();
 });
 
 // The administrator also sends its openJII session unless a test says otherwise.
-async function signIn(page: Page, role?: string, withOpenjii = true) {
+async function signIn(page: Page, role?: string, withOpenjii = true, domain = "127.0.0.1") {
   await page.context().clearCookies();
   if (role) {
     const value = cookies.get(role);
@@ -302,7 +305,7 @@ async function signIn(page: Page, role?: string, withOpenjii = true) {
       {
         name: "__Secure-jii-assets.session_token",
         value,
-        domain: "127.0.0.1",
+        domain,
         path: "/",
         secure: true,
         httpOnly: true,
@@ -314,7 +317,7 @@ async function signIn(page: Page, role?: string, withOpenjii = true) {
               name: adminOpenjii.name,
               value: adminOpenjii.token,
               // Chromium accepts a Secure cookie for loopback only by domain.
-              domain: "127.0.0.1",
+              domain,
               path: "/",
               httpOnly: true,
               secure: true,
@@ -486,6 +489,64 @@ for (const theme of ["light", "dark"]) {
     await expectFieldContrast(page.getByRole("combobox", { name: "Lifecycle", exact: true }));
   });
 }
+
+// Exercise portals that only open after writes inside the keyboard workflows.
+// Their own content must disappear while an adjacent layout marker survives.
+let workflowLab: Awaited<ReturnType<typeof startLab>> | undefined;
+const recordings = new WeakMap<Page, Awaited<ReturnType<typeof interceptAnalytics>>>();
+async function recordWorkflow(page: Page) {
+  workflowLab ??= await startLab(analyticsToken);
+  const local = workflowLab.origin;
+  await page
+    .context()
+    .addCookies([{ name: consent, value: "1", domain: "127.0.0.1", secure: true, path: "/" }]);
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === local ? route.continue() : route.abort(),
+  );
+  await emulateVisitor(page);
+  await installRecorder(page);
+  await markPortals(page);
+  recordings.set(page, await interceptAnalytics(page));
+  return local;
+}
+
+async function markPortals(page: Page) {
+  await page.addInitScript(() => {
+    const selector =
+      "dialog,[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=tooltip],[data-sonner-toast]";
+    new MutationObserver((mutations) => {
+      for (const change of mutations)
+        for (const node of change.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const portal of node.matches(selector) ? [node] : node.querySelectorAll(selector)) {
+            const child = portal.querySelector("*");
+            if (child) {
+              child.classList.add("replay-private-child");
+              document.body.classList.add("replay-portal-opened");
+            }
+          }
+        }
+    }).observe(document, { subtree: true, childList: true });
+  });
+}
+
+test.afterEach(async ({ page }) => {
+  const traffic = recordings.get(page);
+  if (!traffic) return;
+  const replay = () =>
+    JSON.stringify(traffic.bodies.filter((b) => b.path === "s/").map((b) => b.data));
+  await expect.poll(() => replay().includes("replay-portal-opened"), { timeout: 10000 }).toBe(true);
+  for (const value of [
+    "replay-private-child",
+    "Keyboard opening count",
+    "Accessibility request",
+    "Put away after counting",
+    "Alex Researcher (demo)",
+    "P-A11Y",
+  ])
+    expect(replay().includes(value), value).toBe(false);
+  expect(traffic.unexpected).toEqual([]);
+});
 
 test.beforeEach(async ({ context }) => {
   await context.route("**/*", (route) =>
@@ -946,7 +1007,8 @@ for (const theme of ["light", "dark"]) {
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await page.setViewportSize({ width, height: 900 });
       await signIn(page, "member");
-      await page.goto(`${origin}/requests?tab=all`);
+      const workflowOrigin = await recordWorkflow(page);
+      await page.goto(`${workflowOrigin}/requests?tab=all`);
       await keyboardActivate(page, "Request instruments");
       await keyboardChoose(page, "Requester", "Alex Researcher (demo)");
       await keyboardChoose(page, "Instrument type", "MultispeQ");
@@ -979,7 +1041,7 @@ for (const theme of ["light", "dark"]) {
       await keyboardActivate(page, "Save");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(card).toContainText("1 delivered · 0 remaining");
-      await page.goto(`${origin}/assets/${tag}`);
+      await page.goto(`${workflowOrigin}/assets/${tag}`);
       await keyboardActivate(page, "Return");
       await keyboardChoose(page, "Condition", "good");
       await expect(audit(page).then((result) => result.violations)).resolves.toEqual([]);
@@ -1009,6 +1071,7 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
   page,
 }, testInfo) => {
   await signIn(page, "member");
+  const workflowOrigin = await recordWorkflow(page);
   async function nativeChoose(label: string, value: string) {
     const select = page.getByLabel(label, { exact: true });
     const index = await select.evaluate(
@@ -1034,14 +1097,14 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
     for (const width of [1280, 320]) {
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${origin}/seeds/storage`);
+      await page.goto(`${workflowOrigin}/seeds/storage`);
       const room = `Room ${theme} ${width}`,
         cabinet = `${room} / Cabinet 01`,
         box = `${cabinet} / Box 001`;
       await create("Room", room);
       await create("Cabinet", "Cabinet 01", room);
       await create("Box", "Box 001", cabinet);
-      await page.goto(`${origin}/seeds/lots/L-A11Y`);
+      await page.goto(`${workflowOrigin}/seeds/lots/L-A11Y`);
       const panel = page.getByRole("region", {
         name: "Storage for packet P-A11Y",
       });
@@ -1057,7 +1120,8 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
           if (
             !lost &&
             route.request().method() === "POST" &&
-            route.request().url().startsWith(origin)
+            !route.request().url().includes("/ingest/") &&
+            route.request().url().startsWith(workflowOrigin)
           ) {
             await submitBeforeAbort(route);
             lost = true;
@@ -1095,7 +1159,7 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
       } else await keyboardActivate(page, "Record move");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(panel).toContainText(box);
-      await page.goto(`${origin}/seeds/storage`);
+      await page.goto(`${workflowOrigin}/seeds/storage`);
       const section = page
         .locator("section")
         .filter({ has: page.getByRole("heading", { name: box, exact: true }) });
@@ -1112,7 +1176,7 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
       await expect(page.getByRole("dialog")).toContainText("still holds packets");
       expect((await audit(page)).violations).toEqual([]);
       await page.keyboard.press("Escape");
-      await page.goto(`${origin}/seeds/lots/L-A11Y`);
+      await page.goto(`${workflowOrigin}/seeds/lots/L-A11Y`);
       await keyboardActivate(page, "Move packet");
       await nativeChoose("Destination", "Not stored");
       await keyboardWrite(page, "Reason", "Moved to bench");
@@ -1123,7 +1187,7 @@ test("keyboard seed storage setup, move, uncertain replay and history retention"
       await keyboardActivate(page, "Record move");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(panel).toContainText("Not stored");
-      await page.goto(`${origin}/seeds/storage`);
+      await page.goto(`${workflowOrigin}/seeds/storage`);
       await keyboardFocus(
         page,
         section.getByRole("button", {
@@ -1162,13 +1226,19 @@ test("keyboard wraps locked stock controls and retries the exact uncertain recei
     stockUnit: "grams",
   });
   await signIn(page, "member");
-  await page.goto(`${origin}/seeds/lots/L-A11Y-STOCK`);
+  const workflowOrigin = await recordWorkflow(page);
+  await page.goto(`${workflowOrigin}/seeds/lots/L-A11Y-STOCK`);
   await keyboardActivate(page, "Record stock");
   await keyboardWrite(page, "Amount received (grams)", "1.25");
   await keyboardWrite(page, "Reason", "Keyboard opening count");
   let lost = false;
   await page.route("**/*", async (route) => {
-    if (!lost && route.request().method() === "POST" && route.request().url().startsWith(origin)) {
+    if (
+      !lost &&
+      route.request().method() === "POST" &&
+      !route.request().url().includes("/ingest/") &&
+      route.request().url().startsWith(workflowOrigin)
+    ) {
       await submitBeforeAbort(route);
       lost = true;
       await route.abort();
@@ -1772,7 +1842,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await signIn(page, "member");
-      await page.goto(origin + metadataTrialPath);
+      const workflowOrigin = await recordWorkflow(page);
+      await page.goto(workflowOrigin + metadataTrialPath);
       const trialId = metadataTrialPath.split("/").at(-1);
       if (!trialId) throw new Error("Missing trial fixture");
       const [plot] = await store.db
@@ -1860,7 +1931,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator(".seed-packet-label svg")).toHaveCount(2);
       await expect(page.getByText(parentBefore.code, { exact: true })).toHaveCount(0);
       expect((await audit(page)).violations).toEqual([]);
-      await page.goto(origin + metadataTrialPath);
+      await page.goto(workflowOrigin + metadataTrialPath);
       const download = page.waitForEvent("download");
       await keyboardActivate(page, "Download trial CSV");
       const file = await download;
@@ -2018,15 +2089,153 @@ async function emulateVisitor(page: Page) {
   });
 }
 
-test("Lab replay masks fixture data on every accessibility route", async ({ page }) => {
-  test.setTimeout(360_000);
+async function routeLab(page: Page, local: string) {
+  const host = hostedFixture.BETTER_AUTH_URL;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== host) return route.abort();
+    if (url.searchParams.has("replayProbe")) return route.fulfill({ body: "ok" });
+    const response = await route.fetch({
+      url: local + url.pathname + url.search,
+      headers: await request.allHeaders(),
+      maxRedirects: 0,
+    });
+    // Playwright does not intercept the next hop in a browser redirect chain.
+    if (response.status() >= 300 && response.status() < 400) {
+      const target = new URL(response.headers().location, host);
+      if (![local, host].includes(target.origin)) return route.abort();
+      return route.fulfill({
+        status: 200,
+        body: "",
+        headers: { "x-local-redirect": target.pathname + target.search + target.hash },
+      });
+    }
+    return route.fulfill({ response });
+  });
+  await emulateVisitor(page);
+  return interceptAnalytics(page);
+}
+
+async function replayRoutes() {
+  const [proposal] = await store.db
+    .insert(s.proposals)
+    .values({
+      reference: "P-9900",
+      requesterUserId: "a11y-member",
+      title: "Replay proposal fixture",
+      aim: "Measure",
+      setting: "field",
+      measure: "continuous",
+      suggestionParameters: defaultKitParameters,
+    })
+    .returning();
+  const routes = accessibilityRoutes().map(([role, paths]) => ({
+    role,
+    paths: new Set<string>(paths),
+  }));
+  const [visitor, admin, member] = routes;
+  visitor.paths.add("/login/openjii");
+  for (const path of [
+    "/allocations",
+    "/proposals",
+    "/assets/AMB-0001",
+    "/proposals/" + proposal.id,
+    "/l/S01234567",
+  ])
+    member.paths.add(path);
+  for (const path of [
+    "/requests",
+    "/requests?tab=proposals",
+    "/requests?tab=approved",
+    "/requests?tab=requested",
+    "/requests?tab=upcoming",
+    "/assets/by-device/3C%3ADC%3A75%3A00%3A00%3A01",
+  ])
+    admin.paths.add(path);
+  const tree = await readFile(new URL("../src/routeTree.gen.ts", import.meta.url), "utf8");
+  const paths = tree.split("export interface FileRoutesByFullPath {")[1].split("}")[0];
+  const generated = Array.from(
+    paths.matchAll(/['"]([^'"]+)['"]:/g),
+    (m) => m[1].replace(/\/$/, "") || "/",
+  );
+  expect(generated).toContain("/proposals/$id");
+  for (const path of generated) {
+    if (path.startsWith("/api/") || path.endsWith(".txt")) continue;
+    const template = new RegExp("^" + path.replace(/\$\w+/g, "[^/]+") + "$");
+    if (routes.some((group) => [...group.paths].some((url) => template.test(url.split("?")[0]))))
+      continue;
+    expect(path, "Provide a real example for every dynamic page").not.toContain("$");
+    admin.paths.add(path);
+  }
+  return routes;
+}
+
+async function openReplayControls(page: Page, path: string, role?: string) {
+  const dialog = page.getByRole("dialog");
+  async function open(button: string) {
+    await page.getByRole("button", { name: button, exact: true }).first().click({ timeout: 3000 });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+  if (path === "/") await open("Cookie settings");
+  if (role !== "admin") return;
+  if (path === "/assets") {
+    await page.getByRole("button", { name: /User menu/ }).click();
+    await expect(page.getByRole("menu")).toContainText("Accessibility admin");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Search equipment/ }).click();
+    const field = dialog.locator("input").first();
+    await field.fill("Replay typed fixture");
+    await expect(field).toHaveValue("Replay typed fixture");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press("?");
+    await expect(dialog).toContainText("Keyboard shortcuts");
+    await page.keyboard.press("Escape");
+    await open("Columns");
+    const toggle = page.locator('[data-sidebar="trigger"]');
+    await toggle.click();
+    await expect(page.locator('[data-collapsible="offcanvas"]')).toBeAttached();
+    await page.locator('[data-sidebar="menu-button"]').first().focus();
+    await expect(page.getByRole("tooltip")).toBeAttached();
+    await toggle.click();
+    await page.getByRole("combobox", { name: "Type", exact: true }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  if (path === "/admin/users") await open("Manage access");
+  if (path === "/admin/kit-rules")
+    for (const name of ["Add rule", "Edit parameters", "Add consumable"]) await open(name);
+  if (path === "/requests?tab=all")
+    for (const name of ["How requests work", "Request instruments"]) await open(name);
+  if (path === "/seeds") for (const name of ["New genotype", "Register lot"]) await open(name);
+  if (path === metadataTrialPath) await open("Download metadata");
+}
+
+test.use({
+  launchOptions: {
+    args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"],
+  },
+});
+test("Lab replay masks fixture data on every generated page and accessibility route", async ({
+  page,
+}) => {
+  test.setTimeout(540_000);
+  page.setDefaultTimeout(4500);
   const lab = await startLab(analyticsToken);
   try {
-    await page.route("**/*", (route) =>
-      new URL(route.request().url()).origin === lab.origin ? route.continue() : route.abort(),
-    );
-    await emulateVisitor(page);
-    const traffic = await interceptAnalytics(page);
+    const host = hostedFixture.BETTER_AUTH_URL;
+    const domain = new URL(host).hostname;
+    const traffic = await routeLab(page, lab.origin);
+    await markPortals(page);
+    await page.addInitScript(() => {
+      if (location.protocol === "https:") {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
+    });
     await installRecorder(page);
     const fixtures = [
       "AMB-0001",
@@ -2036,22 +2245,57 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
       "S01234567",
       "Accessibility genotype",
       "Metadata accessibility trial",
-      ...["admin", "member", "pending"].flatMap((role) => [
-        "Accessibility " + role,
-        role + "@example.invalid",
-      ]),
+      "L-META",
+      "P-META",
+      "S38200001",
+      "Example site",
+      "Autumn 2026",
+      "Alex Researcher (demo)",
+      "Sam Field (demo)",
+      "Photosynthesis field campaign",
+      "Demo project",
+      "Demonstration unit",
+      "Demo request for the field campaign",
+      "Inspect enclosure before the next deployment",
+      "Calibration rig unit",
+      "Replay proposal fixture",
+      "Replay typed fixture",
+      "ReplayPrivate",
+      "replay-private-child",
+      ...["admin", "member", "pending"].map((role) => "Accessibility " + role),
+      ...["admin", "member", "pending", "alex", "sam"].map((role) => role + "@example.invalid"),
+      ...(await store.db.select({ serial: s.assets.serialNumber }).from(s.assets)).flatMap(
+        ({ serial }) => (serial ? [serial] : []),
+      ),
     ];
-    for (const [role, paths] of accessibilityRoutes()) {
-      await signIn(page, role);
+    const redirects = new Map([
+      ["/admin", "/admin/users"],
+      ["/l/S01234567", "/seeds/lots/L-A11Y"],
+      ["/assets/by-device/3C%3ADC%3A75%3A00%3A00%3A01", "/assets/AMB-0001"],
+    ]);
+    let sequence = 0;
+    for (const { role, paths } of await replayRoutes()) {
+      await page.goto("about:blank");
+      await signIn(page, role, true, domain);
       await page
         .context()
-        .addCookies([{ name: consent, value: "1", domain: "127.0.0.1", secure: true, path: "/" }]);
+        .addCookies([
+          { name: consent, value: "1", domain: ".openjii.org", secure: true, path: "/" },
+        ]);
       for (const path of paths) {
         await test.step((role ?? "visitor") + " " + path, async () => {
           await page.goto("about:blank");
+          await page.context().clearCookies({ name: /^ph_/ });
           const start = traffic.bodies.length;
-          const response = await page.goto(lab.origin + path);
-          expect(response?.status()).toBe(
+          let response = await page.goto(host + path);
+          for (let hop = 0; hop < 4; hop++) {
+            const redirect = response?.headers()["x-local-redirect"];
+            if (!redirect) break;
+            response = await page.goto(host + redirect);
+          }
+          expect(response?.headers()["x-local-redirect"]).toBeUndefined();
+          const target = redirects.get(path) ?? path;
+          expect(response?.status(), path).toBe(
             path === "/unlisted"
               ? 404
               : path === invalidDevice
@@ -2060,41 +2304,83 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
                   ? 403
                   : 200,
           );
-          expect(new URL(page.url()).pathname).toBe(new URL(path, lab.origin).pathname);
+          expect(new URL(page.url()).pathname, path).toBe(new URL(target, host).pathname);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForLoadState("networkidle");
-          if (path === "/assets/AMB-0001")
+          if (target === "/assets/AMB-0001")
             await expect(page.locator("body")).toContainText("AMB-0001");
           if (path === "/admin/users" && role === "admin")
             await expect(page.locator("body")).toContainText("Accessibility member");
-          await page.locator("body").dispatchEvent("click");
+          if (path === "/requests?tab=proposals")
+            await expect(page.locator(".ph-no-capture").first()).toBeAttached();
+          if (path.startsWith("/proposals/") && path !== "/proposals/new")
+            await expect(page.locator("main.ph-no-capture")).toContainText(
+              "Replay proposal fixture",
+            );
+          await openReplayControls(page, path, role);
+          const marker = "replay-control-" + ++sequence;
+          await page.evaluate(async (marker) => {
+            const control = document.createElement("span");
+            control.className = marker;
+            control.textContent = "ReplayPrivate" + marker;
+            document.body.append(control);
+            // Lab has no toast producer yet. Exercise the portal selector with a synthetic one.
+            const toast = document.createElement("div");
+            toast.setAttribute("data-sonner-toast", "");
+            toast.append(document.createElement("span"));
+            document.body.append(toast);
+            document.title = "ReplayPrivate" + marker;
+            await Promise.all(
+              ["/assets/ReplayPrivate", "/_serverFn/ReplayPrivate"].map((url) =>
+                fetch(url + "?replayProbe=1&payload=ReplayPrivate"),
+              ),
+            );
+            document.body.click();
+          }, marker);
+          await expect(page.locator("." + marker)).toHaveText("ReplayPrivate" + marker);
+          await expect(page.locator("[data-sonner-toast] .replay-private-child")).toBeAttached();
+          interface Snapshot {
+            type: number;
+            data: { plugin?: string; payload?: { requests: { name: string }[] } };
+          }
           const snapshots = () =>
             traffic.bodies
               .slice(start)
-              .filter((entry) => entry.path === "s/")
-              .flatMap(({ data }) =>
-                (
-                  data as { properties: { $snapshot_data: { type: number; data: unknown }[] } }[]
-                ).flatMap((item) => item.properties.$snapshot_data),
-              );
-          await expect
-            .poll(
-              () =>
-                snapshots().some(
-                  (event) => event.type === 2 && JSON.stringify(event.data).includes("childNodes"),
+              .filter((b) => b.path === "s/")
+              .flatMap((b) =>
+                (b.data as { properties: { $snapshot_data: Snapshot[] } }[]).flatMap(
+                  (e) => e.properties.$snapshot_data,
                 ),
-              { timeout: 10000 },
-            )
-            .toBe(true);
-          const text = JSON.stringify(snapshots());
-          for (const fixture of fixtures) expect(text.includes(fixture), fixture).toBe(false);
+              );
+          const names = () =>
+            snapshots().flatMap((e) =>
+              e.type === 6 && e.data.plugin === "rrweb/network@1"
+                ? (e.data.payload?.requests.map((r) => r.name) ?? [])
+                : [],
+            );
+          await expect.poll(() => names(), { timeout: 10000 }).toContain(host + "/assets/:tag");
+          expect(names()).toContain(host + "/other");
+          for (const name of names()) {
+            const url = new URL(name);
+            expect(name).toBe(host + analyticsPage(url.pathname));
+          }
+          const data = snapshots();
+          expect(
+            data.some((e) => e.type === 2 && JSON.stringify(e.data).includes("childNodes")),
+          ).toBe(true);
+          const text = JSON.stringify(data);
+          expect(text).toContain(marker);
+          expect(
+            fixtures.filter((value) => text.includes(value)),
+            path,
+          ).toEqual([]);
         });
       }
     }
     const recordings = JSON.stringify(
-      traffic.bodies.filter((entry) => entry.path === "s/").map((entry) => entry.data),
+      traffic.bodies.filter((b) => b.path === "s/").map((b) => b.data),
     );
-    for (const fixture of fixtures) expect(recordings.includes(fixture), fixture).toBe(false);
+    expect(fixtures.filter((value) => recordings.includes(value))).toEqual([]);
     expect(traffic.unexpected).toEqual([]);
   } finally {
     await stopLab(lab.server);
@@ -2107,17 +2393,7 @@ test("the built Lab banner remembers a decline without identifying the visitor",
   const lab = await startLab(analyticsToken);
   try {
     const host = hostedFixture.BETTER_AUTH_URL;
-    await page.route("**/*", async (route) => {
-      const url = new URL(route.request().url());
-      if (url.origin !== host) return route.abort();
-      const response = await route.fetch({
-        url: lab.origin + url.pathname + url.search,
-        maxRedirects: 0,
-      });
-      return route.fulfill({ response });
-    });
-    await emulateVisitor(page);
-    const traffic = await interceptAnalytics(page);
+    const traffic = await routeLab(page, lab.origin);
     await page.goto(host + "/");
     await page.getByRole("button", { name: "Decline analytics" }).click();
     await page.waitForLoadState("networkidle");

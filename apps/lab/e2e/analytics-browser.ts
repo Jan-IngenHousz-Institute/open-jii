@@ -85,7 +85,7 @@ export async function installRecorder(page: Page, projectMask = false) {
                 ...(projectMask ? { masking: { maskTextSelector: "*", maskAllInputs: true } } : {}),
                 sampleRate: "1",
                 minimumDurationMilliseconds: 0,
-                networkPayloadCapture: { recordPerformance: true },
+                networkPayloadCapture: { capturePerformance: { network_timing: true } },
               },
               supportedCompression: ["gzip-js"],
               heatmaps: true,
