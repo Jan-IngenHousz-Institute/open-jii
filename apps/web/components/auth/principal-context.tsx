@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import { useSession } from "@repo/auth/client";
 
@@ -12,15 +12,25 @@ interface SessionPrincipal {
 
 const ServerPrincipalContext = createContext<SessionPrincipal | null>(null);
 
+interface SigningOut {
+  isSigningOut: boolean;
+  setSigningOut: (isSigningOut: boolean) => void;
+}
+
+const SigningOutContext = createContext<SigningOut | null>(null);
+
 interface PrincipalProviderProps extends SessionPrincipal {
   children: ReactNode;
 }
 
 /** The user the server rendered the page for, so client queries need not wait to learn it. */
 export function PrincipalProvider({ userId, sessionId, children }: PrincipalProviderProps) {
+  const [isSigningOut, setSigningOut] = useState(false);
+  const signingOut = useMemo(() => ({ isSigningOut, setSigningOut }), [isSigningOut]);
+
   return (
     <ServerPrincipalContext.Provider value={{ userId, sessionId }}>
-      {children}
+      <SigningOutContext.Provider value={signingOut}>{children}</SigningOutContext.Provider>
     </ServerPrincipalContext.Provider>
   );
 }
@@ -67,11 +77,17 @@ function usePrincipalSource() {
 /**
  * Who principal-scoped queries are for. The browser's session wins once it has
  * loaded; until then the server's answer stands in, and outside the platform
- * there is nothing to stand in, so queries wait for the session as before.
+ * there is nothing to stand in, so queries wait for the session as before. From
+ * the start of a sign-out nobody is, since the session still names the user
+ * until Better Auth refetches it.
  */
 export function usePrincipal(): Principal {
   const { session, isPending, serverPrincipal } = usePrincipalSource();
+  const isSigningOut = useContext(SigningOutContext)?.isSigningOut === true;
 
+  if (isSigningOut) {
+    return { userId: undefined, isPending: true };
+  }
   if (!isPending) {
     return { userId: session?.user.id, isPending: false };
   }
@@ -86,4 +102,9 @@ export function usePrincipalSession() {
   const { session, isPending, serverPrincipal } = usePrincipalSource();
   if (isPending && serverPrincipal) return serverPrincipal;
   return { userId: session?.user.id, sessionId: session?.session.id };
+}
+
+/** Withdraws the principal while a sign-out runs, or restores it when one fails. */
+export function useSetSigningOut() {
+  return useContext(SigningOutContext)?.setSigningOut;
 }
