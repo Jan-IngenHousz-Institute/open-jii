@@ -71,6 +71,7 @@ module "lab" {
   stage          = var.lab_stage
   analytics_edge = module.opennext.analytics_edge
   production = {
+    analytics_key         = var.lab_analytics ? var.posthog_key : ""
     allow_search_indexing = var.lab_stage == "live" && var.lab_allow_search_indexing
     import_version        = var.lab_import_version
     rollback              = var.lab_rollback
@@ -118,4 +119,13 @@ module "lab" {
 variable "analytics_recording_gate" {
   type    = bool
   default = false
+}
+
+variable "lab_analytics" {
+  type    = bool
+  default = false
+  validation {
+    condition     = !var.lab_analytics || (var.lab_stage == "live" && var.analytics_recording_gate)
+    error_message = "Lab analytics requires live production with the recording gate enabled."
+  }
 }

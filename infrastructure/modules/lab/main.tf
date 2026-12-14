@@ -3,6 +3,7 @@ locals {
   name          = "jii-instrument-tracking-${var.environment}"
   host          = "lab.${var.platform.domain}"
   active        = !local.prod || var.production.domain_active
+  analytics     = local.prod && var.stage == "live" && local.active && var.analytics_edge.recording_gate && var.production.analytics_key != ""
   indexing      = local.prod && local.active && var.production.allow_search_indexing
   telemetry     = local.prod && var.production.telemetry
   notifications = local.prod && var.production.notifications
@@ -124,7 +125,8 @@ locals {
     NOTIFICATIONS_DELIVERY       = local.delivery ? "enabled" : "disabled"
     NOTIFICATIONS_EMAIL_ADAPTER  = local.notifications ? "ses" : "disabled"
     NOTIFICATIONS_RETENTION_DAYS = "90"
-    }, local.telemetry ? { TELEMETRY_FLEET_SCOPE = "prod" } : {},
+    }, local.analytics ? { POSTHOG_KEY = var.production.analytics_key } : {},
+    local.telemetry ? { TELEMETRY_FLEET_SCOPE = "prod" } : {},
   local.notifications ? { NOTIFICATIONS_EMAIL_FROM = var.production.sender } : {})
   web_secrets = merge(local.access, {
     BETTER_AUTH_SECRET = nonsensitive(module.credential["signing"].secret_arn)

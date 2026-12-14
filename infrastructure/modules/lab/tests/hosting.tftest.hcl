@@ -174,7 +174,12 @@ run "prod_prepare" {
 
 run "prod_live" {
   command = plan
+  assert {
+    condition     = !contains(keys(local.web), "POSTHOG_KEY")
+    error_message = "Going live alone cannot start recording."
+  }
   variables {
+    stage       = "live"
     environment = "prod"
     platform = {
       account     = "123456789012"
@@ -312,5 +317,30 @@ run "before_rollout" {
       if startswith(b.path_pattern, "/ingest/")
     ])
     error_message = "Retain the original web ingest settings until both environments have the new client."
+  }
+}
+
+run "dev_ignores_even_a_supplied_key" {
+  command = plan
+  variables {
+    stage      = "live"
+    production = { imported = true, domain_active = true, analytics_key = "phc_fixture" }
+  }
+  assert {
+    condition     = !contains(keys(local.web), "POSTHOG_KEY")
+    error_message = "A supplied key must never reach development."
+  }
+}
+
+run "approved_live_key" {
+  command = plan
+  variables {
+    stage       = "live"
+    environment = "prod"
+    production  = { imported = true, domain_active = true, analytics_key = "phc_fixture" }
+  }
+  assert {
+    condition     = local.web.POSTHOG_KEY == "phc_fixture" && alltrue([for job in values(local.jobs) : !contains(keys(job.environment), "POSTHOG_KEY")])
+    error_message = "Only the live production web task receives the public project key."
   }
 }

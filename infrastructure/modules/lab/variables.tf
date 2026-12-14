@@ -69,6 +69,7 @@ variable "privacy_uploader_arn" {
 variable "production" {
   description = "Reviewed production switches. Keep writes and domain handoff independent."
   type = object({
+    analytics_key         = optional(string, "")
     allow_search_indexing = optional(bool, false)
     import_version        = optional(number, 0)
     rollback              = optional(bool, false)

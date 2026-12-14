@@ -283,3 +283,21 @@ run "reject_wrong_pinned_version" {
   }
   expect_failures = [data.aws_ssm_parameter.lab_import]
 }
+
+run "reject_key_before_edge" {
+  command = plan
+  variables {
+    lab_analytics      = true
+    lab_stage          = "live"
+    lab_import_version = 4
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
+  override_data {
+    target = data.aws_route53_records.lab_parent
+    values = { resource_record_sets = [] }
+  }
+  expect_failures = [var.lab_analytics]
+}

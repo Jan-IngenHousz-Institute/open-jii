@@ -11,3 +11,8 @@ variable "error_alerts_enabled" {
   type        = bool
   default     = true
 }
+
+variable "lab_analytics" {
+  type    = bool
+  default = false
+}

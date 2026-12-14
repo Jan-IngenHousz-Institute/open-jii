@@ -5,8 +5,13 @@
 # its pull request merges, not with the next prod promotion. Prod's root does not touch PostHog.
 #
 # On a paid plan each root would own a project of its own (`posthog_project`), and this moves out.
+locals {
+  production_lab = jsondecode(file("${path.module}/../prod/lab.auto.tfvars.json"))
+}
+
 module "posthog" {
-  source = "../../modules/posthog"
+  lab_analytics = local.production_lab.lab_analytics && local.production_lab.analytics_recording_gate && local.production_lab.lab_stage == "live"
+  source        = "../../modules/posthog"
 
   # Issue events carry no environment, so every error alert, prod's included, posts here.
   slack_webhook_url = local.slack_webhooks.posthog

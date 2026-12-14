@@ -4,6 +4,7 @@ terraform {
     random = { source = "hashicorp/random" }
   }
 }
+variable "posthog_key" { default = "phc_fixture" }
 variable "environment" { type = string }
 variable "domain_name" { default = "openjii.org" }
 variable "aws_region" { default = "eu-central-1" }

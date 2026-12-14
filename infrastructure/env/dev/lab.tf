@@ -75,3 +75,12 @@ variable "analytics_recording_gate" {
   type    = bool
   default = false
 }
+
+variable "lab_analytics" {
+  type    = bool
+  default = false
+  validation {
+    condition     = !var.lab_analytics
+    error_message = "Lab analytics requires live production with the recording gate enabled."
+  }
+}

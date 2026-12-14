@@ -31,7 +31,10 @@ module "project_settings" {
   # visitors who have not accepted analytics cookies, which the cookie banner offers as their
   # choice. 1 would count those visitors by a daily-salted hash instead.
   cookieless_server_hash_mode = 0
-  app_urls                    = ["https://dev.openjii.org", "https://openjii.org", "http://localhost:3000"]
+  app_urls = concat(
+    ["https://dev.openjii.org", "https://openjii.org", "http://localhost:3000"],
+    var.lab_analytics ? ["https://lab.openjii.org"] : []
+  )
 
   # "Filter out internal and test users" keeps an event only when every filter holds, so usage
   # numbers count researchers rather than the team and its testers. The testers cohort is kept in
