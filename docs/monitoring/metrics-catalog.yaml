@@ -963,7 +963,8 @@ metrics:
       Regeneration requests the web app failed, read from the revalidation queue's DLQ. A request goes
       there after five failed tries and its page keeps serving its old copy. The count is requests,
       not pages, since a page visited often fails again every five minutes. The DLQ keeps a message
-      for 14 days, so the rule stays firing until someone fixes the cause and purges the queue.
+      for 14 days, so the rule fires on a rise in the count over the last hour and clears an hour
+      after the last arrival; the board's row stays red until someone purges the queue.
 
   - num: 149
     id: web-cms-refresh-failures
