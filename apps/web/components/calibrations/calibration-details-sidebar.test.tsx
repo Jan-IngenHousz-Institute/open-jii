@@ -31,9 +31,9 @@ describe("CalibrationDetailsSidebar", () => {
   it("shows Private under Visibility for a private calibration", () => {
     renderSidebar(createCalibrationDefinitionDetail({ visibility: "private" }));
 
-    expect(screen.getByRole("combobox", { name: "resourceVisibility.statusLabel" })).toHaveTextContent(
-      "resourceVisibility.privateStatus",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "resourceVisibility.statusLabel" }),
+    ).toHaveTextContent("resourceVisibility.privateStatus");
   });
 
   it("locks publishing for someone who cannot manage it", () => {

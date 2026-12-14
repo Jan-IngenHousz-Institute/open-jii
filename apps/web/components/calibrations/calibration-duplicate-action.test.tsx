@@ -71,9 +71,7 @@ describe("CalibrationDuplicateAction", () => {
       body: createCalibrationDefinition({ visibility: "private" }),
     });
 
-    render(
-      <CalibrationDuplicateAction definition={{ ...definition, visibility: "public" }} />,
-    );
+    render(<CalibrationDuplicateAction definition={{ ...definition, visibility: "public" }} />);
     await userEvent.click(screen.getByRole("button", { name: /duplicate/i }));
 
     await waitFor(() => {
