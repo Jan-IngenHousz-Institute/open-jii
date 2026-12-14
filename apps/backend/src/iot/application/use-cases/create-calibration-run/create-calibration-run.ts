@@ -74,8 +74,10 @@ export class CreateCalibrationRunUseCase {
       !serialsMatch(body.reportedSerial, device.serialNumber)
     ) {
       return failure(
-        AppError.badRequest(
+        AppError.reason(
           `The connected device reports serial "${body.reportedSerial}", not this device's "${device.serialNumber}"`,
+          "UNIT_MISMATCH",
+          { deviceSerial: device.serialNumber, reportedSerial: body.reportedSerial },
         ),
       );
     }

@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { calibrationDefinitions, eq } from "@repo/database";
@@ -259,6 +260,12 @@ describe("CreateCalibrationRunUseCase", () => {
 
       assertFailure(result);
       expect(result.error.message).toContain("reports serial");
+      expect(result.error.code).toBe("UNIT_MISMATCH");
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(result.error.details).toEqual({
+        deviceSerial: "A4:CF:12:AA:93:B0",
+        reportedSerial: "a4cf12aa93b1",
+      });
     });
 
     it("accepts the unit's own identifier however its separators were written", async () => {
