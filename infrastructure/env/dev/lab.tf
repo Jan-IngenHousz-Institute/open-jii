@@ -32,6 +32,7 @@ variable "lab_stage" {
 
 module "lab" {
   count = var.lab_stage == "off" ? 0 : 1
+  stage = var.lab_stage
   development = {
     notification_delivery = "disabled"
     telemetry_source      = "disabled"

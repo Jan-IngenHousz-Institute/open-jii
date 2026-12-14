@@ -134,6 +134,7 @@ def deploy(lab):
         evidence = import_evidence(lab)
         require(
             evidence["verified"] is True
+            and evidence["importVersion"] == lab.config["importVersion"]
             and evidence["image"] == image
             and evidence["sha"] == sha
         )
@@ -143,7 +144,10 @@ def deploy(lab):
         require(previous["web"] == old["taskDefinition"])
         if previous["stage"] == "imported":
             evidence = import_evidence(lab)
-            require(evidence["verified"] is True)
+            require(
+                evidence["verified"] is True
+                and evidence["importVersion"] == lab.config["importVersion"]
+            )
             require(
                 all(
                     previous[key] == evidence[key]

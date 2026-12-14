@@ -9,7 +9,7 @@ moved {
 locals {
   lab_parent_types = toset(flatten([for parent in data.aws_route53_records.lab_parent : [for record in parent.resource_record_sets : record.type]]))
   lab_published    = contains(local.lab_parent_types, "A") && contains(local.lab_parent_types, "AAAA")
-  lab_transfer     = var.lab_stage == "handoff" || (local.lab_aliases && !local.lab_published)
+  lab_transfer     = !var.lab_rollback && (var.lab_stage == "handoff" || (local.lab_aliases && !local.lab_published))
   lab_aliases      = var.lab_stage == "live"
   lab_delegated    = !contains(["handoff", "live"], var.lab_stage)
 }
@@ -23,7 +23,7 @@ data "aws_ssm_parameter" "lab_import" {
     postcondition {
       condition = self.type == "SecureString" && try(
         jsondecode(self.value).verified == true &&
-        (local.lab_published || timecmp(plantimestamp(), jsondecode(self.value).expires) < 0), false
+        self.version == var.lab_import_version && timecmp(plantimestamp(), jsondecode(self.value).expires) < 0, false
       )
       error_message = "Forward DNS changes require verified, unexpired import evidence."
     }
@@ -36,14 +36,14 @@ data "aws_ssm_parameter" "lab_release" {
   lifecycle {
     postcondition {
       condition = try(
-        (local.lab_published && var.lab_stage == "handoff" && jsondecode(self.value).stage == "live") || (
+        (
           jsondecode(self.value).stage == "imported" &&
           jsondecode(self.value).importVersion == data.aws_ssm_parameter.lab_import[0].version &&
           jsondecode(self.value).sha == jsondecode(data.aws_ssm_parameter.lab_import[0].value).sha &&
           jsondecode(self.value).image == jsondecode(data.aws_ssm_parameter.lab_import[0].value).image
         ), false
       )
-      error_message = "Handoff requires the deployed import or a live release being rolled back."
+      error_message = "Forward changes require the deployed import at the approved version."
     }
   }
 }
@@ -68,9 +68,16 @@ data "aws_route53_records" "lab_parent" {
 
   lifecycle {
     postcondition {
-      condition = var.lab_stage == "handoff" || alltrue([
-        for record in self.resource_record_sets :
-        local.lab_aliases ? record.type != "NS" : !contains(["A", "AAAA"], record.type)
+      condition     = !local.lab_delegated || var.lab_rollback || contains([for r in self.resource_record_sets : r.type], "NS")
+      error_message = "Restoring a missing delegation requires an explicit rollback."
+    }
+    postcondition {
+      condition = var.lab_stage == "handoff" ? (
+        var.lab_rollback ? !contains([for r in self.resource_record_sets : r.type], "NS") :
+        alltrue([for r in self.resource_record_sets : !contains(["A", "AAAA"], r.type)])
+        ) : alltrue([
+          for record in self.resource_record_sets :
+          local.lab_aliases ? record.type != "NS" : !contains(["A", "AAAA"], record.type)
       ])
       error_message = "Apply handoff alone and confirm the parent has no Lab delegation or address records before changing DNS direction."
     }

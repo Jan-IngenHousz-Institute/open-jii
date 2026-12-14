@@ -31,6 +31,26 @@ variable "lab_stage" {
   }
 }
 
+variable "lab_rollback" {
+  type    = bool
+  default = false
+  validation {
+    condition     = !var.lab_rollback || contains(["handoff", "imported"], var.lab_stage)
+    error_message = "Record rollback only on a reverse DNS step."
+  }
+}
+
+variable "lab_import_version" {
+  type    = number
+  default = 0
+  validation {
+    condition = contains(["imported", "handoff", "live"], var.lab_stage) ? (
+      var.lab_import_version > 0 && floor(var.lab_import_version) == var.lab_import_version
+    ) : var.lab_import_version == 0
+    error_message = "Pin the owner-approved import parameter version from imported onward."
+  }
+}
+
 variable "lab_telemetry" {
   type    = bool
   default = false
@@ -43,14 +63,17 @@ variable "lab_notifications" {
 
 module "lab" {
   count = var.lab_stage == "off" ? 0 : 1
+  stage = var.lab_stage
   production = {
-    github_only   = false
-    domain_active = local.lab_aliases
-    imported      = contains(["imported", "handoff", "live"], var.lab_stage)
-    telemetry     = var.lab_telemetry
-    notifications = var.lab_stage == "live" && var.lab_notifications
-    mail_identity = module.ses.domain_identity_arn
-    sender        = "notifications@mail.${var.domain_name}"
+    import_version = var.lab_import_version
+    rollback       = var.lab_rollback
+    github_only    = false
+    domain_active  = local.lab_aliases
+    imported       = contains(["imported", "handoff", "live"], var.lab_stage)
+    telemetry      = var.lab_telemetry
+    notifications  = var.lab_stage == "live" && var.lab_notifications
+    mail_identity  = module.ses.domain_identity_arn
+    sender         = "notifications@mail.${var.domain_name}"
   }
   source = "../../modules/lab"
   providers = {

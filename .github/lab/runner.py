@@ -83,12 +83,15 @@ class Lab:
             self.target in ("dev", "prod")
             and os.environ["AWS_REGION"] == "eu-central-1"
         )
-        self.stage = json.loads(
+        settings = json.loads(
             Path(f"infrastructure/env/{self.target}/lab.auto.tfvars.json").read_text()
-        )["lab_stage"]
+        )
+        self.stage = settings["lab_stage"]
         require(self.stage in ("prepare", "imported", "live"))
         self.path = f"/lab/{self.target}"
         self.config = c = parameter(f"{self.path}/deployment")
+        require(c["stage"] == self.stage and not c["rollback"])
+        require(c["importVersion"] == settings.get("lab_import_version", 0))
         account = aws("sts", "get-caller-identity")["Account"]
         self.registry = f"{account}.dkr.ecr.eu-central-1.amazonaws.com"
         self.repo = f"jii-instrument-tracking-{self.target}"

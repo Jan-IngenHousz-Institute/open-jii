@@ -110,6 +110,7 @@ class LabTests(unittest.TestCase):
         self.lab.target = "prod"
         self.lab.stage = "imported"
         self.lab.config["active"] = False
+        self.lab.config["importVersion"] = 4
         self.lab.service.return_value["desiredCount"] = 0
         evidence = {
             "verified": True,
@@ -145,6 +146,7 @@ class LabTests(unittest.TestCase):
         self.lab.target = "prod"
         self.lab.stage = "imported"
         self.lab.config["active"] = False
+        self.lab.config["importVersion"] = 5
         marker = {
             "verified": True,
             "image": "pinned",
@@ -152,6 +154,10 @@ class LabTests(unittest.TestCase):
             "importVersion": 5,
         }
         self.import_evidence.return_value = {**marker, "verified": False}
+        with self.assertRaises(ValueError):
+            deploy.deploy(self.lab)
+        self.lab.run.assert_not_called()
+        self.import_evidence.return_value = {**marker, "importVersion": 4}
         with self.assertRaises(ValueError):
             deploy.deploy(self.lab)
         self.lab.run.assert_not_called()

@@ -17,7 +17,10 @@ override_data {
 
 run "first_live_keeps_workers_paused" {
   command = plan
-  variables { lab_stage = "live" }
+  variables {
+    lab_stage          = "live"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
@@ -34,7 +37,10 @@ run "first_live_keeps_workers_paused" {
 
 run "reject_handoff_without_import" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ecs_service.lab_candidate
     values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
@@ -52,7 +58,10 @@ run "reject_handoff_without_import" {
 
 run "reject_live_without_verification" {
   command = plan
-  variables { lab_stage = "live" }
+  variables {
+    lab_stage          = "live"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_route53_records.lab_parent
     values = { resource_record_sets = [] }
@@ -66,7 +75,10 @@ run "reject_live_without_verification" {
 
 run "reject_stale_release_at_handoff" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ecs_service.lab_candidate
     values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
@@ -84,7 +96,10 @@ run "reject_stale_release_at_handoff" {
 
 run "reject_stopped_candidate_at_handoff" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_release
     values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
@@ -102,7 +117,10 @@ run "reject_stopped_candidate_at_handoff" {
 
 run "verified_handoff_keeps_the_candidate" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ecs_service.lab_candidate
     values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
@@ -123,7 +141,10 @@ run "verified_handoff_keeps_the_candidate" {
 
 run "reject_skip_to_live" {
   command = plan
-  variables { lab_stage = "live" }
+  variables {
+    lab_stage          = "live"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
@@ -143,7 +164,10 @@ run "reject_skip_to_live" {
 
 run "reject_skip_back_to_delegation" {
   command = plan
-  variables { lab_stage = "imported" }
+  variables {
+    lab_stage          = "imported"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_route53_records.lab_parent
     values = { resource_record_sets = [{
@@ -167,7 +191,10 @@ run "prod_keeps_delegation" {
 
 run "reject_forward_handoff_with_live_receipt" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
@@ -181,7 +208,10 @@ run "reject_forward_handoff_with_live_receipt" {
 
 run "reject_forward_handoff_with_stale_version" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
@@ -195,7 +225,10 @@ run "reject_forward_handoff_with_stale_version" {
 
 run "reject_expired_live" {
   command = plan
-  variables { lab_stage = "live" }
+  variables {
+    lab_stage          = "live"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{\"verified\": true, \"expires\": \"2000-01-01T00:00:00Z\", \"sha\": \"release\", \"image\": \"digest\"}" }
@@ -205,10 +238,48 @@ run "reject_expired_live" {
 
 run "reject_expired_handoff" {
   command = plan
-  variables { lab_stage = "handoff" }
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 4
+  }
   override_data {
     target = data.aws_ssm_parameter.lab_import
     values = { version = 4, type = "SecureString", value = "{\"verified\": true, \"expires\": \"2000-01-01T00:00:00Z\", \"sha\": \"release\", \"image\": \"digest\"}" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_import]
+}
+
+run "reject_implicit_rollback" {
+  command = plan
+  variables {
+    lab_stage          = "imported"
+    lab_import_version = 4
+  }
+  expect_failures = [data.aws_route53_records.lab_parent]
+}
+
+run "explicit_rollback_restores_delegation" {
+  command = plan
+  variables {
+    lab_stage          = "imported"
+    lab_import_version = 4
+    lab_rollback       = true
+  }
+  assert {
+    condition     = local.lab_delegated && !local.lab_aliases
+    error_message = "A recorded rollback may restore NS only on an empty parent."
+  }
+}
+
+run "reject_wrong_pinned_version" {
+  command = plan
+  variables {
+    lab_stage          = "handoff"
+    lab_import_version = 5
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   expect_failures = [data.aws_ssm_parameter.lab_import]
 }
