@@ -34,7 +34,6 @@ import { Route as ApiHealthRouteImport } from './routes/api/health.ts'
 import { Route as ApiLiveRouteImport } from './routes/api/live.ts'
 import { Route as EquipmentIndexRouteImport } from './routes/equipment.index.tsx'
 import { Route as EquipmentSlugRouteImport } from './routes/equipment.$slug.tsx'
-import { Route as IngestSplatRouteImport } from './routes/ingest/$.ts'
 import { Route as LCodeRouteImport } from './routes/l/$code.tsx'
 import { Route as LegalCookiesRouteImport } from './routes/legal/cookies.tsx'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy.tsx'
@@ -193,11 +192,6 @@ const EquipmentIndexRoute = EquipmentIndexRouteImport.update({
 const EquipmentSlugRoute = EquipmentSlugRouteImport.update({
   id: '/equipment/$slug',
   path: '/equipment/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IngestSplatRoute = IngestSplatRouteImport.update({
-  id: '/ingest/$',
-  path: '/ingest/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LCodeRoute = LCodeRouteImport.update({
@@ -402,7 +396,6 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/live': typeof ApiLiveRoute
   '/equipment/$slug': typeof EquipmentSlugRoute
-  '/ingest/$': typeof IngestSplatRoute
   '/l/$code': typeof LCodeRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
@@ -461,7 +454,6 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/live': typeof ApiLiveRoute
   '/equipment/$slug': typeof EquipmentSlugRoute
-  '/ingest/$': typeof IngestSplatRoute
   '/l/$code': typeof LCodeRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
@@ -524,7 +516,6 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/live': typeof ApiLiveRoute
   '/equipment/$slug': typeof EquipmentSlugRoute
-  '/ingest/$': typeof IngestSplatRoute
   '/l/$code': typeof LCodeRoute
   '/legal/cookies': typeof LegalCookiesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
@@ -587,7 +578,6 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/live'
     | '/equipment/$slug'
-    | '/ingest/$'
     | '/l/$code'
     | '/legal/cookies'
     | '/legal/privacy'
@@ -646,7 +636,6 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/live'
     | '/equipment/$slug'
-    | '/ingest/$'
     | '/l/$code'
     | '/legal/cookies'
     | '/legal/privacy'
@@ -708,7 +697,6 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/live'
     | '/equipment/$slug'
-    | '/ingest/$'
     | '/l/$code'
     | '/legal/cookies'
     | '/legal/privacy'
@@ -761,7 +749,6 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiLiveRoute: typeof ApiLiveRoute
   EquipmentSlugRoute: typeof EquipmentSlugRoute
-  IngestSplatRoute: typeof IngestSplatRoute
   LCodeRoute: typeof LCodeRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
@@ -948,13 +935,6 @@ declare module '@tanstack/react-router' {
       path: '/equipment/$slug'
       fullPath: '/equipment/$slug'
       preLoaderRoute: typeof EquipmentSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ingest/$': {
-      id: '/ingest/$'
-      path: '/ingest/$'
-      fullPath: '/ingest/$'
-      preLoaderRoute: typeof IngestSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/l/$code': {
@@ -1317,7 +1297,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiLiveRoute: ApiLiveRoute,
   EquipmentSlugRoute: EquipmentSlugRoute,
-  IngestSplatRoute: IngestSplatRoute,
   LCodeRoute: LCodeRoute,
   LegalCookiesRoute: LegalCookiesRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,

@@ -1968,3 +1968,12 @@ test("equipment shortcuts respect text input and exclusive dialogs", async ({ pa
   await page.keyboard.press("d");
   await expect(page).toHaveURL((url) => url.pathname === "/dashboard");
 });
+
+test("the built Lab server has no ingest proxy", async ({ request }) => {
+  for (const path of ["anything", "e/", "s/", "static/example.js"]) {
+    for (const method of ["GET", "POST"]) {
+      const response = await request.fetch(origin + "/ingest/" + path, { method, maxRedirects: 0 });
+      expect(response.status(), method + " " + path).toBe(404);
+    }
+  }
+});
