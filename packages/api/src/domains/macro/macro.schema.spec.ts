@@ -391,6 +391,23 @@ describe("Macro Schema", () => {
       expect(zMacroExecutionResponse.parse(r)).toEqual(r);
     });
 
+    it("keeps actionable errors in single and batch responses alongside the legacy error", () => {
+      const result = {
+        macro_id: uuidA,
+        success: false,
+        error: "KeyError: 'light_value'",
+        codeHash: "a".repeat(64),
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        errorKind: "missing_input",
+        message: "KeyError: 'light_value'",
+        missingKey: "light_value",
+        availableInputKeys: ["light"],
+      };
+      expect(zMacroExecutionResponse.parse(result)).toEqual(result);
+      const item = { ...result, id: "sample" };
+      expect(zMacroBatchExecutionResultItem.parse(item)).toEqual(item);
+    });
+
     it("output and error are optional", () => {
       const r = { macro_id: uuidA, success: true };
       expect(zMacroExecutionResponse.parse(r)).toEqual(r);

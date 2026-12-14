@@ -31544,8 +31544,42 @@
                       },
                       "additionalProperties": {}
                     },
+                    "codeHash": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$",
+                      "description": "SHA-256 of the decoded source bytes selected for this run, in lowercase hex"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Save time of the live macro, absent for published snapshots"
+                    },
                     "error": {
                       "type": "string"
+                    },
+                    "errorKind": {
+                      "enum": [
+                        "missing_input",
+                        "runtime_error",
+                        "timeout",
+                        "invalid_output",
+                        "invocation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "missingKey": {
+                      "type": "string",
+                      "description": "Missing top-level input key confirmed by the runtime"
+                    },
+                    "availableInputKeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Top-level keys of the normalized input object on failure"
                     }
                   },
                   "required": [
@@ -31662,8 +31696,42 @@
                             },
                             "additionalProperties": {}
                           },
+                          "codeHash": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$",
+                            "description": "SHA-256 of the decoded source bytes selected for this run, in lowercase hex"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Save time of the live macro, absent for published snapshots"
+                          },
                           "error": {
                             "type": "string"
+                          },
+                          "errorKind": {
+                            "enum": [
+                              "missing_input",
+                              "runtime_error",
+                              "timeout",
+                              "invalid_output",
+                              "invocation_failed"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "missingKey": {
+                            "type": "string",
+                            "description": "Missing top-level input key confirmed by the runtime"
+                          },
+                          "availableInputKeys": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Top-level keys of the normalized input object on failure"
                           }
                         },
                         "required": [

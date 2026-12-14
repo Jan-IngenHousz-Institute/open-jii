@@ -190,11 +190,43 @@ export const zMacroExecutionRequestBody = z.object({
   timeout: z.number().int().min(1).max(60).optional(),
 });
 
+export const zMacroExecutionErrorKind = z.enum([
+  "missing_input",
+  "runtime_error",
+  "timeout",
+  "invalid_output",
+  "invocation_failed",
+]);
+
+const executionDetails = {
+  codeHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
+    .describe("SHA-256 of the decoded source bytes selected for this run, in lowercase hex"),
+  updatedAt: z
+    .string()
+    .datetime()
+    .optional()
+    .describe("Save time of the live macro, absent for published snapshots"),
+  error: z.string().optional(),
+  errorKind: zMacroExecutionErrorKind.optional(),
+  message: z.string().optional(),
+  missingKey: z
+    .string()
+    .optional()
+    .describe("Missing top-level input key confirmed by the runtime"),
+  availableInputKeys: z
+    .array(z.string())
+    .optional()
+    .describe("Top-level keys of the normalized input object on failure"),
+};
+
 export const zMacroExecutionResponse = z.object({
   macro_id: z.string().guid(),
   success: z.boolean(),
   output: z.record(z.string(), z.unknown()).optional(),
-  error: z.string().optional(),
+  ...executionDetails,
 });
 
 // ── Webhook schemas: Macro Batch Execution ──────────────────────────
@@ -219,7 +251,7 @@ export const zMacroBatchExecutionResultItem = z.object({
   macro_id: z.string(),
   success: z.boolean(),
   output: z.record(z.string(), z.unknown()).optional(),
-  error: z.string().optional(),
+  ...executionDetails,
 });
 
 export const zMacroBatchExecutionResponse = z.object({
