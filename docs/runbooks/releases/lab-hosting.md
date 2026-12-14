@@ -820,8 +820,13 @@ the decision privately. Keeping Lab live without analytics is supported.
    together under `infrastructure/`. Update the reviewed default assertions
    with the approved change. The recovery configuration follows production
    when applied separately. For production use `deploy_app=none` with
-   infrastructure enabled. Wait for distribution propagation. On both hosts
-   verify that only a single accepted choice forwards a recording POST.
+   infrastructure enabled. Wait for distribution propagation. Inspect the
+   live client's effective `sessionRecording.endpoint` from PostHog remote
+   config (default `/s/`). Use a synthetic session to confirm the client
+   actually sends recording POSTs to `/ingest/s/` or a path below it. On
+   both hosts verify that a missing cookie gets 403 on that path and only
+   one accepted choice forwards a recording POST. Stop if the client uses
+   a different endpoint. Remote config can change without an SDK release.
    Check that responses, including errors and static assets, contain no
    upstream `Set-Cookie`. Compare Lab's WAF counts for `ingest-rate`,
    `public-rate` and `auth-rate` from the same test address. Confirm that
@@ -843,6 +848,12 @@ the decision privately. Keeping Lab live without analytics is supported.
    Lab's web task gets the existing public project key as `POSTHOG_KEY`.
    Confirm acceptance, withdrawal and a Lab event tagged `service=lab`.
    Confirm the web dashboards exclude it.
+
+**On each SDK update**, repeat step 3 against the live configuration and
+the actual recording request. Check the effective endpoint, HTTP method,
+path and missing-cookie refusal before accepting the update. The gate
+checks a preference. It does not authenticate anyone. Non-canonical paths
+and non-POST methods pass without the consent check.
 
 To withdraw approval, set `lab_analytics` false, apply the project and
 production changes and roll Lab again. Verify the new task has no key.

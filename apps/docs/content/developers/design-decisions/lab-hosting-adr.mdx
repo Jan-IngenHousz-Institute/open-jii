@@ -38,7 +38,10 @@ not need that preference.
 The recording switch starts off. Once enabled, the viewer checks the
 environment's cookie before stripping cookies, authorization and referrer.
 Recording POSTs under `/ingest/s/` require exactly one value of `1`. All
-other choices receive 403. This checks a preference. It cannot authenticate
+other choices receive 403. Non-canonical paths and other methods pass
+without this check. Verify the effective remote recording endpoint and
+actual POST path before activation and on each SDK update.
+This checks a preference. It cannot authenticate
 a caller, validate a body or prevent a sibling host from changing a shared
 cookie. A response policy strips upstream `Set-Cookie` on both routes.
 CloudFront keeps web's existing handling of client addresses.
