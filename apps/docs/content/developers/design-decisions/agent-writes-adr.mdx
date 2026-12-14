@@ -125,24 +125,20 @@ The assistant cannot start a measurement, supply readings or replay a run.
 
 ### Concurrent edits and retries
 
-Until the storage and handler changes ship, REST rejects unsupported
-revision checks and omits them from the public reference. Existing web forms
-can omit these options. Create keys belong to MCP alone.
+The public REST reference lists the revision fields accepted by the update,
+publication and pin routes. Existing web clients can omit these fields.
+MCP requires them so an agent can only change the version it read.
 
 Use the positive decimal `revision` of each workbook, protocol or macro.
-Storage increments it on every edit. Postgres timestamps keep microseconds
-while API timestamps lose them, so two writes can share a displayed time.
-The revision inside a fetched document is distinct from the cursor used to
-fetch its next chunk.
+Postgres increments it on every update. Two saves can share a displayed
+timestamp because API timestamps lose microsecond precision. A document's
+revision is independent of the cursor used to fetch its next chunk.
 
-MCP requires `expectedRevision` on document updates and publication. Check
-it under lock in the write transaction. A pin change compares the current
-`expectedVersionId` with the experiment's actual pin before switching to
-`versionId`. Web clients can omit these fields.
-MCP requires them because each conditional write must name the revision
-the agent read. On HTTP 409
-`stale_source`, fetch the current resource, reconcile the edits and retry
-against the fresh revision. Other operations rely on the route's own checks.
+Send `expectedRevision` when editing a document or publishing a workbook.
+The server checks it in the write transaction. When changing a pin, send the
+current `expectedVersionId` and the desired `versionId`. The experiment and
+its mobile flow change together. On HTTP 409 `stale_source`, fetch the current
+resource, reconcile the edits and retry against the fresh revision.
 
 For creates, copies and publication, pass `idempotencyKey` beside `name`
 and `input` in the arguments to `call_operation`. Use 1 to 128 ASCII letters,
@@ -155,16 +151,17 @@ The hourly purge deletes them together. A call after expiry reserves a
 new key even if the purge has yet to run.
 Compare the SHA-256 hash of RFC 8785 canonical input on retry. A different
 request or a key still pending returns `idempotency_conflict`. Both conflicts
-have a structured `code` and include `currentRevision` when available.
+have a structured `code`.
 
 An identical retry after a lost reply checks current target access and
 returns the original route response if available. Do not retry an uncertain
 create with a new key. Check Connected apps first.
 
 Open a pending activity entry before dispatch. Record the client name, signed-in
-researcher, operation, server-generated request ID, target and revisions
-before and after the write when available. A create has no previous revision. Publication leaves the draft
-revision unchanged. For a pin change record the old and new version IDs.
+researcher, operation, server-generated request ID, target kind and ID, and
+revisions before and after the write when available. Resolve titles when
+showing activity to a researcher with current read access. A create has no
+previous revision. Publication leaves the draft revision unchanged. For a pin change record the old and new version IDs.
 Every HTTP success confirms the write, even if the response omits a
 revision. Record null for missing revisions. Retry a failed activity update
 once with the same write ID. If storage remains unavailable, warn that the
