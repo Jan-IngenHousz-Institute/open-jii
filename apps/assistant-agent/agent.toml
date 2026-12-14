@@ -1,0 +1,6 @@
+schema_version = 1
+
+[agent]
+framework = "openai"
+server = "agentbricks"
+deployment_name = "ojd2085-dv"

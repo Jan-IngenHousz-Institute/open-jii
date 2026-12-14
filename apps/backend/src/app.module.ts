@@ -88,11 +88,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     MacroModule,
     OpenJiiMcpModule,
     ...(process.env.NODE_ENV === "development"
-      ? [
-          import("./test/assistant.module").then(({ AssistantModule }) =>
-            AssistantModule.register(),
-          ),
-        ]
+      ? [import("./test/databricks-runtime").then(({ assistantWithApp }) => assistantWithApp)]
       : []),
     MetricsModule,
     NewsletterModule,

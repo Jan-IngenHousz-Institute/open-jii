@@ -8,6 +8,7 @@ import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import { auth } from "@repo/auth/server";
 
 import { clientIdDigestPrefix } from "../common/config/agent-requests";
+import { verifyAssistantGrant } from "./assistant-grant";
 
 type AuthInfo = NonNullable<Awaited<ReturnType<McpTokenVerifier["verifyAccessToken"]>>>;
 
@@ -40,6 +41,7 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
   constructor(private readonly readSigningKeys = () => auth.api.getJwks()) {}
 
   async verifyAccessToken(token: string): Promise<AuthInfo | null> {
+    if (token.startsWith("panel_")) return verifyAssistantGrant(token);
     const header = readSigningHeader(token);
     if (!header) return null;
 
