@@ -5,6 +5,7 @@ import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zDeviceType } from "../iot/iot.schema.ts";
 import { zMacroLanguage } from "../macro/macro.schema.ts";
 import { zSensorFamily } from "../protocol/protocol.schema.ts";
+import { zRorId } from "../ror/ror-id.schema.ts";
 import { zGrantRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 
 /** Mirrors the `organization_type` enum; organizations may leave it unset. */
@@ -87,6 +88,7 @@ export const zOrganizationDirectoryEntry = z.object({
   type: zOrganizationType.nullable(),
   description: z.string().nullable(),
   location: z.string().nullable(),
+  rorId: zRorId.nullable(),
   memberCount: z.number().int(),
   /**
    * How much of what the organization owns *this caller* can reach, summed across every
@@ -117,6 +119,8 @@ export const zOrganizationProfile = z.object({
   description: z.string().nullable(),
   website: z.string().nullable(),
   location: z.string().nullable(),
+  /** The linked ROR record, written only through the link route. */
+  rorId: zRorId.nullable(),
   visibility: zOrganizationVisibility,
   memberCount: z.number().int(),
   /**
@@ -327,6 +331,17 @@ export const zGranteeTeam = z.object({
 
 export const zGranteeTeamList = z.array(zGranteeTeam);
 
+/** The fields a ROR link may fill, each copied only when the owner ticked it. */
+export const zOrganizationRorFillField = z.enum(["type", "location", "website"]);
+
+export const zLinkOrganizationRorBody = z.object({
+  rorId: zRorId,
+  fill: z
+    .array(zOrganizationRorFillField)
+    .max(3)
+    .describe("Fields to copy from the ROR record; one ROR has no value for is skipped"),
+});
+
 /**
  * Path params for the share-gated team picker. {@link zSharingResourceType} itself
  * rather than a copy of its values, so it mirrors the sharing contract by construction.
@@ -341,6 +356,8 @@ export type OrganizationVisibility = z.infer<typeof zOrganizationVisibility>;
 export type OrganizationRole = z.infer<typeof zOrganizationRole>;
 export type OrganizationMembershipStatus = z.infer<typeof zOrganizationMembershipStatus>;
 export type OrganizationDirectoryQuery = z.infer<typeof zOrganizationDirectoryQuery>;
+export type OrganizationRorFillField = z.infer<typeof zOrganizationRorFillField>;
+export type LinkOrganizationRorBody = z.infer<typeof zLinkOrganizationRorBody>;
 export type OrganizationDirectoryEntry = z.infer<typeof zOrganizationDirectoryEntry>;
 export type OrganizationDirectory = z.infer<typeof zOrganizationDirectory>;
 export type OrganizationProfile = z.infer<typeof zOrganizationProfile>;

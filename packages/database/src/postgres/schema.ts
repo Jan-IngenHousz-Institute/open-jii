@@ -463,6 +463,8 @@ export const organizations = pgTable("organizations", {
   description: text("description"),
   website: varchar("website", { length: 255 }),
   location: text("location"),
+  // The bare ROR identifier, such as 04qw24q55. Not unique: organizations may share a record.
+  rorId: varchar("ror_id", { length: 9 }),
   // Baseline access a plain member gets to this org's resources (default read).
   basePermission: orgBasePermissionEnum("base_permission").default("read").notNull(),
   // Directory listing. Private by default, so an organization is only discoverable

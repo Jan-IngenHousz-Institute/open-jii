@@ -1,5 +1,8 @@
 import { faker } from "@faker-js/faker";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
+import nock from "nock";
 
 import { contract } from "@repo/api/contract";
 import type {
@@ -180,5 +183,54 @@ describe("ExperimentJoinCodeRedemptionController", () => {
       .withAuth(otherId)
       .set("X-Forwarded-For", "198.51.100.7, 70.132.0.1")
       .expect(StatusCodes.OK);
+  });
+
+  describe("next to another feature on the same per-person guard", () => {
+    const searchPath = () => testApp.resolveOrpcPath(contract.ror.searchRorOrganizations);
+
+    beforeEach(async () => {
+      await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+      // One answer, cached after the first search, so only the throttle changes between requests.
+      nock("https://api.ror.org").get("/v2/organizations").query(true).reply(200, { items: [] });
+    });
+
+    afterEach(() => {
+      nock.cleanAll();
+    });
+
+    it("still lets a person search ROR after using up the resolve bucket", async () => {
+      const { code } = await seedCode();
+      const studentId = await testApp.createTestUser({ email: "both-a@example.com" });
+
+      for (let i = 0; i < 11; i++) {
+        await testApp.get(resolvePath(code)).withAuth(studentId);
+      }
+      await testApp
+        .get(resolvePath(code))
+        .withAuth(studentId)
+        .expect(StatusCodes.TOO_MANY_REQUESTS);
+
+      await testApp
+        .get(searchPath())
+        .query({ query: "wageningen" })
+        .withAuth(studentId)
+        .expect(StatusCodes.OK);
+    });
+
+    it("still lets a person resolve a code after using up the search bucket", async () => {
+      const { code } = await seedCode();
+      const studentId = await testApp.createTestUser({ email: "both-b@example.com" });
+
+      for (let i = 0; i < 31; i++) {
+        await testApp.get(searchPath()).query({ query: "wageningen" }).withAuth(studentId);
+      }
+      await testApp
+        .get(searchPath())
+        .query({ query: "wageningen" })
+        .withAuth(studentId)
+        .expect(StatusCodes.TOO_MANY_REQUESTS);
+
+      await testApp.get(resolvePath(code)).withAuth(studentId).expect(StatusCodes.OK);
+    });
   });
 });

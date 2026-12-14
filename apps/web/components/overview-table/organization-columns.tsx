@@ -1,4 +1,5 @@
 import { organizationTypeLabelKey } from "@/components/organizations/organization-labels";
+import { OrganizationRorChip } from "@/components/organizations/organization-ror-chip";
 import { FolderOpen, Users } from "lucide-react";
 
 import type {
@@ -16,7 +17,12 @@ export function getOrganizationColumns(
   t: (key: string, options?: Record<string, unknown>) => string,
 ): OverviewTableColumn<OrganizationDirectoryEntry, OrganizationSort[number]["field"]>[] {
   return [
-    resourceNameColumn(t("organizations.fields.name")),
+    resourceNameColumn(t("organizations.fields.name"), {
+      badges: (organization) =>
+        organization.rorId ? (
+          <OrganizationRorChip rorId={organization.rorId} organizationName={organization.name} />
+        ) : null,
+    }),
     {
       header: t("organizations.fields.type"),
       sortId: "type",

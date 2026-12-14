@@ -310,6 +310,36 @@ describe("organization overview columns", () => {
     expect(untypedRow).not.toHaveTextContent("organizations.types.");
   });
 
+  it("shows the ROR chip beside a linked organization's name and none for an unlinked one", () => {
+    const { container } = renderOrganizations([
+      createOrganizationDirectoryEntry({ id: "linked", name: "Linked Org", rorId: "04qw24q55" }),
+      createOrganizationDirectoryEntry({ id: "unlinked", name: "Unlinked Org", rorId: null }),
+    ]);
+
+    const table = within(container);
+    expect(
+      table.getByRole("link", { name: "organizations.ror.chipLabel:Linked Org" }),
+    ).toHaveAttribute("href", "https://ror.org/04qw24q55");
+    expect(
+      table.queryByRole("link", { name: "organizations.ror.chipLabel:Unlinked Org" }),
+    ).toBeNull();
+  });
+
+  it("opens ROR from the chip without opening the organization", async () => {
+    const user = userEvent.setup();
+    const { container, router } = renderOrganizations([
+      createOrganizationDirectoryEntry({ id: "linked", name: "Linked Org", rorId: "04qw24q55" }),
+    ]);
+    const table = within(container);
+
+    await user.click(table.getByRole("link", { name: "organizations.ror.chipLabel:Linked Org" }));
+    expect(router.push).not.toHaveBeenCalled();
+
+    // The row itself still opens the organization, so the check above means something.
+    await user.click(table.getByText("organizations.memberCount"));
+    expect(router.push).toHaveBeenCalledWith("/platform/organizations/linked");
+  });
+
   it("sorts by type, and Shift-click adds type as the second sort", async () => {
     const toggleSort = vi.fn();
     const user = userEvent.setup();

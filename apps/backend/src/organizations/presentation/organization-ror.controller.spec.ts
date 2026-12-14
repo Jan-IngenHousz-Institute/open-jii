@@ -1,0 +1,396 @@
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import type { Cache } from "cache-manager";
+import { StatusCodes } from "http-status-codes";
+import nock from "nock";
+
+import { contract } from "@repo/api/contract";
+import type {
+  OrganizationDirectory,
+  OrganizationProfile,
+} from "@repo/api/domains/organization/organization.schema";
+import { eq, organizations } from "@repo/database";
+
+import type { SuperTestResponse } from "../../test/test-harness";
+import { TestHarness } from "../../test/test-harness";
+
+const ROR = "https://api.ror.org";
+const ROR_ID = "04qw24q55";
+
+function rorRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: `https://ror.org/${ROR_ID}`,
+    status: "active",
+    types: ["education", "funder"],
+    links: [{ type: "website", value: "https://www.wur.nl/" }],
+    locations: [{ geonames_details: { country_name: "The Netherlands", name: "Wageningen" } }],
+    names: [{ types: ["ror_display"], value: "Wageningen University & Research" }],
+    ...overrides,
+  };
+}
+
+function stubRecord(overrides: Record<string, unknown> = {}, rorId = ROR_ID) {
+  return nock(ROR).get(`/v2/organizations/${rorId}`).reply(200, rorRecord(overrides));
+}
+
+const BEFORE = {
+  type: "research_institute" as const,
+  location: "Bennekom, Netherlands",
+  website: "https://lab.example.org/",
+};
+
+describe("OrganizationController ROR link", () => {
+  const testApp = TestHarness.App;
+  const linkPath = (id: string) =>
+    testApp.resolveOrpcPath(contract.organizations.linkOrganizationRor, { id });
+  const unlinkPath = (id: string) =>
+    testApp.resolveOrpcPath(contract.organizations.unlinkOrganizationRor, { id });
+  let ownerId: string;
+  let adminId: string;
+  let memberId: string;
+  let outsiderId: string;
+
+  beforeAll(async () => {
+    await testApp.setup();
+  });
+
+  beforeEach(async () => {
+    await testApp.beforeEach();
+    await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+    nock.cleanAll();
+    ownerId = await testApp.createTestUser({ email: "owner@example.com" });
+    adminId = await testApp.createTestUser({ email: "admin@example.com" });
+    memberId = await testApp.createTestUser({ email: "member@example.com" });
+    outsiderId = await testApp.createTestUser({ email: "outsider@example.com" });
+  });
+
+  afterEach(() => {
+    nock.cleanAll();
+    testApp.afterEach();
+  });
+
+  afterAll(async () => {
+    await testApp.teardown();
+  });
+
+  async function seedOrganization(visibility: "public" | "private" = "public") {
+    const organizationId = await testApp.createOrganization("Plant Lab", {
+      visibility,
+      type: BEFORE.type,
+      location: BEFORE.location,
+    });
+    await testApp.database
+      .update(organizations)
+      .set({ website: BEFORE.website })
+      .where(eq(organizations.id, organizationId));
+    await testApp.addOrganizationMember(organizationId, ownerId, "owner");
+    await testApp.addOrganizationMember(organizationId, adminId, "admin");
+    await testApp.addOrganizationMember(organizationId, memberId, "member");
+    return organizationId;
+  }
+
+  async function storedRow(organizationId: string) {
+    const [row] = await testApp.database
+      .select({
+        rorId: organizations.rorId,
+        type: organizations.type,
+        location: organizations.location,
+        website: organizations.website,
+        updatedAt: organizations.updatedAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId));
+    return row;
+  }
+
+  function link(organizationId: string, userId: string, body: Record<string, unknown>) {
+    return testApp.put(linkPath(organizationId)).withAuth(userId).send(body);
+  }
+
+  describe("linkOrganizationRor", () => {
+    it("lets an owner link, and the profile and the directory row carry the identifier", async () => {
+      const organizationId = await seedOrganization();
+      const before = await storedRow(organizationId);
+      stubRecord();
+
+      const response: SuperTestResponse<OrganizationProfile> = await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: [],
+      }).expect(StatusCodes.OK);
+
+      expect(response.body).toMatchObject({ id: organizationId, rorId: ROR_ID, role: "owner" });
+      const after = await storedRow(organizationId);
+      expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+
+      const profile: SuperTestResponse<OrganizationProfile> = await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.organizations.getOrganization, { id: organizationId }),
+        )
+        .withAuth(outsiderId)
+        .expect(StatusCodes.OK);
+      expect(profile.body.rorId).toBe(ROR_ID);
+
+      const directory: SuperTestResponse<OrganizationDirectory> = await testApp
+        .get(testApp.resolveOrpcPath(contract.organizations.listOrganizations))
+        .withAuth(outsiderId)
+        .expect(StatusCodes.OK);
+      expect(directory.body.organizations).toEqual([
+        expect.objectContaining({ id: organizationId, rorId: ROR_ID }),
+      ]);
+    });
+
+    it("writes only ror_id when nothing is named", async () => {
+      const organizationId = await seedOrganization();
+      stubRecord();
+
+      await link(organizationId, ownerId, { rorId: ROR_ID, fill: [] }).expect(StatusCodes.OK);
+
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: ROR_ID, ...BEFORE });
+    });
+
+    it.each([
+      ["type", { type: "university" }],
+      ["location", { location: "Wageningen, The Netherlands" }],
+      ["website", { website: "https://www.wur.nl/" }],
+    ])("fills %s alone when only it is named", async (field, written) => {
+      const organizationId = await seedOrganization();
+      stubRecord();
+
+      const response: SuperTestResponse<OrganizationProfile> = await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: [field],
+      }).expect(StatusCodes.OK);
+
+      const expected = { rorId: ROR_ID, ...BEFORE, ...written };
+      expect(await storedRow(organizationId)).toMatchObject(expected);
+      expect(response.body).toMatchObject(expected);
+    });
+
+    it("fills every named field in one write", async () => {
+      const organizationId = await seedOrganization();
+      stubRecord();
+
+      await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["type", "location", "website"],
+      }).expect(StatusCodes.OK);
+
+      expect(await storedRow(organizationId)).toMatchObject({
+        rorId: ROR_ID,
+        type: "university",
+        location: "Wageningen, The Netherlands",
+        website: "https://www.wur.nl/",
+      });
+    });
+
+    it("skips a named field ROR has no value for", async () => {
+      const organizationId = await seedOrganization();
+      stubRecord({ links: [], types: ["funder"] });
+
+      await link(organizationId, ownerId, {
+        rorId: ROR_ID,
+        fill: ["type", "website", "location"],
+      }).expect(StatusCodes.OK);
+
+      expect(await storedRow(organizationId)).toMatchObject({
+        rorId: ROR_ID,
+        type: BEFORE.type,
+        website: BEFORE.website,
+        location: "Wageningen, The Netherlands",
+      });
+    });
+
+    it.each([
+      ["an admin", () => adminId],
+      ["a member", () => memberId],
+      ["an outsider of a public organization", () => outsiderId],
+    ])("refuses %s with 403", async (_, caller) => {
+      const organizationId = await seedOrganization("public");
+      stubRecord();
+
+      await link(organizationId, caller(), { rorId: ROR_ID, fill: ["type"] }).expect(
+        StatusCodes.FORBIDDEN,
+      );
+
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+    });
+
+    it("answers 404 to an outsider of a private organization", async () => {
+      const organizationId = await seedOrganization("private");
+      stubRecord();
+
+      await link(organizationId, outsiderId, { rorId: ROR_ID, fill: [] }).expect(
+        StatusCodes.NOT_FOUND,
+      );
+
+      expect((await storedRow(organizationId)).rorId).toBeNull();
+    });
+
+    it("answers 404 for a personal workspace, to its own owner", async () => {
+      const personalId = await testApp.personalOrganizationId(ownerId);
+      stubRecord();
+
+      await link(personalId, ownerId, { rorId: ROR_ID, fill: [] }).expect(StatusCodes.NOT_FOUND);
+
+      expect((await storedRow(personalId)).rorId).toBeNull();
+    });
+
+    it("answers 404 for an identifier ROR does not know and stores nothing", async () => {
+      const organizationId = await seedOrganization();
+      nock(ROR)
+        .get("/v2/organizations/000000000")
+        .reply(404, { errors: ["does not exist"] });
+
+      await link(organizationId, ownerId, { rorId: "000000000", fill: ["type"] }).expect(
+        StatusCodes.NOT_FOUND,
+      );
+
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+    });
+
+    it.each(["withdrawn", "inactive"])(
+      "answers 400 for a %s record and stores nothing",
+      async (status) => {
+        const organizationId = await seedOrganization();
+        stubRecord({ status });
+
+        await link(organizationId, ownerId, { rorId: ROR_ID, fill: ["type"] }).expect(
+          StatusCodes.BAD_REQUEST,
+        );
+
+        expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+      },
+    );
+
+    it.each([
+      ["a malformed identifier", { rorId: "https://ror.org/04qw24q55", fill: [] }],
+      ["an unknown field", { rorId: ROR_ID, fill: ["name"] }],
+    ])("answers 400 for %s and stores nothing", async (_, body) => {
+      const organizationId = await seedOrganization();
+
+      await link(organizationId, ownerId, body).expect(StatusCodes.BAD_REQUEST);
+
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+    });
+
+    it("writes the values the search showed, without reading the record again", async () => {
+      const organizationId = await seedOrganization();
+      nock(ROR)
+        .get("/v2/organizations")
+        .query(true)
+        .reply(200, { items: [rorRecord()] });
+      // A newer answer ROR would give for the record alone; the link must not use it.
+      const recordRoute = stubRecord({
+        links: [{ type: "website", value: "https://changed.example.org/" }],
+      });
+
+      await testApp
+        .get(testApp.resolveOrpcPath(contract.ror.searchRorOrganizations))
+        .query({ query: "wageningen" })
+        .withAuth(ownerId)
+        .expect(StatusCodes.OK);
+      await link(organizationId, ownerId, { rorId: ROR_ID, fill: ["website"] }).expect(
+        StatusCodes.OK,
+      );
+
+      expect((await storedRow(organizationId)).website).toBe("https://www.wur.nl/");
+      expect(recordRoute.isDone()).toBe(false);
+    });
+
+    it("allows thirty links a minute per person, then returns 429", async () => {
+      const organizationId = await seedOrganization();
+      const otherOwnerId = await testApp.createTestUser({ email: "second-owner@example.com" });
+      await testApp.addOrganizationMember(organizationId, otherOwnerId, "owner");
+      // Read once from ROR and then from the cache, so the throttle is all that changes.
+      stubRecord();
+
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i++) {
+        const response = await link(organizationId, ownerId, { rorId: ROR_ID, fill: [] });
+        statuses.push(response.status);
+      }
+
+      expect(statuses.slice(0, 30)).toEqual(Array<number>(30).fill(StatusCodes.OK));
+      expect(statuses[30]).toBe(StatusCodes.TOO_MANY_REQUESTS);
+      await link(organizationId, otherOwnerId, { rorId: ROR_ID, fill: [] }).expect(StatusCodes.OK);
+    });
+
+    it("answers 503 when ROR cannot be reached and stores nothing", async () => {
+      const organizationId = await seedOrganization();
+      nock(ROR).get(`/v2/organizations/${ROR_ID}`).reply(503);
+
+      await link(organizationId, ownerId, { rorId: ROR_ID, fill: ["type"] }).expect(
+        StatusCodes.SERVICE_UNAVAILABLE,
+      );
+
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+    });
+  });
+
+  describe("unlinkOrganizationRor", () => {
+    async function seedLinked(visibility: "public" | "private" = "public") {
+      const organizationId = await seedOrganization(visibility);
+      await testApp.database
+        .update(organizations)
+        .set({ rorId: ROR_ID })
+        .where(eq(organizations.id, organizationId));
+      return organizationId;
+    }
+
+    it("clears ror_id and leaves type, location and website", async () => {
+      const organizationId = await seedLinked();
+
+      const response: SuperTestResponse<OrganizationProfile> = await testApp
+        .delete(unlinkPath(organizationId))
+        .withAuth(ownerId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body).toMatchObject({ rorId: null, ...BEFORE });
+      expect(await storedRow(organizationId)).toMatchObject({ rorId: null, ...BEFORE });
+    });
+
+    it("succeeds for an organization with no link", async () => {
+      const organizationId = await seedOrganization();
+
+      await testApp.delete(unlinkPath(organizationId)).withAuth(ownerId).expect(StatusCodes.OK);
+    });
+
+    it.each([
+      ["an admin", () => adminId],
+      ["a member", () => memberId],
+      ["an outsider of a public organization", () => outsiderId],
+    ])("refuses %s with 403", async (_, caller) => {
+      const organizationId = await seedLinked("public");
+
+      await testApp
+        .delete(unlinkPath(organizationId))
+        .withAuth(caller())
+        .expect(StatusCodes.FORBIDDEN);
+
+      expect((await storedRow(organizationId)).rorId).toBe(ROR_ID);
+    });
+
+    it("answers 404 to an outsider of a private organization", async () => {
+      const organizationId = await seedLinked("private");
+
+      await testApp
+        .delete(unlinkPath(organizationId))
+        .withAuth(outsiderId)
+        .expect(StatusCodes.NOT_FOUND);
+
+      expect((await storedRow(organizationId)).rorId).toBe(ROR_ID);
+    });
+
+    it("answers 404 for a personal workspace, to its own owner", async () => {
+      const personalId = await testApp.personalOrganizationId(ownerId);
+      // A row no route could write, so a leak shows as the column changing.
+      await testApp.database
+        .update(organizations)
+        .set({ rorId: ROR_ID })
+        .where(eq(organizations.id, personalId));
+
+      await testApp.delete(unlinkPath(personalId)).withAuth(ownerId).expect(StatusCodes.NOT_FOUND);
+
+      expect((await storedRow(personalId)).rorId).toBe(ROR_ID);
+    });
+  });
+});

@@ -1,4 +1,5 @@
-import { Controller, Inject, Logger } from "@nestjs/common";
+import { Controller, Inject, Logger, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { Implement, implement } from "@orpc/nest";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
@@ -6,10 +7,12 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { organizationContract } from "@repo/api/domains/organization/organization.contract";
 
+import { SignedInUserThrottlerGuard } from "../../common/guards/signed-in-user-throttler.guard";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { GetOrganizationDeletionBlockersUseCase } from "../application/use-cases/get-organization-deletion-blockers/get-organization-deletion-blockers";
 import { GetOrganizationUseCase } from "../application/use-cases/get-organization/get-organization";
+import { LinkOrganizationRorUseCase } from "../application/use-cases/link-organization-ror/link-organization-ror";
 import { ListGranteeTeamsUseCase } from "../application/use-cases/list-grantee-teams/list-grantee-teams";
 import { ListMyOrganizationsUseCase } from "../application/use-cases/list-my-organizations/list-my-organizations";
 import { ListOrganizationMembersUseCase } from "../application/use-cases/list-organization-members/list-organization-members";
@@ -17,6 +20,7 @@ import { ListOrganizationResourcesUseCase } from "../application/use-cases/list-
 import { ListOrganizationTeamGrantsUseCase } from "../application/use-cases/list-organization-team-grants/list-organization-team-grants";
 import { ListOrganizationTeamsUseCase } from "../application/use-cases/list-organization-teams/list-organization-teams";
 import { SetOrganizationProfileDisplayUseCase } from "../application/use-cases/set-organization-profile-display/set-organization-profile-display";
+import { UnlinkOrganizationRorUseCase } from "../application/use-cases/unlink-organization-ror/unlink-organization-ror";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
 
@@ -36,6 +40,8 @@ export class OrganizationController {
     private readonly listGranteeTeamsUseCase: ListGranteeTeamsUseCase,
     private readonly getOrganizationDeletionBlockersUseCase: GetOrganizationDeletionBlockersUseCase,
     private readonly setOrganizationProfileDisplayUseCase: SetOrganizationProfileDisplayUseCase,
+    private readonly linkOrganizationRorUseCase: LinkOrganizationRorUseCase,
+    private readonly unlinkOrganizationRorUseCase: UnlinkOrganizationRorUseCase,
   ) {}
 
   @Implement(organizationContract.listMyOrganizations)
@@ -74,6 +80,39 @@ export class OrganizationController {
   getOrganization(@Session() session: UserSession) {
     return implement(organizationContract.getOrganization).handler(async ({ input }) => {
       const result = await this.getOrganizationUseCase.execute(input.id, session.user.id);
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(organizationContract.linkOrganizationRor)
+  @UseGuards(SignedInUserThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  linkOrganizationRor(@Session() session: UserSession) {
+    return implement(organizationContract.linkOrganizationRor).handler(async ({ input }) => {
+      const result = await this.linkOrganizationRorUseCase.execute(
+        input.id,
+        session.user.id,
+        input.rorId,
+        input.fill,
+      );
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(organizationContract.unlinkOrganizationRor)
+  unlinkOrganizationRor(@Session() session: UserSession) {
+    return implement(organizationContract.unlinkOrganizationRor).handler(async ({ input }) => {
+      const result = await this.unlinkOrganizationRorUseCase.execute(input.id, session.user.id);
 
       if (result.isSuccess()) {
         return formatDates(result.value);

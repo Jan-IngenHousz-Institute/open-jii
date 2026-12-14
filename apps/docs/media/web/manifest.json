@@ -52,7 +52,8 @@
       "account-profile retaken on 2026-12-08 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile, because Add interest now uses the shared Button's chip size: a dashed pill the height of the interest chips beside it. Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented profile values on the seed account (Seed User) and Canopy Lab switched on under Member of. delete-account-blockers was not retaken: the interests row sits above the frame behind the dialog, so the button is not visible in it. Reviewed at full size: the only identity in the frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
       "account-profile and delete-account-blockers retaken on 2026-12-08 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile,delete-account-blockers, because the Member of description now reads “Organizations you belong to. Choose which public ones your researcher profile shows once profiles are available.” and is in both frames (behind the dialog in delete-account-blockers). Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented profile values on the seed account (Seed User) and Canopy Lab switched on under Member of. Reviewed at full size: the only identity in either frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
       "account-profile retaken on 2026-12-10 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only account-profile, because the affiliation in the frame named a real university; it now reads Akosombo Institute of Crop Physiology, an invented institute. Served from a copy of the branch on spare ports against a fresh clone of the kept capture database (openjii_docs_capture), migrated, with the same invented position, country, interests, example.org links and bio on the seed account (Seed User), and Canopy Lab switched on under Member of. Reviewed at full size: the only identity in the frame is the seed account, with no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp.",
-      "Account security captures from 2026-12-12 use the local seed account, the Research Notebook test app, a virtual passkey named Field laptop and a synthetic example.org address. The shots show the Linux Ctrl K shortcut. The WebM shows registration and renaming, with its first frame as the poster."
+      "Account security captures from 2026-12-12 use the local seed account, the Research Notebook test app, a virtual passkey named Field laptop and a synthetic example.org address. The shots show the Linux Ctrl K shortcut. The WebM shows registration and renaming, with its first frame as the poster.",
+      "organization-ror-link captured on 2026-12-11 at 1920x1200, via pnpm --filter @repo/e2e capture-docs-media --only organization-ror-link, for the new Research Organization Registry section of the create-organization page. Served from a copy of the branch on spare ports, kept outside the repository, against a fresh clone of the kept capture database (openjii_docs_capture), migrated. The shot links Canopy Lab, a seeded organization the seed account owns, to Wageningen University & Research (04qw24q55) through the app with Link only, so none of Canopy Lab's seeded profile fields change, then reloads so no toast is in the frame. That record is a real public ROR record and is shown by design: its name, place and ror.org address are ROR's public data, not a person's. Reviewed at full size: the only identity in the frame is the seed account, every other name is seeded, and there are no credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine’s ffmpeg lacks libwebp."
     ]
   },
   "assets": [
@@ -165,6 +166,17 @@
       "sha256": "39a24d688ed9fed0b5b6bf3aaa90355c02b2c18e29f0bec0fad2a72cb773c7fc",
       "disposition": "published",
       "scope": "A team page with its members above what the team can reach"
+    },
+    {
+      "path": "/img/guide/web/organization-ror-link.webp",
+      "slug": "organization-ror-link",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 71030,
+      "sha256": "26c8c033860a1c3a5a1b20e5a2661fa883fd5769f2f62c5e77b200aa08e5bdc7",
+      "disposition": "published",
+      "scope": "Organization Settings tab with the Research Organization Registry card linked to Wageningen University & Research and the ROR chip in the header"
     },
     {
       "path": "/img/guide/web/collaborators.webp",

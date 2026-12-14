@@ -915,6 +915,37 @@
     },
     "overview": {
       "visitorNotice": "Je bekijkt een openbaar profiel. Leden zien alles waartoe ze toegang hebben; vraag om lid te worden en een eigenaar beslist."
+    },
+    "ror": {
+      "title": "Research Organization Registry",
+      "description": "Koppel deze organisatie aan haar vermelding in het Research Organization Registry (ROR), zodat onderzoekers zien om welke instelling het gaat.",
+      "searchLabel": "ROR doorzoeken op naam",
+      "noMatch": "Geen ROR-vermelding gevonden. ROR vermeldt instellingen, niet de groepen daarbinnen, dus probeer de naam van de instelling.",
+      "unreachable": "ROR is niet bereikbaar, dus er kan nu niet worden gezocht.",
+      "nameUnavailable": "ROR is niet bereikbaar, dus de naam van de vermelding wordt niet getoond.",
+      "removeLink": "Koppeling verwijderen",
+      "chip": "ROR",
+      "chipLabel": "ROR-vermelding van {{organization}}, opent in een nieuw tabblad",
+      "linked": "Gekoppeld aan {{name}}.",
+      "unlinked": "ROR-koppeling verwijderd.",
+      "linkUnreachable": "ROR is niet bereikbaar, dus de koppeling is niet opgeslagen.",
+      "linkFailed": "De koppeling kon niet worden opgeslagen.",
+      "unlinkFailed": "De koppeling kon niet worden verwijderd.",
+      "dialog": {
+        "title": "Koppelen aan {{name}}?",
+        "description": "Kies welke gegevens uit ROR worden ingevuld. Een aangevinkte rij vervangt wat de organisatie nu heeft.",
+        "field": "Veld",
+        "current": "Nu in openJII",
+        "fromRor": "Uit ROR",
+        "fillField": "{{field}} invullen",
+        "notSpecified": "Niet opgegeven",
+        "alreadyMatches": "Komt al overeen",
+        "rorHasNone": "ROR heeft geen waarde",
+        "noMatchingType": "Geen passend type",
+        "linkOnly": "Alleen koppelen",
+        "linkAndFill_one": "Koppelen en {{count}} veld invullen",
+        "linkAndFill_other": "Koppelen en {{count}} velden invullen"
+      }
     }
   },
   "dashboard": {

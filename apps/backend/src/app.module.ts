@@ -40,6 +40,7 @@ import { NewsletterModule } from "./newsletter/newsletter.module";
 import { NotificationModule } from "./notifications/notification.module";
 import { OrganizationModule } from "./organizations/organization.module";
 import { ProtocolModule } from "./protocols/protocol.module";
+import { RorModule } from "./ror/ror.module";
 import { SearchModule } from "./search/search.module";
 import { SharingModule } from "./sharing/sharing.module";
 import { UserModule } from "./users/user.module";
@@ -91,6 +92,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     NotificationModule,
     OrganizationModule,
     ProtocolModule,
+    RorModule,
     SearchModule,
     SharingModule,
     UserModule,

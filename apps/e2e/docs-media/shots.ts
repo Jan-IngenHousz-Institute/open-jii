@@ -343,6 +343,35 @@ export const SHOTS: readonly Shot[] = [
     scope: "A team page with its members above what the team can reach",
   },
   {
+    slug: "organization-ror-link",
+    publish: "img/guide/web/organization-ror-link.webp",
+    frame: "desktop",
+    route: async () => `/platform/organizations/${await organizationId("Canopy Lab")}/settings`,
+    async prepare(page) {
+      const search = page.getByRole("textbox", { name: /search ror by name/i });
+      const remove = page.getByRole("button", { name: /^remove link$/i });
+      await search.or(remove).first().waitFor();
+      // A rerun starts from an unlinked organization, so the link is always made through the app.
+      if (await remove.isVisible()) {
+        await remove.click();
+        await search.waitFor();
+      }
+      await typeInto(search, "wagen");
+      await page.getByRole("button", { name: /wageningen university & research/i }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^link only$/i })
+        .click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      // Reloaded so the success toast is gone and the frame shows the saved state.
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByText("Wageningen University & Research", { exact: true }).waitFor();
+      await settle(page, 1200);
+    },
+    scope:
+      "Organization Settings tab with the Research Organization Registry card linked to Wageningen University & Research and the ROR chip in the header",
+  },
+  {
     slug: "collaborators",
     publish: "img/guide/web/collaborators.webp",
     frame: "desktop",

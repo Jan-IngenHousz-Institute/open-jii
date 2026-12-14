@@ -1,4 +1,4 @@
-import { eq, experiments, workbookVersions } from "@repo/database";
+import { eq, experiments, organizations, workbookVersions } from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -44,7 +44,21 @@ describe("MetricsRepository", () => {
     const result = await repository.getExperimentOrganizations([orgExperimentId]);
 
     assertSuccess(result);
-    expect(result.value).toEqual([{ experimentId: orgExperimentId, organizationId }]);
+    expect(result.value).toEqual([{ experimentId: orgExperimentId, organizationId, rorId: null }]);
+  });
+
+  it("carries the owning organization's ROR identifier", async () => {
+    await testApp.database
+      .update(organizations)
+      .set({ rorId: "04qw24q55" })
+      .where(eq(organizations.id, organizationId));
+
+    const result = await repository.getExperimentOrganizations([orgExperimentId]);
+
+    assertSuccess(result);
+    expect(result.value).toEqual([
+      { experimentId: orgExperimentId, organizationId, rorId: "04qw24q55" },
+    ]);
   });
 
   it("returns an empty mapping for an empty id list without querying", async () => {

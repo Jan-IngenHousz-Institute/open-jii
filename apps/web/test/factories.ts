@@ -76,6 +76,7 @@ import type {
   ProtocolDetail,
   ProtocolMacroEntry,
 } from "@repo/api/domains/protocol/protocol.schema";
+import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
 import type {
   GranteeUserDto,
@@ -601,12 +602,28 @@ export function createOrganizationProfile(
     description: null,
     website: null,
     location: null,
+    rorId: null,
     visibility: "private",
     memberCount: 3,
     resourceCount: 7,
     createdAt: "2024-03-04T09:00:00.000Z",
     role: "owner",
     membershipStatus: "member",
+    ...overrides,
+  };
+}
+
+/** A ROR record as the ROR routes return it; defaults to a university that fills all three fields. */
+export function createRorOrganization(overrides: Partial<RorOrganization> = {}): RorOrganization {
+  return {
+    rorId: "04qw24q55",
+    name: "Wageningen University & Research",
+    location: "Wageningen, The Netherlands",
+    fill: {
+      type: "university",
+      location: "Wageningen, The Netherlands",
+      website: "https://www.wur.nl/",
+    },
     ...overrides,
   };
 }
@@ -624,6 +641,7 @@ export function createOrganizationDirectoryEntry(
     type: "university",
     description: null,
     location: null,
+    rorId: null,
     memberCount: 4,
     resourceCount: 0,
     visibility: "public",

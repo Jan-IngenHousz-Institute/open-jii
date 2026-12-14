@@ -22,7 +22,12 @@ interface ResourceRow {
 
 export function resourceNameColumn<T extends ResourceRow>(
   header: string,
-  options: { preferredLabel?: string; summary?: (row: T) => ReactNode } = {},
+  options: {
+    preferredLabel?: string;
+    summary?: (row: T) => ReactNode;
+    /** Shown after the name's own badges. */
+    badges?: (row: T) => ReactNode;
+  } = {},
 ): OverviewTableColumn<T, "name"> {
   return {
     header,
@@ -47,6 +52,7 @@ export function resourceNameColumn<T extends ResourceRow>(
             </Badge>
           )}
           <VisibilityBadge visibility={row.visibility} privateOnly className="shrink-0" />
+          {options.badges?.(row)}
         </div>
         {options.summary ? (
           options.summary(row)

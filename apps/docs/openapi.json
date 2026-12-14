@@ -1025,6 +1025,18 @@
               }
             ]
           },
+          "rorId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                "description": "Bare ROR identifier, such as 04qw24q55"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "memberCount": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -1059,6 +1071,7 @@
           "type",
           "description",
           "location",
+          "rorId",
           "memberCount",
           "resourceCount",
           "visibility",
@@ -33600,6 +33613,18 @@
                         }
                       ]
                     },
+                    "rorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                          "description": "Bare ROR identifier, such as 04qw24q55"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "visibility": {
                       "enum": [
                         "private",
@@ -33654,6 +33679,7 @@
                     "description",
                     "website",
                     "location",
+                    "rorId",
                     "visibility",
                     "memberCount",
                     "resourceCount",
@@ -34320,6 +34346,394 @@
                   "required": [
                     "blockers",
                     "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/ror": {
+      "put": {
+        "operationId": "organizations.linkOrganizationRor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID of the organization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rorId": {
+                    "type": "string",
+                    "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                    "description": "Bare ROR identifier, such as 04qw24q55"
+                  },
+                  "fill": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "type",
+                        "location",
+                        "website"
+                      ],
+                      "type": "string"
+                    },
+                    "description": "Fields to copy from the ROR record; one ROR has no value for is skipped"
+                  }
+                },
+                "required": [
+                  "rorId",
+                  "fill"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "research_institute",
+                            "non_profit",
+                            "private_company",
+                            "government_agency",
+                            "university"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "website": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "location": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                          "description": "Bare ROR identifier, such as 04qw24q55"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "resourceCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "owner",
+                            "admin",
+                            "member"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "membershipStatus": {
+                      "enum": [
+                        "none",
+                        "pending_request",
+                        "member"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "logo",
+                    "type",
+                    "description",
+                    "website",
+                    "location",
+                    "rorId",
+                    "visibility",
+                    "memberCount",
+                    "resourceCount",
+                    "createdAt",
+                    "role",
+                    "membershipStatus"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "organizations.unlinkOrganizationRor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID of the organization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "research_institute",
+                            "non_profit",
+                            "private_company",
+                            "government_agency",
+                            "university"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "website": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "location": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                          "description": "Bare ROR identifier, such as 04qw24q55"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "public"
+                      ],
+                      "type": "string"
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "resourceCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "owner",
+                            "admin",
+                            "member"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "membershipStatus": {
+                      "enum": [
+                        "none",
+                        "pending_request",
+                        "member"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "logo",
+                    "type",
+                    "description",
+                    "website",
+                    "location",
+                    "rorId",
+                    "visibility",
+                    "memberCount",
+                    "resourceCount",
+                    "createdAt",
+                    "role",
+                    "membershipStatus"
                   ]
                 }
               }
@@ -36528,6 +36942,227 @@
                     {
                       "not": {}
                     }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ror/organizations": {
+      "get": {
+        "operationId": "ror.searchRorOrganizations",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "description": "Name, identifier or ror.org address to search for"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rorId": {
+                            "type": "string",
+                            "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                            "description": "Bare ROR identifier, such as 04qw24q55"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "\"City, Country\" of the first place ROR lists"
+                          },
+                          "fill": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "research_institute",
+                                      "non_profit",
+                                      "private_company",
+                                      "government_agency",
+                                      "university"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "location": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "website": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "location",
+                              "website"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rorId",
+                          "name",
+                          "location",
+                          "fill"
+                        ]
+                      },
+                      "description": "At most ten active records"
+                    }
+                  },
+                  "required": [
+                    "organizations"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ror/organizations/{rorId}": {
+      "get": {
+        "operationId": "ror.getRorOrganization",
+        "parameters": [
+          {
+            "name": "rorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+              "description": "Bare ROR identifier, such as 04qw24q55"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rorId": {
+                      "type": "string",
+                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                      "description": "Bare ROR identifier, such as 04qw24q55"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "\"City, Country\" of the first place ROR lists"
+                    },
+                    "fill": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "research_institute",
+                                "non_profit",
+                                "private_company",
+                                "government_agency",
+                                "university"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "website": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "location",
+                        "website"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rorId",
+                    "name",
+                    "location",
+                    "fill"
                   ]
                 }
               }

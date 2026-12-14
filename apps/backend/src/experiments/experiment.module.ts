@@ -2,6 +2,7 @@ import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { forwardRef, Module } from "@nestjs/common";
 import type { Cache } from "cache-manager";
 
+import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-throttler.guard";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 // Adapters & External Modules
@@ -150,7 +151,6 @@ import { ExperimentVisualizationsController } from "./presentation/experiment-vi
 import { ExperimentWorkbooksController } from "./presentation/experiment-workbooks.controller";
 import { ExperimentController } from "./presentation/experiment.controller";
 import { ExperimentTools } from "./presentation/experiment.tools";
-import { JoinCodeThrottlerGuard } from "./presentation/join-code-throttler.guard";
 import { ProjectTransferRequestsController } from "./presentation/project-transfer-requests.controller";
 import { ProjectTransferWebhookController } from "./presentation/project-transfer-webhook.controller";
 
@@ -321,7 +321,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     RevokeJoinCodeUseCase,
     ResolveJoinCodeUseCase,
     RedeemJoinCodeUseCase,
-    JoinCodeThrottlerGuard,
+    SignedInUserThrottlerGuard,
 
     // Experiment location use cases
     GetExperimentLocationsUseCase,
