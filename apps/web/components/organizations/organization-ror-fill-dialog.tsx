@@ -97,11 +97,14 @@ export function OrganizationRorFillDialog({
   // Bumped once a refused link has re-read the record, so its rows and ticks start over.
   const [version, setVersion] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // A failed re-read keeps the old record in the query, which must not be shown as current.
+  const [hasReloadFailed, setHasReloadFailed] = useState(false);
 
   const showNewDetails = async () => {
     setIsRefreshing(true);
-    await refetch();
-    setVersion((current) => current + 1);
+    const reread = await refetch();
+    setHasReloadFailed(reread.isError);
+    if (!reread.isError) setVersion((current) => current + 1);
     setIsRefreshing(false);
   };
 
@@ -141,7 +144,7 @@ export function OrganizationRorFillDialog({
           <DialogDescription>{t("organizations.ror.dialog.description")}</DialogDescription>
         </DialogHeader>
 
-        {record && !isRefreshing ? (
+        {record && !isRefreshing && !hasReloadFailed ? (
           <FillChoice
             key={version}
             organization={organization}
@@ -172,6 +175,9 @@ export function OrganizationRorFillDialog({
               <Button variant="ghost" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
+              {hasReloadFailed && !isRefreshing ? (
+                <Button onClick={() => void showNewDetails()}>{t("errors.tryAgain")}</Button>
+              ) : null}
             </DialogFooter>
           </>
         )}

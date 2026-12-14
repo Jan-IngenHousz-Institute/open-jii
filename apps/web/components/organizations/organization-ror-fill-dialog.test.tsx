@@ -1,6 +1,8 @@
 import { createOrganizationProfile, createRorOrganization } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -328,6 +330,95 @@ describe("<OrganizationRorFillDialog />", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["common.cancel", expect.stringContaining("Close")]);
+  });
+
+  describe("when the re-read after a refused link fails", () => {
+    const before = createRorOrganization();
+    const after = createRorOrganization({
+      fill: { ...before.fill, website: "https://changed.example.org/" },
+    });
+
+    /** Answers the record reads in turn: the record, then a failure, then the changed record. */
+    function mountReads() {
+      let reads = 0;
+      server.use(
+        http.get(`${API_URL}/api/v1/ror/organizations/:rorId`, () => {
+          reads += 1;
+          if (reads === 1) return HttpResponse.json(before);
+          if (reads === 2) return HttpResponse.json(UNREACHABLE.body, { status: 503 });
+          return HttpResponse.json(after);
+        }),
+      );
+      return { reads: () => reads };
+    }
+
+    async function refuseLink(user: ReturnType<typeof userEvent.setup>) {
+      const link = server.mount(contract.organizations.linkOrganizationRor, {
+        status: 409,
+        body: {
+          defined: false,
+          code: "CONFLICT",
+          status: 409,
+          message: "ROR record 04qw24q55 has changed: website",
+          data: { code: "ROR_RECORD_CHANGED" },
+        },
+      });
+      const organization = createOrganizationProfile({ id: "org-1", ...DIFFERENT, location: null });
+      render(
+        <OrganizationRorFillDialog
+          organization={organization}
+          record={searchRow(before)}
+          onClose={vi.fn()}
+          onLinked={vi.fn()}
+          disabled={false}
+          returnFocus={vi.fn()}
+        />,
+      );
+      const dialog = screen.getByRole("dialog");
+      await within(dialog).findByRole("table", {}, FIND);
+      await user.click(
+        within(dialog).getByRole("button", { name: "organizations.ror.dialog.linkAndFill:1" }),
+      );
+      await within(dialog).findByText("organizations.ror.dialog.recordUnreachable", {}, FIND);
+      return { dialog, link };
+    }
+
+    it("says so with Try again, and shows no table and no link buttons", async () => {
+      const user = userEvent.setup();
+      const reads = mountReads();
+
+      const { dialog, link } = await refuseLink(user);
+
+      expect(within(dialog).queryByRole("table")).toBeNull();
+      expect(within(dialog).queryByText("organizations.ror.dialog.changed")).toBeNull();
+      expect(
+        within(dialog).queryByRole("button", { name: /organizations\.ror\.dialog\.link/u }),
+      ).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "errors.tryAgain" })).toBeEnabled();
+      expect(within(dialog).getByRole("button", { name: "common.cancel" })).toBeEnabled();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(link.callCount).toBe(1);
+      expect(reads.reads()).toBe(2);
+    });
+
+    it("shows the new details with fresh ticks once Try again reads the record", async () => {
+      const user = userEvent.setup();
+      const reads = mountReads();
+      const { dialog, link } = await refuseLink(user);
+
+      await user.click(within(dialog).getByRole("button", { name: "errors.tryAgain" }));
+
+      expect(
+        await within(dialog).findByText("organizations.ror.dialog.changed", {}, FIND),
+      ).toBeVisible();
+      expect(fillBox(dialog, "website").closest("tr")).toHaveTextContent(
+        "https://changed.example.org/",
+      );
+      expect(fillBox(dialog, "location")).toBeChecked();
+      expect(fillBox(dialog, "website")).not.toBeChecked();
+      expect(reads.reads()).toBe(3);
+      expect(link.callCount).toBe(1);
+    });
   });
 
   it("re-reads the record and shows the new details when ROR changed it before the link", async () => {

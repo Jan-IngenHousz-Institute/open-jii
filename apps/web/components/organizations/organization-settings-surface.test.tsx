@@ -492,4 +492,19 @@ describe("<OrganizationSettingsSurface /> with unsaved changes to the profile", 
     );
     expect(form.getByText("organizations.settings.unsaved")).toBeInTheDocument();
   });
+
+  it("puts focus on the line saying why once Remove link lands with an unsaved edit", async () => {
+    server.mount(contract.organizations.unlinkOrganizationRor, {
+      status: 200,
+      body: createOrganizationProfile({ id: "org-1", name: "Greenhouse Lab", ...SAVED }),
+    });
+    const { user, form } = await renderSettings({ rorId: "04qw24q55" });
+    await user.type(form.getByLabelText("organizations.fields.description"), " and roots");
+
+    await user.click(form.getByRole("button", { name: "organizations.ror.removeLink" }));
+
+    const line = await form.findByText("organizations.ror.saveFirst", {}, { timeout: 2000 });
+    expect(searchBox()).toBeDisabled();
+    await waitFor(() => expect(document.activeElement).toBe(line), { timeout: 2000 });
+  });
 });

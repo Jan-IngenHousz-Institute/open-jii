@@ -44,18 +44,31 @@ export function OrganizationRorCard({
   const [picked, setPicked] = useState<RorSearchItem | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLAnchorElement>(null);
-  const [focusSearchOnMount, setFocusSearchOnMount] = useState(false);
+  const saveFirstRef = useRef<HTMLParagraphElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [isFocusAfterUnlink, setIsFocusAfterUnlink] = useState(false);
   const isLinked = organization.rorId !== null;
+
+  // After Remove link, which replaced the focused button with the search.
+  useEffect(() => {
+    if (isFocusAfterUnlink && !isLinked) focusSearchState(searchRef, saveFirstRef, titleRef);
+  }, [isFocusAfterUnlink, isLinked]);
 
   return (
     <Card className="flex flex-col gap-4 p-5">
       <div className="space-y-0.5">
-        <h3 className="text-sm font-semibold">{t("organizations.ror.title")}</h3>
+        <h3 ref={titleRef} tabIndex={-1} className="text-sm font-semibold">
+          {t("organizations.ror.title")}
+        </h3>
         <p className="text-muted-foreground text-xs leading-relaxed">
           {t("organizations.ror.description")}
         </p>
         {!isLinked && hasUnsavedChanges && !disabled ? (
-          <p className="text-muted-foreground text-xs leading-relaxed">
+          <p
+            ref={saveFirstRef}
+            tabIndex={-1}
+            className="text-muted-foreground text-xs leading-relaxed"
+          >
             {t("organizations.ror.saveFirst")}
           </p>
         ) : null}
@@ -66,14 +79,13 @@ export function OrganizationRorCard({
           organizationId={organization.id}
           rorId={organization.rorId}
           addressRef={addressRef}
-          onRemove={() => setFocusSearchOnMount(true)}
+          onRemove={() => setIsFocusAfterUnlink(true)}
           disabled={disabled}
         />
       ) : (
         <RorSearch
           onPick={setPicked}
           inputRef={searchRef}
-          focusOnMount={focusSearchOnMount}
           disabled={disabled || hasUnsavedChanges}
         />
       )}
@@ -86,8 +98,12 @@ export function OrganizationRorCard({
           onClose={() => setPicked(null)}
           onLinked={onLinked}
           disabled={disabled}
-          // Whichever is mounted: the address after a link, the search box otherwise.
-          returnFocus={() => (addressRef.current ?? searchRef.current)?.focus()}
+          // The address after a link, the search otherwise.
+          returnFocus={() =>
+            addressRef.current
+              ? addressRef.current.focus()
+              : focusSearchState(searchRef, saveFirstRef, titleRef)
+          }
         />
       ) : null}
     </Card>
@@ -155,25 +171,31 @@ function LinkedRecord({
   );
 }
 
+/**
+ * The search box when it can be used; otherwise the line saying why it cannot, or, while a
+ * Save runs and no line shows, the card's title, so focus stays in the card.
+ */
+function focusSearchState(
+  searchRef: RefObject<HTMLInputElement | null>,
+  saveFirstRef: RefObject<HTMLParagraphElement | null>,
+  titleRef: RefObject<HTMLHeadingElement | null>,
+) {
+  const search = searchRef.current;
+  (search && !search.disabled ? search : (saveFirstRef.current ?? titleRef.current))?.focus();
+}
+
 function RorSearch({
   onPick,
   inputRef,
-  focusOnMount,
   disabled,
 }: {
   onPick: (record: RorSearchItem) => void;
   inputRef: RefObject<HTMLInputElement | null>;
-  /** After Remove link, which replaced the focused button with this search. */
-  focusOnMount: boolean;
   disabled: boolean;
 }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
   const search = useRorSearch(term);
-
-  useEffect(() => {
-    if (focusOnMount) inputRef.current?.focus();
-  }, [focusOnMount, inputRef]);
 
   const rows: PickerRow<RorSearchItem>[] =
     search.status === "results"

@@ -371,4 +371,29 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
 
     expect(linkOnly).toBeEnabled();
   });
+
+  it("keeps focus in the card when the dialog closes while the save runs", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    server.mount(contract.ror.getRorOrganization, { body: MARINE });
+    const { card, setDisabled } = renderSwitchable();
+    await user.type(searchBox(card), "marine");
+    await user.click(
+      await within(dropdown()).findByRole("button", { name: /Wageningen Marine Research/u }, FIND),
+    );
+    const dialog = screen.getByRole("dialog", { name: /organizations\.ror\.dialog\.title/u });
+    await within(dialog).findByRole("table", {}, FIND);
+    setDisabled(true);
+
+    await user.click(within(dialog).getByRole("button", { name: "common.cancel" }));
+
+    await waitFor(() => expect(fillDialog()).toBeNull());
+    await waitFor(
+      () =>
+        expect(document.activeElement).toBe(
+          card.getByRole("heading", { name: "organizations.ror.title" }),
+        ),
+      { timeout: 2000 },
+    );
+  });
 });
