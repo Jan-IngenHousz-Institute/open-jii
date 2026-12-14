@@ -34,7 +34,9 @@ Clearing the editor leaves an empty draft. Running it shows an error.
 
 Browser sessions and personal API keys share a limit of 600 inline requests per
 minute and two simultaneous runs per user per backend task. The fleet-wide
-ceiling for each limit is the number of tasks times that limit.
+ceiling for each limit is the number of tasks times that limit. Authentication
+also limits each personal API key to 100 requests per minute, so a single key
+reaches that limit first.
 
 Each measurement gets about one second of processing time. For the whole run,
 the web editor requests 30 seconds. The API accepts a timeout of 1 to 60 seconds.
