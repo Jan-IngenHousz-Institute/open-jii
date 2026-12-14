@@ -1,6 +1,7 @@
+import { Logger } from "@nestjs/common";
 import { createHash } from "node:crypto";
 
-import { success } from "../../../common/utils/fp-utils";
+import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { MacroScript } from "../../core/models/macro.model";
 import type { LambdaPort } from "../../core/ports/lambda.port";
 import { MacroSandboxService } from "./macro-sandbox.service";
@@ -27,6 +28,80 @@ function setup() {
 }
 
 describe("MacroSandboxService", () => {
+  it("logs the cause of an invocation failure without returning it to the caller", async () => {
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    const sandbox = new MacroSandboxService({
+      getFunctionNameForLanguage: () => {
+        throw new Error("No Lambda function configured for language: r", {
+          cause: new Error("Missing configuration"),
+        });
+      },
+      invokeLambda: vi.fn(),
+    });
+    const run = await sandbox.run(
+      { ...macro, language: "r" },
+      macro.id,
+      [{ id: "sample", data: { light: 23 } }],
+      10,
+    );
+    expect(run.results[0]).toMatchObject({
+      success: false,
+      errorKind: "invocation_failed",
+      message: "Could not invoke the macro sandbox",
+    });
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Lambda invocation failed",
+        macroId: macro.id,
+        language: "r",
+        error: "No Lambda function configured for language: r",
+        cause: "Missing configuration",
+      }),
+    );
+  });
+
+  it("logs transport failures, schema issues and handler errors without payloads", async () => {
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    const { sandbox, invoke } = setup();
+    const data = { reading: "private input" };
+    const run = () => sandbox.run(macro, macro.id, [{ id: "sample", data }], 10);
+    invoke.mockResolvedValueOnce(failure(AppError.internal("Transport unavailable")));
+    await run();
+    expect(log.mock.calls[0]?.[0]).toMatchObject({
+      msg: "Lambda invocation failed",
+      error: "Transport unavailable",
+    });
+    invoke.mockResolvedValueOnce(
+      success({ statusCode: 200, payload: { status: data.reading, results: [] } }),
+    );
+    await run();
+    expect(log.mock.calls[1]?.[0]).toMatchObject({
+      msg: "Invalid Lambda response payload",
+      issues: [{ code: "invalid_value", path: ["status"] }],
+    });
+    invoke.mockResolvedValueOnce(
+      success({
+        statusCode: 200,
+        payload: {
+          status: "error",
+          results: [],
+          errors: [source, data.reading],
+          errorKind: "runtime_error",
+        },
+      }),
+    );
+    await run();
+    expect(log.mock.calls[2]?.[0]).toMatchObject({
+      msg: "Lambda execution returned error status",
+      errorKind: "runtime_error",
+      errorCount: 2,
+    });
+    const logs = JSON.stringify(log.mock.calls);
+    expect(logs).not.toContain(macro.code);
+    expect(logs).not.toContain("light_value");
+    expect(logs).not.toContain(data.reading);
+  });
+
   it("keeps revisions and input keys positional and never guesses a key from text", async () => {
     const { sandbox, invoke } = setup();
     const id = "dup";

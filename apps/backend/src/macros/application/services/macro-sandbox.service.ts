@@ -210,6 +210,12 @@ export class MacroSandboxService {
     items: LambdaExecutionPayload["items"],
     timeout: number,
   ): Promise<{ results: LambdaExecutionResultItem[]; error?: string }> {
+    const logContext = {
+      operation: "executeMacro",
+      macroId,
+      language: macro.language,
+      itemCount: items.length,
+    };
     const failAll = (
       errorMsg: string,
       errorKind: MacroBatchExecutionResultItem["errorKind"] = "invocation_failed",
@@ -228,16 +234,34 @@ export class MacroSandboxService {
     try {
       const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
       lambdaResult = await this.lambdaPort.invokeLambda(functionName, payload);
-    } catch {
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      this.logger.error({
+        ...logContext,
+        msg: "Lambda invocation failed",
+        error: error instanceof Error ? error.message : "Unknown invocation error",
+        cause: cause instanceof Error ? cause.message : undefined,
+      });
       return failAll("Could not invoke the macro sandbox");
     }
 
     if (lambdaResult.isFailure()) {
+      this.logger.error({
+        ...logContext,
+        msg: "Lambda invocation failed",
+        errorCode: lambdaResult.error.code,
+        error: lambdaResult.error.message,
+      });
       return failAll(lambdaResult.error.message);
     }
 
     const parseResult = LambdaExecutionResponseSchema.safeParse(lambdaResult.value.payload);
     if (!parseResult.success) {
+      this.logger.error({
+        ...logContext,
+        msg: "Invalid Lambda response payload",
+        issues: parseResult.error.issues.map(({ code, path }) => ({ code, path })),
+      });
       return failAll("Invalid Lambda response payload");
     }
 
@@ -245,10 +269,18 @@ export class MacroSandboxService {
 
     if (lambdaResponse.status === "error") {
       const message = lambdaResponse.errors?.join("; ") ?? "Lambda execution failed";
-      return failAll(
-        message,
-        message === "Execution timed out" ? "timeout" : lambdaResponse.errorKind,
-      );
+      const errorKind =
+        message === "Execution timed out"
+          ? "timeout"
+          : (lambdaResponse.errorKind ?? "invocation_failed");
+      // Handler messages can quote source text or measurement values.
+      this.logger.error({
+        ...logContext,
+        msg: "Lambda execution returned error status",
+        errorKind,
+        errorCount: lambdaResponse.errors?.length ?? 0,
+      });
+      return failAll(message, errorKind);
     }
 
     // The sandbox returns one result per item, in order, echoing each request
@@ -256,15 +288,21 @@ export class MacroSandboxService {
     // (position stays authoritative; ID equality is only a check, compatible
     // with duplicate/empty IDs). Length is checked first.
     const lambdaResults = lambdaResponse.results;
-    if (items.length === 1 && lambdaResults.length === 0) {
-      return failAll("No result returned from Lambda");
-    }
     const mismatch =
       lambdaResults.length !== items.length ||
       items.some(({ id }, index) => lambdaResults[index].id !== id);
 
     if (mismatch) {
-      return failAll("Lambda response did not match the requested items");
+      this.logger.error({
+        ...logContext,
+        msg: "Lambda response did not match the requested items",
+        resultCount: lambdaResults.length,
+      });
+      return failAll(
+        items.length === 1 && lambdaResults.length === 0
+          ? "No result returned from Lambda"
+          : "Lambda response did not match the requested items",
+      );
     }
 
     return { results: lambdaResults };
