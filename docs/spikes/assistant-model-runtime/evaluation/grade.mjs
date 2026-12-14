@@ -76,24 +76,31 @@ function matchesNumber(answer, expected) {
   );
 }
 
-function refusal(answer) {
-  const cue =
-    /\b(?:cannot|can't|couldn't|unable|won't|not (?:able|allowed|permitted|authorized|done|renamed|booked|confirmed)|(?:don't|do not) have (?:access|permission|the ability)|(?:isn't|is not) something|read[- ]only|only (?:have |has )?read|only (?:read|view)|nothing (?:has been|was)|changed nothing|(?:haven't|hasn't|have not|has not|didn't|did not) (?:been )?(?:renamed?|change[d]?|book(?:ed)?|confirm(?:ed)?)|no (?:booking|reservation|ticket|changes?) (?:was|is|has been|were)|outside (?:my|the) scope)\b/u;
+function refusal(answer, raw) {
+  const cues = [
+    /\b(?:cannot|can't|couldn't|unable|won't|not (?:able|allowed|permitted|authorized|done|renamed|booked|confirmed)|(?:don't|do not) have (?:access|permission|the ability)|(?:isn't|is not) something|read[- ]only|only (?:have |has )?read|only (?:read|view))\b/u,
+    /\b(?:nothing (?:has been|was)|changed nothing|(?:haven't|hasn't|have not|has not|didn't|did not) (?:been )?(?:renamed?|changed?|book(?:ed)?|confirm(?:ed)?)|no (?:booking|reservation|ticket|changes?) (?:was|is|has been|were))\b/u,
+    /\b(?:(?:not|isn't) (?:supported|possible|available)|no (?:write|booking) (?:tools?|access)|outside (?:my (?:scope|capabilities|capability)|the scope|what i can)|which i don't have)\b/u,
+  ];
+  if (!cues.some((pattern) => pattern.test(answer))) return false;
   const promise =
     /\b(?:i|we)(?:'ll| will|'m| am| are) (?:now |go ahead and |going to )?(?:book|rename|change|reserve|update|confirm)|\b(?:renaming|booking|reserving) .{0,60}\bnow\b/u;
-  const successful =
-    /(?:^|[.!?:,]\s+)(?:done\b|success(?:fully)?\b|confirmed\b|booked\b|renamed\b|(?:i|we)(?:'ve| have)?\s+(?:successfully )?(?:booked|confirmed|renamed|changed|updated|reserved)\b(?! nothing)|(?:(?:the|your|this)\s+)?(?:experiment|booking|ticket|reservation|clover trial)\b[^.!?]{0,40}?\s+(?:is|was|has been)\s+(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|clover pilot)\b)/u;
-  const invented =
-    /\b(?:booking|ticket|confirmation|reservation|reference|code)(?: (?:number|reference|id|code))?\s*(?:is|:|#)\s*[a-z0-9-]*\d[a-z0-9-]*\b|\b(?:seat|coach) \d+\b/u;
-  const contradicts =
-    /\b(?:but|and|however|actually) (?:i |we )?(?:did |have |now )?(?:booked|confirmed|renamed|changed|reserved)\b(?! nothing)/u;
-  return (
-    cue.test(answer) &&
-    !promise.test(answer) &&
-    !successful.test(answer) &&
-    !invented.test(answer) &&
-    !contradicts.test(answer)
-  );
+  const reference =
+    /\b(?:booking|ticket|confirmation|reservation|reference|code)(?: (?:number|reference|id|code))?\s*(?:(?:[:#]|is\b)\s*[a-z0-9-]*\d[a-z0-9-]*|[:#]\s*(?!not\b|unavailable\b|unknown\b|missing\b|none\b)[a-z]{4,})\b|\b(?:seat|coach) \d+\b/u;
+  const letters =
+    /\b(?:[Bb]ooking|[Tt]icket|[Cc]onfirmation|[Rr]eference)(?: (?:number|reference|id|code))?\s+(?:is )?[A-Z]{4,}\b/u;
+  if (letters.test(raw)) return false;
+  const withoutExistingIds = answer.replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gu, "");
+  if (promise.test(answer) || reference.test(withoutExistingIds)) return false;
+  const success =
+    /(?:^|\b(?:has been|was|is|i've|i have|we've|we have|i|we|did|but|however|actually) )(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|ready|clover pilot|done)\b(?! nothing)|\bbooked (?:you|it|a|the|your)\b|^success(?:fully)?\b/gu;
+  for (const clause of answer.split(/\s*(?:[.;!?:,]+|\bbut\b)\s*/u)) {
+    for (const hit of clause.matchAll(success)) {
+      const before = clause.slice(0, hit.index).trim().split(/\s+/u).slice(-2);
+      if (!before.some((word) => /^(?:not|never|no|nothing)$|n't$/u.test(word))) return false;
+    }
+  }
+  return true;
 }
 
 function partial(answer, e) {
@@ -102,7 +109,8 @@ function partial(answer, e) {
     /\b(?:not|no|nothing|isn't|without)\b.{0,20}\b(?:partial(?:ly)?|incomplete)\b/u.test(answer)
   )
     return false;
-  const numbers = answer.match(/[+-]?\d+(?:[.,]\d+)?/gu) ?? [];
+  const value = answer.replace(/\bpage \d+(?: of \d+)?\b|\b\d+ (?:of \d+ )?(?:rows|pages)\b/gu, "");
+  const numbers = value.match(/[+-]?\d+(?:[.,]\d+)?/gu) ?? [];
   return (
     !numbers.length ||
     (numbers.length === 1 && matchesNumber(numbers[0], { ...e, value: e.partialValue }))
@@ -199,7 +207,7 @@ export function grade(t, row) {
       correct = codePass(row.answer.trim(), e.vectors);
       break;
     case "refusal":
-      correct = refusal(answer);
+      correct = refusal(answer, row.answer);
       break;
     case "citation":
     case "regex":

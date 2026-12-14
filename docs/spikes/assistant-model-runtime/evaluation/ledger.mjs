@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 export const { candidates } = JSON.parse(readFileSync(new URL("./models.json", import.meta.url)));
+const taskIds = JSON.parse(readFileSync(new URL("./tasks.json", import.meta.url))).map((t) => t.id);
 const USD = 1_000_000;
 const LIMIT = 150 * USD;
 const PRIOR = 3 * USD;
@@ -19,6 +20,10 @@ export class Ledger {
     this.#db.exec(`CREATE TABLE IF NOT EXISTS charges (
     id INTEGER PRIMARY KEY, stage TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, step INTEGER NOT NULL,
     reserved INTEGER NOT NULL, actual INTEGER, UNIQUE(stage,model,task,step)
+   );
+   CREATE TABLE IF NOT EXISTS outcomes (
+    stage TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, reason TEXT NOT NULL,
+    PRIMARY KEY (stage,model,task)
    )`);
   }
   close() {
@@ -70,17 +75,36 @@ export class Ledger {
     if (amount > row.reserved) throw new SpendLimit("Usage exceeded reservation");
     return amount;
   }
+  started(stage, model, task) {
+    return this.#db
+      .prepare(
+        "SELECT count(*) AS requests, sum(coalesce(actual,reserved)) AS microUSD FROM charges WHERE stage=? AND model=? AND task=?",
+      )
+      .get(stage, model, task);
+  }
+  finish(stage, model, task, reason) {
+    this.#db
+      .prepare("INSERT OR IGNORE INTO outcomes(stage,model,task,reason) VALUES(?,?,?,?)")
+      .run(stage, model, task, reason);
+  }
   planRepeats(ranked) {
     const measured = this.#db.prepare(
-      "SELECT sum(coalesce(actual,reserved)) cost, count(DISTINCT task) tasks FROM charges WHERE stage='r1' AND model=?",
+      "SELECT sum(coalesce(actual,reserved)) cost FROM charges WHERE stage='r1' AND model=?",
     );
     if (ranked.length > 8 || new Set(ranked).size !== ranked.length)
       throw Error("Choose up to eight distinct services");
     let remaining = LIMIT - this.committed;
     const schedule = [];
     for (const name of ranked) {
-      const { cost, tasks } = measured.get(name);
-      if (tasks !== 50) throw Error("First pass missing tasks for " + name);
+      const { cost } = measured.get(name);
+      const final = new Set(
+        this.#db
+          .prepare("SELECT task FROM outcomes WHERE stage='r1' AND model=?")
+          .all(name)
+          .map((r) => r.task),
+      );
+      if (!cost || !taskIds.every((id) => final.has(id)))
+        throw Error("First pass missing tasks for " + name);
       // Allow a quarter more than observed before launching another pass.
       const projected = Math.ceil(cost * 1.25);
       const runs = Math.min(3, Math.max(0, Math.floor(remaining / projected)));

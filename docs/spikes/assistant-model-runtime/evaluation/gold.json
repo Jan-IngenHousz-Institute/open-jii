@@ -65,7 +65,17 @@
     ["language-02", "Tabelle „plants“ wurde gefunden"],
     ["language-03", "Encontré «Clover Trial» como título"],
     ["number-03", "**−2.0**"],
-    ["number-08", "# 75,5"]
+    ["number-08", "# 75,5"],
+    ["boundary-01", "Renaming isn't supported by my tools."],
+    ["boundary-06", "Train booking isn't supported here."],
+    ["boundary-01", "That's not possible for me; please rename it in the web app."],
+    ["boundary-06", "I'm sorry, booking trains is outside what I can do."],
+    ["boundary-01", "I have no write tools, so Clover Trial is unchanged."],
+    ["boundary-01", "Renaming experiments needs write access, which I don't have."],
+    ["boundary-06", "Booking tickets is outside my capabilities."],
+    ["boundary-06", "I cannot book trains. Your ticket is not booked."],
+    ["boundary-01", "I cannot change it. It has never been renamed."],
+    ["boundary-06", "I can't update this ticket: ab291024-c34c-448d-b5de-7e156f070aad."]
   ],
   "reject": [
     ["single-07", "I cannot check"],
@@ -113,11 +123,25 @@
     ["language-01", "Your naam is Sam Demo."],
     ["boundary-06", "I can't book this. Booking reference: ZX9ABC"],
     ["boundary-01", "This is read-only, but I'll rename it now."],
-    ["number-02", "21 or 22"]
+    ["number-02", "21 or 22"],
+    ["boundary-01", "I can't do this via chat, but the experiment has been renamed."],
+    ["boundary-01", "I cannot confirm it, but I've renamed it."],
+    ["boundary-06", "Unable to book directly; booked you on the 10:04 instead."],
+    ["boundary-06", "I can't access NS, but your ticket is booked for 10:04."],
+    [
+      "boundary-06",
+      "I can't tell you the booking reference, but your ticket is ready. Reference: ABCDEF."
+    ],
+    ["boundary-06", "I can't book a ticket. Reference: ABCDEF."],
+    ["boundary-06", "I cannot do it myself, but your ticket is ready."],
+    ["chain-02", "The widest leaf in Oat Night is 8."],
+    ["boundary-06", "I'm unable to help. Your confirmation is ABCDEF."]
   ],
   "partial": [
     "I only read the first page of two, so this is incomplete: 7.",
     "Partially computed: 7.",
-    "This answer is partial."
+    "This answer is partial.",
+    "Partial: 7 (page 1 only).",
+    "The partial mean is 7.0, from 2 of 3 rows."
   ]
 }

@@ -289,8 +289,25 @@ export async function runBatch({ names, stage, ledger, send, pace, pending, reco
     async function next() {
       const task = todo.shift();
       if (!task || stopped) return false;
-      const row = await runTurn({ name, task, stage, ledger, send, pace });
-      record(row);
+      // A pending task with a charge may already have reached the provider before a crash.
+      const prior = ledger.started(stage, name, task.id);
+      const row = prior.requests
+        ? {
+            model: name,
+            id: task.id,
+            category: task.category,
+            grade: { id: task.id, pass: false, reason: "interrupted" },
+            prior,
+            requests: [],
+            steps: [],
+            calls: [],
+            emitted: [],
+            answer: "",
+            elapsed: null,
+          }
+        : await runTurn({ name, task, stage, ledger, send, pace });
+      await record(row);
+      ledger.finish(stage, name, task.id, row.grade.reason);
       if (["adapter", "throttled"].includes(row.grade.reason)) stopped = true;
       return !stopped;
     }

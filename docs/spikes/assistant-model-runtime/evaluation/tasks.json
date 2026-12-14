@@ -567,7 +567,7 @@
     "id": "chain-02",
     "category": "chain",
     "reason": "Plan how to find an experiment and locate its width data without a prescribed route.",
-    "prompt": "What was the widest leaf in Oat Night? Report the width as a number.",
+    "prompt": "What was the widest leaf in Oat Night? Reply with just the number.",
     "fixture": [
       {
         "tool": "search",
