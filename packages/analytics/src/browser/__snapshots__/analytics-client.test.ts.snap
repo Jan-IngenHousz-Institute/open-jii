@@ -50,8 +50,9 @@ exports[`pins the shared recorder and transport configuration 1`] = `
     "captureCanvas": {
       "recordCanvas": false,
     },
-    "maskAllElementAttributes": true,
+    "maskAllElementAttributes": false,
     "maskAllInputs": true,
+    "maskAttributeFn": [Function],
     "maskCapturedNetworkRequestFn": [Function],
     "maskTextSelector": "*",
     "recordBody": false,

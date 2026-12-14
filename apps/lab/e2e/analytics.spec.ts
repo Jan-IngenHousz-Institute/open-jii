@@ -107,6 +107,18 @@ for (const service of ["lab", "web"]) {
         for (const root of [document.head, document.documentElement, document.body]) {
           const node = document.createElement("span");
           node.textContent = "FixtureContent";
+          node.className = "fixture-layout";
+          node.style.display = "grid";
+          for (const name of [
+            "title",
+            "alt",
+            "aria-label",
+            "placeholder",
+            "value",
+            "data-record",
+            "href",
+          ])
+            node.setAttribute(name, "FixtureAttribute");
           root.append(node);
         }
       });
@@ -118,6 +130,11 @@ for (const service of ["lab", "web"]) {
         JSON.stringify(t.bodies.filter((b) => b.path === "s/").map((b) => b.data));
       await expect.poll(recording).toContain("childNodes");
       expect(recording()).not.toMatch(/FixtureTitle|FixtureContent/);
+      if (service === "lab") {
+        expect(recording()).toContain("fixture-layout");
+        expect(recording()).toContain("display: grid");
+        expect(recording()).not.toContain("FixtureAttribute");
+      }
     },
   );
   test(service + " storage, replay, withdrawal and expiry", async ({ page }) => {

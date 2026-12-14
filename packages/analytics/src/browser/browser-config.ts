@@ -2,6 +2,19 @@ import { readConsent, consentCookieName } from "./consent.ts";
 import { shapeEvent, templateUrl, storeAttribution } from "./shape-event.ts";
 import type { BrowserOptions, CapturedEvent } from "./shape-event.ts";
 
+const layoutAttributes = new Set([
+  "class",
+  "style",
+  "_cssText",
+  "rel",
+  "role",
+  "type",
+  "width",
+  "height",
+  "data-state",
+  "data-slot",
+]);
+
 export function browserConfig(options: BrowserOptions, accepted: boolean, signal: AbortSignal) {
   const { environment, routeTemplate, service } = options;
   let store: Parameters<typeof storeAttribution>[0] | undefined;
@@ -47,7 +60,13 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     session_recording: {
       // Each local masking option takes precedence over the web project's setting.
       ...(service === "lab"
-        ? { maskAllInputs: true, maskTextSelector: "*", maskAllElementAttributes: true }
+        ? {
+            maskAllInputs: true,
+            maskTextSelector: "*",
+            maskAllElementAttributes: false,
+            maskAttributeFn: (name: string, value: string) =>
+              layoutAttributes.has(name) ? value : "***",
+          }
         : {}),
       captureCanvas: { recordCanvas: false },
       recordHeaders: false,
