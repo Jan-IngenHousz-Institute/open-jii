@@ -153,8 +153,6 @@ export function CalibrationRunDetail({
     );
   }
 
-  // A run carries at most one invitation: decide it, or carry what was decided to the
-  // hardware it never reached.
   function renderDecision() {
     const mayDecide = mayApprove || mayReject;
     if (!mayDecide) {
@@ -185,6 +183,8 @@ export function CalibrationRunDetail({
     );
   }
 
+  // A run carries at most one invitation: decide it, or carry what was decided to the
+  // hardware it never reached.
   function renderRecordAction() {
     if (isUndecided) {
       return renderDecision();

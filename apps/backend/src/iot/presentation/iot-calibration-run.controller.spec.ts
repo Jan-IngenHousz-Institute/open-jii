@@ -322,8 +322,8 @@ describe("IotCalibrationRunController", () => {
   });
 
   describe("authorization", () => {
-    // Nobody holds contribute on a device without manage, so only the action the guard
-    // asks for can show a run route slipping back to contribute.
+    // Nobody holds contribute on a device without manage, so no grantee's outcome tells the
+    // two apart: only the action the guard asks for catches a run route asking for less.
     it.each([
       { name: "a run", route: contract.iot.createCalibrationRun },
       { name: "an external run", route: contract.iot.createExternalCalibrationRun },
