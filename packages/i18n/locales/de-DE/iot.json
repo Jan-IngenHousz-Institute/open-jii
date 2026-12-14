@@ -979,7 +979,7 @@
         "create": "Neue Kalibrierung",
         "searchPlaceholder": "Kalibrierungen suchen...",
         "clearSearch": "Suche löschen",
-        "noFilterMatches": "Keine Kalibrierungen entsprechen diesen Filtern.",
+        "noFilterMatches": "Keine Kalibrierungen gefunden. Ändere den Suchbegriff oder die Filter.",
         "noMatches": "Keine Kalibrierung passt zu dieser Suche.",
         "empty": "Es wurde noch kein Kalibrierverfahren geschrieben.",
         "columns": {

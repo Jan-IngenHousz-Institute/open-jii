@@ -979,7 +979,7 @@
         "create": "Nieuwe kalibratie",
         "searchPlaceholder": "Kalibraties zoeken...",
         "clearSearch": "Zoekopdracht wissen",
-        "noFilterMatches": "Geen kalibraties komen overeen met deze filters.",
+        "noFilterMatches": "Geen kalibraties gevonden. Pas je zoekterm of filters aan.",
         "noMatches": "Geen kalibratie komt overeen met deze zoekopdracht.",
         "empty": "Er is nog geen kalibratieprocedure geschreven.",
         "columns": {
