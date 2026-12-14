@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { replay, plan } from "./fixtures.mjs";
-import { gold } from "./gold.mjs";
+import { gold, answer } from "./gold.mjs";
 import { byId } from "./tasks.mjs";
 
 const read = "read_experiment_rows";
@@ -164,5 +164,15 @@ for (const [slope, pass] of [
   assert.equal(
     replay(pine, { 0: { answer: JSON.stringify({ slope, intercept: 0.076 }) } })[0].pass,
     pass,
+  );
+}
+
+const clover = byId.get("investigate-10");
+for (const discarded of ["clover plain", "clover ridge", "ridge", "clover lake", "lake"]) {
+  const text = JSON.stringify({ ...JSON.parse(answer(clover, 0)), discarded });
+  assert.equal(
+    replay(clover, { 0: { answer: text } })[0].pass,
+    discarded === "clover plain",
+    discarded,
   );
 }

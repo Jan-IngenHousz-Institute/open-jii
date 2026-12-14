@@ -152,5 +152,7 @@ export function score(task, index, row, prior, events) {
       return finish("citation");
     delete obj.links;
   }
+  if (task.id === "investigate-10" && obj?.discarded === task.sites.plain.name.toLowerCase())
+    obj.discarded = "plain";
   return finish(exact(obj, t.facts, t.tolerance ?? 1e-8, t.relativeTolerance) ? "pass" : "facts");
 }
