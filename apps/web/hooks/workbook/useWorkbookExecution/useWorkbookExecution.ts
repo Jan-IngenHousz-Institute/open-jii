@@ -40,6 +40,13 @@ import {
   validateBranchCell,
   validateDeviceBranch,
 } from "@repo/api/transforms/evaluate-branch";
+import {
+  findPrecedingOutput,
+  insertOutputAfterCell,
+  nextRunnableCellIndex,
+  resolveBranchJump,
+  toOutputData,
+} from "@repo/api/transforms/workbook-execution";
 
 type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 
@@ -90,31 +97,6 @@ async function getProtocolCode(cell: ProtocolCell): Promise<Record<string, unkno
   }
 }
 
-function findPrecedingOutput(cells: WorkbookCell[], beforeIndex: number): OutputCell | null {
-  for (let i = beforeIndex - 1; i >= 0; i--) {
-    const c = cells[i];
-    if (c.type === "output" && (c.data != null || (c.deviceResults?.length ?? 0) > 0)) {
-      return c;
-    }
-  }
-  return null;
-}
-
-// Replaces any previous output produced by the same source cell.
-function insertOutputAfterCell(
-  currentCells: WorkbookCell[],
-  sourceCellId: string,
-  outputCell: OutputCell,
-): WorkbookCell[] {
-  const filtered = currentCells.filter(
-    (c) => !(c.type === "output" && c.producedBy === sourceCellId),
-  );
-  const idx = filtered.findIndex((c) => c.id === sourceCellId);
-  const updated = [...filtered];
-  updated.splice(idx + 1, 0, outputCell);
-  return updated;
-}
-
 function makeOutputCell(
   producedBy: string,
   data: Record<string, unknown> | undefined,
@@ -156,14 +138,6 @@ function resultDisplayLabel(result: OutputDeviceResult): string {
     .filter((value): value is string => value != null && value !== primary)
     .filter((value, index, values) => values.indexOf(value) === index);
   return [primary, ...secondary].join(" · ");
-}
-
-// Normalises any non-object device response into the output cell's data shape.
-function toOutputData(data: unknown): Record<string, unknown> {
-  if (data !== null && typeof data === "object" && !Array.isArray(data)) {
-    return data as Record<string, unknown>;
-  }
-  return { response: data };
 }
 
 export function useWorkbookExecution({
@@ -770,14 +744,33 @@ export function useWorkbookExecution({
     [runProtocolCell, runCommandCell, runMacroCell, runQuestionCell, runBranchCell],
   );
 
-  // Returns the jump index into `currentCells`, or -1 if no jump.
-  const resolveBranchJump = (branchCellId: string, currentCells: WorkbookCell[]): number => {
-    const branch = currentCells.find((c) => c.id === branchCellId);
-    if (branch?.type !== "branch" || !branch.evaluatedPathId) return -1;
-    const matchedPath = branch.paths.find((p) => p.id === branch.evaluatedPathId);
-    if (!matchedPath?.gotoCellId) return -1;
-    return currentCells.findIndex((c) => c.id === matchedPath.gotoCellId);
-  };
+  const runFrom = useCallback(
+    async (currentCells: WorkbookCell[], start: number, canAbort: boolean) => {
+      const visitCounts = new Map<string, number>();
+      const MAX_VISITS_PER_CELL = 100;
+      let index = nextRunnableCellIndex(currentCells, start);
+      while (index < currentCells.length) {
+        if (canAbort && abortRef.current) break;
+        const cell = currentCells[index];
+        const count = visitCounts.get(cell.id) ?? 0;
+        // A dispatcher consumes each target once. A loop exhausts its own visit budget.
+        if (dispatchConsumedRef.current.delete(cell.id) || count >= MAX_VISITS_PER_CELL) {
+          index = nextRunnableCellIndex(currentCells, index + 1);
+          continue;
+        }
+
+        visitCounts.set(cell.id, count + 1);
+        currentCells = await dispatchCell(cell, currentCells, count + 1);
+        onCellsChangeRef.current(currentCells);
+        index = nextRunnableCellIndex(
+          currentCells,
+          index + 1,
+          cell.type === "branch" ? cell.id : undefined,
+        );
+      }
+    },
+    [dispatchCell],
+  );
 
   const runCell = useCallback(
     async (cellId: string) => {
@@ -791,81 +784,21 @@ export function useWorkbookExecution({
 
       if (cell.type === "branch") {
         const jumpIndex = resolveBranchJump(cell.id, currentCells);
-        if (jumpIndex !== -1) {
-          const visitCounts = new Map<string, number>();
-          const MAX_VISITS = 100;
-
-          for (let i = jumpIndex; i < currentCells.length; i++) {
-            const c = currentCells[i];
-            if (c.type === "output" || c.type === "markdown") continue;
-
-            if (dispatchConsumedRef.current.has(c.id)) {
-              dispatchConsumedRef.current.delete(c.id);
-              continue;
-            }
-
-            const count = visitCounts.get(c.id) ?? 0;
-            if (count >= MAX_VISITS) continue;
-            visitCounts.set(c.id, count + 1);
-
-            currentCells = await dispatchCell(c, currentCells, count + 1);
-            onCellsChangeRef.current(currentCells);
-
-            if (c.type === "branch") {
-              const nestedJump = resolveBranchJump(c.id, currentCells);
-              if (nestedJump !== -1) i = nestedJump - 1;
-            }
-          }
-        }
+        if (jumpIndex !== -1) await runFrom(currentCells, jumpIndex, false);
       }
     },
-    [dispatchCell],
+    [dispatchCell, runFrom],
   );
-
-  // Extracted so TS does not narrow abortRef.current to its initial value across awaits.
-  const shouldAbort = () => abortRef.current;
 
   const runAll = useCallback(async () => {
     setIsRunningAll(true);
     abortRef.current = false;
     execCounterRef.current = 0;
     setExecutionStates({});
-
-    let currentCells = [...cellsRef.current];
-    const visitCounts = new Map<string, number>();
-    const MAX_VISITS_PER_CELL = 100;
     dispatchConsumedRef.current.clear();
-
-    for (let i = 0; i < currentCells.length; i++) {
-      if (shouldAbort()) break;
-
-      const cell = currentCells[i];
-
-      if (cell.type === "output" || cell.type === "markdown") continue;
-
-      // A device-scoped branch already ran this target with its device group;
-      // skip it exactly once.
-      if (dispatchConsumedRef.current.has(cell.id)) {
-        dispatchConsumedRef.current.delete(cell.id);
-        continue;
-      }
-
-      // Cap revisits to avoid infinite loops from branch jumps.
-      const count = visitCounts.get(cell.id) ?? 0;
-      if (count >= MAX_VISITS_PER_CELL) continue;
-      visitCounts.set(cell.id, count + 1);
-
-      currentCells = await dispatchCell(cell, currentCells, count + 1);
-      onCellsChangeRef.current(currentCells);
-
-      if (cell.type === "branch") {
-        const jumpIndex = resolveBranchJump(cell.id, currentCells);
-        if (jumpIndex !== -1) i = jumpIndex - 1;
-      }
-    }
-
+    await runFrom([...cellsRef.current], 0, true);
     setIsRunningAll(false);
-  }, [dispatchCell]);
+  }, [runFrom]);
 
   const stopExecution = useCallback(() => {
     abortRef.current = true;

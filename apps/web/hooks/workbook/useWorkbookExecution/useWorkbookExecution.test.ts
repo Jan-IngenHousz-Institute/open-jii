@@ -1456,6 +1456,24 @@ describe("useWorkbookExecution", () => {
       expect(onPrompt).toHaveBeenCalledTimes(1);
     });
 
+    it("jumps over a question after inserting the answer and branch outputs", async () => {
+      const first = createQuestionCell();
+      const last = createQuestionCell();
+      const branch = createBranchCell();
+      branch.paths[0].conditions[0].sourceCellId = first.id;
+      branch.paths[0].gotoCellId = last.id;
+      const onPromptQuestion = vi
+        .fn<(cell: QuestionCell) => Promise<string>>()
+        .mockResolvedValue("yes");
+      const { result } = renderExecution([first, branch, createQuestionCell(), last], {
+        onPromptQuestion,
+      });
+
+      await act(() => result.current.runAll());
+
+      expect(onPromptQuestion.mock.calls.map(([cell]) => cell.id)).toEqual([first.id, last.id]);
+    });
+
     it("executes cells sequentially and tracks running state", async () => {
       const q1 = createQuestionCell({ id: "q-1" });
       const q2 = createQuestionCell({ id: "q-2" });

@@ -158,15 +158,20 @@ export function evaluateBranch(
   cells: WorkbookCell[],
   runtime?: BranchRuntimeContext,
 ): BranchPath | undefined {
+  return evaluateBranchDecision(cell, cells, runtime).path;
+}
+
+export function evaluateBranchDecision(
+  cell: BranchCell,
+  cells: WorkbookCell[],
+  runtime?: BranchRuntimeContext,
+): { path: BranchPath | undefined; usedDefault: boolean } {
   for (const path of cell.paths) {
     if (evaluatePathConditions(path, cells, runtime)) {
-      return path;
+      return { path, usedDefault: false };
     }
   }
 
-  if (cell.defaultPathId) {
-    return cell.paths.find((p) => p.id === cell.defaultPathId);
-  }
-
-  return undefined;
+  const path = cell.defaultPathId ? cell.paths.find((p) => p.id === cell.defaultPathId) : undefined;
+  return { path, usedDefault: path !== undefined };
 }

@@ -20,6 +20,7 @@ export interface WorkbookIssue {
   cellLabel?: string;
   /** Unresolved reference (entity id or target cell id). */
   ref?: string;
+  field?: string;
   /** Extra value for message interpolation (e.g. the family list). */
   detail?: string;
 }
@@ -79,6 +80,7 @@ export function validateWorkbook(
         issues.push({
           level: "error",
           code: "missing-protocol",
+          field: "payload.protocolId",
           cellId: cell.id,
           cellLabel: cellLabelOf(cell),
           ref: cell.payload.protocolId,
@@ -93,6 +95,7 @@ export function validateWorkbook(
         issues.push({
           level: "error",
           code: "missing-macro",
+          field: "payload.macroId",
           cellId: cell.id,
           cellLabel: cellLabelOf(cell),
           ref: cell.payload.macroId,
@@ -117,6 +120,7 @@ export function validateWorkbook(
             issues.push({
               level: "error",
               code: "dangling-branch-source",
+              field: "sourceCellId",
               cellId: cell.id,
               cellLabel: cellLabelOf(cell),
               ref: cond.sourceCellId,
@@ -129,6 +133,7 @@ export function validateWorkbook(
           issues.push({
             level: "error",
             code: "dangling-branch-goto",
+            field: "gotoCellId",
             cellId: cell.id,
             cellLabel: cellLabelOf(cell),
             ref: path.gotoCellId,
