@@ -25,6 +25,7 @@ afterEach(() => {
   // render. Whoever runs first would otherwise decide the rest of the suite.
   try {
     window.localStorage.clear();
+    document.cookie = "sidebar_state=; Path=/; Max-Age=0";
   } catch {
     // Storage can be unavailable; nothing to reset then.
   }

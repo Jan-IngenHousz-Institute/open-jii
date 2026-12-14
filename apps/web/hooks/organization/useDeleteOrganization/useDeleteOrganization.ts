@@ -4,7 +4,8 @@ import { unwrapAuthResult } from "@/hooks/organization/auth-organization-result"
 import {
   invalidateFamilies,
   organizationAuthFamilies,
-  organizationProfileFamilies,
+  organizationMembershipFamilies,
+  resetOrganizationResources,
 } from "@/hooks/organization/organization-cache";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,15 +25,10 @@ export const useDeleteOrganization = () => {
       unwrapAuthResult(
         await authClient.organization.delete({ organizationId: input.organizationId }),
       ),
+    onSuccess: () => resetOrganizationResources(queryClient),
     onSettled: async () => {
       await invalidateFamilies(queryClient, [
-        ...organizationProfileFamilies(),
-        // Deleting the organization tears down the grants it and its teams held, so
-        // already-cached collaborator lists would otherwise keep showing grantees
-        // that no longer exist.
-        orpc.sharing.listGrants.key(),
-        orpc.organizations.listGranteeTeams.key(),
-        orpc.organizations.listOrganizationTeams.key(),
+        ...organizationMembershipFamilies(),
         orpc.organizations.getOrganizationDeletionBlockers.key(),
         // Every Better Auth read of an organization that is now gone.
         ...organizationAuthFamilies(),

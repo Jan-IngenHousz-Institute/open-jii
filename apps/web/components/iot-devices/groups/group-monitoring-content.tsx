@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import type { IotDeviceGroupMemberHealth } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { listItems } from "@repo/api/shared/listing";
@@ -63,7 +64,7 @@ export function GroupMonitoringContent() {
   // unnamed, since the group publishing to an experiment says nothing about the
   // viewer's access to it.
   const { data: visibleExperiments } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({ input: { filter: "member" } }),
+    listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
   );
 
   const handleRangeChange = (range: MonitoringRange, preset: MonitoringPresetId | null) => {

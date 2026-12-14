@@ -21,6 +21,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Cpu, FlaskConical, SlidersHorizontal } from "lucide-react";
 import { useMemo } from "react";
+import { listQueries } from "~/hooks/resource-list-queries";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDeviceDetail, ObservedExperiment } from "@repo/api/domains/iot/iot.schema";
@@ -98,8 +99,8 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
 
   // Names for the viewer's own experiments; anything else stays opaque.
   const { data: visibleExperiments } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({
-      input: { filter: "member" },
+    listQueries(orpc).experiments.listExperiments.queryOptions({
+      input: { scope: "related" },
       enabled: isMobileFamily,
     }),
   );

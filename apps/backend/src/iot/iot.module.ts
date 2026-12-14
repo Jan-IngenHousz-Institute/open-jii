@@ -219,6 +219,11 @@ import { IotController } from "./presentation/iot.controller";
     },
   ],
   // Exported for the organization showcase, scoped by the shared read predicate.
-  exports: [IotDeviceRepository, IotDeviceGroupRepository, IotCalibrationDefinitionRepository],
+  exports: [
+    ListIotDevicesUseCase,
+    IotDeviceRepository,
+    IotDeviceGroupRepository,
+    IotCalibrationDefinitionRepository,
+  ],
 })
 export class IotModule {}

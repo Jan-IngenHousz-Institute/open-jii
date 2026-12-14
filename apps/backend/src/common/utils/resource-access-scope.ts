@@ -4,13 +4,14 @@ import {
   eq,
   exists,
   GRANT_ROLES,
+  inArray,
   or,
   organizationMembers,
   resourceGrants,
   sql,
   teamMembers,
 } from "@repo/database";
-import type { AnyColumn, DatabaseInstance, ResourceType, SQL } from "@repo/database";
+import type { AnyColumn, DatabaseInstance, ResourceType, SQL, SQLWrapper } from "@repo/database";
 
 import { roleTokenIncludes } from "./role-tokens";
 
@@ -43,6 +44,15 @@ interface RelationshipRoleFilters {
   owningOrg: readonly string[];
 }
 
+interface ResourceScopeParams {
+  database: DatabaseInstance;
+  resourceType: ResourceType;
+  resourceIdColumn: AnyColumn;
+  organizationIdColumn: AnyColumn;
+  userId: string | undefined;
+  forSearch?: boolean;
+}
+
 /**
  * The individual relationship probes, kept separately so both the "mine" predicate and
  * the ranking tier are built from the same subqueries and can never drift apart.
@@ -51,14 +61,9 @@ interface RelationshipRoleFilters {
  * callers asking what the caller may *do* rather than merely whether they are tied
  * to the row.
  */
-function resourceRelationshipParts(params: {
-  database: DatabaseInstance;
-  resourceType: ResourceType;
-  resourceIdColumn: AnyColumn;
-  organizationIdColumn: AnyColumn;
-  userId: string;
-  roleFilters?: RelationshipRoleFilters;
-}) {
+function resourceRelationshipParts(
+  params: ResourceScopeParams & { userId: string; roleFilters?: RelationshipRoleFilters },
+) {
   const { database, resourceType, resourceIdColumn, organizationIdColumn, userId, roleFilters } =
     params;
 
@@ -72,39 +77,54 @@ function resourceRelationshipParts(params: {
     ? roleTokenIncludes(organizationMembers.role, roleFilters.owningOrg)
     : undefined;
 
+  // Search ranks entire sets. Correlating each grant to each candidate makes Postgres
+  // charge for a lookup per row and compile the whole union even when it uses a hash.
+  const sameResource = params.forSearch
+    ? undefined
+    : eq(resourceGrants.resourceId, resourceIdColumn);
+  const sameOrg = params.forSearch
+    ? undefined
+    : eq(organizationMembers.organizationId, organizationIdColumn);
+  // A null owning organization must give the same false result as EXISTS.
+  const matches = (column: AnyColumn, ids: SQLWrapper) =>
+    params.forSearch ? sql`(${inArray(column, ids)}) is true` : exists(ids);
+
   return {
-    userGrantExists: exists(
+    userGrantExists: matches(
+      resourceIdColumn,
       database
-        .select()
+        .select({ id: resourceGrants.resourceId })
         .from(resourceGrants)
         .where(
           and(
             eq(resourceGrants.resourceType, resourceType),
-            eq(resourceGrants.resourceId, resourceIdColumn),
+            sameResource,
             eq(resourceGrants.granteeType, "user"),
             eq(resourceGrants.granteeId, userId),
             grantRole,
           ),
         ),
     ),
-    teamGrantExists: exists(
+    teamGrantExists: matches(
+      resourceIdColumn,
       database
-        .select()
+        .select({ id: resourceGrants.resourceId })
         .from(resourceGrants)
         .innerJoin(teamMembers, eq(teamMembers.teamId, resourceGrants.granteeId))
         .where(
           and(
             eq(resourceGrants.resourceType, resourceType),
-            eq(resourceGrants.resourceId, resourceIdColumn),
+            sameResource,
             eq(resourceGrants.granteeType, "team"),
             eq(teamMembers.userId, userId),
             grantRole,
           ),
         ),
     ),
-    orgGrantExists: exists(
+    orgGrantExists: matches(
+      resourceIdColumn,
       database
-        .select()
+        .select({ id: resourceGrants.resourceId })
         .from(resourceGrants)
         .innerJoin(
           organizationMembers,
@@ -113,24 +133,19 @@ function resourceRelationshipParts(params: {
         .where(
           and(
             eq(resourceGrants.resourceType, resourceType),
-            eq(resourceGrants.resourceId, resourceIdColumn),
+            sameResource,
             eq(resourceGrants.granteeType, "organization"),
             eq(organizationMembers.userId, userId),
             grantRole,
           ),
         ),
     ),
-    owningOrgMemberExists: exists(
+    owningOrgMemberExists: matches(
+      organizationIdColumn,
       database
-        .select()
+        .select({ id: organizationMembers.organizationId })
         .from(organizationMembers)
-        .where(
-          and(
-            eq(organizationMembers.organizationId, organizationIdColumn),
-            eq(organizationMembers.userId, userId),
-            owningOrgRole,
-          ),
-        ),
+        .where(and(sameOrg, eq(organizationMembers.userId, userId), owningOrgRole)),
     ),
   };
 }
@@ -144,13 +159,7 @@ function resourceRelationshipParts(params: {
  * can narrow to these paths without re-deriving them, and so the two can never
  * drift apart. Undefined with no authenticated caller: none of it resolves.
  */
-export function relatedResourceCondition(params: {
-  database: DatabaseInstance;
-  resourceType: ResourceType;
-  resourceIdColumn: AnyColumn;
-  organizationIdColumn: AnyColumn;
-  userId: string | undefined;
-}): SQL | undefined {
+export function relatedResourceCondition(params: ResourceScopeParams): SQL | undefined {
   if (!params.userId) {
     return undefined;
   }
@@ -197,13 +206,7 @@ export function contributingResourceCondition(params: {
   return or(userGrantExists, teamGrantExists, orgGrantExists, owningOrgMemberExists);
 }
 
-export function readingResourceCondition(params: {
-  database: DatabaseInstance;
-  resourceType: ResourceType;
-  resourceIdColumn: AnyColumn;
-  organizationIdColumn: AnyColumn;
-  userId: string | undefined;
-}): SQL | undefined {
+export function readingResourceCondition(params: ResourceScopeParams): SQL | undefined {
   if (!params.userId) {
     return undefined;
   }
@@ -228,14 +231,9 @@ export const RESOURCE_TIER = { owned: 3, shared: 2, org: 1, public: 0 } as const
  * How closely the caller is tied to each row, as a rank key. Anonymous callers get a
  * constant 0, so ordering degrades to pure relevance/recency.
  */
-export function resourceTierExpression(params: {
-  database: DatabaseInstance;
-  resourceType: ResourceType;
-  resourceIdColumn: AnyColumn;
-  organizationIdColumn: AnyColumn;
-  createdByColumn: AnyColumn;
-  userId: string | undefined;
-}): SQL<number> {
+export function resourceTierExpression(
+  params: ResourceScopeParams & { createdByColumn: AnyColumn },
+): SQL<number> {
   const { createdByColumn, userId } = params;
 
   // Cast, never a bare integer: Postgres reads an unadorned constant in ORDER BY as
@@ -311,21 +309,15 @@ export function resourceRoleExpression(params: {
  * member of the owning organization, or the caller holds a grant on it (direct,
  * team or org).
  *
- * Shared by every type's `findAll`, so listing **and** global search, which
- * delegates to the same `findAll`s, enforce undiscoverability identically: a
- * private row the caller cannot reach is never revealed, not even by name.
+ * Listings and global search share this check so neither can reveal the name of
+ * a private resource the caller cannot reach.
  *
  * With no authenticated caller only public rows match: membership and grants cannot
  * be resolved without a user.
  */
-export function accessibleResourceCondition(params: {
-  database: DatabaseInstance;
-  resourceType: ResourceType;
-  resourceIdColumn: AnyColumn;
-  organizationIdColumn: AnyColumn;
-  visibilityColumn: AnyColumn;
-  userId: string | undefined;
-}): SQL | undefined {
+export function accessibleResourceCondition(
+  params: ResourceScopeParams & { visibilityColumn: AnyColumn },
+): SQL | undefined {
   const isPublic = eq(params.visibilityColumn, "public");
   const related = relatedResourceCondition(params);
 

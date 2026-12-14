@@ -1,35 +1,33 @@
-import type { Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import postgres from "postgres";
 
 import { expect, test } from "../fixtures.ts";
 import {
+  arrayParam,
   assertSafeFixtureDatabase,
+  waitForListBrowse,
   databaseUrl,
   dismissCookieBanner,
-  expectSearchSurvivesReopen,
   locale,
   seedEmail,
 } from "../helpers.ts";
+import { freeze, testListNavigation } from "../list-navigation.ts";
 
 test.setTimeout(60_000);
 
-const listPath = `/${locale}/platform/protocols`;
-const protocolListUrl = /\/api\/v1\/protocols(?:\?|$)/;
+function protocolSearch(url: string) {
+  const { pathname, searchParams } = new URL(url);
+  return pathname === "/api/v1/search" && searchParams.get("view") === "protocol";
+}
 const rowName = "[Seed] Ambient Light & Temperature";
 const partialTerm = "Ambient Light";
-const excludedName = "[Seed] Soil Moisture Probe";
+const { listPath, openList, traces, checkpoint } = testListNavigation(
+  "protocol",
+  rowName,
+  partialTerm,
+);
 
-function arrayParam(url: string, key: string): string[] {
-  const params = new URL(url).searchParams;
-  return [...params.keys()]
-    .filter((name) => name.startsWith(`${key}[`))
-    .map((name) => params.get(name) ?? "");
-}
-
-// Rows added only for "a valid non-default page" below, created and removed inside that single
-// test so every other test in this file keeps seeing just the fixture data it was written against.
+// Only the page-two test needs overflow rows. It removes its own fixtures in finally.
 const OVERFLOW_PREFIX = "[Zzz Fixture] Overflow";
 const OVERFLOW_COUNT = 25;
 
@@ -87,78 +85,6 @@ async function removeOverflowProtocols(ids: string[]): Promise<void> {
   await withFixtureDb(async (sql) => {
     await sql`delete from protocols where id in ${sql(ids)}`;
   });
-}
-
-interface TraceEntry {
-  event: string;
-  url: string;
-  at: number;
-  historyLength?: number;
-  scrollY?: number;
-}
-
-const traces = new WeakMap<Page, TraceEntry[]>();
-
-/**
- * Explicit snapshot, independent of Playwright's own navigation detection: a shallow URL write
- * (plain `history.replaceState`, as B and C may use) does not reliably raise `framenavigated`,
- * so the evidence for those writes has to be taken deliberately at each step instead.
- */
-async function checkpoint(page: Page, label: string): Promise<void> {
-  const [historyLength, scrollY] = await Promise.all([
-    page.evaluate(() => history.length),
-    page.evaluate(() => window.scrollY),
-  ]);
-  traces.get(page)?.push({
-    event: `checkpoint:${label}`,
-    url: page.url(),
-    at: Date.now(),
-    historyLength,
-    scrollY,
-  });
-}
-
-test.beforeEach(({ page }) => {
-  const entries: TraceEntry[] = [];
-  traces.set(page, entries);
-  page.on("request", (request) => {
-    if (request.headers().rsc) {
-      entries.push({ event: "rsc-request", url: request.url(), at: Date.now() });
-    } else if (protocolListUrl.test(request.url())) {
-      entries.push({ event: "api-request", url: request.url(), at: Date.now() });
-    }
-  });
-  page.on("response", (response) => {
-    if (response.request().headers().rsc) {
-      entries.push({ event: "rsc-response", url: response.url(), at: Date.now() });
-    } else if (protocolListUrl.test(response.url())) {
-      entries.push({ event: "api-response", url: response.url(), at: Date.now() });
-    }
-  });
-  page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame())
-      entries.push({ event: "url", url: frame.url(), at: Date.now() });
-  });
-});
-test.afterEach(async ({ page }, info) => {
-  const path = info.outputPath("navigation-trace.json");
-  await writeFile(path, JSON.stringify(traces.get(page), null, 2));
-  await info.attach("navigation-ordering", { path, contentType: "application/json" });
-});
-
-async function openList(page: Page, suffix = "") {
-  await page.goto(`${listPath}${suffix}`);
-  await dismissCookieBanner(page);
-  await expect(page.getByRole("link", { name: rowName }).first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await checkpoint(page, "list-loaded");
-  return page.getByRole("textbox", { name: /search/i });
-}
-
-async function freeze(page: Page) {
-  const start = new Date();
-  await page.clock.install({ time: start });
-  await page.clock.pauseAt(new Date(start.getTime() + 1_000));
 }
 
 test("comma-delimited family and visibility filters combine with a two-column sort to order real rows", async ({
@@ -221,7 +147,9 @@ test("an old link with spaces, punctuation, ampersand and Unicode in the search 
   expect(current.hash).toBe("#list");
 });
 
-test("a valid non-default page reaches the API and renders its own rows", async ({ page }) => {
+test("clearing a search on page two returns to page one with the same family and sort", async ({
+  page,
+}) => {
   const token = randomUUID().slice(0, 8);
   let overflowIds: string[] = [];
   try {
@@ -229,7 +157,8 @@ test("a valid non-default page reaches the API and renders its own rows", async 
     const sort = JSON.stringify([{ field: "name", direction: "asc" }]);
     const response = page.waitForResponse(
       (candidate) =>
-        protocolListUrl.test(candidate.url()) &&
+        protocolSearch(candidate.url()) &&
+        new URL(candidate.url()).searchParams.get("query") === token &&
         new URL(candidate.url()).searchParams.get("page") === "2",
     );
     await page.goto(
@@ -251,6 +180,27 @@ test("a valid non-default page reaches the API and renders its own rows", async 
     const current = new URL(page.url());
     expect(current.searchParams.get("page")).toBe("2");
     expect(current.searchParams.get("q")).toBe(token);
+    const trace = traces.get(page) ?? [];
+    const beforeClear = trace.length;
+    const browse = waitForListBrowse(page, "protocol", { family: "multispeq" });
+    await page.getByPlaceholder("Search protocols...", { exact: true }).clear();
+    const request = new URL((await browse).url()).searchParams;
+    expect(trace.slice(beforeClear).filter((entry) => entry.event === "api-request")).toHaveLength(
+      1,
+    );
+    expect(request.get("page")).toBe("1");
+    expect(request.get("sort[0][field]")).toBe("name");
+    expect(request.get("sort[0][direction]")).toBe("asc");
+    await expect(page).toHaveURL(
+      ({ searchParams }) =>
+        !searchParams.has("q") &&
+        (searchParams.get("page") ?? "1") === "1" &&
+        searchParams.get("family") === "multispeq" &&
+        searchParams.get("sort") === sort,
+    );
+    await expect(
+      page.getByRole("link", { name: "[Seed] Chlorophyll Fluorescence v1", exact: true }),
+    ).toBeVisible();
   } finally {
     await removeOverflowProtocols(overflowIds);
   }
@@ -265,11 +215,7 @@ test("rapid tick, tick, untick leaves only the first option in the picker, URL a
   const values = page.getByRole("listbox", { name: "Family" });
   const traceStart = traces.get(page)?.length ?? 0;
   // Armed before the first tick, so it captures the actual request that one query produces.
-  const firstTick = page.waitForResponse(
-    (candidate) =>
-      protocolListUrl.test(candidate.url()) &&
-      arrayParam(candidate.url(), "family").join() === "multispeq",
-  );
+  const firstTick = waitForListBrowse(page, "protocol", { family: "multispeq" });
   await values.getByRole("option", { name: "MultispeQ" }).click();
   const firstRequest = await firstTick;
   // The untick returns to the same query key the first tick already fetched, so TanStack Query
@@ -362,12 +308,17 @@ test("a shift-click adds a second sort column encoded in the URL", async ({ page
   await checkpoint(page, "secondary-sort");
 });
 
-test("typing then following a row before 300 ms preserves the source entry", async ({ page }) => {
+test("following a row during debounce preserves the last edit across Back and Forward", async ({
+  page,
+}) => {
   const search = await openList(page);
   const row = page.getByRole("link", { name: rowName }).first();
   const destination = await row.getAttribute("href");
   const historyLength = await page.evaluate(() => history.length);
   await freeze(page);
+  await search.fill("Ambient");
+  await page.clock.runFor(250);
+  await checkpoint(page, "earlier-term-still-pending");
   await search.fill(partialTerm);
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   await checkpoint(page, "draft-pending");
@@ -393,63 +344,6 @@ test("typing then following a row before 300 ms preserves the source entry", asy
     { timeout: 20_000 },
   );
   await checkpoint(page, "forward");
-});
-
-test("a later edit during the search debounce supersedes the earlier pending term before departure", async ({
-  page,
-}) => {
-  // This exercises debounce cancellation, not a network race: nothing is held or intercepted,
-  // so it holds the same way whether the writer ever issues a request for the shallow edit or not.
-  const search = await openList(page);
-  const row = page.getByRole("link", { name: rowName }).first();
-  const destination = await row.getAttribute("href");
-  await freeze(page);
-  await search.fill("Ambient");
-  await page.clock.runFor(250);
-  await checkpoint(page, "earlier-term-still-pending");
-  await search.fill(partialTerm);
-  await checkpoint(page, "later-term-pending");
-  await row.click({ force: true });
-  await page.clock.runFor(400);
-  await page.clock.resume();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === destination && !url.searchParams.has("q"),
-    { timeout: 20_000 },
-  );
-  await checkpoint(page, "departed");
-  await page.goBack();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === listPath && url.searchParams.get("q") === partialTerm,
-  );
-  await expect(search).toHaveValue(partialTerm);
-});
-
-test("reloading after the search commits restores the entire term", async ({ page }) => {
-  const search = await openList(page);
-  await freeze(page);
-  await search.fill(partialTerm);
-  expect(new URL(page.url()).searchParams.has("q")).toBe(false);
-  await page.clock.runFor(300);
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === partialTerm);
-  await checkpoint(page, "committed");
-  await page.reload();
-  await page.clock.resume();
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === partialTerm);
-  await expect(search).toHaveValue(partialTerm);
-  await expect(page.getByRole("link", { name: rowName }).first()).toBeVisible();
-  await checkpoint(page, "reloaded");
-});
-
-test("search survives reload and a shared link", async ({ page }) => {
-  const search = await openList(page);
-  await search.fill(partialTerm);
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === partialTerm);
-  await expectSearchSurvivesReopen(page, {
-    search,
-    term: partialTerm,
-    matchingName: rowName,
-    excludedName,
-  });
 });
 
 test("Back cancels a draft and Forward restores the last committed term", async ({ page }) => {
@@ -478,77 +372,3 @@ test("Back cancels a draft and Forward restores the last committed term", async 
   await expect(search).toHaveValue("Ambient");
   await checkpoint(page, "forward-restored-committed");
 });
-
-for (const exit of ["row", "sidebar", "shortcut", "palette"] as const) {
-  test(`${exit} navigation flushes the draft before leaving`, async ({ page }) => {
-    const search = await openList(page);
-    const row = page.getByRole("link", { name: rowName }).first();
-    const destination =
-      exit === "row" ? await row.getAttribute("href") : `/${locale}/platform/macros`;
-    await freeze(page);
-    await search.fill(partialTerm);
-    await checkpoint(page, "draft-pending");
-    if (exit === "row") {
-      await page
-        .getByRole("row")
-        .filter({ has: row })
-        .getByRole("cell")
-        .nth(1)
-        .click({ force: true });
-    } else if (exit === "sidebar") {
-      await page.getByRole("link", { name: "Macros", exact: true }).first().click({ force: true });
-    } else if (exit === "shortcut") {
-      await search.blur();
-      await page.keyboard.press("g");
-      await page.keyboard.press("m");
-    } else {
-      await page.getByRole("button", { name: "Open command palette" }).click({ force: true });
-      await page.getByRole("option", { name: /^Macros/ }).click({ force: true });
-    }
-    await page.clock.runFor(400);
-    await page.clock.resume();
-    await expect(page).toHaveURL(
-      (url) => url.pathname === destination && !url.searchParams.has("q"),
-      { timeout: 20_000 },
-    );
-    await checkpoint(page, "departed");
-    await page.goBack();
-    await expect(page).toHaveURL(
-      (url) => url.pathname === listPath && url.searchParams.get("q") === partialTerm,
-    );
-    await expect(search).toHaveValue(partialTerm);
-    await checkpoint(page, "back");
-  });
-}
-
-for (const exit of ["sidebar", "palette"] as const) {
-  test(`a same-list ${exit} navigation keeps the flushed source and resets the destination`, async ({
-    page,
-  }) => {
-    const search = await openList(page);
-    await freeze(page);
-    await search.fill(partialTerm);
-    await checkpoint(page, "draft-pending");
-    if (exit === "sidebar") {
-      await page
-        .locator('a[href="' + listPath + '"]')
-        .filter({ hasText: "Protocols" })
-        .first()
-        .click({ force: true });
-    } else {
-      await page.getByRole("button", { name: "Open command palette" }).click({ force: true });
-      await page.getByRole("option", { name: /^Protocols/ }).click({ force: true });
-    }
-    await page.clock.runFor(400);
-    await page.clock.resume();
-    await expect(page).toHaveURL((url) => url.pathname === listPath && !url.searchParams.has("q"));
-    await expect(search).toHaveValue("");
-    await checkpoint(page, "reset-destination");
-    await page.goBack();
-    await expect(page).toHaveURL(
-      (url) => url.pathname === listPath && url.searchParams.get("q") === partialTerm,
-    );
-    await expect(search).toHaveValue(partialTerm);
-    await checkpoint(page, "back");
-  });
-}

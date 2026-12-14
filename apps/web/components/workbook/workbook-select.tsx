@@ -1,8 +1,8 @@
 "use client";
 
-import { useWorkbookList } from "@/hooks/workbook/useWorkbookList/useWorkbookList";
+import { useWorkbookPicker } from "@/hooks/usePickerSearch";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -53,9 +53,15 @@ export function WorkbookSelect({
   invalid,
 }: WorkbookSelectProps) {
   const { t } = useTranslation("common");
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const { data: workbooks = [], isSearching, error } = useWorkbookList({ search });
+  const {
+    open,
+    setOpen,
+    search,
+    setSearch,
+    data: workbooks = [],
+    isSearching,
+    error,
+  } = useWorkbookPicker(value);
 
   // Only a settled failure is shown: while a retry or the next term is in flight,
   // the searching state below is the more truthful one.

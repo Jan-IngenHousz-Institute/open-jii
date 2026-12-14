@@ -14,8 +14,8 @@ const { mockListExperiments, mockGetWorkbookVersion } = vi.hoisted(() => ({
 // The hook fetches via `orpc.<endpoint>.queryOptions(...)` and reads the cache
 // via `orpc.<endpoint>.queryKey(...)`; the mock keeps both on stable keys so the
 // real QueryClient cache lines up with the hook's reads/writes.
-vi.mock("~/shared/api/orpc", () => ({
-  orpc: {
+vi.mock("~/shared/api/list-queries", () => ({
+  lists: {
     experiments: {
       listExperiments: {
         queryKey: () => ["experiments"],
@@ -26,6 +26,10 @@ vi.mock("~/shared/api/orpc", () => ({
         }),
       },
     },
+  },
+}));
+vi.mock("~/shared/api/orpc", () => ({
+  orpc: {
     workbooks: {
       getWorkbookVersion: {
         queryKey: ({ input }: { input: { id: string; versionId: string } }) => [
