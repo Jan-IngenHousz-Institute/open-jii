@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { SchedulerRegistry } from "@nestjs/schedule";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import {
   createSecondaryDatabase,
@@ -226,6 +226,12 @@ describe("NotificationRetentionService", () => {
   });
 
   it("survives losing a batch connection and keeps competing deletes serialized", async () => {
+    const schedule = testApp.module.get(SchedulerRegistry).getCronJob(RETENTION_CRON);
+    if (schedule.isActive) {
+      await schedule.stop();
+      onTestFinished(() => schedule.start());
+    }
+
     await seed(recipientId, 91, true);
     await seed(recipientId, 91, true);
 
@@ -264,7 +270,11 @@ describe("NotificationRetentionService", () => {
           ),
         ),
       );
-      expect(new Set(sessions.map(([row]) => row.pid)).size).toBe(SHARED_POOL_SIZE);
+      const primaryPids = sessions.map(([row]) => row.pid);
+      expect(new Set(primaryPids).size).toBe(SHARED_POOL_SIZE);
+      const [rivalSession] = await other.database.execute<{ pid: number }>(
+        sql`SELECT pg_backend_pid() AS pid`,
+      );
       initialRun = primaryService.run(periods(1));
       await firstBatch.promise;
       expect(await remainingNotifications()).toHaveLength(1);
@@ -281,17 +291,19 @@ describe("NotificationRetentionService", () => {
           throw new Error("Row-lock transaction ended before the batch started");
         }),
       ]);
-      const waitForDelete = () =>
+      const waitForDelete = (pids: number[]) =>
         vi.waitFor(async () => {
           const [row] = await testApp.database.execute<{ pid: number }>(
-            sql`SELECT pid FROM pg_stat_activity WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))`,
+            sql`SELECT pid FROM pg_stat_activity
+                WHERE ${inArray(sql`pid`, pids)}
+                  AND ${blockerPid} = ANY(pg_blocking_pids(pid))`,
           );
           expect(row).toBeDefined();
           return row.pid;
         });
 
       nextBatch.resolve();
-      const deletingPid = await waitForDelete();
+      const deletingPid = await waitForDelete(primaryPids);
       rivalRun = rival.run(periods(1));
       await vi.waitFor(() =>
         expect(logSpy).toHaveBeenCalledWith(
@@ -320,7 +332,7 @@ describe("NotificationRetentionService", () => {
       expect(await lockIsFree()).toBe(true);
 
       rivalRun = rival.run(periods(1));
-      await waitForDelete();
+      await waitForDelete([rivalSession.pid]);
       expect(await lockIsFree()).toBe(false);
       releaseRow.resolve();
       await rivalRun;
