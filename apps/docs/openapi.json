@@ -36935,6 +36935,119 @@
         }
       }
     },
+    "/api/v1/protocols/validate": {
+      "post": {
+        "operationId": "protocols.validateProtocolJson",
+        "description": "Check MultispeQ protocol JSON without saving or running it. Unknown firmware fields produce warnings.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "enum": [
+                      "multispeq",
+                      "ambyte",
+                      "minipar",
+                      "generic",
+                      "ambit"
+                    ],
+                    "type": "string"
+                  },
+                  "code": {}
+                },
+                "required": [
+                  "family",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "diagnostics": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "enum": [
+                              "error",
+                              "warning"
+                            ],
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "cellId": {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          "field": {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          "path": {
+                            "type": "array",
+                            "maxItems": 16,
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
+                            }
+                          },
+                          "message": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 384,
+                            "description": "What went wrong and how to retry"
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "code",
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "diagnostics"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/protocols/{id}/visibility": {
       "patch": {
         "operationId": "protocols.setVisibility",
@@ -44804,6 +44917,111 @@
                     {
                       "not": {}
                     }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workbooks/validate": {
+      "post": {
+        "operationId": "workbooks.validateWorkbookDraft",
+        "description": "Check workbook cells, branches and access to saved protocols and macros without saving or running the draft.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cells": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "cells"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "diagnostics": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "enum": [
+                              "error",
+                              "warning"
+                            ],
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "cellId": {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          "field": {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          "path": {
+                            "type": "array",
+                            "maxItems": 16,
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
+                            }
+                          },
+                          "message": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 384,
+                            "description": "What went wrong and how to retry"
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "code",
+                          "path",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "diagnostics"
                   ]
                 }
               }
