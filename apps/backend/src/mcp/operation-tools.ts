@@ -66,7 +66,13 @@ const callInput = z.strictObject({
     .default({})
     .describe("Input matching the schema find_operation returned"),
 });
-const callOutput = z.object({ result: z.unknown() });
+const callOutput = z
+  .strictObject({
+    result: z.unknown().optional(),
+    code: z.enum(["stale_source", "idempotency_conflict"]).optional(),
+    currentRevision: z.string().optional(),
+  })
+  .meta({ oneOf: [{ required: ["result"] }, { required: ["code"] }] });
 
 interface WriteGrant {
   userId: string;
@@ -262,6 +268,7 @@ export class OperationTools {
     const principal = await this.caller.resolve(context);
     const encoded = await operation.request(input);
     const fields = writeFields.parse(encoded.input);
+    const requestHash = hashInput(encoded.input);
     const verify = async (grantId?: string) => {
       checkCancellation(signal, true);
       const current = await check(auth, signal);
@@ -288,7 +295,7 @@ export class OperationTools {
         beforeRevision: fields.expectedRevision ?? fields.expectedVersionId,
         idempotencyKey,
         requestId,
-        requestHash: digest(encoded.input),
+        requestHash,
       },
       signal,
     );
@@ -300,7 +307,7 @@ export class OperationTools {
     }
     if (attempt.replayed) return this.dispatch.checkReplay(attempt.response);
 
-    let sent = false;
+    const progress = { sent: false };
     let result: unknown = null;
     let unavailable: ConfirmedWriteFailure | undefined;
     try {
@@ -308,7 +315,7 @@ export class OperationTools {
         requestId,
         signal,
         onSend: () => {
-          sent = true;
+          progress.sent = true;
         },
         onWriteConfirmed,
         operation: operation.name,
@@ -319,7 +326,7 @@ export class OperationTools {
       else {
         // A transport failure can follow a committed write. Leave that key pending.
         if (
-          !sent ||
+          !progress.sent ||
           (error instanceof HttpException &&
             error.getStatus() < 500 &&
             !(error instanceof OperationCancelledException))
@@ -339,6 +346,16 @@ export class OperationTools {
     }
     if (unavailable) throw unavailable;
     return result;
+  }
+}
+
+function hashInput(input: unknown) {
+  try {
+    return digest(input);
+  } catch (error) {
+    if (error instanceof ORPCError && error.code === "BAD_REQUEST")
+      throw new BadRequestException(error.message);
+    throw error;
   }
 }
 

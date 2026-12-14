@@ -260,7 +260,25 @@ describe("direct MCP writes through the HTTP guards", () => {
     }
     expect(save).not.toHaveBeenCalled();
   });
+  it("names invalid Unicode before a grant check or reservation", async () => {
+    const result = await call(cases[1][0], { ...cases[1][1], name: "invalid\ud800" });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("Invalid input at name");
+    expect(requireGrant).not.toHaveBeenCalled();
+    expect(begin).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
   it("names idempotency and stale revision conflicts", async () => {
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "call_operation")?.outputSchema).toMatchObject({
+      type: "object",
+      properties: {
+        result: {},
+        code: { enum: ["stale_source", "idempotency_conflict"] },
+        currentRevision: { type: "string" },
+      },
+      oneOf: [{ required: ["result"] }, { required: ["code"] }],
+    });
     begin.mockRejectedValueOnce(new ORPCError("idempotency_conflict", { status: 409 }));
     expect(await call(...cases[0])).toMatchObject({
       isError: true,
@@ -429,7 +447,7 @@ describe("direct MCP writes through the HTTP guards", () => {
 
   it("releases a reservation when cancelled after the grant check but before send", async () => {
     const dispatch = app.get(InternalOperationDispatch);
-    const write = dispatch.write.bind(dispatch);
+    const write: typeof dispatch.write = dispatch.write.bind(dispatch) as typeof dispatch.write;
     const beforeSend = vi
       .spyOn(dispatch, "write")
       .mockImplementationOnce((request, principal, caller) =>

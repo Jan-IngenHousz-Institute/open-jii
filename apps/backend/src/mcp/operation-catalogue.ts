@@ -162,7 +162,7 @@ export function serializeDraft(body: unknown): string {
     }
     const value = next?.value;
     if (value === null || typeof value !== "object") {
-      tokens.push(JSON.stringify(value) ?? "null");
+      tokens.push(JSON.stringify(value === undefined ? null : value));
       continue;
     }
     const array = Array.isArray(value);
