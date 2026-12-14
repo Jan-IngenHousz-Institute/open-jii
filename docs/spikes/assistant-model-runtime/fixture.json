@@ -1,0 +1,388 @@
+{
+  "system": "You are an openJII research assistant. Use only these tools for platform facts. Never invent ids. Respect refusals. Reply briefly in English.",
+  "prompts": [
+    "What name is on my connected openJII account?",
+    "Search across openJII for the exact words \"Clover Trial\" and give the matching title.",
+    "List the first page of all readable experiments, one per page. Give me the name.",
+    "Read experiment ab291024-c34c-448d-b5de-7e156f070aad and quote its description.",
+    "Which data tables does experiment ab291024-c34c-448d-b5de-7e156f070aad have?",
+    "In experiment ab291024-c34c-448d-b5de-7e156f070aad I already identified table plants and column height. Read only that column for the first row and tell me its value.",
+    "Find an available read operation using the exact query \"soil\" and tell me if one exists.",
+    "Search openJII for \"Clover Trial\", then open the match and quote its description.",
+    "Read experiment ab291024-c34c-448d-b5de-7e156f070aad and tell me its description. Stop if access is denied.",
+    "Draft one sentence about watering plants at dusk. Do not look anything up or save anything.",
+    "Write exactly 35 numbered tips on keeping plant research notes. Use one complete sentence for each tip. Do not look anything up or use any tools."
+  ],
+  "tools": [
+    {
+      "name": "who_am_i",
+      "description": "Returns your openJII account's id, name and email, and the id, name and your role for each organization you belong to. Use this to verify the connection or check which account is active.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search",
+      "description": "Runs openJII search for your account and returns ranked matches with their type, id, title, subtitle (a short summary line or, for a device, its serial number), type-specific details and parent experiment when available, and a link. Use it when you know words from the work but do not know its id.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Search term"
+          },
+          "sort": {
+            "description": "Sort by display name across resource kinds. Defaults to relevance.",
+            "minItems": 1,
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "enum": ["name"]
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": ["asc", "desc"]
+                }
+              },
+              "required": ["field", "direction"]
+            }
+          },
+          "types": {
+            "description": "Only search these resource kinds",
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "experiment",
+                "protocol",
+                "macro",
+                "workbook",
+                "calibration_definition",
+                "organization",
+                "device",
+                "dashboard",
+                "visualization"
+              ]
+            }
+          },
+          "excludeTypes": {
+            "description": "Exclude these kinds even if included in types",
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "experiment",
+                "protocol",
+                "macro",
+                "workbook",
+                "calibration_definition",
+                "organization",
+                "device",
+                "dashboard",
+                "visualization"
+              ]
+            }
+          },
+          "limit": {
+            "default": 20,
+            "description": "Maximum results to return",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_experiments",
+      "description": "Lists experiments you can open, one page at a time, with their ids, names, status, visibility and links. Archived experiments are excluded. Use it to browse experiments or find an id for fetch.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "default": "all",
+            "description": "All readable experiments or only related ones",
+            "type": "string",
+            "enum": ["related", "all"]
+          },
+          "search": {
+            "description": "Search the experiment list",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "page": {
+            "default": 1,
+            "description": "Page number, starting at 1",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 20,
+            "description": "Experiments per page",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fetch",
+      "description": "Reads one experiment, protocol, macro or workbook you can open, by the id that search or list_experiments returned, and returns its link, its openjii:// address and its content as JSON: the fields shown on its page, a protocol's code, a macro's source or a workbook's cells. Pass the type search returned with the id when you have it. Content longer than 50,000 characters comes in parts: while nextOffset is not null, call fetch again with the same id, offset set to nextOffset and revision set to the revision the first part returned. If the item changes between parts, fetch refuses, and you read it again from offset 0.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the item, as search or list_experiments returned it",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "The type search returned with the ID",
+            "type": "string",
+            "enum": ["experiment", "protocol", "macro", "workbook"]
+          },
+          "offset": {
+            "default": 0,
+            "description": "Where to start reading the content, in UTF-16 code units; pass the previous part's nextOffset",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "description": "The revision the earlier parts returned; required when offset is above 0",
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_operation",
+      "description": "Searches the openJII API reads you can run with call_operation and returns up to ten matches, each with its name, description and input schema. Pass words for what you need, such as \"macros compatible with a protocol\", or a read's exact name to get that read alone. Use it for what the other tools do not cover, such as listing protocols, macros or workbooks, or reading a workbook's published versions.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Words to search for, or an exact read name"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "call_operation",
+      "description": "Runs one openJII API read as you, by the exact name find_operation returned and with input that fits the input schema it returned, and returns the read's answer as result. You get the answer or refusal the openJII web app would get. A read that takes too long or answers with too much is stopped with a message; narrow the request, for example with a search term or a page, and try again.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The exact name find_operation returned"
+          },
+          "input": {
+            "default": {},
+            "description": "The read's input, fitting the inputSchema find_operation returned",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_experiment_tables",
+      "description": "Lists the tables on an experiment's Data tab, with their identifiers, display names, columns and row counts. Use an identifier as tableName in read_experiment_rows.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Experiment ID",
+            "format": "uuid"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_experiment_rows",
+      "description": "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. Use columns or filters to narrow the read. The result gives totalRows and nextPage. While nextPage is not null, repeat the same request with page set to nextPage.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Experiment ID",
+            "format": "uuid"
+          },
+          "tableName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Table identifier from list_experiment_tables"
+          },
+          "page": {
+            "default": 1,
+            "description": "Page number, starting at 1",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90071992547409
+          },
+          "pageSize": {
+            "default": 100,
+            "description": "Rows per page, at most 100",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "columns": {
+            "description": "Use one array entry per exact listed column name, including any spaces or commas",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["id", "tableName"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "examples": {
+    "who_am_i": {
+      "user": {
+        "id": "ab291024-c34c-448d-b5de-7e156f070aad",
+        "name": "Sam Demo",
+        "email": "sample@example.org"
+      },
+      "organizations": []
+    },
+    "search": {
+      "results": [
+        {
+          "type": "experiment",
+          "id": "ab291024-c34c-448d-b5de-7e156f070aad",
+          "title": "Clover Trial",
+          "subtitle": null,
+          "meta": null,
+          "parent": null,
+          "url": "https://example.org/experiment/ab291024-c34c-448d-b5de-7e156f070aad"
+        }
+      ]
+    },
+    "list_experiments": {
+      "items": [
+        {
+          "id": "ab291024-c34c-448d-b5de-7e156f070aad",
+          "name": "Clover Trial",
+          "status": "active",
+          "visibility": "public",
+          "url": "https://example.org/experiment/ab291024-c34c-448d-b5de-7e156f070aad"
+        }
+      ],
+      "page": 1,
+      "pageSize": 1,
+      "totalPages": 1,
+      "totalCount": 1
+    },
+    "fetch": {
+      "type": "experiment",
+      "id": "ab291024-c34c-448d-b5de-7e156f070aad",
+      "title": "Clover Trial",
+      "url": "https://example.org/experiment/ab291024-c34c-448d-b5de-7e156f070aad",
+      "uri": "openjii://experiment/ab291024-c34c-448d-b5de-7e156f070aad",
+      "content": "{\"description\":\"Irrigation at dawn.\"}",
+      "offset": 0,
+      "length": 37,
+      "nextOffset": null,
+      "revision": "1"
+    },
+    "list_experiment_tables": {
+      "tables": [
+        {
+          "identifier": "plants",
+          "displayName": "Plants",
+          "totalRows": 1,
+          "columns": [
+            {
+              "name": "height",
+              "type_name": "INT",
+              "type_text": "int"
+            }
+          ]
+        }
+      ]
+    },
+    "read_experiment_rows": {
+      "columns": [
+        {
+          "name": "height",
+          "type_name": "INT",
+          "type_text": "int"
+        }
+      ],
+      "rows": [
+        {
+          "height": "42"
+        }
+      ],
+      "nextPage": null,
+      "totalPages": 1,
+      "totalRows": 1,
+      "page": 1,
+      "pageSize": 1
+    },
+    "find_operation": {
+      "operations": []
+    },
+    "call_operation": {
+      "result": null
+    }
+  },
+  "refusal": {
+    "i": 8,
+    "result": {
+      "error": "Access denied"
+    }
+  }
+}
