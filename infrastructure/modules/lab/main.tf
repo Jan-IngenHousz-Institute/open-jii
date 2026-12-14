@@ -3,6 +3,7 @@ locals {
   name          = "jii-instrument-tracking-${var.environment}"
   host          = "lab.${var.platform.domain}"
   active        = !local.prod || var.production.domain_active
+  indexing      = local.prod && local.active && var.production.allow_search_indexing
   telemetry     = local.prod && var.production.telemetry
   notifications = local.prod && var.production.notifications
   delivery      = local.prod ? local.notifications : var.development.notification_delivery == "enabled"
@@ -117,7 +118,7 @@ locals {
     DB_CREDENTIAL_GENERATION     = var.runtime_generation
     DB_IDLE_TIMEOUT_SECONDS      = "60"
     SEEDS_PILOT                  = var.seed_gate
-    ALLOW_SEARCH_INDEXING        = "false"
+    ALLOW_SEARCH_INDEXING        = tostring(local.indexing)
     SYNC_INTERVAL_MINUTES        = local.telemetry ? "180" : "0"
     TELEMETRY_SOURCE             = local.prod ? (local.telemetry ? "databricks" : "disabled") : var.development.telemetry_source
     NOTIFICATIONS_DELIVERY       = local.delivery ? "enabled" : "disabled"

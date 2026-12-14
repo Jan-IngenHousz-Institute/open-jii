@@ -30,7 +30,9 @@ function handler(event) {
       'strict-transport-security': { value: 'max-age=31536000; includeSubDomains' },
       'referrer-policy': { value: 'no-referrer' },
       'x-content-type-options': { value: 'nosniff' },
+%{ if !allow_search_indexing }
       'x-robots-tag': { value: 'noindex, nofollow, noarchive, nosnippet, noimageindex' }
+%{ endif }
     }
   };
 }

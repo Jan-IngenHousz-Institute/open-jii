@@ -70,8 +70,8 @@ run "dev" {
     error_message = "Keep only counted and blocked requests."
   }
   assert {
-    condition = aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
-      canonical_host = jsonencode("lab.dev.openjii.org"), dev = true
+    condition = local.web.ALLOW_SEARCH_INDEXING == "false" && aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
+      canonical_host = jsonencode("lab.dev.openjii.org"), dev = true, allow_search_indexing = false
     })
     error_message = "The dev edge must run the tested cookie filter and dev redirect."
   }
@@ -163,12 +163,13 @@ run "prod_live" {
       deploy_role = "arn:aws:iam::123456789012:role/GithubActionsDeployAccess"
     }
     production = {
-      domain_active = true
-      imported      = true
-      telemetry     = true
-      notifications = true
-      sender        = "notifications@mail.openjii.org"
-      mail_identity = "arn:aws:ses:eu-central-1:123456789012:identity/mail.openjii.org"
+      allow_search_indexing = true
+      domain_active         = true
+      imported              = true
+      telemetry             = true
+      notifications         = true
+      sender                = "notifications@mail.openjii.org"
+      mail_identity         = "arn:aws:ses:eu-central-1:123456789012:identity/mail.openjii.org"
     }
   }
   assert {
@@ -204,8 +205,8 @@ run "prod_live" {
     error_message = "Only the live production service may receive worker credentials."
   }
   assert {
-    condition = aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
-      canonical_host = jsonencode("lab.openjii.org"), dev = false
+    condition = local.web.ALLOW_SEARCH_INDEXING == "true" && aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
+      canonical_host = jsonencode("lab.openjii.org"), dev = false, allow_search_indexing = true
       }) && alltrue([for behavior in concat(
         tolist(aws_cloudfront_distribution.app.default_cache_behavior),
         tolist(aws_cloudfront_distribution.app.ordered_cache_behavior)

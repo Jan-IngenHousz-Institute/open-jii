@@ -69,15 +69,16 @@ variable "privacy_uploader_arn" {
 variable "production" {
   description = "Reviewed production switches. Keep writes and domain handoff independent."
   type = object({
-    import_version = optional(number, 0)
-    rollback       = optional(bool, false)
-    github_only    = optional(bool, false)
-    domain_active  = optional(bool, false)
-    imported       = optional(bool, false)
-    telemetry      = optional(bool, false)
-    notifications  = optional(bool, false)
-    mail_identity  = optional(string)
-    sender         = optional(string)
+    allow_search_indexing = optional(bool, false)
+    import_version        = optional(number, 0)
+    rollback              = optional(bool, false)
+    github_only           = optional(bool, false)
+    domain_active         = optional(bool, false)
+    imported              = optional(bool, false)
+    telemetry             = optional(bool, false)
+    notifications         = optional(bool, false)
+    mail_identity         = optional(string)
+    sender                = optional(string)
   })
   default = {}
   validation {

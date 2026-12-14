@@ -56,6 +56,11 @@ variable "lab_telemetry" {
   default = false
 }
 
+variable "lab_allow_search_indexing" {
+  type    = bool
+  default = false
+}
+
 variable "lab_notifications" {
   type    = bool
   default = false
@@ -65,15 +70,16 @@ module "lab" {
   count = var.lab_stage == "off" ? 0 : 1
   stage = var.lab_stage
   production = {
-    import_version = var.lab_import_version
-    rollback       = var.lab_rollback
-    github_only    = false
-    domain_active  = local.lab_aliases
-    imported       = contains(["imported", "handoff", "live"], var.lab_stage)
-    telemetry      = var.lab_telemetry
-    notifications  = var.lab_stage == "live" && var.lab_notifications
-    mail_identity  = module.ses.domain_identity_arn
-    sender         = "notifications@mail.${var.domain_name}"
+    allow_search_indexing = var.lab_stage == "live" && var.lab_allow_search_indexing
+    import_version        = var.lab_import_version
+    rollback              = var.lab_rollback
+    github_only           = false
+    domain_active         = local.lab_aliases
+    imported              = contains(["imported", "handoff", "live"], var.lab_stage)
+    telemetry             = var.lab_telemetry
+    notifications         = var.lab_stage == "live" && var.lab_notifications
+    mail_identity         = module.ses.domain_identity_arn
+    sender                = "notifications@mail.${var.domain_name}"
   }
   source = "../../modules/lab"
   providers = {

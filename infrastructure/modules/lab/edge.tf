@@ -52,8 +52,9 @@ resource "aws_cloudfront_function" "canonical" {
   runtime = "cloudfront-js-2.0"
   publish = true
   code = templatefile("${path.module}/canonical.js.tftpl", {
-    canonical_host = jsonencode(local.host)
-    dev            = !local.prod
+    allow_search_indexing = local.indexing
+    canonical_host        = jsonencode(local.host)
+    dev                   = !local.prod
   })
 }
 

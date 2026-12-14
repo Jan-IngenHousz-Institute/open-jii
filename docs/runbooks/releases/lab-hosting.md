@@ -478,6 +478,10 @@ step as permission to accept writes and the end of simple rollback.
    history and an approved audited write. Record the first write and monitor
    alarms, auth failures, target health and the platform alongside Lab.
 
+Search indexing stays disabled. To allow it on live production only, review
+`lab_allow_search_indexing=true` separately. Apply and roll the web service
+so redirects, page metadata and robots.txt agree.
+
 **Gate 11. Approve each outbound channel.** Confirm the original delivery queue
 was drained or reconciled and the old workers remain stopped. Verify the
 notification key and SES identity for `notifications@mail.openjii.org` with

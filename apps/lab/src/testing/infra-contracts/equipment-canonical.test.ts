@@ -6,12 +6,13 @@ function templateSource() {
   return readFileSync("../../infrastructure/modules/lab/canonical.js.tftpl", "utf8");
 }
 
-function invoke(request: object, dev = false) {
+function invoke(request: object, dev = false, indexing = false) {
   const source = templateSource()
     .replace(
       /\$\{canonical_host\}/,
       JSON.stringify(dev ? "lab.dev.openjii.org" : "lab.openjii.org"),
     )
+    .replace(/%\{ if !allow_search_indexing \}([\s\S]*?)%\{ endif \}/g, indexing ? "" : "$1")
     .replace(/%\{ if dev \}([\s\S]*?)%\{ endif \}/g, (_match, header) => (dev ? header : ""));
   return runInNewContext(`${source}\nhandler(event)`, {
     event: {
@@ -22,9 +23,14 @@ function invoke(request: object, dev = false) {
 }
 
 describe("Lab canonical CloudFront function", () => {
-  it("leaves no template directive other than dev cookie filtering", () => {
+  it("renders both cookie and indexing conditions", () => {
     const template = templateSource();
-    expect(template.match(/%\{[^}]*\}/g)).toEqual(["%{ if dev }", "%{ endif }"]);
+    expect(template.match(/%\{[^}]*\}/g)).toEqual([
+      "%{ if dev }",
+      "%{ endif }",
+      "%{ if !allow_search_indexing }",
+      "%{ endif }",
+    ]);
     expect(template).not.toContain("equipment.openjii.org");
   });
   it.each([false, true])("sets redirect indexing policy when dev=%s", (dev) => {
@@ -39,6 +45,14 @@ describe("Lab canonical CloudFront function", () => {
     expect(response.headers["x-robots-tag"]?.value).toBe(
       "noindex, nofollow, noarchive, nosnippet, noimageindex",
     );
+  });
+  it("omits the robots header when production indexing is approved", () => {
+    const response = invoke(
+      { uri: "/", headers: { host: { value: "default.cloudfront.net" } }, querystring: {} },
+      false,
+      true,
+    );
+    expect(response.headers["x-robots-tag"]).toBeUndefined();
   });
   it("permanently redirects the default host preserving encoded paths and repeated query values", () => {
     const response = invoke({

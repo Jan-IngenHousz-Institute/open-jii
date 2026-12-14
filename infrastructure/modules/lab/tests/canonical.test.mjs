@@ -16,6 +16,7 @@ for (const [stage, host] of Object.entries(hosts)) {
   describe(stage, () => {
     const source = template
       .replace("${canonical_host}", JSON.stringify(host))
+      .replace(/%\{ if !allow_search_indexing \}([\s\S]*?)%\{ endif \}/, "$1")
       .replace(/%\{ if dev \}([\s\S]*?)%\{ endif \}/, stage === "dev" ? "$1" : "");
     const handle = runInNewContext(source + "\nhandler", Object.create(null));
 
