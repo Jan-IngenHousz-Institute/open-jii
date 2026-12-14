@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { PoliciesContent } from "~/components/cms/policies";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
@@ -8,6 +9,7 @@ import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PagePoliciesFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import { isKnownLocale } from "@repo/i18n/config";
 
 interface PoliciesPageProps {
   params: Promise<{ locale: string }>;
@@ -33,9 +35,13 @@ const getPoliciesData = cache(async (locale: string, preview: boolean) => {
   return policiesQuery.pagePoliciesCollection?.items[0] as PagePoliciesFieldsFragment;
 });
 
-export function generateMetadata({ params }: PoliciesPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PoliciesPageProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   return safeMetadata(async () => {
-    const { locale } = await params;
     const { isEnabled: preview } = await draftMode();
     const policies = await getPoliciesData(locale, preview);
 

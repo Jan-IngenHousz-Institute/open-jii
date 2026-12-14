@@ -12,7 +12,7 @@ import {
 import { ReleaseNav } from "~/components/releases/release-nav";
 import { safeMetadata } from "~/lib/safe-metadata";
 
-import { defaultLocale } from "@repo/i18n/config";
+import { defaultLocale, isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 interface ReleaseDetailPageProps {
@@ -22,9 +22,13 @@ interface ReleaseDetailPageProps {
   }>;
 }
 
-export function generateMetadata({ params }: ReleaseDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ReleaseDetailPageProps): Promise<Metadata> {
+  const { locale, slug } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   return safeMetadata(async () => {
-    const { locale, slug } = await params;
     const { isEnabled: preview } = await draftMode();
     const entry = await getReleaseNoteBySlug(locale, slug, preview);
 

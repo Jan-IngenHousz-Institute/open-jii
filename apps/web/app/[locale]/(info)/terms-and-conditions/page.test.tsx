@@ -1,4 +1,5 @@
 import { render, screen } from "@/test/test-utils";
+import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import TermsAndConditionsPageRoute, { generateMetadata } from "./page";
@@ -53,6 +54,17 @@ describe("TermsAndConditionsPage", () => {
 
     expect(metadata.title).toBeUndefined();
     expect(metadata.description).toBeUndefined();
+  });
+
+  it("answers an unknown locale with not found before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      generateMetadata({ params: Promise.resolve({ locale: "fr-FR" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockPageTerms).not.toHaveBeenCalled();
   });
 
   it("renders TermsAndConditionsPage with locale", async () => {

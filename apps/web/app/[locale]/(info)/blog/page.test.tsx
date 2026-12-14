@@ -66,6 +66,17 @@ describe("BlogLandingPage", () => {
     });
   });
 
+  it("answers an unknown locale with not found before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      generateMetadata({ params: Promise.resolve({ locale: "fr-FR" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockPageBlog).not.toHaveBeenCalled();
+  });
+
   it("calls notFound when landing page is missing", async () => {
     mockPageBlog.mockResolvedValue({
       pageLandingCollection: { items: [] },

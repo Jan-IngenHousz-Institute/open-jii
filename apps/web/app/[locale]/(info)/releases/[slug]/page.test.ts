@@ -1,4 +1,5 @@
 import { createReleaseNote } from "@/test/factories";
+import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getAllReleaseNotes,
@@ -30,6 +31,17 @@ describe("release detail metadata", () => {
       canonical: "/en-US/releases/summer-update",
       languages: { "en-US": "/en-US/releases/summer-update" },
     });
+  });
+
+  it("answers an unknown locale with not found before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      generateMetadata({ params: Promise.resolve({ locale: "fr-FR", slug: "summer-update" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(getReleaseNoteBySlug).not.toHaveBeenCalled();
   });
 });
 

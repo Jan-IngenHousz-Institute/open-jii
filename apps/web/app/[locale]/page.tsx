@@ -5,6 +5,7 @@ import { TranslationBundles } from "@/components/translation-bundles";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
 import { HomeFooter } from "~/components/cms/footer";
 import { HomeHero as HomeHeroComponent } from "~/components/cms/home/hero";
@@ -24,6 +25,7 @@ import type {
   LandingMetadataFieldsFragment,
 } from "@repo/cms/lib/__generated/sdk";
 import type { Namespace } from "@repo/i18n";
+import { isKnownLocale } from "@repo/i18n/config";
 import { loadNamespaceBundles } from "@repo/i18n/server";
 
 interface HomePageProps {
@@ -55,9 +57,13 @@ const getHomeData = cache(async (locale: string, preview: boolean) => {
   };
 });
 
-export function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   return safeMetadata(async () => {
-    const { locale } = await params;
     const { isEnabled: preview } = await draftMode();
     const { landingMetadata } = await getHomeData(locale, preview);
 
