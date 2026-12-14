@@ -103,3 +103,29 @@ it("shows a failed turn", async () => {
   ask();
   expect(await screen.findByRole("alert")).toHaveTextContent("could not finish");
 });
+
+it("shows a tool failure even when the assistant finishes", async () => {
+  server.use(
+    http.post(
+      "*/assistant-spike/stream",
+      () =>
+        new HttpResponse(
+          events(
+            { type: "start" },
+            {
+              type: "tool-input-available",
+              toolCallId: "read",
+              toolName: "list_experiments",
+              input: {},
+            },
+            { type: "tool-output-error", toolCallId: "read", errorText: "Tool denied" },
+            { type: "finish" },
+          ) + "data: [DONE]\n\n",
+          { headers },
+        ),
+    ),
+  );
+  render(<AssistantPanel />);
+  ask();
+  expect(await screen.findByText("Tool failed")).toBeVisible();
+});
