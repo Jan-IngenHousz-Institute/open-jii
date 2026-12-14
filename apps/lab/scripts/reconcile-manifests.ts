@@ -21,7 +21,7 @@ import { readAwsMetadata, verifySeedRehearsalTarget } from "./seeds-restore-rehe
 
 const snapshot = retentionBinding.extend({ id: retentionUuid });
 const inventory = z.strictObject({
-  source: z.array(snapshot.extend({ sha256: retentionDigest })),
+  source: z.array(snapshot.extend({ sha256: retentionDigest })).min(1),
   copies: z.array(
     z.strictObject({
       key: z.string(),
@@ -90,27 +90,42 @@ export async function recoverMissing(db: Database, operator: string, copies: Cop
   });
 }
 
+export async function reconcileFiles(
+  args: string[],
+  read = (file: string) => readFileSync(file),
+  open = database,
+) {
+  const [folder, count, mode, ...extra] = args;
+  if (
+    !folder ||
+    !/^[1-9]\d*$/.test(count ?? "") ||
+    extra.length ||
+    (mode !== undefined && mode !== "--recover-drill")
+  )
+    throw new Error("Expected a directory and positive frozen source count");
+  const json = (file: string): unknown => JSON.parse(read(join(folder, file)).toString("utf8"));
+  const copies = reconcile(json("inventory.json"), (id) => ({
+    bytes: read(join(folder, `${id}.json`)),
+    version: z.object({ VersionId: retentionObjectVersion }).parse(json(`${id}.receipt.json`))
+      .VersionId,
+  }));
+  if (copies.length !== Number(count)) throw new Error("Frozen source count differs");
+  if (mode) {
+    await verifySeedRehearsalTarget(process.env, readAwsMetadata);
+    const { db, client } = open();
+    try {
+      await recoverMissing(db, process.env.RESTORE_OPERATOR_ID ?? "", copies);
+    } finally {
+      await client.end();
+    }
+  } else verifyLedger(json("ledger.json"), copies, false);
+  return copies.length;
+}
+
 if (import.meta.main) {
   try {
-    const [folder, mode, ...extra] = process.argv.slice(2);
-    if (!folder || extra.length || (mode && mode !== "--recover-drill"))
-      throw new Error("Invalid arguments");
-    const json = (file: string): unknown => JSON.parse(readFileSync(join(folder, file), "utf8"));
-    const copies = reconcile(json("inventory.json"), (id) => ({
-      bytes: readFileSync(join(folder, `${id}.json`)),
-      version: z.object({ VersionId: retentionObjectVersion }).parse(json(`${id}.receipt.json`))
-        .VersionId,
-    }));
-    if (mode) {
-      await verifySeedRehearsalTarget(process.env, readAwsMetadata);
-      const { db, client } = database();
-      try {
-        await recoverMissing(db, process.env.RESTORE_OPERATOR_ID ?? "", copies);
-      } finally {
-        await client.end();
-      }
-    } else verifyLedger(json("ledger.json"), copies, false);
-    console.info(`Verified ${copies.length} manifest copies`);
+    const count = await reconcileFiles(process.argv.slice(2));
+    console.info(`Verified ${count} manifest copies`);
   } catch {
     console.error("Manifest reconciliation failed. Keep the copy isolated.");
     process.exitCode = 1;

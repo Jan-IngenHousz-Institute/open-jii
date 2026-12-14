@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { people, user } from "../src/db/schema.ts";
 import { runOwnerRetentionCommand } from "../src/modules/privacy/application/services/privacy-owner.server.ts";
+import * as ledger from "../src/modules/privacy/application/services/retention-ledger.server.ts";
 import { createRetentionManifest } from "../src/modules/privacy/infrastructure/adapters/retention-manifest.server.ts";
 import { testDatabase } from "../src/testing/database.ts";
-import { reconcile, recoverMissing, verifyLedger } from "./reconcile-manifests.ts";
+import { reconcile, reconcileFiles, recoverMissing, verifyLedger } from "./reconcile-manifests.ts";
 
 const id = randomUUID();
 const personId = randomUUID();
@@ -70,6 +71,65 @@ it("requires a bijection, raw bytes and matching frozen ledger bindings", () => 
   expect(verifyLedger(copies, copies, false)).toEqual([]);
 });
 
+it("rejects missing or empty inventories and requires a separate source count", async () => {
+  for (const invalid of [undefined, {}, { source: [], copies: [] }])
+    expect(() => reconcile(invalid, read)).toThrow();
+  for (const args of [["dir"], ["dir", "0"], ["dir", "2"]])
+    await expect(reconcileFiles(args, fixture)).rejects.toThrow();
+  await expect(
+    reconcileFiles(["dir", "1"], () => {
+      throw new Error("missing inventory");
+    }),
+  ).rejects.toThrow("missing inventory");
+  await expect(reconcileFiles(["dir", "1"], fixture)).resolves.toBe(1);
+});
+
+function fixture(file: string) {
+  if (file.endsWith("inventory.json")) return Buffer.from(JSON.stringify(inventory));
+  if (file.endsWith(".receipt.json")) return Buffer.from(JSON.stringify({ VersionId: "copy" }));
+  if (file.endsWith("ledger.json")) return Buffer.from(JSON.stringify(reconcile(inventory, read)));
+  return bytes;
+}
+
+it("checks the recovery target before opening a database", async () => {
+  const open = vi.fn(() => {
+    throw new Error("opened a database");
+  });
+  vi.stubEnv("RESTORE_DRILL_RUN", "");
+  try {
+    await expect(reconcileFiles(["dir", "1", "--recover-drill"], fixture, open)).rejects.toThrow(
+      "isolated drill",
+    );
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("matches two independent rows by identity and rejects a different manifest id or digest", () => {
+  const secondId = randomUUID();
+  const second = createRetentionManifest({ ...manifest.manifest, id: secondId });
+  const row = { ...source[0], id: secondId, sha256: second.digest, manifestDigest: second.digest };
+  const entry = { ...receipt, key: `manifests/${secondId}.json`, sha256: second.digest };
+  const copies = reconcile({ source: [...source, row], copies: [entry, receipt] }, (key) =>
+    key === id ? read() : { bytes: Buffer.from(second.canonical), version: "copy" },
+  );
+  expect(verifyLedger([...copies].reverse(), copies, false)).toEqual([]);
+  expect(() =>
+    reconcile(
+      { source: [{ ...source[0], id: secondId }], copies: [{ ...receipt, key: entry.key }] },
+      read,
+    ),
+  ).toThrow("Wrong manifest");
+  expect(() =>
+    reconcile({ ...inventory, source: [{ ...source[0], manifestDigest: second.digest }] }, read),
+  ).toThrow("digest mismatch");
+  for (const change of [{ canonical: "other" }, { manifestDigest: second.digest }])
+    expect(() => verifyLedger([{ ...copies[0], ...change }, copies[1]], copies, false)).toThrow(
+      "Ledger differs",
+    );
+});
+
 it("restores only missing snapshots once and keeps retention and replay on the original version", async () => {
   const store = await testDatabase();
   try {
@@ -85,6 +145,16 @@ it("restores only missing snapshots once and keeps retention and replay on the o
     await expect(recoverMissing(store.db, "unknown-admin", copies)).rejects.toThrow(
       "administrator",
     );
+    const dropped = vi
+      .spyOn(ledger, "registerRetentionSnapshotInTransaction")
+      .mockResolvedValueOnce({ decisionSetId: id, ...expected });
+    try {
+      await expect(recoverMissing(store.db, operatorId, copies)).rejects.toThrow(
+        "Missing ledger snapshots",
+      );
+    } finally {
+      dropped.mockRestore();
+    }
     expect(await recoverMissing(store.db, operatorId, copies)).toBe(1);
     expect(await recoverMissing(store.db, operatorId, copies)).toBe(0);
     const refuse = async () => {

@@ -381,8 +381,10 @@ set, including an unexpectedly empty export. Keep the following files together.
 | `<id>.json` and `<id>.receipt.json` | Have the restricted reader download the explicit destination version. Save that response body and its separate JSON metadata including `VersionId`. Verify expected bucket owner, key and encryption before accepting either file.                             |
 | `ledger.json`                       | Independently export the destination database's full set of rows as an array with `id`, `schemaVersion`, `objectVersion`, `manifestDigest` and `canonical`. Use the original stored version in this export.                                                    |
 
-From `apps/lab`, run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR"`.
-It works offline and prints only a count on success. Compare that count with
+From `apps/lab`, run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR" "$SOURCE_COUNT"`.
+Set `SOURCE_COUNT` from the independent frozen database count. Missing, empty
+or differently sized inventories fail. The restricted reader attests the
+destination versions. The script checks receipts offline and does not query S3. Compare that count with
 the source. It checks every key, both versions, byte hash, canonical digest,
 identity and destination ledger row. A failed check blocks gate 9. Sign and
 retain the inventory and receipts privately for recovery. On a subsequent
@@ -651,7 +653,7 @@ From `apps/lab`, run `node scripts/seeds-restore-rehearsal.ts`. It checks
 caller, cluster and network metadata before migrating the isolated copy and
 checking stock and privacy inventory. For a recovery point missing later
 snapshots, set `RESTORE_OPERATOR_ID` to a current independent Lab administrator
-and run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR" --recover-drill`
+and run `node scripts/reconcile-manifests.ts "$PRIVATE_DIR" "$SOURCE_COUNT" --recover-drill`
 only with the owner's approval. This checks the same target and reconstructs
 missing snapshots in one owner transaction. It refuses conflicting rows and
 never executes an erasure. Export the resulting ledger and repeat the offline
