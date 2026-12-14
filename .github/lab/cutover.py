@@ -5,7 +5,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+from deploy import import_evidence
 from runner import aws, require
 
 STAGES = ("off", "prepare", "imported", "handoff", "live")
@@ -46,6 +48,22 @@ def transition(current, desired):
         require(not current["rollback"] and after == before)
 
 
+def recheck(desired):
+    current = applied()
+    transition(current, desired)
+    target = desired["lab_stage"]
+    if desired.get("lab_rollback") or target not in ("handoff", "live"):
+        return
+    if current["stage"] == target == "live":
+        return
+    account = aws("sts", "get-caller-identity")["Account"]
+    marker = import_evidence(SimpleNamespace(path="/lab/prod", registry=account))
+    require(
+        marker["verified"] is True
+        and marker["importVersion"] == desired["lab_import_version"]
+    )
+
+
 def plan_scope(dedicated):
     try:
         desired = json.loads(
@@ -66,6 +84,13 @@ def plan_scope(dedicated):
 
 if __name__ == "__main__":
     try:
+        if sys.argv[1:] == ["recheck"]:
+            recheck(
+                json.loads(
+                    Path("infrastructure/env/prod/lab.auto.tfvars.json").read_text()
+                )
+            )
+            sys.exit(0)
         options = plan_scope(os.environ["LAB_CHANGE"] == "true")
         if options:
             with open(os.environ["GITHUB_ENV"], "a") as out:

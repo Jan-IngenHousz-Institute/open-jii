@@ -306,6 +306,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/tofu-apply.yml
     with:
+      lab_change: ${{ inputs.deploy_app == 'lab' || inputs.deploy_app == 'none' }}
       environment: ${{ inputs.environment }}
     secrets: inherit
 

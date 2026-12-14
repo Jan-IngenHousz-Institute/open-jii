@@ -7,6 +7,9 @@ name: OpenTofu Apply
 on:
   workflow_call:
     inputs:
+      lab_change:
+        type: boolean
+        default: false
       environment:
         description: "Target environment (dev, prod)"
         required: true
@@ -83,6 +86,12 @@ jobs:
         uses: ./.github/actions/tofu/tofu-image-check
         with:
           plan_file: ${{ runner.temp }}/tfplan
+
+      - name: Recheck production Lab import after approval
+        if: inputs.environment == 'prod' && inputs.lab_change
+        env:
+          LAB_IMPORT_WRITER_ROLE_ARN: ${{ secrets.LAB_IMPORT_WRITER_ROLE_ARN }}
+        run: python3 .github/lab/cutover.py recheck
 
       - name: Create a Grafana token for this run
         id: grafana

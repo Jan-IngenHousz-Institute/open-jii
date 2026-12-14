@@ -322,6 +322,10 @@ assert.ok(labDeploy.if.includes("needs.approval-gate.result == 'success'"));
 assert.ok(labDeploy.if.includes("needs.detect.outputs.lab_needed == 'true'"));
 assert.ok(orchestratorJobs["approval-gate"].if.includes("needs.detect.outputs.lab_needed"));
 assert.ok(labDeploy.if.includes("needs.build-artifacts.outputs.lab_built == 'true'"));
+assert.equal(
+  orchestratorJobs["deploy-infrastructure"].with.lab_change,
+  orchestratorJobs["plan-infrastructure"].with.lab_change,
+);
 const labNeeded = orchestratorJobs.detect.outputs.lab_needed;
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'off' &&/);
 assert.match(labNeeded, /steps.pin.outputs.lab_stage != 'handoff' &&/);

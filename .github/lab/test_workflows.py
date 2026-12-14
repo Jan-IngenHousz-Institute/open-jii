@@ -76,6 +76,26 @@ class LabTests(unittest.TestCase):
         cutover.transition(reversed_import, {**stale, "lab_import_version": 3})
         cutover.transition(current, {**stale, "lab_stage": "live"})
 
+    def test_recheck_refuses_changed_or_expired_import_after_plan_approval(self):
+        desired = {"lab_stage": "live", "lab_import_version": 2}
+        current = {"stage": "handoff", "importVersion": 2, "rollback": False}
+        with (
+            patch("cutover.applied", return_value=current),
+            patch("cutover.aws"),
+            patch("cutover.import_evidence") as read,
+        ):
+            read.return_value = {"verified": True, "importVersion": 2}
+            cutover.recheck(desired)
+            read.return_value = {"verified": True, "importVersion": 3}
+            with self.assertRaises(ValueError):
+                cutover.recheck(desired)
+            read.side_effect = ValueError("expired")
+            with self.assertRaises(ValueError):
+                cutover.recheck(desired)
+            current["stage"] = "live"
+            cutover.recheck(desired)
+            cutover.recheck({**desired, "lab_stage": "handoff", "lab_rollback": True})
+
     def test_routine_plan_never_restores_delegation_or_changes_lab(self):
         with (
             patch(
