@@ -15,7 +15,8 @@ import { describe, it, expect, vi } from "vitest";
 import { contract } from "@repo/api/contract";
 import type { MacroCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 
-import { DraftMacroContext, type DraftMacro } from "../draft-macro-context";
+import type { DraftMacro } from "../draft-macro-context";
+import { DraftMacroContext } from "../draft-macro-context";
 import { WorkbookEntitySavedProvider } from "../workbook-entity-saved-context";
 import { MacroCellComponent } from "./macro-cell";
 
