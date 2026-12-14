@@ -34,7 +34,7 @@ export function agentChangeFixture(createdBy: string) {
   };
   const correctedMacro: Macro = {
     ...macro,
-    updatedAt: "2026-01-01T10:01:00.000Z",
+    updatedAt: "2026-01-01T10:02:00.000Z",
     code: Buffer.from('output["doubled"] = 2 * json["light"]').toString("base64"),
   };
   const cells: WorkbookCell[] = [
@@ -98,15 +98,26 @@ export function agentChangeFixture(createdBy: string) {
     },
   ];
 
-  const revision = (saved: Macro) => ({
-    id: saved.id,
-    updatedAt: saved.updatedAt,
-    codeHash: createHash("sha256").update(saved.code, "base64").digest("hex"),
-  });
+  const codeHash = (saved: Macro) =>
+    createHash("sha256").update(saved.code, "base64").digest("hex");
+  // Keep the fixture's JSON keys in RFC 8785 order for the trial digest.
+  const correction = {
+    change: {
+      code: correctedMacro.code,
+      expected: { codeHash: codeHash(macro), id: macro.id, revision: "1" },
+      kind: "update_macro" as const,
+    },
+    organizationId: common.organizationId,
+    visibility: common.visibility,
+  };
+  const trial = {
+    proposalId: "77777777-7777-4777-8777-777777777777",
+    payloadHash: createHash("sha256").update(JSON.stringify(correction)).digest("hex"),
+  };
   const draft: AgentWorkbookDraft = {
     cells,
     protocols: [{ id: protocol.id, revision: "1" }],
-    macros: [{ id: macro.id, revision: "1", codeHash: revision(macro).codeHash }],
+    macros: [correction.change.expected],
   };
   const reading = { light: 12 };
   const start: RunStep[] = [
@@ -139,7 +150,12 @@ export function agentChangeFixture(createdBy: string) {
         kind: "macro",
         status: "failed",
         deviceIndex: 0,
-        macro: revision(macro),
+        macro: {
+          codeSource: "saved",
+          id: macro.id,
+          updatedAt: macro.updatedAt,
+          codeHash: codeHash(macro),
+        },
         error: {
           errorKind: "missing_input",
           message: "KeyError: 'light_value'",
@@ -162,7 +178,7 @@ export function agentChangeFixture(createdBy: string) {
         kind: "macro",
         status: "ok",
         deviceIndex: 0,
-        macro: revision(correctedMacro),
+        macro: { codeSource: "inline", id: macro.id, codeHash: codeHash(correctedMacro), ...trial },
         output: { doubled: 24 },
       },
       {
@@ -179,5 +195,5 @@ export function agentChangeFixture(createdBy: string) {
       { cellId: "finish", kind: "question", status: "skipped" },
     ],
   };
-  return { protocol, macro, correctedMacro, draft, reading, failure, success };
+  return { protocol, macro, correctedMacro, draft, reading, failure, correction, trial, success };
 }

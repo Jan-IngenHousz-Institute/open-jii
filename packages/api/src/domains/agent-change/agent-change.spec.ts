@@ -26,7 +26,7 @@ import {
 
 const routes = contract.agentChanges;
 const ranBy = randomUUID();
-const { protocol, macro, correctedMacro, draft, reading, failure, success } =
+const { protocol, macro, correctedMacro, draft, reading, failure, correction, trial, success } =
   agentChangeFixture(ranBy);
 const expected = { id: failure.workbookId, revision: "1" };
 const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
@@ -39,11 +39,7 @@ describe("private change proposals", () => {
     change: { kind: "create_macro", name: macro.name, language: macro.language, code: macro.code },
   };
   const createWorkbook = { kind: "create_workbook", name: "Light", draft };
-  const updateMacro = {
-    kind: "update_macro",
-    expected: draft.macros[0],
-    code: correctedMacro.code,
-  };
+  const updateMacro = correction.change;
   const updateWorkbook = { kind: "update_workbook", expected, draft };
 
   it("supports new work, versioned copy sources and conditional updates", () => {
@@ -63,6 +59,19 @@ describe("private change proposals", () => {
         zCreateProposal.safeParse({ ...request, change: { ...change, expected: undefined } })
           .success,
       ).toBe(false);
+    }
+  });
+
+  it("requires base64 containing valid UTF-8 for both macro operations", () => {
+    for (const change of [request.change, updateMacro]) {
+      const parseCode = (code: string) =>
+        zCreateProposal.safeParse({
+          ...request,
+          change: { ...change, code },
+        }).success;
+      expect(parseCode(Buffer.from("# lumière").toString("base64"))).toBe(true);
+      expect(parseCode(Buffer.from([0xff]).toString("base64"))).toBe(false);
+      expect(parseCode("bad encoding")).toBe(false);
     }
   });
 
@@ -222,7 +231,22 @@ describe("connected workbook run", () => {
     ).toBe("gotoCellId");
   });
 
-  it("keeps the macro ID across corrections and traces the actual code and branch", () => {
+  it("tries the proposed code before approving the update to the same macro ID", () => {
+    const proposal = { ...correction, idempotencyKey: randomUUID() };
+    expect(zCreateProposal.parse(proposal)).toEqual(proposal);
+    expect(failure.finishedAt < success.startedAt).toBe(true);
+    expect(success.finishedAt < correctedMacro.updatedAt).toBe(true);
+    expect(failure.steps[2]).toMatchObject({
+      macro: { codeSource: "saved", updatedAt: macro.updatedAt },
+    });
+    expect(success.steps[2]).toMatchObject({ macro: { codeSource: "inline", ...trial } });
+    expect(success.steps[2]).not.toHaveProperty("macro.updatedAt");
+    expect(success.steps[1]).toMatchObject({
+      protocol: {
+        id: protocol.id,
+        codeHash: createHash("sha256").update(JSON.stringify(protocol.code)).digest("hex"),
+      },
+    });
     expect(macro.id).toBe(correctedMacro.id);
     for (const [saved, report, key] of [
       [macro, failure, "light_value"],
@@ -234,7 +258,6 @@ describe("connected workbook run", () => {
       expect(report.steps[2]).toMatchObject({
         macro: {
           id: macro.id,
-          updatedAt: saved.updatedAt,
           codeHash: createHash("sha256").update(code).digest("hex"),
         },
       });
@@ -271,15 +294,42 @@ describe("connected workbook run", () => {
   it("keeps the executed hash even for snapshots without a live timestamp", () => {
     const step = failure.steps[2];
     const { id, codeHash } = draft.macros[0];
-    const snapshot = { ...step, macro: { id, codeHash } };
+    const snapshot = { ...step, macro: { codeSource: "snapshot", id, codeHash } };
     expect(zRunStep.parse(snapshot)).toEqual(snapshot);
-    expect(zRunStep.safeParse({ ...snapshot, macro: { id } }).success).toBe(false);
+    expect(zRunStep.safeParse({ ...snapshot, macro: { codeSource: "snapshot", id } }).success).toBe(
+      false,
+    );
     expect(
-      zRunStep.safeParse({ ...snapshot, macro: { id, codeHash: codeHash.toUpperCase() } }).success,
+      zRunStep.safeParse({
+        ...snapshot,
+        macro: { ...snapshot.macro, codeHash: codeHash.toUpperCase() },
+      }).success,
     ).toBe(false);
     expect(
       zRunStep.safeParse({ ...snapshot, error: { ...step.error, errorKind: "unknown" } }).success,
     ).toBe(false);
+  });
+
+  it("allows inline creates without IDs and requires a complete trial binding", () => {
+    const step = success.steps[2];
+    const { id, codeHash } = draft.macros[0];
+    const inline = { codeSource: "inline", codeHash };
+    for (const macro of [inline, { ...inline, ...trial }, { ...inline, id }]) {
+      expect(zRunStep.parse({ ...step, macro })).toMatchObject({ macro });
+    }
+    const saved = { codeSource: "saved", id, codeHash, updatedAt: macro.updatedAt };
+    for (const macro of [
+      { ...inline, proposalId: trial.proposalId },
+      { ...inline, payloadHash: trial.payloadHash },
+      { ...inline, updatedAt: saved.updatedAt },
+      { ...saved, updatedAt: undefined },
+      { ...saved, codeSource: undefined },
+      { ...saved, codeSource: "snapshot" },
+      { ...saved, ...trial },
+      { codeSource: "snapshot", codeHash },
+    ]) {
+      expect(zRunStep.safeParse({ ...step, macro }).success).toBe(false);
+    }
   });
 
   it("records a missing script without inventing a revision", () => {
@@ -350,16 +400,16 @@ describe("connected workbook run", () => {
     const proposal = { proposalId: randomUUID(), payloadHash: "a".repeat(64) };
     const draftRevision = {
       kind: "unsaved",
-      baseRevision: "4",
+      baseRevision: expected.revision,
       cellsHash: "b".repeat(64),
       proposal,
     };
-    expect(zRecordRunResult.parse({ ...success, draftRevision }).draftRevision).toEqual(
+    expect(zRecordRunResult.parse({ ...failure, draftRevision }).draftRevision).toEqual(
       draftRevision,
     );
     expect(
       zRecordRunResult.safeParse({
-        ...success,
+        ...failure,
         draftRevision: { ...draftRevision, cellsHash: undefined },
       }).success,
     ).toBe(false);
@@ -373,8 +423,8 @@ describe("connected workbook run", () => {
       reviewUrl: `https://${randomUUID()}.invalid/review`,
       change: { kind: "update_workbook", expected, draft },
       triedInRun: {
-        workbookId: success.workbookId,
-        runId: success.runId,
+        workbookId: failure.workbookId,
+        runId: failure.runId,
         payloadHash: proposal.payloadHash,
       },
     };

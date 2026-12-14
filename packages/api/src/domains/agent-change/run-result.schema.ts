@@ -27,6 +27,30 @@ const zMacroError = zMacroExecutionResponse
     { path: ["missingKey"], message: "A missing input cannot be an available key" },
   );
 
+const zCodeSource = zMacroExecutionResponse.shape.codeSource.unwrap();
+const zExecutedCode = z.strictObject({
+  id: zMacroExecutionResponse.shape.macro_id,
+  codeHash: zMacroExecutionResponse.shape.codeHash.unwrap(),
+});
+
+const zExecutedMacro = z.discriminatedUnion("codeSource", [
+  zExecutedCode.extend({
+    codeSource: zCodeSource.extract(["saved"]),
+    updatedAt: zMacroExecutionResponse.shape.updatedAt.unwrap(),
+  }),
+  zExecutedCode.extend({ codeSource: zCodeSource.extract(["snapshot"]) }),
+  zExecutedCode
+    .partial({ id: true })
+    .extend({
+      codeSource: zCodeSource.extract(["inline"]),
+      ...zReviewProposal.partial().shape,
+    })
+    .refine(
+      ({ proposalId, payloadHash }) => (proposalId === undefined) === (payloadHash === undefined),
+      { message: "Identify the trial proposal and payload together" },
+    ),
+]);
+
 const zCellError = z.strictObject({
   errorKind: z.string().min(1),
   message: z.string().min(1),
@@ -61,12 +85,7 @@ export const zRunStep = z
     }),
     zStep.extend({
       kind: z.literal("macro"),
-      macro: zMacroExecutionResponse
-        .pick({ updatedAt: true, codeHash: true })
-        .required({ codeHash: true })
-        .extend({ id: z.guid() })
-        .strict()
-        .optional(),
+      macro: zExecutedMacro.optional(),
       error: zMacroError.optional(),
     }),
     zStep.extend({ kind: z.literal("branch"), branch: zBranchDecision.optional() }),

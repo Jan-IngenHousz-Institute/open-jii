@@ -1,10 +1,13 @@
 import { z } from "zod";
 
-import { zCreateMacroRequestBody } from "../macro/macro.schema.ts";
+import {
+  zCreateMacroRequestBody,
+  zInlineMacroExecutionRequestBody,
+} from "../macro/macro.schema.ts";
 import { zCreateWorkbookRequestBody } from "../workbook/workbook.schema.ts";
 import { zAgentWorkbookDraft, zMacroRevision, zSourceRevision } from "./draft.schema.ts";
 
-const zMacroCode = z.base64().min(1).describe("Base64-encoded UTF-8 source");
+const zMacroCode = zInlineMacroExecutionRequestBody.shape.code;
 
 export const zProposedChange = z.discriminatedUnion("kind", [
   z.strictObject({
