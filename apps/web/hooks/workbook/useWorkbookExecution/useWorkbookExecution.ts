@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import type { DraftMacro } from "@/components/workbook/draft-macro-context";
 import { useCallback, useRef, useState } from "react";
 import type {
   IotDeviceConnection,
@@ -11,11 +11,13 @@ import {
   executeCommandWithDriver,
   executeProtocolWithDriver,
 } from "~/hooks/iot/useIotProtocolExecution/useIotProtocolExecution";
-import { orpc, orpcClient } from "~/lib/orpc";
+import { orpcClient } from "~/lib/orpc";
 import { getLiveProtocolCode } from "~/lib/protocol-code-registry";
 import { parseApiError } from "~/util/apiError";
+import { encodeBase64 } from "~/util/base64";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
+import type { MacroExecutionResponse } from "@repo/api/domains/macro/macro.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type {
   BranchCell,
@@ -43,7 +45,13 @@ import {
 
 type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 
+type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
+  executionOrder: number;
+  deviceId?: string;
+};
+
 interface CellExecutionState {
+  macroRuns?: MacroRun[];
   status: CellExecutionStatus;
   error?: string;
   // Jupyter-style: each run appends the global counter value.
@@ -194,18 +202,27 @@ export function useWorkbookExecution({
     useIotConnections(sensorFamily);
   const isConnected = connections.length > 0;
 
-  const executeMacroMutation = useMutation(orpc.macros.executeMacro.mutationOptions());
+  // Two cells can reference one saved macro and hold different edits.
+  const draftMacros = useRef(new Map<string, DraftMacro>());
+  const registerDraftMacro = useCallback((cellId: string, macro: DraftMacro) => {
+    const drafts = draftMacros.current;
+    drafts.set(cellId, macro);
+    return () => {
+      if (drafts.get(cellId) === macro) drafts.delete(cellId);
+    };
+  }, []);
 
   const connectionsRef = useRef(connections);
   connectionsRef.current = connections;
-  const executeMacroMutationRef = useRef(executeMacroMutation);
-  executeMacroMutationRef.current = executeMacroMutation;
 
   const setCellState = useCallback(
     (cellId: string, state: Omit<CellExecutionState, "executionOrder">) => {
       setExecutionStates((prev) => {
         const existing = prev[cellId] as CellExecutionState | undefined;
-        return { ...prev, [cellId]: { ...state, executionOrder: existing?.executionOrder } };
+        const next = { ...state, executionOrder: existing?.executionOrder };
+        if (existing?.macroRuns)
+          next.macroRuns = [...existing.macroRuns, ...(state.macroRuns ?? [])];
+        return { ...prev, [cellId]: next };
       });
     },
     [],
@@ -377,24 +394,6 @@ export function useWorkbookExecution({
     [setCellState, finishDeviceFanOut],
   );
 
-  // Runs the macro once against one device's measurement; throws on failure.
-  const executeMacroOn = useCallback(
-    async (macroId: string, data: Record<string, unknown>, context?: Record<string, unknown>) => {
-      let result;
-      try {
-        result = await executeMacroMutationRef.current.mutateAsync({ id: macroId, data, context });
-      } catch (err) {
-        // oRPC throws an ORPCError on HTTP errors; surface the server's message.
-        throw new Error(parseApiError(err)?.message ?? "Macro execution failed");
-      }
-      if (!result.success) {
-        throw new Error(result.error ?? "Macro execution failed");
-      }
-      return result.output;
-    },
-    [],
-  );
-
   // The $device entry a macro run for this connection reads from ctx.
   const deviceContextFor = useCallback((deviceId?: string) => {
     const connections = connectionsRef.current;
@@ -404,7 +403,7 @@ export function useWorkbookExecution({
   }, []);
 
   const runMacroCell = useCallback(
-    async (cell: MacroCell, cellIndex: number, currentCells: WorkbookCell[]) => {
+    async (cell: MacroCell, cellIndex: number, currentCells: WorkbookCell[], order: number) => {
       const input = findPrecedingOutput(currentCells, cellIndex);
       // A macro can run from ctx alone; error only when there is neither a
       // nearest measurement nor any upstream output to read.
@@ -426,6 +425,33 @@ export function useWorkbookExecution({
       setCellState(cell.id, { status: "running" });
       const startTime = performance.now();
 
+      // Snapshot the editor once per step, even if it changes between devices.
+      const draft = draftMacros.current.get(cell.id);
+      const inline =
+        draft?.macroId === cell.payload.macroId
+          ? { language: draft.language, code: encodeBase64(draft.code) }
+          : undefined;
+      const macroRuns: MacroRun[] = [];
+      const executeMacroOn = async (
+        data: Record<string, unknown>,
+        context: Record<string, unknown>,
+        deviceId?: string,
+      ) => {
+        let result;
+        try {
+          result = inline
+            ? await orpcClient.macros.executeMacroInline({ ...inline, data, context })
+            : await orpcClient.macros.executeMacro({ id: cell.payload.macroId, data, context });
+        } catch (err) {
+          throw new Error(parseApiError(err)?.message ?? "Macro execution failed");
+        }
+        const { macro_id: _id, output, ...details } = result;
+        macroRuns.push({ ...details, executionOrder: order, deviceId });
+        if (!result.success)
+          throw new Error(result.error ?? result.message ?? "Macro execution failed");
+        return output;
+      };
+
       // Multi-device input: the macro runs once per device's measurement,
       // serialized; devices whose measurement failed carry their error through.
       const inputResults = input?.deviceResults;
@@ -444,11 +470,7 @@ export function useWorkbookExecution({
             });
             settled.push({
               status: "fulfilled",
-              value: await executeMacroOn(
-                cell.payload.macroId,
-                r.data as Record<string, unknown>,
-                ns.ctx,
-              ),
+              value: await executeMacroOn(r.data as Record<string, unknown>, ns.ctx, r.deviceId),
             });
           } catch (err) {
             settled.push({ status: "rejected", reason: err });
@@ -477,6 +499,7 @@ export function useWorkbookExecution({
 
         if (successes.length === 0) {
           setCellState(cell.id, {
+            macroRuns,
             status: "error",
             error: failures[0]?.error ?? "Macro execution failed",
           });
@@ -486,7 +509,7 @@ export function useWorkbookExecution({
           });
         }
 
-        setCellState(cell.id, { status: "completed" });
+        setCellState(cell.id, { macroRuns, status: "completed" });
         return insertOutputAfterCell(currentCells, cell.id, {
           ...makeOutputCell(
             cell.id,
@@ -503,12 +526,12 @@ export function useWorkbookExecution({
           device: deviceContextFor(),
         });
         const output = await executeMacroOn(
-          cell.payload.macroId,
           (input?.data ?? {}) as Record<string, unknown>,
           ns.ctx,
+          inputResults?.[0]?.deviceId,
         );
         const executionTime = performance.now() - startTime;
-        setCellState(cell.id, { status: "completed" });
+        setCellState(cell.id, { macroRuns, status: "completed" });
         const singleInputIdentity = inputResults?.length === 1 ? inputResults[0] : undefined;
         return insertOutputAfterCell(currentCells, cell.id, {
           ...makeOutputCell(cell.id, output, executionTime, []),
@@ -529,7 +552,7 @@ export function useWorkbookExecution({
       } catch (err) {
         const executionTime = performance.now() - startTime;
         const message = err instanceof Error ? err.message : "Macro execution failed";
-        setCellState(cell.id, { status: "error", error: message });
+        setCellState(cell.id, { macroRuns, status: "error", error: message });
         const singleInputIdentity = inputResults?.length === 1 ? inputResults[0] : undefined;
         return insertOutputAfterCell(currentCells, cell.id, {
           ...makeErrorOutputCell(cell.id, message, executionTime),
@@ -549,7 +572,7 @@ export function useWorkbookExecution({
         });
       }
     },
-    [setCellState, executeMacroOn, deviceContextFor],
+    [setCellState, deviceContextFor],
   );
 
   const runQuestionCell = useCallback(
@@ -758,7 +781,7 @@ export function useWorkbookExecution({
         case "command":
           return runCommandCell(cell, currentCells);
         case "macro":
-          return runMacroCell(cell, cellIndex, currentCells);
+          return runMacroCell(cell, cellIndex, currentCells, order);
         case "question":
           return runQuestionCell(cell, currentCells);
         case "branch":
@@ -899,6 +922,7 @@ export function useWorkbookExecution({
     disconnect: disconnectAll,
     disconnectDevice,
 
+    registerDraftMacro,
     executionStates,
     isRunningAll,
     runCell,

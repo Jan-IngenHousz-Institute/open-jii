@@ -80,6 +80,7 @@ export function CellRenderer({
     case "macro":
       return (
         <MacroCellComponent
+          key={cell.payload.macroId}
           cell={cell}
           onUpdate={onUpdate}
           onDelete={onDelete}

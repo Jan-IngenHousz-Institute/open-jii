@@ -578,6 +578,106 @@ describe("useWorkbookExecution", () => {
       );
     });
 
+    it("keeps each inline failure and saved retry separate from the output data", async () => {
+      const proto = createProtocolCell();
+      const output = createOutputCell({ producedBy: proto.id, data: { light: 23 } });
+      const macro = createMacroCell();
+      const failure = {
+        success: false,
+        codeSource: "inline",
+        codeHash: "a".repeat(64),
+        error: "Missing light_value",
+        errorKind: "missing_input",
+        message: "Missing light_value",
+        missingKey: "light_value",
+        availableInputKeys: ["light"],
+      };
+      server.mount(contract.macros.executeMacroInline, {
+        body: { ...failure, macro_id: crypto.randomUUID() },
+      });
+      const saved = {
+        success: true,
+        codeSource: "saved",
+        codeHash: "b".repeat(64),
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      };
+      const fallback = server.mount(contract.macros.executeMacro, {
+        body: { ...saved, macro_id: macro.payload.macroId, output: { value: 23 } },
+      });
+      const { result, onCellsChange } = renderExecution([proto, output, macro]);
+      const unregister = result.current.registerDraftMacro(macro.id, {
+        ...macro.payload,
+        code: 'output["value"] = json["light_value"]',
+      });
+      await act(() => result.current.runCell(macro.id));
+      expect(result.current.executionStates[macro.id]).toMatchObject({
+        status: "error",
+        error: failure.error,
+      });
+      expect(fallback.called).toBe(false);
+
+      unregister();
+      await act(() => result.current.runCell(macro.id));
+      expect(fallback.params.id).toBe(macro.payload.macroId);
+      expect(result.current.executionStates[macro.id].macroRuns).toEqual([
+        { ...failure, executionOrder: 1 },
+        { ...saved, executionOrder: 2 },
+      ]);
+      const updated = onCellsChange.mock.calls[1][0] as WorkbookCell[];
+      expect(findOutput(updated, macro.id)?.data).toEqual({ value: 23 });
+    });
+
+    it("uses one editor revision for all devices and records both outcomes", async () => {
+      const proto = createProtocolCell();
+      const output = createOutputCell({
+        producedBy: proto.id,
+        data: { value: 1 },
+        deviceResults: [
+          { deviceId: "a", deviceLabel: "A", data: { value: 1 } },
+          { deviceId: "b", deviceLabel: "B", data: { value: 2 } },
+        ],
+      });
+      const macro = createMacroCell();
+      const { result } = renderExecution([proto, output, macro]);
+      result.current.registerDraftMacro(macro.id, { ...macro.payload, code: "first" });
+      let count = 0;
+      const inline = server.mount(contract.macros.executeMacroInline, {
+        body: () => {
+          result.current.registerDraftMacro(macro.id, { ...macro.payload, code: "changed" });
+          const revision = {
+            macro_id: crypto.randomUUID(),
+            codeHash: "a".repeat(64),
+            codeSource: "inline",
+          };
+          return ++count === 1
+            ? { ...revision, success: true, output: { value: 1 } }
+            : { ...revision, success: false, error: "Timeout", errorKind: "timeout" };
+        },
+      });
+      await act(() => result.current.runCell(macro.id));
+      expect(inline.calls.map(({ body }) => body)).toMatchObject([
+        { code: btoa("first"), data: { value: 1 } },
+        { code: btoa("first"), data: { value: 2 } },
+      ]);
+      expect(result.current.executionStates[macro.id].macroRuns).toMatchObject([
+        { executionOrder: 1, deviceId: "a", success: true, codeSource: "inline" },
+        { executionOrder: 1, deviceId: "b", success: false, errorKind: "timeout" },
+      ]);
+    });
+
+    it("never substitutes a saved script for a cleared editor", async () => {
+      const macro = createMacroCell();
+      const output = createOutputCell({ data: { value: 1 } });
+      const { result } = renderExecution([output, macro]);
+      result.current.registerDraftMacro(macro.id, { ...macro.payload, code: "" });
+      const fallback = server.mount(contract.macros.executeMacro);
+      const inline = server.mount(contract.macros.executeMacroInline, { status: 400 });
+      await act(() => result.current.runAll());
+      expect(inline.body).toMatchObject({ code: "" });
+      expect(fallback.called).toBe(false);
+      expect(result.current.executionStates[macro.id].status).toBe("error");
+    });
+
     it("executes macro with preceding output data", async () => {
       const proto = createProtocolCell();
       const output = createOutputCell({

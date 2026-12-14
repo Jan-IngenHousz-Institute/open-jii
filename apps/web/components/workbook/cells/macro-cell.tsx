@@ -10,7 +10,7 @@ import { useAutosave } from "@/hooks/useAutosave";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { decodeBase64, encodeBase64 } from "@/util/base64";
 import { Check, Code, Copy, ExternalLink, GitFork, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
 import type { MacroLanguage } from "@repo/api/domains/macro/macro.schema";
@@ -34,6 +34,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CellTitle } from "../cell-title";
 import { CellWrapper } from "../cell-wrapper";
+import { DraftMacroContext } from "../draft-macro-context";
 import { WorkbookCodeEditor } from "../workbook-code-editor";
 import { useWorkbookEntitySaved } from "../workbook-entity-saved-context";
 
@@ -107,6 +108,21 @@ export function MacroCellComponent({
     }
   }, [macroCode, localCode]);
 
+  const registerDraftMacro = useContext(DraftMacroContext);
+  const displayedCode = localCode ?? macroCode;
+  useLayoutEffect(() => {
+    if (!registerDraftMacro || useSnapshot || macroLoading || displayedCode == null) return;
+    return registerDraftMacro(cell.id, { macroId, language: displayLanguage, code: displayedCode });
+  }, [
+    registerDraftMacro,
+    useSnapshot,
+    macroLoading,
+    cell.id,
+    macroId,
+    displayLanguage,
+    displayedCode,
+  ]);
+
   // Mirror the protocol cell: persist via the shared `useAutosave` hook so a
   // failed save surfaces a toast and the indicator flips to "error" instead of
   // silently dropping the edit.
@@ -131,8 +147,7 @@ export function MacroCellComponent({
   });
 
   const handleCopy = () => {
-    const text = localCode ?? macroCode ?? "";
-    void copy(text);
+    void copy(displayedCode ?? "");
   };
 
   // Fork a macro the viewer does not own into an editable copy they do, then
@@ -361,9 +376,9 @@ export function MacroCellComponent({
         <div className="flex items-center justify-center py-6">
           <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
         </div>
-      ) : localCode != null || macroCode != null ? (
+      ) : displayedCode != null ? (
         <WorkbookCodeEditor
-          value={localCode ?? macroCode ?? ""}
+          value={displayedCode}
           onChange={isEditable ? setLocalCode : undefined}
           language={displayLanguage}
           minHeight={isEditable ? "120px" : "80px"}

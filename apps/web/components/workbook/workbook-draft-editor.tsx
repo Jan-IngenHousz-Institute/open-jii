@@ -17,6 +17,8 @@ import type { Workbook } from "@repo/api/domains/workbook/workbook.schema";
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { DraftMacroContext } from "./draft-macro-context";
+
 const AUTO_SAVE_DELAY = 1500;
 
 interface WorkbookDraftEditorProps {
@@ -162,6 +164,7 @@ export function WorkbookDraftEditor({
     connect,
     disconnect,
     disconnectDevice,
+    registerDraftMacro,
     executionStates,
     isRunningAll,
     runCell,
@@ -198,29 +201,31 @@ export function WorkbookDraftEditor({
   }, [cells, clearOutputs, t]);
 
   return (
-    <WorkbookEditor
-      cells={cells}
-      onCellsChange={handleCellsChange}
-      readOnly={!canEdit}
-      title={name}
-      executionStates={executionStates}
-      isConnected={isConnected}
-      isConnecting={isConnecting}
-      connectedDevices={connectedDevices}
-      sensorFamily={sensorFamily}
-      onSensorFamilyChange={setSensorFamily}
-      connectionType={connectionType}
-      onConnectionTypeChange={setConnectionType}
-      isRunningAll={isRunningAll}
-      onConnect={connect}
-      onDisconnect={disconnect}
-      onDisconnectDevice={disconnectDevice}
-      onRunAll={runAll}
-      onStopExecution={stopExecution}
-      onClearOutputs={handleClearOutputs}
-      onRunCell={handleRunCell}
-      promptedQuestionId={promptedQuestionId}
-      onQuestionAnswered={handleQuestionAnswered}
-    />
+    <DraftMacroContext.Provider value={registerDraftMacro}>
+      <WorkbookEditor
+        cells={cells}
+        onCellsChange={handleCellsChange}
+        readOnly={!canEdit}
+        title={name}
+        executionStates={executionStates}
+        isConnected={isConnected}
+        isConnecting={isConnecting}
+        connectedDevices={connectedDevices}
+        sensorFamily={sensorFamily}
+        onSensorFamilyChange={setSensorFamily}
+        connectionType={connectionType}
+        onConnectionTypeChange={setConnectionType}
+        isRunningAll={isRunningAll}
+        onConnect={connect}
+        onDisconnect={disconnect}
+        onDisconnectDevice={disconnectDevice}
+        onRunAll={runAll}
+        onStopExecution={stopExecution}
+        onClearOutputs={handleClearOutputs}
+        onRunCell={handleRunCell}
+        promptedQuestionId={promptedQuestionId}
+        onQuestionAnswered={handleQuestionAnswered}
+      />
+    </DraftMacroContext.Provider>
   );
 }
