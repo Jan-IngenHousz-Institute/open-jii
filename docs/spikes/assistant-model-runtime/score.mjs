@@ -7,6 +7,8 @@ const rows = readFileSync(new URL("./turns.jsonl", import.meta.url), "utf8")
   .trim()
   .split("\n")
   .map((line) => JSON.parse(line));
+// system.ai_gateway.usage grouped by service and tagged turn for synthetic-medium-20261214.
+const gateway = JSON.parse(readFileSync(new URL("./gateway.json", import.meta.url), "utf8"));
 const defaults = new Map(
   fixture.tools.map(({ name, inputSchema }) => [
     name,
@@ -63,6 +65,16 @@ for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
   const responses = route.path.endsWith("/responses");
   assert.equal(responses ? route.options.reasoningEffort : route.options.effort, "medium");
   for (const row of all) {
+    assert.deepEqual(
+      gateway["system.ai." + model][row.i],
+      [
+        row.requests.length,
+        sum(row.steps, (s) => s[0]),
+        sum(row.steps, (s) => s[1]),
+        sum(row.requests, (r) => r.cached ?? 0),
+      ],
+      model + " turn " + row.i,
+    );
     let returned = 0;
     for (const { status, wire } of row.requests) {
       assert.equal(status, 200);
