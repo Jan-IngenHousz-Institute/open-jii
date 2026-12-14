@@ -1,0 +1,208 @@
+import { ConfigService } from "@nestjs/config";
+import { randomUUID } from "node:crypto";
+
+import { contract } from "@repo/api/contract";
+import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
+import {
+  agentCreateRequests,
+  agentRunResults,
+  agentWrites,
+  eq,
+  organizationMembers,
+  sql,
+  workbooks,
+} from "@repo/database";
+
+import { AgentChangeStore } from "../agent-changes/agent-change-store.service";
+import { boundReport } from "../agent-changes/run-report";
+import { TestHarness } from "./test-harness";
+
+const app = TestHarness.App;
+let store: AgentChangeStore;
+let userId: string;
+let workbookId: string;
+beforeAll(async () => {
+  await app.setup({ useProductionBodyParser: true });
+  store = app.module.get(AgentChangeStore);
+  expect(app.module.get("MCP_CHANGE_STORE")).toBe(store);
+});
+beforeEach(async () => {
+  await app.beforeEach();
+  userId = await app.createTestUser();
+  workbookId = (
+    await app.createWorkbook({ createdBy: userId, name: "Light", visibility: "public" })
+  ).id;
+});
+afterEach(() => app.afterEach());
+afterAll(async () => app.teardown());
+
+function write() {
+  return {
+    userId,
+    clientId: randomUUID(),
+    clientName: "Assistant",
+    operation: "workbooks.createWorkbook",
+    targetKind: "workbook" as const,
+    idempotencyKey: randomUUID(),
+    input: { name: "Light", visibility: "public" },
+  };
+}
+
+it("reserves one pending write, replays a finished result and rejects changed input", async () => {
+  const request = write();
+  const attempts = await Promise.allSettled([store.begin(request), store.begin(request)]);
+  expect(attempts.filter((r) => r.status === "rejected")).toMatchObject([
+    { reason: { code: "idempotency_conflict" } },
+  ]);
+  const list = () => store.listForClient(userId, request.clientId);
+  const {
+    items: [pending],
+    totalCount,
+  } = await list();
+  expect(totalCount).toBe(1);
+  expect(pending).toMatchObject({
+    outcome: "pending",
+    targetId: null,
+    afterRevision: null,
+    clientName: request.clientName,
+  });
+  const response = { id: workbookId, name: "Light", revision: "1" };
+  await store.finish(pending.id, {
+    outcome: "succeeded",
+    targetId: workbookId,
+    targetName: response.name,
+    afterRevision: "1",
+    response,
+  });
+  await expect(
+    store.begin({ ...request, input: { visibility: "public", name: "Light" } }),
+  ).resolves.toEqual({ replayed: true, response });
+  await expect(store.begin({ ...request, input: {} })).rejects.toMatchObject({
+    code: "idempotency_conflict",
+  });
+  await expect(store.finish(pending.id, { outcome: "failed" })).rejects.toMatchObject({
+    status: 409,
+  });
+  expect((await list()).items).toEqual([
+    {
+      ...pending,
+      outcome: "succeeded",
+      targetName: response.name,
+      targetId: workbookId,
+      afterRevision: "1",
+    },
+  ]);
+  expect((await store.listForClient(userId, randomUUID())).totalCount).toBe(0);
+  expect((await store.listForClient(await app.createTestUser(), request.clientId)).totalCount).toBe(
+    0,
+  );
+  await app.database.delete(workbooks).where(eq(workbooks.id, workbookId));
+  await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
+it("allows retry after a confirmed failure and expires activity with its replay records", async () => {
+  const request = write();
+  const first = await store.begin(request);
+  if (first.replayed) throw new Error("Unexpected replay");
+  await store.finish(first.writeId, { outcome: "failed" });
+  expect((await store.begin(request)).replayed).toBe(false);
+  const page = await store.listForClient(userId, request.clientId, { pageSize: 1, page: 2 });
+  expect(page).toMatchObject({ totalCount: 2, totalPages: 2, items: [{ outcome: "failed" }] });
+  await app.database.update(agentWrites).set({ createdAt: sql`now() - interval '91 days'` });
+  expect((await store.listForClient(userId, request.clientId)).items).toEqual([]);
+  await store.purge();
+  expect(await app.database.select().from(agentWrites)).toHaveLength(0);
+  expect(await app.database.select().from(agentCreateRequests)).toHaveLength(0);
+});
+
+function report() {
+  return {
+    ...agentChangeFixture(userId).success,
+    workbookId,
+    startedAt: new Date(Date.now() - 10000).toISOString(),
+    finishedAt: new Date().toISOString(),
+  };
+}
+
+it("requires a live cookie for uploads and stores the result apart from the draft", async () => {
+  const { workbookId: id, ...body } = report();
+  const path = app.resolveOrpcPath(contract.agentChanges.recordRunResult, { workbookId: id });
+  const origin = app.module.get(ConfigService).getOrThrow<string[]>("cors.options.origin")[0];
+  const send = () =>
+    app.post(path).withAuth(userId).set("Origin", origin).set("Cookie", "test=fixture");
+  await send().send(body).expect(403);
+  await send().unset("Authorization").set("x-api-key", "fixture").send(body).expect(403);
+  await send().unset("Authorization").unset("Origin").send(body).expect(403);
+  const response = await send().unset("Authorization").send(body).expect(200);
+  expect(zRunResult.parse(response.body)).toMatchObject({ ranBy: userId, report: body });
+  expect(app.sessionLookup).toHaveBeenCalledWith({
+    headers: expect.any(Headers),
+    query: { disableCookieCache: true, disableRefresh: true },
+  });
+  expect(await app.database.select().from(workbooks)).toMatchObject([{ revision: "1", cells: [] }]);
+  await app.database.delete(workbooks).where(eq(workbooks.id, id));
+  expect(await app.database.select().from(agentRunResults)).toEqual([]);
+});
+
+it("deduplicates on the original input, fences by runner and membership, and purges after seven days", async () => {
+  const input = report();
+  input.steps[0].output = "é".repeat(2048);
+  const upload = () => store.recordRunResult(userId, input);
+  const [first, again] = await Promise.all([upload(), upload()]);
+  expect(first).toEqual(again);
+  expect(first.report.steps[0]).toMatchObject({ outputTruncated: true });
+  expect(first.report.steps[0]).not.toHaveProperty("output");
+  expect(Date.parse(first.expiresAt) - Date.parse(first.recordedAt)).toBe(7 * 86400000);
+  expect(await store.getRunResult(userId, { workbookId })).toEqual(first);
+  const other = await app.createTestUser();
+  await expect(store.getRunResult(other, input)).rejects.toMatchObject({ code: "access_lost" });
+  await app.database
+    .insert(organizationMembers)
+    .values({ organizationId: first.organizationId, userId: other, role: "member" });
+  await expect(store.getRunResult(other, input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect((await store.recordRunResult(other, input)).ranBy).toBe(other);
+  input.steps[0].output = "é".repeat(2049);
+  await expect(upload()).rejects.toMatchObject({ code: "idempotency_conflict" });
+  await app.database.delete(organizationMembers).where(eq(organizationMembers.userId, other));
+  await expect(store.getRunResult(other, input)).rejects.toMatchObject({ code: "access_lost" });
+  await app.database.update(agentRunResults).set({ expiresAt: sql`now()` });
+  await expect(store.getRunResult(userId, input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await store.purge();
+  expect(await app.database.select().from(agentRunResults)).toEqual([]);
+  const old = new Date(Date.now() - 8 * 86400000).toISOString();
+  await expect(
+    store.recordRunResult(userId, { ...input, startedAt: old, finishedAt: old }),
+  ).rejects.toMatchObject({ status: 400 });
+});
+
+it("keeps the failure and recent branch decisions under both budgets", () => {
+  const { success, failure } = agentChangeFixture(userId);
+  const failed = failure.steps[2];
+  if (failed.kind !== "macro" || !failed.error) throw new Error("Expected failed macro");
+  failed.error.message = "x".repeat(270000);
+  failed.error.availableInputKeys = ["light", "x".repeat(5000)];
+  failure.steps = [
+    ...Array.from({ length: 300 }, () => success.steps[1]),
+    success.steps[3],
+    failed,
+  ];
+  const bounded = boundReport(failure);
+  expect(bounded.stepsTruncated).toBe(true);
+  expect(bounded.steps).toHaveLength(256);
+  expect(Buffer.byteLength(JSON.stringify(bounded))).toBeLessThanOrEqual(256 * 1024);
+  expect(bounded.steps.slice(-2)).toMatchObject([
+    { kind: "branch" },
+    {
+      kind: "macro",
+      macro: failed.macro,
+      error: {
+        missingKey: "light_value",
+        availableInputKeys: ["light"],
+        message: expect.stringContaining("[truncated]"),
+      },
+    },
+  ]);
+  failure.steps.push(success.steps[0]);
+  expect(() => boundReport(failure)).toThrow(/in-flight/);
+});
