@@ -10,11 +10,12 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
+import { onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { env } from "~/env";
-import type { connectedAppsKey as getConnectedAppsKey } from "~/hooks/auth/connected-apps-query";
+import type { connectedAppsKey as getConnectedAppsKey } from "~/hooks/auth/useConnectedApps/useConnectedApps";
 
 import type { useSession as useAuthSession } from "@repo/auth/client";
 import { createInstance } from "@repo/i18n/client";
@@ -49,7 +50,7 @@ let useSession: typeof useAuthSession;
 
 beforeAll(async () => {
   ({ useSession } = await import("@repo/auth/client"));
-  ({ connectedAppsKey } = await import("~/hooks/auth/connected-apps-query"));
+  ({ connectedAppsKey } = await import("~/hooks/auth/useConnectedApps/useConnectedApps"));
   ({ ConnectedAppsCard } = await import("./connected-apps-card"));
   await i18n.init({
     lng: "en-US",
@@ -199,6 +200,40 @@ it("offers a retry when the list fails", async () => {
   expect(await screen.findByText(empty)).toBeVisible();
 });
 
+it("keeps a loaded list and its open dialog on a temporary list refresh failure", async () => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const { queryClient } = showCard();
+  const user = userEvent.setup();
+  const dialog = await openDisconnect(user);
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  server.use(http.get(approvalsUrl, () => new HttpResponse(null, { status: 503 })));
+  await act(() => queryClient.refetchQueries({ queryKey: connectedAppsKey(approval.userId) }));
+
+  expect(cancel).toHaveFocus();
+  expect(dialog.getByText(notebook)).toBeVisible();
+  await user.click(cancel);
+  expect(screen.getByText(notebook)).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it.each([401, 403])("hides stale approvals when a list refresh returns %s", async (status) => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const { queryClient } = showCard();
+  const user = userEvent.setup();
+  await openDisconnect(user);
+  server.use(http.get(approvalsUrl, () => new HttpResponse(null, { status })));
+  await act(() => queryClient.refetchQueries({ queryKey: connectedAppsKey(approval.userId) }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your connected apps.");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  mountApps();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(empty)).toBeVisible();
+});
+
 it("lets the researcher cancel the confirmation without disconnecting the app", async () => {
   mountApps([createOAuthApproval(), notebook]);
   const received = vi.fn();
@@ -285,6 +320,46 @@ it("keeps the confirmation actionable if both disconnect and the follow-up read 
   server.use(http.post(disconnectUrl, () => new HttpResponse(null, { status: 200 })));
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
   expect(await screen.findByText(empty)).toBeVisible();
+});
+
+it("lets the user retry without waiting for reconnect when the recovery read goes offline", async () => {
+  const approval = createOAuthApproval();
+  mountApps([approval, notebook]);
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: 3, staleTime: 30_000 } });
+  const user = userEvent.setup();
+  showCard(i18n, queryClient);
+  const dialog = await openDisconnect(user);
+  const confirm = dialog.getByRole("button", { name: "Disconnect" });
+  const remove = vi.fn(() => HttpResponse.error());
+  const reconcile = vi.fn(() => {
+    onlineManager.setOnline(false);
+    return HttpResponse.error();
+  });
+  server.use(http.post(disconnectUrl, remove), http.get(approvalsUrl, reconcile));
+  try {
+    await user.click(confirm);
+    expect(await dialog.findByRole("alert", {}, { timeout: 1500 })).toHaveTextContent(
+      "Could not disconnect the app. Please try again.",
+    );
+    expect(onlineManager.isOnline()).toBe(false);
+    expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(confirm).toBeEnabled();
+    expect(reconcile).toHaveBeenCalledOnce();
+    await user.click(confirm);
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus());
+    expect(queryClient.isMutating()).toBe(0);
+    expect(remove).toHaveBeenCalledOnce();
+  } finally {
+    mountApps([approval, notebook]);
+    act(() => onlineManager.setOnline(true));
+  }
+  expect(remove).toHaveBeenCalledOnce();
+  const retry = vi.fn(() => new HttpResponse(null, { status: 200 }));
+  server.use(http.post(disconnectUrl, retry));
+  await user.click(confirm);
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(retry).toHaveBeenCalledOnce();
 });
 
 it("drops the confirmation if reconciliation returns another account's approvals", async () => {
@@ -444,9 +519,9 @@ it("sends one removal for two activations before the button can rerender", async
   expect(submitted).toHaveBeenCalledOnce();
 });
 
-it("keeps keyboard focus and blocks disconnect until a visibility recheck confirms the account", async () => {
+it("keeps the list and focused confirmation available throughout a visibility recheck", async () => {
   const recheck = Promise.withResolvers<Response>();
-  const submitted = vi.fn();
+  const started = Promise.withResolvers<void>();
   mountApps([createOAuthApproval(), notebook]);
   const user = userEvent.setup();
   showCard();
@@ -456,23 +531,24 @@ it("keeps keyboard focus and blocks disconnect until a visibility recheck confir
   expect(confirm).toHaveFocus();
 
   server.use(
-    http.get(`${authUrl}/get-session`, () => recheck.promise),
-    http.post(disconnectUrl, submitted),
+    http.get(`${authUrl}/get-session`, () => {
+      started.resolve();
+      return recheck.promise;
+    }),
   );
-  act(() => {
+  await act(async () => {
     document.dispatchEvent(new Event("visibilitychange"));
+    await started.promise;
   });
-  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
-  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  const card = within(screen.getByTestId("connected-apps-card"));
+  expect(card.getByText(notebook)).toBeVisible();
+  expect(dialog.getByText(notebook)).toBeVisible();
   expect(confirm).toHaveFocus();
-  expect(confirm).toHaveAttribute("aria-disabled", "true");
-  await user.keyboard("{Enter}");
-  expect(submitted).not.toHaveBeenCalled();
+  expect(confirm).toBeEnabled();
+  expect(confirm).not.toHaveAttribute("aria-disabled", "true");
+  expect(screen.queryByText("Loading connected apps")).not.toBeInTheDocument();
 
   recheck.resolve(HttpResponse.json(createSession()));
-  expect(await dialog.findByText(notebook)).toBeVisible();
-  expect(confirm).toHaveFocus();
-  expect(confirm).not.toHaveAttribute("aria-disabled", "true");
   await user.keyboard("{Escape}");
   await waitFor(() =>
     expect(screen.getByRole("button", { name: disconnectLabel(notebook) })).toHaveFocus(),
@@ -483,10 +559,9 @@ it.each([
   ["a network error", () => HttpResponse.error()],
   ["a service outage", () => new HttpResponse(null, { status: 503 })],
 ] as const)(
-  "hides account details after %s and lets the user retry the session check",
+  "retains the dialog, focus and loaded approvals after %s during a session refresh",
   async (_, fail) => {
-    const approval = createOAuthApproval();
-    mountApps([approval, notebook]);
+    mountApps([createOAuthApproval(), notebook]);
     const user = userEvent.setup();
     const session = renderHook(() => useSession());
     showCard();
@@ -496,33 +571,30 @@ it.each([
     await act(() => session.result.current.refetch());
 
     expect(cancel).toHaveFocus();
-    expect(screen.queryByText(notebook)).not.toBeInTheDocument();
-    expect(dialog.getByRole("alert")).toHaveTextContent("Could not load your connected apps.");
-    server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
-    await user.click(dialog.getByRole("button", { name: "Try again" }));
-    expect(await dialog.findByText(notebook)).toBeVisible();
-    expect(cancel).toHaveFocus();
-
+    expect(dialog.getByText(notebook)).toBeVisible();
     expect(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+    await user.click(cancel);
+    expect(screen.getByText(notebook)).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   },
 );
 
 it.each([
   ["sign-out", () => HttpResponse.json(null)],
   ["a refused session check", () => new HttpResponse(null, { status: 403 })],
-] as const)("drops the dialog and cached approvals on %s", async (_, reply) => {
+] as const)("hides the dialog and approvals on %s", async (_, reply) => {
   const approval = createOAuthApproval();
   mountApps([approval, notebook]);
   const user = userEvent.setup();
   const session = renderHook(() => useSession());
-  const { queryClient } = showCard();
+  showCard();
   await openDisconnect(user);
 
   server.use(http.get(`${authUrl}/get-session`, reply));
   await act(() => session.result.current.refetch());
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
-  expect(queryClient.getQueryState(connectedAppsKey(approval.userId))).toBeUndefined();
+  expect(screen.queryByRole("button", { name: disconnectLabel(notebook) })).not.toBeInTheDocument();
 });
 
 it("keeps an in-flight disconnect unavailable across a same-account session recheck", async () => {
@@ -549,12 +621,13 @@ it("keeps an in-flight disconnect unavailable across a same-account session rech
   act(() => {
     void session.result.current.refetch();
   });
-  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
+  await waitFor(() => expect(session.result.current.isRefetching).toBe(true));
   expect(dialog.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
-  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(dialog.getByText(notebook)).toBeVisible();
 
   recheck.resolve(HttpResponse.json(createSession()));
-  expect(await dialog.findByText(notebook)).toBeVisible();
+  await waitFor(() => expect(session.result.current.isRefetching).toBe(false));
+  expect(dialog.getByText(notebook)).toBeVisible();
   const action = dialog.getByRole("button", { name: "Disconnecting…" });
   expect(action).toBeDisabled();
   await user.click(action);
@@ -602,9 +675,9 @@ it("drops the old account's pending disconnect and its late failure when the acc
   act(() => {
     void session.result.current.refetch();
   });
-  expect(await dialog.findByText("Loading connected apps")).toBeVisible();
+  await waitFor(() => expect(session.result.current.isRefetching).toBe(true));
   expect(dialog.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
-  expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  expect(dialog.getByText(notebook)).toBeVisible();
   mountApps([bobApproval, fieldApp]);
   recheck.resolve(HttpResponse.json(bob));
 
@@ -741,7 +814,8 @@ it("rejects foreign approvals and drops old data when another tab signs in", asy
   const oldRequest = await oldReadStarted.promise;
   const sessionCheck = session.result.current.refetch();
   await act(() => flipStarted.promise);
-  expect(card.getByRole("status")).toHaveTextContent("Loading connected apps");
+  expect(card.queryByText(notebook)).not.toBeInTheDocument();
+  expect(card.queryByText(fieldApp)).not.toBeInTheDocument();
   server.use(http.get(approvalsUrl, () => HttpResponse.json([bobApproval])));
   await act(async () => {
     sessionReply.resolve(HttpResponse.json(bob));
@@ -752,6 +826,6 @@ it("rejects foreign approvals and drops old data when another tab signs in", asy
   delayedList.resolve(HttpResponse.json([aliceApproval]));
   await lateRead;
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
-  expect(queryClient.getQueryState(aliceKey)).toBeUndefined();
+  expect(queryClient.getQueryData(aliceKey) ?? null).toBeNull();
   expect(queryClient.getQueryData(bobKey)).toMatchObject([{ id: bobApproval.id }]);
 });

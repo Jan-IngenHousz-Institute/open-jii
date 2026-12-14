@@ -30,6 +30,15 @@ interface Principal {
   isPending: boolean;
 }
 
+function usePrincipalSource() {
+  const { data, error, isPending } = useSession();
+  // Better Auth can retain the previous session on a 403 as well as a transient outage.
+  if (error?.status === 401 || error?.status === 403) {
+    return { session: null, isPending: false };
+  }
+  return { session: data, isPending };
+}
+
 /**
  * Who principal-scoped queries are for. The browser's session wins once it has
  * loaded; until then the server's answer stands in, and outside the platform
@@ -37,7 +46,7 @@ interface Principal {
  */
 export function usePrincipal(): Principal {
   const serverPrincipal = useContext(ServerPrincipalContext);
-  const { data: session, isPending } = useSession();
+  const { session, isPending } = usePrincipalSource();
 
   if (!isPending) {
     return { userId: session?.user.id, isPending: false };
@@ -51,7 +60,7 @@ export function usePrincipal(): Principal {
 /** The session rendered by the platform until Better Auth resolves the browser's session. */
 export function usePrincipalSession() {
   const serverPrincipal = useContext(ServerPrincipalContext);
-  const { data: session, isPending } = useSession();
+  const { session, isPending } = usePrincipalSource();
   if (isPending && serverPrincipal) return serverPrincipal;
   return { userId: session?.user.id, sessionId: session?.session.id };
 }

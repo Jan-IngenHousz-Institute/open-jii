@@ -40,6 +40,27 @@ describe("usePrincipal", () => {
     expect(result.current.session).toEqual({ userId: "user-1", sessionId: "server-session" });
   });
 
+  it.each([401, 403, 503])("resolves both hooks consistently after a session %s", (status) => {
+    vi.mocked(useSession).mockReturnValue(
+      createUseSessionResult({
+        data: createSession({ user: { id: "user-2" } }),
+        error: Object.assign(new Error("Failed"), { status, statusText: "Failed", error: {} }),
+      }),
+    );
+
+    const { result } = renderHook(
+      () => ({ principal: usePrincipal(), session: usePrincipalSession() }),
+      { wrapper: ServerUser },
+    );
+
+    const userId = status === 503 ? "user-2" : undefined;
+    expect(result.current.principal).toEqual({ userId, isPending: false });
+    expect(result.current.session).toEqual({
+      userId,
+      sessionId: status === 503 ? "session-1" : undefined,
+    });
+  });
+
   it("lets the browser's session win once it has loaded", () => {
     vi.mocked(useSession).mockReturnValue(
       createUseSessionResult({ data: createSession({ user: { id: "user-2" } }) }),
