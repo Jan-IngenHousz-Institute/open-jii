@@ -648,10 +648,14 @@ describe("WorkbookController", () => {
       const path = testApp.resolveOrpcPath(contract.workbooks.publishWorkbookVersion, {
         id: workbookId,
       });
-      const response = await testApp.post(path).withAuth(testUserId).expect(StatusCodes.OK);
+      const response = await testApp
+        .post(path)
+        .withAuth(testUserId)
+        .send({ expectedRevision: "3" })
+        .expect(StatusCodes.OK);
 
       expect(response.body).toMatchObject({ id: version.id, workbookId, version: 2 });
-      expect(execute).toHaveBeenCalledWith(workbookId, testUserId);
+      expect(execute).toHaveBeenCalledWith(workbookId, testUserId, { expectedRevision: "3" });
     });
 
     it("should return 404 for non-existent workbook", async () => {
