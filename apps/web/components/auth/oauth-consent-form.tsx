@@ -38,11 +38,7 @@ type OAuthConsentFormProps =
 export function OAuthConsentForm(props: OAuthConsentFormProps) {
   const { t } = useTranslation();
   const [submissionError, setSubmissionError] = useState<ConsentError>();
-  const [allowWrites, setAllowWrites] = useState(
-    "app" in props &&
-      !!props.app.hadWriteGrant &&
-      props.app.permissionKeys.includes("auth.consent.write"),
-  );
+  const [allowWrites, setAllowWrites] = useState(false);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<"approved" | "declined">();
   const submitStarted = useRef(false);

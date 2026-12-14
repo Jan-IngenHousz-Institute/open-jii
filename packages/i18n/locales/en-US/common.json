@@ -1070,9 +1070,9 @@
     "lastUsed": "Last used",
     "passkeyError": "Passkey sign-in failed. Please try again.",
     "consent": {
-      "changes": "If you also allow changes, {{app}} can create, edit and publish anything you can edit in openJII. It can also share your work, invite people and change who can see your work. Moving an experiment to a new workbook version changes what is run in the field. {{app}} cannot delete anything or run macros and protocols. openJII lists every change {{app}} makes under Connected apps. Disconnecting stops further changes but does not undo changes already made.",
+      "changes": "If you also allow changes, {{app}} can create, edit and publish anything you can edit in openJII. It can also share your work, devices, device groups and calibration definitions, invite people and change who can see your work. Moving an experiment to a new workbook version changes what is run in the field. {{app}} cannot delete anything or run macros and protocols. openJII lists every change {{app}} makes under Connected apps. Disconnecting stops further changes but does not undo changes already made.",
       "share": "If you approve, {{app}} can read what you can open in openJII, including private experiments, measurements and visible contributor details. It can also read your name, email and organisation memberships and roles. It can also read the results of draft runs you start in the editor. openJII sends the results to {{app}} and its provider. You decide whether to share this data and are responsible for that choice. Check the provider's terms before approving. Disconnecting will not take back data already shared.",
-      "removeWrites": "This app can already make changes. Uncheck the box and select Approve to remove write access.",
+      "removeWrites": "You allowed changes before. Select the box again to keep write access. If you leave it unchecked and select Approve, the app loses write access.",
       "loseWrites": "Approving this request removes the app’s current write access.",
       "allowWrites": "Allow changes (optional)",
       "write": "Can create, edit, publish and share work you can edit, invite people and change visibility",

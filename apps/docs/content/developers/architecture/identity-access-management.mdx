@@ -132,8 +132,8 @@ organization's ID and name and your role.
 
 Where [direct writes](/developers/design-decisions/agent-writes-adr) are
 enabled, the researcher can opt into `openjii:write` at connection time.
-Request it alongside `openjii:read`. The checkbox starts unchecked for a new
-connection and reflects the current grant on renewal. When a researcher
+Request it alongside `openjii:read`. The checkbox starts unchecked each time,
+including on renewal. The page shows any previous write permission. When a researcher
 declines writes, future requests for both scopes get read access alone.
 Use `prompt=consent` to let the researcher review that choice.
 

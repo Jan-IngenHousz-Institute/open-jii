@@ -175,7 +175,7 @@ describe("App consent", () => {
     },
   );
 
-  it("shows an existing grant checked and explains how to withdraw it", async () => {
+  it("starts renewal unchecked and explains the effect on existing write access", async () => {
     mountApp();
     server.use(
       http.get(`${provider}/get-consents`, () =>
@@ -185,7 +185,10 @@ describe("App consent", () => {
       ),
     );
     await showConsent(request({ scope: "openid openjii:read openjii:write", prompt: "consent" }));
-    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(
+      screen.getByText(/share your work, devices, device groups and calibration definitions/),
+    ).toBeVisible();
     expect(screen.getByText(common.auth.consent.removeWrites)).toBeVisible();
   });
   it("warns before replacing a write grant with an unrelated read request", async () => {
