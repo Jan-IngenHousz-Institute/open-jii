@@ -1,3 +1,4 @@
+import { BrowserPrincipalProvider } from "@/components/auth/principal-context";
 import { ListDepartureProvider } from "@/components/navigation/list-departure/list-departure";
 import { inter, jetbrainsMono } from "@/lib/fonts/families";
 import { INDEXABLE, SITE_URL } from "@/lib/site-url";
@@ -90,7 +91,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         >
           <PostHogProvider>
             <ListDepartureProvider>
-              {children}
+              <BrowserPrincipalProvider>{children}</BrowserPrincipalProvider>
               <CookieBanner />
             </ListDepartureProvider>
           </PostHogProvider>
