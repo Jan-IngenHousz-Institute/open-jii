@@ -50,45 +50,84 @@ a workbook version and pinning one to an experiment are outside this first wave.
 Papers, private uploads and memory stay out of external discovery. Paper answers
 are later work for the in-app assistant.
 
+### Who can act
+
+Only the researcher's interactive openJII session may list pending proposals,
+approve, decline or record a run result. Verify how the session was authenticated.
+Better Auth can create a session for an API key. Refuse those sessions, OAuth
+bearer credentials and the MCP operation principal on all four routes. Check
+the request origin for CSRF protection only. It cannot prove who signed in.
+
+The external client receives a browser link to the same review the in-app panel
+opens. Opening it, accepting a client prompt or sending a model's "yes" grants
+no approval. Framework tool approvals such as `@nestjs/ai`'s `approve(key)`
+are a UI step only and never authorize a save. An agent driving the researcher's
+own browser could still click Approve. A passkey challenge at approval is an
+option for a later wave.
+
+### Prepare a proposal
+
+1. Derive account, client and grant from trusted authentication context.
+   The in-app client uses the interactive session grant. For an external
+   client, bind the credential to the OAuth consent row ID and generation at
+   issuance, including on refresh. Preserve that binding across refreshes.
+   Today's verifier exposes user, client, scopes and expiry alone. Require
+   verified issuance data before accepting writes. Reject credentials without
+   it. Check `openjii:write` on both credential and current grant, and compare
+   both the ID and generation under the consent store's account and grant locks.
+   Increment the generation on scope changes. Disconnect invalidates the grant
+   immediately. Reconnecting creates a new grant that cannot revive old
+   credentials or proposals.
+2. Within that account, client and grant generation, reserve the idempotency
+   key under a unique constraint. Look it up before validation, revision checks,
+   metering or replacement. Compare the canonical request including
+   `replacesProposalId`. Different content returns `idempotency_conflict`.
+   An identical retry returns the original proposal and any receipt, even if a
+   source has since changed. This also handles a lost reply to a replacement.
+3. For a new key, parse the change and reject invalid base64 or decoded source
+   that is invalid UTF-8. Check access to each saved reference and validate
+   workbook changes with `validateWorkbook`, even if the agent skipped the
+   validation tool. Reject blocking errors. Store the immutable validated
+   payload with its account, client, grant, generation and expiry. Compute
+   `payloadHash` as lowercase SHA-256 over the UTF-8 RFC 8785 canonical JSON
+   of `{change, organizationId, visibility}`, including all source revisions.
+   Review, trial and commit use that same payload.
+4. A new proposal is `pending` for 24 hours by the server clock. This gives
+   the researcher time to connect a device and try the edit. Editing requires
+   a new key and proposal. Atomically mark the old pending one `replaced`
+   only for the same account, client, grant generation, organization, change
+   kind and target. Match the target ID for updates or the same creation
+   request and copy source for creates. Other targets need independent reviews.
+
 ### Review and commit
 
-1. The server validates the proposal and records an immutable `pending` request.
-   Bind it to the authenticated account, originating client, grant identity and
-   generation, chosen organization, source revisions and SHA-256 payload hash.
-   Hash the canonical JSON of the parsed change, destination, visibility and
-   revision references with sorted object keys and preserved array order.
-   Derive identity and grant from trusted request context. The in-app client
-   uses the researcher's first-party session grant.
-2. The external client gets a browser review link. The in-app panel opens the
-   same review. Show the account, client, destination, exact changes including
-   decoded source, revisions, visibility, side effects and expiry. Only the
-   signed-in researcher can list pending changes, approve or decline through
-   the openJII UI. Require a first-party session and check the request origin.
-   Opening the link, accepting a client prompt or sending a model's "yes"
-   grants no approval.
-3. An edit creates a fresh proposal and key. Atomically mark the old pending
-   one `replaced`. Decline marks it `declined`. A pending proposal becomes
-   `expired` after 15 minutes by the server clock. None of these states can
-   commit. Declining a workbook leaves earlier macro saves intact.
-4. Approval submits only the proposal ID and the hash shown at review. Lock the
-   proposal and check that binding again. In the save transaction, recheck
-   expiry, active account, original live grant, organization membership, role,
-   resource permissions, privacy and every dependency against current rows.
-   Serialize with grant removal and source edits. Check the copy source, update
-   target, draft, protocol and macro revisions as applicable. Reject
-   lost access. On revision mismatch return `stale_source` with instructions
-   to refresh the changed source and submit a replacement for review.
-5. Commit the resource, audit record, receipt and transition to `committed`
-   together. A failed transaction grants no reusable approval. A retry must
-   pass the checks again. All terminal states are final.
+Show the account, client, organization, visibility, expiry, source revisions,
+side effects and exact diff. Display decoded source and flag bidirectional
+controls and invisible characters with their escaped values. Command cells
+are allowed. Name each as a device action and show the raw command before a
+trial or save.
 
-Scope the idempotency key to the account, client and grant. Enforce uniqueness
-in storage and compare the original request including any replacement ID.
-The same key and content return the original proposal, including its receipt
-after commit. Different content returns `idempotency_conflict`. Concurrent
-approvals can produce only one receipt. After a lost reply, status returns the
-original IDs and links to the authorized researcher or originating grant.
-The workbook receipt includes the workbook link and the referenced macro links.
+Approve and decline both submit the proposal ID and displayed payload hash.
+Lock the proposal and verify the binding. Refuse `hash_mismatch` or
+`access_lost`. A matching repeat approval returns the original receipt,
+including after a concurrent approval. Incompatible transitions return
+`already_committed`, `expired`, `declined` or `replaced` as applicable.
+Declining a workbook leaves earlier macro saves intact.
+
+For a new approval, lock the original grant and dependency rows in the save
+transaction. Serialize with revocation, scope changes and source edits. Recheck
+expiry, active account, original grant ID, generation and write permission,
+membership, role, resource access and privacy. Revalidate the stored change
+and compare all copy sources, update targets, protocols and macros. On
+`stale_source`, refresh the changed source and submit a replacement for review.
+
+Commit the resource, audit record, single receipt and transition to `committed`
+together. A rollback leaves no reusable approval. After a lost reply, status
+returns the original IDs and links to the authorized researcher or originating
+grant. A workbook receipt includes the workbook link and referenced macro links.
+Approval checks dependencies at save time. It does not pin them. Another owner
+can subsequently change a referenced macro, and the next live lookup uses the
+latest code.
 
 ### Tools and permissions
 
@@ -110,9 +149,12 @@ explain private measurement access, copies held by the client and the separate
 approval for each save. Offer the optional scope in both OAuth and MCP metadata.
 Existing read grants stay read-only.
 
-Issued bearer credentials can still read for up to 15 minutes. Check the live
-grant when proposing and committing. Disconnect or scope removal must stop
-writes immediately. Reconnecting cannot revive an earlier grant's proposals.
+Release run-result reads only after the same consent update. In the read
+handler require `openjii:read` and either proof of consent to the new terms or
+`openjii:write`. Bind the consent version to issuance so refreshing a legacy
+read grant alone never qualifies. An eligible bearer credential can still read
+for up to 15 minutes after disconnect, subject to current resource access.
+Writes stop immediately.
 
 ### Validate and save the draft
 
@@ -130,9 +172,14 @@ which can publish a new snapshot and pin it to the experiment (OJD-2599).
 Use the standalone create and PATCH semantics only. Save authored cells and
 keep answers, generated outputs and evaluated paths out of the draft, including
 during autosave in this workflow. Never invoke publish, attach or upgrade.
-Capture the expected `updatedAt` for each source and the SHA-256 hash of decoded
-source bytes for macros. The existing update checks only the ID. The proposal
-transaction must lock and compare revisions itself before updating the row.
+
+The storage migration must give workbooks, protocols and macros a monotonic
+row revision incremented on every edit. Expose it as a positive decimal
+string in reads and receipts. Postgres timestamps retain microseconds while
+API timestamps lose them, and two edits can share a millisecond. Compare the
+row revision under lock, plus the SHA-256 of decoded source bytes for macros.
+The existing workbook update checks only the ID. The proposal transaction
+must perform the comparison itself.
 
 After commit, invalidate the workbook and referenced macro queries. Notify open
 tabs and refetch on focus. Adopt a fresh copy only in a clean, idle editor.
@@ -142,71 +189,122 @@ an edit. A refetch alone cannot prevent an older autosave from winning a race.
 Require the same conditional write on editor saves for these drafts before
 rollout (OJD-2788). A stale writer must refresh and reconcile.
 
-### Only the researcher runs the workbook
+### Connected runs and trials
 
-Open the standalone draft, finish saving and connect a device through Web Serial
-or Web Bluetooth. Only the researcher starts the run in `WorkbookDraftEditor`.
-Without a connected device there is no run in this workflow. Neither agent
-can issue run commands, supply readings or start a server replay.
+Only the researcher starts Run All in the standalone `WorkbookDraftEditor`.
+Today the header checks for cells alone. Also require a connected Web Serial
+or Web Bluetooth device on entry, including keyboard actions, and recheck
+at execution. Only connected Run All attempts in this workflow produce a
+report. Running a single cell produces none. Neither agent can issue commands
+to run code or take readings. There is no supplied input or server replay.
 
-`useWorkbookExecution` reads the device, prompts for answers, evaluates branches
-and calls the normal execute-by-ID route for macro cells. Keep the existing
-[macro sandbox](/developers/design-decisions/macro-sandbox-adr) and its limits.
-An immediate rerun must resolve the latest committed code. The old ID lookup
-cached scripts for five minutes on each of one to three backend tasks. Updating
-one task left the others free to run stale code. Live execution now reads the
-script and its save time from Postgres by primary key on every request.
+Freeze the displayed draft at start. For unchanged cells record
+`draftRevision` with `kind: "saved"` and the workbook revision. For unsaved
+cells use `kind: "unsaved"`, the saved `baseRevision` and `cellsHash`, the
+SHA-256 of RFC 8785 canonical authored cells in UTF-8. An `update_workbook`
+trial substitutes the proposed cells in memory and includes `proposalId` and
+`payloadHash` in `draftRevision.proposal`. Keep trials separate from autosave.
+Restore local work after the trial. A macro override alone leaves the workbook
+revision unchanged.
+
+The editor runs the exact source the researcher sees (OJD-1452). Record
+`codeSource` from the execute response and the lowercase SHA-256 `codeHash`
+of the decoded bytes on success and failure.
+
+- **Saved.** An ordinary live reference resolves the latest saved code by ID.
+  Record its ID and UTC `updatedAt`. Refresh clean cells before a rerun. If
+  the cell displays an explicit source buffer, run those bytes inline even
+  when they happen to match a save.
+- **Inline.** The researcher can try unsaved code through inline execution.
+  To try an `update_macro`, substitute the proposed source in the cell with
+  the same macro ID. For `create_macro`, use a temporary cell in an existing
+  private draft with the proposed language and code. Omit the macro ID until
+  commit. Record the proposal ID and payload hash together on the macro step
+  only for exact proposal code. Local edits remove that attribution. Inline
+  code has no save time.
+- **Snapshot.** Published execution has a macro ID and hash without a live
+  timestamp. This workflow never publishes a version.
+
+Keep the [macro sandbox](/developers/design-decisions/macro-sandbox-adr)
+and its limits. A five-minute cache by ID on each of one to three backend tasks
+could return stale code after a save on another task. Live execution now reads
+the script and save time from Postgres by primary key on every request.
 Published snapshots stay cached by version.
 
-Today `executeMacroOn` in `useWorkbookExecution` throws the error string or
-returns only the output. The editor must capture the execution details from
-`zMacroExecutionResponse` for each step before either happens. On both success
-and failure keep `codeHash` (lowercase SHA-256 of decoded source bytes) and
-the live row's UTC `updatedAt`. A pinned snapshot has only a hash. A missing
-or deleted script has no revision. Record that step as stopped. A later fetch
-could identify a different script.
+### Record what executed
 
-Deploy the updated macro runtime images before releasing structured diagnostics.
-Preserve `errorKind` and `message` on failure. Include `availableInputKeys` for
-a normalized object input and `missingKey` only when the runtime confirms it.
-Never infer a key from the error string.
+`useWorkbookExecution` currently returns output or throws an error string,
+continues past cell failures and writes changed cells back. Capture execution
+metadata before returning or throwing. Keep transient results out of autosave.
+For each visit record `cellId`, `kind`, `status`, bounded output and any
+structured error. Each device execution gets its own step with a run-local
+`deviceIndex`, including macros run once per device. Record the protocol ID
+and hash the actual protocol JSON with the same canonical encoding. The hook
+prefers inline edits and otherwise fetches the latest protocol, so a saved ID
+alone cannot identify what ran.
+
+Keep repeated visits in execution order. Record the selected branch path,
+matching conditions, default choice and next cell. Omit cells jumped over.
+Use `skipped` for a visited cell the researcher bypassed, such as an optional
+question. A failed cell ends the run with `cell_failed` after any in-flight
+devices in that cell settle. Start no subsequent cell. Use `stopped` and
+`cell_stopped` when execution could not begin, for example a missing script
+with no revision. Otherwise report completion, cancellation or disconnect.
+
+Deploy updated macro runtime images before releasing structured diagnostics.
+Preserve `errorKind` and `message` from the execution response. Include
+`availableInputKeys` for normalized object inputs and `missingKey` only when
+confirmed by the runtime. Never infer a key from the error string.
 
 ### Save a private run result
 
-The editor gathers steps during execution and posts one report when the run
-ends, including failure, cancellation or disconnect. Only the first-party
-editor session may record a result. The server verifies draft access and
-membership, derives the researcher and organization, stamps receipt and expiry
-times and stores the result separately from the workbook. Deduplicate retries
-by researcher, workbook and run ID. Reject a different report under the same ID.
-Treat this browser report as diagnostic evidence. It never authorizes a save.
+The editor posts one report at run end, including failure, cancellation or
+disconnect. Include workbook ID, run ID, draft revision, start and finish
+times, stop reason, device families and transports. Omit serial numbers.
+Verify draft access and membership, derive the researcher and organization
+from the session and workbook, and store results separately from the draft.
 
-Record the workbook ID, draft revision at start, start and finish times, stop
-reason and connected device families and transports. Use run-local indices for
-device-specific outcomes. Keep serial numbers out of the device list. The
-ordered steps preserve repeated visits, including the `cellId`, `kind`, `status`,
-bounded output and any structured error. Record each executed macro's ID and
-revision and each branch's path, matching conditions, default choice and next
-cell. Mark a step stopped if execution never reached the macro.
+Cap each output at 4 KiB of UTF-8 JSON, and the report at 256 steps and
+256 KiB. Check both in the editor and on the server. Drop oversized outputs
+first, then other outputs as needed, flagging each with `outputTruncated`.
+Keep the failure, its revision, missing key and nearby branch decisions in
+preference to earlier steps. Keep only complete key names, shorten long
+messages, mark omissions in the message and flag omitted steps with
+`stepsTruncated`. Preserve the order of retained steps. If even the required
+fields exceed the budget, show an upload error.
 
-Limit each output to 4 KiB of UTF-8 JSON, the report to 256 steps and 256 KiB.
-Mark shortened outputs and incomplete step lists. Check limits in the editor
-and server. Store results for seven days from receipt, deny reads at expiry and
-purge expired records. Delete them with their workbook. Keep measurement values
-out of logs, proposals, receipts and published versions.
+Enforce a 512 KiB JSON body limit on
+`POST /api/v1/agent-changes/workbooks/{workbookId}/run-results` before the
+general parser to allow for request encoding overhead. Today the application's
+10 MiB JSON parser runs first, so the auth middleware's 100 KiB default
+does not bound this route.
 
-Results are private to the researcher and the owning organization. Require
-current membership and workbook access. Allow the runner or an explicitly
-authorized reader in that organization. Public workbook visibility never grants
-result access. The in-app panel can also inspect the open editor state. For
-external reads, check access under the connected account and return the run ID
-and revisions so the caller can distinguish a previous result from a new one.
+Deduplicate by researcher, workbook and run ID before metering. Return the
+original result for an identical retry and reject different content under
+that key. Stamp receipt and expiry on the server. Deny reads at expiry and
+purge after seven days from first receipt, or delete with the workbook.
+Deduplication ends at purge. Stop retries then and reject uploads finished
+more than seven days ago. Keep measurement values out of logs, proposals,
+receipts and published versions.
+
+Results are private to the researcher and owning organization. Require current
+membership and workbook access. Allow the runner or an explicitly authorized
+reader in that organization. Public workbook visibility never grants result
+access. The in-app panel can also inspect open editor state. Return the run ID
+and revisions for external reads.
+
+Show "tried in run X" only after checking the runner, proposal ID, payload
+hash and actual macro code or cell digest against the immutable proposal.
+Verify the target and base revision and check result access before linking.
+A browser report is the researcher's evidence of a trial. Only an explicit
+approval in openJII can authorize the save. A changed proposal needs its
+own evidence.
 
 ### Limits
 
 Use shared backend counters across tasks by researcher and operation, with
-per-client counts and a researcher total across clients. Check macro execution
-before invoking the runner and meter result uploads separately. Charge a commit
+per-client counts and a researcher total across clients. Check saved and inline
+execution before invoking the runner and meter result uploads separately. Charge a commit
 in the save transaction after deduplication. Retrying a receipt costs no second
 commit. Return HTTP 429 with retry timing on exhaustion. Set quotas from measured
 costs before rollout. Edge request counts alone miss in-app calls.
@@ -217,13 +315,16 @@ The external agent proposes a private macro and then a workbook that references
 it. The researcher opens each review link, approves and runs the workbook with
 a connected device. The agent reads the saved result through MCP, sees that
 `light_value` is missing and `light` is available, and proposes the correction.
-After approval the researcher reruns the draft. The macro now succeeds and the
-result shows the branch taken. The same process covers a wrong branch target
-or question, with a workbook edit instead of a macro edit.
+The researcher tries the proposed code inline before approving it. With
+`light` equal to 12 the corrected macro returns 24. The branch jumps over
+`dim` to `finish`, where the researcher skips the optional question. The
+review links to that trial. Approval updates the same macro ID. A subsequent
+run of the saved code has its own report. The same process covers a wrong
+branch target or question through a workbook proposal.
 
 A browser closed before upload can leave no result. Show upload failure and
-allow retry without taking another measurement. Never report a previous result
-as evidence that the latest correction worked.
+allow retry without taking another measurement. Distinguish an exact trial
+from a later run of the committed revision.
 
 ## Later decision on auto mode
 
