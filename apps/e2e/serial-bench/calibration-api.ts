@@ -12,8 +12,8 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
 export class CalibrationApi {
   constructor(private readonly request: APIRequestContext) {}
 
-  /** The condition number the fit script reported for the spectral block of the device's latest session. */
-  async latestConditionNumber(deviceId: string): Promise<unknown> {
+  /** The line the device's latest bench session fitted for its PAR block, as the run records it. */
+  async latestParFit(deviceId: string): Promise<{ slope: number; intercept: number }> {
     const runs = zCalibrationRunList.parse(
       await this.json(`${apiUrl}/api/v1/devices/${deviceId}/calibration-runs`),
     );
@@ -21,9 +21,14 @@ export class CalibrationApi {
       (newest, run) => (newest === undefined || run.createdAt > newest.createdAt ? run : newest),
       undefined,
     );
-    const spec: CalibrationBlock | undefined = latest?.blocks?.spec;
+    const par: CalibrationBlock | undefined = latest?.blocks?.par;
+    const slope = par?.coefficients?.slope;
+    const intercept = par?.coefficients?.intercept;
+    if (typeof slope !== "number" || typeof intercept !== "number") {
+      throw new Error(`The latest bench session on ${deviceId} recorded no fitted PAR line`);
+    }
 
-    return spec?.quality?.condition_number;
+    return { slope, intercept };
   }
 
   private async json(url: string): Promise<unknown> {

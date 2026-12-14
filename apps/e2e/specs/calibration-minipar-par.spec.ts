@@ -2,6 +2,7 @@ import { expect } from "../fixtures.ts";
 import { test } from "../serial-bench/bench-fixture.ts";
 import { BenchModel } from "../serial-bench/bench-model.ts";
 import type { MiniParTruth } from "../serial-bench/bench-model.ts";
+import { CalibrationApi } from "../serial-bench/calibration-api.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 
@@ -29,6 +30,9 @@ const LIGHT_AT = new Map([
 
 const CHECK_PAR = 600;
 
+/** The wire carries six significant digits (write-back.ts formatCoefficient), the unit a float32. */
+const WIRE_PRECISION = 1e-5;
+
 function relativeError(actual: number, expected: number): number {
   return Math.abs(actual / expected - 1);
 }
@@ -42,7 +46,7 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
   serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
 
-  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  const deviceId = await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
   const sessionsBefore = await wizard.approvedSessions(PROCEDURE);
   await wizard.start(PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
@@ -65,6 +69,10 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
   expect(serialBench.written("minipar-01")).toContain("get_cal_par\n");
   expect(relativeError(unit.stored.slope, TRUTH.slope)).toBeLessThan(0.01);
   expect(relativeError(unit.stored.intercept, TRUTH.intercept)).toBeLessThan(0.01);
+
+  const fit = await new CalibrationApi(page.request).latestParFit(deviceId);
+  expect(relativeError(unit.stored.slope, fit.slope)).toBeLessThan(WIRE_PRECISION);
+  expect(relativeError(unit.stored.intercept, fit.intercept)).toBeLessThan(WIRE_PRECISION);
 
   await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
   await expect.poll(() => wizard.approvedSessions(PROCEDURE)).toBe(sessionsBefore + 1);
