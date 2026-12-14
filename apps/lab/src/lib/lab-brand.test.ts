@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
@@ -45,14 +46,26 @@ const names: Record<string, readonly (readonly [string, string])[]> = {
     ["Separate Equipment sessions", "Separate Lab sessions"],
   ],
 };
+// The adopted November terms and the three December drafts supersede the branding fixtures.
+// Pin the entire file, including the version and review status.
+const pinned: Record<string, string> = {
+  "terms.md": "FCWJypZ6vR5aGp6ysIceZBsuwQS7xIo3ZnhsSBnG84Y=",
+  "privacy.md": "Oq5pkRuCnMuPWaYYi9DHWYYCFUjPs0I+eqMktarIjIE=",
+  "cookies.md": "V0YTaoIiYBXfCZqttSnlBH0OUVRmELXztnn0SUgX8T8=",
+  "subprocessors.md": "J5QRfJFpePO1YTfW3P8luNIRt1/IOSVcUT5DRX83kWE=",
+};
 it.each(readdirSync("src/testing/fixtures/lab-brand-legal"))(
-  "keeps %s byte-identical apart from approved branding while its published version is unchanged",
+  "pins every byte of %s to the reviewed branding, adopted terms or current draft",
   (name) => {
     const before = readFileSync(`src/testing/fixtures/lab-brand-legal/${name}`, "utf8");
     const actual = readFileSync(`content/legal/${name}`, "utf8");
     const version = (text: string) => text.match(/^version: "([^"]+)"$/m)?.[1];
     expect(version(actual)).toBeTruthy();
-    if (version(actual) !== version(before)) return;
+    if (pinned[name]) {
+      expect(createHash("sha256").update(actual).digest("base64")).toBe(pinned[name]);
+      return;
+    }
+    expect(version(actual)).toBe(version(before));
     let approved = before;
     for (const [from, to] of [...common, ...(names[name] ?? [])])
       approved = approved.replaceAll(from, to);
