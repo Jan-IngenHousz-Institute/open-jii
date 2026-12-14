@@ -221,6 +221,7 @@ describe("CalibrationRunDetail", () => {
 
       expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.reject" })).toBeNull();
     });
 
     it("offers no decision once the run has been decided", async () => {
@@ -257,6 +258,19 @@ describe("CalibrationRunDetail", () => {
         calibration: applied,
         definitionId: APPROVED.definitionId,
       });
+    });
+
+    it("offers no write without device manage rights", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      });
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
     });
 
     it("offers nothing to write once the coefficients are on the device", async () => {
