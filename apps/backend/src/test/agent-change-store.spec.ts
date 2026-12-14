@@ -319,6 +319,23 @@ it("refuses reports whose mandatory fields alone exceed the storage budget", () 
   expect(() => boundReport(failure)).toThrow(/exceed/);
 });
 
+it("reads private reports only as the signed-in runner, even on a public workbook", async () => {
+  const path = app.resolveOrpcPath(contract.agentChanges.getRunResult, { workbookId });
+  const result = await store.recordRunResult(userId, report());
+  const runId = result.report.runId;
+  await app.get(path).withoutAuth().expect(401);
+  const other = await app.createTestUser();
+  await app.get(path).withAuth(other).expect(403);
+  await app.database
+    .insert(organizationMembers)
+    .values({ organizationId: result.organizationId, userId: other, role: "member" });
+  await app.get(path).withAuth(other).query({ runId }).expect(404);
+  await app.get(path).withAuth(other).query({ runId, ranBy: userId }).expect(400);
+  const response = await app.get(path).withAuth(userId).query({ runId }).expect(200);
+  expect(zRunResult.parse(response.body)).toEqual(result);
+  expect(response.headers["cache-control"]).toContain("no-store");
+});
+
 it("returns the latest run by receipt time and looks up older runs by ID", async () => {
   const first = await store.recordRunResult(userId, report());
   const second = await store.recordRunResult(userId, { ...report(), runId: randomUUID() });

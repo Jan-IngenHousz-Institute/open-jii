@@ -19,7 +19,7 @@ import { zProtocolList, zProtocolListResponse } from "./domains/protocol/protoco
 import { zWorkbookList, zWorkbookListResponse } from "./domains/workbook/workbook.schema.ts";
 
 // Add a procedure only when its public handler ships. Browser-only actions stay private.
-const publishedAgentProcedures = new Set<string>();
+const publishedAgentProcedures = new Set(["getRunResult"]);
 
 const generator = new OpenAPIGenerator({
   schemaConverters: [new ZodToJsonSchemaConverter()],
