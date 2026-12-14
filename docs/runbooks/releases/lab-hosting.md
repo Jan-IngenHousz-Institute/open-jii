@@ -606,7 +606,8 @@ approves access, cost, recovery point and any later promotion separately.
    and necessary HTTPS endpoints. Review these policies and routes manually.
    The script checks identifiers and tags, which cannot prove isolation.
 4. Have the gate 1 human SSO role save `executionRole` (ARN) and
-   `taskSecurityGroup` (ID) as JSON in SSM
+   `taskSecurityGroup` (ID), `accountId` (approved account as a string) and
+   `databaseSecurityGroup` (the sole drill DB group ID) as JSON in SSM
    SecureString `/lab/<env>/drill/<id>/request`. Dispatch Lab restore with
    environment and ID. It needs a running released revision. During an outage
    with no such revision, keep the restored copy offline for a separately
@@ -632,8 +633,12 @@ approves access, cost, recovery point and any later promotion separately.
 ### Rehearse Seeds and missing manifest snapshots
 
 Use a private operator host with the reviewed checkout. Use the same drill ID,
-tag and isolated cluster as above. Tag its sole database security group
-`LabDrill=<id>` too. Set `RESTORE_DRILL_RUN`, `RESTORE_DRILL_CLUSTER` and
+request and isolated cluster as above. Name its sole database security group
+`jii-instrument-tracking-drill-<id>-db`. On the cluster and this group require
+`LabDrill=<id>`, `Project=open-jii` and `Purpose=lab-restore`. Allow the
+operator to read the private request and `/lab/<env>/deployment` to check the
+account, approved network and platform database group before connecting.
+Set `RESTORE_DRILL_ENVIRONMENT` to `dev` or `prod`, then `RESTORE_DRILL_RUN`, `RESTORE_DRILL_CLUSTER` and
 `RESTORE_DRILL_ACCOUNT_ID` from the owner's approved record independently
 of the current AWS session. Set `DB_HOST` to the cluster endpoint, `DB_NAME`
 and `DB_USER` to `instrument_tracking`, `DB_SSL=true` and `DB_TLS_CA_FILE`

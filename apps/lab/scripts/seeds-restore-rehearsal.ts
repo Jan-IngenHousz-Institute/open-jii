@@ -72,6 +72,25 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
   const target = z
     .object({ account_id: z.string().regex(/^\d{12}$/) })
     .parse({ account_id: env.RESTORE_DRILL_ACCOUNT_ID });
+  const stage = z.enum(["dev", "prod"]).parse(env.RESTORE_DRILL_ENVIRONMENT);
+  const parameter = async (path: string, type: "String" | "SecureString"): Promise<unknown> => {
+    const name = `/lab/${stage}/${path}`;
+    const { Parameter } = z
+      .object({
+        Parameter: z.object({ Name: z.literal(name), Type: z.literal(type), Value: z.string() }),
+      })
+      .parse(await readAws("ssm", "get-parameter", ["--name", name, "--with-decryption"]));
+    return JSON.parse(Parameter.Value);
+  };
+  const approval = z
+    .object({
+      accountId: z.literal(target.account_id),
+      databaseSecurityGroup: z.string().regex(/^sg-[a-f0-9]+$/),
+    })
+    .parse(await parameter(`drill/${run}/request`, "SecureString"));
+  const platform = z
+    .object({ db_sg: z.string().regex(/^sg-[a-f0-9]+$/) })
+    .parse(await parameter("deployment", "String"));
   const identity = z
     .object({ Account: z.string() })
     .parse(await readAws("sts", "get-caller-identity", []));
@@ -90,16 +109,21 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
     copy.Status !== "available" ||
     !copy.StorageEncrypted ||
     copy.VpcSecurityGroups.length !== 1 ||
+    tags.Project !== "open-jii" ||
+    tags.Purpose !== "lab-restore" ||
     tags.LabDrill !== run
   )
     throw new Error("Rehearsal target is not the selected isolated drill cluster");
   const groupId = copy.VpcSecurityGroups[0].VpcSecurityGroupId;
+  if (groupId === platform.db_sg || groupId !== approval.databaseSecurityGroup)
+    throw new Error("Refusing platform or unapproved database security group");
   const { SecurityGroups } = z
     .object({
       SecurityGroups: z
         .array(
           z.object({
             GroupId: z.string(),
+            GroupName: z.literal(`${cluster}-db`),
             Tags: clusterSchema.shape.TagList,
             OwnerId: z.string(),
           }),
@@ -109,7 +133,9 @@ export async function verifySeedRehearsalTarget(env: Environment, readAws: AwsRe
     .parse(await readAws("ec2", "describe-security-groups", ["--group-ids", groupId]));
   if (
     SecurityGroups[0].GroupId !== groupId ||
-    !SecurityGroups[0].Tags.some(({ Key, Value }) => Key === "LabDrill" && Value === run) ||
+    !["LabDrill", "Project", "Purpose"].every((key) =>
+      SecurityGroups[0].Tags.some(({ Key, Value }) => Key === key && Value === tags[key]),
+    ) ||
     SecurityGroups[0].OwnerId !== target.account_id
   )
     throw new Error("Rehearsal target is outside the isolated drill database network");
