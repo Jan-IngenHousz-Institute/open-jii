@@ -413,3 +413,15 @@ it("invalidates old storage when the acceptance changes during SDK import", asyn
   expect(localStorage.getItem(marker)).toBeNull();
   expect(document.cookie).not.toContain(marker);
 });
+
+it("does not restore a pre-connect report if the visitor declines and accepts again", async () => {
+  writeConsent("accepted", cookie);
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  client.captureException(new Error("earlier choice"));
+  client.choose(false);
+  client.choose(true);
+  disconnect = client.connect();
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledOnce());
+  expect(sdk.captureException).not.toHaveBeenCalled();
+});

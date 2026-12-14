@@ -177,6 +177,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
   }
   choose = (accepted: boolean) => {
     if (!this.enabled) return;
+    if (!accepted) this.pendingExceptions = [];
     writeConsent(accepted ? "accepted" : "declined", consentCookie(this.options.environment));
     if (this.connected) this.refresh();
     this.channel?.postMessage("changed");
