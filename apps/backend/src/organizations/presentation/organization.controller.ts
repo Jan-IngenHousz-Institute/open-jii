@@ -38,10 +38,6 @@ export class OrganizationController {
     private readonly setOrganizationProfileDisplayUseCase: SetOrganizationProfileDisplayUseCase,
   ) {}
 
-  /**
-   * Build the session user's directory handler. It returns all matching organizations
-   * and converts failed Results to ORPCError responses.
-   */
   @Implement(organizationContract.listMyOrganizations)
   listMyOrganizations(@Session() session: UserSession) {
     return implement(organizationContract.listMyOrganizations).handler(async () => {
