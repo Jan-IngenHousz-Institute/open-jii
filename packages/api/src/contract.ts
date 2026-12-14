@@ -1,3 +1,4 @@
+import { agentChangeContract } from "./domains/agent-change/agent-change.contract.ts";
 import { experimentContributorsContract } from "./domains/experiment/contributors/experiment-contributors.contract.ts";
 import { experimentDashboardsContract } from "./domains/experiment/dashboards/experiment-dashboards.contract.ts";
 import { experimentDataAnnotationsContract } from "./domains/experiment/data-annotations/experiment-data-annotations.contract.ts";
@@ -41,6 +42,7 @@ import { workbookContract } from "./domains/workbook/workbook.contract.ts";
 // ts-rest. Each domain is flat; the experiment domain merges its sub-contracts.
 // `uploadData` is intentionally absent (it is a native streaming endpoint).
 export const contract = {
+  agentChanges: agentChangeContract,
   experiments: {
     ...experimentContract,
     ...experimentDataContract,

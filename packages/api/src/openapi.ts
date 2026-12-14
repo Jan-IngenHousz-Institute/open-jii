@@ -24,6 +24,8 @@ const generator = new OpenAPIGenerator({
 
 export async function generateOpenApiDocument() {
   const openApiDocument = await generator.generate(contract, {
+    // Publish these routes with their handlers. They are contracts only for now.
+    filter: ({ path }) => path[0] !== "agentChanges",
     commonSchemas: {
       // Browse and search return the same list rows in both arrays and pages.
       ExperimentListItem: { schema: zExperimentList.element, strategy: "output" },
