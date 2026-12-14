@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
 import { McpModule } from "@nestjs/mcp";
 
-import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 
 import { SkipSessionLookup } from "../common/guards/session.guard";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
@@ -14,7 +14,8 @@ import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import { McpAvailabilityMiddleware, MCP_READ_SCOPES } from "./mcp-availability.middleware";
 import { McpCalls } from "./mcp-calls";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
-import { OperationTools } from "./operation-tools";
+import { MCP_WRITE_GRANT, OperationTools } from "./operation-tools";
+import { requireWriteGrant } from "./write-grant";
 
 @Module({
   providers: [
@@ -44,14 +45,20 @@ class McpSigningModule {}
           verifier,
           resource: mcpResource,
           authorizationServers: [mcpIssuer],
-          scopesSupported: MCP_READ_SCOPES,
+          scopesSupported: mcpScopesSupported,
           requiredScopes: MCP_READ_SCOPES,
           resourceName: "openJII",
         },
       }),
     }),
   ],
-  providers: [UserTools, McpCalls, InternalOperationDispatch, OperationTools],
+  providers: [
+    UserTools,
+    McpCalls,
+    InternalOperationDispatch,
+    OperationTools,
+    { provide: MCP_WRITE_GRANT, useValue: requireWriteGrant },
+  ],
 })
 export class OpenJiiMcpModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

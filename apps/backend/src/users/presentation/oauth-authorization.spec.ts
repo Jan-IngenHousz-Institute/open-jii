@@ -14,7 +14,13 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
-import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage } from "@repo/auth/mcp";
+import {
+  agentWritesEnabled,
+  mcpIssuer,
+  mcpResource,
+  MCP_SCOPES,
+  oauthLoginPage,
+} from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
@@ -629,7 +635,7 @@ describe("OAuth authorization server", () => {
     expect(accessClaims.exp - accessClaims.iat).toBe(900);
   });
 
-  it("uses default scopes for a metadata client and refuses requests for write access", async () => {
+  it("keeps metadata clients read-only by default and requires fresh consent for writes", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -658,13 +664,26 @@ describe("OAuth authorization server", () => {
     expect(tokens.scope).toBe(scopes.join(" "));
     expect(accessTokenScope(tokens.access_token)).toBe(scopes.join(" "));
 
-    const writing = await authorize(clientId, cookie, {
+    const { query } = authorizationParameters(clientId, {
       resource: mcpResource,
       scope: [...scopes, "openjii:write"].join(" "),
     });
-    expect(writing.location.origin).toBe(new URL(redirectUri).origin);
-    expect(writing.location.searchParams.get("error")).toBe("invalid_scope");
-    expect(writing.location.searchParams.has("code")).toBe(false);
+    const writing = await requestAuthorization(query, "GET", {
+      cookie,
+      origin: webOrigin,
+      accept: "text/html",
+      "sec-fetch-mode": "navigate",
+    });
+    if (agentWritesEnabled) {
+      expect(writing.status).toBe(302);
+      const prompt = new URL(writing.headers.get("location") ?? "");
+      expect(prompt.pathname).toBe("/oauth/consent");
+      expect(prompt.searchParams.get("scope")?.split(" ")).toContain(MCP_SCOPES.write);
+      expect(prompt.searchParams.has("code")).toBe(false);
+    } else {
+      expect(writing.status).toBe(400);
+      expect(await writing.json()).toMatchObject({ error: "invalid_scope" });
+    }
     expect(metadata.isDone()).toBe(true);
     const [client] = await db
       .select()
@@ -675,7 +694,11 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
-    expect(client.scopes).not.toContain("openjii:write");
+    const [consent] = await db
+      .select()
+      .from(oauthConsents)
+      .where(eq(oauthConsents.clientId, clientId));
+    expect(consent.scopes).toEqual(scopes);
   });
 
   it("removes a closed account's app approvals, stored tokens and unused codes", async () => {

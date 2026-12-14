@@ -23,14 +23,23 @@ import {
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
-import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import {
+  agentWritesEnabled,
+  MCP_SCOPES,
+  mcpIssuer,
+  mcpResource,
+  mcpScopesSupported,
+} from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
+  agentWrites,
   eq,
   experimentDashboards,
   experiments,
   experimentVisualizations,
   jwks,
+  oauthClients,
+  oauthConsents,
   protocolMacros,
   sql,
   workbooks,
@@ -158,7 +167,7 @@ describe("MCP HTTP endpoint", () => {
       expect(response.body).toMatchObject({
         resource: mcpResource,
         authorization_servers: [mcpIssuer],
-        scopes_supported: [MCP_SCOPES.read],
+        scopes_supported: mcpScopesSupported,
         bearer_methods_supported: ["header"],
       });
       expect(response.body).not.toHaveProperty("dpop_signing_alg_values_supported");
@@ -389,6 +398,73 @@ describe("MCP HTTP endpoint", () => {
 });
 
 describe("openJII tools", () => {
+  it("checks consent on each write from the same signed MCP connection", async () => {
+    const userId = await app.createTestUser();
+    const workbook = await app.createWorkbook({
+      name: "Original",
+      createdBy: userId,
+      visibility: "private",
+    });
+    const clientId = crypto.randomUUID();
+    const scopes = [MCP_SCOPES.read, MCP_SCOPES.write];
+    await app.database
+      .insert(oauthClients)
+      .values({ clientId, name: "Notebook", redirectUris: [] });
+    const [consent] = await app.database
+      .insert(oauthConsents)
+      .values({
+        clientId,
+        userId,
+        scopes,
+        resources: [mcpResource],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning();
+    const token = await tokenFor(userId, {
+      azp: clientId,
+      scope: scopes.join(" "),
+      openjii_grant_id: consent.id,
+    });
+    const client = await connectMcpClient(app.application, { token });
+    const edit = (name: string, expectedRevision: string) =>
+      client.callTool({
+        name: TOOL_REGISTRY.save_workbook.name,
+        arguments: { input: { id: workbook.id, name, expectedRevision } },
+      });
+    try {
+      const first = await edit("Updated", "1");
+      if (!agentWritesEnabled) {
+        expect(first.isError).toBe(true);
+        return;
+      }
+      expect(first.isError).not.toBe(true);
+      await app.database
+        .update(oauthConsents)
+        .set({ scopes: [MCP_SCOPES.read] })
+        .where(eq(oauthConsents.id, consent.id));
+      expect((await edit("No longer allowed", "2")).isError).toBe(true);
+      await app.database.delete(oauthConsents).where(eq(oauthConsents.id, consent.id));
+      expect((await edit("Disconnected", "2")).isError).toBe(true);
+      const rows = await app.database
+        .select()
+        .from(agentWrites)
+        .where(eq(agentWrites.clientId, clientId));
+      expect(rows).toMatchObject([
+        {
+          userId,
+          clientName: "Notebook",
+          targetId: workbook.id,
+          operation: "workbooks.updateWorkbook",
+          outcome: "succeeded",
+        },
+      ]);
+    } finally {
+      await client.close();
+      await app.database.delete(oauthClients).where(eq(oauthClients.clientId, clientId));
+    }
+  });
+
   const tool = { name: TOOL_REGISTRY.who_am_i.name, arguments: {} };
 
   async function expectRefusedAccount(token: string) {

@@ -1,7 +1,12 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
-import { defaultOAuthScopes, oauthSupportedPrompts } from "./mcp.ts";
+import {
+  agentWritesEnabled,
+  defaultOAuthScopes,
+  MCP_SCOPES,
+  oauthSupportedPrompts,
+} from "./mcp.ts";
 
 const defaultScope = defaultOAuthScopes.join(" ");
 
@@ -46,6 +51,16 @@ export function oauthAuthorizationScopes() {
         {
           matcher: (ctx) => ctx.path === "/oauth2/authorize",
           handler: createAuthMiddleware((ctx) => {
+            const params = authorizationParameters(ctx);
+            if ("scope" in params && typeof params.scope === "string") {
+              const scopes = params.scope.split(/\s+/);
+              if (
+                scopes.includes(MCP_SCOPES.write) &&
+                (!agentWritesEnabled || !scopes.includes(MCP_SCOPES.read))
+              ) {
+                throw new APIError("BAD_REQUEST", { error: "invalid_scope" });
+              }
+            }
             const error = unsupportedParameter(ctx);
             if (error) {
               throw new APIError("BAD_REQUEST", {

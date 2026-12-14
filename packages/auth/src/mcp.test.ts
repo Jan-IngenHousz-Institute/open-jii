@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { oauthAddresses } from "./mcp.ts";
 
@@ -25,4 +25,30 @@ describe("oauthAddresses", () => {
       consentPage: "http://localhost:3000/oauth/consent",
     });
   });
+});
+
+describe("MCP permission discovery", () => {
+  it.each([
+    [undefined, true],
+    ["true", true],
+    ["false", false],
+  ] as const)(
+    "advertises optional writes with AGENT_WRITES_ENABLED=%s",
+    async (setting, enabled) => {
+      vi.stubEnv("AGENT_WRITES_ENABLED", setting);
+      vi.resetModules();
+      try {
+        const { defaultOAuthScopes, mcpScopesSupported, oauthScopes, MCP_SCOPES } = await import(
+          "./mcp.ts"
+        );
+        expect(mcpScopesSupported.includes(MCP_SCOPES.write)).toBe(enabled);
+        expect(oauthScopes.includes(MCP_SCOPES.write)).toBe(enabled);
+        expect(defaultOAuthScopes).toContain(MCP_SCOPES.read);
+        expect(defaultOAuthScopes).not.toContain(MCP_SCOPES.write);
+      } finally {
+        vi.unstubAllEnvs();
+        vi.resetModules();
+      }
+    },
+  );
 });

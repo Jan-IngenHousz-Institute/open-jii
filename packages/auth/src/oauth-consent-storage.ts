@@ -1,3 +1,4 @@
+import { tryGetCurrentAuthEndpointContext } from "@better-auth/core/context";
 import type { BetterAuthOptions, DBAdapter } from "better-auth";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
   verifications,
 } from "@repo/database";
 
+import { agentWritesEnabled, MCP_SCOPES } from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { recordOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import {
@@ -156,6 +158,7 @@ function userToken({ model, data }: CreateInput<unknown>) {
     userId,
     clientId: z.string().parse(textField(data, "clientId")),
     grant: approvalGrant.parse(data),
+    grantId: textField(data, "referenceId"),
   };
 }
 
@@ -190,6 +193,17 @@ async function committedWrite(
   approval: z.infer<typeof writtenApproval>,
   before?: ApprovalGrant,
 ): Promise<OAuthApprovalWrite> {
+  if (approval.scopes.includes(MCP_SCOPES.write)) {
+    const endpoint = tryGetCurrentAuthEndpointContext();
+    const selected = z.object({ scope: z.string() }).safeParse(endpoint?.body).data;
+    if (
+      !agentWritesEnabled ||
+      !approval.scopes.includes(MCP_SCOPES.read) ||
+      !selected?.scope.split(" ").includes(MCP_SCOPES.write)
+    ) {
+      throw new APIError("BAD_REQUEST", { error: "invalid_scope" });
+    }
+  }
   const [{ writeId }] = await tx.execute<{ writeId: string }>(
     sql`select pg_current_xact_id()::text as "writeId"`,
   );
@@ -208,7 +222,9 @@ async function committedWrite(
 function storedCode({ model, data }: CreateInput<unknown>) {
   const value = model === "verification" ? textField(data, "value") : undefined;
   if (value === undefined || readCodeOwner(value) === undefined) return undefined;
-  return codeGrant.safeParse(JSON.parse(value)).data ?? null;
+  const raw = z.record(z.string(), z.unknown()).parse(JSON.parse(value));
+  const parsed = codeGrant.safeParse(raw);
+  return parsed.success ? { ...parsed.data, raw } : null;
 }
 
 async function updateApproval<T>(
@@ -289,7 +305,12 @@ export function withOAuthConsentStorage(
           // Keep the account, approval and token lock order used during grant removal.
           await lockUserAccount(tx, token.userId);
           const approval = await lockedApproval(tx, token.userId, token.clientId, "share");
-          if (!approval || !approvalCovers(approval, token.grant)) {
+          if (
+            !approval ||
+            !approvalCovers(approval, token.grant) ||
+            (token.grant.scopes.includes(MCP_SCOPES.write) &&
+              (!agentWritesEnabled || token.grantId !== approval.id))
+          ) {
             throw new APIError("BAD_REQUEST", {
               error: "invalid_grant",
               error_description: "The approval does not cover this grant.",
@@ -316,7 +337,14 @@ export function withOAuthConsentStorage(
           })
         )
           return unwrittenAdapterRow<R>();
-        return adapterOver(tx).create<T, R>(input);
+        if (!code.query.scope?.split(" ").includes(MCP_SCOPES.write)) {
+          return adapterOver(tx).create<T, R>(input);
+        }
+        if (!agentWritesEnabled) return unwrittenAdapterRow<R>();
+        // Better Auth carries this server-only value through token refresh. A reconnect
+        // gets a different consent ID, so it cannot reactivate a disconnected token.
+        const value = JSON.stringify({ ...code.raw, referenceId: approval.id });
+        return adapterOver(tx).create<T, R>({ ...input, data: { ...input.data, value } });
       });
     },
     async update<T>(input: ApprovalUpdate): Promise<T | null> {

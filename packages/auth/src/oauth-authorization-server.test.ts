@@ -21,7 +21,7 @@ import {
   verifications,
 } from "@repo/database";
 
-import { defaultOAuthScopes, mcpResource, MCP_SCOPES } from "./mcp.ts";
+import { agentWritesEnabled, defaultOAuthScopes, mcpResource, MCP_SCOPES } from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { removeAuthorizationCodes } from "./oauth-consent-storage.ts";
@@ -179,8 +179,14 @@ async function consentPage(
   return location;
 }
 
-function choose(endpoint: "consent" | "continue", location: URL, cookie: string, request = "") {
-  const body = { accept: true, selected: true, oauth_query: location.search.slice(1) };
+function choose(
+  endpoint: "consent" | "continue",
+  location: URL,
+  cookie: string,
+  request = "",
+  scope?: string,
+) {
+  const body = { accept: true, selected: true, scope, oauth_query: location.search.slice(1) };
   const headers = { cookie, ...answers, ...(request ? { "x-test-request": request } : {}) };
   return overHttp("POST", `/oauth2/${endpoint}`, headers, JSON.stringify(body));
 }
@@ -206,7 +212,7 @@ async function exchangeParams(
     prompt: "consent",
     code_challenge: hash(verifier),
   });
-  const approved = await choose("consent", location, cookie);
+  const approved = await choose("consent", location, cookie, "", scopes.join(" "));
   expect(approved.status, approved.text).toBe(200);
   const { url } = z.object({ url: z.string() }).parse(JSON.parse(approved.text));
   const code = new URL(url).searchParams.get("code");
@@ -307,8 +313,64 @@ describe("OAuth authorization server over HTTP", () => {
     expect(answer.status, answer.text).toBe(200);
     const document = JSON.parse(answer.text) as Record<string, unknown>;
     expect(document).toHaveProperty("authorization_endpoint");
-    expect(document.scopes_supported).not.toContain("openjii:write");
+    expect(z.array(z.string()).parse(document.scopes_supported).includes(MCP_SCOPES.write)).toBe(
+      agentWritesEnabled,
+    );
+    expect(defaultOAuthScopes).not.toContain(MCP_SCOPES.write);
     expect(document).not.toHaveProperty("dpop_signing_alg_values_supported");
+  });
+
+  it("requires explicit opt-in and preserves the consent ID through refresh", async () => {
+    const { cookie, userId } = await signIn();
+    const requested = [...scopes, MCP_SCOPES.write];
+    const clientId = await seedClient({ scopes: requested });
+    const writeOnly = await authorize(clientId, cookie, MCP_SCOPES.write);
+    expect(writeOnly.status).toBe(400);
+    expect(JSON.parse(writeOnly.text)).toMatchObject({ error: "invalid_scope" });
+    if (!agentWritesEnabled) {
+      const refused = await authorize(clientId, cookie, requested.join(" "));
+      expect(refused.status).toBe(400);
+      expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_scope" });
+      return;
+    }
+    const page = await consentPage(clientId, cookie, requested.join(" "));
+    expect((await choose("consent", page, cookie)).status).toBe(400);
+    expect(await approvals(userId)).toHaveLength(0);
+    const readOnly = await consentPage(clientId, cookie, requested.join(" "));
+    expect((await choose("consent", readOnly, cookie, "", scopes.join(" "))).status).toBe(200);
+    expect((await approvals(userId))[0].scopes).toEqual(scopes);
+    const first = await postToken(await exchangeParams(clientId, cookie, requested));
+    const [approval] = await approvals(userId);
+    expect(approval.scopes).toContain(MCP_SCOPES.write);
+    const check = (answer: Answer) => {
+      expect(answer.status).toBe(200);
+      const issued = z
+        .object({ access_token: z.string(), refresh_token: z.string() })
+        .parse(JSON.parse(answer.text));
+      const claims = JSON.parse(
+        Buffer.from(issued.access_token.split(".")[1], "base64url").toString("utf8"),
+      ) as Record<string, unknown>;
+      expect(claims.openjii_grant_id).toBe(approval.id);
+      expect(claims.scope).toContain(MCP_SCOPES.write);
+      return issued.refresh_token;
+    };
+    const rotated = check(
+      await postToken({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: check(first),
+      }),
+    );
+    const renewed = await consentPage(clientId, cookie, requested.join(" "), { prompt: "consent" });
+    const narrowed = await choose("consent", renewed, cookie, "", scopes.join(" "));
+    expect(narrowed.status).toBe(200);
+    expect((await approvals(userId))[0].scopes).toEqual(scopes);
+    const withdrawn = await postToken({
+      client_id: clientId,
+      grant_type: "refresh_token",
+      refresh_token: rotated,
+    });
+    expect(withdrawn.status).toBe(400);
   });
 
   it("asks for the default scopes when an authorization names none", async () => {
