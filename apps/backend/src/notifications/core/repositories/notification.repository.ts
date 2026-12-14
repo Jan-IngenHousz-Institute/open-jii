@@ -69,6 +69,8 @@ export interface RetentionPeriods {
   batchSize: number;
 }
 
+type RetentionBatch = { skipped: true } | { skipped: false; deleted: number };
+
 /** Postgres binds one parameter per column, so a single statement cannot take every row. */
 const INSERT_CHUNK_SIZE = 1000;
 
@@ -326,67 +328,47 @@ export class NotificationRepository {
   }
 
   /**
-   * A session lock, held across the delete batches with no transaction around them;
-   * `false` means another task holds it. The task's client pools one connection
-   * (`max: 1`), so every batch runs on the session that took the lock, and a transaction
-   * would pin that one connection for every request in the task until the last batch. The
-   * driver also recycles that one connection at the end of its lifetime, so a release now
-   * and then finds the lock gone with the replaced session. If the pool ever grows, the
-   * release can land on a session that never locked, and the lock then needs a reserved
-   * connection.
-   */
-  async tryRetentionLock(): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const [row] = await this.database.execute<{ locked: boolean }>(
-        sql`SELECT pg_try_advisory_lock(${RETENTION_LOCK}) AS locked`,
-      );
-      return row.locked;
-    });
-  }
-
-  /**
    * Deletes up to `batchSize` notifications that arrived more than `readAfterDays` ago and
    * have been read, or more than `allAfterDays` ago whatever their state; their deliveries
    * go with them by cascade. Both cut-offs come from the database clock, the one
-   * `created_at` and `read_at` are stamped by. The uncorrelated subquery runs once, so its
-   * `LIMIT` caps the batch.
+   * `created_at` and `read_at` are stamped by. Materializing the candidates applies the
+   * batch limit once even if the DELETE plan scans them more than once.
    */
   async deleteExpiredBatch({
     readAfterDays,
     allAfterDays,
     batchSize,
-  }: RetentionPeriods): Promise<Result<number>> {
-    return tryCatch(async () => {
+  }: RetentionPeriods): Promise<Result<RetentionBatch>> {
+    return tryCatch<RetentionBatch>(async () => {
       const readCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${readAfterDays})`;
       const allCutoff = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${allAfterDays})`;
 
-      const expired = this.database
-        .select({ id: notifications.id })
-        .from(notifications)
-        .where(
-          and(
-            lt(notifications.createdAt, readCutoff),
-            or(isNotNull(notifications.readAt), lt(notifications.createdAt, allCutoff)),
-          ),
-        )
-        .limit(batchSize);
-
-      const rows = await this.database
-        .delete(notifications)
-        .where(inArray(notifications.id, expired))
-        .returning({ id: notifications.id });
-
-      return rows.length;
-    });
-  }
-
-  /** `false` when this session no longer held the lock. */
-  async releaseRetentionLock(): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const [row] = await this.database.execute<{ unlocked: boolean }>(
-        sql`SELECT pg_advisory_unlock(${RETENTION_LOCK}) AS unlocked`,
+      const expired = and(
+        lt(notifications.createdAt, readCutoff),
+        or(isNotNull(notifications.readAt), lt(notifications.createdAt, allCutoff)),
       );
-      return row.unlocked;
+
+      // One implicit transaction needs no driver COMMIT. FOR UPDATE skips rows a prior batch
+      // deleted between this statement's snapshot and acquisition of the advisory lock.
+      const [batch] = await this.database.execute<{ locked: boolean; deleted: number }>(sql`
+        WITH retention_lock AS MATERIALIZED (
+          SELECT pg_try_advisory_xact_lock(${RETENTION_LOCK}) AS locked
+        ), candidates AS MATERIALIZED (
+          SELECT ${notifications.id}
+          FROM ${notifications}
+          WHERE (SELECT locked FROM retention_lock) AND ${expired}
+          LIMIT ${batchSize}
+          FOR UPDATE
+        ), deleted AS (
+          DELETE FROM ${notifications}
+          WHERE ${notifications.id} IN (SELECT id FROM candidates)
+          RETURNING 1
+        )
+        SELECT locked, (SELECT count(*)::int FROM deleted) AS deleted
+        FROM retention_lock
+      `);
+
+      return batch.locked ? { skipped: false, deleted: batch.deleted } : { skipped: true };
     });
   }
 

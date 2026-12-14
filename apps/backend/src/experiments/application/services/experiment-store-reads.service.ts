@@ -224,7 +224,8 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
       : filled.value;
     const rows = PageBytes.fitting(data.rows);
     const isTruncated = data.truncated || rows.length < data.rows.length;
-    return success({ ...data, rows, totalRows: rows.length, truncated: isTruncated });
+    const totalRows = query.carriesTotal === true ? data.totalRows : rows.length;
+    return success({ ...data, rows, totalRows, truncated: isTruncated });
   }
 
   /**

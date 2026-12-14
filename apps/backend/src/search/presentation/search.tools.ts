@@ -40,6 +40,7 @@ export class SearchTools {
       input.query,
       input.limit,
       includeCalibrations,
+      { types: input.types, excludeTypes: input.excludeTypes, sort: input.sort },
     );
     if (result.isFailure()) throwMcpFailure(result);
 

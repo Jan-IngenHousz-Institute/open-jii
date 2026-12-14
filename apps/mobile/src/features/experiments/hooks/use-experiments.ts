@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { orpc } from "~/shared/api/orpc";
+import { lists } from "~/shared/api/list-queries";
 import { ellipsize } from "~/shared/utils/ellipsize";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
@@ -7,7 +7,7 @@ import { listItems } from "@repo/api/shared/listing";
 
 export function useExperiments() {
   const { data, isLoading, isPaused, error, refetch, isRefetching } = useQuery(
-    orpc.experiments.listExperiments.queryOptions({
+    lists.experiments.listExperiments.queryOptions({
       input: { scope: "related" },
       // Explicit: prefer the persisted cache when offline so the picker
       // doesn't render an empty list while the network is unreachable.

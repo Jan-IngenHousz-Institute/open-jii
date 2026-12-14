@@ -1,9 +1,13 @@
 "use client";
 
-import { Code, Eye } from "lucide-react";
+import { overviewProps } from "@/components/resource-list/overview-props";
+import { Code } from "lucide-react";
 import { getMacroColumns } from "~/components/overview-table/macro-columns";
 import { ResourceList } from "~/components/resource-list/resource-list";
-import { resourceListFilter } from "~/components/resource-list/resource-list-filter";
+import {
+  resourceListFilter,
+  visibilityFilter,
+} from "~/components/resource-list/resource-list-filter";
 import { useMacros } from "~/hooks/macro/useMacros/useMacros";
 import { useLocale } from "~/hooks/useLocale";
 import { getMacroLanguageLabel } from "~/util/macro-language";
@@ -24,26 +28,13 @@ export function ListMacros() {
           icon: Code,
           optionLabel: getMacroLanguageLabel,
         }),
-        resourceListFilter(list, "visibility", {
-          label: t("macros.visibility"),
-          icon: Eye,
-          optionLabel: (value) => t(`macros.${value}`),
-        }),
+        visibilityFilter(list, "macros", t),
       ]}
-      searchInput={{
-        placeholder: t("macros.searchPlaceholder"),
-        clearLabel: t("macros.clearSearch"),
-        loadingLabel: t("macros.loadingMacros"),
-      }}
-      columns={getMacroColumns(t, locale)}
-      getRowKey={(macro) => macro.id}
-      getRowHref={(macro) => `/${locale}/platform/macros/${macro.id}`}
-      errorMessage={t("macros.errorLoading")}
-      emptyMessages={{
-        filtered: t("macros.noFilterMatches"),
-        searched: t("macros.noMatches"),
+      {...overviewProps("macros", locale, t, {
         empty: t("macros.noMacros"),
-      }}
+        loadingLabel: t("macros.loadingMacros"),
+      })}
+      columns={getMacroColumns(t, locale)}
     />
   );
 }

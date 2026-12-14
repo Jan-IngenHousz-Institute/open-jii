@@ -17,7 +17,14 @@ import {
 
 export const protocolContract = {
   listProtocols: oc
-    .route({ method: "GET", path: "/api/v1/protocols", successStatus: 200 })
+    .route({
+      method: "GET",
+      path: "/api/v1/protocols",
+      successStatus: 200,
+      deprecated: true,
+      description:
+        "Use GET /api/v1/search?view=protocol. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
+    })
     .input(zProtocolFilterQuery)
     .output(zProtocolListResponse),
   getProtocol: oc

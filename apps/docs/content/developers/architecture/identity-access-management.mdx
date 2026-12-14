@@ -103,8 +103,12 @@ The token lasts fifteen minutes. The `who_am_i` tool returns your
 account ID, name and email. For each organization you belong to, it returns the
 organization's ID and name and your role.
 
-- `search` returns the same ranked matches as web search for your account, with
-  each item's type, ID, title, subtitle, context and link.
+- `search` returns the same matches as web search for your account, with each
+  item's type, ID, title, subtitle, context and link. Use `types` to select
+  resource kinds and `excludeTypes` to remove kinds before the limit applies.
+  Exclusions win. By default the closest matches come first. To sort by display
+  name instead, pass `sort: [{ "field": "name", "direction": "asc" }]`.
+  An unnamed device sorts by its serial number.
 - `list_experiments` returns a page of experiments you can open, with their IDs,
   names, statuses, visibility and links. It excludes archived experiments, as
   the default web list does.

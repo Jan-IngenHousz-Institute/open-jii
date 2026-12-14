@@ -51,23 +51,13 @@ describe("ExperimentRepository activity sort", () => {
     const totals = new Map([[active.id, 7]]);
 
     const ascending = await repository.findAll(
-      owner,
+      { userId: owner, sort: [{ field: "activity", direction: "asc" }] },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [{ field: "activity", direction: "asc" }],
       totals,
     );
     const descending = await repository.findAll(
-      owner,
+      { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [{ field: "activity", direction: "desc" }],
       totals,
     );
 
@@ -89,29 +79,25 @@ describe("ExperimentRepository activity sort", () => {
     ]);
 
     const activityThenName = await repository.findAll(
-      owner,
+      {
+        userId: owner,
+        sort: [
+          { field: "activity", direction: "desc" },
+          { field: "name", direction: "asc" },
+        ],
+      },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [
-        { field: "activity", direction: "desc" },
-        { field: "name", direction: "asc" },
-      ],
       totals,
     );
     const nameThenActivity = await repository.findAll(
-      owner,
+      {
+        userId: owner,
+        sort: [
+          { field: "name", direction: "asc" },
+          { field: "activity", direction: "desc" },
+        ],
+      },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [
-        { field: "name", direction: "asc" },
-        { field: "activity", direction: "desc" },
-      ],
       totals,
     );
 
@@ -134,28 +120,8 @@ describe("ExperimentRepository activity sort", () => {
     const sort = [{ field: "activity", direction: "desc" }] as const;
 
     const [first, second] = await Promise.all([
-      repository.findPage(
-        owner,
-        1,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-        totals,
-      ),
-      repository.findPage(
-        owner,
-        2,
-        2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        [...sort],
-        totals,
-      ),
+      repository.findPage(1, 2, { userId: owner, sort: [...sort] }, totals),
+      repository.findPage(2, 2, { userId: owner, sort: [...sort] }, totals),
     ]);
 
     assertSuccess(first);
@@ -175,17 +141,12 @@ describe("ExperimentRepository activity sort", () => {
     const totals = new Map([[created[0].id, 3]]);
 
     const withActivity = await repository.findPage(
-      owner,
       1,
       1,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [{ field: "activity", direction: "desc" }],
+      { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
       totals,
     );
-    const withoutActivity = await repository.findPage(owner, 1, 1);
+    const withoutActivity = await repository.findPage(1, 1, { userId: owner });
 
     assertSuccess(withActivity);
     assertSuccess(withoutActivity);
@@ -202,13 +163,8 @@ describe("ExperimentRepository activity sort", () => {
     const totals = new Map([[bravo.id, Number.MAX_SAFE_INTEGER]]);
 
     const result = await repository.findAll(
-      owner,
+      { userId: owner, sort: [{ field: "name", direction: "asc" }] },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [{ field: "name", direction: "asc" }],
       totals,
     );
 
@@ -226,13 +182,8 @@ describe("ExperimentRepository activity sort", () => {
     const empty = new Map<string, number>();
 
     const result = await repository.findAll(
-      owner,
+      { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [{ field: "activity", direction: "desc" }],
       empty,
     );
 

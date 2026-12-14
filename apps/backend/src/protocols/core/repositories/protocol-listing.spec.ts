@@ -2,6 +2,7 @@ import { eq, protocolMacros, protocols } from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
+import type { ProtocolListFilter } from "./protocol.repository";
 import { ProtocolRepository } from "./protocol.repository";
 
 describe("ProtocolRepository explicit sorting", () => {
@@ -90,22 +91,14 @@ describe("ProtocolRepository explicit sorting", () => {
     } as const;
 
     for (const field of ["name", "family", "macros", "updated"] as const) {
-      const ascending = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field, direction: "asc" }],
-      );
-      const descending = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field, direction: "desc" }],
-      );
+      const ascending = await repository.findAll({
+        userId: owner,
+        sort: [{ field, direction: "asc" }],
+      });
+      const descending = await repository.findAll({
+        userId: owner,
+        sort: [{ field, direction: "desc" }],
+      });
       assertSuccess(ascending);
       assertSuccess(descending);
 
@@ -140,10 +133,13 @@ describe("ProtocolRepository explicit sorting", () => {
       visibility: "public",
     });
 
-    const result = await repository.findAll(undefined, undefined, owner, undefined, undefined, [
-      { field: "family", direction: "asc" },
-      { field: "name", direction: "desc" },
-    ]);
+    const result = await repository.findAll({
+      userId: owner,
+      sort: [
+        { field: "family", direction: "asc" },
+        { field: "name", direction: "desc" },
+      ],
+    });
 
     assertSuccess(result);
     expect(result.value.map((protocol) => protocol.id)).toEqual([zulu.id, alpha.id, mike.id]);
@@ -167,13 +163,16 @@ describe("ProtocolRepository explicit sorting", () => {
       .set({ sortOrder: 1 })
       .where(eq(protocols.id, preferred.id));
 
-    const browse = await repository.findPage(1, 20, undefined, undefined, owner, undefined, [
-      { field: "name", direction: "asc" },
-    ]);
-    const search = await repository.findPage(1, 20, "shared", undefined, owner, undefined, [
-      { field: "name", direction: "asc" },
-    ]);
-    const unsorted = await repository.findPage(1, 20, undefined, undefined, owner);
+    const browse = await repository.findPage(1, 20, {
+      userId: owner,
+      sort: [{ field: "name", direction: "asc" }],
+    });
+    const search = await repository.findPage(1, 20, {
+      userId: owner,
+      search: "shared",
+      sort: [{ field: "name", direction: "asc" }],
+    });
+    const unsorted = await repository.findPage(1, 20, { userId: owner });
 
     assertSuccess(browse);
     assertSuccess(search);
@@ -200,8 +199,8 @@ describe("ProtocolRepository explicit sorting", () => {
     const sort = [{ field: "macros", direction: "asc" }] as const;
 
     const [first, second] = await Promise.all([
-      repository.findPage(1, 2, undefined, undefined, owner, undefined, [...sort]),
-      repository.findPage(2, 2, undefined, undefined, owner, undefined, [...sort]),
+      repository.findPage(1, 2, { userId: owner, sort: [...sort] }),
+      repository.findPage(2, 2, { userId: owner, sort: [...sort] }),
     ]);
 
     assertSuccess(first);
@@ -224,9 +223,10 @@ describe("ProtocolRepository explicit sorting", () => {
     });
     await linkMacros(linked.id, 1);
 
-    const result = await repository.findAll(undefined, undefined, owner, undefined, undefined, [
-      { field: "macros", direction: "desc" },
-    ]);
+    const result = await repository.findAll({
+      userId: owner,
+      sort: [{ field: "macros", direction: "desc" }],
+    });
 
     assertSuccess(result);
     expect(result.value.map((protocol) => protocol.id)).toEqual([linked.id, unlinked.id]);
@@ -268,19 +268,12 @@ describe("ProtocolRepository explicit sorting", () => {
       return { ambyte, multispeq, minipar, othersAmbyte, othersPrivate };
     }
 
-    async function listIds(
-      filter: Parameters<ProtocolRepository["findAll"]>[6],
-      options: { search?: string; scope?: "all" | "related" } = {},
-    ) {
-      const result = await repository.findAll(
-        options.search,
-        options.scope,
-        owner,
-        undefined,
-        undefined,
-        [{ field: "name", direction: "asc" }],
-        filter,
-      );
+    async function listIds(filter: ProtocolListFilter) {
+      const result = await repository.findAll({
+        userId: owner,
+        sort: [{ field: "name", direction: "asc" }],
+        ...filter,
+      });
       assertSuccess(result);
       return result.value.map((protocol) => protocol.id);
     }
@@ -333,25 +326,18 @@ describe("ProtocolRepository explicit sorting", () => {
     it("combines with search and with the related scope", async () => {
       const { ambyte, othersAmbyte } = await createListingFixtures();
 
-      expect(await listIds({ families: ["ambyte"] }, { search: "Zeta" })).toEqual([
-        othersAmbyte.id,
-      ]);
-      expect(await listIds({ families: ["ambyte"] }, { scope: "related" })).toEqual([ambyte.id]);
+      expect(await listIds({ families: ["ambyte"], search: "Zeta" })).toEqual([othersAmbyte.id]);
+      expect(await listIds({ families: ["ambyte"], scope: "related" })).toEqual([ambyte.id]);
     });
 
     it("counts only the filtered rows in a page's total", async () => {
       const { ambyte } = await createListingFixtures();
 
-      const result = await repository.findPage(
-        1,
-        1,
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        [{ field: "name", direction: "asc" }],
-        { families: ["ambyte"] },
-      );
+      const result = await repository.findPage(1, 1, {
+        userId: owner,
+        sort: [{ field: "name", direction: "asc" }],
+        families: ["ambyte"],
+      });
 
       assertSuccess(result);
       expect(result.value.items.map((protocol) => protocol.id)).toEqual([ambyte.id]);
@@ -399,9 +385,10 @@ describe("ProtocolRepository explicit sorting", () => {
 
     for (const userId of [owner, undefined, privateOwner]) {
       for (const direction of ["asc", "desc"] as const) {
-        const result = await repository.findPage(1, 20, undefined, undefined, userId, undefined, [
-          { field: "macros", direction },
-        ]);
+        const result = await repository.findPage(1, 20, {
+          userId,
+          sort: [{ field: "macros", direction }],
+        });
         assertSuccess(result);
         const ascending =
           userId === privateOwner
@@ -451,22 +438,12 @@ describe("ProtocolRepository explicit sorting", () => {
       const totals = new Map([[active.id, 7]]);
 
       const ascending = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field: "activity", direction: "asc" }],
+        { userId: owner, sort: [{ field: "activity", direction: "asc" }] },
         undefined,
         totals,
       );
       const descending = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field: "activity", direction: "desc" }],
+        { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
         undefined,
         totals,
       );
@@ -501,28 +478,24 @@ describe("ProtocolRepository explicit sorting", () => {
       ]);
 
       const activityThenName = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [
-          { field: "activity", direction: "desc" },
-          { field: "name", direction: "asc" },
-        ],
+        {
+          userId: owner,
+          sort: [
+            { field: "activity", direction: "desc" },
+            { field: "name", direction: "asc" },
+          ],
+        },
         undefined,
         totals,
       );
       const nameThenActivity = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [
-          { field: "name", direction: "asc" },
-          { field: "activity", direction: "desc" },
-        ],
+        {
+          userId: owner,
+          sort: [
+            { field: "name", direction: "asc" },
+            { field: "activity", direction: "desc" },
+          ],
+        },
         undefined,
         totals,
       );
@@ -552,28 +525,8 @@ describe("ProtocolRepository explicit sorting", () => {
       const sort = [{ field: "activity", direction: "desc" }] as const;
 
       const [first, second] = await Promise.all([
-        repository.findPage(
-          1,
-          2,
-          undefined,
-          undefined,
-          owner,
-          undefined,
-          [...sort],
-          undefined,
-          totals,
-        ),
-        repository.findPage(
-          2,
-          2,
-          undefined,
-          undefined,
-          owner,
-          undefined,
-          [...sort],
-          undefined,
-          totals,
-        ),
+        repository.findPage(1, 2, { userId: owner, sort: [...sort] }, totals),
+        repository.findPage(2, 2, { userId: owner, sort: [...sort] }, totals),
       ]);
 
       assertSuccess(first);
@@ -595,15 +548,10 @@ describe("ProtocolRepository explicit sorting", () => {
       const withActivity = await repository.findPage(
         1,
         1,
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        [{ field: "activity", direction: "desc" }],
-        undefined,
+        { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
         totals,
       );
-      const withoutActivity = await repository.findPage(1, 1, undefined, undefined, owner);
+      const withoutActivity = await repository.findPage(1, 1, { userId: owner });
 
       assertSuccess(withActivity);
       assertSuccess(withoutActivity);
@@ -628,12 +576,7 @@ describe("ProtocolRepository explicit sorting", () => {
       const totals = new Map([[bravo.id, Number.MAX_SAFE_INTEGER]]);
 
       const result = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field: "name", direction: "asc" }],
+        { userId: owner, sort: [{ field: "name", direction: "asc" }] },
         undefined,
         totals,
       );
@@ -652,12 +595,7 @@ describe("ProtocolRepository explicit sorting", () => {
       const empty = new Map<string, number>();
 
       const result = await repository.findAll(
-        undefined,
-        undefined,
-        owner,
-        undefined,
-        undefined,
-        [{ field: "activity", direction: "desc" }],
+        { userId: owner, sort: [{ field: "activity", direction: "desc" }] },
         undefined,
         empty,
       );

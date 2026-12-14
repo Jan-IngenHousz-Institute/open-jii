@@ -460,7 +460,11 @@ describe("changing the address of an account that has one", () => {
       let proceed: () => void = () => undefined;
       const started: Promise<unknown>[] = [];
       try {
-        const [{ pid }] = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+        // The dispatch runs on whichever pooled connection is free, so the wait is found by
+        // what it waits on: the deleter's session.
+        const [{ pid: deleterPid }] = await deleter.database.execute<{ pid: number }>(
+          sql`SELECT pg_backend_pid() AS pid`,
+        );
         let locked!: () => void;
         const accountLocked = new Promise<void>((resolve) => {
           locked = resolve;
@@ -489,7 +493,7 @@ describe("changing the address of an account that has one", () => {
           async () => {
             const [{ waiting }] = await observer.database.execute<{ waiting: number }>(
               sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
-                  WHERE pid = ${pid} AND wait_event_type = 'Lock'`,
+                  WHERE ${Number(deleterPid)} = ANY(pg_blocking_pids(pid))`,
             );
             expect(Number(waiting)).toBeGreaterThan(0);
           },

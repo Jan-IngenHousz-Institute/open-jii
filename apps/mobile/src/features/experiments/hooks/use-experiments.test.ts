@@ -10,8 +10,8 @@ const { mockListExperiments, capturedOptions } = vi.hoisted(() => ({
   capturedOptions: [] as Record<string, unknown>[],
 }));
 
-vi.mock("~/shared/api/orpc", () => ({
-  orpc: {
+vi.mock("~/shared/api/list-queries", () => ({
+  lists: {
     experiments: {
       listExperiments: {
         queryOptions: ({ input, ...opts }: { input: unknown }) => {
