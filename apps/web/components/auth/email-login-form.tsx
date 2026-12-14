@@ -3,12 +3,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
-import { cancelPasskeyCeremony } from "@repo/auth/client";
+import { cancelPasskeyCeremony, didFollowAppRedirect } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -21,9 +22,13 @@ import {
 } from "@repo/ui/components/form";
 import { Input } from "@repo/ui/components/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@repo/ui/components/input-otp";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useSignInEmail } from "../../hooks/auth/useSignInEmail/useSignInEmail";
-import { useSignInPasskey } from "../../hooks/auth/useSignInPasskey/useSignInPasskey";
+import {
+  PasskeySignInError,
+  useSignInPasskey,
+} from "../../hooks/auth/useSignInPasskey/useSignInPasskey";
 import { useVerifyEmail } from "../../hooks/auth/useVerifyEmail/useVerifyEmail";
 import { LastUsedBadge } from "./last-used-badge";
 
@@ -49,11 +54,33 @@ export function EmailLoginForm({
   const [showOTPInput, setShowOTPInput] = useState(false);
   const [email, setEmail] = useState("");
   const [countdown, setCountdown] = useState(0);
+  // Mirrors showOTPInput for the mount effect's async callback; only the step handlers write it.
+  const isOnCodeStep = useRef(false);
 
   const signInEmailMutation = useSignInEmail();
   const verifyEmailMutation = useVerifyEmail();
-  const signInPasskeyMutation = useSignInPasskey();
+  // The autofill attempt reports its own failures, see handleAutofillPasskeyError.
+  const signInPasskeyMutation = useSignInPasskey({ errorToast: false });
   const isPending = signInEmailMutation.isPending || verifyEmailMutation.isPending;
+
+  // A cancelled ceremony is routine: the person ignored autofill and signed in another way.
+  function handleAutofillPasskeyError(error: unknown) {
+    const isCeremonyCancelled = error instanceof PasskeySignInError && error.isCeremonyCancelled;
+    if (isCeremonyCancelled) return;
+
+    const destination = getOAuthErrorReturn(locale, error);
+    if (destination) {
+      navigateFromAuth(destination, router);
+      return;
+    }
+
+    toast({ description: t("auth.passkeyError"), variant: "destructive" });
+  }
+
+  function handleAutofillPasskeySuccess(data: unknown) {
+    if (didFollowAppRedirect(data)) return;
+    navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router);
+  }
 
   useEffect(() => {
     if (countdown > 0) {
@@ -77,11 +104,14 @@ export function EmailLoginForm({
     let cancelled = false;
     void availability
       .then((supported) => {
-        if (!supported || cancelled) return;
-        signInPasskeyMutation
-          .mutateAsync({ autoFill: true })
-          .then(() => router.push(getAuthCallback(callbackUrl)))
-          .catch(() => undefined);
+        // The attempt needs the email step's webauthn input.
+        const hasLeftEmailStep = cancelled || isOnCodeStep.current;
+        if (!supported || hasLeftEmailStep) return;
+        // Per-call callbacks, unlike a mutateAsync chain, stop firing on unmount or reset.
+        signInPasskeyMutation.mutate(
+          { autoFill: true },
+          { onSuccess: handleAutofillPasskeySuccess, onError: handleAutofillPasskeyError },
+        );
       })
       .catch(() => undefined);
     return () => {
@@ -129,6 +159,9 @@ export function EmailLoginForm({
       // The user chose the OTP path, so end conditional WebAuthn before the
       // browser can carry its credential picker into the platform route.
       cancelPasskeyCeremony();
+      // Cancelling misses an attempt still fetching its options, so drop its late result too.
+      signInPasskeyMutation.reset();
+      isOnCodeStep.current = true;
       setEmail(data.email);
       setShowOTPInput(true);
       onShowOTPChange?.(true);
@@ -147,20 +180,28 @@ export function EmailLoginForm({
       const result = await verifyEmailMutation.mutateAsync({ email, code: data.code });
 
       if (result.error) {
+        const destination = getOAuthErrorReturn(locale, result.error);
+        if (destination) {
+          navigateFromAuth(destination, router);
+          return;
+        }
         otpForm.setError("code", { message: errorMessage });
         return;
       }
 
-      const user = result.data.user as { registered?: boolean } | undefined;
-      const isRegistered = user?.registered;
+      if (didFollowAppRedirect(result.data)) return;
+
+      const isRegistered = result.data.user.registered;
+      const destination =
+        getExpiredOAuthReturn(locale) ?? (callbackUrl ? getAuthCallback(callbackUrl) : undefined);
 
       if (!isRegistered) {
-        const registerUrl = callbackUrl
-          ? `/${locale}/register?callbackUrl=${encodeURIComponent(getAuthCallback(callbackUrl))}`
+        const registerUrl = destination
+          ? `/${locale}/register?callbackUrl=${encodeURIComponent(destination)}`
           : `/${locale}/register`;
-        router.push(registerUrl);
+        navigateFromAuth(registerUrl, router);
       } else {
-        router.push(getAuthCallback(callbackUrl));
+        navigateFromAuth(destination ?? getAuthCallback(undefined), router);
       }
     } catch {
       otpForm.setError("code", { message: errorMessage });
@@ -182,6 +223,7 @@ export function EmailLoginForm({
   }
 
   function handleEditEmail() {
+    isOnCodeStep.current = false;
     setShowOTPInput(false);
     onShowOTPChange?.(false);
     otpForm.reset();

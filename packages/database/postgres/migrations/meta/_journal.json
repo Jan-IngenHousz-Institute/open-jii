@@ -505,6 +505,27 @@
       "when": 1796646323916,
       "tag": "0071_invited_email_and_newsletter_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796734571292,
+      "tag": "0072_profile_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796991931255,
+      "tag": "0073_oauth_authorization_server",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797006367029,
+      "tag": "0074_sign_in_email_rate_limits",
+      "breakpoints": true
     }
   ]
 }

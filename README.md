@@ -70,6 +70,7 @@ A pnpm + Turborepo workspace.
 | `packages/cms`           | Shared Contentful client, GraphQL codegen and generated types                        |
 | `packages/i18n`          | i18next internationalization (en-US, de-DE)                                          |
 | `packages/iot`           | Shared IoT device types and connector logic                                          |
+| `packages/mcp`           | Shared tool metadata and catalogue for openJII assistants                            |
 | `packages/transactional` | Transactional email templates (React Email)                                          |
 | `packages/analytics`     | PostHog analytics and feature flags (client + server)                                |
 

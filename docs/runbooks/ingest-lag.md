@@ -1,11 +1,16 @@
 # ingest-lag
 
 **Kinesis iterator age is climbing: producers are writing, the Databricks consumer is not keeping
-up or is not running.** Nothing is lost while the age stays under the stream's 24h retention, but
+up or is not running.** Nothing is lost while the age stays under the stream's retention, but
 gold tables, experiment freshness and every dashboard built on them fall behind by the age shown.
 
-It is a warning rather than critical because nothing is lost yet, but the gap grows on its own. At
-24h, data starts being dropped by Kinesis and no amount of catching up recovers it.
+It is a warning rather than critical because nothing is lost yet, but the gap grows on its own. Past
+the retention, 72 hours on prod, Kinesis starts dropping data and no amount of catching up recovers
+it.
+
+Dev's stream keeps a week, because dev's pipelines are stopped outside weekdays 07:00 to 19:00,
+Amsterdam time. The rule stays quiet there from the stop until three hours after the next start, so on
+dev it only speaks for a consumer that falls behind while it is meant to run.
 
 ## First, decide whether this is the cause or a symptom
 

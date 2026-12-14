@@ -27,6 +27,7 @@ import { NotifyOrganizationInvitationAcceptedUseCase } from "./application/use-c
 import { NotifyOrganizationInviteeUseCase } from "./application/use-cases/notify-organization-invitee/notify-organization-invitee";
 import { NotifyOrganizationMemberRemovedUseCase } from "./application/use-cases/notify-organization-member-removed/notify-organization-member-removed";
 import { NotifyOrganizationRoleChangedUseCase } from "./application/use-cases/notify-organization-role-changed/notify-organization-role-changed";
+import { SetOrganizationProfileDisplayUseCase } from "./application/use-cases/set-organization-profile-display/set-organization-profile-display";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { OrganizationJoinRequestRepository } from "./core/repositories/organization-join-request.repository";
 import { OrganizationRepository } from "./core/repositories/organization.repository";
@@ -67,6 +68,7 @@ import { OrganizationController } from "./presentation/organization.controller";
     },
     ListOrganizationsUseCase,
     ListMyOrganizationsUseCase,
+    SetOrganizationProfileDisplayUseCase,
     GetOrganizationUseCase,
     GetOrganizationDeletionBlockersUseCase,
     ListOrganizationResourcesUseCase,
@@ -86,6 +88,6 @@ import { OrganizationController } from "./presentation/organization.controller";
   ],
   // Global search composes the directory read, on the same visibility boundary the
   // listing uses.
-  exports: [OrganizationRepository],
+  exports: [OrganizationRepository, ListMyOrganizationsUseCase],
 })
 export class OrganizationModule {}

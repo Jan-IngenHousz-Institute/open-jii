@@ -82,6 +82,12 @@ headers become underscores on import: `QR code` becomes `QR_code`.
 Select **Save Metadata**. Your columns appear in the Data tab and in exports on
 the next processing interval.
 
+A table can be up to 1 MB as openJII stores it. openJII keeps the column names
+with every row, so a file well under 1 MB can still be too large. A larger table
+is not saved, and a message above the table says so. A table saved before this
+limit that is over it opens as before, and has to be trimmed before it can be
+saved again.
+
 </Step>
 </Steps>
 

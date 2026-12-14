@@ -18,6 +18,7 @@ import {
   assertSlugAllowed,
   assertVisibilityChangeAllowed,
   canListInvitations,
+  findMemberRole,
   findOrganizationSlug,
   resolveCreateVisibility,
 } from "./guards.ts";
@@ -30,6 +31,7 @@ import {
   tearDownTeamGrants,
 } from "./lifecycle.ts";
 import { withoutOtherUsersEmails } from "./member-emails.ts";
+import { isOwnerRole } from "./rules.ts";
 import { MANAGER_INVITATION_PATHS, answerWithSentToAddresses } from "./sent-to-address.ts";
 
 // Re-exported so the raced-delete refusal is reachable on its own.
@@ -137,15 +139,22 @@ export const openJiiOrganization = () => {
         assertCanonicalOrgRole(invitation.role);
         return Promise.resolve();
       },
+      async beforeCancelInvitation({ invitation, cancelledBy }) {
+        if (!isOwnerRole(invitation.role)) return;
+        const role = await findMemberRole(invitation.organizationId, cancelledBy.id);
+        if (!isOwnerRole(role)) {
+          throw new APIError("FORBIDDEN", {
+            message: "Only an organization owner can cancel an owner invitation.",
+          });
+        }
+      },
+      // The server-side add hook checks the normalized name against openJII's role set.
       beforeAddMember({ member, organization }) {
         assertNotPersonalOrganization(organization.slug, "members");
-        // Better Auth's add-member path has no role check of its own at all.
         assertCanonicalOrgRole(member.role);
         return Promise.resolve();
       },
-      // The last membership write without the guard. Better Auth accepts a
-      // comma-joined list of otherwise-valid roles here and stores it verbatim, which
-      // every reader then splits but the roster renders as-is.
+      // A member has one role even when the submitted names are individually valid.
       beforeUpdateMemberRole({ newRole }) {
         assertCanonicalOrgRole(newRole);
         return Promise.resolve();
@@ -241,9 +250,8 @@ export const openJiiOrganization = () => {
               throw new APIError("UNAUTHORIZED", { message: "Not authenticated" });
             }
 
-            // Must match Better Auth's `||`: under `??` an empty `?organizationId=`
-            // survives, this gate bails out below, and Better Auth resolves the active
-            // organization under its own members-only check.
+            // With Better Auth's `||`, an empty `organizationId` falls back to the
+            // active organization, so the hook checks the same organization as the endpoint.
             //
             // Both are read through explicit narrowings: the hook context is generic
             // over every endpoint, and `activeOrganizationId` is an additional field

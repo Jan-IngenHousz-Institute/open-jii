@@ -132,7 +132,11 @@ export function LoginForm({ callbackUrl, locale, termsData }: LoginFormProps) {
 
       {/* Passkey sign-in */}
       {!showOTP && webAuthnSupported && (
-        <PasskeyLoginButton callbackUrl={callbackUrl} isLastUsed={lastLoginMethod === "passkey"} />
+        <PasskeyLoginButton
+          callbackUrl={callbackUrl}
+          locale={locale}
+          isLastUsed={lastLoginMethod === "passkey"}
+        />
       )}
 
       {/* Terms */}

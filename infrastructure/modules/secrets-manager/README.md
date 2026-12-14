@@ -2,7 +2,7 @@
 
 This module creates an AWS Secrets Manager secret and secret version with the supplied secret string. It's designed to securely store and manage application secrets.
 
-For a secret whose value OpenTofu must never hold, use [`container`](container/main.tf) instead: it creates the secret without a version, and the value is set with `pnpm secrets:set`.
+For a secret whose value OpenTofu must never hold, use [`container`](container/main.tf) instead: it creates the secret without a version, and the value is set with `pnpm secrets:set`. Its `replica_regions` input keeps a read-only replica in each region listed, under the same name, which Secrets Manager updates with every new value. DR reads the primary environment's secrets that way.
 
 ## 📖 Overview
 

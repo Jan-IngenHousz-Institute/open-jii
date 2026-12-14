@@ -52,6 +52,11 @@ variable "timeout" {
   default     = 45
 }
 
+variable "image_tag" {
+  description = "Tag of the image the function starts from, the commit of the release that creates it"
+  type        = string
+}
+
 variable "log_retention_days" {
   description = "CloudWatch log retention for Lambda function logs (days)"
   type        = number

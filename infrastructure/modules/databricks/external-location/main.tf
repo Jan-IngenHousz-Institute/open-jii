@@ -18,6 +18,16 @@ resource "databricks_external_location" "this" {
   isolation_mode  = var.isolation_mode
   read_only       = var.read_only
   comment         = var.comment != "" ? var.comment : "Managed by Terraform - ${var.environment} external location"
+
+  enable_file_events = var.enable_file_events
+
+  dynamic "file_event_queue" {
+    for_each = var.enable_file_events == true ? [1] : []
+
+    content {
+      managed_sqs {}
+    }
+  }
 }
 
 # Create grants for the external location

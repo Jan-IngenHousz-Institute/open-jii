@@ -3,8 +3,10 @@
 import { Fingerprint, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSignInPasskey } from "~/hooks/auth/useSignInPasskey/useSignInPasskey";
-import { getAuthCallback } from "~/lib/auth-callback";
+import { getAuthCallback, getExpiredOAuthReturn, navigateFromAuth } from "~/lib/auth-callback";
+import { getOAuthErrorReturn } from "~/lib/oauth-redirect";
 
+import { didFollowAppRedirect } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -13,19 +15,27 @@ import { LastUsedBadge } from "./last-used-badge";
 
 interface PasskeyLoginButtonProps {
   callbackUrl: string | undefined;
+  locale: string;
   isLastUsed?: boolean;
 }
 
-export function PasskeyLoginButton({ callbackUrl, isLastUsed }: PasskeyLoginButtonProps) {
+export function PasskeyLoginButton({ callbackUrl, locale, isLastUsed }: PasskeyLoginButtonProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const signInPasskey = useSignInPasskey();
 
   const handleClick = async () => {
     try {
-      await signInPasskey.mutateAsync(undefined);
-      router.push(getAuthCallback(callbackUrl));
-    } catch {
+      const data = await signInPasskey.mutateAsync(undefined);
+      if (!didFollowAppRedirect(data)) {
+        navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router);
+      }
+    } catch (error) {
+      const destination = getOAuthErrorReturn(locale, error);
+      if (destination) {
+        navigateFromAuth(destination, router);
+        return;
+      }
       // Covers WebAuthn ceremony cancellation too.
       toast({ description: t("auth.passkeyError"), variant: "destructive" });
     }

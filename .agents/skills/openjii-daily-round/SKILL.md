@@ -110,9 +110,10 @@ finding in itself; a count that stops means no events, since an absent `Sum` is 
 entry's statistic says which a signal is).
 
 The level tiles, stat panels numbered 1000 plus the entry's `num`, have no limit: say only what
-moved out of its usual range, and say it as a level, not as a fault. Dev's pipelines have run
-continuously since 23 September, yet its ingest lag still peaks above two hours now and then;
-check the environment before calling anything an incident.
+moved out of its usual range, and say it as a level, not as a fault. Dev's pipelines run only on
+weekdays from 07:00 to 19:00, Amsterdam time, so outside those hours its data path stands still and
+the rules that read it can fire without notifying anyone; check the environment before calling
+anything an incident.
 
 ## 5. Read the errors
 
@@ -168,3 +169,17 @@ the evidence for anything in the second category.
 Say plainly what you could not check and why, including everything in `unavailable` and the zero-rules check from step 1. A round
 that reads confidently past a firing dead-man is worse than no round, because it converts an
 unknown into a false all-clear.
+
+## Once a week: the bill
+
+`round:read` reads no cost. The weekly report's Cost section shows one environment: its own AWS
+account, and its own Databricks workspace at list price. No report holds the data governance
+account, the management account or a workspace outside the platform, so none adds up to what is
+paid. Once a week read the month so far, and early in a month the one before, which is the default:
+
+```bash
+pnpm cost:read --warehouse <warehouse id> --month <YYYY-MM>
+```
+
+Say what each account and workspace cost. It needs a login on the management account
+(`tooling/devkit/README.md`, "Reading the whole bill"). Without one, say the bill was not read.

@@ -17,6 +17,7 @@ import { ListOrganizationResourcesUseCase } from "../application/use-cases/list-
 import { ListOrganizationTeamGrantsUseCase } from "../application/use-cases/list-organization-team-grants/list-organization-team-grants";
 import { ListOrganizationTeamsUseCase } from "../application/use-cases/list-organization-teams/list-organization-teams";
 import { ListOrganizationsUseCase } from "../application/use-cases/list-organizations/list-organizations";
+import { SetOrganizationProfileDisplayUseCase } from "../application/use-cases/set-organization-profile-display/set-organization-profile-display";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
 
@@ -36,6 +37,7 @@ export class OrganizationController {
     private readonly listOrganizationTeamGrantsUseCase: ListOrganizationTeamGrantsUseCase,
     private readonly listGranteeTeamsUseCase: ListGranteeTeamsUseCase,
     private readonly getOrganizationDeletionBlockersUseCase: GetOrganizationDeletionBlockersUseCase,
+    private readonly setOrganizationProfileDisplayUseCase: SetOrganizationProfileDisplayUseCase,
   ) {}
 
   /**
@@ -71,6 +73,25 @@ export class OrganizationController {
 
       return throwOrpcFailure(result, this.logger);
     });
+  }
+
+  @Implement(organizationContract.setOrganizationProfileDisplay)
+  setOrganizationProfileDisplay(@Session() session: UserSession) {
+    return implement(organizationContract.setOrganizationProfileDisplay).handler(
+      async ({ input }) => {
+        const result = await this.setOrganizationProfileDisplayUseCase.execute(
+          input.id,
+          session.user.id,
+          input.showOnProfile,
+        );
+
+        if (result.isSuccess()) {
+          return result.value;
+        }
+
+        return throwOrpcFailure(result, this.logger);
+      },
+    );
   }
 
   @Implement(organizationContract.getOrganization)

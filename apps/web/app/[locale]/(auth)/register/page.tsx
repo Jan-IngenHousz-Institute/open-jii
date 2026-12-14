@@ -18,7 +18,8 @@ export default async function UserRegistrationPage(props: {
 }) {
   const session = await auth();
   const { locale } = await props.params;
-  const { callbackUrl } = await props.searchParams;
+  const searchParams = await props.searchParams;
+  const { callbackUrl } = searchParams;
 
   const destination = getAuthCallback(getFirstSearchParam(callbackUrl));
 
@@ -42,7 +43,7 @@ export default async function UserRegistrationPage(props: {
   return (
     <>
       {/* Navbar stays sticky on top */}
-      <PublicNavbar locale={locale} />
+      <PublicNavbar locale={locale} searchParams={searchParams} />
 
       <AuthBackground alt="Registration background" />
 

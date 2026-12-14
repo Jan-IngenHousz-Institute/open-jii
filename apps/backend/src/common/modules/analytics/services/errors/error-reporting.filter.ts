@@ -1,4 +1,4 @@
-import { Catch, HttpException } from "@nestjs/common";
+import { Catch, HttpException, Logger } from "@nestjs/common";
 import type { ArgumentsHost } from "@nestjs/common";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { APIError } from "better-auth/api";
@@ -12,6 +12,8 @@ import { ErrorReporterService } from "./error-reporter.service";
  */
 @Catch()
 export class ErrorReportingFilter extends BaseExceptionFilter {
+  private readonly mcpLogger = new Logger(ErrorReportingFilter.name);
+
   constructor(
     adapterHost: HttpAdapterHost,
     private readonly reporter: ErrorReporterService,
@@ -20,6 +22,18 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   }
 
   override catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType<string>() === "mcp") {
+      if (this.reporter.isServerError(exception)) {
+        const details = {
+          route: "/mcp",
+          status: exception instanceof HttpException ? exception.getStatus() : 500,
+        };
+        this.mcpLogger.error({ msg: "MCP tool request failed", ...details });
+        this.reporter.report(exception, details);
+      }
+      throw exception;
+    }
+
     if (host.getType() === "http" && this.reporter.isServerError(exception)) {
       const request = host.switchToHttp().getRequest<Request>();
       // A filter runs after the request's context has closed, so the user is passed on.

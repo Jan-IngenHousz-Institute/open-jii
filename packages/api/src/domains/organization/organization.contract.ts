@@ -10,14 +10,16 @@ import {
   zOrganizationIdPathParam,
   zOrganizationMembers,
   zOrganizationProfile,
+  zOrganizationProfileDisplay,
   zOrganizationResources,
   zOrganizationTeamGrantList,
   zOrganizationTeamList,
+  zSetOrganizationProfileDisplayBody,
 } from "./organization.schema.ts";
 
 /**
- * Reads over the Better Auth organization models. Reads only: nobody is put on a
- * roster from here.
+ * Reads over the Better Auth organization models. Nobody is put on a roster from
+ * here; the one write is the caller's own profile-display choice on a membership.
  *
  * Joining an organization is always an invitation the recipient holds, whether or not
  * they already have an account — nobody joins an organization they did not ask to
@@ -50,6 +52,16 @@ export const organizationContract = {
   listMyOrganizations: oc
     .route({ method: "GET", path: "/api/v1/users/me/organizations", successStatus: 200 })
     .output(zMyOrganizationList),
+  /**
+   * Whether the caller's researcher profile lists one of their organizations. Only
+   * the caller's own membership; 404 when there is none, 400 for a personal
+   * workspace, and 400 for switching on a private organization. Switching off works
+   * for a private organization too.
+   */
+  setOrganizationProfileDisplay: oc
+    .route({ method: "PATCH", path: "/api/v1/users/me/organizations/{id}", successStatus: 200 })
+    .input(zOrganizationIdPathParam.merge(zSetOrganizationProfileDisplayBody))
+    .output(zOrganizationProfileDisplay),
   /**
    * A private organization answers 404 rather than 403 for non-members: a 403
    * would confirm that an organization with that id exists.

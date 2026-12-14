@@ -86,10 +86,13 @@ jobs:
               env_sha=$sha
               echo "Prod's environment root is compared with ${sha:0:7} from $branch"
             fi
-            # A foundation apply is skipped when its plan found nothing to change.
+            # A foundation apply is skipped when its plan found nothing to change, and also when a
+            # build failed, so a skip counts only when every build passed. Since the plan and the
+            # apply became separate jobs, a skipped apply shows without its inner job's name.
             if [[ -z "$foundation_sha" ]] && jq -e '
-                any(.[]; (.name | endswith("Deploy Foundation / Foundation Plan")) and .conclusion == "success")
-                and any(.[]; (.name | endswith("Deploy Foundation / Foundation Apply")) and (.conclusion == "success" or .conclusion == "skipped"))' <<<"$jobs" >/dev/null; then
+                any(.[]; (.name | test("(Deploy|Plan) Foundation / Foundation Plan$")) and .conclusion == "success")
+                and any(.[]; (.name | test("Deploy Foundation( / Foundation Apply)?$")) and (.conclusion == "success" or .conclusion == "skipped"))
+                and all(.[] | select(.name | test("Build Artifacts / ")); .conclusion == "success" or .conclusion == "skipped")' <<<"$jobs" >/dev/null; then
               foundation_sha=$sha
               echo "Prod's foundation is compared with ${sha:0:7} from $branch"
             fi
@@ -118,8 +121,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    # The inputs the deploy passes (tofu.yml). A prod release older than a change to these may need
-    # one this no longer passes; its check then fails and says so until the next release.
+    # The inputs the deploy passes (tofu-plan.yml). A prod release older than a change to these may
+    # need one this no longer passes; its check then fails and says so until the next release.
     env:
       environment: ${{ matrix.environment }}
       TF_VAR_databricks_account_id: ${{ secrets.DATABRICKS_ACCOUNT_ID }}

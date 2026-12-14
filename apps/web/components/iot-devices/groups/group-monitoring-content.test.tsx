@@ -6,7 +6,7 @@ import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useParams } from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import {
@@ -82,6 +82,8 @@ function mountMonitoring(body: MonitoringBody) {
     },
   });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("GroupMonitoringContent", () => {
   beforeEach(() => {
@@ -326,7 +328,8 @@ describe("GroupMonitoringContent", () => {
         }),
       ],
     });
-    const { router } = render(<GroupMonitoringContent />);
+    const replace = vi.spyOn(window.history, "replaceState");
+    render(<GroupMonitoringContent />);
     await screen.findByRole("link", { name: "Gateway Offline" });
     expect(
       screen.getByPlaceholderText("iot.groups.monitoring.filter.searchPlaceholder"),
@@ -344,11 +347,12 @@ describe("GroupMonitoringContent", () => {
       screen.getByPlaceholderText("iot.groups.monitoring.filter.searchPlaceholder"),
     ).toHaveValue("Gateway");
     await user.click(screen.getByRole("button", { name: "common.resetSorting" }));
-    expect(router.replace).toHaveBeenLastCalledWith(
+    expect(replace).toHaveBeenLastCalledWith(
+      null,
+      "",
       expect.stringContaining(
         "other=1&groupHealth=offline,unknown&deviceFamily=ambyte,mobile&q=Gateway",
       ),
-      { scroll: false },
     );
     expect(
       screen.getByRole("button", { name: "iot.devices.monitoring.range.last7d" }),

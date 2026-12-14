@@ -48,7 +48,7 @@ describe("AnalyticsConfigService", () => {
 
   describe("isConfigured", () => {
     it("should return true when valid key is configured", () => {
-      expect(service.isConfigured()).toBe(true);
+      expect(serviceWith({ environment: "local", deployed: false }).isConfigured()).toBe(true);
     });
 
     it("should return false when key is phc_0000", () => {

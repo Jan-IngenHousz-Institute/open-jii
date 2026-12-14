@@ -1,0 +1,76 @@
+name: "Image Build and Push"
+description: "Builds, scans and pushes a commit's image to ECR, or reuses the one an earlier run pushed"
+inputs:
+  repository:
+    description: "ECR repository name"
+    required: true
+  tag:
+    description: "Image tag, the commit SHA"
+    required: true
+  dockerfile:
+    description: "Path to the Dockerfile from the repository root"
+    required: true
+  context:
+    description: "Docker build context path"
+    required: false
+    default: "."
+  build-args:
+    description: "Newline-separated list of build args (KEY=VALUE)"
+    required: false
+    default: ""
+  trivyignores:
+    description: "Path to the .trivyignore.yaml file the scan uses"
+    required: true
+  use-gha-cache:
+    description: "Whether to use the GitHub Actions build cache"
+    required: false
+    default: "false"
+  cache-scope:
+    description: "GitHub Actions cache scope"
+    required: false
+    default: "buildkit"
+outputs:
+  image:
+    description: "The image's URI"
+    value: ${{ steps.lookup.outputs.image }}
+  reused:
+    description: "Whether an earlier run had already pushed it"
+    value: ${{ steps.lookup.outputs.exists }}
+runs:
+  using: "composite"
+  steps:
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+    # The repositories refuse to overwrite a tag, so a rerun of a commit reuses its image, which was
+    # scanned when it was pushed.
+    - name: Look for this commit's image
+      id: lookup
+      uses: ./.github/actions/ecr-image-lookup
+      with:
+        registry: ${{ steps.login-ecr.outputs.registry }}
+        repository: ${{ inputs.repository }}
+        tag: ${{ inputs.tag }}
+
+    # Lambda rejects the image index that an attestation adds, so none is made for any image.
+    - name: Build and scan the image
+      if: steps.lookup.outputs.exists != 'true'
+      uses: ./.github/actions/docker-build-check
+      with:
+        image-name: ${{ steps.lookup.outputs.image }}
+        dockerfile: ${{ inputs.dockerfile }}
+        context: ${{ inputs.context }}
+        build-args: ${{ inputs.build-args }}
+        trivyignores: ${{ inputs.trivyignores }}
+        use-gha-cache: ${{ inputs.use-gha-cache }}
+        cache-scope: ${{ inputs.cache-scope }}
+        provenance: "false"
+        sbom: "false"
+
+    - name: Push the image
+      if: steps.lookup.outputs.exists != 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ steps.lookup.outputs.image }}
+      run: docker push "$IMAGE"

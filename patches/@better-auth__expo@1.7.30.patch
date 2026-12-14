@@ -1,5 +1,5 @@
 diff --git a/dist/client.js b/dist/client.js
-index 24650fef2de9ec334e6a502ef3e4f058283d9176..c9a35b4ed7fe18b918a242075e1301b28ce9131e 100644
+index 691693163e266847d15dc97cc9a9e3f48310775e..bf50f6c148c9b25ffb07198d2affc6fdd5fbcbc1 100644
 --- a/dist/client.js
 +++ b/dist/client.js
 @@ -3,6 +3,7 @@ import { safeJSONParse } from "@better-auth/core/utils/json";
@@ -10,7 +10,7 @@ index 24650fef2de9ec334e6a502ef3e4f058283d9176..c9a35b4ed7fe18b918a242075e1301b2
  import { AppState, Platform } from "react-native";
  import { logger } from "@better-auth/core/env";
  import { kFocusManager, kOnlineManager } from "better-auth/client";
-@@ -656,16 +657,7 @@ getCookie: async () => {
+@@ -652,16 +653,7 @@ getCookie: async () => {
  				if (context.data?.redirect && (isSignInRequest || isLinkSocialRequest) && !context.request?.body.includes("idToken")) {
  					const to = JSON.parse(context.request.body)?.callbackURL;
  					const signInURL = context.data?.url;

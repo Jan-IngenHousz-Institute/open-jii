@@ -12,7 +12,7 @@ The heartbeat export reads each classic pipeline's driver log every half hour. T
 ## Confirm it
 
 The driver's GC log is in its `stdout`, under
-`/Volumes/<catalog>/centrum/pipeline-logs/<pipeline>/<cluster id>/driver/`, rotated into a file
+`/Volumes/<catalog>/centrum/cluster-logs/<pipeline>/<cluster id>/driver/`, rotated into a file
 per hour. The running driver's folder is the one written to last. Each full collection logs the
 old generation before and after it:
 

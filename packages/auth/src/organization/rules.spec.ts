@@ -65,8 +65,6 @@ describe("canonical organization roles", () => {
     ["", "empty"],
     ["editor", "an unknown role"],
   ])("refuses %s (%s)", (role) => {
-    // Better Auth stores these verbatim and its creator-role gate compares them
-    // untrimmed, so a trimming reader would see an owner where it saw none.
     expect(isCanonicalOrgRole(role)).toBe(false);
   });
 

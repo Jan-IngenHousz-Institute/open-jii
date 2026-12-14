@@ -1,3 +1,4 @@
+import { browserHandlesLinkClick, renderWithLinkRouter } from "@/test/next-link-navigation";
 import { render, screen } from "@/test/test-utils";
 import { draftMode } from "next/headers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +49,25 @@ describe("CMS public navigation", () => {
     expect(published).toHaveBeenCalledWith({ locale: "en-US", preview: false });
     expect(preview).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { searchParams: {}, documentNavigation: false },
+    { searchParams: { sig: "fixture", ba_param: ["exp"] }, documentNavigation: true },
+    {
+      searchParams: { callbackUrl: "/en-US/oauth/consent?sig=fixture&ba_param=exp" },
+      documentNavigation: true,
+    },
+  ])(
+    "uses document navigation only for an app request",
+    async ({ searchParams, documentNavigation }) => {
+      const { push } = renderWithLinkRouter(await PublicNavbar({ locale: "en-US", searchParams }));
+      const destination = screen.getByRole("link", { name: "News" });
+      expect(destination).toHaveAttribute("href", "/en-US/blog");
+      expect(browserHandlesLinkClick(destination)).toBe(documentNavigation);
+      if (documentNavigation) expect(push).not.toHaveBeenCalled();
+      else expect(push).toHaveBeenCalledWith("/en-US/blog", "/en-US/blog", expect.anything());
+    },
+  );
 
   it("fetches unpublished navigation through the preview client", async () => {
     vi.mocked(draftMode).mockResolvedValue({ isEnabled: true } as never);

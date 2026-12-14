@@ -17,10 +17,10 @@ Both pipelines shared one cluster policy that put every node on `r5d.large`, a t
 
 ## Decision
 
-| Pipeline | Driver, on-demand | Workers, spot with fallback                    | Edition                             |
-| -------- | ----------------- | ---------------------------------------------- | ----------------------------------- |
-| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 2 to 6 in production   | CORE in dev, ADVANCED in production |
-| Macro    | `m7i.xlarge`      | `r5a.large` in dev, `m5a.xlarge` in production | CORE                                |
+| Pipeline | Driver, on-demand | Workers, spot with fallback                    | Edition |
+| -------- | ----------------- | ---------------------------------------------- | ------- |
+| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 2 to 6 in production   | CORE    |
+| Macro    | `m7i.xlarge`      | `r5a.large` in dev, `m5a.xlarge` in production | CORE    |
 
 Each pipeline has its own cluster policy, which pins these types.
 
@@ -30,7 +30,7 @@ Each pipeline has its own cluster policy, which pins these types.
 - **Streaming shuffles match the workers' cores.** Stateful streaming operators skip adaptive execution, so the default of 200 partitions turned a few rows into 200 tasks per trigger.
 - **Auto compaction is off on every Centrum table.** It always plans at 200 partitions and held up ingestion, and it adds work after every write on a driver that runs for days. Predictive optimization compacts these tables asynchronously instead.
 - **Macro workers are the cheapest cores spot rarely reclaims.** The work waits on HTTP, so faster cores buy nothing.
-- **The macro pipeline runs on CORE,** since it uses neither AUTO CDC nor expectations.
+- **Both pipelines run on CORE,** since neither uses AUTO CDC or expectations.
 - **Both environments run in production mode,** which restarts and retries after recoverable failures.
 
 ## Consequences
@@ -53,7 +53,7 @@ Each pipeline has its own cluster policy, which pins these types.
 - General-purpose `m6id` workers had too little memory per core for Centrum's Python UDFs.
 - Other `r` workers lacked local NVMe or disk cache support, or cost more per core.
 - Photon costs more and does not speed up Python UDFs.
-- Expectations held Centrum on ADVANCED for their data-quality metrics. Its silver rules are filters now, and dev runs it on CORE ahead of production.
+- Expectations held Centrum on ADVANCED for their data-quality metrics. Its silver rules are filters now, so it runs on CORE.
 - Graviton has no published pipeline price.
 
 ## Conclusion

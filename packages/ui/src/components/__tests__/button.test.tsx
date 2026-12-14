@@ -60,6 +60,31 @@ describe("Button", () => {
     expect(button.className).toContain("bg-background");
   });
 
+  it("applies dashed variant classes", () => {
+    render(<Button variant="dashed">Add interest</Button>);
+    const button = screen.getByRole("button", { name: "Add interest" });
+    expect(button).toHaveClass(
+      "border",
+      "border-dashed",
+      "text-muted-foreground",
+      "hover:text-foreground",
+    );
+  });
+
+  it("applies chip size classes", () => {
+    render(
+      <Button variant="dashed" size="chip">
+        Add interest
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Add interest" })).toHaveClass(
+      "h-7.5",
+      "rounded-full",
+      "text-xs",
+      "gap-1",
+    );
+  });
+
   it("applies ghost variant classes", () => {
     render(<Button variant="ghost">Ghost Button</Button>);
 

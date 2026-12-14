@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
@@ -10,7 +11,7 @@ import type {
   UserProfileResponse,
 } from "@repo/api/domains/user/user.schema";
 import type { ErrorResponse } from "@repo/api/shared/errors";
-import { accounts, eq, users } from "@repo/database";
+import { accounts, eq, profiles, users } from "@repo/database";
 
 import { failure, AppError } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
@@ -378,11 +379,86 @@ describe("UserController", () => {
       expect(response.body).toEqual({});
     });
 
-    it("should return 400 on invalid input", async () => {
+    it("answers 400 and creates nothing when a first profile has no last name", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(newUserId)
+        .send({ firstName: "Test" })
+        .expect(StatusCodes.BAD_REQUEST);
+
+      await testApp
+        .get(testApp.resolveOrpcPath(contract.users.getUserProfile, { id: newUserId }))
+        .withAuth(newUserId)
+        .expect(StatusCodes.NOT_FOUND);
+    });
+
+    it("saves a field without the name and keeps the stored name", async () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
         .withAuth(testUserId)
-        .send({ firstName: "Test" }) // Missing required fields
+        .send({ firstName: "Amara", lastName: "Okafor" })
+        .expect(StatusCodes.CREATED);
+
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(testUserId)
+        .send({ affiliation: "KNUST" })
+        .expect(StatusCodes.CREATED);
+
+      const res: SuperTestResponse<UserProfileResponse> = await testApp
+        .get(testApp.resolveOrpcPath(contract.users.getUserProfile, { id: testUserId }))
+        .withAuth(testUserId)
+        .expect(StatusCodes.OK);
+      expect(res.body).toMatchObject({
+        firstName: "Amara",
+        lastName: "Okafor",
+        affiliation: "KNUST",
+      });
+    });
+
+    it.each([
+      ["an empty body", {}],
+      ["only unknown keys", { junk: 1 }],
+      ["only the lists an edit started from", { expectedResearchInterests: [], expectedLinks: [] }],
+    ])(
+      "answers 400 to %s for an existing profile, writes nothing and logs no error",
+      async (_, body) => {
+        const profileRow = () =>
+          testApp.database.select().from(profiles).where(eq(profiles.userId, testUserId));
+        const before = await profileRow();
+        const errorLog = vi.spyOn(Logger.prototype, "error");
+
+        const res: SuperTestResponse<ErrorResponse> = await testApp
+          .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+          .withAuth(testUserId)
+          .send(body)
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(res.body.message).toBe("There is nothing to save in this request");
+        expect(await profileRow()).toEqual(before);
+        expect(errorLog).not.toHaveBeenCalled();
+      },
+    );
+
+    it("answers a first profile with an empty body by asking for the name", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      const res: SuperTestResponse<ErrorResponse> = await testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(newUserId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+
+      expect(res.body.message).toBe("A first and last name are needed to create a profile");
+    });
+
+    it("still refuses a name shorter than two characters", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(testUserId)
+        .send({ firstName: "T", lastName: "User" })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
@@ -570,6 +646,185 @@ describe("UserController", () => {
       const path = testApp.resolveOrpcPath(contract.users.getUserProfile, { id: testUserId });
 
       await testApp.get(path).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
+    });
+  });
+
+  describe("profile fields", () => {
+    const name = { firstName: "Amara", lastName: "Okafor" };
+    const fields = {
+      position: "Lab manager",
+      affiliation: "Kwame Nkrumah University of Science and Technology",
+      country: "GH",
+      links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
+      researchInterests: ["cowpea", "drought"],
+    };
+    const empty = {
+      position: null,
+      affiliation: null,
+      country: null,
+      links: [],
+      researchInterests: [],
+    };
+
+    // A list saved to an existing profile goes with the list it started from; the harness's
+    // profile starts with empty lists.
+    const fromEmpty = { expectedResearchInterests: [], expectedLinks: [] };
+
+    const save = (userId: string, body: Record<string, unknown>) =>
+      testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(userId)
+        .send(body);
+
+    const readProfile = async (profileId: string, viewerId: string) => {
+      const res: SuperTestResponse<UserProfileResponse> = await testApp
+        .get(testApp.resolveOrpcPath(contract.users.getUserProfile, { id: profileId }))
+        .withAuth(viewerId)
+        .expect(StatusCodes.OK);
+      return res.body;
+    };
+
+    it("answers 409 with a message when a list changed since the edit started, and writes nothing", async () => {
+      await save(testUserId, { ...name, ...fields, ...fromEmpty }).expect(StatusCodes.CREATED);
+
+      const res: SuperTestResponse<ErrorResponse> = await save(testUserId, {
+        researchInterests: ["cowpea", "drought", "sorghum"],
+        expectedResearchInterests: ["cowpea"],
+      }).expect(StatusCodes.CONFLICT);
+
+      expect(res.body.message).toBe(
+        "The list was changed since this edit started, so the change was not saved",
+      );
+      expect((await readProfile(testUserId, testUserId)).researchInterests).toEqual(
+        fields.researchInterests,
+      );
+    });
+
+    it("are empty on a profile that never set them", async () => {
+      await save(testUserId, name).expect(StatusCodes.CREATED);
+
+      expect(await readProfile(testUserId, testUserId)).toMatchObject(empty);
+    });
+
+    it.each(Object.entries(fields))("round-trips %s", async (key, value) => {
+      await save(testUserId, { ...name, [key]: value, ...fromEmpty }).expect(StatusCodes.CREATED);
+
+      expect((await readProfile(testUserId, testUserId))[key as keyof typeof fields]).toEqual(
+        value,
+      );
+    });
+
+    it("stores the trimmed value and clears on an empty string", async () => {
+      await save(testUserId, { ...name, position: "  Lab manager  " }).expect(StatusCodes.CREATED);
+      expect((await readProfile(testUserId, testUserId)).position).toBe("Lab manager");
+
+      await save(testUserId, { ...name, position: "" }).expect(StatusCodes.CREATED);
+      expect((await readProfile(testUserId, testUserId)).position).toBeNull();
+    });
+
+    it.each([
+      ["researchInterests", { researchInterests: ["cowpea"] }],
+      ["links", { links: [{ label: "Lab", url: "https://lab.example.org" }] }],
+    ])(
+      "answers 400 to %s saved to an existing profile without the list it started from",
+      async (_, body) => {
+        await save(testUserId, { ...name, ...fields, ...fromEmpty }).expect(StatusCodes.CREATED);
+
+        const res: SuperTestResponse<ErrorResponse> = await save(testUserId, body).expect(
+          StatusCodes.BAD_REQUEST,
+        );
+
+        expect(res.body.message).toBe(
+          "A list saved to an existing profile needs the list its edit started from",
+        );
+        expect(await readProfile(testUserId, testUserId)).toMatchObject(fields);
+      },
+    );
+
+    it("accepts lists without a starting list when they create the profile", async () => {
+      const newUserId = await testApp.createTestUser({ createProfile: false });
+
+      await save(newUserId, { ...name, ...fields }).expect(StatusCodes.CREATED);
+
+      expect(await readProfile(newUserId, newUserId)).toMatchObject(fields);
+    });
+
+    it("refuses a sixth link with 400 and keeps what was stored", async () => {
+      await save(testUserId, { ...name, ...fields, ...fromEmpty }).expect(StatusCodes.CREATED);
+      const links = Array.from({ length: 6 }, (_, i) => ({
+        label: `Link ${i}`,
+        url: `https://example.org/${i}`,
+      }));
+
+      await save(testUserId, { ...name, links, expectedLinks: fields.links }).expect(
+        StatusCodes.BAD_REQUEST,
+      );
+
+      expect((await readProfile(testUserId, testUserId)).links).toEqual(fields.links);
+    });
+
+    it("refuses an eleventh interest with 400", async () => {
+      const researchInterests = Array.from({ length: 11 }, (_, i) => `interest ${i}`);
+
+      await save(testUserId, { ...name, researchInterests, ...fromEmpty }).expect(
+        StatusCodes.BAD_REQUEST,
+      );
+    });
+
+    it.each(["javascript:alert(1)", "data:text/html,x", "knust.edu.gh/x"])(
+      "refuses the link address %j with 400",
+      async (url) => {
+        await save(testUserId, { ...name, links: [{ label: "Lab", url }], ...fromEmpty }).expect(
+          StatusCodes.BAD_REQUEST,
+        );
+      },
+    );
+
+    it("leaves the other four when one is saved", async () => {
+      await save(testUserId, { ...name, ...fields, ...fromEmpty }).expect(StatusCodes.CREATED);
+
+      await save(testUserId, { ...name, country: "NL" }).expect(StatusCodes.CREATED);
+
+      expect(await readProfile(testUserId, testUserId)).toMatchObject({
+        ...fields,
+        country: "NL",
+      });
+    });
+
+    it("leaves all five when the registration body is saved", async () => {
+      await save(testUserId, {
+        ...name,
+        bio: "Plant physiologist",
+        ...fields,
+        ...fromEmpty,
+      }).expect(StatusCodes.CREATED);
+
+      await save(testUserId, {
+        ...name,
+        avatarUrl: "https://example.com/avatar.png",
+      }).expect(StatusCodes.CREATED);
+
+      expect(await readProfile(testUserId, testUserId)).toMatchObject({
+        ...fields,
+        bio: "Plant physiologist",
+        avatarUrl: "https://example.com/avatar.png",
+      });
+    });
+
+    it("are empty for another signed-in person, who reads the name and bio as before", async () => {
+      await save(testUserId, {
+        ...name,
+        bio: "Plant physiologist",
+        ...fields,
+        ...fromEmpty,
+      }).expect(StatusCodes.CREATED);
+      const viewerId = await testApp.createTestUser({});
+
+      expect(await readProfile(testUserId, viewerId)).toMatchObject({
+        ...name,
+        bio: "Plant physiologist",
+        ...empty,
+      });
     });
   });
 

@@ -74,14 +74,15 @@ export class AnalyticsAdapter implements AnalyticsPort {
    * them apart; a rollout without one is on or off in all of them at once. Once answered, a read
    * takes the last answer while a lapsed one refreshes, rather than waiting on PostHog.
    */
-  isEnvironmentFeatureFlagEnabled(flagKey: FeatureFlagKey): Promise<boolean> {
-    return this.flagsService.isFeatureFlagEnabledOrStale(
-      flagKey,
-      AnalyticsAdapter.ENVIRONMENT_DISTINCT_ID,
-      {
-        environment: this.configService.environment,
-      },
-    );
+  isEnvironmentFeatureFlagEnabled(
+    flagKey: FeatureFlagKey,
+    { allowStale = true } = {},
+  ): Promise<boolean> {
+    const properties = { environment: this.configService.environment };
+    const distinctId = AnalyticsAdapter.ENVIRONMENT_DISTINCT_ID;
+    return allowStale
+      ? this.flagsService.isFeatureFlagEnabledOrStale(flagKey, distinctId, properties)
+      : this.flagsService.isFeatureFlagEnabled(flagKey, distinctId, properties);
   }
 
   /**

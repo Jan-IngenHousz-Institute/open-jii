@@ -3,6 +3,11 @@ output "kinesis_stream_arn" {
   value       = aws_kinesis_stream.this.arn
 }
 
+output "retention_period_hours" {
+  description = "Hours the stream keeps a record, which is how long its readers can be stopped"
+  value       = aws_kinesis_stream.this.retention_period
+}
+
 output "shard_count" {
   description = "Shards of the stream, which set its write and read limits"
   value       = aws_kinesis_stream.this.shard_count

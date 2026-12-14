@@ -16,7 +16,7 @@ a missing table or column they hand back at once.
 Either way the sink waits on the pipeline's driver and writes the batch again, so a slow feed is
 either a store taking inserts slowly or a pipeline reaching its sink late.
 
-The pipelines' logs are in `/Volumes/<catalog>/centrum/pipeline-logs/<centrum|macro>/<cluster id>/`,
+The pipelines' logs are in `/Volumes/<catalog>/centrum/cluster-logs/<centrum|macro>/<cluster id>/`,
 the driver's under `driver/` and the executors' under `executor/`. Every line the feed writes starts
 with `[serving store]`.
 

@@ -153,7 +153,7 @@ resource "aws_lambda_function" "this" {
   function_name = local.function_name
   role          = aws_iam_role.lambda.arn
   package_type  = "Image"
-  image_uri     = "${var.ecr_repository_url}:latest"
+  image_uri     = "${var.ecr_repository_url}:${var.image_tag}"
 
   timeout     = var.timeout
   memory_size = var.memory
@@ -175,8 +175,7 @@ resource "aws_lambda_function" "this" {
     Security = "isolated"
   })
 
-  # image_uri is set to :latest for initial creation; CI/CD updates it
-  # via `aws lambda update-function-code` in deploy-calibration-sandbox.yml
+  # deploy-calibration-sandbox.yml deploys every later image with `aws lambda update-function-code`.
   lifecycle {
     ignore_changes = [image_uri]
   }

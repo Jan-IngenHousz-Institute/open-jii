@@ -6,6 +6,7 @@ import { LocalTime } from "@/components/shared/local-time";
 import { useLocale } from "@/hooks/useLocale";
 import {
   ArrowRightLeft,
+  Bell,
   BookOpen,
   Building2,
   CircleCheck,
@@ -17,6 +18,8 @@ import {
   Globe,
   KeyRound,
   Mail,
+  Plug,
+  Unplug,
   QrCode,
   Trash2,
   Upload,
@@ -27,6 +30,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { oauthPermissions } from "@repo/api/domains/notification/app-connection-permissions";
 import type {
   Notification,
   NotificationResourceType,
@@ -70,6 +74,8 @@ const TYPE_ICON: Record<NotificationType, LucideIcon> = {
   api_key_created: KeyRound,
   passkey_added: Fingerprint,
   email_address_changed: Mail,
+  app_connected: Plug,
+  app_disconnected: Unplug,
 };
 
 const RESOURCE_SEGMENT: Record<NotificationResourceType, string> = {
@@ -129,6 +135,8 @@ const TYPE_PATH: Record<NotificationType, (resource: NotificationResource) => st
   api_key_created: fixedPage("account/api-keys"),
   passkey_added: fixedPage("account/security"),
   email_address_changed: fixedPage("account/security"),
+  app_connected: fixedPage("account/security"),
+  app_disconnected: fixedPage("account/security"),
 };
 
 /**
@@ -159,27 +167,56 @@ interface NotificationRowProps {
 
 export function NotificationRow({ notification, onOpen, layout = "feed" }: NotificationRowProps) {
   const { t } = useTranslation("notifications");
+  const { t: translateCommon } = useTranslation("common");
   const locale = useLocale();
 
-  const Icon = TYPE_ICON[notification.type];
-  const path = TYPE_PATH[notification.type](notification.resource);
+  const type = Object.hasOwn(TYPE_ICON, notification.type) ? notification.type : null;
+  const Icon = type ? TYPE_ICON[type] : Bell;
+  const path = type ? TYPE_PATH[type](notification.resource) : null;
   const isUnread = notification.readAt === null;
   // `replace` keeps stored params apart from i18next's own options, so a future param
   // named `count` or `context` interpolates instead of changing how `t` behaves. The
   // options set on purpose are `context`, which picks a type's variant copy, and `count`,
   // set only for an upload that left files out, which picks that copy's plural.
-  const message = t(`types.${notification.type}`, {
-    replace: {
-      ...notification.params,
-      actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
-    },
-    context: copyContext(notification),
-    ...pluralCount(notification),
-  });
+  const isAppNotice = type === "app_connected" || type === "app_disconnected";
+  const summary = type
+    ? t(`types.${type}`, {
+        replace: {
+          ...notification.params,
+          ...(isAppNotice && {
+            appName: notification.params.appName || t("unnamedApp"),
+          }),
+          actor: personName({ displayName: notification.actor?.name }, t, { placement: "text" }),
+        },
+        context: copyContext(notification),
+        ...pluralCount(notification),
+      })
+    : t("unknownNotification");
+  const message =
+    type === "app_connected"
+      ? [
+          summary,
+          ...("grantedScopes" in notification.params
+            ? oauthPermissions(
+                notification.params.grantedScopes,
+                notification.params.addedScopes,
+              ).map(({ key, added }) => {
+                const permission = translateCommon(`auth.consent.${key}`);
+                return added
+                  ? translateCommon("auth.consent.newPermission", { permission })
+                  : permission;
+              })
+            : [
+                ...(notification.params.readAccess === "true" ? [t("appPermissions.read")] : []),
+                ...(notification.params.writeAccess === "true" ? [t("appPermissions.write")] : []),
+              ]),
+        ].join(". ")
+      : summary;
 
   const handleOpen = () => onOpen(notification);
   const time = <LocalTime value={notification.createdAt} locale={locale} isRelative />;
   const isRail = layout === "rail";
+  const wrapAppName = isAppNotice && "[overflow-wrap:anywhere]";
   const rowClass = isRail
     ? "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden grid w-full grid-cols-[1.375rem_minmax(0,1fr)] items-start gap-2.5 rounded-sm py-2 text-left transition-colors"
     : "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden flex w-full items-start gap-3 px-4 py-3 text-left transition-colors";
@@ -193,7 +230,7 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
         <Icon className="size-3" />
       </span>
       <div className="min-w-0">
-        <p className={cn("text-sm", !isUnread && "text-muted-foreground")}>
+        <p className={cn("text-sm", wrapAppName, !isUnread && "text-muted-foreground")}>
           {isUnread ? (
             <span
               aria-hidden="true"
@@ -217,7 +254,9 @@ export function NotificationRow({ notification, onOpen, layout = "feed" }: Notif
       />
       <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className={cn("text-sm", isUnread ? "font-medium" : "text-muted-foreground")}>
+        <p
+          className={cn("text-sm", wrapAppName, isUnread ? "font-medium" : "text-muted-foreground")}
+        >
           {message}
         </p>
         <p className="text-muted-foreground mt-0.5 text-xs">{time}</p>

@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "rate_limit_action" {
-  description = "What the rate rules do with requests over their limit: block them, or count them in the logs and metrics and let them through."
+  description = "Action for requests over the general or read limit. Options are block and count."
   type        = string
   default     = "block"
 
@@ -36,6 +36,50 @@ variable "read_rate_limit" {
   validation {
     condition     = var.read_rate_limit == null || !can(regex("(^|[^\\\\])\\([^?]", var.read_rate_limit.path_regex))
     error_message = "AWS WAF refuses a regex with a capturing group; write each group as (?:...)."
+  }
+}
+
+variable "enable_mcp_rate_limit" {
+  description = "Enable the Authorization and source IP rate rules for POST /mcp."
+  type        = bool
+  default     = false
+}
+
+variable "mcp_rate_limit" {
+  description = "Blocking rate limit for POST /mcp requests per Authorization header value in a 60-second window."
+  type        = number
+  default     = 60
+  nullable    = false
+
+  validation {
+    condition     = var.mcp_rate_limit >= 10 && var.mcp_rate_limit <= 2000000000 && floor(var.mcp_rate_limit) == var.mcp_rate_limit
+    error_message = "mcp_rate_limit must be an integer between 10 and 2000000000."
+  }
+}
+
+variable "mcp_ip_rate_limit" {
+  description = "Blocking rate limit for POST /mcp requests per source IP in a 60-second window."
+  type        = number
+  default     = 600
+  nullable    = false
+
+  validation {
+    condition     = var.mcp_ip_rate_limit >= 10 && var.mcp_ip_rate_limit <= 2000000000 && floor(var.mcp_ip_rate_limit) == var.mcp_ip_rate_limit
+    error_message = "mcp_ip_rate_limit must be an integer between 10 and 2000000000."
+  }
+}
+
+variable "protected_request_headers" {
+  description = "Lowercase header names whose values WAF replaces in the web ACL's outputs."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = length(var.protected_request_headers) <= 100 && alltrue([
+      for name in var.protected_request_headers : can(regex("^[!#$%&'*+.^_\\x60|~a-z0-9-]{1,64}$", name))
+    ])
+    error_message = "Supply at most 100 lowercase HTTP header names, each 1 to 64 characters long."
   }
 }
 

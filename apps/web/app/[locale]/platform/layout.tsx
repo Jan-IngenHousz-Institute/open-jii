@@ -97,6 +97,7 @@ export default async function AppLayout({
                   <SiteHeader locale={locale} />
                   <div className="3xl:px-10 4xl:px-14 flex flex-1 flex-col px-4 py-4 md:px-6 md:py-6">
                     <PageContainer width="wide" className="flex flex-1 flex-col gap-4">
+                      {/* List pages write their URL with history.replaceState on first load; without this boundary that write drops Next's history entry and Back from a detail page keeps the detail rendered. */}
                       <Suspense>{children}</Suspense>
                     </PageContainer>
                   </div>

@@ -75,6 +75,7 @@ interface ReadTrace {
   startedAt: number;
   metadataMs: number;
   countMs?: number;
+  latestRowAtMs?: number;
   idsMs?: number;
   dataMs?: number;
   annotationsMs?: number;
@@ -115,6 +116,12 @@ interface AnonymizedQuery {
  * its LIMIT, which costs more than that on tables of a few hundred thousand rows.
  */
 const LATE_PAYLOAD_MIN_ROWS = 200_000;
+
+/** A finished page waits for its newest row time, and the edge drops the client at 60 s. */
+const LATEST_ROW_AT_DEADLINE_MS = 5_000;
+
+/** How long a page read may have run and still wait for its newest row time. */
+const PAGE_ANSWER_BUDGET_MS = 55_000;
 
 /** The codes a store read fails with for its size alone, which the warehouse can still answer. */
 const STORE_REFUSALS: ReadonlySet<string> = new Set([
@@ -355,7 +362,11 @@ export class ExperimentDataRepository {
         if (pageResult.value.truncated) {
           return this.pageTooLarge();
         }
-        const filled = await this.withMergedAnnotations(read, shape, pageResult.value);
+        const [filled, latestRowAt] = await Promise.all([
+          this.mergedAnnotations(read, shape, pageResult.value),
+          this.latestRowAt(shape, read),
+        ]);
+        this.logRead(read, pageResult.value);
         if (filled.isFailure()) {
           return filled;
         }
@@ -370,6 +381,7 @@ export class ExperimentDataRepository {
             pageSize,
             rowCount: totalRows,
             data: filled.value,
+            latestRowAt,
           }),
         ]);
       }
@@ -404,7 +416,11 @@ export class ExperimentDataRepository {
     if (pageResult.value.truncated) {
       return this.pageTooLarge();
     }
-    const filled = await this.withMergedAnnotations(read, shape, pageResult.value);
+    const [filled, latestRowAt] = await Promise.all([
+      this.mergedAnnotations(read, shape, pageResult.value),
+      this.latestRowAt(shape, read),
+    ]);
+    this.logRead(read, pageResult.value);
     if (filled.isFailure()) {
       return filled;
     }
@@ -418,6 +434,7 @@ export class ExperimentDataRepository {
         pageSize: usedPageSize,
         rowCount: shape.metadata.rowCount,
         data: filled.value,
+        latestRowAt,
       }),
     ]);
   }
@@ -1343,7 +1360,8 @@ export class ExperimentDataRepository {
     }
 
     const data: SchemaData = { ...dataResult.value, rows, totalRows: totalResult.value, truncated };
-    const filled = await this.withMergedAnnotations(read, shape, data);
+    const filled = await this.mergedAnnotations(read, shape, data);
+    this.logRead(read, data);
     if (filled.isFailure()) {
       return filled;
     }
@@ -1401,6 +1419,60 @@ export class ExperimentDataRepository {
       return countResult;
     }
     return success(Number(countResult.value.rows[0]?.[0] ?? 0));
+  }
+
+  /**
+   * The table's newest row time, read once its page has returned, so no row in the page is newer.
+   * A batch that lands between the two reads is counted though the page lacks it. A failure, or no
+   * answer by its deadline, leaves it unknown rather than failing or holding the page, and so does
+   * a page that has used up its own time.
+   */
+  private async latestRowAt(shape: TableShape, read: ReadTrace): Promise<string | null> {
+    const { tableType, identifier } = shape.metadata;
+    const timeLeftMs = PAGE_ANSWER_BUDGET_MS - (performance.now() - read.startedAt);
+    const hasNoTimeLeft = timeLeftMs <= 0;
+    if (hasNoTimeLeft) {
+      return null;
+    }
+
+    const [result, latestRowAtMs] = await this.measure(() =>
+      this.readWithin(Math.min(LATEST_ROW_AT_DEADLINE_MS, timeLeftMs), (signal) =>
+        this.reads(shape).latestRowAt(read.experimentId, tableType, identifier, signal),
+      ),
+    );
+    read.latestRowAtMs = latestRowAtMs;
+    if (result.isFailure()) {
+      this.logger.warn({
+        msg: "Could not read the table's newest row time; the page carries none",
+        operation: "getTableData",
+        experimentId: read.experimentId,
+        tableName: read.tableName,
+        source: shape.source,
+        error: result.error.message,
+      });
+      return null;
+    }
+    return result.value;
+  }
+
+  /** The read's answer, or a failure once it passes its deadline, when its signal aborts. */
+  private async readWithin<T>(
+    deadlineMs: number,
+    read: (signal: AbortSignal) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), deadlineMs);
+    const overdue = new Promise<Result<T>>((resolve) => {
+      deadline.signal.addEventListener("abort", () => {
+        resolve(failure(AppError.timeout(`The read did not answer within ${deadlineMs} ms`)));
+      });
+    });
+    try {
+      return await Promise.race([read(deadline.signal), overdue]);
+    } finally {
+      clearTimeout(timer);
+      deadline.abort();
+    }
   }
 
   /**
@@ -1528,8 +1600,9 @@ export class ExperimentDataRepository {
     pageSize: number;
     rowCount: number;
     data: SchemaData;
+    latestRowAt: string | null;
   }): TableDataDto {
-    const { tableName, experiment, shape, page, pageSize, rowCount, data } = params;
+    const { tableName, experiment, shape, page, pageSize, rowCount, data, latestRowAt } = params;
     return {
       name: tableName,
       catalog_name: experiment.name,
@@ -1539,6 +1612,7 @@ export class ExperimentDataRepository {
       pageSize,
       totalRows: rowCount,
       totalPages: Math.ceil(rowCount / pageSize),
+      latestRowAt,
     };
   }
 
@@ -1559,6 +1633,7 @@ export class ExperimentDataRepository {
       mode: read.mode,
       metadataMs: read.metadataMs,
       countMs: read.countMs,
+      latestRowAtMs: read.latestRowAtMs,
       idsMs: read.idsMs,
       dataMs: read.dataMs,
       annotationsMs: read.annotationsMs,
@@ -1616,14 +1691,13 @@ export class ExperimentDataRepository {
   }
 
   /** Each row's annotations, the phone's then the later ones from Postgres, timed as a phase of the read. */
-  private async withMergedAnnotations(
+  private async mergedAnnotations(
     read: ReadTrace,
     shape: TableShape,
     data: SchemaData,
   ): Promise<Result<SchemaData>> {
     // An aggregate row stands for many rows, so annotations it groups by stay as they were read.
     if (read.mode === "aggregation") {
-      this.logRead(read, data);
       return success(data);
     }
 
@@ -1636,7 +1710,6 @@ export class ExperimentDataRepository {
       }),
     );
     read.annotationsMs = annotationsMs;
-    this.logRead(read, data);
     return filled;
   }
 

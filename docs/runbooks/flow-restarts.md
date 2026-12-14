@@ -20,7 +20,7 @@ a flow failing on the data. Different errors across flows point at the cluster, 
 short of memory ([driver-heap](driver-heap.md)).
 
 The driver's log shows the same thing without the workspace. In
-`/Volumes/<catalog>/centrum/pipeline-logs/<pipeline>/<cluster id>/driver/log4j-<YYYY-MM-DD-HH>.log.gz`,
+`/Volumes/<catalog>/centrum/cluster-logs/<pipeline>/<cluster id>/driver/log4j-<YYYY-MM-DD-HH>.log.gz`,
 each run of a flow begins with a line the heartbeat counts, even for a run that fails before its first
 batch:
 

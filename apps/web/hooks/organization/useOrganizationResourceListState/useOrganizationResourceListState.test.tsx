@@ -1,12 +1,14 @@
 import { openOnUrl } from "@/test/list-request";
 import { act, renderHook } from "@/test/test-utils";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useOrganizationResourceListState } from "./useOrganizationResourceListState";
 
 const PATH = "/en-US/platform/organizations/org-1";
 const sortParam = (value: unknown) => `sort=${encodeURIComponent(JSON.stringify(value))}`;
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("useOrganizationResourceListState", () => {
   beforeEach(() => {
@@ -44,14 +46,16 @@ describe("useOrganizationResourceListState", () => {
   });
 
   it("writes a named sort to the URL, and recent clears it", () => {
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     const { result } = renderHook(() => useOrganizationResourceListState());
 
     act(() => result.current.setSort("name"));
     expect(result.current.sort).toBe("name");
     expect(replace).toHaveBeenLastCalledWith(
+      null,
+      "",
       `${PATH}?${sortParam([{ field: "name", direction: "asc" }]).replace(/%2C/gu, ",")}`,
-      { scroll: false },
     );
 
     act(() => result.current.setSort("recent"));
@@ -60,7 +64,8 @@ describe("useOrganizationResourceListState", () => {
 
   it("clears only the type filter and includes pending search in the URL", () => {
     openOnUrl(PATH, "type=macro");
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     const { result } = renderHook(() => useOrganizationResourceListState());
 
     act(() => result.current.setQuery("canopy"));
@@ -69,6 +74,6 @@ describe("useOrganizationResourceListState", () => {
     act(() => result.current.clearFilters());
     expect(result.current.filters.type).toEqual([]);
     expect(result.current.query).toBe("canopy");
-    expect(replace).toHaveBeenLastCalledWith(`${PATH}?q=canopy`, { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?q=canopy`);
   });
 });

@@ -94,6 +94,8 @@ module "lambda" {
     }
   }
 
+  image_tag = var.image_tag
+
   flow_log_group_name = module.flow_logs.log_group_name
   log_retention_days  = 7
 
@@ -109,6 +111,7 @@ module "lambda" {
 | `isolated_subnet_ids` | Isolated subnet IDs (no IGW, no NAT) where Lambda functions run | `list(string)`       | —       |  ✅ Yes  |
 | `lambda_sg_id`        | Security group ID for Lambda functions                          | `string`             | —       |  ✅ Yes  |
 | `languages`           | Per-language config: memory, timeout, ECR URL + ARN             | `map(object({...}))` | —       |  ✅ Yes  |
+| `image_tag`           | Tag a new function starts from, the release's commit            | `string`             | —       |  ✅ Yes  |
 | `flow_log_group_name` | CloudWatch log group name for VPC flow logs                     | `string`             | —       |  ✅ Yes  |
 | `log_retention_days`  | CloudWatch log retention for Lambda logs                        | `number`             | `7`     |  ❌ No   |
 | `tags`                | Additional tags for all resources                               | `map(string)`        | `{}`    |  ❌ No   |

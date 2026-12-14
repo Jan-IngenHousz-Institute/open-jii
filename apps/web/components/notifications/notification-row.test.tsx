@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Notification } from "@repo/api/domains/notification/notification.schema";
 import * as translations from "@repo/i18n";
+import common from "@repo/i18n/locales/en-US/common.json";
 
 import english from "../../../../packages/i18n/locales/en-US/notifications.json";
 import { NotificationRow } from "./notification-row";
@@ -52,13 +53,13 @@ function passkeyAdded(params: Record<string, string>): Notification {
   };
 }
 
-async function renderRow(notification: Notification) {
+async function renderRow(notification: Notification, layout: "feed" | "rail" = "feed") {
   const { createInstance } = await vi.importActual<typeof translations>("@repo/i18n");
   const i18n = createInstance();
   await i18n.init({
     lng: "en-US",
     defaultNS: "notifications",
-    resources: { "en-US": { notifications: english } },
+    resources: { "en-US": { common, notifications: english } },
     interpolation: { escapeValue: false },
   });
   vi.spyOn(translations, "useTranslation").mockImplementation(
@@ -66,7 +67,7 @@ async function renderRow(notification: Notification) {
   );
   return render(
     <I18nextProvider i18n={i18n}>
-      <NotificationRow notification={notification} onOpen={vi.fn()} />
+      <NotificationRow notification={notification} onOpen={vi.fn()} layout={layout} />
     </I18nextProvider>,
   );
 }
@@ -230,5 +231,80 @@ describe("NotificationRow", () => {
       "href",
       expect.stringMatching(/\/platform\/account\/security$/),
     );
+  });
+
+  it("shows a connected app's permissions and links to Security", async () => {
+    await renderRow({
+      ...passkeyAdded({ appName: "Research Notebook", readAccess: "true", writeAccess: "true" }),
+      type: "app_connected",
+    });
+
+    const link = screen.getByRole("link", { name: /Research Notebook/ });
+    expect(link).toHaveTextContent(
+      "Research Notebook was connected to your openJII account. Can read what you can open in openJII. Can make changes you approve",
+    );
+    expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
+  });
+
+  it("describes a disconnect when the app has no name and links to Security", async () => {
+    await renderRow({ ...passkeyAdded({}), type: "app_disconnected" });
+
+    const link = screen.getByRole("link", {
+      name: /An app was disconnected from your openJII account/,
+    });
+    expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
+  });
+
+  it.each([undefined, "offline_access"])(
+    "uses the consent copy for current permissions, with additions %s",
+    async (addedScopes) => {
+      await renderRow({
+        ...passkeyAdded({
+          appName: "Research Notebook",
+          grantedScopes: "openid openjii:read offline_access",
+          ...(addedScopes ? { addedScopes } : {}),
+        }),
+        type: "app_connected",
+      });
+
+      const link = screen.getByRole("link");
+      expect(link).toHaveTextContent(common.auth.consent.read);
+      expect(link).toHaveTextContent(common.auth.consent.signIn);
+      const offline = common.auth.consent.offlineAccess;
+      const newOffline = common.auth.consent.newPermission.replace("{{permission}}", offline);
+      expect(link).toHaveTextContent(addedScopes ? newOffline : offline);
+      if (!addedScopes) expect(link).not.toHaveTextContent(newOffline);
+    },
+  );
+
+  it.each([
+    ["feed", "W".repeat(160)],
+    ["rail", "Research Notebook ".repeat(9).trim()],
+  ] as const)("shows the full app name in the %s", async (layout, appName) => {
+    await renderRow({ ...passkeyAdded({ appName }), type: "app_disconnected" }, layout);
+
+    expect(screen.getByRole("link")).toHaveTextContent(
+      `${appName} was disconnected from your openJII account`,
+    );
+  });
+
+  it.each(["Field", "Lab"])("distinguishes an app by its %s suffix", async (suffix) => {
+    const appName = `Research Notebook for crop trials ${suffix}`;
+    await renderRow({ ...passkeyAdded({ appName }), type: "app_connected" });
+
+    expect(screen.getByRole("link")).toHaveTextContent(
+      `${appName} was connected to your openJII account`,
+    );
+  });
+
+  it("only shows permissions with the granted marker", async () => {
+    await renderRow({
+      ...passkeyAdded({ appName: "Research Notebook", readAccess: "false", writeAccess: "true" }),
+      type: "app_connected",
+    });
+
+    const link = screen.getByRole("link");
+    expect(link).toHaveTextContent("Can make changes you approve");
+    expect(link).not.toHaveTextContent("Can read what you can open in openJII");
   });
 });

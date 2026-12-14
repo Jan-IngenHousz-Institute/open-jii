@@ -33,12 +33,7 @@ export function assertSlugAllowed(slug: string): void {
   }
 }
 
-/**
- * Better Auth hands the hooks the role exactly as the caller wrote it, and its own
- * creator-role gate compares that string without trimming. Refusing anything but one
- * canonical spelling here is what makes that gate — and every later reading of the
- * stored role — agree on who is an owner.
- */
+/** Enforces one canonical role after Better Auth normalizes the request. */
 export function assertCanonicalOrgRole(role: unknown): void {
   if (!isCanonicalOrgRole(role)) {
     throw new APIError("BAD_REQUEST", { message: ORG_ROLE_MESSAGE });
@@ -146,14 +141,8 @@ export async function findMemberRole(
 }
 
 /**
- * Who may read an organization's pending invitations — every invitee's address, role
- * and expiry. Better Auth hands them to any member, from `list-invitations` and again
- * inside `get-full-organization`, so both are narrowed to this one rule: openJII
- * treats Invited as a management view, and nothing else makes it one — the web
- * client's gating decides what to render, never what the endpoint will answer.
- *
- * Personal workspaces need no carve-out: invitations to one are refused at creation,
- * so there is never a list to read.
+ * Apply the same manager policy to both server reads.
+ * Personal workspaces have no invitations because creation rejects them.
  */
 export async function canListInvitations(organizationId: string, userId: string): Promise<boolean> {
   return isMembershipManagerRole(await findMemberRole(organizationId, userId));

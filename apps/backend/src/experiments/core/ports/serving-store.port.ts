@@ -86,6 +86,13 @@ export interface ServingStorePort {
 
   getExperimentTableMetadata(experimentId: string): Promise<Result<ExperimentTableMetadata[]>>;
 
+  /** One table's newest row time as the listing reads it, without the rest of the listing. */
+  getExperimentTableLatestRowAt(
+    experimentId: string,
+    tableType: ExperimentTableType,
+    identifier: string,
+  ): Promise<Result<string | null>>;
+
   /**
    * The experiment's change mark, counting the rows that arrived from `since`, a start an earlier
    * mark gave, or from its next start without one.
@@ -96,8 +103,9 @@ export interface ServingStorePort {
   ): Promise<Result<StoreChangeMark>>;
 
   /**
-   * Runs `read` with the change mark reads it sends bound to `signal`: once that aborts, the store
-   * stops those still running, and none is sent after. No other read of this port is bound.
+   * Runs `read` with the change mark and newest row time reads it sends bound to `signal`: once
+   * that aborts, the store stops those still running, and none is sent after. No other read of this
+   * port is bound.
    */
   readUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T>;
 

@@ -21,6 +21,27 @@
     "tags": [],
     "filters": { "groups": [{ "rollout_percentage": 0 }] }
   },
+  "external-agent-access": {
+    "name": "External agent access",
+    "active": false,
+    "continuity": false,
+    "tags": ["backend", "feature"],
+    "filters": {
+      "groups": [
+        {
+          "properties": [
+            {
+              "key": "environment",
+              "type": "person",
+              "value": "dev",
+              "operator": "exact"
+            }
+          ],
+          "rollout_percentage": 100
+        }
+      ]
+    }
+  },
   "macro-deletion": {
     "name": "Macro deletion",
     "active": false,

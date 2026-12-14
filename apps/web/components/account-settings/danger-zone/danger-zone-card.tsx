@@ -54,13 +54,7 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
 
   // Deactivate handler - only supports deactivation from the UI
   const handleDeactivate = () => {
-    const body: CreateUserProfileBody = {
-      firstName: profile?.firstName ?? "User",
-      lastName: profile?.lastName ?? "User",
-      bio: profile?.bio,
-      activated: false,
-      avatarUrl: profile?.avatarUrl,
-    };
+    const body: CreateUserProfileBody = { activated: false };
     updateProfile(body, { onSuccess: () => handleClose() });
   };
 

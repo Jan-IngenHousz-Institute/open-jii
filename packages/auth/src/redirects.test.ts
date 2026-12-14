@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { getSiblingAppOrigins, resolveAuthCallback } from "./redirects.ts";
+import { getAuthRedirectUrl, getSiblingAppOrigins, resolveAuthCallback } from "./redirects.ts";
 
 const settings = { baseUrl: "https://openjii.org", environment: "prod" };
+
+describe("auth redirect responses", () => {
+  it.each(["", "javascript:void(0)", "data:text/plain,return", "vbscript:stop"])(
+    "refuses the redirect address %s",
+    (url) => {
+      expect(getAuthRedirectUrl({ redirect: true, url })).toBeUndefined();
+    },
+  );
+
+  it.each(["/platform", "https://openjii.org/platform", "com.example.notebook:/callback"])(
+    "keeps the redirect address %s",
+    (url) => {
+      expect(getAuthRedirectUrl({ redirect: true, url })).toBe(url);
+    },
+  );
+});
 
 describe("auth return addresses", () => {
   it.each([

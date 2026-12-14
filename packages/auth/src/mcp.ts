@@ -1,0 +1,43 @@
+import { MCP_SCOPES } from "@repo/mcp/tool-registry";
+
+import { sharedAuthOptions } from "./options.ts";
+
+export { MCP_SCOPES } from "@repo/mcp/tool-registry";
+
+// Trimmed the way Better Auth trims its baseURL, so the issuer matches the one it signs with.
+function withoutTrailingSlashes(url: string) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
+export function oauthAddresses(apiUrl = "http://localhost:3020", webUrl = "http://localhost:3000") {
+  const apiOrigin = withoutTrailingSlashes(apiUrl);
+  const webOrigin = withoutTrailingSlashes(webUrl);
+  return {
+    issuer: `${apiOrigin}${sharedAuthOptions.basePath}`,
+    resource: `${apiOrigin}/mcp`,
+    loginPage: `${webOrigin}/login`,
+    consentPage: `${webOrigin}/oauth/consent`,
+  };
+}
+
+const addresses = oauthAddresses(process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_BASE_URL);
+
+export const mcpResource = addresses.resource;
+
+export const mcpIssuer = addresses.issuer;
+
+export const oauthLoginPage = addresses.loginPage;
+
+export const oauthConsentPage = addresses.consentPage;
+
+export const mcpScopesSupported = [MCP_SCOPES.read];
+
+export const oauthScopes = ["openid", "profile", "offline_access", ...mcpScopesSupported];
+
+export const defaultOAuthScopes = ["openid", "offline_access", MCP_SCOPES.read];
+
+export const oauthConsentPageSize = 100;
+
+export const oauthSupportedPrompts = ["login", "consent", "none"];

@@ -23,13 +23,7 @@ export function organizationRoleLabelKey(role: OrganizationRole): string {
   return `organizations.roles.${role}`;
 }
 
-/**
- * Better Auth stores a role verbatim and its own API would accept a comma-joined
- * multi-role string; openJII refuses those on the way in, so a stored role is one
- * of the three — but a row written before that guard, or by another client, still
- * has to render. An unrecognised spelling falls back to the least privileged
- * reading rather than being displayed as something it may not be.
- */
+/** Treats an unrecognized role in a legacy row as Member, so an unknown value is never displayed as privileged. */
 export function asOrganizationRole(role: string): OrganizationRole {
   const parsed = zOrganizationRole.safeParse(role);
   return parsed.success ? parsed.data : "member";

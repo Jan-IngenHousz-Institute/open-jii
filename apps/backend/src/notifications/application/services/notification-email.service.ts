@@ -303,6 +303,18 @@ const NOTIFICATION_EMAILS: { [T in NotificationType]?: EmailSender<T> } = {
   // By the time this sends, the account's address is the new one; the notice is for the old.
   email_address_changed: (email, { params }) =>
     email.sendEmailAddressChangedNotification({ email: params.previousEmail }),
+  app_connected: (email, { params, recipientEmail }) =>
+    email.sendAppConnectionNotification({
+      type: "app_connected",
+      ...params,
+      email: recipientEmail,
+    }),
+  app_disconnected: (email, { params, recipientEmail }) =>
+    email.sendAppConnectionNotification({
+      type: "app_disconnected",
+      ...params,
+      email: recipientEmail,
+    }),
 };
 
 /**

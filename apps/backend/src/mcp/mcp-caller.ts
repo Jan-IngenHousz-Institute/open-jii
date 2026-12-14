@@ -1,0 +1,31 @@
+import { HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
+import type { McpContext } from "@nestjs/mcp";
+import { z } from "zod";
+
+import type { AppError, Failure } from "../common/utils/fp-utils";
+import { UserRepository } from "../users/core/repositories/user.repository";
+
+const userIdSchema = z.guid();
+
+@Injectable()
+export class McpCaller {
+  constructor(private readonly users: UserRepository) {}
+
+  async resolve(context: Pick<McpContext, "authInfo">) {
+    const userId = userIdSchema.safeParse(context.authInfo?.extra?.userId);
+    if (userId.success) {
+      const account = await this.users.findOpenAccount(userId.data);
+      if (account.isFailure()) {
+        throwMcpFailure(account);
+      }
+      if (account.value) {
+        return account.value;
+      }
+    }
+    throw new UnauthorizedException("This tool needs an active openJII account.");
+  }
+}
+
+export function throwMcpFailure(failure: Failure<AppError>): never {
+  throw new HttpException(failure.error.message, failure.error.statusCode);
+}

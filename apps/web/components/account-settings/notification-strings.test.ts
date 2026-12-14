@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { zNotificationCategory } from "@repo/api/domains/notification/notification.schema";
+import {
+  zNotificationCategory,
+  zNotificationType,
+} from "@repo/api/domains/notification/notification.schema";
 import deNotifications from "@repo/i18n/locales/de-DE/notifications.json";
 import enNotifications from "@repo/i18n/locales/en-US/notifications.json";
 import nlNotifications from "@repo/i18n/locales/nl-NL/notifications.json";
@@ -51,6 +54,18 @@ describe("notifications locale coverage", () => {
       );
     });
 
+    it.each(zNotificationType.options)("has copy for %s", (type) => {
+      expect(bundle.types).toHaveProperty(type, expect.stringMatching(/\S/));
+    });
+
+    it("has a label for an unnamed app", () => {
+      expect(bundle.unnamedApp).toMatch(/\S/);
+    });
+
+    it("has a message for an unknown notification", () => {
+      expect(bundle.unknownNotification).toMatch(/\S/);
+    });
+
     it("keeps preferences.* in parity with en-US, with no empty value", () => {
       expect(Object.keys(bundle.preferences).sort()).toEqual(
         Object.keys(enNotifications.preferences).sort(),
@@ -70,7 +85,7 @@ describe("notifications locale coverage", () => {
       expect(bundle).toHaveProperty("retention", expect.stringMatching(/\S/));
     });
 
-    it.each(["filters", "groups", "empty"] as const)(
+    it.each(["filters", "groups", "empty", "appPermissions"] as const)(
       "keeps %s.* in parity with en-US, with no empty value",
       (group) => {
         expect(Object.keys(bundle[group]).sort()).toEqual(

@@ -4,6 +4,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
+import { configureJsonBodyParser } from "./common/config/body-parser";
 import corsConfig from "./common/config/cors.config";
 import { SingleReplyExpressAdapter } from "./common/http/single-reply-express.adapter";
 
@@ -16,7 +17,7 @@ async function bootstrap() {
     },
   );
 
-  app.useBodyParser("json", { limit: "10mb" });
+  configureJsonBodyParser(app);
 
   // Use nestjs-pino logger
   app.useLogger(app.get(Logger));

@@ -21,6 +21,26 @@ pnpm dev:fb                # backend + web together
 pnpm --filter backend dev
 ```
 
+The OAuth resource derived from `NEXT_PUBLIC_API_URL` requires HTTPS or a loopback HTTP address.
+For local Android testing, keep the backend URL on localhost and run `pnpm --filter mobile adb:reverse`.
+
+### Token signing key
+
+The backend signs the tokens it issues to connected apps with an RS256 key from the `jwks` table,
+whose private half is encrypted with `AUTH_SECRET`, and creates the key with the first token. If
+token requests fail with "Failed to decrypt private key" after `AUTH_SECRET` changed, or the local
+database holds a key of another type, remove the stored key; the backend creates a new RS256 key
+with the next token, or one per request when several arrive at once, and publishes each:
+
+```bash
+psql "$DATABASE_URL" -c 'DELETE FROM jwks;'
+```
+
+If the endpoint cannot load a token's signing key, it returns a retryable HTTP 500.
+That token can still receive the same error for up to 30 seconds after the key store
+returns, while the endpoint waits to retry the lookup. Tokens the endpoint can
+identify as expired or invalid receive a 401 challenge.
+
 ### Scripts
 
 ```bash
@@ -41,6 +61,37 @@ pnpm --filter backend docker:up
 pnpm --filter backend docker:logs
 pnpm --filter backend docker:down
 ```
+
+### Check the MCP endpoint
+
+The endpoint checks the route and feature flag, then authenticates the bearer
+credential and checks its scope before reading the body. An unusable credential
+gets a 401 challenge. The SDK reads authenticated request bodies up to 4 MiB.
+
+Start two local backend processes on different ports with the same seeded Postgres
+database, auth secret, and canonical `NEXT_PUBLIC_API_URL`. Start the web app with
+that API address. For the enabled check, point `POSTHOG_HOST` at a local stub and
+use a test `POSTHOG_KEY` other than the example's `phc_0000`. Have the stub return
+an enabled `flags["external-agent-access"]` for the backend's `ENVIRONMENT_PREFIX`.
+The example sets it to `dev`. The backend uses `local` when the variable is unset.
+
+Export `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BASE_URL`, and `MCP_SECOND_ORIGIN` for
+the three running processes. Set `EMAIL_BASE_URL` on both backends to the
+web address so they return local item links. Set `DATABASE_URL` and `AUTH_SECRET`
+to match the local backend. Use a throwaway database. The check adds a temporary
+OAuth client and uses one-time email codes for the seed accounts.
+
+```bash
+pnpm --filter backend mcp:check
+```
+
+For the disabled case, restart the primary backend with the example
+`POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
+
+To verify the deployed dev edge, use an access token from an app already approved
+for a dev test account. Pass it in `MCP_DEV_ACCESS_TOKEN` and run
+`pnpm --filter backend mcp:check --dev-edge`. This checks the 401 and uses
+`who_am_i` with both MCP revisions through the dev CloudFront distribution.
 
 ## Documentation
 

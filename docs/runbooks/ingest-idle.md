@@ -2,7 +2,7 @@
 
 **Devices are publishing, but bronze has written no rows for over an hour.** The consumer, the
 `Centrum-DLT-Pipeline-<ENV>` pipeline reading Kinesis into `raw_data`, has stopped or is running
-without writing. Nothing is lost yet: Kinesis keeps records for 24 hours, and bronze
+without writing. Nothing is lost yet: Kinesis keeps records for 72 hours on prod and a week on dev, and bronze
 catches up once it writes again. Everything downstream (experiments, macros, the API) is behind by
 the idle time on the daily report.
 

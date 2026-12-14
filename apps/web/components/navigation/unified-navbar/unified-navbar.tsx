@@ -20,6 +20,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { useSignOut } from "~/hooks/auth/useSignOut/useSignOut";
 import { useGetUserProfile } from "~/hooks/profile/useGetUserProfile/useGetUserProfile";
+import { navigateFromAuth } from "~/lib/auth-callback";
 
 import { useSession } from "@repo/auth/client";
 import type { Session } from "@repo/auth/types";
@@ -42,6 +43,7 @@ interface UnifiedNavbarProps {
   locale: string;
   isHomePage?: boolean;
   links: PublicNavigationLink[] | null;
+  documentNavigation?: boolean;
 }
 
 /**
@@ -60,17 +62,20 @@ function UserMenu({
   displayName,
   avatarName,
   avatarUrl,
+  documentNavigation,
 }: {
   locale: string;
   session: Session | null;
   displayName: string;
   avatarName: string;
   avatarUrl?: string | null;
+  documentNavigation: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const signOut = useSignOut();
+  const NavigationLink = documentNavigation ? "a" : Link;
 
   if (!session?.user) {
     return null;
@@ -78,7 +83,7 @@ function UserMenu({
 
   const handleSignOut = async () => {
     await signOut.mutateAsync();
-    router.push("/");
+    navigateFromAuth("/", router);
   };
 
   return (
@@ -116,7 +121,7 @@ function UserMenu({
         <DropdownMenuSeparator />
         {/* Account link */}
         <DropdownMenuItem asChild>
-          <Link
+          <NavigationLink
             href={`/${locale}/platform/account`}
             className="flex w-full cursor-default items-center"
           >
@@ -126,7 +131,7 @@ function UserMenu({
               </AvatarFallback>
             </Avatar>
             {t("auth.account")}
-          </Link>
+          </NavigationLink>
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={handleSignOut}
@@ -141,7 +146,12 @@ function UserMenu({
   );
 }
 
-export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavbarProps) {
+export function UnifiedNavbar({
+  locale,
+  isHomePage = false,
+  links,
+  documentNavigation = false,
+}: UnifiedNavbarProps) {
   const { t } = useTranslation();
   // Read in the browser, so the page around the navbar is the same for every visitor and can be cached.
   const { data: session } = useSession();
@@ -150,6 +160,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
   const [isIntersecting, setIsIntersecting] = useState(true);
   const [bannerOffset, setBannerOffset] = useState(0);
   const signOut = useSignOut();
+  const NavigationLink = documentNavigation ? "a" : Link;
 
   const { data: userProfile } = useGetUserProfile(session?.user.id ?? "");
   const profile = userProfile;
@@ -159,7 +170,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
 
   const handleSignOut = async () => {
     await signOut.mutateAsync();
-    router.push("/");
+    navigateFromAuth("/", router);
   };
 
   // Track alert banner height so the hero intersection threshold stays accurate
@@ -292,7 +303,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
               : "h-4 w-4 group-hover:text-brand-accent";
 
             return (
-              <Link
+              <NavigationLink
                 key={item.id}
                 href={item.href}
                 className={`${linkClass} group`}
@@ -300,7 +311,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
               >
                 <Icon className={iconClass} />
                 <span className="whitespace-nowrap">{item.label}</span>
-              </Link>
+              </NavigationLink>
             );
           })}
         </div>
@@ -315,6 +326,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
               displayName={displayName}
               avatarName={avatarName}
               avatarUrl={profile?.avatarUrl}
+              documentNavigation={documentNavigation}
             />
           </div>
           <LanguageSwitcher locale={locale} />
@@ -348,7 +360,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
 
                   return (
                     <DropdownMenuItem key={item.id} asChild>
-                      <Link
+                      <NavigationLink
                         href={item.href}
                         className={`flex items-center space-x-3 ${
                           item.isActive ? "bg-accent text-accent-foreground" : ""
@@ -357,7 +369,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
                       >
                         <Icon className="h-4 w-4" />
                         <span className="whitespace-nowrap">{item.label}</span>
-                      </Link>
+                      </NavigationLink>
                     </DropdownMenuItem>
                   );
                 })}
@@ -381,7 +393,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
                     </div>
                     {/* Account link for mobile */}
                     <DropdownMenuItem asChild>
-                      <Link
+                      <NavigationLink
                         href={`/${locale}/platform/account`}
                         className="flex w-full cursor-default items-center"
                       >
@@ -391,7 +403,7 @@ export function UnifiedNavbar({ locale, isHomePage = false, links }: UnifiedNavb
                           </AvatarFallback>
                         </Avatar>
                         {t("auth.account")}
-                      </Link>
+                      </NavigationLink>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={handleSignOut}

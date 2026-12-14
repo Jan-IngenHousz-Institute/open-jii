@@ -283,7 +283,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
       data: generateRandomString(32),
     });
     await ctx.context.internalAdapter.createVerificationValue({
-      identifier: `change-email-otp-${session.user.email.toLowerCase()}-${newEmail}`,
+      identifier: `change-email-otp-${session.user.id}:${newEmail}`,
       value: `${secret}:0`,
       expiresAt: new Date(Date.now() + CODE_LIFETIME_SECONDS * 1000),
     });

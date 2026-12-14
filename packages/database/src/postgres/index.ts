@@ -6,3 +6,4 @@ export * from "./database.ts";
 export * from "./schema.ts";
 export * from "./organizations.ts";
 export * from "./resource-grants.ts";
+export * from "./user-accounts.ts";

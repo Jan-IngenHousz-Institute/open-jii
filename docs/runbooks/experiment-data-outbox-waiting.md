@@ -33,7 +33,8 @@ limit 50;
   refusing statements or the backend's Databricks token is wrong. A cold warehouse is not it: the
   first retries outlast a cold start.
 - **One row climbs while the rest land:** that record fails on every attempt; `last_error` says
-  why. A sheet the warehouse refuses, for example, keeps failing until it is edited.
+  why. A sheet stored before the API's 1 MB limit, for example, can be too large for the warehouse
+  and keeps failing until it is edited.
 
 The worker logs each failure, and from the fifth attempt on as an error:
 

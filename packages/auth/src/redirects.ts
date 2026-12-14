@@ -1,3 +1,5 @@
+import { isSafeUrlScheme } from "@better-auth/core/utils/url";
+
 // Dev and local session cookies never reach production Lab, so they return to a local instance.
 const siblingAppOrigins: Record<string, readonly string[]> = {
   prod: ["https://lab.openjii.org"],
@@ -37,4 +39,15 @@ export function resolveAuthCallback(
   } catch {
     return fallback;
   }
+}
+export function hasOAuthRequestMarkers(query: URLSearchParams) {
+  return query.has("sig") && query.has("ba_param");
+}
+
+export function getAuthRedirectUrl(data: unknown): string | undefined {
+  if (!data || typeof data !== "object" || !("redirect" in data) || !data.redirect) return;
+  if (!("url" in data) || typeof data.url !== "string" || !data.url.trim()) return;
+
+  if (!isSafeUrlScheme(data.url)) return;
+  return data.url;
 }

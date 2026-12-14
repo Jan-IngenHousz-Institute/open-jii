@@ -1,7 +1,7 @@
 "use client";
 
 import { useListDeparture } from "@/components/navigation/list-departure/list-departure";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 
@@ -89,7 +89,7 @@ function toParams<S extends ListFilterShape, T extends ListSortItem>(
 }
 
 function serialize(entries: [string, string | null][]): string {
-  return entries.map(([key, value]) => `${key}=${value ?? ""}`).join("&");
+  return JSON.stringify(entries);
 }
 
 /** Cycles a field asc → desc → off; `multi` keeps at most one other field. */
@@ -134,58 +134,40 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
     () => ({ filters, sort, searchKey, pageKey }),
     [filters, sort, searchKey, pageKey],
   );
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const departure = useListDeparture();
   const [values, setValues] = useState(() => parse(options, searchParams));
   const snapshot = useRef(values);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const generation = useRef(0);
   const mounted = useRef(false);
-  const pending = useRef(false);
   const intent = useRef<"search" | "immediate" | null>("immediate");
-  const emitted = useRef<string[]>([]);
-  const observed = useRef<{ pathname: string; serialized: string } | null>(null);
-  observed.current ??= { pathname, serialized: serialize(toParams(options, values)) };
   const lastBrowserUrl = useRef<string | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    generation.current += 1;
   }, []);
 
-  const write = useCallback(
-    (transport: "router" | "history") => {
-      cancel();
-      if (!mounted.current || window.location.pathname !== pathname) return;
-      const source = new URL(window.location.href);
-      const next = buildUrl(options, snapshot.current, source);
-      pending.current = false;
-      intent.current = null;
-      const written = serialize(toParams(options, snapshot.current));
-      if (transport === "history") observed.current = { pathname, serialized: written };
-      const query = source.searchParams.toString().replace(/%2C/g, ",");
-      if (next === `${source.pathname}${query ? `?${query}` : ""}${source.hash}`) return;
-      if (transport === "history") {
-        window.history.replaceState(null, "", next);
-        lastBrowserUrl.current = window.location.href;
-      } else {
-        emitted.current.push(written);
-        router.replace(next, { scroll: false });
-      }
-    },
-    [cancel, options, pathname, router],
-  );
+  const write = useCallback(() => {
+    cancel();
+    if (!mounted.current || window.location.pathname !== pathname) return;
+    const source = new URL(window.location.href);
+    const next = buildUrl(options, snapshot.current, source);
+    intent.current = null;
+    const query = source.searchParams.toString().replace(/%2C/g, ",");
+    if (next === `${source.pathname}${query ? `?${query}` : ""}${source.hash}`) return;
+    window.history.replaceState(null, "", next);
+    lastBrowserUrl.current = window.location.href;
+  }, [cancel, options, pathname]);
 
   const flush = useCallback(() => {
-    if (pending.current) write("history");
+    if (intent.current !== null) write();
   }, [write]);
 
   useEffect(() => {
     mounted.current = true;
-    lastBrowserUrl.current = window.location.href;
+    lastBrowserUrl.current ??= window.location.href;
     const onHistoryStep = () => {
       const current = new URL(window.location.href);
       const previous = lastBrowserUrl.current ? new URL(lastBrowserUrl.current) : null;
@@ -197,14 +179,8 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
       )
         return;
       cancel();
-      pending.current = false;
       intent.current = null;
-      emitted.current = [];
       const restored = parse(options, new URLSearchParams(window.location.search));
-      observed.current = {
-        pathname: window.location.pathname,
-        serialized: serialize(toParams(options, restored)),
-      };
       snapshot.current = restored;
       setValues(restored);
     };
@@ -212,9 +188,7 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
     return () => {
       mounted.current = false;
       cancel();
-      pending.current = false;
       intent.current = null;
-      emitted.current = [];
       window.removeEventListener("popstate", onHistoryStep);
     };
   }, [cancel, options, pathname]);
@@ -224,38 +198,22 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
     return departure?.register(flush);
   }, [departure, flush, options.searchKey]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a native flush and same-path push can retain Next's params object; reconcile the live URL after every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a native flush and same-path push can retain Next's params object; compare the live URL after every render.
   useEffect(() => {
     if (window.location.pathname !== pathname) return;
-    lastBrowserUrl.current = window.location.href;
-    const params = new URLSearchParams(window.location.search);
-    const restored = parse(options, params);
-    const urlSerialized = serialize(toParams(options, restored));
-    const samePath = observed.current?.pathname === pathname;
+    if (lastBrowserUrl.current === window.location.href) return;
+    const previous = lastBrowserUrl.current ? new URL(lastBrowserUrl.current) : null;
+    const current = new URL(window.location.href);
+    lastBrowserUrl.current = current.href;
     if (
-      samePath &&
-      observed.current?.serialized === urlSerialized &&
-      (pending.current ||
-        emitted.current.length > 0 ||
-        serialize(toParams(options, snapshot.current)) === urlSerialized)
+      previous?.pathname === current.pathname &&
+      serialize(toParams(options, parse(options, previous.searchParams))) ===
+        serialize(toParams(options, parse(options, current.searchParams)))
     )
       return;
-    observed.current = { pathname, serialized: urlSerialized };
-    const echoed = samePath ? emitted.current.indexOf(urlSerialized) : -1;
-    if (echoed >= 0) {
-      emitted.current = emitted.current.slice(echoed + 1);
-      const latest = serialize(toParams(options, snapshot.current));
-      // A write of the state the URL already shows changes nothing, so it never echoes.
-      if (latest === urlSerialized)
-        emitted.current = emitted.current.filter((entry) => entry !== latest);
-      // An acknowledgment never commits a newer draft ahead of its timer or repeats one in flight.
-      else if (!pending.current && !emitted.current.includes(latest)) write("router");
-      return;
-    }
     cancel();
-    pending.current = false;
     intent.current = null;
-    emitted.current = [];
+    const restored = parse(options, new URLSearchParams(window.location.search));
     snapshot.current = restored;
     setValues(restored);
   });
@@ -263,19 +221,15 @@ export function useListUrlState<S extends ListFilterShape, T extends ListSortIte
   useEffect(() => {
     if (intent.current === null) return;
     if (intent.current === "immediate") {
-      write("router");
+      write();
       return;
     }
     cancel();
-    const scheduled = generation.current;
-    timer.current = setTimeout(() => {
-      if (generation.current === scheduled) write("router");
-    }, 300);
+    timer.current = setTimeout(write, 300);
   }, [cancel, values, write]);
 
   const update = (next: ListUrlValues<S, T>, immediate: boolean) => {
     snapshot.current = next;
-    pending.current = true;
     if (immediate || intent.current !== "immediate")
       intent.current = immediate ? "immediate" : "search";
     setValues(next);

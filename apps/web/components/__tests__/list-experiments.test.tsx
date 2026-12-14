@@ -2,8 +2,7 @@ import { createExperiment } from "@/test/factories";
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import * as nav from "next/navigation";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -22,6 +21,8 @@ const optionTexts = (root: HTMLElement) =>
   within(root)
     .getAllByRole("option")
     .map((option) => option.textContent);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ListExperiments", () => {
   it("has no create, archive, transfer links or my/all toggle", () => {
@@ -81,7 +82,8 @@ describe("ListExperiments", () => {
   });
 
   it("lists statuses without archived and filters through the URL and API", async () => {
-    const replace = vi.mocked(nav.useRouter().replace);
+    const replace = vi.spyOn(window.history, "replaceState");
+    replace.mockClear();
     replace.mockClear();
     const spy = server.mount(contract.experiments.listExperiments, { body: listEnvelope([]) });
     render(<ListExperiments />);
@@ -91,9 +93,7 @@ describe("ListExperiments", () => {
     await user.click(within(values).getByRole("option", { name: "status.stale" }));
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/platform/experiments?status=stale", {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/platform/experiments?status=stale");
     await waitFor(() =>
       expect(arrayParam(spy.calls.at(-1)?.url ?? "", "status")).toEqual(["stale"]),
     );

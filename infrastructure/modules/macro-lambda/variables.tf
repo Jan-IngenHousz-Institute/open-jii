@@ -23,6 +23,11 @@ variable "languages" {
   }))
 }
 
+variable "image_tag" {
+  description = "Tag of the image a new function starts from; later images are deployed outside OpenTofu"
+  type        = string
+}
+
 variable "flow_log_group_name" {
   description = "CloudWatch log group name for VPC flow logs — used for rejected-traffic metric filter"
   type        = string

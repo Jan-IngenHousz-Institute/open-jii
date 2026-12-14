@@ -3600,7 +3600,7 @@ resource "grafana_rule_group" "ingest_path" {
     for            = "10m"
 
     annotations = {
-      description      = "Devices have been publishing while bronze has written nothing for over an hour; measurements are held up in Kinesis, which keeps them 24 hours."
+      description      = "Devices have been publishing while bronze has written nothing for over an hour; measurements are held up in Kinesis, which keeps them ${var.kinesis_retention_hours} hours."
       summary          = "Ingest stalled: devices publishing, bronze not writing"
       runbook_url      = "${var.runbook_base_url}/docs/runbooks/ingest-idle.md"
       __dashboardUid__ = local.heartbeat_daily_uid
@@ -5733,6 +5733,75 @@ resource "grafana_rule_group" "lakehouse_freshness" {
   }
 }
 
+# With the pipelines stopped, what devices send waits in the stream and nothing reaches the tables,
+# and a start works through what waited. These rules fire on exactly that.
+locals {
+  pipelines_off_metric_ids = [
+    "ingest-lag",
+    "ingest-idle",
+    "ingest-healthcheck-age",
+    "store-feed-latency",
+    "experiment-latency",
+    "macro-latency",
+    "macro-backlog",
+  ]
+
+  # The heartbeat export and the metrics refresh run every day but only by day, so at night these
+  # read their silence.
+  heartbeat_off_metric_ids = [
+    "dlt-heartbeat",
+    "metrics-mv-freshness",
+  ]
+}
+
+resource "grafana_mute_timing" "pipelines_off" {
+  count    = var.pipeline_quiet_hours != null ? 1 : 0
+  provider = grafana.amg
+
+  name = "Pipelines off"
+
+  intervals {
+    weekdays = ["saturday", "sunday"]
+    location = var.pipeline_quiet_hours.timezone
+  }
+
+  intervals {
+    weekdays = ["monday:friday"]
+    location = var.pipeline_quiet_hours.timezone
+
+    times {
+      start = "00:00"
+      end   = format("%02d:00", var.pipeline_quiet_hours.until_hour)
+    }
+
+    times {
+      start = format("%02d:00", var.pipeline_quiet_hours.from_hour)
+      end   = "24:00"
+    }
+  }
+}
+
+resource "grafana_mute_timing" "heartbeat_off" {
+  count    = var.heartbeat_quiet_hours != null ? 1 : 0
+  provider = grafana.amg
+
+  name = "Heartbeat off"
+
+  intervals {
+    location = var.heartbeat_quiet_hours.timezone
+
+    times {
+      start = "00:00"
+      end   = format("%02d:00", var.heartbeat_quiet_hours.until_hour)
+    }
+
+    times {
+      start = format("%02d:00", var.heartbeat_quiet_hours.from_hour)
+      end   = "24:00"
+    }
+  }
+}
+
 resource "grafana_notification_policy" "policy" {
   provider = grafana.amg
 
@@ -5741,6 +5810,50 @@ resource "grafana_notification_policy" "policy" {
   group_wait      = "30s"
   group_interval  = "5m"
   repeat_interval = "12h"
+
+  dynamic "policy" {
+    for_each = grafana_mute_timing.heartbeat_off
+    iterator = night
+
+    content {
+      matcher {
+        label = "metric_id"
+        match = "=~"
+        value = join("|", local.heartbeat_off_metric_ids)
+      }
+      contact_point = grafana_contact_point.slack.name
+      mute_timings  = [night.value.name]
+    }
+  }
+
+  dynamic "policy" {
+    for_each = grafana_mute_timing.pipelines_off
+    iterator = quiet
+
+    content {
+      matcher {
+        label = "metric_id"
+        match = "=~"
+        value = join("|", local.pipelines_off_metric_ids)
+      }
+      contact_point = grafana_contact_point.slack.name
+      mute_timings  = [quiet.value.name]
+
+      # An alert stops at the first policy that takes it, so a critical one among these keeps the
+      # critical policy's settings here.
+      policy {
+        matcher {
+          label = "severity"
+          match = "="
+          value = "critical"
+        }
+        group_by        = ["alertname"]
+        contact_point   = grafana_contact_point.slack.name
+        repeat_interval = "30m"
+        mute_timings    = [quiet.value.name]
+      }
+    }
+  }
 
   # A spend step fires for about a week, until it has become the usual day, so it posts when it
   # fires and when it clears, with one reminder after five days: Grafana repeats at most that far

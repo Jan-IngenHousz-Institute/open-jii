@@ -13,7 +13,8 @@ export default async function LoginPage(props: {
   searchParams: SearchParamsType;
 }) {
   const { locale } = await props.params;
-  const { callbackUrl } = await props.searchParams;
+  const searchParams = await props.searchParams;
+  const { callbackUrl } = searchParams;
 
   // Fetch terms data on the server
   const termsData = await TermsAndConditionsDialog({ locale });
@@ -21,7 +22,7 @@ export default async function LoginPage(props: {
   return (
     <>
       {/* Navbar stays sticky on top */}
-      <PublicNavbar locale={locale} />
+      <PublicNavbar locale={locale} searchParams={searchParams} />
 
       <AuthBackground alt="Login background" />
 

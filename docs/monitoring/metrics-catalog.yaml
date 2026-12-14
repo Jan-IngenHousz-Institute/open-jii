@@ -2005,7 +2005,7 @@ metrics:
     runbook: docs/runbooks/driver-heap.md
     notes: >-
       How full each classic pipeline driver's old generation is after its latest full collection,
-      read from the GC log in the pipeline-logs volume, per Pipeline. During the September leak
+      read from the GC log in the cluster-logs volume, per Pipeline. During the September leak
       Centrum's climbed from 38% to 80% in about 16 hours, then to 100% in about 11 more, and stalled.
 
   - num: 98
@@ -2394,7 +2394,7 @@ metrics:
     runbook: docs/runbooks/flow-busy.md
     notes: >-
       How much of an hour each flow a streamed measurement waits on spent in batches, per Pipeline and
-      Flow, read from its driver's streaming progress records in the pipeline-logs volume. An hour
+      Flow, read from its driver's streaming progress records in the cluster-logs volume. An hour
       reaches the volume about an hour after it closes. It follows how often messages arrive more than
       how much work they take: raw_data and clean_data trigger every 2 seconds, so a fleet reporting
       once a second holds them near 35% and a device uploading what it buffered fills an hour, while
@@ -2472,7 +2472,7 @@ metrics:
     runbook: docs/runbooks/pipeline-cluster-starts.md
     notes: >-
       How many clusters each pipeline created in the last closed hour, per Pipeline, read from the
-      cluster ids in the pipeline-logs volume, so it reads within the half hour. A cluster that stops
+      cluster ids in the cluster-logs volume, so it reads within the half hour. A cluster that stops
       within an hour never rotates its log, so this is the one signal of a pipeline that keeps failing
       and starting again on a new cluster. A planned change counts one or two: on dev on 30 October
       2026 a settings change started two clusters in one hour in both pipelines. From 28 September to

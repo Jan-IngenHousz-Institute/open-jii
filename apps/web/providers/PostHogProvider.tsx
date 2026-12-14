@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { env } from "../env";
 import { getConsentStatus } from "../lib/cookie-consent";
+import { isOAuthRequestDocument } from "../lib/oauth-request-url";
 import { loadPostHog } from "../lib/posthog-client";
 import { POSTHOG_CLIENT_CONFIG } from "../lib/posthog-config";
 import { PostHogContext } from "./posthog-context";
@@ -29,7 +30,7 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
     const posthogKey = env.NEXT_PUBLIC_POSTHOG_KEY;
 
     // Skip initialization if no valid key
-    if (!posthogKey || posthogKey.startsWith("phc_0000")) {
+    if (!posthogKey || posthogKey.startsWith("phc_0000") || isOAuthRequestDocument()) {
       return;
     }
 

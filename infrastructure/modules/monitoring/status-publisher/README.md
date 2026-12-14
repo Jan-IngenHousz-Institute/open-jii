@@ -20,6 +20,7 @@ Each run reads about twenty metrics with GetMetricData, which CloudWatch bills p
 | `kinesis_stream_name`   | Ingest stream whose metrics the data intake check reads                                                                                        |
 | `contentful_secret_arn` | Secret holding `CONTENTFUL_SPACE_ID` and `CONTENTFUL_ACCESS_TOKEN`                                                                             |
 | `page_url`              | Public https URL of the status page, which published events link to                                                                            |
+| `pipeline_quiet_hours`  | Where the always-on pipelines stop on a schedule; unset where they run around the clock                                                        |
 | `log_retention_days`    | CloudWatch log retention, 30 days by default                                                                                                   |
 
 | Output              | What it is                                                 |

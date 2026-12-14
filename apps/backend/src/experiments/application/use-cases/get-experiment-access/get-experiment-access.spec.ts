@@ -213,22 +213,29 @@ describe("GetExperimentAccessUseCase", () => {
       });
     });
 
-    it("reports effective read access after the route guard authorizes a private experiment", async () => {
-      // Arrange
+    it("refuses a private experiment once the viewer's read grant is removed", async () => {
       const { experiment } = await testApp.createExperiment({
         name: "Private Test",
         visibility: "private",
         userId: testUserId,
       });
+      const grant = await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: experiment.id,
+        granteeType: "user",
+        granteeId: anotherUserId,
+        role: "viewer",
+      });
+      const before = await experimentRepository.checkAccess(experiment.id, anotherUserId);
+      assertSuccess(before);
+      expect(before.value.hasAccess).toBe(true);
 
-      // Act - access with non-member user
+      await testApp.removeResourceGrant(grant.id);
       const result = await useCase.execute(experiment.id, anotherUserId);
 
-      // Assert
-      expect(result.isSuccess()).toBe(true);
-      assertSuccess(result);
-      expect(result.value.hasAccess).toBe(true);
-      expect(result.value.isAdmin).toBe(false);
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(403);
+      expect(result.error.message).toBe("You cannot read this experiment");
     });
 
     it("should return not found error when experiment does not exist", async () => {
@@ -321,13 +328,10 @@ describe("GetExperimentAccessUseCase", () => {
         userId: testUserId,
       });
 
-      // The route guard owns the read decision; the use case reports the state
-      // after that guard has allowed the request.
       const privateResult = await useCase.execute(privateExp.id, anotherUserId);
-      expect(privateResult.isSuccess()).toBe(true);
-      assertSuccess(privateResult);
-      expect(privateResult.value.hasAccess).toBe(true);
-      expect(privateResult.value.isAdmin).toBe(false);
+      assertFailure(privateResult);
+      expect(privateResult.error.statusCode).toBe(403);
+      expect(privateResult.error.message).toBe("You cannot read this experiment");
 
       // Act & Assert - Public experiment with non-member should succeed
       const publicResult = await useCase.execute(publicExp.id, anotherUserId);

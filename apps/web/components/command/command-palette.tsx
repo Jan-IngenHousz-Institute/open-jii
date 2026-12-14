@@ -11,6 +11,7 @@ import { HelpCircle } from "lucide-react";
 import * as React from "react";
 import { env } from "~/env";
 
+import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
 import { useTranslation } from "@repo/i18n";
 import {
@@ -118,32 +119,8 @@ export function CommandPalette({ locale }: { locale: string }) {
 
   const onSelectResult = React.useCallback(
     (result: SearchResult) => {
-      switch (result.type) {
-        case "experiment":
-          return navigate(`/${locale}/platform/experiments/${result.id}`);
-        case "protocol":
-          return navigate(`/${locale}/platform/protocols/${result.id}`);
-        case "macro":
-          return navigate(`/${locale}/platform/macros/${result.id}`);
-        case "workbook":
-          return navigate(`/${locale}/platform/workbooks/${result.id}`);
-        case "calibration_definition":
-          return navigate(`/${locale}/platform/calibrations/${result.id}`);
-        case "organization":
-          return navigate(`/${locale}/platform/organizations/${result.id}`);
-        case "dashboard":
-          if (!result.parent) return;
-          return navigate(
-            `/${locale}/platform/experiments/${result.parent.id}/dashboards/${result.id}`,
-          );
-        case "visualization":
-          if (!result.parent) return;
-          return navigate(
-            `/${locale}/platform/experiments/${result.parent.id}/analysis/visualizations/${result.id}`,
-          );
-        case "device":
-          return navigate(`/${locale}/platform/devices/${result.id}`);
-      }
+      const path = searchResultPath(result);
+      if (path) navigate(`/${locale}${path}`);
     },
     [locale, navigate],
   );

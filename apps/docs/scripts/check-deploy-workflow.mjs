@@ -235,6 +235,111 @@ for (const prerequisite of ["deploy-backend", "deploy-frontend", "deploy-databri
   assertWaitsFor("deploy-macro-sandbox", prerequisite);
 }
 
+// Images are built after the first approval, and nothing is applied or rolled out until every build
+// and scan has passed. A job without always() gets that from GitHub's implicit success().
+const buildJob = orchestratorJobs["build-artifacts"];
+assert.equal(buildJob?.uses, "./.github/workflows/build-artifacts.yml");
+assert.ok(buildJob.needs.includes("approval-gate"), "images are built before the approval");
+for (const jobName of [
+  "deploy-foundation",
+  "deploy-infrastructure",
+  "database-migrations",
+  "deploy-backend",
+  "deploy-frontend",
+  "deploy-docs",
+  "deploy-status",
+  "deploy-databricks",
+  "deploy-macro-sandbox",
+  "deploy-calibration-sandbox",
+]) {
+  const job = orchestratorJobs[jobName];
+  assert.ok(job?.needs?.includes("build-artifacts"), `${jobName} does not wait for the builds`);
+  if (job.if?.includes("always()")) {
+    assert.ok(
+      job.if.includes("needs.build-artifacts.result == 'success'"),
+      `${jobName} runs after a failed build`,
+    );
+  }
+}
+
+for (const [jobName, workflow] of [
+  ["plan-foundation", "foundation-plan.yml"],
+  ["deploy-foundation", "foundation-apply.yml"],
+  ["plan-infrastructure", "tofu-plan.yml"],
+  ["deploy-infrastructure", "tofu-apply.yml"],
+]) {
+  assert.equal(orchestratorJobs[jobName]?.uses, `./.github/workflows/${workflow}`);
+}
+
+// A job without always() is skipped whenever any job before it was skipped, including one that a
+// job it needs ran past on purpose. So a job that needs an always() job uses always() itself.
+for (const [jobName, job] of Object.entries(orchestratorJobs)) {
+  const needsAlwaysJob = [job.needs ?? []]
+    .flat()
+    .some((name) => orchestratorJobs[name]?.if?.includes("always()"));
+  if (needsAlwaysJob) {
+    assert.ok(
+      job.if?.includes("always()"),
+      `${jobName} is skipped whenever a job before it was skipped`,
+    );
+  }
+}
+
+// The web rollout deploys the build a release kept, and the release builds web with the images.
+const releaseBuild = load(
+  await readFile(path.join(repoRoot, ".github/workflows/build-artifacts.yml"), "utf8"),
+);
+assert.equal(
+  releaseBuild.jobs?.web?.steps?.some((step) => step.uses === "./.github/actions/opennext-build"),
+  true,
+  "the release does not build web",
+);
+assert.equal(buildJob.with?.web, "${{ needs.detect.outputs.frontend_needed == 'true' }}");
+const webSteps = Object.values(
+  load(await readFile(path.join(repoRoot, ".github/workflows/deploy-nextjs-opennext.yml"), "utf8"))
+    .jobs,
+).flatMap((job) => job.steps ?? []);
+assert.ok(
+  !webSteps.some((step) => step.uses === "./.github/actions/opennext-build"),
+  "the web rollout builds web",
+);
+// The web build holds keys Next generates, and this public repository publishes its artifacts.
+const webBuildAction = load(
+  await readFile(path.join(repoRoot, ".github/actions/opennext-build/action.yml"), "utf8"),
+);
+assert.ok(
+  ![
+    ...Object.values(releaseBuild.jobs).flatMap((job) => job.steps ?? []),
+    ...webSteps,
+    ...(webBuildAction.runs?.steps ?? []),
+  ].some((step) => step.uses?.startsWith("actions/upload-artifact")),
+  "the web build is kept as a public workflow artifact",
+);
+
+// The image rollouts deploy what a release built and never build or push one themselves.
+for (const file of [
+  "deploy-backend.yml",
+  "database-migrations.yml",
+  "deploy-macro-sandbox.yml",
+  "deploy-calibration-sandbox.yml",
+]) {
+  const workflow = load(await readFile(path.join(repoRoot, ".github/workflows", file), "utf8"));
+  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
+  for (const step of steps) {
+    assert.ok(!/docker (build|push)/.test(step.run ?? ""), `${file} builds or pushes an image`);
+    assert.ok(
+      !/docker-build-check|image-build-push/.test(step.uses ?? ""),
+      `${file} builds or pushes an image`,
+    );
+  }
+  assert.ok(
+    steps.some(
+      (step) => step.uses === "./.github/actions/ecr-image-lookup" && step.with?.require === "true",
+    ),
+    `${file} does not require an image a release built`,
+  );
+}
+
 const prWorkflow = load(await readFile(prWorkflowPath, "utf8"));
 const driftSteps = workflowSteps(prWorkflow, "docs_spec_drift");
 const driftStep = stepByName(driftSteps, "Detect docs-relevant spec changes");
@@ -274,6 +379,23 @@ assert.ok(
   driftSteps.indexOf(setupStep) < driftSteps.indexOf(contractCheckStep),
   "MQTT contract check would run before pnpm is installed",
 );
+// The docs build runs this script only when the docs package is affected, so every pull request
+// also runs it in a job of its own, with no condition it could edit to skip it, and the required
+// check waits for that job.
+const guardSteps = workflowSteps(prWorkflow, "deploy_workflow_guard");
+assert.ok(
+  prWorkflow.jobs.deploy_workflow_guard.if === undefined && guardSteps.every((step) => step.if === undefined),
+  "the deploy workflow guard can be skipped",
+);
+assert.match(
+  stepByName(guardSteps, "Check the deploy workflows").run,
+  /pnpm --filter docs check-deploy-workflow/,
+);
+assert.ok(
+  prWorkflow.jobs.build_lint_test?.needs?.includes("deploy_workflow_guard"),
+  "the required check does not wait for the deploy workflow guard",
+);
+
 const docsPackage = JSON.parse(await readFile(docsPackagePath, "utf8"));
 assert.equal(
   docsPackage.scripts?.["check-mqtt-contract"],
@@ -300,5 +422,5 @@ for (const [index, shellBlock] of shellBlocks.entries()) {
 }
 
 console.log(
-  "Deployment workflow checks passed: macro rollout order, rollback safety, cache classes, drift inputs, and rollback runbook are valid.",
+  "Deployment workflow checks passed: macro rollout order, builds before changes, rollback safety, cache classes, drift inputs, and rollback runbook are valid.",
 );

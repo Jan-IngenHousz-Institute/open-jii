@@ -52,6 +52,10 @@ LARGE_IOT_S3_PATH: str = _required("LARGE_IOT_S3_PATH")
 # S3 prefix holding archived AWS IoT presence lifecycle events.
 DEVICE_LIFECYCLE_EVENTS_S3_PATH: str = _required("DEVICE_LIFECYCLE_EVENTS_S3_PATH")
 
+# Whether the two S3 sources' external locations have file events, so Auto Loader is told of new
+# files instead of listing them. Set per environment, since file events are switched on per location.
+AUTO_LOADER_FILE_EVENTS: str = _with_default("AUTO_LOADER_FILE_EVENTS", "false")
+
 # Path to the legacy-macro-id-to-UUID map JSON in the centrum data-legacy volume.
 # Some early data was published before macros had UUIDs; the silver layer
 # rewrites those legacy ids into UUIDs via this map so downstream tables stay

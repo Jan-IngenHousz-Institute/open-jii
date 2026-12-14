@@ -3,7 +3,7 @@ import posthog from "posthog-js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { setAnalyticsConsent } from "~/lib/cookie-consent";
 
-import { CookieBanner } from "./cookie-banner";
+import type { CookieBanner as CookieBannerComponent } from "./cookie-banner";
 
 let mockConsentStatus = "pending";
 vi.mock("~/lib/cookie-consent", () => ({
@@ -14,17 +14,41 @@ vi.mock("~/lib/cookie-consent", () => ({
 }));
 
 describe("CookieBanner", () => {
-  beforeEach(() => {
+  let CookieBanner: typeof CookieBannerComponent;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ CookieBanner } = await import("./cookie-banner"));
     vi.clearAllMocks();
     mockConsentStatus = "pending";
   });
 
-  it("shows the banner when consent is pending", () => {
+  const consent = "/en-US/oauth/consent?sig=example&ba_param=exp";
+  it.each([
+    consent,
+    "/en-US/login?sig=example&ba_param=exp",
+    `/en-US/register?${new URLSearchParams({ callbackUrl: consent })}`,
+  ])("does not ask for or record a cookie choice on %s", (href) => {
+    window.history.replaceState(null, "", href);
+    const cookies = document.cookie;
     render(<CookieBanner />);
-    expect(screen.getByText("cookieBanner.intro", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cookieBanner.acceptAll/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cookieBanner.rejectAll/i })).toBeInTheDocument();
+
+    expect(screen.queryByRole("button", { name: /cookieBanner.acceptAll/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /cookieBanner.rejectAll/i })).toBeNull();
+    expect(setAnalyticsConsent).not.toHaveBeenCalled();
+    expect(document.cookie).toBe(cookies);
   });
+
+  it.each(["/en-US/oauth/consent", "/en-US/login", "/en-US/register"])(
+    "asks for a cookie choice on %s without an app request",
+    (href) => {
+      window.history.replaceState(null, "", href);
+      render(<CookieBanner />);
+      expect(screen.getByText("cookieBanner.intro", { exact: false })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /cookieBanner.acceptAll/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /cookieBanner.rejectAll/i })).toBeInTheDocument();
+    },
+  );
 
   it("hides the banner when already consented", () => {
     mockConsentStatus = "accepted";

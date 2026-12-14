@@ -1,13 +1,51 @@
 import { faker } from "@faker-js/faker";
+import { MODULE_METADATA } from "@nestjs/common/constants";
 import { BaseExceptionFilter } from "@nestjs/core";
 import { APIError } from "better-auth/api";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 
+import { AppModule } from "./app.module";
 import { ErrorReporterService } from "./common/modules/analytics/services/errors/error-reporter.service";
+import { backendAuthModule, withStandardRetryAfter } from "./common/modules/auth/auth.module";
 import { TestHarness } from "./test/test-harness";
 import { ListRecentlyOpenedUseCase } from "./visits/application/use-cases/list-recently-opened/list-recently-opened";
+
+it("imports the auth registration in AppModule", () => {
+  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule)).toContain(backendAuthModule);
+});
+
+describe("Better Auth retry responses", () => {
+  it("adds Retry-After to a network limit response and preserves its body and headers", async () => {
+    const source = new Response("Too many requests", {
+      status: StatusCodes.TOO_MANY_REQUESTS,
+      statusText: "Too Many Requests",
+      headers: { "X-Retry-After": "45", "Cache-Control": "no-store" },
+    });
+
+    const response = withStandardRetryAfter(source);
+
+    expect(response.status).toBe(StatusCodes.TOO_MANY_REQUESTS);
+    expect(response.statusText).toBe("Too Many Requests");
+    expect(response.headers.get("Retry-After")).toBe("45");
+    expect(response.headers.get("X-Retry-After")).toBe("45");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).toBe("Too many requests");
+  });
+
+  it.each<{ status: number; headers: Record<string, string> }>([
+    {
+      status: StatusCodes.TOO_MANY_REQUESTS,
+      headers: { "Retry-After": "900", "X-Retry-After": "45" },
+    },
+    { status: StatusCodes.TOO_MANY_REQUESTS, headers: {} },
+    { status: StatusCodes.OK, headers: { "X-Retry-After": "45" } },
+  ])("returns an unchanged $status response with $headers", ({ status, headers }) => {
+    const response = new Response(null, { status, headers: new Headers(Object.entries(headers)) });
+    expect(withStandardRetryAfter(response)).toBe(response);
+  });
+});
 
 describe("AppModule", () => {
   const testApp = TestHarness.App;

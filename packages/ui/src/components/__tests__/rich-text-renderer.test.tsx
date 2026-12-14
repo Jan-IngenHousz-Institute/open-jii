@@ -160,7 +160,7 @@ describe("RichTextRenderer", () => {
       expect(container.querySelector(".ql-editor")).toBeInTheDocument();
     });
 
-    it("should render HTML content using dangerouslySetInnerHTML", () => {
+    it("should render HTML content as markup", () => {
       const richText = "<p><strong>Bold</strong> and <em>italic</em> text</p>";
       const { container } = render(<RichTextRenderer content={richText} />);
       const editor = container.querySelector(".ql-editor");

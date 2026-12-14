@@ -1,5 +1,5 @@
 # Backend Deployment Workflow
-# Builds Docker image and deploys to ECS
+# Deploys the commit's image, which a release built and scanned, to ECS
 
 name: Backend Deployment Workflow
 
@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   build-and-deploy:
-    name: Build and Deploy Backend
+    name: Deploy Backend
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
 
@@ -70,21 +70,6 @@ jobs:
       - name: Capture Deployment Start Time
         uses: ./.github/actions/capture-dora-start
 
-      - name: Check Docker
-        run: |
-          echo "🔍 Checking Docker..."
-
-          # Check if Docker is installed and running
-          if ! docker info &> /dev/null; then
-            echo "::error::Docker is not running or not available"
-            exit 1
-          fi
-
-          echo "🚀 Deploying backend to ${{ env.ENV }} environment in ${{ secrets.AWS_REGION }}"
-          echo "📦 Using image tag: ${{ steps.get-sha.outputs.sha }}"
-
-      # Nothing here installs dependencies: the image build installs its own, and a node_modules in
-      # the checkout would only be sent to it as build context.
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -101,62 +86,16 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
 
-      - name: Set environment variables
-        run: |
-          # Set registry and image tag
-          echo "ECR_REGISTRY=${{ steps.login-ecr.outputs.registry }}" >> $GITHUB_ENV
-          echo "IMAGE_TAG=${{ steps.get-sha.outputs.sha }}" >> $GITHUB_ENV
-
-      # The repository's tags are immutable, so a commit that already has an image can't push another.
-      # Redeploying it, for example to restart on rotated secrets, reuses the image scanned when it was
-      # pushed. BatchGetImage is the lookup the deploy role is allowed in both accounts. It answers a
-      # per-image error, such as a KMS failure, with an empty list too, and only ImageNotFound means
-      # there is nothing to reuse: a build after any other would fail at the push on the same tag.
-      - name: Look for this commit's image
+      # A release builds and scans this commit's image before it changes anything. A dispatch
+      # redeploys an image a release built, for example to restart on rotated secrets.
+      - name: Find this commit's image
         id: image
-        run: |
-          set -euo pipefail
-          lookup=$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
-            --image-ids "imageTag=$IMAGE_TAG" \
-            --query '[length(images), failures[0].failureCode]' --output text)
-          read -r found failure <<<"$lookup"
-          if [[ "$found" -gt 0 ]]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$ECR_REPOSITORY:$IMAGE_TAG is already in ECR; deploying it without a rebuild"
-          elif [[ "$failure" == "ImageNotFound" ]]; then
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::ECR could not return $ECR_REPOSITORY:$IMAGE_TAG ($failure), so this deploy can neither reuse nor push it"
-            exit 1
-          fi
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Build Docker image
-        id: build-image
-        if: steps.image.outputs.exists != 'true'
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ steps.get-sha.outputs.sha }}
-          DOCKER_FILE_PATH: apps/backend/Dockerfile
-        run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -f $DOCKER_FILE_PATH --platform linux/amd64 --build-arg PROJECT=backend .
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
-
-      - name: Scan image with Trivy
-        if: steps.image.outputs.exists != 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: ./.github/actions/ecr-image-lookup
         with:
-          image-ref: ${{ steps.build-image.outputs.image }}
-          format: table
-          exit-code: 1
-          severity: CRITICAL,HIGH
-          vuln-type: os,library
-          ignore-unfixed: true
-          trivyignores: .trivyignore.docker-images.yaml
-
-      - name: Push image to Amazon ECR
-        if: steps.image.outputs.exists != 'true'
-        run: docker push ${{ steps.build-image.outputs.image }}
+          registry: ${{ steps.login-ecr.outputs.registry }}
+          repository: ${{ env.ECR_REPOSITORY }}
+          tag: ${{ steps.get-sha.outputs.sha }}
+          require: "true"
 
       - name: Resolve task definition JSON from ARN
         run: |

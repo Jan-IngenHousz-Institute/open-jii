@@ -1,14 +1,14 @@
 # Databricks notebook source
 # DBTITLE 1,Raw Large IoT Data - Streaming Table
 # Bronze: large IoT payloads (>128 KB) uploaded to S3 via pre-signed URL,
-# ingested with Auto Loader directory listing. Peer of raw_imported_data.
+# ingested with Auto Loader. Peer of raw_imported_data.
 
 # COMMAND ----------
 import dlt
 from pyspark.sql import functions as F
 
 from openjii.centrum import RAW_LARGE_DATA_TABLE, large_iot_schema
-from openjii.centrum.runtime import LARGE_IOT_S3_PATH
+from openjii.centrum.runtime import AUTO_LOADER_FILE_EVENTS, LARGE_IOT_S3_PATH
 
 # COMMAND ----------
 
@@ -27,13 +27,14 @@ from openjii.centrum.runtime import LARGE_IOT_S3_PATH
     partition_cols=["experiment_id"]
 )
 def raw_large_data():
-    """Streaming ingestion of large IoT payloads from S3 via Auto Loader directory listing."""
+    """Streaming ingestion of large IoT payloads from S3 via Auto Loader."""
     df = (
         spark.readStream
         .format("cloudFiles")
         .option("cloudFiles.format", "json")
         .option("recursiveFileLookup", "true")
         .option("ignoreMissingFiles", "true")
+        .option("cloudFiles.useManagedFileEvents", AUTO_LOADER_FILE_EVENTS)
         .schema(large_iot_schema)
         .load(LARGE_IOT_S3_PATH)
     )

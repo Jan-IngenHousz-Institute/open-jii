@@ -108,7 +108,7 @@ export const useExperimentData = (params: UseExperimentDataParams) => {
   const dataView = JSON.stringify({ experimentId, ...read, page: undefined });
   const freshness = relativeFilterQueryOptions(cleanedFilters, STALE_TIME);
 
-  const { data, dataUpdatedAt, isLoading, isPlaceholderData, error } = useQuery(
+  const { data, isLoading, isPlaceholderData, error } = useQuery(
     orpc.experiments.queryExperimentData.queryOptions({
       input: { params: { id: experimentId }, body: read },
       ...freshness,
@@ -171,7 +171,7 @@ export const useExperimentData = (params: UseExperimentDataParams) => {
   return {
     tableMetadata,
     tableRows,
-    dataUpdatedAt,
+    latestRowAt: tableData?.latestRowAt,
     isLoading,
     isRefreshing: isPlaceholderData,
     error,

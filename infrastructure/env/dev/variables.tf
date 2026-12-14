@@ -158,3 +158,14 @@ variable "data_platform_sp_application_id" {
   type        = string
   default     = "122ea6e5-a082-45b5-9df6-ef5482868fdc"
 }
+
+variable "release_sha" {
+  description = "Commit a release applies. A new image-based function starts from that commit's image; a plan that applies nothing keeps the default."
+  type        = string
+  default     = "unreleased"
+
+  validation {
+    condition     = var.release_sha == "unreleased" || can(regex("^[0-9a-f]{40}$", var.release_sha))
+    error_message = "release_sha must be a full commit SHA, or unreleased."
+  }
+}

@@ -52,6 +52,8 @@ module "lambda" {
     }
   }
 
+  image_tag = var.image_tag
+
   flow_log_group_name = module.flow_logs.log_group_name
   log_retention_days  = var.log_retention_days
 

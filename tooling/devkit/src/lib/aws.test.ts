@@ -1,3 +1,4 @@
+import { CostExplorerClient, GetCostAndUsageCommand } from "@aws-sdk/client-cost-explorer";
 import { KinesisClient, ListShardsCommand, PutRecordsCommand } from "@aws-sdk/client-kinesis";
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { mockClient } from "aws-sdk-client-mock";
@@ -6,14 +7,22 @@ import { Readable } from "node:stream";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createArchiveReader, createStreamWriter, streamWriterConfig } from "./aws.ts";
+import {
+  billReaderConfig,
+  createArchiveReader,
+  createBillReader,
+  createStreamWriter,
+  streamWriterConfig,
+} from "./aws.ts";
 
 const s3 = mockClient(S3Client);
 const kinesis = mockClient(KinesisClient);
+const explorer = mockClient(CostExplorerClient);
 
 afterEach(() => {
   s3.reset();
   kinesis.reset();
+  explorer.reset();
 });
 
 /** An S3 object body as the SDK hands it back: a stream that can also read itself whole. */
@@ -146,4 +155,116 @@ describe("streamWriterConfig", () => {
     expect(config.profile).toBe("openjii-dev");
     expect(agent instanceof Agent ? agent.options.keepAlive : undefined).toBe(false);
   });
+});
+
+describe("billReaderConfig", () => {
+  it("asks us-east-1, the only region Cost Explorer answers from", () => {
+    expect(billReaderConfig("openjii-mgmt")).toEqual({
+      profile: "openjii-mgmt",
+      region: "us-east-1",
+    });
+  });
+});
+
+describe("createBillReader", () => {
+  it("reads every page of the accounts' charges and names the accounts it can", async () => {
+    explorer
+      .on(GetCostAndUsageCommand)
+      .resolvesOnce({
+        DimensionValueAttributes: [{ Value: "111", Attributes: { description: "Prod" } }],
+        ResultsByTime: [
+          {
+            Estimated: false,
+            Groups: [
+              { Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "2132.40" } } },
+              { Keys: ["111", "Tax"], Metrics: { UnblendedCost: { Amount: "447.80" } } },
+              { Keys: ["333", "Usage"], Metrics: { UnblendedCost: { Amount: "1531" } } },
+            ],
+          },
+        ],
+        NextPageToken: "page-2",
+      })
+      .resolvesOnce({
+        DimensionValueAttributes: [{ Value: "333", Attributes: { description: "Lakehouse" } }],
+        ResultsByTime: [
+          { Groups: [{ Keys: ["222", "Usage"], Metrics: { UnblendedCost: { Amount: "8.5" } } }] },
+        ],
+      });
+
+    const read = await createBillReader("payer").charges("2026-11-01", "2026-12-01");
+
+    expect(read).toEqual({
+      charges: [
+        { accountId: "111", accountName: "Prod", recordType: "Usage", usd: 2132.4 },
+        { accountId: "111", accountName: "Prod", recordType: "Tax", usd: 447.8 },
+        { accountId: "333", accountName: "Lakehouse", recordType: "Usage", usd: 1531 },
+        { accountId: "222", accountName: "222", recordType: "Usage", usd: 8.5 },
+      ],
+      isEstimated: false,
+    });
+    const [first, second] = explorer.commandCalls(GetCostAndUsageCommand);
+    expect(first.args[0].input).toMatchObject({
+      TimePeriod: { Start: "2026-11-01", End: "2026-12-01" },
+      Granularity: "MONTHLY",
+      Metrics: ["UnblendedCost"],
+      GroupBy: [
+        { Type: "DIMENSION", Key: "LINKED_ACCOUNT" },
+        { Type: "DIMENSION", Key: "RECORD_TYPE" },
+      ],
+    });
+    expect(second.args[0].input.NextPageToken).toBe("page-2");
+  });
+
+  it("passes on Cost Explorer's mark that a period can still change", async () => {
+    explorer.on(GetCostAndUsageCommand).resolves({
+      ResultsByTime: [
+        {
+          Estimated: true,
+          Groups: [{ Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "12" } } }],
+        },
+      ],
+    });
+
+    const read = await createBillReader("payer").charges("2026-12-01", "2026-12-08");
+
+    expect(read.isEstimated).toBe(true);
+  });
+
+  it("reads an amount in exponent form", async () => {
+    explorer.on(GetCostAndUsageCommand).resolves({
+      ResultsByTime: [
+        { Groups: [{ Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "1.2E-8" } } }] },
+      ],
+    });
+
+    const read = await createBillReader("payer").charges("2026-11-01", "2026-12-01");
+
+    expect(read.charges[0].usd).toBe(1.2e-8);
+  });
+
+  it.each([
+    ["a word", { UnblendedCost: { Amount: "n/a" } }],
+    ["an empty amount", { UnblendedCost: { Amount: "" } }],
+    ["a blank amount", { UnblendedCost: { Amount: "  " } }],
+    ["no amount", { UnblendedCost: {} }],
+    ["no metric", {}],
+  ])(
+    "refuses a group with %s, so an incomplete answer is not read as a bill",
+    async (_, metrics) => {
+      explorer.on(GetCostAndUsageCommand).resolves({
+        ResultsByTime: [
+          {
+            Groups: [
+              { Keys: ["111", "Usage"], Metrics: { UnblendedCost: { Amount: "12" } } },
+              { Keys: ["222", "Usage"], Metrics: metrics },
+            ],
+          },
+        ],
+      });
+
+      await expect(createBillReader("payer").charges("2026-11-01", "2026-12-01")).rejects.toThrow(
+        "Cost Explorer gave no amount for account 222's Usage",
+      );
+    },
+  );
 });

@@ -1,5 +1,6 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
 
+import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
 import { experimentId, organizationId, protocolWorkbookId, workbookId } from "./seed-entities.ts";
@@ -460,6 +461,28 @@ export const SHOTS: readonly Shot[] = [
     },
     scope: "Log in or sign up screen with email, GitHub, ORCID and passkey sign-in",
   },
+  {
+    slug: "app-consent",
+    publish: "img/guide/web/app-consent.webp",
+    frame: "desktop",
+    route: "/oauth/consent",
+    async prepare(page) {
+      const callback = new URL("/oauth-fixture-callback", page.url()).href;
+      await withOAuthApp(callback, async (clientId) => {
+        const request = authorization(
+          clientId,
+          callback,
+          "openid profile offline_access openjii:read",
+        );
+        await page.goto(request.url, { waitUntil: "networkidle" });
+        await page.getByRole("heading", { name: `Connect ${appName}` }).waitFor();
+        await page.getByText("openJII account: seed@openjii.local", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Approve", exact: true }).waitFor();
+        await assertNoSecretVisible(page);
+      });
+    },
+    scope: "App connection with the signed-in account and requested permissions",
+  },
 
   // --------------------------------------- tier 2: transfers, blockers, embargo
   {
@@ -525,6 +548,25 @@ export const SHOTS: readonly Shot[] = [
       await settle(page, 1400);
     },
     scope: "Delete Account dialog blocked by sole organization ownership, action disabled",
+  },
+  {
+    slug: "account-profile",
+    publish: "img/guide/web/account-profile.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    async prepare(page) {
+      // Profile Information and Member of fill the frame; the header would cover a card at the top edge.
+      await page
+        .getByText(/^profile information$/i)
+        .first()
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" });
+          window.scrollBy(0, -112);
+        });
+      await settle(page, 900);
+    },
+    scope:
+      "Account → General with Profile Information filled in and Member of listing the public organizations, one shown on the profile",
   },
 
   // ----------------------------------------------- tier 3: the workbook editor

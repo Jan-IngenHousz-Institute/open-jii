@@ -2,10 +2,9 @@
 
 import { InlineEditableTitle } from "@/components/shared/inline-editable-title";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Building2, Link2, Mail } from "lucide-react";
+import { Link2, Mail } from "lucide-react";
 
 import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
-import { authClient } from "@repo/auth/client";
 import { useTranslation } from "@repo/i18n";
 import { Card, CardContent } from "@repo/ui/components/card";
 
@@ -19,6 +18,7 @@ interface AccountIdentityCardProps {
   onSaveName: (displayName: string) => Promise<void>;
   onSaveAvatarUrl: (avatarUrl: string) => Promise<void>;
   isPending?: boolean;
+  readOnly?: boolean;
 }
 
 function getAvatarPreviewUrl(avatarUrl?: string | null) {
@@ -40,11 +40,9 @@ export function AccountIdentityCard({
   onSaveName,
   onSaveAvatarUrl,
   isPending = false,
+  readOnly = false,
 }: AccountIdentityCardProps) {
   const { t } = useTranslation("account");
-  // Read-only: the user's active organization (Better Auth). In phase 1 this is
-  // their auto-provisioned personal workspace.
-  const { data: activeOrg } = authClient.useActiveOrganization();
   const displayName = personName(profile, t);
   const own = ownName(profile);
   const previewAvatarUrl = getAvatarPreviewUrl(profile.avatarUrl);
@@ -66,7 +64,7 @@ export function AccountIdentityCard({
             <div className="flex w-full max-w-full sm:w-auto">
               <InlineEditableTitle
                 name={displayName}
-                hasAccess
+                hasAccess={!readOnly}
                 onSave={onSaveName}
                 isPending={isPending}
                 actionsInline
@@ -78,12 +76,6 @@ export function AccountIdentityCard({
                 <span className="bg-muted text-foreground/80 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs">
                   <Mail className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{email}</span>
-                </span>
-              )}
-              {activeOrg?.name && (
-                <span className="bg-muted text-foreground/80 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs">
-                  <Building2 className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{activeOrg.name}</span>
                 </span>
               )}
               <StatusBadge tone={profile.activated === false ? "archived" : "active"}>
@@ -106,6 +98,7 @@ export function AccountIdentityCard({
             emptyValue={t("settings.AccountIdentityCard.emptyUrl")}
             placeholder={t("settings.AccountIdentityCard.urlPlaceholder")}
             onSave={onSaveAvatarUrl}
+            readOnly={readOnly}
             isPending={isPending}
           />
         </div>

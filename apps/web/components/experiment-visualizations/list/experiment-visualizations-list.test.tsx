@@ -3,7 +3,7 @@ import { openOnUrl } from "@/test/list-request";
 import { render, screen, userEvent, within } from "@/test/test-utils";
 import { formatDate } from "@/util/date";
 import * as nav from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
@@ -41,6 +41,8 @@ const rowNames = () =>
 
 const sortButton = (column: "name" | "updated") =>
   screen.getByRole("button", { name: new RegExp(`^ui\\.labels\\.columns\\.${column}:`, "u") });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ExperimentVisualizationsList", () => {
   it("offers Duplicate when an active experiment allows it", async () => {
@@ -213,7 +215,8 @@ describe("ExperimentVisualizationsList", () => {
 
     it("sorts by update from its header and writes the sort to the URL", async () => {
       const user = userEvent.setup();
-      const replace = vi.mocked(nav.useRouter().replace);
+      const replace = vi.spyOn(window.history, "replaceState");
+      replace.mockClear();
       render(<ExperimentVisualizationsList visualizations={items()} experimentId={expId} />);
 
       await user.click(sortButton("updated"));
@@ -222,7 +225,7 @@ describe("ExperimentVisualizationsList", () => {
       const sort = encodeURIComponent(
         JSON.stringify([{ field: "updatedAt", direction: "asc" }]),
       ).replace(/%2C/gu, ",");
-      expect(replace).toHaveBeenLastCalledWith(`${PATH}?sort=${sort}`, { scroll: false });
+      expect(replace).toHaveBeenLastCalledWith(null, "", `${PATH}?sort=${sort}`);
     });
 
     it("offers Reset sorting once a sort is chosen, which returns to the default", async () => {

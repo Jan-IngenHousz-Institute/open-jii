@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isAuthFlowPath } from "~/lib/oauth-request-url";
 
 import { locales, defaultLocale } from "@repo/i18n/config";
 
@@ -78,21 +79,22 @@ export async function proxy(request: NextRequest) {
 
   // Handle i18n routing
   const i18nResponse = handleI18nRouting(request);
-  if (i18nResponse) {
-    return i18nResponse;
-  }
-
-  const localeResponse = await handleLocaleAccess(request);
-  if (localeResponse) {
-    return localeResponse;
-  }
+  const redirectResponse = i18nResponse ?? (await handleLocaleAccess(request));
 
   // Add current path header and continue
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-current-path", request.nextUrl.pathname);
-  return NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  const response =
+    redirectResponse ??
+    NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  if (isAuthFlowPath(normalizedPathname)) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    response.headers.set("X-Frame-Options", "DENY");
+  }
+  return response;
 }
 
 export const config = {

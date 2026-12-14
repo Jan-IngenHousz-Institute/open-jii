@@ -18,6 +18,7 @@ const sourceRoots = [
   "packages/database/src",
   "packages/i18n/src",
   "packages/iot/src",
+  "packages/mcp/src",
   "packages/transactional/src",
   "packages/ui/src",
 ];
