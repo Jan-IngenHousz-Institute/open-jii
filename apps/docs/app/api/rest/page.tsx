@@ -55,7 +55,10 @@ export default async function RestApiPage() {
         <ul className="text-fd-muted-foreground mt-4 list-disc space-y-2 pl-5 text-sm">
           <li>Keys act as the user who created them and have that user&apos;s permissions.</li>
           <li>Missing or revoked keys return 401; malformed keys return 403.</li>
-          <li>Each key is rate limited to 100 requests per minute by default.</li>
+          <li>
+            Each key allows 100 requests and counts from zero again only after a full minute without
+            an allowed request; a refused request returns 429 with Retry-After in seconds.
+          </li>
           <li>Keys may expire and can be revoked immediately from the API keys tab.</li>
           <li>Keys are stored hashed; treat them like passwords and rotate leaked keys.</li>
         </ul>

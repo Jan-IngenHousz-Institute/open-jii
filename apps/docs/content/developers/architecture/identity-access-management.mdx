@@ -254,7 +254,11 @@ The key:
 
 - is shown once, then stored as a hash;
 - must have a name and may expire after up to 365 days or have no expiration;
-- is independently rate-limited to 100 requests per minute by default;
+- has its own rate limit of 100 requests, whose count resets only once a full
+  minute passes after the key's last allowed request, so a key called steadily
+  is refused at its 101st request;
+- is refused with `429 Too Many Requests` and a `Retry-After` header in
+  seconds, and a refused request does not push the reset back;
 - records its prefix, creation time, last request, and expiration for the
   account UI; and
 - can be revoked immediately.

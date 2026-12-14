@@ -4,6 +4,8 @@ import { ConfigService } from "@nestjs/config";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
 import { APIError } from "better-auth/api";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AnalyticsConfigService } from "../config/config.service";
@@ -28,8 +30,8 @@ const reporter = new RecordingReporter(
 const filter = new ErrorReportingFilter(new HttpAdapterHost(), reporter);
 
 // Nest's own host, typed "http" by default, with the request as its first argument.
-function httpHost(request: Record<string, unknown>): ExecutionContextHost {
-  return new ExecutionContextHost([request, {}, vi.fn()]);
+function httpHost(request: Record<string, unknown>, response: object = {}): ExecutionContextHost {
+  return new ExecutionContextHost([request, response, vi.fn()]);
 }
 
 let respond: ReturnType<typeof vi.spyOn>;
@@ -94,6 +96,45 @@ describe("ErrorReportingFilter", () => {
 
     expect(reporter.reports).toEqual([]);
     expect(respond).toHaveBeenCalledWith(new HttpException("Invalid API key.", 403), host);
+  });
+
+  it.each([
+    { tryAgainIn: 1500, retryAfter: "2" },
+    { tryAgainIn: 0, retryAfter: "1" },
+  ])(
+    "answers a rate-limited API key due again in $tryAgainIn ms with Retry-After $retryAfter",
+    ({ tryAgainIn, retryAfter }) => {
+      const response = new ServerResponse(new IncomingMessage(new Socket()));
+      const host = httpHost({ method: "GET", path: "/x" }, response);
+
+      filter.catch(
+        new APIError("TOO_MANY_REQUESTS", {
+          message: "Rate limit exceeded.",
+          code: "RATE_LIMITED",
+          details: { tryAgainIn },
+        }),
+        host,
+      );
+
+      expect(response.getHeader("Retry-After")).toBe(retryAfter);
+      expect(respond).toHaveBeenCalledWith(new HttpException("Rate limit exceeded.", 429), host);
+    },
+  );
+
+  it.each([
+    new APIError("TOO_MANY_REQUESTS", { message: "Too many requests." }),
+    new APIError("UNAUTHORIZED", { message: "Invalid API key." }),
+  ])("leaves Retry-After off a $statusCode refusal that gives no wait", (refusal) => {
+    const response = new ServerResponse(new IncomingMessage(new Socket()));
+    const host = httpHost({ method: "GET", path: "/x" }, response);
+
+    filter.catch(refusal, host);
+
+    expect(response.getHeader("Retry-After")).toBeUndefined();
+    expect(respond).toHaveBeenCalledWith(
+      new HttpException(refusal.message, refusal.statusCode),
+      host,
+    );
   });
 
   it("reports a Better Auth failure and leaves its response to Nest", () => {
