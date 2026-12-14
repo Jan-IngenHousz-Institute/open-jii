@@ -602,6 +602,29 @@ describe("useWorkbookExecution", () => {
       );
     });
 
+    it("keeps each saved macro ID when the same cell is retargeted", async () => {
+      const first = createMacroCell();
+      const second = createMacroCell({ id: first.id });
+      const output = createOutputCell({ data: { value: 1 } });
+      const onCellsChange = vi.fn();
+      const { result, rerender } = renderHook(
+        (cell: typeof first) => useWorkbookExecution({ cells: [output, cell], onCellsChange }),
+        { initialProps: first },
+      );
+      for (const cell of [first, second]) {
+        rerender(cell);
+        const saved = server.mount(contract.macros.executeMacro, {
+          body: { success: true, codeSource: "saved", macro_id: cell.payload.macroId, output: {} },
+        });
+        await act(() => result.current.runCell(cell.id));
+        expect(saved.params.id).toBe(cell.payload.macroId);
+      }
+      expect(result.current.executionStates[first.id].macroRuns).toEqual([
+        { executionOrder: 1, codeSource: "saved", macroId: first.payload.macroId, success: true },
+        { executionOrder: 2, codeSource: "saved", macroId: second.payload.macroId, success: true },
+      ]);
+    });
+
     it("keeps each inline failure and saved retry separate from the output data", async () => {
       const proto = createProtocolCell();
       const output = createOutputCell({ producedBy: proto.id, data: { light: 23 } });
@@ -644,8 +667,8 @@ describe("useWorkbookExecution", () => {
       await act(() => result.current.runCell(macro.id));
       expect(fallback.params.id).toBe(macro.payload.macroId);
       expect(result.current.executionStates[macro.id].macroRuns).toEqual([
-        { ...failure, executionOrder: 1 },
-        { ...saved, executionOrder: 2 },
+        { ...failure, macroId: macro.payload.macroId, executionOrder: 1 },
+        { ...saved, macroId: macro.payload.macroId, executionOrder: 2 },
       ]);
       const updated = onCellsChange.mock.calls[1][0] as WorkbookCell[];
       expect(findOutput(updated, macro.id)?.data).toEqual({ value: 23 });
@@ -703,7 +726,13 @@ describe("useWorkbookExecution", () => {
       expect(state.status).toBe("error");
       expect(state.error).toBeTruthy();
       expect(state.macroRuns).toEqual([
-        { executionOrder: 1, codeSource: "inline", success: false, error: state.error },
+        {
+          executionOrder: 1,
+          macroId: macro.payload.macroId,
+          codeSource: "inline",
+          success: false,
+          error: state.error,
+        },
       ]);
     });
 
@@ -777,7 +806,7 @@ describe("useWorkbookExecution", () => {
           "The macro request was not accepted. Check the macro code and the inputs from earlier cells.";
         expect(result.current.executionStates[macro.id]).toMatchObject({
           error,
-          macroRuns: [{ success: false, codeSource, error }],
+          macroRuns: [{ success: false, codeSource, macroId: macro.payload.macroId, error }],
         });
         const cells = onCellsChange.mock.calls[0][0] as WorkbookCell[];
         expect(findOutput(cells, macro.id)?.messages).toEqual([error]);
@@ -845,7 +874,12 @@ describe("useWorkbookExecution", () => {
           const state = result.current.executionStates[macro.id];
           expect(state.status).toBe("completed");
           expect(state.macroRuns).toEqual([
-            { executionOrder: 1, codeSource: "inline", success: true },
+            {
+              executionOrder: 1,
+              macroId: macro.payload.macroId,
+              codeSource: "inline",
+              success: true,
+            },
           ]);
           expect(findOutput(updated, macro.id)?.data).toEqual({ value: 2 });
         }

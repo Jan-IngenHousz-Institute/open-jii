@@ -47,6 +47,7 @@ type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 const MACRO_RUN_HISTORY_LIMIT = 20;
 
 type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
+  macroId: string;
   executionOrder: number;
   deviceId?: string;
 };
@@ -483,9 +484,10 @@ export function useWorkbookExecution({
       const startTime = performance.now();
 
       // Snapshot the editor once per step, even if it changes between devices.
+      const { macroId } = cell.payload;
       const draft = draftMacros.current.get(cell.id);
       const inline =
-        draft?.macroId === cell.payload.macroId
+        draft?.macroId === macroId
           ? { language: draft.language, code: encodeBase64(draft.code) }
           : undefined;
       const macroRuns: MacroRun[] = [];
@@ -498,10 +500,11 @@ export function useWorkbookExecution({
         try {
           result = inline
             ? await orpcClient.macros.executeMacroInline({ ...inline, data, context })
-            : await orpcClient.macros.executeMacro({ id: cell.payload.macroId, data, context });
+            : await orpcClient.macros.executeMacro({ id: macroId, data, context });
         } catch (err) {
           const error = macroRequestError(err);
           macroRuns.push({
+            macroId,
             success: false,
             codeSource: inline ? "inline" : "saved",
             error,
@@ -511,7 +514,7 @@ export function useWorkbookExecution({
           throw new Error(error);
         }
         const { macro_id: _id, output, ...details } = result;
-        macroRuns.push({ ...details, executionOrder: order, deviceId });
+        macroRuns.push({ ...details, macroId, executionOrder: order, deviceId });
         if (!result.success) {
           const message = result.error ?? result.message ?? "Macro execution failed";
           const key = result.missingKey;
