@@ -24,9 +24,10 @@ export const idempotencyError = {
 // precondition must get a refusal before the handler can change anything.
 export function withoutUnsupportedWriteOptions<S extends z.ZodObject>(schema: S) {
   return z.preprocess((value: z.input<S>, ctx) => {
-    if (value && typeof value === "object") {
+    const raw: unknown = value;
+    if (raw !== null && typeof raw === "object") {
       for (const key of ["idempotencyKey", "expectedRevision", "expectedVersionId"]) {
-        if (key in value) {
+        if (key in raw) {
           ctx.addIssue({ code: "custom", path: [key], message: "Unsupported REST write option" });
         }
       }
