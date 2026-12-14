@@ -263,3 +263,54 @@ it("blocks Lab portals outside protected content", () => {
     expect(portal.matches(blockSelector ?? "none"), role).toBe(true);
   }
 });
+
+it.each([
+  ["Lookup failed for alice%40example.org", "Lookup failed for [email]"],
+  ["encoded carol%2540example.org", "encoded [email]"],
+  ["malformed %zz user%40example.test", "malformed %zz [email]"],
+  ["mail " + "unit" + "@example.invalid", "mail [email]"],
+  ["url /assets/P-0001?name=private#more", "url /assets/[tag]"],
+  ["relative ../work?q=secret", "relative ../work"],
+  ["https://example.test/a?token=abc#def", "https://example.test/a"],
+  ["P-0001 S-001 ab-0012 S01234567", "[tag] [tag] [tag] [tag]"],
+  ["lab:AbCdEf123 code ABCD2345 and ABCD-EFGH", "[id] code [code] and [code]"],
+  ["url /en-US/join/abcd2345", "url /en-US/join/:code"],
+  ["fixture name and status 503", "fixture name and status 503"],
+])("scrubs exception text %s", (value, expected) => {
+  const shape = shapeEvent(options, true);
+  const result = shape({ event: "$exception", properties: { $exception_list: [{ value }] } });
+  expect(result?.properties.$exception_list).toEqual([{ value: expected }]);
+});
+it.each(["filename", "abs_path"])(
+  "templates exception frame %s without losing static scripts",
+  (field) => {
+    const shape = shapeEvent(options, true);
+    const result = shape({
+      event: "$exception",
+      properties: {
+        $exception_list: [
+          {
+            stacktrace: {
+              frames: [
+                { [field]: "https://openjii.org/en-US/join/ABCD2345?q=private" },
+                { [field]: "/assets/P-0001?private" },
+                { [field]: "/_build/chunk-12345.js?private" },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(result?.properties.$exception_list).toEqual([
+      {
+        stacktrace: {
+          frames: [
+            { [field]: "https://openjii.org/other" },
+            { [field]: location.origin + "/assets/:tag" },
+            { [field]: "/_build/chunk-12345.js" },
+          ],
+        },
+      },
+    ]);
+  },
+);

@@ -22,11 +22,22 @@ export interface CapturedEvent {
 
 const campaigns = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]);
 export function scrub(text: string) {
+  // Decode individual runs so malformed escapes elsewhere cannot hide an address.
+  for (let pass = 0; pass < 2 && text.includes("%"); pass++)
+    text = text.replace(/%([a-f\d]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    );
   return text
+    .replace(/(\/join\/)[^\s/?#]+/gi, "$1:code")
+    .replace(/[?#][^\s]*/g, "")
+    .replace(/\blab:[\w-]+/gi, "[id]")
+    .replace(
+      /\b[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-?[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}\b/g,
+      "[code]",
+    )
     .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
     .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")
-    .replace(/\b[A-Z][A-Z0-9]{1,15}-\d{3,}\b/gi, "[tag]")
-    .replace(/([a-z]+:\/\/[^\s?#]+)[?#][^\s]*/gi, "$1");
+    .replace(/\b(?:[A-Z][A-Z0-9]{0,15}-\d{3,}|S\d{8})\b/gi, "[tag]");
 }
 
 export function templateUrl(raw: string, route: BrowserOptions["routeTemplate"], campaign = false) {
@@ -97,6 +108,16 @@ function clean(
       } catch {
         return "";
       }
+    }
+    if (exception && (key === "filename" || key === "abs_path")) {
+      const path = value.split(/[?#]/)[0];
+      if (
+        /^(?:https?:\/\/[^/]+)?\/(?:_next\/static|_build)\/[\w./-]+\.m?js$|^[\w.-]+\.m?js$/i.test(
+          path,
+        )
+      )
+        return path;
+      return templateUrl(path, route);
     }
     if (/pathname$/i.test(key)) return route(value.split(/[?#]/)[0]);
     if (/url$|href$/i.test(key)) return templateUrl(value, route, true);
