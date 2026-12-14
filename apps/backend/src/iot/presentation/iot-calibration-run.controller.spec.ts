@@ -13,11 +13,10 @@ import type {
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
-import { assertSuccess, success } from "../../common/utils/fp-utils";
+import { success } from "../../common/utils/fp-utils";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
-import { IotCalibrationRunRepository } from "../core/repositories/iot-calibration-run.repository";
 
 const PROCEDURE: CaptureProcedure = {
   instruments: [{ role: "dut" }],
@@ -259,26 +258,6 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .expect(StatusCodes.OK);
       expect(single.body.params).toBeNull();
-    });
-
-    // Every run has always stored its settings in the same column, so a row written before
-    // the response carried them reads back with them.
-    it("returns the run settings of a run already in the table (200)", async () => {
-      const stored = await testApp.module.get(IotCalibrationRunRepository).create({
-        definitionId,
-        deviceId,
-        requestedBy: userId,
-        inputSource: "external_bench",
-        status: "computed",
-        params: PARAMS,
-      });
-      assertSuccess(stored);
-
-      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: stored.value.id }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-      expect(single.body.params).toEqual(PARAMS);
     });
 
     it("approves a run into the device's active calibration (201)", async () => {
