@@ -2,6 +2,7 @@ import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Module } from "@nestjs/common";
 import type { Cache } from "cache-manager";
 
+import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-throttler.guard";
 // Adapters
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
@@ -48,6 +49,7 @@ import { MacroController } from "./presentation/macro.controller";
   ],
   controllers: [MacroController, MacroWebhookController],
   providers: [
+    SignedInUserThrottlerGuard,
     // Ports and Adapters
     {
       provide: ANALYTICS_PORT,

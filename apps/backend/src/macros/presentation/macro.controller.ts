@@ -1,4 +1,5 @@
-import { Controller, Inject, Logger } from "@nestjs/common";
+import { Controller, Inject, Logger, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { Implement, implement } from "@orpc/nest";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
@@ -10,6 +11,7 @@ import { AuthorizationService } from "../../authorization/authorization.service"
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
+import { SignedInUserThrottlerGuard } from "../../common/guards/signed-in-user-throttler.guard";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { AppError, isSuccess } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
@@ -111,9 +113,11 @@ export class MacroController {
   }
 
   @Implement(macroContract.executeMacroInline)
-  executeMacroInline() {
+  @UseGuards(SignedInUserThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  executeMacroInline(@Session() session: UserSession) {
     return implement(macroContract.executeMacroInline).handler(async ({ input }) => {
-      const result = await this.executeMacroInlineUseCase.execute(input);
+      const result = await this.executeMacroInlineUseCase.execute(session.user.id, input);
       if (result.isSuccess()) return result.value;
       return throwOrpcFailure(result, this.logger);
     });

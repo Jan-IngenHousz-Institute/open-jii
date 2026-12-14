@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 import { randomUUID } from "node:crypto";
 
@@ -13,15 +13,36 @@ import { MacroSandboxService } from "../../services/macro-sandbox.service";
 
 @Injectable()
 export class ExecuteMacroInlineUseCase {
+  private readonly logger = new Logger(ExecuteMacroInlineUseCase.name);
+  private readonly inFlight = new Map<string, number>();
+  private static readonly MAX_CONCURRENT_PER_USER = 2;
+
   constructor(private readonly sandbox: MacroSandboxService) {}
 
-  async execute({
-    language,
-    code,
-    data,
-    context,
-    timeout = 30,
-  }: InlineMacroExecutionRequestBody): Promise<Result<MacroExecutionResponse>> {
+  async execute(
+    userId: string,
+    request: InlineMacroExecutionRequestBody,
+  ): Promise<Result<MacroExecutionResponse>> {
+    const active = this.inFlight.get(userId) ?? 0;
+    if (active >= ExecuteMacroInlineUseCase.MAX_CONCURRENT_PER_USER) {
+      return failure(
+        AppError.tooManyRequests("Wait for an inline macro run to finish before starting another."),
+      );
+    }
+    this.inFlight.set(userId, active + 1);
+    try {
+      return await this.run(userId, request);
+    } finally {
+      const remaining = (this.inFlight.get(userId) ?? 1) - 1;
+      if (remaining === 0) this.inFlight.delete(userId);
+      else this.inFlight.set(userId, remaining);
+    }
+  }
+
+  private async run(
+    userId: string,
+    { language, code, data, context, timeout = 30 }: InlineMacroExecutionRequestBody,
+  ): Promise<Result<MacroExecutionResponse>> {
     const id = randomUUID();
     const run = await this.sandbox.run(
       { id, name: "Inline macro", language, code },
@@ -40,6 +61,14 @@ export class ExecuteMacroInlineUseCase {
       );
     }
     const { id: _itemId, ...result } = run.results[0];
+    this.logger.log({
+      msg: "Inline macro executed",
+      operation: "executeMacroInline",
+      userId,
+      language,
+      codeHash: result.codeHash,
+      decodedBytes: Buffer.byteLength(code, "base64"),
+    });
     return success(result);
   }
 }

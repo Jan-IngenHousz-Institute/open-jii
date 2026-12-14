@@ -4,13 +4,13 @@ import { createHash } from "node:crypto";
 
 import { contract } from "@repo/api/contract";
 import { zMacroExecutionResponse } from "@repo/api/domains/macro/macro.schema";
+import type * as AuthServer from "@repo/auth/server";
 import { macros } from "@repo/database";
 
 import { success } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { LambdaPort } from "../core/ports/lambda.port";
 import { LAMBDA_PORT } from "../core/ports/lambda.port";
-import { MacroRepository } from "../core/repositories/macro.repository";
 
 describe("executeMacroInline", () => {
   const app = TestHarness.App;
@@ -53,7 +53,7 @@ describe("executeMacroInline", () => {
   afterAll(() => app.teardown());
 
   it("runs supplied source and context without loading or saving a macro", async () => {
-    const lookup = vi.spyOn(app.module.get(MacroRepository), "findScriptById");
+    const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
     const response = await post().withAuth(userId).send(body).expect(StatusCodes.OK);
     const result = zMacroExecutionResponse.parse(response.body);
     expect(result).toMatchObject({
@@ -69,7 +69,14 @@ describe("executeMacroInline", () => {
       script: body.code,
       timeout: 30,
     });
-    expect(lookup).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      msg: "Inline macro executed",
+      operation: "executeMacroInline",
+      userId,
+      language: body.language,
+      codeHash,
+      decodedBytes: Buffer.byteLength(source),
+    });
     expect(await app.database.select({ id: macros.id }).from(macros)).toEqual([]);
     await app
       .post(app.resolveOrpcPath(contract.macros.executeMacro, { id: result.macro_id }))
@@ -78,21 +85,77 @@ describe("executeMacroInline", () => {
       .expect(StatusCodes.NOT_FOUND);
   });
 
+  it("shares the request limit across a researcher's cookie and personal API key", async () => {
+    const { auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server");
+    const email = `${crypto.randomUUID()}@example.com`;
+    const id = await app.createTestUser({ email, emailVerified: true });
+    const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+    const { headers } = await auth.api.signInEmailOTP({
+      body: { email, otp },
+      returnHeaders: true,
+    });
+    const cookie = headers
+      .getSetCookie()
+      .map((entry) => entry.split(";", 1)[0])
+      .join("; ");
+    const { key } = await auth.api.createApiKey({ body: { name: "Inline run", userId: id } });
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+
+    await post().set("x-api-key", key).send(body).expect(StatusCodes.OK);
+    for (let i = 1; i < 30; i++) {
+      await post().set("Cookie", cookie).send(body).expect(StatusCodes.OK);
+    }
+    await post().set("Cookie", cookie).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
+    await post().set("x-api-key", key).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
+    expect(sandbox.invoke).toHaveBeenCalledTimes(30);
+    await post().withAuth(userId).send(body).expect(StatusCodes.OK);
+  });
+
+  it("limits simultaneous invocations by user and releases slots on failure", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const hold = async (): Promise<never> => {
+      await gate;
+      throw new Error("Sandbox unavailable");
+    };
+    sandbox.invoke.mockImplementationOnce(hold).mockImplementationOnce(hold);
+    const runs = Promise.all([
+      post().withAuth(userId).send(body),
+      post().withAuth(userId).send(body),
+    ]);
+    try {
+      await vi.waitFor(() => expect(sandbox.invoke).toHaveBeenCalledTimes(2));
+      await post().withAuth(userId).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
+      expect(sandbox.invoke).toHaveBeenCalledTimes(2);
+      await post()
+        .withAuth(await app.createTestUser({}))
+        .send(body)
+        .expect(StatusCodes.OK);
+    } finally {
+      release();
+      await runs;
+    }
+    await post().withAuth(userId).send(body).expect(StatusCodes.OK);
+  });
+
   it("requires authentication", async () => {
     await post().send(body).expect(StatusCodes.UNAUTHORIZED);
     expect(sandbox.invoke).not.toHaveBeenCalled();
   });
 
-  it.each([{ language: "ruby" }, { timeout: 61 }, { code: "/w==" }, { code: "?" }])(
-    "rejects %j before invocation",
-    async (invalid) => {
-      await post()
-        .withAuth(userId)
-        .send({ ...body, ...invalid })
-        .expect(StatusCodes.BAD_REQUEST);
-      expect(sandbox.invoke).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { language: "ruby" },
+    { timeout: 61 },
+    { code: "/w==" },
+    { code: "?" },
+    { code: "YR==" },
+  ])("rejects %j before invocation", async (invalid) => {
+    await post()
+      .withAuth(userId)
+      .send({ ...body, ...invalid })
+      .expect(StatusCodes.BAD_REQUEST);
+    expect(sandbox.invoke).not.toHaveBeenCalled();
+  });
 
   it("keeps the inline revision on a sandbox timeout", async () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
@@ -123,16 +186,17 @@ describe("executeMacroInline", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(result.macro_id);
   });
 
-  it("refuses source that exceeds the invocation limit before calling the sandbox", async () => {
-    const response = await post()
+  it("accepts exactly 1 MiB of UTF-8 bytes and rejects one more before dispatch", async () => {
+    const source = "µ".repeat(512 * 1024);
+    await post()
       .withAuth(userId)
-      .send({ ...body, code: Buffer.alloc(5 * 1024 * 1024, "a").toString("base64") })
-      .expect(StatusCodes.REQUEST_TOO_LONG);
-    expect(response.body).toMatchObject({
-      code: "PAYLOAD_TOO_LARGE",
-      message: "Macro payload exceeds the 6 MiB sandbox limit",
-    });
-    expect(sandbox.invoke).not.toHaveBeenCalled();
+      .send({ ...body, code: Buffer.from(source).toString("base64") })
+      .expect(StatusCodes.OK);
+    await post()
+      .withAuth(userId)
+      .send({ ...body, code: Buffer.from(source + "a").toString("base64") })
+      .expect(StatusCodes.BAD_REQUEST);
+    expect(sandbox.invoke).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an oversized invocation after restoring context", async () => {
