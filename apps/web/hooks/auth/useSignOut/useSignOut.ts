@@ -1,5 +1,6 @@
 "use client";
 
+import { useSetSigningOut } from "@/components/auth/principal-context";
 import { useListDeparture } from "@/components/navigation/list-departure/list-departure";
 import { myOrganizationInvitationsFamily } from "@/hooks/organization/organization-cache";
 import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
@@ -20,12 +21,15 @@ import { authClient } from "@repo/auth/client";
 export function useSignOut() {
   const departure = useListDeparture();
   const queryClient = useQueryClient();
+  const setSigningOut = useSetSigningOut();
 
   return useMutation({
     mutationFn: async () => {
       departure?.flush();
+      setSigningOut?.(true);
       await authClient.signOut();
     },
+    onError: () => setSigningOut?.(false),
     onSuccess: async () => {
       // Clear session cache
       queryClient.setQueryData(["auth", "session"], null);
