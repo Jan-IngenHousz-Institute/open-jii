@@ -194,3 +194,40 @@ the callback and retain the per-run limit as a second check.
 3. Ship a workflow migration and worker lifecycle. Set journal encryption, access and retention rules. Reauthorize the actor and approver, expire pending decisions and deduplicate writes by idempotency key.
 4. Implement reservation and settlement transactions. Test races, failed requests, duplicate reports and billing reconciliation.
 5. Define the authenticated chat and approval contracts, persist history and test cancellation, resume and adapter compatibility before building the UI.
+
+## OJD-2085 comparison contract
+
+Both panels and the evaluator use the same authenticated `POST /assistant-spike/stream`.
+Send a Better Auth session cookie and `Content-Type: application/json`. The
+[shared schema](../../../packages/api/src/domains/assistant/assistant-spike.schema.ts)
+rejects extra fields. Only `message` is required. After trimming it must contain 1 to 16,000
+characters. Optional `threadId` is 1 to 128 trimmed characters for correlation only. Every
+request starts a fresh turn. Optional `runtime` is `nest` (default) or `databricks`.
+
+```json
+{ "message": "List my experiments", "runtime": "nest" }
+```
+
+A successful response is HTTP 200 with `Content-Type: text/event-stream`,
+`x-vercel-ai-ui-message-stream: v1` and a generated `X-Assistant-Turn-Id`. Each SSE event
+is `data: <JSON>` followed by a blank line. The final event is `data: [DONE]`.
+The chunks follow the AI SDK UI message stream format.
+
+- `start`, optional `start-step` and `finish-step` around each step.
+- Text uses `text-start`, `text-delta` and `text-end` with the same `id`. Each delta carries `delta`.
+- Tools can stream arguments via `tool-input-start` and `tool-input-delta`. A
+  `tool-input-available` carries `toolCallId`, `toolName` and `input`. Match the id to
+  `tool-output-available` with `output` or `tool-output-error` with `errorText`.
+- Before `finish`, a transient `{"type":"data-usage","transient":true,"data":{"inputTokens":42,"outputTokens":8}}`
+  reports turn totals. An unavailable count is `null`. These numbers illustrate the shape.
+- A stream failure sends `{"type":"error","errorText":"An error occurred."}` and ends.
+  Disconnecting cancels the turn. No final event is guaranteed on a closed connection.
+- Before streaming, invalid requests return 400, unauthenticated calls 401, missing membership
+  403 and an unavailable runtime 503. The Nest-only branch returns 503 for Databricks.
+  The comparison branch supplies `DatabricksRuntime` through `AssistantModule.register(...providers)`.
+
+The backend imports the module in development only. In tests use
+`TestHarness.App.setup({ extraImports: [AssistantModule] })`. With `NODE_ENV=test`,
+`ASSISTANT_TEST_MODEL_BASE_URL` accepts a numeric IPv4 loopback HTTP address with port and
+optional path. The provider appends `/responses` and sends a dummy key only.
+`ASSISTANT_TEST_TOOL_STATUS` may be 401 or 403 to deny tool execution in tests.
