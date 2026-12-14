@@ -173,10 +173,10 @@ of that feed and telemetry.
 
 ### Authoring and publishing
 
-Reads default to GET. Draft validation is staged separately. Its two POST
-routes, `protocols.validateProtocolJson` and `workbooks.validateWorkbookDraft`,
-accept draft JSON in the request body and change nothing. Enrol them
-explicitly as reads under `openjii:read`. They use the read time and size
+Reads default to GET. The two POST routes for draft validation,
+`protocols.validateProtocolJson` and `workbooks.validateWorkbookDraft`,
+accept draft JSON in the request body and change nothing. Both are enrolled
+as reads under `openjii:read`. They use the read time and size
 limits and require no write grant, activity entry or idempotency key.
 Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
 `cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.

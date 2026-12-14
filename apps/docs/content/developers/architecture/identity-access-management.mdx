@@ -129,13 +129,6 @@ organization's ID and name and your role.
 - `call_operation` calls an operation using its exact name and an input object that
   fits its schema. The web API checks your access and the tool
   returns the response in `result`.
-- `validate_protocol_json` checks `family` and `code` for a MultispeQ protocol.
-  Supply the JSON value directly. Other supported protocol family values
-  return `unsupported-family` with `ok: false`. An unknown family, `mobile`
-  or a missing `code` gives an invalid arguments error before the check runs.
-- `validate_workbook_draft` takes a `cells` array. It checks the cell format,
-  branch references and whether your account can open each saved protocol and
-  macro. Leave out answers, output cells and evaluated branch paths.
 
 Where [direct writes](/developers/design-decisions/agent-writes-adr) are
 enabled, the researcher can opt into `openjii:write` at connection time.
@@ -165,56 +158,6 @@ After you disconnect an app, it cannot refresh its access token. A token the
 app already holds can still read for up to fifteen minutes after
 disconnection, until that token expires. Closing your account stops the tools
 from returning information for your account immediately.
-
-#### Checking a draft
-
-Both checks require only `openjii:read`. Neither saves a draft, runs a macro
-or sends a command to a device. A successful check cannot predict what the
-device will return.
-
-The MultispeQ check reports errors in known fields and warns about fields
-that a normal save lets through but openJII does not recognize. The device
-may use those fields. Check the firmware reference before removing them.
-A strict save can reject them.
-
-For example, send this draft to `validate_workbook_draft`.
-
-```json
-{
-  "cells": [
-    {
-      "id": "route",
-      "type": "branch",
-      "paths": [
-        {
-          "id": "next",
-          "label": "Next",
-          "color": "#ffc000",
-          "conditions": [],
-          "gotoCellId": "finish"
-        }
-      ]
-    }
-  ]
-}
-```
-
-The reply has `ok: false`. The `dangling-branch-goto` diagnostic names cell
-`route`, field `gotoCellId` and path `["cells", 0, "paths", 0, "gotoCellId"]`.
-Add the missing `finish` cell or remove the jump and check again.
-If several jumps point to the same missing cell, each gets its own
-diagnostic. A branch's `defaultPathId` must name one of its paths.
-
-Each diagnostic gives a level, code, path and message with a suggested fix.
-Warnings alone leave `ok` true. Both tools return up to 20 diagnostics.
-If the last code is `diagnostics-truncated`, review the listed issues and retry
-to see the rest. Long field names and cell IDs end in an ellipsis.
-
-Both tools stop with a single `draft-too-large` diagnostic if a draft exceeds
-64 levels of nesting, 2,000 items per array, 32,000 JSON values or 1 MiB of
-text in keys and values. A workbook can reference up to 500 distinct saved
-protocols and macros combined. A protocol can contain up to 2,000 sets,
-counting both top-level entries and entries in `_protocol_set_`.
 
 #### Reading experiment data
 
@@ -267,6 +210,8 @@ The app can use `call_operation` for the following reads.
   `macros.listCompatibleProtocols` finds protocols for a macro.
 - `workbooks.listWorkbookVersions` lists the published versions of a workbook.
   `workbooks.getWorkbookVersion` opens one version by workbook ID and version ID.
+- `protocols.validateProtocolJson` and `workbooks.validateWorkbookDraft`
+  [check a draft](#checking-a-draft) before you save it.
 - Where enabled, `agentChanges.getRunResult` takes a workbook ID and an optional run ID.
 
 A published workbook version includes the protocol and macro code saved when
@@ -281,6 +226,70 @@ If `protocols.listProtocols`, `macros.listMacros` or `workbooks.listWorkbooks`
 returns too much data, narrow the results with `search` or request a smaller
 page with `page` and `pageSize`. The two compatibility lists and the workbook
 version list do not support search or pagination.
+
+#### Checking a draft
+
+Use `find_operation` to look up either name and `call_operation` to send the
+draft. Both operations require only `openjii:read`. They accept the draft in
+the POST body and never save it, run a macro or send a command to a device.
+
+- `protocols.validateProtocolJson` uses `POST /api/v1/protocols/validate`.
+  Pass `family` and the JSON value of `code`. Only MultispeQ protocols can be
+  checked. Other supported protocol family values return `unsupported-family`
+  with `ok: false`. An unknown family, `mobile` or a missing `code` gives an
+  invalid arguments error before the check runs.
+- `workbooks.validateWorkbookDraft` uses `POST /api/v1/workbooks/validate`.
+  Pass a `cells` array without answers, output cells or evaluated branch paths.
+  The check covers cell format, branch references and access to saved
+  protocols and macros. A private item you cannot open gives the same
+  diagnostic as a missing item.
+
+The MultispeQ check reports errors in known fields and warns about fields
+that a normal save lets through but openJII does not recognize. The device
+may use those fields. Check the firmware reference before removing them.
+A strict save can reject them.
+
+For example, pass these arguments to `call_operation`.
+
+```json
+{
+  "name": "workbooks.validateWorkbookDraft",
+  "input": {
+    "cells": [
+      {
+        "id": "route",
+        "type": "branch",
+        "paths": [
+          {
+            "id": "next",
+            "label": "Next",
+            "color": "#ffc000",
+            "conditions": [],
+            "gotoCellId": "finish"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The reply has `result.ok: false`. The `dangling-branch-goto` diagnostic names cell
+`route`, field `gotoCellId` and path `["cells", 0, "paths", 0, "gotoCellId"]`.
+Add the missing `finish` cell or remove the jump and check again.
+If several jumps point to the same missing cell, each gets its own
+diagnostic. A branch's `defaultPathId` must name one of its paths.
+
+Each diagnostic gives a level, code, path and message with a suggested fix.
+Warnings alone leave `ok` true. Both checks return up to 20 diagnostics.
+If the last code is `diagnostics-truncated`, review the listed issues and retry
+to see the rest. Long field names and cell IDs end in an ellipsis.
+
+Both checks stop with a single `draft-too-large` diagnostic if a draft exceeds
+64 levels of nesting, 2,000 items per array, 32,000 JSON values or 1 MiB of
+text in keys and values. A workbook can reference up to 500 distinct saved
+protocols and macros combined. A protocol can contain up to 2,000 sets,
+counting both top-level entries and entries in `_protocol_set_`.
 
 ### Personal API keys
 
