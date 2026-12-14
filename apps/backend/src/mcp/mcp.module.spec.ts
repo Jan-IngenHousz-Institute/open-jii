@@ -22,6 +22,7 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
+import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
@@ -39,6 +40,7 @@ import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_NAMES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
+import { AgentChangeStore } from "../agent-changes/agent-change-store.service";
 import { AppError, assertSuccess, failure } from "../common/utils/fp-utils";
 import { ExperimentStoreReadsService } from "../experiments/application/services/experiment-store-reads.service";
 import { GetExperimentDataUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
@@ -55,7 +57,7 @@ import {
 } from "./internal-operation-dispatch";
 import type { OperationLimits } from "./internal-operation-dispatch";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
-import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
+import { READS_WITH_RUN_RESULTS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
@@ -1311,9 +1313,24 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
 
   it("answers and refuses every enrolled read as the web API does for each researcher", async () => {
     const f = await fixtures();
+    const workbookId = f.workbook.id;
+    const runId = crypto.randomUUID();
+    const run = agentChangeFixture(f.owner.id).success;
+    run.steps[0].output = "private-reading-sentinel";
+    await app.module.get(AgentChangeStore).recordRunResult(f.owner.id, {
+      ...run,
+      workbookId,
+      runId,
+      startedAt: new Date(Date.now() - 1000).toISOString(),
+      finishedAt: new Date().toISOString(),
+    });
     const searchTerm = "chlorophyll & ü/+";
     // One entry per enrolled read: a read joins the catalogue only with its comparison here.
     const parity = {
+      "agentChanges.getRunResult": {
+        inputs: [{ workbookId }, { workbookId, runId }],
+        private: true,
+      },
       "protocols.listProtocols": {
         inputs: [
           {},
@@ -1347,7 +1364,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       string,
       { inputs: Record<string, unknown>[]; hidden?: string; private?: true }
     >;
-    expect(Object.keys(parity).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
+    expect(Object.keys(parity).sort()).toEqual(
+      READS_WITH_RUN_RESULTS.map(({ name }) => name).sort(),
+    );
 
     await withClients([f.owner.token, f.other.token], async (ownerMcp, otherMcp) => {
       for (const [name, testCase] of Object.entries(parity)) {
@@ -1367,6 +1386,27 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
           }
         }
       }
+      const name = "agentChanges.getRunResult";
+      const missing = await expectSameAnswer(
+        ownerMcp,
+        name,
+        { workbookId, runId: crypto.randomUUID() },
+        f.owner.cookie,
+      );
+      expect(missing.status).toBe(404);
+      const found = await ownerMcp.callTool({
+        name: TOOL_REGISTRY.find_operation.name,
+        arguments: { query: name },
+      });
+      expect(found.structuredContent).toMatchObject({ operations: [{ name }] });
+      written.length = 0;
+      const report = await call(ownerMcp, name, { workbookId, runId });
+      expect(JSON.stringify(report.structuredContent)).toContain("private-reading-sentinel");
+      const logs = written.join("\n");
+      expect(logs).toContain(name);
+      expect(logs).not.toContain(runId);
+      expect(logs).not.toContain(workbookId);
+      expect(logs).not.toContain("private-reading-sentinel");
       const ownList = await call(ownerMcp, "protocols.listProtocols", {});
       const listed = z
         .object({ result: z.array(z.object({ id: z.string() })) })
@@ -1508,6 +1548,7 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
   it("keeps refusing the MCP token at every enrolled REST route", async () => {
     const f = await fixtures();
     const inputs: Record<string, Record<string, string>> = {
+      "agentChanges.getRunResult": { workbookId: f.workbook.id },
       "protocols.listProtocols": {},
       "protocols.listCompatibleMacros": { id: f.protocol.id },
       "macros.listMacros": {},
@@ -1516,9 +1557,11 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       "workbooks.listWorkbookVersions": { id: f.workbook.id },
       "workbooks.getWorkbookVersion": { id: f.workbook.id, versionId: f.version.id },
     };
-    expect(Object.keys(inputs).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
-    for (const { name } of ENROLLED_OPERATIONS) {
-      const path = await enrolledOperation(name).requestPath(inputs[name]);
+    expect(Object.keys(inputs).sort()).toEqual(
+      READS_WITH_RUN_RESULTS.map(({ name }) => name).sort(),
+    );
+    for (const { name, requestPath } of READS_WITH_RUN_RESULTS) {
+      const path = await requestPath(inputs[name]);
       await app.get(path).set("Authorization", `Bearer ${f.owner.token}`).expect(401);
       for (const forged of [f.owner.id, randomBytes(32).toString("base64url")]) {
         await app.get(path).set("x-openjii-operation-dispatch", forged).expect(401);
