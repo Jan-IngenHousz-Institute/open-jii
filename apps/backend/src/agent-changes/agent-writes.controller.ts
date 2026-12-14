@@ -11,16 +11,30 @@ import {
   and,
   desc,
   eq,
+  experiments,
   gt,
   isNull,
+  macros,
   oauthConsents,
+  protocols,
   sql,
-  resourceTypeEnum,
+  workbooks,
 } from "@repo/database";
 
 import { AuthorizationService } from "../authorization/authorization.service";
 import { AgentChangeStore } from "./agent-change-store.service";
 import { InteractiveSessionGuard } from "./interactive-session.guard";
+
+const targets = {
+  workbook: workbooks,
+  macro: macros,
+  protocol: protocols,
+  experiment: experiments,
+};
+
+function hasNamedTarget(kind: AgentWrite["targetKind"]): kind is keyof typeof targets {
+  return Object.hasOwn(targets, kind);
+}
 
 @Controller()
 @UseGuards(InteractiveSessionGuard)
@@ -32,14 +46,22 @@ export class AgentWritesController {
   ) {}
 
   private async visibleEntry(userId: string, entry: AgentWrite) {
-    const resourceType = resourceTypeEnum.enumValues.find((type) => type === entry.targetKind);
-    if (resourceType && entry.targetId) {
+    const { targetKind, targetId } = entry;
+    if (targetId && hasNamedTarget(targetKind)) {
       const decision = await this.authorization.can(userId, {
-        resourceType,
-        resourceId: entry.targetId,
+        resourceType: targetKind,
+        resourceId: targetId,
         action: "read",
       });
-      if (decision.allow) return entry;
+      if (decision.allow) {
+        const table = targets[targetKind];
+        const rows = await this.db
+          .select({ name: table.name })
+          .from(table)
+          .where(eq(table.id, targetId));
+        const targetName = rows.at(0)?.name;
+        if (targetName) return { ...entry, targetName };
+      }
     }
     return { ...entry, targetId: null, targetName: undefined };
   }

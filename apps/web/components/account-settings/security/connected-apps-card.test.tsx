@@ -366,7 +366,7 @@ it("lets the researcher cancel the confirmation without disconnecting the app", 
 
   const dialog = await openDisconnect(user);
   expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
-    /You connected Research Notebook on Jul 1, 2026/,
+    /You connected Research Notebook on Jul 1, 2026.*already in progress may finish within 10 seconds.*Read access ends within 15 minutes/,
   );
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -1007,6 +1007,8 @@ it("loads changes on demand, links targets and distinguishes uncertain and faile
   await user.click(screen.getByRole("button", { name: "Older" }));
   expect(await screen.findByText("Outcome unknown")).toBeVisible();
   expect(screen.getByText("Failed")).toBeVisible();
+  expect(screen.getAllByText("Item unavailable")).toHaveLength(2);
+  expect(screen.queryByText(entry.targetName)).toBeNull();
   expect(screen.queryByRole("link", { name: entry.targetName })).toBeNull();
   expect(requests).toEqual([app.clientId, app.clientId]);
 });

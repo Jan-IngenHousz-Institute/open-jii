@@ -27,7 +27,6 @@ describe("Connected app activity", () => {
       ...action,
       targetKind: "workbook",
       targetId: workbook.id,
-      targetName: workbook.name,
       requestId: randomUUID(),
       afterRevision: "2",
     });
@@ -42,6 +41,13 @@ describe("Connected app activity", () => {
     const visible = await list();
     expect(visible.body).toMatchObject({
       items: [{ ...action, targetName: workbook.name, targetId: workbook.id }],
+    });
+    await app.database
+      .update(workbooks)
+      .set({ name: "Renamed measurements" })
+      .where(eq(workbooks.id, workbook.id));
+    expect((await list()).body).toMatchObject({
+      items: [{ ...action, targetName: "Renamed measurements", targetId: workbook.id }],
     });
     await app.database
       .update(workbooks)

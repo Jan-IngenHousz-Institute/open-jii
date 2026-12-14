@@ -147,9 +147,9 @@ async function showConnectedApps(page: Page, confirm = false): Promise<void> {
     const sql = postgres(databaseUrl, { max: 1 });
     try {
       await sql`insert into agent_writes
-        (user_id,client_id,client_name,operation,target_kind,outcome,target_id,target_name,after_revision,request_id)
+        (user_id,client_id,client_name,operation,target_kind,outcome,target_id,after_revision,request_id)
         select user_id,client_id,${appName},'workbooks.updateWorkbook','workbook','succeeded',
-          ${await workbookId(SEED_WORKBOOK)},${SEED_WORKBOOK},'2',gen_random_uuid()
+          ${await workbookId(SEED_WORKBOOK)},'2',gen_random_uuid()
         from oauth_consents where client_id=${clientId}`;
       await page.goto(account);
       await page.getByRole("tab", { name: "Security" }).click();

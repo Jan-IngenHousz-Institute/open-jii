@@ -300,7 +300,8 @@
     "activityEmpty": "Keine Änderungen in den letzten 90 Tagen.",
     "newer": "Neuere",
     "older": "Ältere",
-    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Änderungen sind sofort ausgeschlossen. Der Lesezugriff endet innerhalb von 15 Minuten. Bisherige Änderungen bleiben bestehen.",
+    "unavailable": "Eintrag nicht verfügbar",
+    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Sobald Sie die Verbindung trennen, kann die App keine neuen Änderungen mehr starten. Eine laufende Änderung kann innerhalb von 10 Sekunden abgeschlossen werden und erscheint unter „Letzte Änderungen“. Bisherige Änderungen bleiben bestehen. Der Lesezugriff endet innerhalb von 15 Minuten.",
     "outcomes": {
       "pending": "Ergebnis unbekannt",
       "succeeded": "Erfolgreich",

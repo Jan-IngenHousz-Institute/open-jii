@@ -300,7 +300,8 @@
     "activityEmpty": "Geen wijzigingen in de afgelopen 90 dagen.",
     "newer": "Nieuwer",
     "older": "Ouder",
-    "disconnectConfirm": "Je hebt <app/> gekoppeld op {{date}}. Schrijftoegang stopt meteen. Leestoegang stopt binnen 15 minuten. Eerdere wijzigingen blijven behouden.",
+    "unavailable": "Item niet beschikbaar",
+    "disconnectConfirm": "Je hebt <app/> gekoppeld op {{date}}. Zodra je de app ontkoppelt, kan deze geen nieuwe wijzigingen meer starten. Een lopende wijziging kan binnen 10 seconden worden afgerond en verschijnt onder ‘Recente wijzigingen’. Eerdere wijzigingen blijven behouden. Leestoegang stopt binnen 15 minuten.",
     "outcomes": {
       "pending": "Uitkomst onbekend",
       "succeeded": "Geslaagd",

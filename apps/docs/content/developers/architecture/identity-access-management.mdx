@@ -149,7 +149,9 @@ for connections with write access. For tokens with the write scope,
 automatic approvals in the client before enabling writes. Before each change,
 openJII checks the token's `openjii_grant_id` and `openjii_grant_version`
 against the current consent. Disconnecting or removing write permission
-stops new changes. Restoring it does not reactivate old tokens.
+stops new changes. A change already in progress may finish within the
+10-second deadline and appears in **Connected apps**. Restoring access
+does not reactivate old tokens.
 
 The app can create or edit a protocol, macro or workbook.
 `workbooks.publishWorkbookVersion` publishes a snapshot. An experiment keeps

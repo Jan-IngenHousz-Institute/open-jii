@@ -23,9 +23,10 @@ function ActivityRow({ entry }: { entry: AgentWrite }) {
   const locale = useLocale();
   const route = routes[entry.targetKind];
   const name = entry.targetName?.replace(/\p{Bidi_Control}/gu, "").trim();
+  const unavailable = t("connectedApps.unavailable");
   const target = name?.length
     ? name
-    : t(`connectedApps.targets.${entry.targetKind}`, { defaultValue: entry.targetKind });
+    : t(`connectedApps.targets.${entry.targetKind}`, { defaultValue: unavailable });
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
       <div className="wrap-anywhere min-w-0">
@@ -42,7 +43,7 @@ function ActivityRow({ entry }: { entry: AgentWrite }) {
             <bdi>{target}</bdi>
           </Link>
         ) : (
-          <bdi>{target}</bdi>
+          <bdi>{entry.targetId ? target : unavailable}</bdi>
         )}
         <p className={entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}>
           {t(`connectedApps.outcomes.${entry.outcome}`)}

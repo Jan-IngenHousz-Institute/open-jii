@@ -300,7 +300,8 @@
     "activityEmpty": "No changes in the past 90 days.",
     "newer": "Newer",
     "older": "Older",
-    "disconnectConfirm": "You connected <app/> on {{date}}. Changes stop immediately. Read access ends within 15 minutes. Disconnecting will not undo earlier changes.",
+    "unavailable": "Item unavailable",
+    "disconnectConfirm": "You connected <app/> on {{date}}. Disconnecting stops new changes immediately. A change already in progress may finish within 10 seconds and will appear in Recent changes. Earlier changes stay in place. Read access ends within 15 minutes.",
     "outcomes": {
       "pending": "Outcome unknown",
       "succeeded": "Succeeded",
