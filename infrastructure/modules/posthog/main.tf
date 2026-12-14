@@ -9,6 +9,27 @@ locals {
   # UI can be exported and pasted back.
   dashboards = jsondecode(file("${path.module}/dashboards.json"))
 
+  web_filter = {
+    type = "OR"
+    values = [
+      { type = "event", key = "service", operator = "is_not", value = ["lab"] },
+      { type = "event", key = "service", operator = "is_not_set", value = "is_not_set" }
+    ]
+  }
+  queries = { for key in keys(local.dashboards.insights) : key => jsondecode(file("${path.module}/insights/${key}.json")) }
+  web_queries = {
+    for key, query in local.queries : key => merge(query, {
+      source = merge(query.source, {
+        properties = {
+          type = "AND"
+          values = concat(try(query.source.properties.values,
+            length(query.source.properties) == 0 ? [] : [{ type = "AND", values = query.source.properties }]
+          ), [local.web_filter])
+        }
+      })
+    })
+  }
+
   # PostHog's link to an issue by fingerprint, which stays valid after issues are merged.
   error_issue_link = "{project.url}/error_tracking/fingerprint/{replaceAll(replaceAll(encodeURLComponent(event.properties.fingerprint), '(', '%28'), ')', '%29')}?timestamp={event.properties.exception_timestamp}"
 
@@ -92,7 +113,7 @@ module "dashboard" {
     for key, insight in local.dashboards.insights : key => {
       name        = insight.name
       description = insight.description
-      query_json  = jsonencode(jsondecode(file("${path.module}/insights/${key}.json")))
+      query_json  = jsonencode(local.web_queries[key])
     } if insight.dashboard == each.key
   }
   tiles = [
