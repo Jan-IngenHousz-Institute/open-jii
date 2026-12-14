@@ -1,11 +1,14 @@
 import { tryGetCurrentAuthEndpointContext } from "@better-auth/core/context";
 import type { BetterAuthOptions, DBAdapter } from "better-auth";
 import { APIError } from "better-auth/api";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 import {
+  agentWrites,
   and,
+  gt,
   eq,
   inArray,
   isLivingUser,
@@ -17,7 +20,7 @@ import {
   verifications,
 } from "@repo/database";
 
-import { agentWritesEnabled, MCP_SCOPES } from "./mcp.ts";
+import { agentWritesEnabled, mcpDispatchTimeoutMs, mcpResource, MCP_SCOPES } from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { recordOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import {
@@ -114,6 +117,44 @@ export async function removeAuthorizationCodes(tx: DbOrTx, userId: string, clien
   }
 }
 
+function grantsWrites(grant: ApprovalGrant) {
+  return grant.scopes.includes(MCP_SCOPES.write) && grant.resources?.includes(mcpResource) === true;
+}
+
+function writeReference(grant: { id: string; writeGrantVersion: number }) {
+  return `${grant.id}:${grant.writeGrantVersion}`;
+}
+
+// Wait outside the revocation transaction so dispatch sees the new permission and can finish.
+async function waitForPendingWrites(database: DatabaseInstance, userId: string, clientId: string) {
+  const deadline = performance.now() + mcpDispatchTimeoutMs;
+  const reservations = await database
+    .select({ id: agentWrites.id })
+    .from(agentWrites)
+    .where(
+      and(
+        eq(agentWrites.userId, userId),
+        eq(agentWrites.clientId, clientId),
+        eq(agentWrites.outcome, "pending"),
+        gt(
+          agentWrites.createdAt,
+          sql`statement_timestamp() - ${mcpDispatchTimeoutMs} * interval '1 millisecond'`,
+        ),
+      ),
+    );
+  if (!reservations.length) return;
+  const ids = reservations.map(({ id }) => id);
+  while (performance.now() < deadline) {
+    await delay(50);
+    const pending = await database
+      .select({ id: agentWrites.id })
+      .from(agentWrites)
+      .where(and(inArray(agentWrites.id, ids), eq(agentWrites.outcome, "pending")))
+      .limit(1);
+    if (!pending.length) return;
+  }
+}
+
 async function revokeNarrowedGrant(
   tx: Transaction,
   before: ApprovalGrant,
@@ -158,7 +199,7 @@ function userToken({ model, data }: CreateInput<unknown>) {
     userId,
     clientId: z.string().parse(textField(data, "clientId")),
     grant: approvalGrant.parse(data),
-    grantId: textField(data, "referenceId"),
+    reference: textField(data, "referenceId"),
   };
 }
 
@@ -244,8 +285,22 @@ async function updateApproval<T>(
   });
   if (!updated) return { row: updated, write: undefined };
   const after = writtenApproval.parse(updated);
+  const hadWrite = grantsWrites(before);
+  const hasWrite = grantsWrites(after);
+  if (hadWrite !== hasWrite) {
+    await tx
+      .update(oauthConsents)
+      .set({
+        writeGrantVersion: sql`${oauthConsents.writeGrantVersion} + 1`,
+      })
+      .where(eq(oauthConsents.id, after.id));
+  }
   await revokeNarrowedGrant(tx, before, after);
-  return { row: updated, write: await committedWrite(tx, after, before) };
+  return {
+    row: updated,
+    write: await committedWrite(tx, after, before),
+    revoked: hadWrite && !hasWrite,
+  };
 }
 
 export function withOAuthConsentStorage(
@@ -266,7 +321,7 @@ export function withOAuthConsentStorage(
       const userId = approvalUserId(input);
       const clientId = userId === undefined ? undefined : textField(input.data, "clientId");
       if (userId !== undefined && clientId !== undefined) {
-        const { row, write } = await database.transaction(async (tx) => {
+        const { row, write, revoked } = await database.transaction(async (tx) => {
           await assertOpenAccount(tx, userId);
           // A first approval has no row to lock. Recheck after serializing creates for this pair.
           await tx.execute(
@@ -292,9 +347,11 @@ export function withOAuthConsentStorage(
           const created = await transactionAdapter.create<T, R>(input);
           return {
             row: created,
+            revoked: false,
             write: await committedWrite(tx, writtenApproval.parse(created)),
           };
         });
+        if (write && revoked) await waitForPendingWrites(database, write.userId, write.clientId);
         if (write) await recordOAuthApprovalWrite(write);
         return row ?? unwrittenAdapterRow<R>();
       }
@@ -309,7 +366,7 @@ export function withOAuthConsentStorage(
             !approval ||
             !approvalCovers(approval, token.grant) ||
             (token.grant.scopes.includes(MCP_SCOPES.write) &&
-              (!agentWritesEnabled || token.grantId !== approval.id))
+              (!agentWritesEnabled || token.reference !== writeReference(approval)))
           ) {
             throw new APIError("BAD_REQUEST", {
               error: "invalid_grant",
@@ -343,7 +400,7 @@ export function withOAuthConsentStorage(
         if (!agentWritesEnabled) return unwrittenAdapterRow<R>();
         // Better Auth carries this server-only value through token refresh. A reconnect
         // gets a different consent ID, so it cannot reactivate a disconnected token.
-        const value = JSON.stringify({ ...code.raw, referenceId: approval.id });
+        const value = JSON.stringify({ ...code.raw, referenceId: writeReference(approval) });
         return adapterOver(tx).create<T, R>({ ...input, data: { ...input.data, value } });
       });
     },
@@ -351,7 +408,7 @@ export function withOAuthConsentStorage(
       const id = approvalTargetId(input);
       if (id === undefined) return adapter.update<T>(input);
 
-      const { row, write } = await database.transaction(async (tx) => {
+      const { row, write, revoked } = await database.transaction(async (tx) => {
         const owner = firstRow(
           await tx
             .select({ userId: oauthConsents.userId })
@@ -376,6 +433,7 @@ export function withOAuthConsentStorage(
         if (!before) return { row: null, write: undefined };
         return updateApproval<T>(tx, adapterOver(tx), input, before);
       });
+      if (write && revoked) await waitForPendingWrites(database, write.userId, write.clientId);
       if (write) await recordOAuthApprovalWrite(write);
       return row;
     },
@@ -384,18 +442,21 @@ export function withOAuthConsentStorage(
       if (id === undefined) return adapter.delete(input);
 
       // Consent and token removal: drop it when Better Auth 1.8 lands (better-auth/better-auth#10386).
-      await database.transaction(async (tx) => {
-        const removed = await tx
-          .delete(oauthConsents)
-          .where(eq(oauthConsents.id, id))
-          .returning({ userId: oauthConsents.userId, clientId: oauthConsents.clientId });
+      const revoked = await database.transaction(async (tx) => {
+        const removed = await tx.delete(oauthConsents).where(eq(oauthConsents.id, id)).returning({
+          userId: oauthConsents.userId,
+          clientId: oauthConsents.clientId,
+          scopes: oauthConsents.scopes,
+        });
         if (!removed.length) return;
-        const [{ userId, clientId }] = removed;
+        const [{ userId, clientId, scopes }] = removed;
         if (!userId) return;
 
         // Code removal: keep until upstream drops codes with consent (better-auth/better-auth#11318).
         await removeAuthorizationCodes(tx, userId, clientId);
+        return scopes.includes(MCP_SCOPES.write) ? { userId, clientId } : undefined;
       });
+      if (revoked) await waitForPendingWrites(database, revoked.userId, revoked.clientId);
     },
   };
 }

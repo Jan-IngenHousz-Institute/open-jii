@@ -18,6 +18,8 @@ import type { AddressInfo } from "node:net";
 import { addAbortSignal } from "node:stream";
 import { z } from "zod";
 
+import { mcpDispatchTimeoutMs } from "@repo/auth/mcp";
+
 import { runAsAgent } from "../common/config/agent-requests";
 import type { BridgedRequest } from "../common/config/agent-requests";
 import type { ReadPost, WriteRequest } from "./operation-catalogue";
@@ -25,7 +27,7 @@ import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
 /** How long one operation may run inside the backend, answer included. */
-export const OPERATION_TIMEOUT_MS = 10_000;
+export const OPERATION_TIMEOUT_MS = mcpDispatchTimeoutMs;
 /** The largest answer one operation may return. */
 export const MAX_OPERATION_RESPONSE_BYTES = 1024 * 1024;
 

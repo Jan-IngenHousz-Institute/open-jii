@@ -5,7 +5,11 @@ import { z } from "zod";
 import { agentWritesEnabled, MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import { and, db, eq, oauthClients, oauthConsents } from "@repo/database";
 
-const identity = z.object({ userId: z.guid(), grantId: z.guid() });
+const identity = z.object({
+  userId: z.guid(),
+  grantId: z.guid(),
+  grantVersion: z.number().int().positive(),
+});
 
 export async function requireWriteGrant(authInfo: AuthInfo) {
   const { clientId, scopes, extra } = authInfo;
@@ -32,6 +36,7 @@ export async function requireWriteGrant(authInfo: AuthInfo) {
     .where(
       and(
         eq(oauthConsents.id, actor.grantId),
+        eq(oauthConsents.writeGrantVersion, actor.grantVersion),
         eq(oauthConsents.userId, actor.userId),
         eq(oauthConsents.clientId, clientId),
       ),
@@ -47,5 +52,10 @@ export async function requireWriteGrant(authInfo: AuthInfo) {
     throw new ForbiddenException("This app no longer has write permission.");
   }
   const name = grant.name?.trim();
-  return { ...actor, clientId, clientName: name?.length ? name : clientId };
+  return {
+    userId: actor.userId,
+    grantId: actor.grantId,
+    clientId,
+    clientName: name?.length ? name : clientId,
+  };
 }

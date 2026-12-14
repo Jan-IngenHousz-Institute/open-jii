@@ -351,6 +351,7 @@ describe("OAuth authorization server over HTTP", () => {
         Buffer.from(issued.access_token.split(".")[1], "base64url").toString("utf8"),
       ) as Record<string, unknown>;
       expect(claims.openjii_grant_id).toBe(approval.id);
+      expect(claims.openjii_grant_version).toBe(approval.writeGrantVersion);
       expect(claims.scope).toContain(MCP_SCOPES.write);
       return issued.refresh_token;
     };
@@ -371,6 +372,9 @@ describe("OAuth authorization server over HTTP", () => {
       refresh_token: rotated,
     });
     expect(withdrawn.status).toBe(400);
+    expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 1);
+    await exchangeParams(clientId, cookie, requested);
+    expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 2);
   });
 
   it("asks for the default scopes when an authorization names none", async () => {

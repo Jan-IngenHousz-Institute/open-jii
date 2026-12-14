@@ -26,11 +26,18 @@ describe("MCP writes", () => {
       await db.insert(oauthClients).values({ clientId, name: "Notebook", redirectUris: [] });
       const [grant] = await db.insert(oauthConsents).values(consent).returning();
       const extra = { userId: user.id, grantId: grant.id };
-      const token = { clientId, scopes, extra, token: randomUUID() };
+      const token = {
+        clientId,
+        scopes,
+        extra: { ...extra, grantVersion: grant.writeGrantVersion },
+        token: randomUUID(),
+      };
       for (const invalid of [
         { ...token, scopes: [MCP_SCOPES.read] },
         { ...token, extra: { userId: user.id } },
-        { ...token, extra: { ...extra, userId: randomUUID() } },
+        { ...token, extra: { ...token.extra, userId: randomUUID() } },
+        { ...token, extra },
+        { ...token, extra: { ...extra, grantVersion: 2 } },
         { ...token, clientId: randomUUID() },
       ]) {
         await expect(requireWriteGrant(invalid)).rejects.toThrow(ForbiddenException);

@@ -108,6 +108,7 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
     }
 
     const grantId = z.guid().safeParse(claims.openjii_grant_id).data;
+    const grantVersion = z.number().int().positive().safeParse(claims.openjii_grant_version).data;
     let logClientId: string | undefined;
     const prefix = clientIdDigestPrefix(claims.azp);
     if (prefix) {
@@ -127,7 +128,7 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
       resource: new URL(mcpResource),
       extra: {
         userId: claims.sub,
-        ...(grantId && { grantId }),
+        ...(grantId && grantVersion && { grantId, grantVersion }),
         ...(logClientId && { logClientId }),
       },
     };

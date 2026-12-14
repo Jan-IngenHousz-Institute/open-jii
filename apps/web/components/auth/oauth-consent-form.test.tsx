@@ -85,7 +85,18 @@ function request(overrides: Record<string, SearchParamType> = {}) {
   };
 }
 
+function offerWrites(enabled: boolean) {
+  server.use(
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/auth/.well-known/oauth-authorization-server`, () =>
+      HttpResponse.json({
+        scopes_supported: enabled ? ["openjii:read", "openjii:write"] : ["openjii:read"],
+      }),
+    ),
+  );
+}
+
 function mountApp(status = 200) {
+  offerWrites(true);
   const lookup = vi.fn();
   server.use(
     http.post(`${provider}/public-client-prelogin`, async ({ request }) => {
@@ -162,6 +173,24 @@ describe("App consent", () => {
       );
     },
   );
+
+  it("hides write permission for an earlier request when writes are disabled", async () => {
+    mountApp();
+    offerWrites(false);
+    await showConsent(request({ scope: "openid openjii:read openjii:write" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("refuses a checked write request if writes were disabled after rendering", async () => {
+    mountApp();
+    await showConsent(request({ scope: "openid openjii:read openjii:write" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox"));
+    offerWrites(false);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(common.auth.consent.invalidRequest);
+  });
 
   it("uses the displayed researcher's cookie for the session and approval", async () => {
     mountApp();

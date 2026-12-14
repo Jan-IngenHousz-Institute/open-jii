@@ -32,7 +32,7 @@ export const oauthLoginPage = addresses.loginPage;
 
 export const oauthConsentPage = addresses.consentPage;
 
-export const agentWritesEnabled = process.env.AGENT_WRITES_ENABLED !== "false";
+export const agentWritesEnabled = process.env.AGENT_WRITES_ENABLED === "true";
 
 export const mcpScopesSupported = agentWritesEnabled
   ? [MCP_SCOPES.read, MCP_SCOPES.write]
@@ -41,6 +41,8 @@ export const mcpScopesSupported = agentWritesEnabled
 export const oauthScopes = ["openid", "profile", "offline_access", ...mcpScopesSupported];
 
 export const defaultOAuthScopes = ["openid", "offline_access", MCP_SCOPES.read];
+
+export const mcpDispatchTimeoutMs = 10_000;
 
 export const oauthConsentPageSize = 100;
 

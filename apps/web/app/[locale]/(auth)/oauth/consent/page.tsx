@@ -5,7 +5,11 @@ import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-c
 import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
-import { getOAuthConsentRequest, getVerifiedOAuthApp } from "~/lib/oauth-consent";
+import {
+  getOAuthConsentRequest,
+  getVerifiedOAuthApp,
+  offersOAuthWrites,
+} from "~/lib/oauth-consent";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
 async function consentContent({
@@ -37,9 +41,11 @@ async function consentContent({
 
   const userId = session.user.id;
   const query = request.query;
+  const canOfferWrites =
+    request.permissionKeys.includes("auth.consent.write") && (await offersOAuthWrites());
   const submitAction = async (accept: boolean, allowWrites: boolean) => {
     "use server";
-    return submitOAuthConsent(userId, query, accept, allowWrites);
+    return submitOAuthConsent(userId, query, accept, canOfferWrites && allowWrites);
   };
 
   return (
@@ -51,7 +57,9 @@ async function consentContent({
         clientHost: request.clientHost,
         redirectHost: request.redirectHost,
         localRedirect: request.localRedirect,
-        permissionKeys: request.permissionKeys,
+        permissionKeys: request.permissionKeys.filter(
+          (key) => canOfferWrites || key !== "auth.consent.write",
+        ),
       }}
       submitAction={submitAction}
     />

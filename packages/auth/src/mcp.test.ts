@@ -29,7 +29,8 @@ describe("oauthAddresses", () => {
 
 describe("MCP permission discovery", () => {
   it.each([
-    [undefined, true],
+    [undefined, false],
+    ["1", false],
     ["true", true],
     ["false", false],
   ] as const)(

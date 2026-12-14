@@ -1,6 +1,11 @@
 import { headers } from "next/headers";
 import { env } from "~/env";
-import { getOAuthAppRedirectUri, matchesOAuthAppRedirect, providerUrl } from "~/lib/oauth-consent";
+import {
+  getOAuthAppRedirectUri,
+  matchesOAuthAppRedirect,
+  offersOAuthWrites,
+  providerUrl,
+} from "~/lib/oauth-consent";
 
 import { authClient } from "@repo/auth/client";
 import { MCP_SCOPES } from "@repo/auth/mcp";
@@ -34,6 +39,8 @@ export async function submitOAuthConsent(
   if (!expected) return { error: "invalidRequest" } as const;
 
   const requested = request.get("scope")?.split(" ") ?? [];
+  if (accept && allowWrites && !(await offersOAuthWrites()))
+    return { error: "invalidRequest" } as const;
   const scope = requested.includes(MCP_SCOPES.write)
     ? requested
         .filter((permission) => permission !== MCP_SCOPES.write || allowWrites === true)

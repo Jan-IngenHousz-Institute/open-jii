@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { and, db, eq, getTableColumns, gt, oauthClients, oauthConsents } from "@repo/database";
 
-import { oauthConsentPageSize } from "./mcp.ts";
+import { agentWritesEnabled, MCP_SCOPES, oauthConsentPageSize } from "./mcp.ts";
 
 export const getOAuthConsents = createAuthEndpoint(
   "/oauth2/get-consents",
@@ -17,8 +17,9 @@ export const getOAuthConsents = createAuthEndpoint(
   },
   async (ctx) => {
     const { after } = ctx.query;
+    const { writeGrantVersion: _version, ...columns } = getTableColumns(oauthConsents);
     const approvals = await db
-      .select({ ...getTableColumns(oauthConsents), appName: oauthClients.name })
+      .select({ ...columns, appName: oauthClients.name })
       .from(oauthConsents)
       .innerJoin(oauthClients, eq(oauthConsents.clientId, oauthClients.clientId))
       .where(
@@ -29,6 +30,13 @@ export const getOAuthConsents = createAuthEndpoint(
       )
       .orderBy(oauthConsents.id)
       .limit(oauthConsentPageSize);
-    return ctx.json(approvals);
+    return ctx.json(
+      approvals.map((approval) => ({
+        ...approval,
+        scopes: agentWritesEnabled
+          ? approval.scopes
+          : approval.scopes.filter((scope) => scope !== MCP_SCOPES.write),
+      })),
+    );
   },
 );

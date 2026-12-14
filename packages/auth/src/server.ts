@@ -46,8 +46,11 @@ const provider = mcp({
   loginPage: oauthLoginPage,
   consentPage: oauthConsentPage,
   scopes: oauthScopes,
-  customAccessTokenClaims: ({ referenceId }) =>
-    referenceId ? { openjii_grant_id: referenceId } : {},
+  customAccessTokenClaims: ({ referenceId }) => {
+    if (!referenceId) return {};
+    const [grantId, version] = referenceId.split(":");
+    return { openjii_grant_id: grantId, openjii_grant_version: Number(version) };
+  },
   grantTypes: ["authorization_code", "refresh_token"],
   accessTokenExpiresIn: 15 * 60,
   storeTokens: "hashed",

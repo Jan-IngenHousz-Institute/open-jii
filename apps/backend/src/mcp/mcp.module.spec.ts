@@ -161,7 +161,7 @@ function expectToolRefusal(
 }
 
 describe("MCP HTTP endpoint", () => {
-  it("publishes bearer header authentication and only the read scope at both discovery addresses", async () => {
+  it("publishes bearer header authentication and the configured scopes at both discovery addresses", async () => {
     for (const path of [resourceMetadataPath, MCP_RESOURCE_METADATA_PATH]) {
       const response = await app.get(path).expect(200).expect("Cache-Control", "no-store");
       expect(response.body).toMatchObject({
@@ -425,6 +425,7 @@ describe("openJII tools", () => {
       azp: clientId,
       scope: scopes.join(" "),
       openjii_grant_id: consent.id,
+      openjii_grant_version: consent.writeGrantVersion,
     });
     const client = await connectMcpClient(app.application, { token });
     const edit = (name: string, expectedRevision: string) =>
@@ -433,12 +434,17 @@ describe("openJII tools", () => {
         arguments: { input: { id: workbook.id, name, expectedRevision } },
       });
     try {
-      const first = await edit("Updated", "1");
-      if (!agentWritesEnabled) {
-        expect(first.isError).toBe(true);
-        return;
-      }
-      expect(first.isError).not.toBe(true);
+      const names = (await client.listTools()).tools.map(({ name }) => name);
+      expect(names.includes(TOOL_REGISTRY.save_workbook.name)).toBe(agentWritesEnabled);
+      const search = await client.callTool({
+        name: TOOL_REGISTRY.find_operation.name,
+        arguments: { query: "updateWorkbook" },
+      });
+      expect(JSON.stringify(search.structuredContent).includes("workbooks.updateWorkbook")).toBe(
+        agentWritesEnabled,
+      );
+      if (!agentWritesEnabled) return;
+      expect((await edit("Updated", "1")).isError).not.toBe(true);
       await app.database
         .update(oauthConsents)
         .set({ scopes: [MCP_SCOPES.read] })

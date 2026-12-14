@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Logger } from "@nestjs/common";
+import { connectMcpClient } from "@nestjs/mcp/testing";
 import { Test } from "@nestjs/testing";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
 import type { BetterAuthOptions } from "better-auth";
@@ -23,6 +24,7 @@ import {
 } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
+  agentWrites,
   and,
   createSecondaryDatabase,
   db,
@@ -40,10 +42,13 @@ import {
   profiles,
   sql,
   verifications,
+  workbooks,
 } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { createDpopProofSigner } from "../../../scripts/dpop-proof.mts";
+import { AgentChangeStore } from "../../agent-changes/agent-change-store.service";
+import { InternalOperationDispatch } from "../../mcp/internal-operation-dispatch";
 import { MCP_PATH } from "../../mcp/mcp-routes";
 import { NotificationDispatchService } from "../../notifications/application/services/notification-dispatch.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
@@ -135,6 +140,25 @@ async function signIn() {
     .map((entry) => entry.split(";", 1)[0])
     .join("; ");
   return { cookie, userId: response.user.id, email };
+}
+
+function holdRequest() {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { pending, release };
+}
+
+async function signInResearcher() {
+  const researcher = await signIn();
+  await db.insert(profiles).values({
+    userId: researcher.userId,
+    firstName: "Alice",
+    lastName: "Researcher",
+    activated: true,
+  });
+  return researcher;
 }
 
 async function seedClient(overrides: Partial<typeof oauthClients.$inferInsert> = {}) {
@@ -302,6 +326,186 @@ describe("OAuth authorization server", () => {
       expect(await response.json()).toMatchObject({ error: "invalid_request" });
     }
   });
+
+  it("shows effective permissions without removing stored write consent when writes are disabled", async () => {
+    const { userId, cookie } = await signIn();
+    const { clientId } = await seedClient();
+    const granted = [...scopes, MCP_SCOPES.write];
+    await db.insert(oauthConsents).values({
+      userId,
+      clientId,
+      scopes: granted,
+      resources: [mcpResource],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const result = await request("/oauth2/get-consents", { headers: { cookie } });
+    expect(await result.json()).toMatchObject([
+      { clientId, scopes: agentWritesEnabled ? granted : scopes },
+    ]);
+    const [stored] = await db
+      .select()
+      .from(oauthConsents)
+      .where(eq(oauthConsents.clientId, clientId));
+    expect(stored.scopes).toEqual(granted);
+  });
+
+  async function writableApp() {
+    const { userId, cookie } = await signInResearcher();
+    const requested = [...scopes, MCP_SCOPES.write];
+    const { clientId } = await seedClient({ scopes: requested });
+    await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
+    const workbook = await testApp.createWorkbook({
+      createdBy: userId,
+      name: "Original",
+      visibility: "private",
+    });
+    async function approveScopes(selected: string[]) {
+      const { location, verifier } = await authorize(clientId, cookie, {
+        scope: requested.join(" "),
+        resource: mcpResource,
+        prompt: "consent",
+      });
+      const answer = await post(
+        "/oauth2/consent",
+        { accept: true, oauth_query: location.search.slice(1), scope: selected.join(" ") },
+        cookie,
+      );
+      expect(answer.status).toBe(200);
+      const { url } = redirectResponse.parse(await answer.json());
+      const code = new URL(url).searchParams.get("code");
+      if (!code) throw new Error("Missing authorization code");
+      const issued = await exchange(clientId, code, verifier, mcpResource);
+      expect(issued.status).toBe(200);
+      return tokenResponse.parse(await issued.json()).access_token;
+    }
+    const token = await approveScopes(requested);
+    const [{ id }] = await listConsents(cookie);
+    const client = await connectMcpClient(testApp.application, { token });
+    const edit = () =>
+      client.callTool({
+        name: TOOL_REGISTRY.save_workbook.name,
+        arguments: { input: { id: workbook.id, name: "Updated", expectedRevision: "1" } },
+      });
+    const disconnect = () => post("/oauth2/delete-consent", { id }, cookie);
+    return {
+      clientId,
+      workbook,
+      client,
+      edit,
+      disconnect,
+      approveScopes,
+      requested,
+      consents: () => listConsents(cookie),
+    };
+  }
+
+  it.runIf(agentWritesEnabled)(
+    "refuses the original JWT after a downgrade and a new write grant",
+    async () => {
+      const app = await writableApp();
+      try {
+        await app.approveScopes(scopes);
+        await app.approveScopes(app.requested);
+        expect((await app.edit()).isError).toBe(true);
+        expect(
+          await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
+        ).toHaveLength(0);
+      } finally {
+        await app.client.close();
+      }
+    },
+  );
+
+  it.runIf(agentWritesEnabled)("refuses a replay after disconnect", async () => {
+    const app = await writableApp();
+    const input = { name: "Draft", visibility: "private", idempotencyKey: randomUUID() };
+    const create = () =>
+      app.client.callTool({
+        name: TOOL_REGISTRY.save_workbook.name,
+        arguments: { input },
+      });
+    try {
+      const first = await create();
+      expect(first.isError).not.toBe(true);
+      expect((await create()).structuredContent).toEqual(first.structuredContent);
+      expect((await app.disconnect()).status).toBe(200);
+      expect((await create()).isError).toBe(true);
+      expect(
+        await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
+      ).toHaveLength(1);
+    } finally {
+      await app.client.close();
+    }
+  });
+
+  it.runIf(agentWritesEnabled)(
+    "revokes a write paused between the first grant check and reservation",
+    async () => {
+      const app = await writableApp();
+      const store = testApp.module.get(AgentChangeStore);
+      const paused = holdRequest();
+      const resume = holdRequest();
+      const spy = vi.spyOn(store, "begin").mockImplementationOnce(async (input) => {
+        paused.release();
+        await resume.pending;
+        return store.begin(input);
+      });
+      try {
+        const editing = app.edit();
+        await paused.pending;
+        expect((await app.disconnect()).status).toBe(200);
+        resume.release();
+        expect((await editing).isError).toBe(true);
+        expect(
+          await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
+        ).toMatchObject([{ outcome: "failed" }]);
+        expect(
+          await db.select().from(workbooks).where(eq(workbooks.id, app.workbook.id)),
+        ).toMatchObject([{ name: "Original" }]);
+      } finally {
+        resume.release();
+        spy.mockRestore();
+        await app.client.close();
+      }
+    },
+  );
+
+  it.runIf(agentWritesEnabled)(
+    "makes revocation visible while waiting for an already dispatched write",
+    async () => {
+      const app = await writableApp();
+      const dispatch = testApp.module.get(InternalOperationDispatch);
+      const paused = holdRequest();
+      const resume = holdRequest();
+      const spy = vi.spyOn(dispatch, "write").mockImplementationOnce(async (...args) => {
+        paused.release();
+        await resume.pending;
+        return dispatch.write(...args);
+      });
+      try {
+        const editing = app.edit();
+        await paused.pending;
+        let returned = false;
+        const removal = app.disconnect().finally(() => {
+          returned = true;
+        });
+        await vi.waitFor(async () => expect(await app.consents()).toHaveLength(0));
+        expect(returned).toBe(false);
+        resume.release();
+        expect((await editing).isError).not.toBe(true);
+        expect((await removal).status).toBe(200);
+        expect(
+          await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
+        ).toMatchObject([{ outcome: "succeeded" }]);
+        expect((await app.edit()).isError).toBe(true);
+      } finally {
+        resume.release();
+        spy.mockRestore();
+        await app.client.close();
+      }
+    },
+  );
 
   it("lists an account's approvals beyond the first page and lets it disconnect an omitted app", async () => {
     const alice = await signIn();
@@ -870,31 +1074,12 @@ describe("app connection notices", () => {
 
   const remove = (id: string, cookie: string) => post("/oauth2/delete-consent", { id }, cookie);
 
-  async function signInResearcher() {
-    const researcher = await signIn();
-    await db.insert(profiles).values({
-      userId: researcher.userId,
-      firstName: "Alice",
-      lastName: "Researcher",
-      activated: true,
-    });
-    return researcher;
-  }
-
   async function expectQueuedEmails(recipientId: string, ...types: string[]) {
     const deliveries = await queuedDeliveriesFor(db, recipientId);
     expect(deliveries.toSorted((a, b) => a.type.localeCompare(b.type))).toMatchObject(
       types.toSorted().map((type) => ({ type, channel: "email", status: "pending" })),
     );
     return deliveries;
-  }
-
-  function holdRequest() {
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    return { pending, release };
   }
 
   it("emails only the researcher who connects an app and stays quiet on repeat approval", async () => {

@@ -3,6 +3,27 @@ import type { SearchParamType } from "~/util/searchParams";
 
 import { MCP_SCOPES, mcpIssuer } from "@repo/auth/mcp";
 
+export async function offersOAuthWrites() {
+  try {
+    const response = await fetch(`${mcpIssuer}/.well-known/oauth-authorization-server`, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return false;
+    const metadata: unknown = await response.json();
+    return (
+      !!metadata &&
+      typeof metadata === "object" &&
+      "scopes_supported" in metadata &&
+      Array.isArray(metadata.scopes_supported) &&
+      metadata.scopes_supported.includes(MCP_SCOPES.write)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const providerUrl = `${mcpIssuer}/oauth2`;
 
 const permissions = new Map([
