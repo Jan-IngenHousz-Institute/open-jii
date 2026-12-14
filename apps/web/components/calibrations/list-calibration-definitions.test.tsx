@@ -1,10 +1,14 @@
+import {
+  ListDepartureProvider,
+  useListDeparture,
+} from "@/components/navigation/list-departure/list-departure";
 import { requestCreate } from "@/components/shortcuts/create-request";
 import { createCalibrationDefinition, createCalibrationDefinitionSummary } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -156,7 +160,7 @@ describe("ListCalibrationDefinitions", () => {
   // Creating one opens it: nothing stands between the author and the page they write it
   // on, and a definition cannot exist without a procedure, script and schema anyway. The
   // action itself sits in the page header and arrives here as an event.
-  it("creates a calibration on the header's event and opens it", async () => {
+  it("flushes pending list state before opening the newly created calibration", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
     const created = createCalibrationDefinition({ name: "Untitled calibration" });
     const spy = server.mount(contract.iot.createCalibrationDefinition, {
@@ -164,7 +168,18 @@ describe("ListCalibrationDefinitions", () => {
       body: created,
     });
 
-    render(<ListCalibrationDefinitions />);
+    const flush = vi.fn();
+    function RegisterPendingListState() {
+      const departure = useListDeparture();
+      useEffect(() => departure?.register(flush), [departure]);
+      return null;
+    }
+    const { router } = render(
+      <ListDepartureProvider>
+        <RegisterPendingListState />
+        <ListCalibrationDefinitions />
+      </ListDepartureProvider>,
+    );
     expect(await screen.findByText("iot.calibration.library.empty")).toBeInTheDocument();
 
     act(() => {
@@ -181,10 +196,11 @@ describe("ListCalibrationDefinitions", () => {
     // The starter has to satisfy the contract's required artefacts on its own.
     expect(spy.body).toHaveProperty("captureProcedure");
     expect(spy.body).toHaveProperty("outputSchema");
-    const router = useRouter();
     await waitFor(() => {
       expect(router.push).toHaveBeenCalledWith(`/en-US/platform/calibrations/${created.id}`);
     });
+    expect(flush).toHaveBeenCalledExactlyOnceWith();
+    expect(flush).toHaveBeenCalledBefore(vi.mocked(router.push));
   });
 
   it("says so when the list could not be read", async () => {

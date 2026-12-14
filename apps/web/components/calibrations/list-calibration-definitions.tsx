@@ -1,6 +1,7 @@
 "use client";
 
 import { ListFilterBar } from "@/components/list-filter-bar";
+import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { OverviewTable } from "@/components/overview-table/overview-table";
 import { ResetSortingButton } from "@/components/overview-table/reset-sorting-button";
 import { resourceListFilter } from "@/components/resource-list/resource-list-filter";
@@ -10,7 +11,6 @@ import { useCalibrationDefinitionListState } from "@/hooks/iot/useCalibrationDef
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";
 import { Cpu, Eye } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
@@ -26,7 +26,7 @@ import { starterDefinition, untitledCalibrationName } from "./starter-definition
 export function ListCalibrationDefinitions() {
   const { t } = useTranslation("iot");
   const locale = useLocale();
-  const router = useRouter();
+  const router = useDepartureRouter();
   const list = useCalibrationDefinitionListState();
   const visibilityLabel = (value: Visibility) =>
     t(`resourceVisibility.${value}Status`, { ns: "common" });
