@@ -26,14 +26,16 @@ const nextConfig = {
   },
 
   async rewrites() {
+    // A missed Playwright interception must not forward the browser's request to PostHog.
+    const sink = process.env.OPENJII_ANALYTICS_E2E === "1" ? "http://127.0.0.1:1" : undefined;
     return [
       {
         source: "/ingest/static/:path*",
-        destination: "https://eu-assets.i.posthog.com/static/:path*",
+        destination: (sink ?? "https://eu-assets.i.posthog.com") + "/static/:path*",
       },
       {
         source: "/ingest/:path*",
-        destination: "https://eu.i.posthog.com/:path*",
+        destination: (sink ?? "https://eu.i.posthog.com") + "/:path*",
       },
     ];
   },

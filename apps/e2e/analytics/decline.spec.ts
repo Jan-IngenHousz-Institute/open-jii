@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+
+test.beforeAll(async () => {
+  const manifest = JSON.parse(
+    await readFile("../web/.next/standalone/apps/web/.next/routes-manifest.json", "utf8"),
+  ) as { rewrites: Record<string, { source: string; destination: string }[]> };
+  const routes = Object.values(manifest.rewrites)
+    .flat()
+    .filter((route) => route.source.startsWith("/ingest"));
+  expect(routes.map(({ source, destination }) => [source, destination])).toEqual([
+    ["/ingest/static/:path*", "http://127.0.0.1:1/static/:path*"],
+    ["/ingest/:path*", "http://127.0.0.1:1/:path*"],
+  ]);
+});
 
 test("declining in the web banner leaves only a shared decline and timestamp", async ({ page }) => {
   const events: unknown[] = [];

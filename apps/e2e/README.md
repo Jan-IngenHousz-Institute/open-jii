@@ -91,9 +91,11 @@ HTML reports are written below `playwright-report`. Failed runs retain screensho
 
 The standalone browser check uses a local build with a fake key. It intercepts
 all browser traffic and serves the production cookie domain from loopback.
+The build flag also directs both server rewrites to loopback port 1. The test
+checks the built destinations before opening the banner.
 
 ```sh
-export NEXT_PUBLIC_POSTHOG_KEY=phc_fixture NEXT_PUBLIC_ENVIRONMENT=prod NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:1
+export OPENJII_ANALYTICS_E2E=1 NEXT_PUBLIC_POSTHOG_KEY=phc_fixture NEXT_PUBLIC_ENVIRONMENT=prod NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:1
 pnpm --filter web build
 cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
 pnpm --filter @repo/e2e exec playwright test -c playwright.analytics.config.ts

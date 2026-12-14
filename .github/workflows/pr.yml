@@ -598,6 +598,7 @@ jobs:
         if: matrix.task == 'web-analytics'
         shell: bash
         env:
+          OPENJII_ANALYTICS_E2E: "1"
           NEXT_PUBLIC_POSTHOG_KEY: phc_fixture
           NEXT_PUBLIC_POSTHOG_HOST: http://127.0.0.1:1
           NEXT_PUBLIC_ENVIRONMENT: prod
