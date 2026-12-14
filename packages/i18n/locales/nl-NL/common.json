@@ -414,8 +414,8 @@
   },
   "resourceVisibility": {
     "statusLabel": null,
-    "privateStatus": null,
-    "publicStatus": null,
+    "privateStatus": "Privé",
+    "publicStatus": "Openbaar",
     "privateDescription": null,
     "publishedDescription": null,
     "publishAction": null,

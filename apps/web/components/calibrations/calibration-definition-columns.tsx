@@ -12,10 +12,14 @@ import { cn } from "@repo/ui/lib/utils";
 export function getCalibrationDefinitionColumns(
   t: (key: string, values?: Record<string, unknown>) => string,
   locale: string,
-): OverviewTableColumn<CalibrationDefinitionSummary>[] {
+): OverviewTableColumn<
+  CalibrationDefinitionSummary,
+  "name" | "family" | "visibility" | "updated"
+>[] {
   return [
     {
       header: t("iot.calibration.library.columns.name"),
+      sortId: "name",
       cell: (definition, href) => (
         <>
           <div className="flex min-w-0 items-center gap-2">
@@ -50,6 +54,7 @@ export function getCalibrationDefinitionColumns(
     },
     {
       header: t("iot.calibration.library.columns.family"),
+      sortId: "family",
       className: "hidden w-36 sm:table-cell",
       cell: (definition) => (
         <StatusBadge tone={getSensorFamilyBadgeTone(definition.family)}>
@@ -59,11 +64,13 @@ export function getCalibrationDefinitionColumns(
     },
     {
       header: t("iot.calibration.library.columns.visibility"),
+      sortId: "visibility",
       className: "hidden w-40 lg:table-cell",
       cell: (definition) => <VisibilityBadge visibility={definition.visibility} />,
     },
     {
       header: t("iot.calibration.library.columns.updated"),
+      sortId: "updated",
       className: "hidden w-40 lg:table-cell",
       cell: (definition) => (
         <span className={cn("text-[13px] tabular-nums", overviewTableText.muted)}>
