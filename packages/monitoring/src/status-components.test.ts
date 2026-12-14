@@ -268,6 +268,14 @@ describe("statusQueries", () => {
       },
     ],
     [
+      "ingestForwards",
+      {
+        Id: "ingestForwards",
+        Expression:
+          "SUM(SEARCH('{AWS/IoT,ActionType,RuleName} MetricName=\"Success\"', 'Sum', 60))",
+      },
+    ],
+    [
       "devicePublishesBeforeIdle",
       {
         Id: "devicePublishesBeforeIdle",

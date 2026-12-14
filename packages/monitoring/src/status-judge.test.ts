@@ -25,6 +25,7 @@ import {
   DELIVERY_OUTAGE_LATENCY_MINUTES,
   DELIVERY_STALL_IDLE_MINUTES,
   INGEST_OUTAGE_FAILURES,
+  INGEST_OUTAGE_FAILURE_SHARE,
   SIGN_IN_EMAILS_FAILED_MIN,
   EXPORTS_FAILED_MIN,
   ITERATOR_AGE_DEGRADED_MINUTES,
@@ -77,6 +78,7 @@ const HEALTHY_READINGS: StatusReadings = {
   albRequests: 500,
   emailUp: 1,
   ingestForwardingFailures: 0,
+  ingestForwards: 600,
   ingestRefusedPublishes: 0,
   ingestThrottled: 0,
   iotUp: 1,
@@ -291,14 +293,42 @@ const thresholdCases: Case[] = [
   },
   {
     id: "data-intake",
-    name: "forwarding failures at the outage limit",
-    change: { readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES } },
+    name: "forwarding failures at the outage limit with nothing forwarded",
+    change: { readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES, ingestForwards: 0 } },
     state: "degraded",
   },
   {
     id: "data-intake",
-    name: "forwarding failures just over the outage limit",
-    change: { readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 } },
+    name: "forwarding failures just over the outage limit with nothing forwarded",
+    change: {
+      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1, ingestForwards: 0 },
+    },
+    state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "a burst of forwarding failures beside many forwards",
+    change: { readings: { ingestForwardingFailures: 15, ingestForwards: 6600 } },
+    state: "degraded",
+  },
+  {
+    id: "data-intake",
+    name: "forwarding failures at half of all forwarding attempts",
+    change: { readings: { ingestForwardingFailures: 10, ingestForwards: 10 } },
+    state: "degraded",
+  },
+  {
+    id: "data-intake",
+    name: "forwarding failures just over half of all forwarding attempts",
+    change: { readings: { ingestForwardingFailures: 11, ingestForwards: 10 } },
+    state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "forwarding failures with no forward count at all",
+    change: {
+      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1, ingestForwards: undefined },
+    },
     state: "outage",
   },
   {
@@ -617,6 +647,7 @@ describe("the thresholds and windows", () => {
       PLATFORM_OUTAGE_ERROR_SHARE,
       PLATFORM_MIN_ERRORS,
       INGEST_OUTAGE_FAILURES,
+      INGEST_OUTAGE_FAILURE_SHARE,
       SIGN_IN_EMAILS_FAILED_MIN,
       EXPORTS_FAILED_MIN,
       DELIVERY_DEGRADED_LATENCY_MINUTES,
@@ -641,6 +672,7 @@ describe("the thresholds and windows", () => {
       PLATFORM_OUTAGE_ERROR_SHARE: 0.5,
       PLATFORM_MIN_ERRORS: 10,
       INGEST_OUTAGE_FAILURES: 5,
+      INGEST_OUTAGE_FAILURE_SHARE: 0.5,
       SIGN_IN_EMAILS_FAILED_MIN: 3,
       EXPORTS_FAILED_MIN: 3,
       DELIVERY_DEGRADED_LATENCY_MINUTES: 15,
@@ -729,7 +761,9 @@ describe("the worst of several rules", () => {
     [
       "data-intake",
       "an outage rule beside degraded ones",
-      { readings: { ingestForwardingFailures: 9, ingestThrottled: 3, iotUp: 0 } },
+      {
+        readings: { ingestForwardingFailures: 9, ingestForwards: 0, ingestThrottled: 3, iotUp: 0 },
+      },
       "outage",
     ],
   ] satisfies [StatusComponentId, string, Change, ComponentState][])(
@@ -919,7 +953,7 @@ describe("recording measured outcomes", () => {
   it("records each component's own minute as operational, degraded or down", () => {
     const result = runHeld("2026-11-03T12:02:00.000Z", {
       probes: { website: { ok: true, durationMs: WEBSITE_SLOW_PROBE_MS + 1 } },
-      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 },
+      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1, ingestForwards: 0 },
     });
 
     expect(componentOf(result, "platform")).toMatchObject({
@@ -1276,7 +1310,7 @@ describe("the two probes", () => {
 
 describe("recording a minute only once", () => {
   it("leaves the history alone when the same minute runs again", () => {
-    const failing = { readings: { ingestForwardingFailures: 9 } };
+    const failing = { readings: { ingestForwardingFailures: 9, ingestForwards: 0 } };
     const held = runHeld("2026-11-03T12:02:05.000Z", failing);
     const again = run(held.state, "2026-11-03T12:02:50.000Z", failing);
 
@@ -1314,7 +1348,7 @@ describe("recording a minute only once", () => {
   it("shows the state its minute was judged with on a repeat", () => {
     const first = run(undefined, "2026-11-03T12:00:05.000Z");
     const again = run(first.state, "2026-11-03T12:00:50.000Z", {
-      readings: { ingestForwardingFailures: 9 },
+      readings: { ingestForwardingFailures: 9, ingestForwards: 0 },
     });
 
     expect(componentOf(again, "data-intake").state).toBe("operational");
@@ -1583,7 +1617,7 @@ describe("maintenance", () => {
 
   it("leaves other components measured as usual", () => {
     const result = runHeld(now, {
-      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 },
+      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1, ingestForwards: 0 },
       incidents: [maintenance],
     });
 

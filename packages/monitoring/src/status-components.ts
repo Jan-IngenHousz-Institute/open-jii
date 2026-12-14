@@ -37,6 +37,7 @@ export const STATUS_SIGNAL_IDS = [
   "emailUp",
   "signInEmailsFailed",
   "ingestForwardingFailures",
+  "ingestForwards",
   "ingestRefusedPublishes",
   "ingestThrottled",
   "iotUp",
@@ -152,7 +153,13 @@ export const STATUS_COMPONENTS: StatusComponentDefinition[] = [
   {
     id: "data-intake",
     live: true,
-    signals: ["ingestForwardingFailures", "ingestRefusedPublishes", "ingestThrottled", "iotUp"],
+    signals: [
+      "ingestForwardingFailures",
+      "ingestForwards",
+      "ingestRefusedPublishes",
+      "ingestThrottled",
+      "iotUp",
+    ],
   },
   {
     id: "data-delivery",
@@ -307,6 +314,11 @@ export function statusSignals(config: StatusConfig): StatusSignal[] {
       ...awsCount,
       id: "ingestForwardingFailures",
       read: searchSum("{AWS/IoT,ActionType,RuleName}", 'MetricName="Failure"'),
+    }),
+    define({
+      ...awsCount,
+      id: "ingestForwards",
+      read: searchSum("{AWS/IoT,ActionType,RuleName}", 'MetricName="Success"'),
     }),
     define({
       ...awsCount,

@@ -58,6 +58,9 @@ export const PLATFORM_MIN_ERRORS = 10;
 /** A few failed forwards can be a retry that lands, so only past this many is data being lost. */
 export const INGEST_OUTAGE_FAILURES = 5;
 
+/** Past half the forwards failing, intake is losing more than it stores. */
+export const INGEST_OUTAGE_FAILURE_SHARE = 0.5;
+
 /**
  * One failed code email can be a passing SMTP error and one failed export a single bad table, so
  * the page waits for this many in a window. Grafana alerts on the first one.
@@ -191,8 +194,11 @@ function judgeApi({ probes, readings }: ComponentEvidence): ComponentVerdict {
 
 function judgeDataIntake({ readings }: ComponentEvidence): ComponentVerdict {
   const failures = readings.ingestForwardingFailures ?? 0;
+  const forwards = readings.ingestForwards ?? 0;
 
-  const isLosingData = failures > INGEST_OUTAGE_FAILURES;
+  const isLosingData =
+    failures > INGEST_OUTAGE_FAILURES &&
+    failures > (failures + forwards) * INGEST_OUTAGE_FAILURE_SHARE;
   const isFailingSome = failures > 0;
   const isRefusing = (readings.ingestRefusedPublishes ?? 0) > 0;
   const isThrottled = (readings.ingestThrottled ?? 0) > 0;
