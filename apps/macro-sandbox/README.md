@@ -39,14 +39,18 @@ Each invocation:
 
 ### Timeout Behavior
 
-There are **two levels** of timeout enforcement:
+| Level        | Value   | Controlled by         | Description                                                             |
+| ------------ | ------- | --------------------- | ----------------------------------------------------------------------- |
+| **Per-item** | 1 s     | Wrapper               | Fixed deadline for each item.                                           |
+| **Handler**  | 10–60 s | `timeout` event field | Time budget for the wrapper and all items. Defaults to 10 s if omitted. |
 
-| Level        | Value   | Controlled by         | Description                                                                                           |
-| ------------ | ------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Per-item** | 1 s     | Wrapper (hardcoded)   | Each item in the `items[]` array gets at most 1 second of execution time. Not configurable by caller. |
-| **Handler**  | 10–60 s | `timeout` event field | Total wall-clock time for the subprocess (wrapper + all items). Defaults to 10 s if omitted.          |
+When an item exceeds its deadline, the wrapper normally reports `success: false` with
+`errorKind: "timeout"` and continues to the next item.
 
-The per-item timeout prevents a single bad item from consuming the entire handler budget. If one item times out, processing continues to the next item - the timed-out item is recorded with `success: false` and an error message. The handler-level timeout is a hard ceiling on the entire invocation.
+If a Python macro catches the deadline exception, the wrapper repeats the alarm every
+50 ms for up to one more second. If the macro keeps catching it, the wrapper returns
+the completed results, marks the stuck item as timed out and reports the remaining
+items as “Not run” without starting them.
 
 ## Event Schema
 

@@ -98,9 +98,10 @@ macro code; there is no `ctx.byId` API.
 
 ### Treat `json` as one measurement
 
-On the backend, each measurement runs in isolation. State does not carry
-between rows. The mobile JavaScript runner can share state across measurements,
-so reprocessing on the backend can change results such as a running total.
+The backend runs JavaScript macros in a fresh context for each measurement.
+State does not carry between rows. The mobile JavaScript runner can share
+state across measurements, so reprocessing on the backend can change results
+such as a running total.
 
 Write macros against the direct measurement value. In particular, do **not**
 write `json.sample[0]`: the legacy transport envelope is not part of the macro
