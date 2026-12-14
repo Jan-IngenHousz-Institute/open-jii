@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 /**
  * The backend runs the sandbox synchronously and answers with the finished run; nothing polls.
- * The wizard shows a failure in its own words, so the app-wide toast stays quiet.
+ * Callers show a failure where it happened, so the app-wide toast stays quiet.
  */
 export const useCreateCalibrationRun = () => {
   const queryClient = useQueryClient();
