@@ -11,8 +11,8 @@ const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
 export class CalibrationWizardPage {
   constructor(private readonly page: Page) {}
 
-  /** Opens the device's Calibration tab, where its bench sessions are listed. */
-  async openCalibrationTab(deviceName: string): Promise<void> {
+  /** Opens the device's Calibration tab, where its bench sessions are listed, and returns the device's id. */
+  async openCalibrationTab(deviceName: string): Promise<string> {
     await this.page.goto(`/${locale}/platform/devices`);
     await this.dismissIfShown("Not now");
 
@@ -23,6 +23,8 @@ export class CalibrationWizardPage {
     }
     await this.page.goto(`${devicePath}/calibration`);
     await this.dismissIfShown("Reject all");
+
+    return devicePath.slice(devicePath.lastIndexOf("/") + 1);
   }
 
   /** How many approved bench sessions of this procedure the open Calibration tab lists. */
@@ -81,6 +83,16 @@ export class CalibrationWizardPage {
     await expect(this.page.getByText("written and confirmed")).toHaveCount(blocks, {
       timeout: 60_000,
     });
+  }
+
+  /** Waits for Review to reject every block for one reason, with nothing offered to write. */
+  async expectRejected(blocks: number, reason: string | RegExp): Promise<void> {
+    await expect(this.page.getByText("Quality gates failed")).toHaveCount(blocks, {
+      timeout: 60_000,
+    });
+    await expect(this.page.getByText("Rejected", { exact: true })).toHaveCount(blocks);
+    await expect(this.page.getByText(reason).first()).toBeVisible();
+    await expect(this.page.getByRole("button", { name: "Write to device" })).toHaveCount(0);
   }
 
   async finish(): Promise<void> {
