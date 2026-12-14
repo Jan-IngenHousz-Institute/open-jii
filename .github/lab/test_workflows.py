@@ -114,6 +114,7 @@ class LabTests(unittest.TestCase):
         evidence = {
             "verified": True,
             "image": "stale",
+            "importVersion": 4,
             "sha": os.environ["RELEASE_SHA"],
         }
         self.import_evidence.return_value = evidence
@@ -125,6 +126,29 @@ class LabTests(unittest.TestCase):
         self.assertEqual(self.save.call_args.args[1]["stage"], "imported")
         self.verify.assert_not_called()
         self.assertEqual(self.lab.run.call_args.args[2][:2], ["node", "-e"])
+
+    def test_running_import_rechecks_the_current_version(self):
+        self.lab.target = "prod"
+        self.lab.stage = "imported"
+        self.lab.config["active"] = False
+        marker = {
+            "verified": True,
+            "image": "pinned",
+            "sha": os.environ["RELEASE_SHA"],
+            "importVersion": 5,
+        }
+        self.import_evidence.return_value = {**marker, "verified": False}
+        with self.assertRaises(ValueError):
+            deploy.deploy(self.lab)
+        self.lab.run.assert_not_called()
+        self.import_evidence.side_effect = [marker, {**marker, "importVersion": 6}]
+        with self.assertRaises(ValueError):
+            deploy.deploy(self.lab)
+        self.save.assert_not_called()
+        self.import_evidence.side_effect = None
+        self.import_evidence.return_value = marker
+        deploy.deploy(self.lab)
+        self.assertEqual(self.save.call_args.args[1]["importVersion"], 5)
 
     def test_import_metadata_must_match_the_value_and_designated_role(self):
         self.lab.registry = "123456789012.dkr.ecr.eu-central-1.amazonaws.com"
@@ -149,6 +173,7 @@ class LabTests(unittest.TestCase):
 
         with patch.dict(os.environ, LAB_IMPORT_WRITER_ROLE_ARN=role):
             self.assertTrue(read()["verified"])
+            self.assertEqual(read()["importVersion"], 1)
             self.assertTrue(read(LastModifiedUser=role)["verified"])
             for changes in (
                 {"Version": 2},

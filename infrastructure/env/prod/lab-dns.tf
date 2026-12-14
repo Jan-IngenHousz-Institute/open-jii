@@ -7,13 +7,16 @@ moved {
 }
 
 locals {
-  lab_aliases   = var.lab_stage == "live"
-  lab_delegated = !contains(["handoff", "live"], var.lab_stage)
+  lab_parent_types = toset(flatten([for parent in data.aws_route53_records.lab_parent : [for record in parent.resource_record_sets : record.type]]))
+  lab_published    = contains(local.lab_parent_types, "A") && contains(local.lab_parent_types, "AAAA")
+  lab_transfer     = var.lab_stage == "handoff" || (local.lab_aliases && !local.lab_published)
+  lab_aliases      = var.lab_stage == "live"
+  lab_delegated    = !contains(["handoff", "live"], var.lab_stage)
 }
 
 # Literal names keep the evidence reads independent of resources in this apply.
 data "aws_ssm_parameter" "lab_import" {
-  count           = local.lab_delegated ? 0 : 1
+  count           = local.lab_transfer ? 1 : 0
   name            = "/lab/prod/import"
   with_decryption = true
   lifecycle {
@@ -25,13 +28,14 @@ data "aws_ssm_parameter" "lab_import" {
 }
 
 data "aws_ssm_parameter" "lab_release" {
-  count = var.lab_stage == "handoff" ? 1 : 0
+  count = local.lab_transfer ? 1 : 0
   name  = "/lab/prod/released"
   lifecycle {
     postcondition {
       condition = try(
-        jsondecode(self.value).stage == "live" || (
+        (local.lab_published && var.lab_stage == "handoff" && jsondecode(self.value).stage == "live") || (
           jsondecode(self.value).stage == "imported" &&
+          jsondecode(self.value).importVersion == data.aws_ssm_parameter.lab_import[0].version &&
           jsondecode(self.value).sha == jsondecode(data.aws_ssm_parameter.lab_import[0].value).sha &&
           jsondecode(self.value).image == jsondecode(data.aws_ssm_parameter.lab_import[0].value).image
         ), false
@@ -42,7 +46,7 @@ data "aws_ssm_parameter" "lab_release" {
 }
 
 data "aws_ecs_service" "lab_candidate" {
-  count        = var.lab_stage == "handoff" ? 1 : 0
+  count        = local.lab_transfer ? 1 : 0
   cluster_arn  = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:cluster/lab-cluster-prod"
   service_name = "lab-prod"
   lifecycle {
@@ -55,13 +59,13 @@ data "aws_ecs_service" "lab_candidate" {
 
 # Read the parent before the apply. A single plan must never swap NS and aliases.
 data "aws_route53_records" "lab_parent" {
-  count      = contains(["off", "handoff"], var.lab_stage) ? 0 : 1
+  count      = var.lab_stage == "off" ? 0 : 1
   zone_id    = module.route53.route53_zone_id
   name_regex = "(?i)^lab[.]${replace(var.domain_name, ".", "[.]")}[.]?$"
 
   lifecycle {
     postcondition {
-      condition = alltrue([
+      condition = var.lab_stage == "handoff" || alltrue([
         for record in self.resource_record_sets :
         local.lab_aliases ? record.type != "NS" : !contains(["A", "AAAA"], record.type)
       ])

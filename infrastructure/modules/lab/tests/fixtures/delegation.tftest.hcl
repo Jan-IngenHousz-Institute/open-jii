@@ -1,4 +1,16 @@
 override_data {
+  target = data.aws_ecs_service.lab_candidate
+  values = { running_count = 1, desired_count = 1, task_definition = "candidate" }
+}
+override_data {
+  target = data.aws_ssm_parameter.lab_release
+  values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+}
+override_data {
+  target = data.aws_route53_records.lab_parent
+  values = { resource_record_sets = [] }
+}
+override_data {
   target = data.aws_caller_identity.current
   values = { account_id = "123456789012" }
 }
@@ -8,7 +20,7 @@ run "first_live_keeps_workers_paused" {
   variables { lab_stage = "live" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_route53_records.lab_parent
@@ -29,11 +41,11 @@ run "reject_handoff_without_import" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
-    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+    values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{}" }
+    values = { version = 4, type = "SecureString", value = "{}" }
   }
   expect_failures = [data.aws_ssm_parameter.lab_import]
 }
@@ -47,7 +59,7 @@ run "reject_live_without_verification" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{\"verified\":false}" }
+    values = { version = 4, type = "SecureString", value = "{\"verified\":false}" }
   }
   expect_failures = [data.aws_ssm_parameter.lab_import]
 }
@@ -61,11 +73,11 @@ run "reject_stale_release_at_handoff" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
-    values = { value = "{ \"stage\":\"imported\", \"sha\":\"different\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+    values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"different\", \"image\":\"digest\", \"web\":\"candidate\" }" }
   }
   expect_failures = [data.aws_ssm_parameter.lab_release]
 }
@@ -75,11 +87,11 @@ run "reject_stopped_candidate_at_handoff" {
   variables { lab_stage = "handoff" }
   override_data {
     target = data.aws_ssm_parameter.lab_release
-    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+    values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ecs_service.lab_candidate
@@ -97,11 +109,11 @@ run "verified_handoff_keeps_the_candidate" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
-    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
+    values = { value = "{ \"importVersion\":4, \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   assert {
     condition     = length(module.lab_subdomain_delegation) == 0 && !local.lab_aliases && length(module.lab) == 1
@@ -114,7 +126,7 @@ run "reject_skip_to_live" {
   variables { lab_stage = "live" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_route53_records.lab_parent
@@ -151,4 +163,32 @@ run "prod_keeps_delegation" {
     condition     = length(module.lab_subdomain_delegation) == 1 && jsondecode(file("lab.auto.tfvars.json")).aurora_max_capacity == 1
     error_message = "Preserve the delegation and committed production cap pending approval."
   }
+}
+
+run "reject_forward_handoff_with_live_receipt" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"live\", \"web\":\"candidate\" }" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_release]
+}
+
+run "reject_forward_handoff_with_stale_version" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.lab_release
+    values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\", \"importVersion\":3 }" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_release]
 }

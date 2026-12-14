@@ -43,7 +43,7 @@ def import_evidence(lab):
             and re.fullmatch(r"[\w+=,.@-]+", writer[len(prefix) :])
         )
     )
-    return json.loads(item["Value"])
+    return {**json.loads(item["Value"]), "importVersion": item["Version"]}
 
 
 def image_version(image, sha):
@@ -115,14 +115,17 @@ def deploy(lab):
     version = image_version(image, sha)
     old = lab.service()
     require(len(old["deployments"]) == 1)
-    if lab.target == "prod" and lab.config["imported"] and old["desiredCount"] == 0:
+    binding = {}
+    if lab.target == "prod" and lab.stage == "imported":
         evidence = import_evidence(lab)
         require(
             evidence["verified"] is True
             and evidence["image"] == image
             and evidence["sha"] == sha
         )
-        require(lab.stage == "imported")
+        binding = {"importVersion": evidence["importVersion"]}
+    elif lab.target == "prod" and lab.stage == "live":
+        require(old["desiredCount"] > 0)
     if lab.stage == "prepare":
         require(old["desiredCount"] == 0)
 
@@ -152,6 +155,8 @@ def deploy(lab):
         update(lab, web, max(1, old["desiredCount"]))
         if lab.config["active"]:
             verify(lab.url, version, sha)
+        if binding:
+            require(import_evidence(lab) == evidence)
         save(
             f"{lab.path}/released",
             {
@@ -161,6 +166,7 @@ def deploy(lab):
                 "sha": sha,
                 "image": image,
                 "version": version,
+                **binding,
             },
             overwrite=True,
         )
