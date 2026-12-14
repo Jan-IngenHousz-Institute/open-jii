@@ -29,10 +29,10 @@ or the failures are spread across many.
 **One endpoint, one error.** A code defect. The stack trace names it, and the deploy correlation
 above usually names the commit.
 
-**Every endpoint, database-shaped errors.** Check `aurora-vitals` and the Aurora console. The shared
-client is pinned to a single connection per process, so a slow query does not merely slow one
-request, it queues every other request in that task behind it. Under that condition the symptom is
-broad and the cause is narrow.
+**Every endpoint, database-shaped errors.** Check `aurora-vitals` and the Aurora console. Each backend
+task shares a pool of up to ten connections. A slow query occupies one slot. When all ten are
+busy, other requests in that task queue for a connection. Check for long-running queries and
+lock waits, then compare the affected task's latency with the other tasks.
 
 **Only lakehouse-backed endpoints.** Data pages, exports and visualizations fail while the rest of
 the API is fine. That is the warehouse, not the backend. No metric covers the backend's SQL port

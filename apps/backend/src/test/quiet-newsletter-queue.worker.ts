@@ -3,10 +3,9 @@ import { Injectable } from "@nestjs/common";
 import { NewsletterQueueWorker } from "../newsletter/application/services/newsletter-queue.worker";
 
 /**
- * The harness boots the whole application, so the real loop would run through the suite and
- * run rows other specs had only written, and nothing would be left for their assertions.
- * `drain()` stays real — specs call it by hand — and so does `handle()`, which a request uses
- * to run its own rows.
+ * Disable the background worker so tests can inspect queued rows before they run.
+ * Tests can still call `drain()` directly, and requests still use `startRequestAttempt()`
+ * to run their own rows.
  */
 @Injectable()
 export class QuietNewsletterQueueWorker extends NewsletterQueueWorker {

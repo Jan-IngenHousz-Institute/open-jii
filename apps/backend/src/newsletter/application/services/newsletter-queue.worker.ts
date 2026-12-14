@@ -107,14 +107,15 @@ function contactWritten(error: AppError): boolean {
 }
 
 /**
- * Runs the newsletter's queue. Every server runs this loop; Postgres hands each one a different
- * row, and a row runs only when nothing earlier waits on its addresses. A request runs its own
- * rows through `handle` too and waits for them; this timer picks up the rest.
+ * Every server drains the newsletter queue. Postgres preserves the order of operations
+ * on each address. Requests use `startRequestAttempt()` to claim their rows and any
+ * earlier operations on the same addresses. An attempt can finish after the request
+ * stops waiting. The worker picks up remaining rows in `drain()`.
  */
 @Injectable()
 export class NewsletterQueueWorker implements OnApplicationShutdown {
   private readonly logger = new Logger(NewsletterQueueWorker.name);
-  private draining = false;
+  private running: Promise<NewsletterDrainCounts> | null = null;
   private stopping = false;
   /** Overridden only by specs that cannot wait for the real ones. */
   timings = {
@@ -143,7 +144,7 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
    * a second instead of waiting for the next tick. Not awaited: the request has already returned.
    */
   nudge(): void {
-    if (this.draining) {
+    if (this.running) {
       this.nudged = true;
       return;
     }
@@ -152,13 +153,11 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
   }
 
   /**
-   * The server is going away. Nothing new is claimed, and the attempts in flight are given the
-   * time they have left to record their outcome, so a shutdown mid-call does not leave a row
-   * for the lease to hand on five minutes later.
+   * Stop claiming new rows and wait for the drain and request-owned attempts.
    */
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
-    await Promise.allSettled([...this.inFlight]);
+    await Promise.allSettled([this.running, ...this.inFlight]);
   }
 
   get isStopping(): boolean {
@@ -178,13 +177,21 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
       failed: 0,
       dropped: 0,
     };
-    let outageStreak = 0;
-
-    if (this.draining) {
+    if (this.stopping || this.running) {
       return counts;
     }
 
-    this.draining = true;
+    this.running = this.drainRows(counts);
+    try {
+      return await this.running;
+    } finally {
+      this.running = null;
+      this.nudged = false;
+    }
+  }
+
+  private async drainRows(counts: NewsletterDrainCounts): Promise<NewsletterDrainCounts> {
+    let outageStreak = 0;
 
     try {
       const swept = await this.operations.sweepDone(this.timings.doneKeptMs);
@@ -224,7 +231,7 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
           break;
         }
 
-        const { outcome, outage } = await this.handle(claim.value);
+        const { outcome, outage } = await this.attemptUnderDeadline(claim.value);
         counts[outcome] += 1;
 
         outageStreak = outage ? outageStreak + 1 : 0;
@@ -244,9 +251,6 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
         operation: "newsletter-queue",
         failure: failureKind(error),
       });
-    } finally {
-      this.draining = false;
-      this.nudged = false;
     }
 
     if (Object.values(counts).some((count) => count > 0)) {
@@ -260,19 +264,21 @@ export class NewsletterQueueWorker implements OnApplicationShutdown {
     return counts;
   }
 
-  /**
-   * One row, start to finish, under a deadline. A request runs the rows it claims through here
-   * too, so running a row and recording what came of it have one owner. Anything thrown is that
-   * attempt failing, never the drain; an attempt that outlasts the deadline is abandoned and
-   * counted as a failure, so no row is still in flight when the lease hands it on.
-   */
-  handle(row: ClaimedOperation): Promise<HandledRow> {
-    const handled = this.attemptUnderDeadline(row);
+  /** Track the claim and outcome together even if the request has stopped waiting. */
+  startRequestAttempt(ids: readonly string[], attempted: readonly string[]) {
+    const claim = this.operations.claimAmong(ids, attempted, this.timings.leaseMs);
+    const handled = claim.then((result) =>
+      result.isSuccess() && result.value !== null
+        ? this.attemptUnderDeadline(result.value)
+        : undefined,
+    );
     this.inFlight.add(handled);
-    void handled.finally(() => this.inFlight.delete(handled));
-    return handled;
+    const forget = () => this.inFlight.delete(handled);
+    void handled.then(forget, forget);
+    return { claim, handled };
   }
 
+  /** Run and record one row under a deadline shorter than its lease. */
   private async attemptUnderDeadline(row: ClaimedOperation): Promise<HandledRow> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">((resolve) => {

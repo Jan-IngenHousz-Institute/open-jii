@@ -190,8 +190,8 @@ export class ExperimentJoinRequestRepository {
   /**
    * Close the user's pending request on `tx`, because the caller just gave them the
    * access they were waiting for by another route. Runs on the caller's transaction:
-   * the backend pool holds one connection, so a root-handle write awaited inside an
-   * open transaction would wait on the connection that transaction is holding.
+   * a root-handle write awaited inside it would run on another pooled connection and
+   * commit on its own, whether or not the grant does.
    *
    * Conditional on `pending`, so an approval that committed in between is never
    * overwritten. Affecting no rows is the normal case.
