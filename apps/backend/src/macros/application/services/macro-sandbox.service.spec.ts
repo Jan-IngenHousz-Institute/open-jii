@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { createHash } from "node:crypto";
 
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { MacroScript } from "../../core/models/macro.model";
 import type { LambdaPort } from "../../core/ports/lambda.port";
@@ -28,7 +29,7 @@ function setup() {
 }
 
 describe("MacroSandboxService", () => {
-  it("logs the cause of an invocation failure without returning it to the caller", async () => {
+  it("logs the failed stage without copying exception or cause text", async () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     const sandbox = new MacroSandboxService({
       getFunctionNameForLanguage: () => {
@@ -54,10 +55,38 @@ describe("MacroSandboxService", () => {
         msg: "Lambda invocation failed",
         macroId: macro.id,
         language: "r",
-        error: "No Lambda function configured for language: r",
-        cause: "Missing configuration",
+        stage: "configuration",
+        cause: "Unexpected Lambda error",
       }),
     );
+  });
+
+  it("never logs malformed response contents or arbitrary error codes and causes", async () => {
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    const { sandbox, invoke } = setup();
+    const marker = "ROW_MARKER";
+    const run = () => sandbox.run(macro, macro.id, [{ id: "sample", data: {} }], 10);
+    try {
+      JSON.parse(marker);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      expect(error.message).toContain(marker);
+      invoke.mockResolvedValueOnce(
+        failure(AppError.internal(error.message, ErrorCodes.AWS_OPERATION_FAILED)),
+      );
+      await run();
+      invoke.mockRejectedValueOnce(new Error(marker, { cause: error }));
+      await run();
+      invoke.mockResolvedValueOnce(failure(AppError.internal(marker, marker)));
+      await run();
+    }
+    expect(log).toHaveBeenCalledTimes(3);
+    expect(log.mock.calls[0]?.[0]).toMatchObject({
+      stage: "invocation",
+      errorCode: ErrorCodes.AWS_OPERATION_FAILED,
+    });
+    expect(log.mock.calls[1]?.[0]).toMatchObject({ cause: "Could not decode Lambda response" });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(marker);
   });
 
   it("logs transport failures, schema issues and handler errors without payloads", async () => {
@@ -69,7 +98,8 @@ describe("MacroSandboxService", () => {
     await run();
     expect(log.mock.calls[0]?.[0]).toMatchObject({
       msg: "Lambda invocation failed",
-      error: "Transport unavailable",
+      stage: "invocation",
+      errorCode: ErrorCodes.MACRO_EXECUTION_FAILED,
     });
     invoke.mockResolvedValueOnce(
       success({ statusCode: 200, payload: { status: data.reading, results: [] } }),

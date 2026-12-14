@@ -8,6 +8,7 @@ import type {
 import { restoreMacroInputInContext } from "@repo/api/transforms/macro-context-ref";
 import { normalizeMacroInput } from "@repo/api/transforms/normalize-macro-input";
 
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import type {
   LambdaExecutionPayload,
   LambdaExecutionResultItem,
@@ -231,26 +232,36 @@ export class MacroSandboxService {
 
     const payload: LambdaExecutionPayload = { script: macro.code, items, timeout };
     let lambdaResult: Awaited<ReturnType<LambdaPort["invokeLambda"]>>;
+    let stage = "configuration";
     try {
       const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
+      stage = "invocation";
       lambdaResult = await this.lambdaPort.invokeLambda(functionName, payload);
     } catch (error) {
-      const cause = error instanceof Error ? error.cause : undefined;
+      const decodeFailure =
+        error instanceof SyntaxError ||
+        (error instanceof Error && error.cause instanceof SyntaxError);
       this.logger.error({
         ...logContext,
         msg: "Lambda invocation failed",
-        error: error instanceof Error ? error.message : "Unknown invocation error",
-        cause: cause instanceof Error ? cause.message : undefined,
+        stage,
+        cause: decodeFailure ? "Could not decode Lambda response" : "Unexpected Lambda error",
       });
       return failAll("Could not invoke the macro sandbox");
     }
 
     if (lambdaResult.isFailure()) {
+      const awsErrorCode: string = ErrorCodes.AWS_OPERATION_FAILED;
       this.logger.error({
         ...logContext,
         msg: "Lambda invocation failed",
-        errorCode: lambdaResult.error.code,
-        error: lambdaResult.error.message,
+        stage,
+        // The adapter can forward JSON parser messages containing measurement values.
+        errorCode:
+          lambdaResult.error.code === awsErrorCode
+            ? awsErrorCode
+            : ErrorCodes.MACRO_EXECUTION_FAILED,
+        cause: "Lambda request or response decoding failed",
       });
       return failAll(lambdaResult.error.message);
     }
