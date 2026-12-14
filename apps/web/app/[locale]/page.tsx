@@ -90,6 +90,10 @@ export const generateStaticParams = buildTimeLocaleParams;
 
 export default async function Home({ params }: HomePageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const { hero, mission, features, partners, footer } = await getHomeData(locale, preview);
   const bundles = await loadNamespaceBundles(locale, HOME_NAMESPACES);

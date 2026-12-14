@@ -67,6 +67,17 @@ describe("TermsAndConditionsPage", () => {
     expect(mockPageTerms).not.toHaveBeenCalled();
   });
 
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      TermsAndConditionsPageRoute({ params: Promise.resolve({ locale: "fr-FR" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockPageTerms).not.toHaveBeenCalled();
+  });
+
   it("renders TermsAndConditionsPage with locale", async () => {
     render(await TermsAndConditionsPageRoute(defaultProps));
 

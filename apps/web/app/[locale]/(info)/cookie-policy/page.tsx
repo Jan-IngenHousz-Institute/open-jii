@@ -61,6 +61,10 @@ export async function generateMetadata({ params }: CookiePolicyPageProps): Promi
 
 export default async function CookiePolicyPage({ params }: CookiePolicyPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const cookiePolicy = await getCookiePolicyData(locale, preview);
 

@@ -87,6 +87,17 @@ describe("Home page", () => {
 
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
+
+  it("renders not found for a missing root file before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      Home({ params: Promise.resolve({ locale: "apple-touch-icon.png" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockPageHome).not.toHaveBeenCalled();
+  });
 });
 
 describe("generateMetadata", () => {

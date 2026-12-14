@@ -63,6 +63,17 @@ describe("FaqPage", () => {
     expect(mockPageFaq).not.toHaveBeenCalled();
   });
 
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(FaqPage({ params: Promise.resolve({ locale: "fr-FR" }) })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    expect(mockPageFaq).not.toHaveBeenCalled();
+  });
+
   it("renders FaqContent with locale", async () => {
     render(await FaqPage(defaultProps));
 

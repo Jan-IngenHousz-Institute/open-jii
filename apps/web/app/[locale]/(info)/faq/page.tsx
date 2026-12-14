@@ -55,6 +55,10 @@ export async function generateMetadata({ params }: FaqPageProps): Promise<Metada
 
 export default async function FaqPage({ params }: FaqPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const faq = await getFaqData(locale, preview);
 

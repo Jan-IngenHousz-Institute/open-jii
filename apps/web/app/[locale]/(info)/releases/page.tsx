@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { Container } from "~/components/cms/shared/container";
 import { getAllReleaseNotes } from "~/components/releases/fetch-public-release-notes";
 import { ReleasesChangelog } from "~/components/releases/releases-changelog";
 import { safeMetadata } from "~/lib/safe-metadata";
 
-import { defaultLocale } from "@repo/i18n/config";
+import { defaultLocale, isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 interface ReleasesPageProps {
@@ -35,6 +36,10 @@ export function generateMetadata({ params }: ReleasesPageProps): Promise<Metadat
  */
 export default async function ReleasesPage({ params }: ReleasesPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale, namespaces: ["navigation"] });
   const entries = await getAllReleaseNotes(locale, preview);

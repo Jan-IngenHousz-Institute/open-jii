@@ -90,6 +90,10 @@ export async function generateStaticParams({ params }: { params: { locale?: stri
 
 export default async function Page({ params }: BlogPageProps) {
   const { locale, slug } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale });
   const { blogPost, landingPage } = await getBlogDetailData(locale, slug, preview);

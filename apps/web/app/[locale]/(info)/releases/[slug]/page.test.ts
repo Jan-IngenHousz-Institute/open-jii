@@ -6,7 +6,7 @@ import {
   getReleaseNoteBySlug,
 } from "~/components/releases/fetch-public-release-notes";
 
-import { generateMetadata, generateStaticParams } from "./page";
+import ReleaseDetailPage, { generateMetadata, generateStaticParams } from "./page";
 
 vi.mock("~/components/releases/fetch-public-release-notes", () => ({
   getAllReleaseNotes: vi.fn(),
@@ -40,6 +40,19 @@ describe("release detail metadata", () => {
 
     await expect(
       generateMetadata({ params: Promise.resolve({ locale: "fr-FR", slug: "summer-update" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(getReleaseNoteBySlug).not.toHaveBeenCalled();
+  });
+});
+
+describe("release detail page", () => {
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      ReleaseDetailPage({ params: Promise.resolve({ locale: "fr-FR", slug: "summer-update" }) }),
     ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
     expect(getReleaseNoteBySlug).not.toHaveBeenCalled();
   });

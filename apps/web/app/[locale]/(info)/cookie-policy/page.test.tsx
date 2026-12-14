@@ -59,6 +59,17 @@ describe("CookiePolicyPage", () => {
     });
   });
 
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(Page({ params: Promise.resolve({ locale: "fr-FR" }) })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    expect(mockPageCookiePolicy).not.toHaveBeenCalled();
+  });
+
   it("renders CookiePolicyContent with locale", async () => {
     const ui = await Page(params);
     render(ui);
