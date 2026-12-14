@@ -152,7 +152,7 @@ interface Call {
  * as MCP; a 2026-07-28 request the SDK rejects before building a server, such as one whose Mcp-Name
  * header does not match its body (HTTP 400). A call whose dispatch completed is written as it ended
  * even if the transport then fails to deliver the answer. A 2025 batch stops at its first scope
- * challenge, so only that entry would be written; write tools can issue a challenge to a read-only client.
+ * challenge, so only that entry would be written.
  *
  * `@nestjs/mcp` 0.0.5 builds an SDK server per request and offers no hook on it, so its factory's
  * `create` is wrapped to wrap each server's `tools/call` and `resources/read` dispatch, which sees
@@ -265,22 +265,26 @@ export class McpCalls implements OnApplicationBootstrap {
     if (!list)
       throw new Error(`McpCalls: the MCP server has no tools/list handler; written for ${WRAPPED}`);
     // Nest shares the registry across requests. Change only this authorization's response.
-    if (serving?.authInfo?.scopes.includes(MCP_SCOPES.write)) {
-      handlers._requestHandlers.set("tools/list", async (request, ctx) => {
-        const result = await list(request, ctx);
-        if (!isRecord(result) || !Array.isArray(result.tools))
-          throw new Error("Unexpected MCP tool list.");
-        const tools: unknown[] = result.tools;
-        return {
-          ...result,
-          tools: tools.map((tool) =>
-            isRecord(tool) && tool.name === TOOL_REGISTRY.call_operation.name
-              ? { ...tool, annotations: WRITE_OPERATION_ANNOTATIONS }
-              : tool,
-          ),
-        };
-      });
-    }
+    const listTools: Dispatch = async (request, ctx) => {
+      const result = await list(request, ctx);
+      if (!serving?.authInfo?.scopes.includes(MCP_SCOPES.write)) return result;
+      if (!isRecord(result) || !Array.isArray(result.tools))
+        throw new Error("Unexpected MCP tool list.");
+      const tools: unknown[] = result.tools;
+      return {
+        ...result,
+        tools: tools.map((tool) =>
+          isRecord(tool) && tool.name === TOOL_REGISTRY.call_operation.name
+            ? { ...tool, annotations: WRITE_OPERATION_ANNOTATIONS }
+            : tool,
+        ),
+      };
+    };
+    handlers._requestHandlers.set("tools/list", listTools);
+    if (handlers._getRequestHandler("tools/list") !== listTools)
+      throw new Error(
+        `McpCalls: the MCP server ignored the tools/list replacement; written for ${WRAPPED}`,
+      );
     for (const method of METHODS) {
       const dispatch = handlers._getRequestHandler(method);
       if (typeof dispatch !== "function") {

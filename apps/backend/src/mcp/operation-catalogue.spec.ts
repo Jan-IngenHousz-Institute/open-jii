@@ -51,7 +51,7 @@ describe("operation catalogue", () => {
   });
 
   it("preserves nested validation input without a recursive serializer", () => {
-    const contents = { array: [1, true, null, { 'a"b': "Δ\n" }] };
+    const contents = { optional: undefined, array: [1, true, null, undefined, { 'a"b': "Δ\n" }] };
     expect(serializeDraft(contents)).toBe(JSON.stringify(contents));
     const input = '{"code":' + '{"item":'.repeat(20000) + "[]" + "}".repeat(20001);
     expect(serializeDraft(JSON.parse(input))).toBe(input);

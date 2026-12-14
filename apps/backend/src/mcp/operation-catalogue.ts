@@ -162,16 +162,19 @@ export function serializeDraft(body: unknown): string {
     }
     const value = next?.value;
     if (value === null || typeof value !== "object") {
-      tokens.push(JSON.stringify(value));
+      tokens.push(JSON.stringify(value) ?? "null");
       continue;
     }
     const array = Array.isArray(value);
-    const keys = Object.keys(value);
+    const fields = value as Record<string, unknown>;
+    const keys = array
+      ? Array.from({ length: value.length }, (_, index) => String(index))
+      : Object.keys(fields).filter((key) => fields[key] !== undefined);
     tokens.push(array ? "[" : "{");
     stack.push(array ? "]" : "}");
     for (let i = keys.length - 1; i >= 0; i--) {
       const key = keys[i];
-      stack.push({ value: (value as Record<string, unknown>)[key] });
+      stack.push({ value: fields[key] });
       if (!array) stack.push(JSON.stringify(key) + ":");
       if (i) stack.push(",");
     }
