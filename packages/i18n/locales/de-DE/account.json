@@ -290,7 +290,44 @@
     "disconnect": "Trennen",
     "disconnectNamed": "{{name}} trennen, verbunden am {{date}}",
     "disconnectTitle": "App trennen?",
-    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Die App verliert innerhalb von 15 Minuten den Zugriff auf Ihr Konto und muss Sie erneut um Erlaubnis bitten.",
+    "writable": "Schreibzugriff",
+    "noWrites": "Kein Schreibzugriff",
+    "activity": "Letzte Änderungen",
+    "activityLoading": "Letzte Änderungen werden geladen…",
+    "activityError": "Letzte Änderungen konnten nicht geladen werden.",
+    "activityEmpty": "Keine Änderungen in den letzten 90 Tagen.",
+    "newer": "Neuere",
+    "older": "Ältere",
+    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Änderungen sind sofort ausgeschlossen. Der Lesezugriff endet innerhalb von 15 Minuten. Bisherige Änderungen bleiben bestehen.",
+    "outcomes": {
+      "pending": "Ergebnis unbekannt",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen"
+    },
+    "targets": {
+      "workbook": "Arbeitsmappe",
+      "protocol": "Protokoll",
+      "macro": "Makro",
+      "experiment": "Experiment"
+    },
+    "operations": {
+      "workbooks": {
+        "createWorkbook": "Arbeitsmappe erstellen",
+        "updateWorkbook": "Arbeitsmappe bearbeiten",
+        "publishWorkbookVersion": "Arbeitsmappenversion veröffentlichen"
+      },
+      "protocols": {
+        "createProtocol": "Protokoll erstellen",
+        "updateProtocol": "Protokoll bearbeiten"
+      },
+      "macros": {
+        "createMacro": "Makro erstellen",
+        "updateMacro": "Makro bearbeiten"
+      },
+      "experiments": {
+        "setWorkbookVersion": "Arbeitsmappenversion des Experiments wechseln"
+      }
+    },
     "disconnecting": "Wird getrennt…",
     "disconnectError": "Die App konnte nicht getrennt werden. Bitte versuchen Sie es erneut."
   },

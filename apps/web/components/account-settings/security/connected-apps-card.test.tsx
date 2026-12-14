@@ -142,7 +142,7 @@ it("lists an app with its maker's name, connection date and every permission des
   expect(screen.getByText("Connected on Jul 1, 2026")).toBeVisible();
   expect(
     screen.getByText(
-      "Can read what you can open in openJII, including your name and email address",
+      "Can read what you can open in openJII, including your name, email address and results of draft runs you start in the editor",
     ),
   ).toBeVisible();
   expect(screen.getByText(common.auth.consent.profile)).toBeVisible();
@@ -153,12 +153,12 @@ it.each([
   [
     "de-DE",
     "Verbunden am 1. Juli 2026",
-    "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens und Ihrer E-Mail-Adresse",
+    "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens, Ihrer E-Mail-Adresse und der Ergebnisse von Entwurfsläufen, die Sie im Editor starten",
   ],
   [
     "nl-NL",
     "Gekoppeld op 1 jul 2026",
-    "Kan lezen wat je in openJII kunt openen, inclusief je naam en e-mailadres",
+    "Kan lezen wat je in openJII kunt openen, inclusief je naam, e-mailadres en resultaten van concepten die je in de editor uitvoert",
   ],
 ])("formats the connection date and permissions in %s", async (locale, date, permission) => {
   const translations = i18n.cloneInstance();
@@ -941,4 +941,74 @@ it("rejects foreign approvals and drops old data when another tab signs in", asy
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
   expect(queryClient.getQueryData(aliceKey) ?? null).toBeNull();
   expect(queryClient.getQueryData(bobKey)).toMatchObject([{ id: bobApproval.id }]);
+});
+
+it("loads changes on demand, links targets and distinguishes uncertain and failed outcomes", async () => {
+  const app = createOAuthApproval({ scopes: ["openjii:read", "openjii:write"] });
+  mountApps([app, notebook]);
+  const user = userEvent.setup();
+  const entry = {
+    id: crypto.randomUUID(),
+    userId: app.userId,
+    clientId: app.clientId,
+    clientName: notebook,
+    operation: "workbooks.updateWorkbook",
+    targetName: "Leaf samples",
+    targetKind: "workbook",
+    targetId: crypto.randomUUID(),
+    beforeRevision: "1",
+    afterRevision: "2",
+    outcome: "succeeded",
+    createdAt: "2026-07-02T10:00:00.000Z",
+    requestId: crypto.randomUUID(),
+  };
+  const requests: string[] = [];
+  server.use(
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      requests.push(params.get("clientId") ?? "");
+      const page = Number(params.get("page"));
+      const items =
+        page === 1
+          ? [entry]
+          : ["pending", "failed"].map((outcome) => ({
+              ...entry,
+              id: crypto.randomUUID(),
+              targetId: null,
+              afterRevision: null,
+              outcome,
+            }));
+      return HttpResponse.json({ items, totalCount: 6, page, pageSize: 5, totalPages: 2 });
+    }),
+  );
+  showCard();
+  expect(await screen.findByText("Can write")).toBeVisible();
+  expect(requests).toEqual([]);
+  await user.click(screen.getByText("Recent changes"));
+  const link = await screen.findByRole("link", { name: entry.targetName });
+  expect(link).toHaveAttribute("href", `/en-US/platform/workbooks/${entry.targetId}`);
+  expect(screen.getByText("Edit workbook")).toBeVisible();
+  expect(screen.getByText("Succeeded")).toBeVisible();
+  expect(document.querySelector("time")).toHaveAttribute("datetime", entry.createdAt);
+  await user.click(screen.getByRole("button", { name: "Older" }));
+  expect(await screen.findByText("Outcome unknown")).toBeVisible();
+  expect(screen.getByText("Failed")).toBeVisible();
+  expect(screen.queryByRole("link", { name: entry.targetName })).toBeNull();
+  expect(requests).toEqual([app.clientId, app.clientId]);
+});
+
+it("hides activity belonging to another app and lets the researcher retry", async () => {
+  mountApps([createOAuthApproval(), notebook]);
+  const user = userEvent.setup();
+  const url = `${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`;
+  server.use(
+    http.get(url, () => HttpResponse.json({ items: [{ userId: "user-1", clientId: "other" }] })),
+  );
+  showCard();
+  expect(await screen.findByText("No write access")).toBeVisible();
+  await user.click(screen.getByText("Recent changes"));
+  expect(await screen.findByText("Could not load recent changes.")).toBeVisible();
+  server.use(http.get(url, () => HttpResponse.json({ items: [], totalPages: 0 })));
+  await user.click(screen.getByRole("button", { name: /retry|try again/i }));
+  expect(await screen.findByText("No changes in the past 90 days.")).toBeVisible();
 });

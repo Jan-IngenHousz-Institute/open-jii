@@ -9,7 +9,7 @@ const fieldResource = new URL("/brapi/v2", issuer).href;
 const readScope = "openid openjii:read";
 const fullScope = `${readScope} profile offline_access`;
 const readPermission =
-  "Can read what you can open in openJII, including your name and email address";
+  "Can read what you can open in openJII, including your name, email address and results of draft runs you start in the editor";
 const permissions = [
   readPermission,
   "Can see your name and, if you have one, your profile picture",

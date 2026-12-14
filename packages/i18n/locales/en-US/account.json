@@ -290,7 +290,44 @@
     "disconnect": "Disconnect",
     "disconnectNamed": "Disconnect {{name}}, connected on {{date}}",
     "disconnectTitle": "Disconnect app?",
-    "disconnectConfirm": "You connected <app/> on {{date}}. This app will lose access to your account within 15 minutes. It will need to ask to connect again.",
+    "writable": "Can write",
+    "noWrites": "No write access",
+    "activity": "Recent changes",
+    "activityLoading": "Loading recent changes…",
+    "activityError": "Could not load recent changes.",
+    "activityEmpty": "No changes in the past 90 days.",
+    "newer": "Newer",
+    "older": "Older",
+    "disconnectConfirm": "You connected <app/> on {{date}}. Changes stop immediately. Read access ends within 15 minutes. Disconnecting will not undo earlier changes.",
+    "outcomes": {
+      "pending": "Outcome unknown",
+      "succeeded": "Succeeded",
+      "failed": "Failed"
+    },
+    "targets": {
+      "workbook": "Workbook",
+      "protocol": "Protocol",
+      "macro": "Macro",
+      "experiment": "Experiment"
+    },
+    "operations": {
+      "workbooks": {
+        "createWorkbook": "Create workbook",
+        "updateWorkbook": "Edit workbook",
+        "publishWorkbookVersion": "Publish workbook version"
+      },
+      "protocols": {
+        "createProtocol": "Create protocol",
+        "updateProtocol": "Edit protocol"
+      },
+      "macros": {
+        "createMacro": "Create macro",
+        "updateMacro": "Edit macro"
+      },
+      "experiments": {
+        "setWorkbookVersion": "Change experiment workbook version"
+      }
+    },
     "disconnecting": "Disconnecting…",
     "disconnectError": "Could not disconnect the app. Please try again."
   },
