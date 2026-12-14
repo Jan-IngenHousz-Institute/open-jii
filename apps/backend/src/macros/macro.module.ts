@@ -18,6 +18,7 @@ import { AddCompatibleProtocolsUseCase } from "./application/use-cases/add-compa
 import { CreateMacroUseCase } from "./application/use-cases/create-macro/create-macro";
 import { DeleteMacroUseCase } from "./application/use-cases/delete-macro/delete-macro";
 import { ExecuteMacroBatchUseCase } from "./application/use-cases/execute-macro-batch/execute-macro-batch";
+import { ExecuteMacroInlineUseCase } from "./application/use-cases/execute-macro-inline/execute-macro-inline";
 import { ExecuteMacroUseCase } from "./application/use-cases/execute-macro/execute-macro";
 import { GetMacroUseCase } from "./application/use-cases/get-macro/get-macro";
 import { ListCompatibleProtocolsUseCase } from "./application/use-cases/list-compatible-protocols/list-compatible-protocols";
@@ -85,6 +86,7 @@ import { MacroController } from "./presentation/macro.controller";
 
     // Macro execution use cases
     ExecuteMacroUseCase,
+    ExecuteMacroInlineUseCase,
     ExecuteMacroBatchUseCase,
   ],
   exports: [ListMacrosUseCase, MacroRepository, GetMacroUseCase],

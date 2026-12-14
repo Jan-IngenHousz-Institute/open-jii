@@ -313,6 +313,7 @@ describe("ExecuteMacroUseCase", () => {
       errorKind: "missing_input",
       missingKey: "light_value",
       availableInputKeys: ["light"],
+      codeSource: "saved",
       codeHash: createHash("sha256").update(source).digest("hex"),
       updatedAt: original.updatedAt.toISOString(),
     };
@@ -339,6 +340,7 @@ describe("ExecuteMacroUseCase", () => {
       macro_id: id,
       success: true,
       output: { value: 23 },
+      codeSource: "saved",
       codeHash: createHash("sha256").update(fixed).digest("hex"),
       updatedAt: updated.value[0].updatedAt.toISOString(),
     };

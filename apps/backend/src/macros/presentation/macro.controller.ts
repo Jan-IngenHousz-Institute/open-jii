@@ -17,6 +17,7 @@ import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set
 import { AddCompatibleProtocolsUseCase } from "../application/use-cases/add-compatible-protocols/add-compatible-protocols";
 import { CreateMacroUseCase } from "../application/use-cases/create-macro/create-macro";
 import { DeleteMacroUseCase } from "../application/use-cases/delete-macro/delete-macro";
+import { ExecuteMacroInlineUseCase } from "../application/use-cases/execute-macro-inline/execute-macro-inline";
 import { ExecuteMacroUseCase } from "../application/use-cases/execute-macro/execute-macro";
 import { GetMacroUseCase } from "../application/use-cases/get-macro/get-macro";
 import { ListCompatibleProtocolsUseCase } from "../application/use-cases/list-compatible-protocols/list-compatible-protocols";
@@ -33,6 +34,7 @@ export class MacroController {
     @Inject(ANALYTICS_PORT)
     private readonly analyticsPort: AnalyticsPort,
     private readonly createMacroUseCase: CreateMacroUseCase,
+    private readonly executeMacroInlineUseCase: ExecuteMacroInlineUseCase,
     private readonly executeMacroUseCase: ExecuteMacroUseCase,
     private readonly getMacroUseCase: GetMacroUseCase,
     private readonly updateMacroUseCase: UpdateMacroUseCase,
@@ -104,6 +106,15 @@ export class MacroController {
       if (result.isSuccess()) {
         return result.value;
       }
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(macroContract.executeMacroInline)
+  executeMacroInline() {
+    return implement(macroContract.executeMacroInline).handler(async ({ input }) => {
+      const result = await this.executeMacroInlineUseCase.execute(input);
+      if (result.isSuccess()) return result.value;
       return throwOrpcFailure(result, this.logger);
     });
   }

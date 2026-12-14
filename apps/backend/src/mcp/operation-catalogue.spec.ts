@@ -1,4 +1,5 @@
 import { contract } from "@repo/api/contract";
+import { TOOL_NAMES } from "@repo/mcp/tool-registry";
 
 import {
   ENROLLED_OPERATIONS,
@@ -45,6 +46,15 @@ describe("operation catalogue", () => {
     expect(() => enrol("macros", "createMacro", "Create a macro.")).toThrow(/GET/);
     expect(() => enrol("experiments", "updateFlow", "Replace a flow.")).toThrow(/GET/);
     expect(() => enrol("workbooks", "updateWorkbook", "Change a workbook.")).toThrow(/GET/);
+  });
+
+  it("keeps inline macro runs out of tools and the operation catalogue", () => {
+    expect(TOOL_NAMES.filter((name) => /execute.*macro|run.*macro/i.test(name))).toEqual([]);
+    expect(() => enrol("macros", "executeMacroInline", "Run inline code.")).toThrow(/GET/);
+    expect(findOperations("macros.executeMacroInline").map(({ name }) => name)).not.toContain(
+      "macros.executeMacroInline",
+    );
+    expect(() => enrolledOperation("macros.executeMacroInline")).toThrow(/not a read/);
   });
 
   it("neither finds nor runs a read that is not enrolled", async () => {

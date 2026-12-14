@@ -81,7 +81,13 @@ export class ExecuteMacroBatchUseCase {
           ? snapshotMap.get(macroSnapshotKey(group.workbookVersionId, group.macroId))
           : macroMap.get(group.macroId);
         const outcome = macro
-          ? await this.macroSandbox.run(macro, group.macroId, group.items, request.timeout ?? 30)
+          ? await this.macroSandbox.run(
+              macro,
+              group.macroId,
+              group.items,
+              request.timeout ?? 30,
+              group.workbookVersionId ? "snapshot" : "saved",
+            )
           : this.scriptNotFound(group);
         return { ...outcome, indexes: group.indexes };
       }),
@@ -154,6 +160,7 @@ export class ExecuteMacroBatchUseCase {
       results: items.map((item) => ({
         id: item.id,
         macro_id: macroId,
+        codeSource: workbookVersionId ? "snapshot" : "saved",
         success: false,
         error: notFound,
         message: notFound,

@@ -671,6 +671,13 @@ describe("ExecuteMacroBatchUseCase", () => {
       });
 
       assertSuccess(result);
+      expect(result.value.results.map((r) => r.codeSource)).toEqual([
+        "saved",
+        "snapshot",
+        "saved",
+        "saved",
+        "snapshot",
+      ]);
       expect(result.value.results.map((r) => r.id)).toEqual(["A1", "S1", "A2", "M1", "S2"]);
       expect(result.value.results[0]).toMatchObject({
         id: "A1",
@@ -950,6 +957,7 @@ describe("ExecuteMacroBatchUseCase", () => {
       });
 
       assertSuccess(result);
+      expect(result.value.results[0].codeSource).toBe("snapshot");
       expect(result.value.results[0].codeHash).toBe(
         createHash("sha256").update("snapshot").digest("hex"),
       );

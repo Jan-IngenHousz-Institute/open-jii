@@ -21,6 +21,7 @@ import {
 import type { MacroScript } from "../../core/models/macro.model";
 import { LAMBDA_PORT, LambdaPort } from "../../core/ports/lambda.port";
 
+type CodeSource = NonNullable<MacroBatchExecutionResultItem["codeSource"]>;
 type MacroItems = Pick<MacroBatchExecutionItem, "id" | "data" | "context">[];
 
 interface NormalizedItem {
@@ -49,6 +50,7 @@ export class MacroSandboxService {
     macroId: string,
     items: MacroItems,
     timeout: number,
+    codeSource: CodeSource = "saved",
   ): Promise<MacroRunOutcome> {
     const normalizedItems = this.normalize(macroId, items);
     const validItems = normalizedItems.flatMap(({ item, normalized }) =>
@@ -58,7 +60,7 @@ export class MacroSandboxService {
     // The 6 MiB invocation limit applies only to dispatched payloads. An empty
     // envelope needs neither a restored context nor a configured Lambda.
     if (validItems.length === 0) {
-      return { results: this.assemble(macro, macroId, normalizedItems, []) };
+      return { results: this.assemble(macro, macroId, codeSource, normalizedItems, []) };
     }
 
     const payloadItems = validItems.map(({ item, data }) => ({
@@ -68,6 +70,10 @@ export class MacroSandboxService {
       // macro code must still see the value it saw at capture time.
       context: item.context ? restoreMacroInputInContext(item.context, item.data) : item.context,
     }));
+
+    if (codeSource === "inline" && this.exceedsInlineLimit(macro.code, timeout, payloadItems[0])) {
+      return { results: [], payloadTooLarge: true };
+    }
 
     // Together, so a split group still finishes within one Lambda timeout, which
     // is all the caller's request allows. The Lambda client retries a throttled one.
@@ -82,6 +88,7 @@ export class MacroSandboxService {
       results: this.assemble(
         macro,
         macroId,
+        codeSource,
         normalizedItems,
         outcomes.flatMap((outcome) => outcome.results),
       ),
@@ -120,10 +127,12 @@ export class MacroSandboxService {
   private assemble(
     macro: MacroScript,
     macroId: string,
+    codeSource: CodeSource,
     normalizedItems: NormalizedItem[],
     validResults: LambdaExecutionResultItem[],
   ): MacroBatchExecutionResultItem[] {
     const revision = {
+      codeSource,
       codeHash: createHash("sha256").update(macro.code, "base64").digest("hex"),
       ...(macro.updatedAt && { updatedAt: macro.updatedAt.toISOString() }),
     };
@@ -160,6 +169,25 @@ export class MacroSandboxService {
       }
       return failure;
     });
+  }
+
+  private exceedsInlineLimit(
+    script: string,
+    timeout: number,
+    item: LambdaExecutionPayload["items"][number],
+  ): boolean {
+    // Each restored context reference can repeat the entire measurement. Count
+    // entries separately so an oversized request never builds that full string.
+    const empty = { ...item, context: item.context ? {} : undefined };
+    let bytes = Buffer.byteLength(JSON.stringify({ script, timeout, items: [empty] }));
+    if (bytes > MacroSandboxService.MAX_INVOCATION_BYTES) return true;
+    let comma = 0;
+    for (const [key, value] of Object.entries(item.context ?? {})) {
+      bytes += Buffer.byteLength(JSON.stringify({ [key]: value })) - 2 + comma;
+      if (bytes > MacroSandboxService.MAX_INVOCATION_BYTES) return true;
+      comma = 1;
+    }
+    return false;
   }
 
   /**
