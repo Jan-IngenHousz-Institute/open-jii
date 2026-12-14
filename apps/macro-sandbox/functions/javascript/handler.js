@@ -102,7 +102,7 @@ async function _runMacroBatch(event) {
           },
           maxBuffer: 10 * 1024 * 1024, // 10MB output buffer
         },
-        (error, stdout, stderr) => {
+        (error, stdout) => {
           // maxBuffer overflow can fire without setting error.killed/error.signal,
           // so check the code first.
           if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
@@ -126,22 +126,17 @@ async function _runMacroBatch(event) {
           if (output) {
             try {
               resolve(JSON.parse(output));
-            } catch (parseErr) {
-              const code = error?.code ?? "unknown";
-              const signal = error?.signal ?? "none";
-              // Stderr goes to CloudWatch via console.error, not into the
-              // response. The response propagates into the macro_error column
-              // downstream and shouldn't carry server internals.
-              const stderrTrimmed = (stderr || "").trim();
-              if (stderrTrimmed) {
-                console.error("[handler] wrapper stderr:", stderrTrimmed.slice(0, 4000));
-              }
+            } catch {
+              // Both stderr and the decoder's message can contain measurement values.
+              console.error({
+                language: "javascript",
+                itemCount: items.length,
+                errorKind: "invalid_output",
+              });
               resolve({
                 status: "error",
                 results: [],
-                errors: [
-                  `Wrapper returned invalid JSON (parse: ${parseErr.message}; exit: ${code}; signal: ${signal}; stdoutLen: ${output.length}; stderrLen: ${stderrTrimmed.length})`,
-                ],
+                errors: ["Wrapper returned invalid JSON"],
               });
             }
           } else {

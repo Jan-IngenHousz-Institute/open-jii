@@ -158,6 +158,30 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
 
   for (const spec of LANGS) {
     describe(spec.language, () => {
+      it("keeps input and warning text out of runtime logs", async () => {
+        const marker = `private-measurement-${spec.language}`;
+        const script =
+          spec.language === "r"
+            ? "base::warning(json$marker); output$seen <- json; invisible(NULL)"
+            : spec.echoScript;
+        const response = await invoke(spec.port, {
+          script: b64(script),
+          items: [{ id: "sample", data: { marker } }],
+          timeout: 10,
+        });
+        expect(response.results[0]?.output?.seen).toEqual({ marker });
+
+        const logs = spawnSync("docker", ["logs", `mstest-${spec.language}-passthrough`], {
+          encoding: "utf8",
+        });
+        expect(logs.status).toBe(0);
+        const text = logs.stdout + logs.stderr;
+        expect(text).not.toContain(marker);
+        if (spec.language === "r") {
+          expect(text).toContain('{"language":"r","itemCount":1,"errorKind":"wrapper_stderr"}');
+        }
+      });
+
       it("passes every JSON root type unchanged and does not reshape sample envelopes", async () => {
         const values: unknown[] = [
           { kind: "object", nested: { value: 1 } },
@@ -258,6 +282,32 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   );
 
   describe("javascript errors", () => {
+    it("logs only fixed fields when the wrapper emits malformed JSON and stderr", () => {
+      const probe = `
+        const marker = "private-decoder-input";
+        require("node:child_process").execFile = (_, args, options, done) => done(null, marker, marker);
+        const { handler } = require("/var/task/handler.js");
+        handler({ script: "YQ==", items: [{ id: "sample", data: { marker } }] }).then(result => {
+          const body = require("node:zlib").gunzipSync(Buffer.from(result.payload, "base64"));
+          process.stdout.write(body);
+        });
+      `;
+      const result = spawnSync(
+        "docker",
+        ["exec", "mstest-javascript-passthrough", "node", "-e", probe],
+        {
+          encoding: "utf8",
+        },
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout + result.stderr).not.toContain("private-decoder-input");
+      expect(result.stderr).toContain("invalid_output");
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        status: "error",
+        errors: ["Wrapper returned invalid JSON"],
+      });
+    });
+
     it("reads errors with the original descriptor helper and keeps the next row intact", async () => {
       const response = await invoke(JAVASCRIPT_PORT, {
         script: b64(`

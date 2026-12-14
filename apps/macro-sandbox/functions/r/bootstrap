@@ -24,22 +24,25 @@ while true; do
 
   # 3. Run R handler
   EXIT_CODE=0
-  RESPONSE=$(Rscript /var/task/handler.R "$EVENT_FILE" 2>/tmp/handler_stderr.log) || EXIT_CODE=$?
+  HANDLER_STDERR=$(mktemp)
+  WRAPPER_STDERR=$(mktemp)
+  RESPONSE=$(Rscript /var/task/handler.R "$EVENT_FILE" "$WRAPPER_STDERR" 2>"$HANDLER_STDERR") || EXIT_CODE=$?
 
-  # Forward handler stderr and warnings to the runtime log stream
-  # on every invocation. Error diagnostics below still read the same file.
-  if [ -s /tmp/handler_stderr.log ]; then
-    cat /tmp/handler_stderr.log >&2
+  # R warnings can quote measurements. Only the diagnostic category leaves this process.
+  if [ -s "$WRAPPER_STDERR" ] || [ -s "$HANDLER_STDERR" ] || [ "$EXIT_CODE" -ne 0 ] || [ -z "$RESPONSE" ]; then
+    ITEM_COUNT=$(jq 'if (.items | type) == "array" then (.items | length) else 0 end' "$EVENT_FILE" 2>/dev/null || echo 0)
+    KIND=wrapper_stderr
+    if [ "$EXIT_CODE" -ne 0 ] || [ -z "$RESPONSE" ]; then
+      KIND=invocation_failed
+    fi
+    printf '{"language":"r","itemCount":%s,"errorKind":"%s"}\n' "$ITEM_COUNT" "$KIND" >&2
   fi
-
-  # 4. Clean up event file
-  rm -f "$EVENT_FILE"
+  rm -f "$EVENT_FILE" "$HANDLER_STDERR" "$WRAPPER_STDERR"
 
   # Signal kills (segfault=139, SIGKILL=137) -> force cold start.
   if [ "$EXIT_CODE" -ge 128 ]; then
     SIGNAL=$((EXIT_CODE - 128))
-    echo "FATAL: Rscript killed by signal $SIGNAL (exit $EXIT_CODE) - forcing cold start" >&2
-    curl -sS -X POST \
+    curl -sS -o /dev/null -X POST \
       "${RUNTIME_API}/invocation/${REQUEST_ID}/error" \
       -H "Content-Type: application/json" \
       -d "{\"errorMessage\": \"Handler killed by signal $SIGNAL\", \"errorType\": \"FatalSignal\"}"
@@ -48,20 +51,18 @@ while true; do
 
   # 5. Post response or error
   if [ -n "$RESPONSE" ]; then
-    curl -sS -X POST \
+    curl -sS -o /dev/null -X POST \
       "${RUNTIME_API}/invocation/${REQUEST_ID}/response" \
       -H "Content-Type: application/json" \
       -d "$RESPONSE"
   else
-    # Read stderr for error details (capture last few lines for better context)
-    ERROR_MSG=$(tail -5 /tmp/handler_stderr.log 2>/dev/null || echo "Unknown error")
-    ERROR_JSON=$(jq -n --arg msg "$ERROR_MSG" '{errorMessage: $msg, errorType: "RuntimeError"}')
-    curl -sS -X POST \
+    ERROR_JSON='{"errorMessage":"R handler returned no response","errorType":"RuntimeError"}'
+    curl -sS -o /dev/null -X POST \
       "${RUNTIME_API}/invocation/${REQUEST_ID}/error" \
       -H "Content-Type: application/json" \
       -d "$ERROR_JSON"
   fi
 
   # 6. Clean up
-  rm -rf /tmp/macro_* /tmp/handler_stderr.log
+  rm -rf /tmp/macro_*
 done

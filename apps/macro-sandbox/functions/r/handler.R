@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Lambda handler for R macro execution.
-# Called by the bootstrap: Rscript handler.R <event_file>
+# Called by the bootstrap: Rscript handler.R <event_file> <wrapper_stderr_file>
 
 suppressPackageStartupMessages({
   library(jsonlite)
@@ -94,7 +94,7 @@ result <- tryCatch({
       "Rscript", WRAPPER_PATH, script_path, input_path, output_path
     ),
     stdout = FALSE,
-    stderr = ""  # inherit Lambda stderr so wrapper crash messages reach CloudWatch
+    stderr = if (length(args) >= 2) args[2] else FALSE
   )
 
   if (exit_code == 124) {
