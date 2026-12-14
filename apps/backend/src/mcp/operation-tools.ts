@@ -387,5 +387,7 @@ function writeOutcome(operation: string, fields: z.infer<typeof writeFields>, va
 function requestIdOf(request: unknown): string | undefined {
   const id: unknown =
     typeof request === "object" && request !== null && "id" in request ? request.id : undefined;
-  return typeof id === "string" || typeof id === "number" ? String(id) : undefined;
+  return (typeof id === "string" && id.length > 0) || typeof id === "number"
+    ? String(id)
+    : undefined;
 }
