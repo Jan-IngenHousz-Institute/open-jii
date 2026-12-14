@@ -55,5 +55,18 @@ const RECORD_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 
 /** A route's shape with record ids taken out, so visits to different records group together. */
 export function routeShape(pathname: string): string {
-  return pathname.replace(RECORD_ID, ":id");
+  return pathname
+    .replace(/(\/join\/)[^/]+/gi, "$1:code")
+    .replace(/(\/(?:blog|releases)\/).+/i, "$1:slug")
+    .replace(
+      /(\/platform\/(?:devices\/groups|calibrations|devices|experiments-archive|experiments|macros|organizations|protocols|workbooks)\/)([^/]+)/gi,
+      (_, prefix: string, id: string) => {
+        if (prefix.endsWith("/devices/") && id === "groups") return prefix + id;
+        if (/\/(experiments|macros|organizations|protocols)\/$/.test(prefix) && id === "new")
+          return prefix + id;
+        return prefix + ":id";
+      },
+    )
+    .replace(/(\/(?:visualizations|dashboards|teams)\/)[^/]+/gi, "$1:id")
+    .replace(RECORD_ID, ":id");
 }
