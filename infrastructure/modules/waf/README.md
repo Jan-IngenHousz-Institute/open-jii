@@ -58,6 +58,7 @@ module "backend_waf" {
 | `enable_bot_control`           | Enable AWS Bot Control rule set                                                                                            | `bool`         | `false`  | no       |
 | `bot_control_inspection_level` | `COMMON` or `TARGETED`                                                                                                     | `string`       | `COMMON` | no       |
 | `large_body_bypass_routes`     | Routes that bypass body size restrictions                                                                                  | `list(object)` | `[]`     | no       |
+| `count_generic_rfi_query_and_body` | Count GenericRFI matches in queries and bodies so native OAuth clients can send loopback redirect URIs (RFC 8252)         | `bool`         | `false`  | no       |
 | `allow_page_regeneration`      | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent | `bool`         | `false`  | no       |
 | `tags`                         | Tags to apply to resources                                                                                                 | `map(string)`  | `{}`     | no       |
 

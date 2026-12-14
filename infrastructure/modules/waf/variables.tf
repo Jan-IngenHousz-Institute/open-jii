@@ -135,6 +135,12 @@ variable "large_body_bypass_routes" {
   }
 }
 
+variable "count_generic_rfi_query_and_body" {
+  description = "Native OAuth clients send loopback redirect URIs (RFC 8252), which GenericRFI treats as remote file inclusion."
+  type        = bool
+  default     = false
+}
+
 variable "allow_page_regeneration" {
   description = "Let OpenNext's page regeneration requests through NoUserAgent_HEADER: HEAD requests with Next's x-prerender-revalidate header. Every other request without a User-Agent is still blocked."
   type        = bool
