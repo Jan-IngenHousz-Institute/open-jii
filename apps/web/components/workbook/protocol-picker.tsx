@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { ProtocolFamily, SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { ProtocolCell } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { useTranslation } from "@repo/i18n";
 import {
   Select,
   SelectContent,
@@ -17,7 +18,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
-import { CellPicker } from "./cell-picker";
+import { CellPicker, PickerFamilyLabel } from "./cell-picker";
 
 const isDisabledFamily = (family: SensorFamily) =>
   SENSOR_FAMILY_OPTIONS.find((o) => o.value === family)?.disabled ?? false;
@@ -33,6 +34,7 @@ export function ProtocolPicker({
   onSelect,
   children,
 }: ProtocolPickerProps) {
+  const { t } = useTranslation("common");
   const picker = useProtocolPicker();
   // Ingest-only sensor families cannot create a locally runnable protocol.
   const creatableFamily = isDisabledFamily(sensorFamily)
@@ -63,13 +65,13 @@ export function ProtocolPicker({
       }}
       createOptions={
         <Select value={newFamily} onValueChange={(v) => setNewFamily(zProtocolFamily.parse(v))}>
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={t("protocols.family")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {SENSOR_FAMILY_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value} disabled={opt.disabled}>
-                {opt.label}
+                <PickerFamilyLabel family={opt.value} />
               </SelectItem>
             ))}
           </SelectContent>
