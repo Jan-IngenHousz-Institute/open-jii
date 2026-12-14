@@ -137,6 +137,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.stop();
     if (state !== "accepted" || (!force && withdrawal !== this.previousWithdrawal)) {
       clearAnalyticsStorage(cookie, this.key, this.options.environment);
+      if (this.state === "accepted") this.notifyFlags();
     }
     this.state = state;
     this.previousWithdrawal = withdrawal;
@@ -180,7 +181,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
       }
       this.identify();
       this.applyFlags();
-      this.notifyFlags();
+      // onFeatureFlags publishes the next resolved values. An empty SDK would hide gated UI.
     } catch {
       /* Analytics must not interrupt app workflows. */
     }
@@ -225,6 +226,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
   private forgetIdentity() {
     // SDK reset removes consent. Recreate it anonymously without extending the choice.
     this.stop();
+    this.notifyFlags();
     clearAnalyticsStorage(
       consentCookie(this.options.environment),
       this.key,

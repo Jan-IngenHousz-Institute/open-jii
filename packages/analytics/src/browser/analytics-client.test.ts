@@ -314,3 +314,19 @@ it.each(["filename", "abs_path"])(
     ]);
   },
 );
+
+it("keeps a resolved flag stable while an acceptance reloads flag results", async () => {
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  await vi.waitFor(() => expect(client.isFeatureEnabled("shared")).toBe(true));
+  const results: (boolean | undefined)[] = [];
+  client.onFeatureFlags(() => results.push(client.isFeatureEnabled("shared")));
+  sdk.isFeatureEnabled.mockReturnValue(undefined);
+  client.choose(true);
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(2));
+  expect(results).not.toContain(undefined);
+  sdk.isFeatureEnabled.mockReturnValue(false);
+  sdk.onFeatureFlags.mock.calls.at(-1)?.[0]();
+  expect(results.at(-1)).toBe(false);
+});
