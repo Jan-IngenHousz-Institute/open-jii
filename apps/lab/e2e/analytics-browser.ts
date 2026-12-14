@@ -36,7 +36,7 @@ export function decodeBody(body: Buffer, url: URL): unknown {
 
 export async function interceptAnalytics(page: Page) {
   const requests: string[] = [];
-  const bodies: { path: string; data: unknown }[] = [];
+  const bodies: { path: string; data: unknown; cookie: string; transport: string }[] = [];
   const unexpected: string[] = [];
   const handler = async (route: Route) => {
     const request = route.request();
@@ -54,7 +54,12 @@ export async function interceptAnalytics(page: Page) {
       }
     } else if (request.method() === "POST" && ["e/", "i/v0/e/", "s/", "flags/"].includes(path)) {
       const data = decodeBody(request.postDataBuffer() ?? Buffer.alloc(0), url);
-      bodies.push({ path, data });
+      bodies.push({
+        path,
+        data,
+        cookie: (await request.headerValue("cookie")) ?? "",
+        transport: request.resourceType(),
+      });
       if (path === "flags/") {
         expect(url.searchParams.get("v")).toBe("4");
         return route.fulfill({ json: { flags: {}, featureFlags: {} } });

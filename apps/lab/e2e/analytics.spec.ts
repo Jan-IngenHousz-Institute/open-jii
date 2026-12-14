@@ -144,6 +144,43 @@ for (const service of ["lab", "web"]) {
     expect(JSON.stringify(t.bodies.slice(sent))).not.toContain("test_withdrawal");
     expect(t.unexpected.concat(t.external)).toEqual([]);
   });
+  test(
+    service + " sends the choice to the edge for events, replay and page hide",
+    async ({ page }) => {
+      const t = await setup(page, service);
+      await page.goto(t.origin);
+      await inventory(page, undefined);
+      await choose(page, false);
+      await inventory(page, false, true);
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+      await expect
+        .poll(() => t.bodies.some((b) => b.cookie.includes(consent + "=0") && b.path === "e/"))
+        .toBe(true);
+      expect(t.requests).not.toContain("s/");
+      await page.reload();
+      await choose(page, true);
+      await inventory(page, true, true);
+      await page.click("button");
+      const accepted = () => t.bodies.filter((b) => b.cookie.includes(consent + "=1"));
+      await expect.poll(() => accepted().some((b) => b.path === "s/")).toBe(true);
+      await expect
+        .poll(() => accepted().some((b) => b.path === "e/" && b.transport === "fetch"))
+        .toBe(true);
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+      await expect
+        .poll(() =>
+          accepted().some(
+            (b) =>
+              b.path === "e/" &&
+              b.transport === "ping" &&
+              JSON.stringify(b.data).includes("$pageleave"),
+          ),
+        )
+        .toBe(true);
+      expect(t.unexpected.concat(t.external)).toEqual([]);
+    },
+  );
+
   test(service + " consent before the lazy import resolves", async ({ page }) => {
     const t = await setup(page, service);
     await page.addInitScript(() =>
