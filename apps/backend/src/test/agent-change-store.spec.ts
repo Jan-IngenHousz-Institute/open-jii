@@ -47,6 +47,7 @@ function write() {
     clientId: randomUUID(),
     clientName: "Assistant",
     operation: "workbooks.createWorkbook",
+    replayAction: "read" as const,
     targetKind: "workbook" as const,
     idempotencyKey: randomUUID(),
     requestId: "test-request",
@@ -139,6 +140,52 @@ it("keeps a successful reservation when the answer was too large to keep", async
   expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(1);
 });
 
+it("will not replay a publication after an editor becomes a viewer", async () => {
+  const editor = await app.createTestUser();
+  const grant = await app.addResourceGrant({
+    resourceType: "workbook",
+    resourceId: workbookId,
+    granteeType: "user",
+    granteeId: editor,
+    role: "admin",
+  });
+  const request = {
+    ...write(),
+    userId: editor,
+    operation: "workbooks.publishWorkbookVersion",
+    replayAction: "update" as const,
+    targetId: workbookId,
+  };
+  const started = await store.begin(request);
+  if (started.replayed) throw new Error("Unexpected replay");
+  const response = { workbookId, version: 1 };
+  await store.finish(started.writeId, {
+    outcome: "succeeded",
+    targetId: workbookId,
+    afterRevision: "1",
+    response,
+  });
+  expect(await store.begin(request)).toEqual({ replayed: true, response });
+  await app.database
+    .update(resourceGrants)
+    .set({ role: "viewer" })
+    .where(eq(resourceGrants.id, grant.id));
+  await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
+it("denies replay when the operation does not declare a permission", async () => {
+  const request = { ...write(), replayAction: undefined };
+  const started = await store.begin(request);
+  if (started.replayed) throw new Error("Unexpected replay");
+  await store.finish(started.writeId, {
+    outcome: "succeeded",
+    targetId: workbookId,
+    afterRevision: "1",
+    response: { id: workbookId },
+  });
+  await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
 it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvitation"])(
   "withholds a stored %s result from a former administrator who can still read",
   async (operation) => {
@@ -149,7 +196,15 @@ it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvit
     });
     const targetId = experiment.id;
     await app.addExperimentAdmin(targetId, userId);
-    const request = { ...write(), operation, targetKind: "experiment" as const, targetId };
+    const replayAction =
+      operation === "users.createInvitation" ? ("manage" as const) : ("share" as const);
+    const request = {
+      ...write(),
+      operation,
+      replayAction,
+      targetKind: "experiment" as const,
+      targetId,
+    };
     const started = await store.begin(request);
     if (started.replayed) throw new Error("Unexpected replay");
     const response = { id: targetId, name: "Light" };

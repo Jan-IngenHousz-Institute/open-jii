@@ -80,7 +80,8 @@ export class AgentChangeStore implements McpChangeStore {
   ) {}
 
   async begin(request: StartWrite) {
-    const { userId, clientId, operation, idempotencyKey, requestHash, ...details } = request;
+    const { userId, clientId, operation, replayAction, idempotencyKey, requestHash, ...details } =
+      request;
     return this.db.transaction(async (tx) => {
       const key = idempotencyKey && {
         userId,
@@ -112,7 +113,7 @@ export class AgentChangeStore implements McpChangeStore {
               "The original request's outcome is unknown. Check the target before retrying.",
             );
           if (!targetId) denied();
-          await this.checkReplayAccess(tx, userId, operation, targetKind, targetId);
+          await this.checkReplayAccess(tx, userId, replayAction, targetKind, targetId);
           return { replayed: true as const, response: original.request.result };
         }
       }
@@ -128,24 +129,20 @@ export class AgentChangeStore implements McpChangeStore {
   private async checkReplayAccess(
     tx: Transaction,
     userId: string,
-    operation: string,
+    action: StartWrite["replayAction"],
     targetKind: string,
     resourceId: string,
   ) {
     const resourceType = resourceTypeEnum.enumValues.find((type) => type === targetKind);
-    if (!resourceType) denied();
-    const invitation = operation === "users.createInvitation";
-    const sharing =
-      operation === "experiments.createJoinCode" || operation === "sharing.createGrant";
-    const action = invitation ? "manage" : sharing ? "share" : "read";
+    if (!resourceType || !action) denied();
     const access = await this.auth.can(userId, { resourceType, resourceId, action }, tx);
     if (!access.allow) denied();
-    if (invitation) {
+    if (action === "manage" && resourceType === "experiment") {
       const rows = await tx
         .select({ status: experiments.status })
         .from(experiments)
         .where(eq(experiments.id, resourceId));
-      if (resourceType !== "experiment" || !rows.length || rows[0].status === "archived") denied();
+      if (!rows.length || rows[0].status === "archived") denied();
     }
   }
 
