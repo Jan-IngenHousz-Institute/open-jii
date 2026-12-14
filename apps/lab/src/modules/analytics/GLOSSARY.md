@@ -10,4 +10,4 @@ How openJII and Lab measure visits and actions through PostHog.
 
 **Ingest proxy** routes requests from the site's `/ingest` path to PostHog. Vite does this during development. Hosted traffic needs routing at the edge.
 
-**Withdrawal** stops identified events and recordings, cancels pending requests and clears analytics identifiers. The choice and withdrawal time remain in cookies. On startup each site compares the shared acceptance time with its local copy. A new acceptance cannot restore an earlier identity.
+**Withdrawal** stops identified events and recordings, cancels pending requests and clears analytics identifiers as each tab sees the change. A request already in progress may still reach the service. The choice and withdrawal time remain in cookies. On startup each site compares the shared acceptance time with its local copy. If the two differ, the site clears its previous identifiers before starting analytics.

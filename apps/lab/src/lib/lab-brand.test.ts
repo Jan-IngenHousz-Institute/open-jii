@@ -51,7 +51,7 @@ const names: Record<string, readonly (readonly [string, string])[]> = {
 const pinned: Record<string, string> = {
   "terms.md": "FCWJypZ6vR5aGp6ysIceZBsuwQS7xIo3ZnhsSBnG84Y=",
   "privacy.md": "Oq5pkRuCnMuPWaYYi9DHWYYCFUjPs0I+eqMktarIjIE=",
-  "cookies.md": "5aMHMzvjyWAWngp9+gBQ4n6sVoAvgRC/c1pcvEEKSQI=",
+  "cookies.md": "Zk/g2Xpki9/JkN9L/aai9RFoM6OZjmiIIhpk9TNqyOk=",
   "subprocessors.md": "J5QRfJFpePO1YTfW3P8luNIRt1/IOSVcUT5DRX83kWE=",
 };
 it.each(readdirSync("src/testing/fixtures/lab-brand-legal"))(

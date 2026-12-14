@@ -81,6 +81,7 @@ it("describes the limits of Lab recording, migration and storage", () => {
     "_cookie_identity_change_pending",
     "openjii_analytics_consent_accepted_at",
     "before starting analytics on your next visit",
+    "a request your browser was already preparing",
     "accepted again on the other site",
     "ph_lab_prod",
     "ph_lab_prod_window_id",

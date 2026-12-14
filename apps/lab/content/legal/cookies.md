@@ -64,7 +64,7 @@ The choice, acceptance time and withdrawal time cookies use Domain=openjii.org, 
 
 ## Cookie settings
 
-When Lab offers analytics, open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. If a site was closed when you withdrew or your choice expired, it clears the old identifiers before starting analytics on your next visit. This also happens if you accepted again on the other site in the meantime. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
+When Lab offers analytics, open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. Each open tab cancels pending requests and removes analytics identifiers as it sees your choice. During that brief interval, a request your browser was already preparing may still be sent. If a site was closed when you withdrew or your choice expired, it clears the old identifiers before starting analytics on your next visit. This also happens if you accepted again on the other site in the meantime. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
 
 You can also delete cookies and local storage through your browser's site-data settings. Clearing the choice cookie makes the service ask again when analytics is configured. Clearing the session cookie signs you out. Blocking sign-in cookies can prevent login; blocking preference storage can reset the interface to its defaults.
 
