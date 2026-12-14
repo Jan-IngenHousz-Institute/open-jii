@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
+import { SkipLink } from "@repo/ui/components/skip-link";
 
 import type { getSession } from "../modules/identity/presentation/auth.functions.ts";
 import { AnalyticsIdentity } from "./analytics-consent.tsx";
@@ -25,12 +26,7 @@ export function AuthenticatedLayout({
 }) {
   return (
     <SidebarProvider defaultWidth={232}>
-      <a
-        href="#equipment-content"
-        className="sr-only fixed top-2 left-2 z-[60] rounded bg-background p-3 text-foreground focus:not-sr-only"
-      >
-        Skip to content
-      </a>
+      <SkipLink targetId="equipment-content" />
       <AnalyticsIdentity userId={session.user.id} />
       <NavigationSidebar
         user={session.user}

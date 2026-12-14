@@ -12,5 +12,9 @@ export default function LocaleError({ error }: { error: Error & { digest?: strin
     );
   }, [error]);
 
-  return <MaintenancePage />;
+  return (
+    <main id="main-content" tabIndex={-1}>
+      <MaintenancePage />
+    </main>
+  );
 }

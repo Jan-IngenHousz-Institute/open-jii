@@ -4,6 +4,7 @@ import { INDEXABLE, SITE_URL } from "@/lib/site-url";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { SkipLink } from "@repo/ui/components/skip-link";
 import { ThemeProvider } from "@repo/ui/components/theme";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -88,6 +89,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           enableSystem
           disableTransitionOnChange
         >
+          <SkipLink targetId="main-content" />
           <PostHogProvider>
             <ListDepartureProvider>
               {children}

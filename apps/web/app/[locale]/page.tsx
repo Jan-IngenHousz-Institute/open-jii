@@ -91,7 +91,7 @@ export default async function Home({ params }: HomePageProps) {
   return (
     <TranslationBundles resources={bundles}>
       <PublicNavbar locale={locale} isHomePage={true} />
-      <main className="flex min-h-screen flex-col items-center">
+      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center">
         {/* Hero Section */}
         <HomeHeroComponent heroData={hero} preview={preview} locale={locale} />
 

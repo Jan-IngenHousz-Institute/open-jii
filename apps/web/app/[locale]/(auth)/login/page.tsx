@@ -28,7 +28,11 @@ export default async function LoginPage(props: {
 
       {/* Foreground content. `svh` and a min height, not `vh` and a fixed one:
           mobile browser chrome makes 100vh taller than the visible viewport. */}
-      <div className="relative z-10 flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-8 sm:px-6 md:py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative z-10 flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-8 sm:px-6 md:py-12"
+      >
         <div className="mx-auto w-full max-w-7xl">
           <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
             {/* Login Form */}
@@ -46,7 +50,7 @@ export default async function LoginPage(props: {
             <AuthHeroSection locale={locale} />
           </div>
         </div>
-      </div>
+      </main>
       <Toaster />
     </>
   );

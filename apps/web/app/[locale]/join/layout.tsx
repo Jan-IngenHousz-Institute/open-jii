@@ -6,7 +6,11 @@ import type { ReactNode } from "react";
  */
 export default function JoinLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-screen w-full items-center justify-center px-4 py-12">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen w-full items-center justify-center px-4 py-12"
+    >
       <div className="w-full max-w-md">{children}</div>
     </main>
   );

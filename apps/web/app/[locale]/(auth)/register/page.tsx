@@ -48,7 +48,11 @@ export default async function UserRegistrationPage(props: {
       <AuthBackground alt="Registration background" />
 
       {/* Foreground content; see the note on the login page for `svh`. */}
-      <div className="relative z-10 flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-8 sm:px-6 md:py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative z-10 flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-8 sm:px-6 md:py-12"
+      >
         <div className="mx-auto w-full max-w-7xl">
           <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
             {/* Registration Form */}
@@ -67,7 +71,7 @@ export default async function UserRegistrationPage(props: {
             <AuthHeroSection locale={locale} />
           </div>
         </div>
-      </div>
+      </main>
       <Toaster />
     </>
   );

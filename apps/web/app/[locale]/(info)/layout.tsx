@@ -55,7 +55,9 @@ export default async function InfoGroupLayout({ children, params }: InfoLayoutPr
     <TranslationBundles resources={bundles}>
       <PublicNavbar locale={locale} />
       <div className="mx-auto flex w-full max-w-7xl justify-center">
-        <main className="flex min-h-screen w-full flex-col px-2">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex min-h-screen w-full flex-col px-2">
+          {children}
+        </main>
       </div>
       {footerData && (
         <HomeFooter

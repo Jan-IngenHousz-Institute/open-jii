@@ -29,7 +29,11 @@ export default async function NotFound() {
   const { t } = await initTranslations({ locale: defaultLocale, namespaces: ["common"] });
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-16">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-16"
+    >
       <div className="w-full max-w-md text-center">
         {/* Brand Logo/Icon */}
         <div className="mb-8 flex justify-center">
@@ -96,6 +100,6 @@ export default async function NotFound() {
           <p className="mt-2 text-sm text-muted-foreground">{t("errors.brandTagline")}</p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

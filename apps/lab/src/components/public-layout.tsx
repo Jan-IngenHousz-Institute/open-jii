@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
+import { SkipLink } from "@repo/ui/components/skip-link";
 import { ThemeToggle } from "@repo/ui/components/theme";
 import { brandLinkClass } from "@repo/ui/lib/brand-link";
 
@@ -21,12 +22,7 @@ export function PublicLayout({
 }) {
   return (
     <>
-      <a
-        href="#public-content"
-        className="sr-only fixed top-2 left-2 z-[60] rounded bg-background p-3 text-foreground focus:not-sr-only"
-      >
-        {copy.skip}
-      </a>
+      <SkipLink targetId="public-content" label={copy.skip} />
       <header
         data-app-chrome
         className="sticky top-0 z-50 border-b border-brand-chrome-border bg-brand-chrome text-brand-chrome-foreground"
