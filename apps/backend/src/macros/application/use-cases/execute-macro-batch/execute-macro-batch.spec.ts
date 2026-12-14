@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { Logger } from "@nestjs/common";
+import { createHash } from "node:crypto";
 
 import {
   assertSuccess,
@@ -444,68 +445,6 @@ describe("ExecuteMacroBatchUseCase", () => {
     });
   });
 
-  describe("caching", () => {
-    it("should cache macro scripts after first fetch", async () => {
-      const macro = await createTestMacro();
-
-      vi.spyOn(lambdaPort, "invokeLambda").mockResolvedValue(
-        success({
-          statusCode: 200,
-          payload: {
-            status: "success",
-            results: [{ id: "item-1", success: true, output: {} }],
-          },
-        }),
-      );
-      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
-
-      const findScriptsSpy = vi.spyOn(macroRepository, "findScriptsByIds");
-
-      // First call: should hit repository (which handles caching internally)
-      await useCase.execute({
-        items: [{ id: "item-1", macro_id: macro.id, data: {} }],
-        timeout: 10,
-      });
-
-      expect(findScriptsSpy).toHaveBeenCalledTimes(1);
-
-      // Second call: repository called again, but internal cache serves the data
-      await useCase.execute({
-        items: [{ id: "item-2", macro_id: macro.id, data: {} }],
-        timeout: 10,
-      });
-
-      expect(findScriptsSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("should fetch from database when cache is empty", async () => {
-      const macro = await createTestMacro();
-
-      vi.spyOn(lambdaPort, "invokeLambda").mockResolvedValue(
-        success({
-          statusCode: 200,
-          payload: {
-            status: "success",
-            results: [{ id: "item-1", success: true, output: {} }],
-          },
-        }),
-      );
-      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
-
-      // Invalidate cache for this macro
-      await macroRepository.invalidateCache(macro.id);
-
-      const findScriptsSpy = vi.spyOn(macroRepository, "findScriptsByIds");
-
-      await useCase.execute({
-        items: [{ id: "item-1", macro_id: macro.id, data: {} }],
-        timeout: 10,
-      });
-
-      expect(findScriptsSpy).toHaveBeenCalledWith([macro.id]);
-    });
-  });
-
   describe("canonical input normalization", () => {
     // Mirror the sandbox positional-response contract: one result per valid
     // item, in request order, echoing each request ID with a distinct output.
@@ -931,7 +870,7 @@ describe("ExecuteMacroBatchUseCase", () => {
           new Map([
             [
               macroSnapshotKey(versionId, macroId),
-              { id: macroId, name: "Pinned", language: "python", code: "snapshot-code" },
+              { id: macroId, name: "Pinned", language: "python", code: "c25hcHNob3Q=" },
             ],
           ]),
         ),
@@ -951,10 +890,14 @@ describe("ExecuteMacroBatchUseCase", () => {
       });
 
       assertSuccess(result);
+      expect(result.value.results[0].codeHash).toBe(
+        createHash("sha256").update("snapshot").digest("hex"),
+      );
+      expect(result.value.results[0].updatedAt).toBeUndefined();
       expect(invokeSpy).toHaveBeenCalledWith(
         "test-fn",
         expect.objectContaining({
-          script: "snapshot-code",
+          script: "c25hcHNob3Q=",
           items: [expect.objectContaining({ id: "snap-1", data: { phi2: 0.6 } })],
         }),
       );

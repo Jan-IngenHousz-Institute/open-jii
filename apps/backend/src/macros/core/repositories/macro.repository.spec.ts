@@ -1279,39 +1279,6 @@ describe("MacroRepository", () => {
       assertSuccess(result);
       expect(result.value).toBeNull();
     });
-
-    it("should return cached value on second call", async () => {
-      const createResult = await repository.create(
-        {
-          name: "Cached Script",
-          description: "Caching test",
-          language: "javascript",
-          code: "Y29uc29sZS5sb2coJ2hpJyk=",
-        },
-        testUserId,
-      );
-      assertSuccess(createResult);
-      const created = createResult.value[0];
-
-      const cachePort = testApp.module.get<CachePort>(CACHE_PORT);
-      let fetchCallCount = 0;
-      const originalTryCache = cachePort.tryCache.bind(cachePort) as CachePort["tryCache"];
-      vi.spyOn(cachePort, "tryCache").mockImplementation(
-        <T>(key: string, fetchFn: () => Promise<T | null>): Promise<T | null> => {
-          return originalTryCache(key, () => {
-            fetchCallCount++;
-            return fetchFn();
-          });
-        },
-      );
-
-      // First call fills cache (fetchFn hits DB)
-      await repository.findScriptById(created.id);
-      // Second call returns from cache (fetchFn should not be called)
-      await repository.findScriptById(created.id);
-
-      expect(fetchCallCount).toBe(1);
-    });
   });
 
   describe("findScriptsByIds", () => {
@@ -1345,17 +1312,35 @@ describe("MacroRepository", () => {
     });
   });
 
-  describe("invalidateCache", () => {
-    it("should call through to the cache port", async () => {
-      const cachePort = testApp.module.get<CachePort>(CACHE_PORT);
-      const invalidateSpy = vi.spyOn(cachePort, "invalidate");
+  it.each(["update", "delete"])(
+    "waits for local invalidation after %s commits",
+    async (operation) => {
+      const created = await repository.create(
+        { name: "Local invalidation", language: "python", code: "Y29kZQ==" },
+        testUserId,
+      );
+      assertSuccess(created);
+      const { id } = created.value[0];
+      const cache = testApp.module.get<CachePort>(CACHE_PORT);
+      let rejectInvalidation: (error: Error) => void = () => undefined;
+      const pending = new Promise<void>((_, reject) => {
+        rejectInvalidation = reject;
+      });
+      const invalidate = vi.spyOn(cache, "invalidate").mockReturnValueOnce(pending);
 
-      const id = faker.string.uuid();
-      await repository.invalidateCache(id);
-
-      expect(invalidateSpy).toHaveBeenCalledWith(id);
-    });
-  });
+      const settled = vi.fn();
+      const write =
+        operation === "update" ? repository.update(id, { code: "bmV3" }) : repository.delete(id);
+      void write.then(settled);
+      await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith(id));
+      const saved = await repository.findScriptById(id);
+      assertSuccess(saved);
+      expect(saved.value?.code).toBe(operation === "update" ? "bmV3" : undefined);
+      expect(settled).not.toHaveBeenCalled();
+      rejectInvalidation(new Error("Cache unavailable"));
+      assertSuccess(await write);
+    },
+  );
 
   describe("grant teardown on delete", () => {
     let owner: string;

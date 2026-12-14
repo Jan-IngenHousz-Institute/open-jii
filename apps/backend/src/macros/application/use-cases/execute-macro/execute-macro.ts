@@ -1,22 +1,15 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
 import type {
   MacroExecutionRequestBody,
   MacroExecutionResponse,
 } from "@repo/api/domains/macro/macro.schema";
-import { restoreMacroInputInContext } from "@repo/api/transforms/macro-context-ref";
-import { normalizeMacroInput } from "@repo/api/transforms/normalize-macro-input";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import type { Result } from "../../../../common/utils/fp-utils";
 import { success, failure, AppError } from "../../../../common/utils/fp-utils";
-import type { LambdaExecutionPayload } from "../../../core/models/macro-execution.model";
-import {
-  emptyEnvelopeError,
-  LambdaExecutionResponseSchema,
-} from "../../../core/models/macro-execution.model";
-import { LAMBDA_PORT, LambdaPort } from "../../../core/ports/lambda.port";
 import { MacroRepository } from "../../../core/repositories/macro.repository";
+import { MacroSandboxService } from "../../services/macro-sandbox.service";
 
 @Injectable()
 export class ExecuteMacroUseCase {
@@ -24,7 +17,7 @@ export class ExecuteMacroUseCase {
 
   constructor(
     private readonly macroRepository: MacroRepository,
-    @Inject(LAMBDA_PORT) private readonly lambdaPort: LambdaPort,
+    private readonly sandbox: MacroSandboxService,
   ) {}
 
   async execute(
@@ -38,7 +31,6 @@ export class ExecuteMacroUseCase {
       timeout: request.timeout,
     });
 
-    // 1. Fetch the macro script (cached in repository)
     const macroResult = await this.macroRepository.findScriptById(macroId);
     if (macroResult.isFailure()) {
       return failure(
@@ -51,135 +43,20 @@ export class ExecuteMacroUseCase {
       return failure(AppError.notFound(`Macro not found: ${macroId}`, ErrorCodes.MACRO_NOT_FOUND));
     }
 
-    // 2. Normalize the request data to the canonical measurement value before
-    // building the Lambda item. An empty recognized envelope fails this item
-    // without invoking Lambda; user code never runs on a missing measurement.
-    const normalized = normalizeMacroInput(request.data);
-    const itemId = "single";
-
-    if (!normalized.ok) {
-      this.logger.log({
-        msg: "Empty measurement envelope; skipping Lambda invocation",
-        operation: "executeMacro",
-        macroId,
-        source: normalized.source,
-        sourceCount: normalized.sourceCount,
-      });
-
-      return success({
-        macro_id: macroId,
-        success: false,
-        error: emptyEnvelopeError(normalized.source),
-      });
-    }
-
-    if (normalized.warning) {
-      this.logger.warn({
-        msg: "Macro input projection discarded additional entries",
-        operation: "executeMacro",
-        macroId,
-        warning: normalized.warning,
-        source: normalized.source,
-        sourceCount: normalized.sourceCount,
-        discardedCount: normalized.discardedCount,
-      });
-    }
-
-    // 3. Resolve the Lambda function and build the payload
-    const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
-
-    const payload: LambdaExecutionPayload = {
-      script: macro.code,
-      items: [
-        {
-          id: itemId,
-          data: normalized.value,
-          // A mobile upload leaves a marker where ctx held this same
-          // measurement; macro code must still see the capture-time value.
-          context: request.context
-            ? restoreMacroInputInContext(request.context, request.data)
-            : request.context,
-        },
-      ],
-      timeout: request.timeout ?? 30,
-    };
-
-    // 4. Invoke Lambda
-    const lambdaResult = await this.lambdaPort.invokeLambda(functionName, payload);
-
-    if (lambdaResult.isFailure()) {
-      this.logger.error({
-        msg: "Lambda invocation failed",
-        operation: "executeMacro",
-        macroId,
-        error: lambdaResult.error.message,
-      });
-
-      return success({
-        macro_id: macroId,
-        success: false,
-        error: lambdaResult.error.message,
-      });
-    }
-
-    const parseResult = LambdaExecutionResponseSchema.safeParse(lambdaResult.value.payload);
-    if (!parseResult.success) {
-      this.logger.error({
-        msg: "Invalid Lambda response payload",
-        operation: "executeMacro",
-        macroId,
-        errors: parseResult.error.issues,
-      });
-
-      return success({
-        macro_id: macroId,
-        success: false,
-        error: "Invalid Lambda response payload",
-      });
-    }
-
-    const lambdaResponse = parseResult.data;
-
-    if (lambdaResponse.status === "error") {
-      const errorMsg = lambdaResponse.errors?.join("; ") ?? "Lambda execution failed";
-
-      this.logger.error({
-        msg: "Lambda execution returned error status",
-        operation: "executeMacro",
-        macroId,
-        error: errorMsg,
-      });
-
-      return success({
-        macro_id: macroId,
-        success: false,
-        error: errorMsg,
-      });
-    }
-
-    // 5. Extract the single result by matching the request item ID
-    const result = lambdaResponse.results.find((r) => r.id === itemId);
-
-    if (!result) {
-      return success({
-        macro_id: macroId,
-        success: false,
-        error: "No result returned from Lambda",
-      });
-    }
-
+    const { results } = await this.sandbox.run(
+      macro,
+      macroId,
+      [{ id: "single", data: request.data, context: request.context }],
+      request.timeout ?? 30,
+    );
+    const { id: _itemId, ...result } = results[0];
     this.logger.log({
       msg: "Macro execution completed",
       operation: "executeMacro",
       macroId,
       success: result.success,
+      errorKind: result.errorKind,
     });
-
-    return success({
-      macro_id: macroId,
-      success: result.success,
-      output: result.output,
-      error: result.error,
-    });
+    return success(result);
   }
 }

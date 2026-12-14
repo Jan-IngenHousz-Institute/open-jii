@@ -707,27 +707,27 @@ describe("MacroController", () => {
     it("should handle execution failure result", async () => {
       // Arrange
       const macroId = faker.string.uuid();
-      vi.spyOn(executeMacroUseCase, "execute").mockResolvedValue(
-        success({
-          macro_id: macroId,
-          success: false,
-          error: "Script compilation failed",
-        }),
-      );
+      const failed = {
+        macro_id: macroId,
+        success: false,
+        codeHash: "a".repeat(64),
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        error: "KeyError: 'light_value'",
+        message: "KeyError: 'light_value'",
+        errorKind: "missing_input" as const,
+        missingKey: "light_value",
+        availableInputKeys: ["light"],
+      };
+      vi.spyOn(executeMacroUseCase, "execute").mockResolvedValue(success(failed));
 
       // Act
       const response = await testApp
         .post(testApp.resolveOrpcPath(contract.macros.executeMacro, { id: macroId }))
         .withAuth(testUserId)
-        .send({ data: { x: 1 } })
+        .send({ data: { light: 23 } })
         .expect(StatusCodes.OK);
 
-      // Assert
-      expect(response.body).toMatchObject({
-        macro_id: macroId,
-        success: false,
-        error: "Script compilation failed",
-      });
+      expect(response.body).toEqual(failed);
     });
 
     it("should handle macro not found", async () => {

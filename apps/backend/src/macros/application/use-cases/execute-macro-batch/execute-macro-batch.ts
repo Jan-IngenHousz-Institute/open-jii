@@ -151,6 +151,8 @@ export class ExecuteMacroBatchUseCase {
         macro_id: macroId,
         success: false,
         error: notFound,
+        message: notFound,
+        errorKind: "invocation_failed",
       })),
       error: notFound,
     };

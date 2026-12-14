@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { createHash } from "node:crypto";
 
 import type {
-  MacroBatchExecutionRequestBody,
+  MacroBatchExecutionItem,
   MacroBatchExecutionResultItem,
 } from "@repo/api/domains/macro/macro.schema";
 import { restoreMacroInputInContext } from "@repo/api/transforms/macro-context-ref";
@@ -9,6 +10,7 @@ import { normalizeMacroInput } from "@repo/api/transforms/normalize-macro-input"
 
 import type {
   LambdaExecutionPayload,
+  LambdaExecutionResultItem,
   MacroRunOutcome,
 } from "../../core/models/macro-execution.model";
 import {
@@ -18,7 +20,7 @@ import {
 import type { MacroScript } from "../../core/models/macro.model";
 import { LAMBDA_PORT, LambdaPort } from "../../core/ports/lambda.port";
 
-type MacroItems = MacroBatchExecutionRequestBody["items"];
+type MacroItems = Pick<MacroBatchExecutionItem, "id" | "data" | "context">[];
 
 interface NormalizedItem {
   item: MacroItems[number];
@@ -56,10 +58,8 @@ export class MacroSandboxService {
     // not resolve a function name (a locally resolvable empty group must never
     // fail on Lambda configuration).
     if (validItems.length === 0) {
-      return { results: this.assemble(macroId, normalizedItems, []) };
+      return { results: this.assemble(macro, macroId, normalizedItems, []) };
     }
-
-    const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
 
     const payloadItems = validItems.map(({ item, data }) => ({
       id: item.id,
@@ -73,13 +73,14 @@ export class MacroSandboxService {
     // is all the caller's request allows. The Lambda client retries a throttled one.
     const outcomes = await Promise.all(
       this.chunkByInvocationBytes(macro.code, timeout, payloadItems).map((chunk) =>
-        this.invokeChunk(functionName, macro, macroId, chunk, timeout),
+        this.invokeChunk(macro, macroId, chunk, timeout),
       ),
     );
     const errors = outcomes.flatMap((outcome) => (outcome.error ? [outcome.error] : []));
 
     return {
       results: this.assemble(
+        macro,
         macroId,
         normalizedItems,
         outcomes.flatMap((outcome) => outcome.results),
@@ -98,7 +99,7 @@ export class MacroSandboxService {
       if (normalized.ok && normalized.warning) {
         this.logger.warn({
           msg: "Macro input projection discarded additional entries",
-          operation: "executeMacroBatch",
+          operation: "executeMacro",
           macroId,
           itemId: item.id,
           warning: normalized.warning,
@@ -117,21 +118,48 @@ export class MacroSandboxService {
    * be duplicated or empty, so positional (not ID) matching is the only safe merge.
    */
   private assemble(
+    macro: MacroScript,
     macroId: string,
     normalizedItems: NormalizedItem[],
-    validResults: MacroBatchExecutionResultItem[],
+    validResults: LambdaExecutionResultItem[],
   ): MacroBatchExecutionResultItem[] {
+    const revision = {
+      codeHash: createHash("sha256").update(macro.code, "base64").digest("hex"),
+      ...(macro.updatedAt && { updatedAt: macro.updatedAt.toISOString() }),
+    };
     let validIndex = 0;
-    return normalizedItems.map(({ item, normalized }) =>
-      normalized.ok
-        ? validResults[validIndex++]
-        : {
-            id: item.id,
-            macro_id: macroId,
-            success: false,
-            error: emptyEnvelopeError(normalized.source),
-          },
-    );
+    return normalizedItems.map(({ item, normalized }): MacroBatchExecutionResultItem => {
+      const identity = { id: item.id, macro_id: macroId, ...revision };
+      if (!normalized.ok) {
+        const error = emptyEnvelopeError(normalized.source);
+        return { ...identity, success: false, error, message: error, errorKind: "missing_input" };
+      }
+
+      const result = validResults[validIndex++];
+      if (result.success) return { ...identity, success: true, output: result.output };
+
+      const error = result.error ?? "Macro execution failed";
+      const errorKind = result.errorKind ?? "runtime_error";
+      const failure: MacroBatchExecutionResultItem = {
+        ...identity,
+        success: false,
+        error,
+        message: error,
+        errorKind,
+      };
+      const data = normalized.value;
+      if (data !== null && typeof data === "object" && !Array.isArray(data)) {
+        failure.availableInputKeys = Object.keys(data);
+        if (
+          errorKind === "missing_input" &&
+          result.missingKey !== undefined &&
+          !Object.hasOwn(data, result.missingKey)
+        ) {
+          failure.missingKey = result.missingKey;
+        }
+      }
+      return failure;
+    });
   }
 
   /**
@@ -177,24 +205,32 @@ export class MacroSandboxService {
    * failed invocation fails only the items it carried.
    */
   private async invokeChunk(
-    functionName: string,
     macro: MacroScript,
     macroId: string,
     items: LambdaExecutionPayload["items"],
     timeout: number,
-  ): Promise<MacroRunOutcome> {
-    const failAll = (errorMsg: string) => ({
+  ): Promise<{ results: LambdaExecutionResultItem[]; error?: string }> {
+    const failAll = (
+      errorMsg: string,
+      errorKind: MacroBatchExecutionResultItem["errorKind"] = "invocation_failed",
+    ) => ({
       results: items.map(({ id }) => ({
         id,
-        macro_id: macroId,
         success: false,
         error: errorMsg,
+        errorKind,
       })),
       error: `Macro ${macro.name} (${macroId}): ${errorMsg}`,
     });
 
     const payload: LambdaExecutionPayload = { script: macro.code, items, timeout };
-    const lambdaResult = await this.lambdaPort.invokeLambda(functionName, payload);
+    let lambdaResult: Awaited<ReturnType<LambdaPort["invokeLambda"]>>;
+    try {
+      const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
+      lambdaResult = await this.lambdaPort.invokeLambda(functionName, payload);
+    } catch {
+      return failAll("Could not invoke the macro sandbox");
+    }
 
     if (lambdaResult.isFailure()) {
       return failAll(lambdaResult.error.message);
@@ -208,7 +244,11 @@ export class MacroSandboxService {
     const lambdaResponse = parseResult.data;
 
     if (lambdaResponse.status === "error") {
-      return failAll(lambdaResponse.errors?.join("; ") ?? "Lambda execution failed");
+      const message = lambdaResponse.errors?.join("; ") ?? "Lambda execution failed";
+      return failAll(
+        message,
+        message === "Execution timed out" ? "timeout" : lambdaResponse.errorKind,
+      );
     }
 
     // The sandbox returns one result per item, in order, echoing each request
@@ -216,6 +256,9 @@ export class MacroSandboxService {
     // (position stays authoritative; ID equality is only a check, compatible
     // with duplicate/empty IDs). Length is checked first.
     const lambdaResults = lambdaResponse.results;
+    if (items.length === 1 && lambdaResults.length === 0) {
+      return failAll("No result returned from Lambda");
+    }
     const mismatch =
       lambdaResults.length !== items.length ||
       items.some(({ id }, index) => lambdaResults[index].id !== id);
@@ -224,18 +267,6 @@ export class MacroSandboxService {
       return failAll("Lambda response did not match the requested items");
     }
 
-    // Counts and per-position IDs are validated; consume positionally.
-    return {
-      results: items.map(({ id }, index): MacroBatchExecutionResultItem => {
-        const r = lambdaResults[index];
-        return {
-          id,
-          macro_id: macroId,
-          success: r.success,
-          output: r.output,
-          error: r.error,
-        };
-      }),
-    };
+    return { results: lambdaResults };
   }
 }

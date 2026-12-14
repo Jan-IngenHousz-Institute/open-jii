@@ -1,6 +1,9 @@
 import { faker } from "@faker-js/faker";
 import { Logger } from "@nestjs/common";
+import { createCache } from "cache-manager";
+import { createHash } from "node:crypto";
 
+import { CacheAdapter } from "../../../../common/modules/cache/cache.adapter";
 import {
   assertFailure,
   assertSuccess,
@@ -10,9 +13,12 @@ import {
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import type { CreateMacroDto } from "../../../core/models/macro.model";
+import type { CachePort } from "../../../core/ports/cache.port";
+import { CACHE_PORT } from "../../../core/ports/cache.port";
 import type { LambdaPort } from "../../../core/ports/lambda.port";
 import { LAMBDA_PORT } from "../../../core/ports/lambda.port";
 import { MacroRepository } from "../../../core/repositories/macro.repository";
+import { ExecuteMacroBatchUseCase } from "../execute-macro-batch/execute-macro-batch";
 import { ExecuteMacroUseCase } from "./execute-macro";
 
 describe("ExecuteMacroUseCase", () => {
@@ -257,55 +263,108 @@ describe("ExecuteMacroUseCase", () => {
     });
   });
 
-  describe("caching", () => {
-    it("should cache macro script after first fetch", async () => {
-      const macro = await createTestMacro();
+  it("uses the committed revision for single and batch runs on another task after an update or delete", async () => {
+    const cacheA = new CacheAdapter(createCache(), { prefix: "macro:", ttlMs: 300_000 });
+    const writer = new MacroRepository(testApp.database, cacheA);
+    const cacheB = testApp.module.get<CachePort>(CACHE_PORT);
+    const batch = testApp.module.get(ExecuteMacroBatchUseCase);
+    const source = 'output["value"] = json["light_value"]';
+    const created = await writer.create(
+      { name: "Light", language: "python", code: Buffer.from(source).toString("base64") },
+      testUserId,
+    );
+    assertSuccess(created);
+    const original = created.value[0];
+    const { id } = original;
+    await cacheB.tryCache(id, () => Promise.resolve(original));
 
-      vi.spyOn(lambdaPort, "invokeLambda").mockResolvedValue(
-        success({
-          statusCode: 200,
-          payload: {
-            status: "success",
-            results: [{ id: "single", success: true, output: {} }],
-          },
-        }),
-      );
-      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
+    const data = { sample: [{ light: 23 }] };
+    const runBoth = async () => {
+      const single = await useCase.execute(id, { data });
+      const many = await batch.execute({ items: [{ id: "single", macro_id: id, data }] });
+      assertSuccess(many);
+      return { single, item: many.value.results[0] };
+    };
 
-      const findScriptSpy = vi.spyOn(macroRepository, "findScriptById");
+    vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
+    const invoke = vi.spyOn(lambdaPort, "invokeLambda");
+    const message = "KeyError: 'light_value'";
+    invoke.mockResolvedValue(
+      success({
+        statusCode: 200,
+        payload: {
+          status: "success",
+          results: [
+            {
+              id: "single",
+              success: false,
+              error: message,
+              errorKind: "missing_input",
+              missingKey: "light_value",
+            },
+          ],
+        },
+      }),
+    );
+    const failed = await runBoth();
+    assertSuccess(failed.single);
+    const expected = {
+      macro_id: id,
+      success: false,
+      error: message,
+      message,
+      errorKind: "missing_input",
+      missingKey: "light_value",
+      availableInputKeys: ["light"],
+      codeHash: createHash("sha256").update(source).digest("hex"),
+      updatedAt: original.updatedAt.toISOString(),
+    };
+    expect(failed.single.value).toEqual(expected);
+    expect(failed.item).toEqual({ ...expected, id: "single" });
 
-      // First call: should hit repository (which handles caching internally)
-      await useCase.execute(macro.id, { data: {} });
-      expect(findScriptSpy).toHaveBeenCalledTimes(1);
+    const fixed = 'output["value"] = json["light"]';
+    const code = Buffer.from(fixed).toString("base64");
+    const updated = await writer.update(id, { code });
+    assertSuccess(updated);
+    invoke.mockClear();
+    invoke.mockResolvedValue(
+      success({
+        statusCode: 200,
+        payload: {
+          status: "success",
+          results: [{ id: "single", success: true, output: { value: 23 } }],
+        },
+      }),
+    );
+    const rerun = await runBoth();
+    assertSuccess(rerun.single);
+    const corrected = {
+      macro_id: id,
+      success: true,
+      output: { value: 23 },
+      codeHash: createHash("sha256").update(fixed).digest("hex"),
+      updatedAt: updated.value[0].updatedAt.toISOString(),
+    };
+    expect(rerun.single.value).toEqual(corrected);
+    expect(rerun.item).toEqual({ ...corrected, id: "single" });
+    expect(invoke).toHaveBeenCalledTimes(2);
+    for (const [, payload] of invoke.mock.calls) {
+      expect(payload).toMatchObject({
+        script: code,
+        items: [{ id: "single", data: { light: 23 } }],
+      });
+    }
 
-      // Second call: repository called again, but internal cache serves the data
-      await useCase.execute(macro.id, { data: {} });
-      expect(findScriptSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("should fetch from database when cache is empty", async () => {
-      const macro = await createTestMacro();
-
-      vi.spyOn(lambdaPort, "invokeLambda").mockResolvedValue(
-        success({
-          statusCode: 200,
-          payload: {
-            status: "success",
-            results: [{ id: "single", success: true, output: {} }],
-          },
-        }),
-      );
-      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
-
-      // Invalidate cache for this macro
-      await macroRepository.invalidateCache(macro.id);
-
-      const findScriptSpy = vi.spyOn(macroRepository, "findScriptById");
-
-      await useCase.execute(macro.id, { data: {} });
-
-      expect(findScriptSpy).toHaveBeenCalledWith(macro.id);
-    });
+    assertSuccess(await writer.delete(id));
+    invoke.mockClear();
+    const deleted = await runBoth();
+    assertFailure(deleted.single);
+    expect(deleted.single.error.message).toContain("Macro not found");
+    expect(deleted.item.success).toBe(false);
+    expect(deleted.item.error).toContain("Macro not found");
+    expect(deleted.item.codeHash).toBeUndefined();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(await cacheB.tryCache(id, () => Promise.resolve(null))).toEqual(original);
   });
 
   describe("canonical input normalization", () => {

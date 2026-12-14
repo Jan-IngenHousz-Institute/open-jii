@@ -7,6 +7,7 @@
 import { z } from "zod";
 
 import type { MacroBatchExecutionResultItem } from "@repo/api/domains/macro/macro.schema";
+import { zMacroExecutionErrorKind } from "@repo/api/domains/macro/macro.schema";
 
 /** One macro's results in item order, and a summary of what failed, if anything. */
 export interface MacroRunOutcome {
@@ -46,13 +47,9 @@ export interface LambdaExecutionResultItem {
   id: string;
   success: boolean;
   output?: Record<string, unknown>;
+  errorKind?: MacroBatchExecutionResultItem["errorKind"];
+  missingKey?: string;
   error?: string;
-}
-
-export interface LambdaExecutionResponse {
-  status: "success" | "error";
-  results: LambdaExecutionResultItem[];
-  errors?: string[];
 }
 
 const MacroOutputSchema = z.record(z.string(), z.unknown());
@@ -65,6 +62,8 @@ const LambdaExecutionResultItemSchema = z
     success: z.boolean(),
     output: z.unknown().optional(),
     error: z.string().optional(),
+    errorKind: zMacroExecutionErrorKind.optional().catch(undefined),
+    missingKey: z.string().optional().catch(undefined),
   })
   .transform(({ output, ...item }): LambdaExecutionResultItem => {
     if (!item.success || output === undefined) {
@@ -78,11 +77,19 @@ const LambdaExecutionResultItemSchema = z
 
     const kind =
       output === null ? "null" : Array.isArray(output) ? "an array" : `a ${typeof output}`;
-    return { id: item.id, success: false, error: `Macro output must be an object, not ${kind}` };
+    return {
+      id: item.id,
+      success: false,
+      errorKind: "invalid_output",
+      error: `Macro output must be an object, not ${kind}`,
+    };
   });
 
 export const LambdaExecutionResponseSchema = z.object({
   status: z.enum(["success", "error"]),
   results: z.array(LambdaExecutionResultItemSchema),
   errors: z.array(z.string()).optional(),
+  errorKind: zMacroExecutionErrorKind.optional().catch(undefined),
 });
+
+export type LambdaExecutionResponse = z.infer<typeof LambdaExecutionResponseSchema>;

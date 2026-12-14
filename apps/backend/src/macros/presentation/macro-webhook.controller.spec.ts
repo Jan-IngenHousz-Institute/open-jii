@@ -64,14 +64,16 @@ describe("MacroWebhookController", () => {
         timeout: 10,
       };
 
+      const results = items.map(({ id }) => ({
+        id,
+        macro_id: macroId,
+        success: true,
+        output: { processed: true },
+        codeHash: "a".repeat(64),
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }));
       vi.spyOn(executeMacroBatchUseCase, "execute").mockResolvedValue(
-        success({
-          success: true as const,
-          results: [
-            { id: "item-1", macro_id: macroId, success: true, output: { processed: true } },
-            { id: "item-2", macro_id: macroId, success: true, output: { processed: true } },
-          ],
-        }),
+        success({ success: true as const, results }),
       );
 
       const { signature, timestamp } = signRequest(requestBody);
@@ -84,12 +86,7 @@ describe("MacroWebhookController", () => {
         .send(requestBody);
 
       expect(response.status).toBe(StatusCodes.OK);
-      expect(response.body).toMatchObject({
-        results: expect.arrayContaining([
-          expect.objectContaining({ id: "item-1", success: true }),
-          expect.objectContaining({ id: "item-2", success: true }),
-        ]) as unknown,
-      });
+      expect(response.body).toEqual({ success: true, results });
     });
 
     it("should return 200 with partial failures when some items fail", async () => {

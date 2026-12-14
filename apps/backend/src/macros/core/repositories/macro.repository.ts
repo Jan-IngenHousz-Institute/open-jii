@@ -317,27 +317,9 @@ export class MacroRepository {
     });
   }
 
-  /**
-   * Find a single macro script by ID with read-through caching.
-   * Lean projection — only fetches columns needed for Lambda execution.
-   */
   async findScriptById(id: string): Promise<Result<MacroScript | null>> {
-    return tryCatch(() =>
-      this.cachePort.tryCache<MacroScript>(id, async () => {
-        const rows = await this.database
-          .select({
-            id: macros.id,
-            name: macros.name,
-            language: macros.language,
-            code: macros.code,
-          })
-          .from(macros)
-          .where(eq(macros.id, id))
-          .limit(1);
-
-        return rows.length > 0 ? rows[0] : null;
-      }),
-    );
+    const scripts = await this.findScriptsByIds([id]);
+    return scripts.isFailure() ? scripts : success(scripts.value.get(id.toLowerCase()) ?? null);
   }
 
   async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
@@ -351,11 +333,7 @@ export class MacroRepository {
         .where(eq(macros.id, id))
         .returning(macroColumns);
 
-      // Best-effort cache invalidation — must not mask a successful write
-      void this.cachePort.invalidate(id).catch(() => {
-        // noop
-      });
-
+      await this.invalidateCache(id);
       return results;
     });
   }
@@ -370,12 +348,7 @@ export class MacroRepository {
         return tx.delete(macros).where(eq(macros.id, id)).returning(macroColumns);
       });
 
-      // Best-effort cache invalidation — must not mask a successful write.
-      // Outside the transaction: only invalidate once the delete is committed.
-      void this.cachePort.invalidate(id).catch(() => {
-        // noop — best-effort
-      });
-
+      await this.invalidateCache(id);
       return results;
     });
   }
@@ -409,36 +382,29 @@ export class MacroRepository {
     });
   }
 
-  /**
-   * Find macro scripts by IDs with read-through caching.
-   * Lean projection — only fetches columns needed for Lambda execution.
-   */
+  // A different task can save or delete a live macro without invalidating this
+  // task's cache. Only immutable workbook snapshots are safe to read from it.
   async findScriptsByIds(ids: string[]): Promise<Result<Map<string, MacroScript>>> {
-    if (ids.length === 0) {
-      return success(new Map());
-    }
+    if (ids.length === 0) return success(new Map());
 
-    return tryCatch(() =>
-      this.cachePort.tryCacheMany<MacroScript>(ids, async (missedIds) => {
-        const rows = await this.database
-          .select({
-            id: macros.id,
-            name: macros.name,
-            language: macros.language,
-            code: macros.code,
-          })
-          .from(macros)
-          .where(inArray(macros.id, missedIds));
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({
+          id: macros.id,
+          name: macros.name,
+          language: macros.language,
+          code: macros.code,
+          updatedAt: macros.updatedAt,
+        })
+        .from(macros)
+        .where(inArray(macros.id, ids));
 
-        return new Map(rows.map((r) => [r.id, r]));
-      }),
-    );
+      return new Map(rows.map((row) => [row.id, row]));
+    });
   }
 
-  /**
-   * Invalidate cache for a macro by ID.
-   */
-  async invalidateCache(id: string): Promise<void> {
-    await this.cachePort.invalidate(id);
+  private async invalidateCache(id: string): Promise<void> {
+    // Invalidation runs after commit and cannot undo a successful write.
+    await this.cachePort.invalidate(id).catch(() => undefined);
   }
 }

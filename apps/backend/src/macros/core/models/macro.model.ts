@@ -40,4 +40,5 @@ export type UpdateMacroDto = z.infer<typeof updateMacroSchema>;
 export type MacroDto = z.infer<typeof selectMacroSchema>;
 
 /** Lean projection for Lambda execution — only the columns needed to run a script. */
-export type MacroScript = Pick<MacroDto, "id" | "name" | "language" | "code">;
+export type MacroScript = Pick<MacroDto, "id" | "name" | "language" | "code"> &
+  Partial<Pick<MacroDto, "updatedAt">>;
