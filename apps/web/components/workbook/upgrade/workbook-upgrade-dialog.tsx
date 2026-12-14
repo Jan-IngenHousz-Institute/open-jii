@@ -53,6 +53,8 @@ function issueMessage(
       return t("flow.upgradeDiff.issue.danglingSource", { ref: issue.ref ?? "" });
     case "dangling-branch-goto":
       return t("flow.upgradeDiff.issue.danglingGoto", { ref: issue.ref ?? "" });
+    case "dangling-branch-default":
+      return t("flow.upgradeDiff.issue.danglingDefault", { ref: issue.ref ?? "" });
     case "macro-without-input":
       return t("flow.upgradeDiff.issue.macroWithoutInput", { label });
     case "mixed-sensor-families":

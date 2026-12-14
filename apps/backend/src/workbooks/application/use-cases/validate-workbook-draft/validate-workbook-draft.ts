@@ -28,6 +28,8 @@ const messages = {
     "The condition refers to a missing cell. Set sourceCellId to an existing cell ID.",
   "dangling-branch-goto":
     "The branch jumps to a missing cell. Set gotoCellId to an existing cell ID or remove the jump.",
+  "dangling-branch-default":
+    "The default path is missing. Set defaultPathId to a path on this branch or remove the default.",
   "missing-protocol": "Protocol unavailable. Choose a saved protocol you can open.",
   "missing-macro": "Macro unavailable. Choose a saved macro you can open.",
   "macro-without-input":
@@ -60,7 +62,7 @@ export class ValidateWorkbookDraftUseCase {
       return validationResult("cells", cellDiagnostics(cells, parsed.error.issues));
 
     const references = await this.readableReferences(userId, parsed.data);
-    const { issues } = validateWorkbook(parsed.data, {
+    const { issues, ok } = validateWorkbook(parsed.data, {
       ...references,
       reportEachBranchField: true,
     });
@@ -71,28 +73,8 @@ export class ValidateWorkbookDraftUseCase {
       cellId,
       message: messages[code],
     }));
-    for (const [index, cell] of parsed.data.entries()) {
-      if (
-        cell.type === "branch" &&
-        cell.defaultPathId &&
-        !cell.paths.some((path) => path.id === cell.defaultPathId)
-      ) {
-        diagnostics.push({
-          level: "error",
-          code: "dangling-branch-default",
-          cellId: cell.id,
-          path: ["cells", index, "defaultPathId"],
-          message:
-            "The default path is missing. Set defaultPathId to a path on this branch or remove the default.",
-        });
-      }
-    }
     diagnostics.sort((a, b) => Number(a.level === "warning") - Number(b.level === "warning"));
-    return validationResult(
-      "cells",
-      diagnostics,
-      diagnostics.every((d) => d.level !== "error"),
-    );
+    return validationResult("cells", diagnostics, ok);
   }
 
   private async readableReferences(

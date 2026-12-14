@@ -150,6 +150,7 @@
         "missingMacro": "Makro \"{{label}}\" existiert nicht mehr",
         "danglingSource": "Eine Verzweigungsbedingung verweist auf eine nicht mehr vorhandene Zelle ({{ref}})",
         "danglingGoto": "Eine Verzweigung springt zu einer nicht mehr vorhandenen Zelle ({{ref}})",
+        "danglingDefault": "Eine Verzweigung verwendet noch einen gelöschten Standardpfad ({{ref}}). Wähle einen anderen Standardpfad oder entferne die Auswahl.",
         "macroWithoutInput": "Makro \"{{label}}\" hat keine vorangehende Messung zum Ausführen",
         "mixedFamilies": "Dieses Arbeitsbuch mischt Sensorfamilien ({{detail}}); ein Durchlauf zielt auf ein einzelnes Gerät"
       }

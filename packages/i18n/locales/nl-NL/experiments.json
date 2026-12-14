@@ -147,6 +147,7 @@
         "missingMacro": "Macro \"{{label}}\" bestaat niet meer",
         "danglingSource": "Een branchvoorwaarde verwijst naar een cel die niet meer bestaat ({{ref}})",
         "danglingGoto": "Een branch springt naar een cel die niet meer bestaat ({{ref}})",
+        "danglingDefault": "Een vertakking gebruikt nog een verwijderd pad als standaardpad ({{ref}}). Kies een ander standaardpad of wis de keuze.",
         "macroWithoutInput": "Macro \"{{label}}\" heeft geen voorafgaande meting om op te draaien",
         "mixedFamilies": "Dit werkboek mengt sensorfamilies ({{detail}}); een run richt zich op één apparaat"
       }

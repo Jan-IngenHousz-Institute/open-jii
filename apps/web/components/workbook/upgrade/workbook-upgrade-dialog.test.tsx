@@ -217,6 +217,24 @@ describe("WorkbookUpgradeDialog", () => {
     expect(screen.getByText("flow.upgradeDiff.issue.danglingGoto")).toBeInTheDocument();
   });
 
+  it("blocks an upgrade when a branch still names a removed default path", async () => {
+    mountPinned([]);
+    const branch = createBranchCell({
+      id: "route",
+      defaultPathId: "removed",
+      paths: [{ id: "next", label: "Next", color: "#22c55e", conditions: [] }],
+    });
+    server.mount(contract.workbooks.getWorkbook, {
+      body: createWorkbook({ id: WORKBOOK_ID, cells: [branch] }),
+    });
+
+    renderDialog();
+
+    expect(await screen.findByText("flow.upgradeDiff.issue.danglingDefault")).toBeInTheDocument();
+    expect(screen.getByText("flow.upgradeDiff.verdict.errors")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flow\.confirmUpgrade/ })).toBeDisabled();
+  });
+
   it("warns on mixed sensor families, shows an added cell, and cancels", async () => {
     const protoA = createProtocolCell({
       id: "cell-a",
