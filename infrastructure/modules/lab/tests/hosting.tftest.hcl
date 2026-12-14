@@ -51,6 +51,25 @@ variables {
 run "dev" {
   command = plan
   assert {
+    condition     = aws_cloudwatch_log_group.waf.retention_in_days == 14
+    error_message = "Keep firewall logs for 14 days."
+  }
+  assert {
+    condition = length(aws_wafv2_web_acl_logging_configuration.app.redacted_fields) == 4 && toset([
+      for field in aws_wafv2_web_acl_logging_configuration.app.redacted_fields :
+      length(field.query_string) == 1 ? "query" : one(field.single_header).name
+    ]) == toset(["query", "cookie", "authorization", "referer"])
+    error_message = "Redact query strings and all three sensitive headers."
+  }
+  assert {
+    condition = alltrue([for config in aws_wafv2_web_acl_logging_configuration.app.logging_filter :
+      config.default_behavior == "DROP" && one(config.filter).behavior == "KEEP" &&
+      one(config.filter).requirement == "MEETS_ANY" &&
+      toset([for c in one(config.filter).condition : one(c.action_condition).action]) == toset(["COUNT", "BLOCK"])
+    ]) && length(aws_wafv2_web_acl_logging_configuration.app.logging_filter) == 1
+    error_message = "Keep only counted and blocked requests."
+  }
+  assert {
     condition = aws_cloudfront_function.canonical.code == templatefile("canonical.js.tftpl", {
       canonical_host = jsonencode("lab.dev.openjii.org"), dev = true
     })
@@ -151,6 +170,25 @@ run "prod_live" {
       sender        = "notifications@mail.openjii.org"
       mail_identity = "arn:aws:ses:eu-central-1:123456789012:identity/mail.openjii.org"
     }
+  }
+  assert {
+    condition     = aws_cloudwatch_log_group.waf.retention_in_days == 14
+    error_message = "Keep firewall logs for 14 days."
+  }
+  assert {
+    condition = length(aws_wafv2_web_acl_logging_configuration.app.redacted_fields) == 4 && toset([
+      for field in aws_wafv2_web_acl_logging_configuration.app.redacted_fields :
+      length(field.query_string) == 1 ? "query" : one(field.single_header).name
+    ]) == toset(["query", "cookie", "authorization", "referer"])
+    error_message = "Redact query strings and all three sensitive headers."
+  }
+  assert {
+    condition = alltrue([for config in aws_wafv2_web_acl_logging_configuration.app.logging_filter :
+      config.default_behavior == "DROP" && one(config.filter).behavior == "KEEP" &&
+      one(config.filter).requirement == "MEETS_ANY" &&
+      toset([for c in one(config.filter).condition : one(c.action_condition).action]) == toset(["COUNT", "BLOCK"])
+    ]) && length(aws_wafv2_web_acl_logging_configuration.app.logging_filter) == 1
+    error_message = "Keep only counted and blocked requests."
   }
   assert {
     condition = alltrue([for k in ["LAB_ENVIRONMENT", "BETTER_AUTH_URL", "OPENJII_AUTH_URL", "OPENJII_LOGIN_URL", "OPENJII_SESSION_COOKIE", "OPENJII_ADMIN_ORG_ID"] :
