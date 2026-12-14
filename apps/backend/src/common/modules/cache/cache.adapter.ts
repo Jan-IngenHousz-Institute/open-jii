@@ -176,7 +176,7 @@ export class CacheAdapter implements MacroCachePort, MetricsCachePort, Experimen
     generation: number,
     isComplete: ((value: NonNullable<R>) => boolean) | undefined,
   ): Promise<R> {
-    const value: R = await (privateRead.getStore() ? privateRead.run({}, fetchFn) : fetchFn());
+    const value: R = await privateRead.exit(fetchFn);
 
     const mayStore =
       value !== null && value !== undefined && (await this.mayReplace(cacheKey, value, isComplete));

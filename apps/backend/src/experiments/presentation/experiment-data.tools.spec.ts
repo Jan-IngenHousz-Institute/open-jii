@@ -95,6 +95,20 @@ describe("ExperimentDataTools", () => {
     expect(columns).toHaveBeenCalledTimes(6);
   });
 
+  it("includes the caller lookup in the deadline and does not start a late read", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(app.module.get(McpCaller), "resolve").mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(user), 31_000)),
+    );
+    const source = vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor");
+    const promise = app.module.get(ExperimentDataTools).readExperimentRows(input, context);
+    const refusal = expect(promise).rejects.toThrow(/timed out.*fewer rows/);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await refusal;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(source).not.toHaveBeenCalled();
+  });
+
   it("applies one 30-second budget to the listing and the read, aborting a stalled query", async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;
@@ -104,7 +118,7 @@ describe("ExperimentDataTools", () => {
     const read = vi
       .spyOn(app.module.get(GetExperimentDataUseCase), "execute")
       .mockImplementation(() => {
-        signal = privateRead.getStore()?.signal;
+        signal = privateRead.getStore();
         return new Promise(() => undefined);
       });
 

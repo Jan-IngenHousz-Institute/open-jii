@@ -358,7 +358,7 @@ describe("DatabricksSqlService", () => {
       expect(result.value.truncated).toBe(true);
     });
 
-    it("omits a private read's SQL and the statement error that quotes its filters", async () => {
+    it("requests warehouse cancellation at a private read's deadline", async () => {
       nock(databricksHost).post(DatabricksAuthService.TOKEN_ENDPOINT).reply(200, {
         access_token: MOCK_ACCESS_TOKEN,
         expires_in: MOCK_EXPIRES_IN,
@@ -376,18 +376,13 @@ describe("DatabricksSqlService", () => {
         .reply(200, {
           status: { state: "FAILED", error: { message: statement, error_code: "BAD_REQUEST" } },
         });
-      const debug = vi.spyOn(Logger.prototype, "debug");
-      const errors = vi.spyOn(Logger.prototype, "error");
-
-      const result = await privateRead.run({ signal: new AbortController().signal }, () =>
+      const result = await privateRead.run(new AbortController().signal, () =>
         sqlService.executeSqlQuery(schemaName, statement),
       );
 
       expect(request.isDone()).toBe(true);
       assertFailure(result);
       expect(result.error.code).toBe("INVALID_SQL_QUERY");
-      expect(errors).toHaveBeenCalled();
-      expect(JSON.stringify([debug.mock.calls, errors.mock.calls])).not.toContain("private-filter");
     });
 
     it("should handle SQL execution errors", async () => {

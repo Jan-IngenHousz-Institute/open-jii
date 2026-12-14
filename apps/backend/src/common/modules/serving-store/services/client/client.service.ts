@@ -28,11 +28,11 @@ class StoreDriverLogger implements ClickHouseLogger {
   info = () => undefined;
 
   warn({ module, message }: LogParams) {
-    if (!privateRead.getStore()) this.logger.warn({ module, msg: message });
+    this.logger.warn({ module, msg: message });
   }
 
   error({ module, message }: LogParams) {
-    if (!privateRead.getStore()) this.logger.error({ module, msg: message });
+    this.logger.error({ module, msg: message });
   }
 }
 
@@ -187,7 +187,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
     take: (row: unknown[]) => boolean,
     signal?: AbortSignal,
   ): Promise<Result<{ complete: boolean }>> {
-    const deadline = privateRead.getStore()?.signal;
+    const deadline = privateRead.getStore();
     if (deadline) signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const client = this.client;
     if (client === null) {
@@ -251,7 +251,7 @@ export class ServingStoreClientService implements OnModuleDestroy {
       msg: "Serving store query failed",
       errorCode: ErrorCodes.SERVING_STORE_QUERY_FAILED,
       operation: "query",
-      ...(!privateRead.getStore() && { error }),
+      error,
     });
 
     const isStoreTimeout = error instanceof ClickHouseError && error.type === "TIMEOUT_EXCEEDED";

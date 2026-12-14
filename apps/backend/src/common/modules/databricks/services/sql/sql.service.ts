@@ -76,7 +76,7 @@ export class DatabricksSqlService {
       errorCode: ErrorCodes.DATABRICKS_SQL_FAILED,
       operation: "executeSqlQuery",
       kind,
-      ...(!privateRead.getStore() && { detail }),
+      detail,
     });
     return DatabricksSqlService.FAILURES[kind]();
   }
@@ -100,10 +100,13 @@ export class DatabricksSqlService {
         }
 
         const token = tokenResult.value;
-        const read = privateRead.getStore();
-        if (!read) {
-          this.logger.debug(`Executing SQL query in schema ${schemaName}: ${sqlStatement}`);
-        }
+        const signal = privateRead.getStore();
+        this.logger.debug({
+          msg: "Executing SQL query",
+          operation: "executeSqlQuery",
+          schemaName,
+          sqlStatement,
+        });
 
         const host = this.configService.getHost();
         const statementUrl = `${host}${DatabricksSqlService.SQL_STATEMENTS_ENDPOINT}/`;
@@ -112,7 +115,7 @@ export class DatabricksSqlService {
           warehouse_id: this.configService.getWarehouseId(),
           schema: schemaName,
           catalog: this.configService.getCatalogName(),
-          wait_timeout: read?.signal ? "30s" : DatabricksSqlService.WAIT_TIMEOUT,
+          wait_timeout: signal ? "30s" : DatabricksSqlService.WAIT_TIMEOUT,
           on_wait_timeout: "CANCEL",
           disposition: "INLINE",
           format: "JSON_ARRAY",
@@ -130,7 +133,7 @@ export class DatabricksSqlService {
                 Authorization: `Bearer ${token}`,
                 "Content-Type": "application/json",
               },
-              signal: read?.signal,
+              signal,
               timeout: 60000, // Longer timeout for SQL queries
             },
           );
@@ -170,7 +173,7 @@ export class DatabricksSqlService {
           msg: "Failed to execute SQL query",
           errorCode: ErrorCodes.DATABRICKS_SQL_FAILED,
           operation: "executeSqlQuery",
-          ...(!privateRead.getStore() && { error }),
+          error,
         });
         // Preserve AppError instances (e.g. badRequest for invalid column references)
         if (error instanceof AppError) {
@@ -216,7 +219,7 @@ export class DatabricksSqlService {
     try {
       const response: AxiosResponse<ResultChunk> = await this.httpService.axiosRef.get(url, {
         headers: { Authorization: `Bearer ${token}` },
-        signal: privateRead.getStore()?.signal,
+        signal: privateRead.getStore(),
         timeout: remainingMs,
       });
       return response.data;

@@ -37,6 +37,26 @@ export const isAgentLogMessage = oneOf([
   "Listing workbooks",
   "Listing workbook versions",
   "Workbook version not found in workbook",
+  "Getting experiment tables metadata",
+  "Querying experiment table metadata",
+  "Read experiment tables from the store",
+  "Failed to get experiment table metadata",
+  "Failed to resolve macro display names, falling back to IDs",
+  "Looking up table columns",
+  "Getting experiment data",
+  "Experiment not found",
+  "Experiment data query failed",
+  "Experiment data read",
+  "Could not read the table's newest row time; the page carries none",
+  "Serving store query failed",
+  "Executing SQL query",
+  "Warehouse statement completed",
+  "Warehouse statement failed",
+  "Failed to execute SQL query",
+  "Requesting new Databricks OAuth token",
+  "Successfully obtained Databricks OAuth token",
+  "Failed to obtain Databricks access token",
+  "Failed to obtain access token",
 ]);
 
 const matches = (pattern: RegExp) => (value: unknown) =>
@@ -44,6 +64,16 @@ const matches = (pattern: RegExp) => (value: unknown) =>
 const isTraceRoot = matches(/^1-[0-9a-f]{8}-[0-9a-f]{24}$/);
 
 export const isRequestId = (value: unknown) => isUuid(value) || isTraceRoot(value);
+
+const experimentReads = [
+  "getExperimentTables",
+  "getExperimentTableMetadata",
+  "getExperimentTableColumns",
+  "getExperimentData",
+  "getTableData",
+];
+const isExperimentRead = oneOf(experimentReads);
+const isDataOperation = oneOf([...experimentReads, "query", "executeSqlQuery", "getAccessToken"]);
 
 const isHttpMethod = oneOf(METHODS);
 const isEnrolledOperationName = oneOf(ENROLLED_OPERATIONS.map(({ name }) => name));
@@ -62,16 +92,18 @@ function isAgentRequestBinding(value: unknown): boolean {
   );
 }
 
+type AgentFieldRule = (value: unknown, fields: Record<string, unknown>) => boolean;
+
 /**
  * Fields used by the call record and by failure diagnostics. Each key has its own value rule.
  * The "not-found" reason comes from CanAccessGuard.
  */
-export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
+export const AGENT_LOG_FIELDS = new Map<string, AgentFieldRule>([
   ["msg", isAgentLogMessage],
   ["context", isClassName],
   ["tool", oneOf([...TOOL_NAMES, UNKNOWN_TARGET])],
   ["resource", oneOf([...zFetchItemType.options, UNKNOWN_TARGET])],
-  ["operation", isEnrolledOperationName],
+  ["operation", (value) => isEnrolledOperationName(value) || isDataOperation(value)],
   ["clientId", (value) => typeof value === "string" && value === agentLogClientId(agentCaller())],
   ["userId", (value) => isUuid(value) && value === agentCaller()?.extra?.userId],
   ["outcome", oneOf(MCP_CALL_OUTCOMES)],
@@ -82,6 +114,10 @@ export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
     "status",
     (value) => typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599,
   ],
+  // Other operations, including fetch, also log experiment IDs supplied by their callers.
+  ["experimentId", (value, fields) => isExperimentRead(fields.operation) && isUuid(value)],
+  ["source", oneOf(["store", "warehouse"])],
+  ["kind", oneOf(["STATEMENT_REFUSED", "STATEMENT_FAILED", "REQUEST_FAILED"])],
   ["errorCode", isErrorCode],
   ["errorName", isClassName],
   ["databaseCode", matches(/^[0-9A-Z]{5}$/)],
@@ -90,6 +126,6 @@ export const AGENT_LOG_FIELDS = new Map<string, (value: unknown) => boolean>([
 
 export function agentLogFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(fields).filter(([key, value]) => AGENT_LOG_FIELDS.get(key)?.(value)),
+    Object.entries(fields).filter(([key, value]) => AGENT_LOG_FIELDS.get(key)?.(value, fields)),
   );
 }

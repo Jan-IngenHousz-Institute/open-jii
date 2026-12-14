@@ -1301,7 +1301,7 @@ export class ExperimentDataRepository {
 
   private executeQuery(shape: TableShape, query: TableQuery): Promise<Result<SchemaData>> {
     // A caller's deadline must not cancel an identical read for another caller.
-    if (privateRead.getStore()) return this.reads(shape).runQuery(query);
+    if (privateRead.getStore()) return this.runQuery(shape, query);
     const key = `${shape.source}:${JSON.stringify(query)}`;
     const running = this.readsInFlight.get(key);
     if (running !== undefined) {

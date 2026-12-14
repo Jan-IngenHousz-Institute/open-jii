@@ -4,6 +4,7 @@ import { ConflictException, ForbiddenException, Logger } from "@nestjs/common";
 import type { ModulesContainer } from "@nestjs/core";
 import type { McpRegistry } from "@nestjs/mcp";
 import { PinoLogger } from "nestjs-pino";
+import nock from "nock";
 import { request as httpRequest } from "node:http";
 import type { Socket } from "node:net";
 import { Readable } from "node:stream";
@@ -21,6 +22,11 @@ import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/agent-log-fields";
 import { agentLogClientId, runAsAgent } from "../common/config/agent-requests";
+import { DatabricksAuthService } from "../common/modules/databricks/services/auth/auth.service";
+import { DatabricksSqlService } from "../common/modules/databricks/services/sql/sql.service";
+import { ServingStoreClientService } from "../common/modules/serving-store/services/client/client.service";
+import { assertFailure, success } from "../common/utils/fp-utils";
+import { ExperimentDataSourceService } from "../experiments/application/services/experiment-data-source.service";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
@@ -423,6 +429,9 @@ describe("a log line written during an agent's request", () => {
     ["tool", sentinel],
     ["resource", `openjii://experiment/${sentinel}`],
     ["operation", sentinel],
+    ["experimentId", sentinel],
+    ["source", sentinel],
+    ["kind", sentinel],
     ["clientId", "https://other.example.org/oauth-client.json"],
     ["userId", "34a948d7-69ee-435e-81e1-12d13ec72bc5"],
     ["outcome", sentinel],
@@ -440,6 +449,22 @@ describe("a log line written during an agent's request", () => {
     const written = asAgent(() => PinoLogger.root.info({ msg: MCP_CALL_MESSAGE, [key]: value }));
     expect(written).toEqual([expect.objectContaining({ msg: MCP_CALL_MESSAGE })]);
     expect(written[0]).not.toHaveProperty(key);
+  });
+
+  it("keeps the store failure category without the statement or driver error", async () => {
+    const store = app.module.get(ServingStoreClientService);
+    const result = await runAsAgent({ token: "unused", clientId: agent, scopes: [] }, () =>
+      store.query("SELECT nonexistent_private_filter_column"),
+    );
+    assertFailure(result);
+    expect(lines()).toContainEqual(
+      expect.objectContaining({
+        msg: "Serving store query failed",
+        operation: "query",
+        errorCode: "SERVING_STORE_QUERY_FAILED",
+      }),
+    );
+    expect(written.join("")).not.toContain("nonexistent_private_filter_column");
   });
 
   it("drops what a child logger created during the request binds outside the allowed fields", () => {
@@ -544,6 +569,54 @@ describe("the record's boundary", () => {
 describe.each(Object.keys(REVISIONS) as Revision[])(
   "MCP call records over the %s revision",
   (revision) => {
+    it("keeps the failed metadata lookup and its experiment ID without the warehouse statement or error", async () => {
+      const userId = await app.createTestUser();
+      const {
+        experiment: { id },
+      } = await app.createExperiment({ name: "Trial", userId });
+      vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor").mockResolvedValue(
+        "warehouse",
+      );
+      vi.spyOn(app.module.get(DatabricksAuthService), "getAccessToken").mockResolvedValue(
+        success("synthetic-token"),
+      );
+      const warehouse = nock(`${process.env.DATABRICKS_HOST}`)
+        .post(DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/")
+        .reply(200, {
+          status: {
+            state: "FAILED",
+            error: { message: "SELECT private_measurement", error_code: "INTERNAL_ERROR" },
+          },
+        });
+      const client = await connect(userId, revision);
+      const name = TOOL_REGISTRY.list_experiment_tables.name;
+      try {
+        await answer(client.callTool({ name, arguments: { id } }));
+      } finally {
+        await client.close();
+      }
+      expect(warehouse.isDone()).toBe(true);
+      expect(records()).toEqual([record(name, userId, "failed", "error")]);
+      expect(mcpLines()).toContainEqual(
+        expect.objectContaining({
+          msg: "Failed to get experiment table metadata",
+          experimentId: id,
+          operation: "getExperimentTables",
+        }),
+      );
+      expect(mcpLines()).toContainEqual(
+        expect.objectContaining({
+          msg: "Warehouse statement failed",
+          operation: "executeSqlQuery",
+          kind: "STATEMENT_FAILED",
+        }),
+      );
+      const sent = JSON.stringify([written, await exceptionProperties()]);
+      expect(sent).not.toMatch(
+        /private_measurement|experiment_table_metadata_view|synthetic-token/,
+      );
+    });
+
     it("writes one line per call or address read, with its outcome", async () => {
       const userId = await app.createTestUser();
       const owner = await app.createTestUser();

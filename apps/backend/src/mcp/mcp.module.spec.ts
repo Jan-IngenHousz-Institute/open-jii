@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { HttpException, Logger } from "@nestjs/common";
+import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { HttpAdapterHost } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
@@ -59,6 +59,7 @@ import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
+const written: string[] = [];
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
@@ -76,13 +77,17 @@ beforeAll(async () => {
   }));
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
-  await app.setup({ useProductionBodyParser: true });
+  await app.setup({
+    useProductionBodyParser: true,
+    logTo: { write: (line) => written.push(line) },
+  });
   webBaseUrl = app.module.get(ConfigService).getOrThrow<string>("email.baseUrl");
 });
 
 beforeEach(async () => {
   await app.beforeEach();
   app.sessionLookup.mockClear();
+  written.length = 0;
 });
 
 afterAll(async () => {
@@ -682,7 +687,16 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
   it("uses the same pseudonyms as the public Data tab through the last filtered page and keeps rows and filters out of logs", async () => {
     const { id, owner } = await seed("public");
     const reader = await app.createTestUser();
-    const client = await connectMcpClient(app.application, { token: await tokenFor(reader), era });
+    // The in-process test client skips the middleware that scopes the agent log policy.
+    const client = new Client(
+      { name: "openjii-data-spec", version: "1.0" },
+      { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+        requestInit: { headers: { Authorization: `Bearer ${await tokenFor(reader)}` } },
+      }),
+    );
     const columns = ["id", "contributor", "device_name"];
     const filters = [{ column: "device_name", operator: "equals", value: "measurement-marker" }];
     try {
@@ -707,9 +721,7 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
         .parse(JSON.parse(masked));
       expect(JSON.parse(masked)).toEqual({ id: pseudonym, name: pseudonym, avatar: null });
 
-      const logs = (["log", "debug", "warn", "error", "verbose"] as const).map((level) =>
-        vi.spyOn(Logger.prototype, level),
-      );
+      written.length = 0;
       const call = (args: Record<string, unknown>) =>
         client.callTool({ name: read, arguments: { id, tableName, columns, filters, ...args } });
       const full = await client.callTool({ name: read, arguments: { id, tableName, pageSize: 1 } });
@@ -767,7 +779,7 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
         "The read timed out. Ask for fewer rows with a smaller pageSize.",
       );
 
-      const recorded = JSON.stringify(logs.flatMap((log) => log.mock.calls));
+      const recorded = written.join("\n");
       expect(recorded).toContain("getExperimentData");
       for (const value of [owner, contributor.name, contributor.image, "unknown-table-marker"]) {
         expect(JSON.stringify([full, first, last])).not.toContain(value);

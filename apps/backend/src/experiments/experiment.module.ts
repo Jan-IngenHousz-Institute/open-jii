@@ -63,6 +63,7 @@ import { GetDistinctColumnValuesUseCase } from "./application/use-cases/experime
 import { GetExperimentDataUseCase } from "./application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GetExperimentTableColumnsUseCase } from "./application/use-cases/experiment-data/get-experiment-table-columns";
 import { GetExperimentTablesUseCase } from "./application/use-cases/experiment-data/get-experiment-tables";
+import { ReadAgentExperimentDataUseCase } from "./application/use-cases/experiment-data/read-agent-experiment-data";
 import { WatchExperimentTablesUseCase } from "./application/use-cases/experiment-data/watch-experiment-tables";
 import { CreateJoinCodeUseCase } from "./application/use-cases/experiment-join-codes/create-join-code";
 import { GetJoinCodeUseCase } from "./application/use-cases/experiment-join-codes/get-join-code";
@@ -292,6 +293,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
 
     // Experiment data use cases
     ExperimentDataTools,
+    ReadAgentExperimentDataUseCase,
     GetExperimentDataUseCase,
     GetExperimentTablesUseCase,
     WatchExperimentTablesUseCase,

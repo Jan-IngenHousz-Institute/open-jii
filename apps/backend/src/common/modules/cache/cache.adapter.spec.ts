@@ -37,13 +37,13 @@ describe("CacheAdapter", () => {
   });
 
   describe("tryCache", () => {
-    it("keeps a shared load private without giving it one caller's deadline", async () => {
+    it("runs a shared load without one caller's deadline", async () => {
       const signal = new AbortController().signal;
-      await privateRead.run({ signal }, async () => {
+      await privateRead.run(signal, async () => {
         const load = vi.fn(() => Promise.resolve(privateRead.getStore()));
         const context = await cacheAdapter.tryCache("shared-columns", load);
-        expect(context).toEqual({});
-        expect(privateRead.getStore()?.signal).toBe(signal);
+        expect(context).toBeUndefined();
+        expect(privateRead.getStore()).toBe(signal);
       });
     });
 
