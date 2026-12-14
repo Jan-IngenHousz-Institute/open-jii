@@ -110,12 +110,12 @@ it("reserves one pending write, replays a finished result and rejects changed in
     {
       ...pending,
       outcome: "succeeded",
-      targetName: response.name,
       targetId: workbookId,
       afterRevision: "1",
     },
   ]);
   const activity = await app.database.select().from(agentWrites);
+  expect(activity[0]).not.toHaveProperty("targetName");
   expect(JSON.stringify(activity)).not.toContain("private workbook content");
   expect(JSON.stringify(activity)).not.toContain("private label");
   expect((await store.listForClient(userId, randomUUID())).totalCount).toBe(0);

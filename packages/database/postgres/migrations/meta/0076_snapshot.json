@@ -395,12 +395,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "target_name": {
-          "name": "target_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "before_revision": {
           "name": "before_revision",
           "type": "text",

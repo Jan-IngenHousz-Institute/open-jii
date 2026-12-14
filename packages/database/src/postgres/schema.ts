@@ -1749,7 +1749,6 @@ export const agentWrites = pgTable(
       .default("pending")
       .notNull(),
     targetId: uuid("target_id"),
-    targetName: text("target_name"),
     beforeRevision: text("before_revision"),
     afterRevision: text("after_revision"),
     requestId: text("request_id").notNull(),

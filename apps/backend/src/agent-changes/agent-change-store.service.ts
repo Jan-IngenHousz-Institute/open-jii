@@ -80,8 +80,7 @@ export class AgentChangeStore implements McpChangeStore {
   ) {}
 
   async begin(request: StartWrite) {
-    const { userId, clientId, operation, replayAction, idempotencyKey, requestHash, ...details } =
-      request;
+    const { userId, clientId, operation, replayAction, idempotencyKey, requestHash } = request;
     return this.db.transaction(async (tx) => {
       const key = idempotencyKey && {
         userId,
@@ -119,7 +118,16 @@ export class AgentChangeStore implements McpChangeStore {
       }
       const [write] = await tx
         .insert(agentWrites)
-        .values({ userId, clientId, operation, ...details })
+        .values({
+          userId,
+          clientId,
+          operation,
+          clientName: request.clientName,
+          targetKind: request.targetKind,
+          targetId: request.targetId,
+          beforeRevision: request.beforeRevision,
+          requestId: request.requestId,
+        })
         .returning({ id: agentWrites.id });
       if (key) await tx.insert(agentCreateRequests).values({ ...key, writeId: write.id });
       return { replayed: false as const, writeId: write.id };
@@ -156,7 +164,6 @@ export class AgentChangeStore implements McpChangeStore {
             : {
                 outcome: result.outcome,
                 targetId: result.targetId,
-                targetName: result.targetName,
                 afterRevision: result.afterRevision,
               },
         )
@@ -169,8 +176,7 @@ export class AgentChangeStore implements McpChangeStore {
         if (
           prior?.outcome === "succeeded" &&
           prior.targetId === result.targetId &&
-          prior.afterRevision === result.afterRevision &&
-          prior.targetName === (result.targetName ?? null)
+          prior.afterRevision === result.afterRevision
         )
           return;
         throw new ORPCError("CONFLICT");
@@ -216,7 +222,6 @@ export class AgentChangeStore implements McpChangeStore {
         zAgentWrite.parse({
           ...row,
           createdAt: row.createdAt.toISOString(),
-          targetName: row.targetName ?? undefined,
         }),
       ),
     };

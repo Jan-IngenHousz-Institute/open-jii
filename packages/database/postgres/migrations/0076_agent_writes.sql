@@ -31,7 +31,6 @@ CREATE TABLE "agent_writes" (
 	"target_kind" text NOT NULL,
 	"outcome" text DEFAULT 'pending' NOT NULL,
 	"target_id" uuid,
-	"target_name" text,
 	"before_revision" text,
 	"after_revision" text,
 	"request_id" text NOT NULL,
