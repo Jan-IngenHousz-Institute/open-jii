@@ -143,7 +143,7 @@ export function PeoplePicker<V>({
             key={row.key}
             type="button"
             variant="ghost"
-            disabled={row.unavailableReason !== null}
+            disabled={disabled || row.unavailableReason !== null}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               onPick(row.value);

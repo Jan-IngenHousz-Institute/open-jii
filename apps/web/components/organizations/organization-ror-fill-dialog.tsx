@@ -74,12 +74,15 @@ export function OrganizationRorFillDialog({
   record,
   onClose,
   onLinked,
+  disabled,
   returnFocus,
 }: {
   organization: OrganizationProfile;
   record: RorOrganization;
   onClose: () => void;
   onLinked: (profile: OrganizationProfile, fill: OrganizationRorFillField[]) => void;
+  /** Holds back the link while the profile form saves, without closing the dialog. */
+  disabled: boolean;
   /** Where focus goes once the dialog has closed; it has no trigger to return to. */
   returnFocus: () => void;
 }) {
@@ -212,14 +215,14 @@ export function OrganizationRorFillDialog({
           <Button
             variant={ticked.length > 0 ? "outline" : "default"}
             onClick={() => submit([])}
-            disabled={isPending}
+            disabled={isPending || disabled}
           >
             {t("organizations.ror.dialog.linkOnly")}
           </Button>
           {ticked.length > 0 ? (
             <Button
               onClick={() => submit(FILL_FIELDS.filter((field) => ticked.includes(field)))}
-              disabled={isPending}
+              disabled={isPending || disabled}
             >
               {t("organizations.ror.dialog.linkAndFill", { count: ticked.length })}
             </Button>

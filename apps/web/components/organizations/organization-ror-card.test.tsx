@@ -32,7 +32,7 @@ const MARINE = createRorOrganization({
 function renderCard(overrides: Partial<OrganizationProfile> = {}) {
   const organization = createOrganizationProfile({ id: "org-1", rorId: null, ...overrides });
   const { container } = render(
-    <OrganizationRorCard organization={organization} onLinked={vi.fn()} />,
+    <OrganizationRorCard organization={organization} onLinked={vi.fn()} disabled={false} />,
   );
   return { card: within(container), container };
 }
@@ -283,5 +283,72 @@ describe("<OrganizationRorCard />", () => {
       );
       expect(fillDialog()).toContainElement(document.activeElement as HTMLElement);
     });
+  });
+});
+
+describe("<OrganizationRorCard /> while the profile saves", () => {
+  function renderSwitchable() {
+    const organization = createOrganizationProfile({ id: "org-1", rorId: null });
+    const view = render(
+      <OrganizationRorCard organization={organization} onLinked={vi.fn()} disabled={false} />,
+    );
+    return {
+      card: within(view.container),
+      setDisabled: (disabled: boolean) =>
+        view.rerender(
+          <OrganizationRorCard
+            organization={organization}
+            onLinked={vi.fn()}
+            disabled={disabled}
+          />,
+        ),
+    };
+  }
+
+  it("lets no result be picked from a dropdown already open", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    const { card, setDisabled } = renderSwitchable();
+    await user.type(searchBox(card), "marine");
+    const row = await within(dropdown()).findByRole(
+      "button",
+      { name: /Wageningen Marine Research/u },
+      FIND,
+    );
+
+    setDisabled(true);
+
+    expect(searchBox(card)).toBeDisabled();
+    expect(row).toBeDisabled();
+    await user.click(row);
+    expect(fillDialog()).toBeNull();
+  });
+
+  it("keeps an open fill dialog open with its link buttons disabled, until the save ends", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    const link = server.mount(contract.organizations.linkOrganizationRor, {
+      body: createOrganizationProfile({ id: "org-1", rorId: MARINE.rorId }),
+    });
+    const { card, setDisabled } = renderSwitchable();
+    await user.type(searchBox(card), "marine");
+    await user.click(
+      await within(dropdown()).findByRole("button", { name: /Wageningen Marine Research/u }, FIND),
+    );
+
+    setDisabled(true);
+
+    // Still open: the save only holds the link back.
+    const dialog = screen.getByRole("dialog", { name: /organizations\.ror\.dialog\.title/u });
+    const linkOnly = within(dialog).getByRole("button", {
+      name: "organizations.ror.dialog.linkOnly",
+    });
+    expect(linkOnly).toBeDisabled();
+    await user.click(linkOnly);
+    expect(link.called).toBe(false);
+
+    setDisabled(false);
+
+    expect(linkOnly).toBeEnabled();
   });
 });

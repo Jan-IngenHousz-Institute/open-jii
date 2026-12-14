@@ -320,3 +320,76 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
     });
   });
 });
+
+describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
+  afterEach(() => {
+    mockSession(null);
+    update().mockResolvedValue({ data: null, error: null });
+  });
+
+  /** Renders the settings and sends a Save that answers only when released. */
+  async function renderWithHeldSave(saved: Partial<OrganizationProfile>) {
+    const user = userEvent.setup();
+    mockSession({ id: "user-1" });
+    mountProfile({ role: "owner", ...saved });
+    server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
+    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    let release = () => undefined as void;
+    update().mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = () => resolve({ data: null, error: null });
+      }) as ReturnType<typeof authClient.organization.update>,
+    );
+
+    const { container } = render(<OrganizationSettingsSurface organizationId="org-1" />);
+    const form = within(container);
+    await user.type(await form.findByLabelText("organizations.fields.name"), " II");
+    await user.click(form.getByRole("button", { name: "common.save" }));
+    await waitFor(() => expect(update()).toHaveBeenCalled());
+    return { user, form, release };
+  }
+
+  it("holds back the ROR search until the Save settles", async () => {
+    const search = server.mount(contract.ror.searchRorOrganizations, {
+      body: { organizations: [createRorOrganization()] },
+    });
+    const link = server.mount(contract.organizations.linkOrganizationRor, {
+      body: createOrganizationProfile({ id: "org-1", rorId: "04qw24q55" }),
+    });
+
+    const { user, form, release } = await renderWithHeldSave({ rorId: null });
+    const box = form.getByRole("textbox", { name: "organizations.ror.searchLabel" });
+
+    expect(box).toBeDisabled();
+    await user.type(box, "wagen");
+    expect(box).toHaveValue("");
+    expect(search.called).toBe(false);
+    expect(link.called).toBe(false);
+
+    release();
+
+    await waitFor(() => expect(box).toBeEnabled(), { timeout: 2000 });
+    await user.type(box, "wagen");
+    expect(
+      await screen.findByRole("button", { name: /Wageningen University/u }, { timeout: 2000 }),
+    ).toBeEnabled();
+  });
+
+  it("holds back Remove link until the Save settles", async () => {
+    const unlink = server.mount(contract.organizations.unlinkOrganizationRor, {
+      status: 200,
+      body: createOrganizationProfile({ id: "org-1", rorId: null }),
+    });
+
+    const { user, form, release } = await renderWithHeldSave({ rorId: "04qw24q55" });
+    const remove = form.getByRole("button", { name: "organizations.ror.removeLink" });
+
+    expect(remove).toBeDisabled();
+    await user.click(remove);
+    expect(unlink.called).toBe(false);
+
+    release();
+
+    await waitFor(() => expect(remove).toBeEnabled(), { timeout: 2000 });
+  });
+});

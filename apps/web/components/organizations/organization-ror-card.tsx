@@ -29,9 +29,12 @@ import { OrganizationRorFillDialog } from "./organization-ror-fill-dialog";
 export function OrganizationRorCard({
   organization,
   onLinked,
+  disabled,
 }: {
   organization: OrganizationProfile;
   onLinked: (profile: OrganizationProfile, fill: OrganizationRorFillField[]) => void;
+  /** While the profile form saves: its answer would put back what a link fills in. */
+  disabled: boolean;
 }) {
   const { t } = useTranslation();
   // Held here rather than in the search, which unmounts as soon as the link lands.
@@ -55,9 +58,15 @@ export function OrganizationRorCard({
           rorId={organization.rorId}
           addressRef={addressRef}
           onRemove={() => setFocusSearchOnMount(true)}
+          disabled={disabled}
         />
       ) : (
-        <RorSearch onPick={setPicked} inputRef={searchRef} focusOnMount={focusSearchOnMount} />
+        <RorSearch
+          onPick={setPicked}
+          inputRef={searchRef}
+          focusOnMount={focusSearchOnMount}
+          disabled={disabled}
+        />
       )}
 
       {picked ? (
@@ -67,6 +76,7 @@ export function OrganizationRorCard({
           record={picked}
           onClose={() => setPicked(null)}
           onLinked={onLinked}
+          disabled={disabled}
           // Whichever is mounted: the address after a link, the search box otherwise.
           returnFocus={() => (addressRef.current ?? searchRef.current)?.focus()}
         />
@@ -80,11 +90,13 @@ function LinkedRecord({
   rorId,
   addressRef,
   onRemove,
+  disabled,
 }: {
   organizationId: string;
   rorId: string;
   addressRef: RefObject<HTMLAnchorElement | null>;
   onRemove: () => void;
+  disabled: boolean;
 }) {
   const { t } = useTranslation();
   const { data: record, isError } = useRorOrganization(rorId);
@@ -121,7 +133,7 @@ function LinkedRecord({
         variant="ghost"
         size="sm"
         className="self-start"
-        disabled={isUnlinking}
+        disabled={disabled || isUnlinking}
         onClick={() => {
           onRemove();
           unlink({ id: organizationId });
@@ -138,11 +150,13 @@ function RorSearch({
   onPick,
   inputRef,
   focusOnMount,
+  disabled,
 }: {
   onPick: (record: RorOrganization) => void;
   inputRef: RefObject<HTMLInputElement | null>;
   /** After Remove link, which replaced the focused button with this search. */
   focusOnMount: boolean;
+  disabled: boolean;
 }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
@@ -186,6 +200,7 @@ function RorSearch({
       onPick={onPick}
       emptyMessage={t("organizations.ror.noMatch")}
       inputRef={inputRef}
+      disabled={disabled}
     />
   );
 }

@@ -219,10 +219,13 @@ export class RorOrganizationsService {
     return this.now() < this.pausedUntil;
   }
 
-  /** Logged once per 429, not again for the questions refused while paused. */
+  /**
+   * Logged once per 429, not again for the questions refused while paused. Requests in flight
+   * together can answer different `Retry-After` values, so the later end is kept.
+   */
   private pause(error: AxiosError): AppError {
     const pauseMs = rorPauseMs(error.response?.headers["retry-after"], this.now());
-    this.pausedUntil = this.now() + pauseMs;
+    this.pausedUntil = Math.max(this.pausedUntil, this.now() + pauseMs);
     this.logger.warn({
       msg: "ROR is rate limiting us, pausing every call to it",
       operation: "pauseRor",

@@ -276,7 +276,11 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
         </form>
       </Card>
 
-      <OrganizationRorCard organization={organization} onLinked={applyRorFill} />
+      <OrganizationRorCard
+        organization={organization}
+        onLinked={applyRorFill}
+        disabled={isSaving}
+      />
 
       <Card padding="none" className="p-5">
         <div className="space-y-0.5">

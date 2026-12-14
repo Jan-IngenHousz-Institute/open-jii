@@ -447,6 +447,36 @@ describe("RorOrganizationsService", () => {
       expect(service.pausedUntil - START).toBe(expected);
     });
 
+    it.each([
+      ["300 then 30", "300", "30"],
+      ["30 then 300", "30", "300"],
+    ])(
+      "keeps the later end when two searches in flight answer 429 with %s",
+      async (_, first, second) => {
+        const asked = (text: string) => (query: { query?: string }) =>
+          query.query?.startsWith(text) ?? false;
+        nock(ROR)
+          .get(SEARCH_PATH)
+          .query(asked("first"))
+          .delay(10)
+          .reply(429, {}, { "Retry-After": first });
+        nock(ROR)
+          .get(SEARCH_PATH)
+          .query(asked("second"))
+          .delay(50)
+          .reply(429, {}, { "Retry-After": second });
+
+        const [early, late] = await Promise.all([
+          service.search("first"),
+          service.search("second"),
+        ]);
+
+        assertFailure(early);
+        assertFailure(late);
+        expect(service.pausedUntil - START).toBe(300_000);
+      },
+    );
+
     it("logs the 429 once, not again for the questions refused while paused", async () => {
       const warn = vi.spyOn(Logger.prototype, "warn");
       nock(ROR).get(SEARCH_PATH).query(true).reply(429);

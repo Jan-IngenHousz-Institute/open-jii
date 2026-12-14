@@ -10,12 +10,11 @@ export async function storeRorWrite(
   userId: string | undefined,
   profile: OrganizationProfile,
 ): Promise<void> {
-  queryClient.setQueryData(
-    withPrincipal(
-      orpc.organizations.getOrganization.queryKey({ input: { id: profile.id } }),
-      userId,
-    ),
-    profile,
+  const detailKey = withPrincipal(
+    orpc.organizations.getOrganization.queryKey({ input: { id: profile.id } }),
+    userId,
   );
+  await queryClient.cancelQueries({ queryKey: detailKey });
+  queryClient.setQueryData(detailKey, profile);
   await queryClient.invalidateQueries({ queryKey: orpc.organizations.listOrganizations.key() });
 }

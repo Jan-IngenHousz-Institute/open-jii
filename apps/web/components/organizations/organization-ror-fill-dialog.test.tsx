@@ -30,6 +30,7 @@ function renderDialog(
       record={record}
       onClose={onClose}
       onLinked={onLinked}
+      disabled={false}
       returnFocus={vi.fn()}
     />,
   );
