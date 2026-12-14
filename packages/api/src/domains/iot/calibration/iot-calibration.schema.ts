@@ -331,6 +331,12 @@ export function serialsMatch(reported: string, registered: string): boolean {
   return left.length > 0 && left === normalise(registered);
 }
 
+/** The values of a `UNIT_MISMATCH` refusal: the unit on the port is not the device the request names. */
+export const zUnitMismatchDetails = z.object({
+  deviceSerial: z.string(),
+  reportedSerial: z.string(),
+});
+
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.
 export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
