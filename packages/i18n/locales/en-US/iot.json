@@ -1265,6 +1265,9 @@
         "numbers": "Numbers separated by commas, at most {{max}}.",
         "points": "Points separated by commas, at most {{max}}.",
         "wholeNumber": "Must be a whole number."
+      },
+      "refusal": {
+        "unitMismatch": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}, so the platform refused to record it for this device."
       }
     },
     "workbookBar": {

@@ -15,6 +15,27 @@ describe("parseApiError", () => {
     });
   });
 
+  it("returns the values beside the code on an ORPCError that carries them", () => {
+    const details = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
+    const error = new ORPCError("BAD_REQUEST", {
+      status: 400,
+      message: "Wrong unit",
+      data: { code: "UNIT_MISMATCH", details },
+    });
+
+    expect(parseApiError(error)).toEqual({ message: "Wrong unit", code: "UNIT_MISMATCH", details });
+  });
+
+  it("returns no values on an ORPCError that carries none", () => {
+    const error = new ORPCError("NOT_FOUND", {
+      status: 404,
+      message: "Experiment not found",
+      data: { code: "EXPERIMENT_NOT_FOUND" },
+    });
+
+    expect(parseApiError(error)?.details).toBeUndefined();
+  });
+
   it("returns an undefined code when the ORPCError data carries no app code", () => {
     const error = new ORPCError("INTERNAL_SERVER_ERROR", { message: "Boom" });
     expect(parseApiError(error)).toEqual({ message: "Boom", code: undefined });

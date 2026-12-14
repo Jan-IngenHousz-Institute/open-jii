@@ -227,7 +227,9 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key,
+                                  : key === "iot.calibration.refusal.unitMismatch"
+                                    ? `${key}:${String(options?.deviceSerial)}:${String(options?.reportedSerial)}`
+                                    : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",
