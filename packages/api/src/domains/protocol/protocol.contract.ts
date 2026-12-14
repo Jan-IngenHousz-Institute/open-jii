@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { staleSourceError, idempotencyError } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleMacrosBody,
@@ -32,10 +33,12 @@ export const protocolContract = {
     .input(zProtocolIdPathParam)
     .output(zProtocolDetail),
   createProtocol: oc
+    .errors(idempotencyError)
     .route({ method: "POST", path: "/api/v1/protocols", successStatus: 201 })
     .input(zCreateProtocolRequestBody)
     .output(zProtocol),
   updateProtocol: oc
+    .errors(staleSourceError)
     .route({ method: "PATCH", path: "/api/v1/protocols/{id}", successStatus: 200 })
     .input(zProtocolIdPathParam.merge(zUpdateProtocolRequestBody))
     .output(zProtocol),

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 
-import type { AgentWorkbookDraft } from "../domains/agent-change/draft.schema.ts";
 import type { RecordRunResult, RunStep } from "../domains/agent-change/run-result.schema.ts";
 import type { Macro } from "../domains/macro/macro.schema.ts";
 import type { Protocol } from "../domains/protocol/protocol.schema.ts";
@@ -100,25 +99,8 @@ export function agentChangeFixture(createdBy: string) {
 
   const codeHash = (saved: Macro) =>
     createHash("sha256").update(saved.code, "base64").digest("hex");
-  // Keep the fixture's JSON keys in RFC 8785 order for the trial digest.
-  const correction = {
-    change: {
-      code: correctedMacro.code,
-      expected: { codeHash: codeHash(macro), id: macro.id, revision: "1" },
-      kind: "update_macro" as const,
-    },
-    organizationId: common.organizationId,
-    visibility: common.visibility,
-  };
-  const trial = {
-    proposalId: "77777777-7777-4777-8777-777777777777",
-    payloadHash: createHash("sha256").update(JSON.stringify(correction)).digest("hex"),
-  };
-  const draft: AgentWorkbookDraft = {
-    cells,
-    protocols: [{ id: protocol.id, revision: "1" }],
-    macros: [correction.change.expected],
-  };
+  const correction = { id: macro.id, expectedRevision: "1", code: correctedMacro.code };
+  const draft = { cells };
   const reading = { light: 12 };
   const start: RunStep[] = [
     { cellId: "replicate", kind: "question", status: "ok", output: { answer: "1" } },
@@ -178,7 +160,7 @@ export function agentChangeFixture(createdBy: string) {
         kind: "macro",
         status: "ok",
         deviceIndex: 0,
-        macro: { codeSource: "inline", id: macro.id, codeHash: codeHash(correctedMacro), ...trial },
+        macro: { codeSource: "inline", id: macro.id, codeHash: codeHash(correctedMacro) },
         output: { doubled: 24 },
       },
       {
@@ -195,5 +177,5 @@ export function agentChangeFixture(createdBy: string) {
       { cellId: "finish", kind: "question", status: "skipped" },
     ],
   };
-  return { protocol, macro, correctedMacro, draft, reading, failure, correction, trial, success };
+  return { protocol, macro, correctedMacro, draft, reading, failure, correction, success };
 }

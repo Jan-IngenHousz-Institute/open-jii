@@ -7,6 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
+import { zRowRevision, zIdempotencyKey } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -31,6 +32,7 @@ export const zWorkbook = z.object({
   forkedFrom: z.string().guid().nullish(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
   isUpgradable: z.boolean().optional(),
   experimentCount: z.number().int().nonnegative().optional(),
 });
@@ -86,6 +88,7 @@ export const zWorkbookIdPathParam = z.object({
 });
 
 export const zCreateWorkbookRequestBody = z.object({
+  idempotencyKey: zIdempotencyKey.optional(),
   name: z
     .string()
     .trim()
@@ -106,6 +109,7 @@ export const zCreateWorkbookRequestBody = z.object({
 });
 
 export const zUpdateWorkbookRequestBody = z.object({
+  expectedRevision: zRowRevision.optional(),
   name: z
     .string()
     .trim()

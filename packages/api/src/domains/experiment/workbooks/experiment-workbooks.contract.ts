@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 
+import { staleSourceError } from "../../../shared/revision.ts";
 import {
   zAttachWorkbookBody,
   zAttachWorkbookResponse,
@@ -25,6 +26,7 @@ export const experimentWorkbooksContract = {
     .input(zExperimentIdPathParam)
     .output(zAttachWorkbookResponse),
   setWorkbookVersion: oc
+    .errors(staleSourceError)
     .route({
       method: "POST",
       path: "/api/v1/experiments/{id}/workbook/version",

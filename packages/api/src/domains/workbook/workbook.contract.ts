@@ -1,6 +1,12 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import {
+  staleSourceError,
+  idempotencyError,
+  zIdempotencyKey,
+  zRowRevision,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zWorkbookVersion,
@@ -34,10 +40,12 @@ export const workbookContract = {
     .input(zWorkbookIdPathParam)
     .output(zWorkbookDetail),
   createWorkbook: oc
+    .errors(idempotencyError)
     .route({ method: "POST", path: "/api/v1/workbooks", successStatus: 201 })
     .input(zCreateWorkbookRequestBody)
     .output(zWorkbook),
   updateWorkbook: oc
+    .errors(staleSourceError)
     .route({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 })
     .input(zWorkbookIdPathParam.merge(zUpdateWorkbookRequestBody))
     .output(zWorkbook),
@@ -55,8 +63,14 @@ export const workbookContract = {
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
   publishWorkbookVersion: oc
+    .errors({ ...staleSourceError, ...idempotencyError })
     .route({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 })
-    .input(zWorkbookIdPathParam)
+    .input(
+      zWorkbookIdPathParam.extend({
+        expectedRevision: zRowRevision.optional(),
+        idempotencyKey: zIdempotencyKey.optional(),
+      }),
+    )
     .output(zWorkbookVersion),
   getWorkbookVersion: oc
     .route({

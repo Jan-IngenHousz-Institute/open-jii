@@ -7,6 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
+import { zRowRevision, zIdempotencyKey } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -44,6 +45,7 @@ export const zMacro = z.object({
   forkedFrom: z.string().guid().nullish(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
   organizationId: z.string().guid().nullable(),
   /**
    * Display name of the owning organization, `null` for a personal workspace.
@@ -116,6 +118,7 @@ export const zMacroIdPathParam = z.object({
 
 // Request body schemas - includes code for Databricks processing
 export const zCreateMacroRequestBody = z.object({
+  idempotencyKey: zIdempotencyKey.optional(),
   name: z
     .string()
     .trim()
@@ -136,6 +139,7 @@ export const zCreateMacroRequestBody = z.object({
 });
 
 export const zUpdateMacroRequestBody = z.object({
+  expectedRevision: zRowRevision.optional(),
   name: z
     .string()
     .trim()

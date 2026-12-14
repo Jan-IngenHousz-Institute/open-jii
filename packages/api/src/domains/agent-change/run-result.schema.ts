@@ -4,7 +4,6 @@ import { zRegisterableDeviceType } from "../iot/iot.schema.ts";
 import { zMacroExecutionResponse } from "../macro/macro.schema.ts";
 import { zJsonValue } from "../protocol/protocol.schema.ts";
 import { zRevision } from "./draft.schema.ts";
-import { zReviewProposal } from "./proposal.schema.ts";
 
 export const MAX_STEP_OUTPUT_BYTES = 4096;
 export const RUN_RESULT_BODY_LIMIT_BYTES = 512 * 1024;
@@ -39,16 +38,7 @@ const zExecutedMacro = z.discriminatedUnion("codeSource", [
     updatedAt: zMacroExecutionResponse.shape.updatedAt.unwrap(),
   }),
   zExecutedCode.extend({ codeSource: zCodeSource.extract(["snapshot"]) }),
-  zExecutedCode
-    .partial({ id: true })
-    .extend({
-      codeSource: zCodeSource.extract(["inline"]),
-      ...zReviewProposal.partial().shape,
-    })
-    .refine(
-      ({ proposalId, payloadHash }) => (proposalId === undefined) === (payloadHash === undefined),
-      { message: "Identify the trial proposal and payload together" },
-    ),
+  zExecutedCode.partial({ id: true }).extend({ codeSource: zCodeSource.extract(["inline"]) }),
 ]);
 
 const zCellError = z.strictObject({
@@ -67,9 +57,7 @@ const zStep = z.strictObject({
   cellId: z.string().min(1),
   status: z.enum(["ok", "failed", "skipped", "stopped"]),
   deviceIndex: z.int().nonnegative().optional(),
-  output: zJsonValue
-    .refine((value) => jsonBytes(value) <= MAX_STEP_OUTPUT_BYTES, "Step output too large")
-    .optional(),
+  output: zJsonValue.optional(),
   outputTruncated: z.boolean().optional(),
   error: zCellError.optional(),
 });
@@ -128,7 +116,6 @@ const zDraftRevision = z.discriminatedUnion("kind", [
     kind: z.literal("unsaved"),
     baseRevision: zRevision,
     cellsHash: z.hash("sha256"),
-    proposal: zReviewProposal.optional(),
   }),
 ]);
 
@@ -154,7 +141,7 @@ export const zRecordRunResult = z
       "cancelled",
       "device_disconnected",
     ]),
-    steps: z.array(zRunStep).max(MAX_RUN_STEPS),
+    steps: z.array(zRunStep),
     stepsTruncated: z.boolean(),
   })
   .superRefine((run, ctx) => {
@@ -196,14 +183,30 @@ export const zRecordRunResult = z
         });
       }
     });
-    if (jsonBytes(run) > MAX_RUN_RESULT_BYTES) {
-      ctx.addIssue({ code: "custom", message: "Run result too large" });
+  });
+
+// The editor may upload extra context. Only the bounded form can be stored or read.
+export const zStoredRunReport = zRecordRunResult.superRefine((run, ctx) => {
+  if (run.steps.length > MAX_RUN_STEPS) {
+    ctx.addIssue({ code: "custom", path: ["steps"], message: "Too many steps" });
+  }
+  run.steps.forEach((step, index) => {
+    if (step.output !== undefined && jsonBytes(step.output) > MAX_STEP_OUTPUT_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["steps", index, "output"],
+        message: "Step output too large",
+      });
     }
   });
+  if (jsonBytes(run) > MAX_RUN_RESULT_BYTES) {
+    ctx.addIssue({ code: "custom", message: "Run result too large" });
+  }
+});
 
 export const zRunResult = z
   .strictObject({
-    report: zRecordRunResult,
+    report: zStoredRunReport,
     ranBy: z.guid(),
     organizationId: z.guid(),
     visibility: z.literal("private"),
