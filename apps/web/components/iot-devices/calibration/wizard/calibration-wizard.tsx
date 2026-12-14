@@ -15,6 +15,7 @@ import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
+import { parseApiError } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -26,7 +27,11 @@ import type {
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  zReportedFirmwareVersion,
+  zUnitMismatchDetails,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { ReasonCode } from "@repo/api/shared/errors";
 import { useTranslation } from "@repo/i18n";
 import type { CommandResult, IDeviceDriver } from "@repo/iot";
 import {
@@ -233,6 +238,20 @@ export function CalibrationWizard({
   // none leaves the field out rather than claiming the platform's serial as the device's.
   const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : undefined;
 
+  /** A refusal whose values parse reads as its own sentence; anything else keeps its message. */
+  function apiMessageOf(error: unknown): string {
+    const apiError = parseApiError(error);
+    const unitMismatch = zUnitMismatchDetails.safeParse(apiError?.details);
+    const isUnitMismatch =
+      apiError?.code === ("UNIT_MISMATCH" satisfies ReasonCode) && unitMismatch.success;
+
+    if (isUnitMismatch) {
+      return t("iot.calibration.refusal.unitMismatch", unitMismatch.data);
+    }
+
+    return messageOf(error);
+  }
+
   async function submitRun(readings: CalibrationRunPayload, notRun: SkippedSeriesList) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
     // nowhere to be recorded and the bench says so rather than posting it somewhere.
@@ -276,7 +295,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(messageOf(error));
+      setSubmitError(apiMessageOf(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -374,7 +393,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(messageOf(error));
+      setReportError(apiMessageOf(error));
       return false;
     }
   }
