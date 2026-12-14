@@ -98,8 +98,6 @@ export type ProtocolSort = z.infer<typeof zProtocolSort>;
 export const zProtocolFilterQuery = z
   .object({
     search: z.string().optional(),
-    /** @deprecated Alias for `scope: "related"`, removed once web and mobile have migrated. */
-    filter: z.enum(["my"]).optional().describe("Deprecated alias for scope=related"),
     scope: zResourceScope.optional().describe("Which slice of the accessible set to return"),
     sort: zProtocolSort.optional().describe("Up to two ordered sort criteria"),
     family: zListFilter(zProtocolFamily)

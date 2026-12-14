@@ -488,9 +488,8 @@ describe("Experiment Schema", () => {
       // Test empty object (all fields optional)
       expect(zExperimentFilterQuery.parse({})).toEqual({});
 
-      // Test filter field
-      expect(zExperimentFilterQuery.parse({ filter: "member" })).toEqual({ filter: "member" });
-      expect(() => zExperimentFilterQuery.parse({ filter: "unknown" })).toThrow();
+      expect(zExperimentFilterQuery.parse({ scope: "related" })).toEqual({ scope: "related" });
+      expect(() => zExperimentFilterQuery.parse({ scope: "unknown" })).toThrow();
 
       // Test status field
       expect(zExperimentFilterQuery.parse({ status: "active" })).toEqual({ status: ["active"] });
@@ -537,12 +536,12 @@ describe("Experiment Schema", () => {
       // Test combinations
       expect(
         zExperimentFilterQuery.parse({
-          filter: "member",
+          scope: "related",
           status: "active",
           search: "my experiment",
         }),
       ).toEqual({
-        filter: "member",
+        scope: "related",
         status: ["active"],
         search: "my experiment",
       });

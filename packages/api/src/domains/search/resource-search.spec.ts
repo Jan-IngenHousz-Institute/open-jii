@@ -1,8 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { resourceLists } from "./resource-search.ts";
 
 describe("resource list adapters", () => {
+  it("omits the retired filter alias from every list input", () => {
+    type Lists = ReturnType<typeof resourceLists>;
+    expectTypeOf<Parameters<Lists["experiments"]["listExperiments"]>[0]>().not.toHaveProperty(
+      "filter",
+    );
+    expectTypeOf<Parameters<Lists["protocols"]["listProtocols"]>[0]>().not.toHaveProperty("filter");
+    expectTypeOf<Parameters<Lists["macros"]["listMacros"]>[0]>().not.toHaveProperty("filter");
+    expectTypeOf<Parameters<Lists["workbooks"]["listWorkbooks"]>[0]>().not.toHaveProperty("filter");
+    expectTypeOf<Parameters<Lists["organizations"]["listOrganizations"]>[0]>().not.toHaveProperty(
+      "filter",
+    );
+    expectTypeOf<Parameters<Lists["iot"]["listIotDevices"]>[0]>().not.toHaveProperty("filter");
+  });
+
   it("keeps the list input intact and sends only the search view's fields", async () => {
     const call = vi.fn<Parameters<typeof resourceLists>[0]>();
     const lists = resourceLists(call);

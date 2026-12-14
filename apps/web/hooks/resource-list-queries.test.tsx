@@ -2,12 +2,19 @@ import { createExperiment, createMacro, createProtocol, createWorkbook } from "@
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { useExperiments } from "./experiment/useExperiments/useExperiments";
 import { useMacros } from "./macro/useMacros/useMacros";
 import { useProtocols } from "./protocol/useProtocols/useProtocols";
+import type { macrosListQuery } from "./resource-list-queries";
 import { useWorkbooks } from "./workbook/useWorkbooks/useWorkbooks";
+
+it("uses scope without a filter alias in macro list inputs", () => {
+  type Input = Parameters<typeof macrosListQuery>[1];
+  expectTypeOf<Input>().not.toHaveProperty("filter");
+  expectTypeOf<Input["scope"]>().toEqualTypeOf<"all" | "related" | undefined>();
+});
 
 describe.each([
   {

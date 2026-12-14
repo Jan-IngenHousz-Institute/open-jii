@@ -31,22 +31,10 @@ function listView<
   };
 }
 
-const experiments = listView(
-  "experiment",
-  zExperimentFilterQuery.omit({ filter: true }),
-  zExperimentListResponse,
-);
-const protocols = listView(
-  "protocol",
-  zProtocolFilterQuery.omit({ filter: true }),
-  zProtocolListResponse,
-);
-const macros = listView("macro", zMacroFilterQuery.omit({ filter: true }), zMacroListResponse);
-const workbooks = listView(
-  "workbook",
-  zWorkbookFilterQuery.omit({ filter: true }),
-  zWorkbookListResponse,
-);
+const experiments = listView("experiment", zExperimentFilterQuery, zExperimentListResponse);
+const protocols = listView("protocol", zProtocolFilterQuery, zProtocolListResponse);
+const macros = listView("macro", zMacroFilterQuery, zMacroListResponse);
+const workbooks = listView("workbook", zWorkbookFilterQuery, zWorkbookListResponse);
 const devices = listView("device", zIotDeviceFilterQuery, zIotDeviceListResponse);
 // The directory pages locally over public organizations and the caller's private ones.
 // Each row includes membershipStatus so the client can show the appropriate join action.

@@ -86,8 +86,6 @@ export const zMacroFilterQuery = z
     language: zListFilter(zMacroLanguage)
       .optional()
       .describe("Filter macros by language; several values match either"),
-    /** @deprecated Alias for `scope: "related"`, removed once web and mobile have migrated. */
-    filter: z.enum(["my"]).optional().describe("Deprecated alias for scope=related"),
     scope: zResourceScope.optional().describe("Which slice of the accessible set to return"),
     sort: zMacroSort.optional().describe("Up to two ordered sort criteria"),
     visibility: zListFilter(zVisibility)

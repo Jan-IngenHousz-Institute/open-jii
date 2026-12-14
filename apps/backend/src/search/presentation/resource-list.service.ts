@@ -34,21 +34,21 @@ export class ResourceListService {
     private readonly listDevices: ListIotDevicesUseCase,
   ) {}
 
-  experiments(userId: string, input: Omit<ExperimentFilterQuery, "filter">) {
+  experiments(userId: string, input: ExperimentFilterQuery) {
     return this.activityList(input, this.listExperiments, {
       ...this.filters(userId, input),
       statuses: input.status,
     });
   }
 
-  protocols(userId: string, input: Omit<ProtocolFilterQuery, "filter">) {
+  protocols(userId: string, input: ProtocolFilterQuery) {
     return this.activityList(input, this.listProtocols, {
       ...this.filters(userId, input),
       families: input.family,
     });
   }
 
-  async macros(userId: string, input: Omit<MacroFilterQuery, "filter">) {
+  async macros(userId: string, input: MacroFilterQuery) {
     const result = await this.activityList(input, this.listMacros, {
       ...this.filters(userId, input),
       languages: input.language,
@@ -60,7 +60,7 @@ export class ResourceListService {
       : { ...result, items: result.items.map(summary) };
   }
 
-  workbooks(userId: string, input: Omit<WorkbookFilterQuery, "filter">) {
+  workbooks(userId: string, input: WorkbookFilterQuery) {
     return this.activityList(input, this.listWorkbooks, this.filters(userId, input));
   }
 

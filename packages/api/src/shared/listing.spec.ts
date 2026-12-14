@@ -4,33 +4,11 @@ import { z } from "zod";
 import {
   isPaginatedList,
   listItems,
-  resolveListScope,
   zListFilter,
   zPaginated,
   zPaginationQuery,
   zListSort,
 } from "./listing.ts";
-
-describe("resolveListScope", () => {
-  it("defaults to the whole accessible set when neither param is sent", () => {
-    expect(resolveListScope({})).toBe("all");
-  });
-
-  it("maps the deprecated per-entity filter aliases to related", () => {
-    expect(resolveListScope({ filter: "member" })).toBe("related");
-    expect(resolveListScope({ filter: "my" })).toBe("related");
-  });
-
-  it("passes an explicit scope through", () => {
-    expect(resolveListScope({ scope: "related" })).toBe("related");
-    expect(resolveListScope({ scope: "all" })).toBe("all");
-  });
-
-  it("lets scope win when both are sent, including the widening direction", () => {
-    expect(resolveListScope({ scope: "all", filter: "my" })).toBe("all");
-    expect(resolveListScope({ scope: "related", filter: "member" })).toBe("related");
-  });
-});
 
 describe("zListFilter", () => {
   const schema = zListFilter(z.enum(["a", "b", "c"]));
