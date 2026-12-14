@@ -111,11 +111,21 @@ export function agentChangeFixture(createdBy: string) {
   const reading = { light: 12 };
   const start: RunStep[] = [
     { cellId: "replicate", kind: "question", status: "ok", output: { answer: "1" } },
-    { cellId: "reading", kind: "protocol", status: "ok", deviceIndex: 0, output: reading },
+    {
+      cellId: "reading",
+      kind: "protocol",
+      status: "ok",
+      deviceIndex: 0,
+      protocol: {
+        id: protocol.id,
+        codeHash: createHash("sha256").update(JSON.stringify(protocol.code)).digest("hex"),
+      },
+      output: reading,
+    },
   ];
   const failure: RecordRunResult = {
     workbookId: "44444444-4444-4444-8444-444444444444",
-    draftRevision: "1",
+    draftRevision: { kind: "saved", revision: "1" },
     runId: "55555555-5555-4555-8555-555555555555",
     startedAt: "2026-01-01T10:00:10.000Z",
     finishedAt: "2026-01-01T10:00:20.000Z",

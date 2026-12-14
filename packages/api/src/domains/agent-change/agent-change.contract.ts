@@ -12,7 +12,12 @@ import {
   zProposalStatus,
   zReviewProposal,
 } from "./proposal.schema.ts";
-import { zGetRunResult, zRecordRunResult, zRunResult } from "./run-result.schema.ts";
+import {
+  RUN_RESULT_BODY_LIMIT_BYTES,
+  zGetRunResult,
+  zRecordRunResult,
+  zRunResult,
+} from "./run-result.schema.ts";
 
 const limited = oc.errors({
   rate_limited: { status: 429, data: z.object({ retryAfterSeconds: z.int().positive() }) },
@@ -83,6 +88,7 @@ export const agentChangeContract = {
     .route({
       method: "POST",
       path: "/api/v1/agent-changes/workbooks/{workbookId}/run-results",
+      description: `Record a browser run. Enforce a ${RUN_RESULT_BODY_LIMIT_BYTES}-byte JSON body limit before parsing.`,
       successStatus: 200,
     })
     .input(zRecordRunResult)

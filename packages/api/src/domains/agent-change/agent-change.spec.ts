@@ -28,7 +28,7 @@ const routes = contract.agentChanges;
 const ranBy = randomUUID();
 const { protocol, macro, correctedMacro, draft, reading, failure, success } =
   agentChangeFixture(ranBy);
-const expected = { id: failure.workbookId, revision: failure.draftRevision };
+const expected = { id: failure.workbookId, revision: "1" };
 const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
 
 describe("private change proposals", () => {
@@ -315,6 +315,67 @@ describe("connected workbook run", () => {
     expect(zRunStep.safeParse({ ...failure.steps[2], error: undefined }).success).toBe(false);
     expect(zRunStep.safeParse({ ...success.steps[2], macro: undefined }).success).toBe(false);
     expect(zRunStep.safeParse({ ...success.steps[3], branch: undefined }).success).toBe(false);
+  });
+
+  it("rejects contradictory outcomes, impossible missing keys and reports that expire at receipt", () => {
+    const failed = failure.steps[2];
+    expect(zRunStep.safeParse({ ...failed, status: "ok" }).success).toBe(false);
+    expect(
+      zRunStep.safeParse({ ...failed, error: { ...failed.error, missingKey: "light" } }).success,
+    ).toBe(false);
+    expect(
+      zRecordRunResult.safeParse({ ...failure, steps: failure.steps.slice(0, 2) }).success,
+    ).toBe(false);
+    expect(zRecordRunResult.safeParse({ ...failure, stopReason: "completed" }).success).toBe(false);
+    expect(
+      zRunResult.safeParse({
+        report: failure,
+        ranBy,
+        organizationId: macro.organizationId,
+        visibility: "private",
+        recordedAt: failure.finishedAt,
+        expiresAt: failure.finishedAt,
+      }).success,
+    ).toBe(false);
+    expect(zRunStep.safeParse({ ...failure.steps[1], protocol: undefined }).success).toBe(false);
+  });
+
+  it("binds unsaved workbook trials to the base revision, cell digest and proposal", () => {
+    const proposal = { proposalId: randomUUID(), payloadHash: "a".repeat(64) };
+    const draftRevision = {
+      kind: "unsaved",
+      baseRevision: "4",
+      cellsHash: "b".repeat(64),
+      proposal,
+    };
+    expect(zRecordRunResult.parse({ ...success, draftRevision }).draftRevision).toEqual(
+      draftRevision,
+    );
+    expect(
+      zRecordRunResult.safeParse({
+        ...success,
+        draftRevision: { ...draftRevision, cellsHash: undefined },
+      }).success,
+    ).toBe(false);
+    const pending = {
+      ...proposal,
+      status: "pending",
+      visibility: "private",
+      organizationId: macro.organizationId,
+      originatingClient: "Test client",
+      expiresAt: success.finishedAt,
+      reviewUrl: `https://${randomUUID()}.invalid/review`,
+      change: { kind: "update_workbook", expected, draft },
+      triedInRun: {
+        workbookId: success.workbookId,
+        runId: success.runId,
+        payloadHash: proposal.payloadHash,
+      },
+    };
+    expect(zProposalStatus.parse(pending)).toEqual(pending);
+    expect(zProposalStatus.safeParse({ ...pending, payloadHash: "c".repeat(64) }).success).toBe(
+      false,
+    );
   });
 
   it("bounds UTF-8 output, step count and total report size independently", () => {

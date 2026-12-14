@@ -65,11 +65,23 @@ const zProposalSummary = zReviewProposal.extend({
   expiresAt: z.iso.datetime(),
 });
 
-export const zPendingProposal = zProposalSummary.extend({
-  status: z.literal("pending"),
-  reviewUrl: z.httpUrl(),
-  change: zProposedChange,
-});
+export const zPendingProposal = zProposalSummary
+  .extend({
+    status: z.literal("pending"),
+    reviewUrl: z.httpUrl(),
+    change: zProposedChange,
+    triedInRun: z
+      .strictObject({
+        workbookId: z.guid(),
+        runId: z.guid(),
+        payloadHash: zReviewProposal.shape.payloadHash,
+      })
+      .optional(),
+  })
+  .refine(
+    (proposal) => !proposal.triedInRun || proposal.triedInRun.payloadHash === proposal.payloadHash,
+    { path: ["triedInRun", "payloadHash"], message: "Trial must match the reviewed change" },
+  );
 
 export const zCommittedProposal = zProposalSummary.extend({
   status: z.literal("committed"),

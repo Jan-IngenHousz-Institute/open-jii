@@ -4,8 +4,10 @@ import { zRegisterableDeviceType } from "../iot/iot.schema.ts";
 import { zMacroExecutionResponse } from "../macro/macro.schema.ts";
 import { zJsonValue } from "../protocol/protocol.schema.ts";
 import { zRevision } from "./draft.schema.ts";
+import { zReviewProposal } from "./proposal.schema.ts";
 
 export const MAX_STEP_OUTPUT_BYTES = 4096;
+export const RUN_RESULT_BODY_LIMIT_BYTES = 512 * 1024;
 export const MAX_RUN_RESULT_BYTES = 256 * 1024;
 export const MAX_RUN_STEPS = 256;
 
@@ -16,7 +18,14 @@ function jsonBytes(value: unknown) {
 const zMacroError = zMacroExecutionResponse
   .pick({ errorKind: true, message: true, missingKey: true, availableInputKeys: true })
   .required({ errorKind: true, message: true })
-  .strict();
+  .strict()
+  .refine(
+    (error) =>
+      error.missingKey === undefined ||
+      (error.errorKind === "missing_input" &&
+        !error.availableInputKeys?.includes(error.missingKey)),
+    { path: ["missingKey"], message: "A missing input cannot be an available key" },
+  );
 
 const zCellError = z.strictObject({
   errorKind: z.string().min(1),
@@ -43,7 +52,13 @@ const zStep = z.strictObject({
 
 export const zRunStep = z
   .discriminatedUnion("kind", [
-    zStep.extend({ kind: z.enum(["protocol", "command", "question"]) }),
+    zStep.extend({ kind: z.literal("question") }),
+    zStep.extend({ kind: z.literal("command"), deviceIndex: zStep.shape.deviceIndex.unwrap() }),
+    zStep.extend({
+      kind: z.literal("protocol"),
+      deviceIndex: zStep.shape.deviceIndex.unwrap(),
+      protocol: z.strictObject({ id: z.guid(), codeHash: z.hash("sha256") }),
+    }),
     zStep.extend({
       kind: z.literal("macro"),
       macro: zMacroExecutionResponse
@@ -57,6 +72,13 @@ export const zRunStep = z
     zStep.extend({ kind: z.literal("branch"), branch: zBranchDecision.optional() }),
   ])
   .superRefine((step, ctx) => {
+    if ((step.status === "ok" || step.status === "skipped") && step.error) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["error"],
+        message: "Only failed or stopped steps have errors",
+      });
+    }
     if (step.status === "failed" && !step.error) {
       ctx.addIssue({ code: "custom", path: ["error"], message: "Include the cell failure" });
     }
@@ -81,11 +103,21 @@ export const zGetRunResult = z.strictObject({
   runId: z.guid().optional().describe("Omit for the latest accessible run on this workbook"),
 });
 
+const zDraftRevision = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("saved"), revision: zRevision }),
+  z.strictObject({
+    kind: z.literal("unsaved"),
+    baseRevision: zRevision,
+    cellsHash: z.hash("sha256"),
+    proposal: zReviewProposal.optional(),
+  }),
+]);
+
 export const zRecordRunResult = z
   .strictObject({
     workbookId: z.guid(),
     runId: z.guid(),
-    draftRevision: zRevision,
+    draftRevision: zDraftRevision,
     startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime(),
     devices: z
@@ -103,6 +135,14 @@ export const zRecordRunResult = z
   .superRefine((run, ctx) => {
     if (!run.steps.length && (run.stopReason === "completed" || run.stopReason === "cell_failed")) {
       ctx.addIssue({ code: "custom", path: ["steps"], message: "Include the visited cells" });
+    }
+    const failed = run.steps.some((step) => step.status === "failed");
+    if (failed !== (run.stopReason === "cell_failed")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stopReason"],
+        message: "A failed step stops the run with cell_failed",
+      });
     }
     if (Date.parse(run.finishedAt) < Date.parse(run.startedAt)) {
       ctx.addIssue({
@@ -125,14 +165,19 @@ export const zRecordRunResult = z
     }
   });
 
-export const zRunResult = z.strictObject({
-  report: zRecordRunResult,
-  ranBy: z.guid(),
-  organizationId: z.guid(),
-  visibility: z.literal("private"),
-  recordedAt: z.iso.datetime(),
-  expiresAt: z.iso.datetime(),
-});
+export const zRunResult = z
+  .strictObject({
+    report: zRecordRunResult,
+    ranBy: z.guid(),
+    organizationId: z.guid(),
+    visibility: z.literal("private"),
+    recordedAt: z.iso.datetime(),
+    expiresAt: z.iso.datetime(),
+  })
+  .refine((result) => Date.parse(result.expiresAt) > Date.parse(result.recordedAt), {
+    path: ["expiresAt"],
+    message: "Expiry must follow receipt",
+  });
 
 export type RunStep = z.infer<typeof zRunStep>;
 export type RecordRunResult = z.infer<typeof zRecordRunResult>;
