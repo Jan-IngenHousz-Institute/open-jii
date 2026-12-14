@@ -20,4 +20,5 @@ export default definePlugin((app) => {
   );
   app.hooks.hook("close", stop);
   app.hooks.hook("close", startNotificationWorker(database(), process.env));
+  app.hooks.hook("close", () => database().client.end());
 });

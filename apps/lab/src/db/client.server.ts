@@ -18,10 +18,14 @@ export function createDatabase(url: string, ca?: string, password?: () => Promis
     createSyncClient: () => postgres(url, { ...options, max: 1 }),
   };
 }
-let instance: ReturnType<typeof createDatabase> | undefined;
+// Nitro workers and Start routes bundle this module separately in the same process.
+const pools: { openJiiLabPool?: ReturnType<typeof createDatabase> } =
+  process.env.NODE_ENV === "production"
+    ? (globalThis as typeof globalThis & { openJiiLabPool?: ReturnType<typeof createDatabase> })
+    : {};
 export function database() {
   const config = databaseConfig(process.env);
-  instance ??= createDatabase(
+  pools.openJiiLabPool ??= createDatabase(
     config.url,
     config.tls ? readFileSync(config.caFile, "utf8") : undefined,
     config.passwordSecretArn
@@ -32,6 +36,6 @@ export function database() {
         )
       : undefined,
   );
-  return instance;
+  return pools.openJiiLabPool;
 }
 export type Database = ReturnType<typeof createDatabase>["db"];
