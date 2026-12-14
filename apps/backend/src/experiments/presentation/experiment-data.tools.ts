@@ -1,3 +1,4 @@
+import { AgentFunction } from "@nestjs/ai";
 import { Injectable } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
@@ -11,13 +12,16 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import type { ReadContext } from "../../mcp/mcp-caller";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
 
-type CallerContext = Pick<McpContext, "authInfo" | "signal" | "requestInfo">;
+type CallerContext = ReadContext | Pick<McpContext, "authInfo" | "signal" | "requestInfo">;
 
 // A disconnect during 2025 server setup may only abort the HTTP request.
-function callerSignal({ signal, requestInfo }: CallerContext) {
+function callerSignal(context: CallerContext) {
+  const { signal } = context;
+  const requestInfo = "requestInfo" in context ? context.requestInfo : undefined;
   return requestInfo ? AbortSignal.any([signal, requestInfo.signal]) : signal;
 }
 
@@ -28,6 +32,11 @@ export class ExperimentDataTools {
     private readonly data: ReadAgentExperimentDataUseCase,
   ) {}
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.list_experiment_tables.name,
+    description: TOOL_REGISTRY.list_experiment_tables.description,
+    inputSchema: zListExperimentTablesToolInput,
+  })
   @Tool({
     ...TOOL_REGISTRY.list_experiment_tables,
     inputSchema: zListExperimentTablesToolInput,
@@ -46,6 +55,11 @@ export class ExperimentDataTools {
     return result.value;
   }
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.read_experiment_rows.name,
+    description: TOOL_REGISTRY.read_experiment_rows.description,
+    inputSchema: zReadExperimentRowsToolInput,
+  })
   @Tool({
     ...TOOL_REGISTRY.read_experiment_rows,
     inputSchema: zReadExperimentRowsToolInput,

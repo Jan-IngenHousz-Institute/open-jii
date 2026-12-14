@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { callTool } from "@nestjs/ai/testing";
+import { callTool, FakeModel } from "@nestjs/ai/testing";
 import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { HttpAdapterHost } from "@nestjs/core";
@@ -47,6 +47,7 @@ import { AppError, assertSuccess, failure } from "../common/utils/fp-utils";
 import { ExperimentStoreReadsService } from "../experiments/application/services/experiment-store-reads.service";
 import { GetExperimentDataUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
+import { AssistantModel } from "../test/assistant-model";
 import { AssistantModule } from "../test/assistant.module";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
@@ -1992,7 +1993,12 @@ describe("assistant spike", () => {
   it("streams a tool step and answer to TanStack ChatClient through fromChatTransport", async () => {
     const owner = await researcher(`stream-${crypto.randomUUID()}@example.com`);
     app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+    await app.personalOrganizationId(owner.id);
+    vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(
+      new FakeModel([{ toolCalls: [{ name: "who_am_i" }] }, "Leaf area"]),
+    );
     const transport = new DefaultChatTransport({
+      prepareSendMessagesRequest: () => ({ body: { message: "Who am I?" } }),
       api: new URL("/assistant-spike/stream", await app.application.getUrl()).href,
       headers: { cookie: owner.cookie },
     });
@@ -2009,7 +2015,13 @@ describe("assistant spike", () => {
         expect.objectContaining({ type: "text", content: "Leaf area" }),
       );
       expect(last?.parts).toContainEqual(
-        expect.objectContaining({ type: "tool-call", name: "list_papers", output: ["Leaf area"] }),
+        expect.objectContaining({
+          type: "tool-call",
+          name: "who_am_i",
+          output: expect.objectContaining({
+            user: expect.objectContaining({ id: owner.id }) as unknown,
+          }) as unknown,
+        }),
       );
     } finally {
       client.dispose();

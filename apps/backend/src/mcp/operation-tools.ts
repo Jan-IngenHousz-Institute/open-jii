@@ -1,6 +1,6 @@
+import { AgentFunction } from "@nestjs/ai";
 import { Injectable } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import { z } from "zod";
 
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
@@ -9,6 +9,7 @@ import {
   InternalOperationDispatch,
   OperationCancelledException,
 } from "./internal-operation-dispatch";
+import type { ReadContext } from "./mcp-caller";
 import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
 import { enrolledOperation, findOperations } from "./operation-catalogue";
@@ -42,18 +43,29 @@ export class OperationTools {
     private readonly calls: McpCalls,
   ) {}
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.find_operation.name,
+    description: TOOL_REGISTRY.find_operation.description,
+    inputSchema: findInput,
+  })
   @Tool({ ...TOOL_REGISTRY.find_operation, inputSchema: findInput, outputSchema: findOutput })
-  async find({ query }: z.infer<typeof findInput>, context: McpContext) {
+  async find({ query }: z.infer<typeof findInput>, context: ReadContext) {
     await this.caller.resolve(context);
     return { operations: findOperations(query) };
   }
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.call_operation.name,
+    description: TOOL_REGISTRY.call_operation.description,
+    inputSchema: callInput,
+  })
   @Tool({ ...TOOL_REGISTRY.call_operation, inputSchema: callInput, outputSchema: callOutput })
-  async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
+  async call({ name, input }: z.infer<typeof callInput>, context: ReadContext) {
     // A disconnect during 2025 server setup can abort only the HTTP request.
-    const signal = context.requestInfo
-      ? AbortSignal.any([context.signal, context.requestInfo.signal])
-      : context.signal;
+    const signal =
+      "requestInfo" in context && context.requestInfo
+        ? AbortSignal.any([context.signal, context.requestInfo.signal])
+        : context.signal;
     const checkCancellation = () => {
       if (signal.aborted) throw new OperationCancelledException();
     };
@@ -68,7 +80,7 @@ export class OperationTools {
       requestId: requestIdOf(context.request),
       signal,
       operation: operation.name,
-      agent: context.authInfo,
+      agent: "authInfo" in context ? context.authInfo : undefined,
     });
     return { result };
   }
