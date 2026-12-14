@@ -40,7 +40,7 @@ export class CreateCalibrationDefinitionUseCase {
         // API creates permanently open, and older firmware answers unknown commands with
         // numbers that look like readings.
         minFirmwareVersion: body.minFirmwareVersion ?? null,
-        // Not the column default, which stays public because the seed inserts directly.
+        // Rows inserted outside this use case keep the column default, public.
         visibility: body.visibility ?? "private",
       },
       userId,
