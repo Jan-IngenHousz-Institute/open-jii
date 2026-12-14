@@ -43,6 +43,37 @@ page before authentication starts.
 - `scripts/capture-ticket-screens.ts` captures the screens a Linear ticket carries.
 - `pnpm --filter @repo/e2e test` runs the unit tests for the capture tooling, not the browser suite.
 
+## Calibration specs
+
+`specs/calibration-*.spec.ts` run the seeded MiniPAR calibrations through the calibration wizard
+against simulated instruments. `serial-bench/` holds the simulated serial ports, the model of the
+bench and each simulated instrument, written from the instrument's firmware. These specs skip unless
+`E2E_CALIBRATION=1` is set, and each one records video even when it passes.
+
+They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
+it, and the calibration sandbox that computes the fit. Prepare the database as above, then start
+these two, each in its own terminal:
+
+```sh
+pnpm --filter @repo/e2e flag-server     # switches iot-devices on, at http://127.0.0.1:3399
+pnpm --filter calibration-sandbox dev   # computes the fit, at http://localhost:9004
+```
+
+Point both applications at the flag server before `pnpm dev:fb`: set `POSTHOG_KEY` and
+`POSTHOG_HOST` in `apps/backend/.env`, and `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST`
+in `apps/web/.env`. Each host is `http://127.0.0.1:3399`, and each key can be any placeholder, such
+as `phc_local`. The backend reaches the sandbox through `AWS_LAMBDA_CALIBRATION_SANDBOX_ENDPOINT`,
+whose local value `apps/calibration-sandbox/README.md` gives. `E2E_FLAG_SERVER_PORT` moves the flag
+server to another port.
+
+Run the calibration specs one at a time:
+
+```sh
+E2E_CALIBRATION=1 pnpm --filter @repo/e2e exec playwright test specs/calibration-minipar-par.spec.ts
+```
+
+`pnpm --filter @repo/e2e test` also runs the unit tests under `serial-bench/`.
+
 ## Documentation media
 
 The docs site's web screenshots come from here because this package already owns a browser and a
