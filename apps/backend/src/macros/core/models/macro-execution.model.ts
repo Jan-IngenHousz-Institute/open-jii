@@ -11,7 +11,7 @@ import { zMacroExecutionErrorKind } from "@repo/api/domains/macro/macro.schema";
 
 /** One macro's results in item order, and a summary of what failed, if anything. */
 export interface MacroRunOutcome {
-  dispatched: boolean;
+  dispatchAttempted: boolean;
   results: MacroBatchExecutionResultItem[];
   payloadTooLarge?: true;
   error?: string;

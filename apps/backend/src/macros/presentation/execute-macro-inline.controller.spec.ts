@@ -72,7 +72,7 @@ describe("executeMacroInline", () => {
     });
     expect(log).toHaveBeenCalledExactlyOnceWith({
       msg: "Inline macro run",
-      dispatched: true,
+      dispatchAttempted: true,
       operation: "executeMacroInline",
       userId,
       language: body.language,
@@ -235,7 +235,7 @@ describe("executeMacroInline", () => {
       errorKind: "missing_input",
     });
     expect(log).toHaveBeenCalledWith(
-      expect.objectContaining({ operation: "executeMacroInline", dispatched: false }),
+      expect.objectContaining({ operation: "executeMacroInline", dispatchAttempted: false }),
     );
     expect(sandbox.invoke).not.toHaveBeenCalled();
   });

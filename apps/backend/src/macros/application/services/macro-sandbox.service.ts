@@ -65,10 +65,10 @@ export class MacroSandboxService {
         Buffer.byteLength(JSON.stringify({ script: macro.code, timeout, items })) >
           MacroSandboxService.MAX_INVOCATION_BYTES
       ) {
-        return { dispatched: false, results: [], payloadTooLarge: true };
+        return { dispatchAttempted: false, results: [], payloadTooLarge: true };
       }
       return {
-        dispatched: false,
+        dispatchAttempted: false,
         results: this.assemble(macro, macroId, codeSource, normalizedItems, []),
       };
     }
@@ -82,7 +82,7 @@ export class MacroSandboxService {
     }));
 
     if (codeSource === "inline" && this.exceedsInlineLimit(macro.code, timeout, payloadItems[0])) {
-      return { dispatched: false, results: [], payloadTooLarge: true };
+      return { dispatchAttempted: false, results: [], payloadTooLarge: true };
     }
 
     // Together, so a split group still finishes within one Lambda timeout, which
@@ -95,7 +95,7 @@ export class MacroSandboxService {
     const errors = outcomes.flatMap((outcome) => (outcome.error ? [outcome.error] : []));
 
     return {
-      dispatched: outcomes.some((outcome) => outcome.dispatched),
+      dispatchAttempted: outcomes.some((outcome) => outcome.dispatchAttempted),
       results: this.assemble(
         macro,
         macroId,
@@ -248,7 +248,7 @@ export class MacroSandboxService {
     macroId: string,
     items: LambdaExecutionPayload["items"],
     timeout: number,
-  ): Promise<{ dispatched: boolean; results: LambdaExecutionResultItem[]; error?: string }> {
+  ): Promise<{ dispatchAttempted: boolean; results: LambdaExecutionResultItem[]; error?: string }> {
     const logContext = {
       operation: "executeMacro",
       macroId,
@@ -260,7 +260,7 @@ export class MacroSandboxService {
       errorMsg: string,
       errorKind: MacroBatchExecutionResultItem["errorKind"] = "invocation_failed",
     ) => ({
-      dispatched: stage === "invocation",
+      dispatchAttempted: stage === "invocation",
       results: items.map(({ id }) => ({
         id,
         success: false,
@@ -358,6 +358,6 @@ export class MacroSandboxService {
       );
     }
 
-    return { dispatched: true, results: lambdaResults };
+    return { dispatchAttempted: true, results: lambdaResults };
   }
 }

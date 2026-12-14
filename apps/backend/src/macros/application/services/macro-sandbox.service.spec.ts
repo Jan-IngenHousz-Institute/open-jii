@@ -45,7 +45,7 @@ describe("MacroSandboxService", () => {
       [{ id: "sample", data: { light: 23 } }],
       10,
     );
-    expect(run.dispatched).toBe(false);
+    expect(run.dispatchAttempted).toBe(false);
     expect(run.results[0]).toMatchObject({
       success: false,
       errorKind: "invocation_failed",
@@ -79,6 +79,7 @@ describe("MacroSandboxService", () => {
       expect(transport.results[0].error).toBe("Could not reach the macro sandbox");
       invoke.mockRejectedValueOnce(new Error(marker, { cause: error }));
       const thrown = await run();
+      expect(thrown.dispatchAttempted).toBe(true);
       invoke.mockResolvedValueOnce(failure(AppError.internal(marker, marker)));
       const unknown = await run();
       invoke.mockResolvedValueOnce(

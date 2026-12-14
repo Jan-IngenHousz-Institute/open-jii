@@ -59,7 +59,7 @@ export class ExecuteMacroInlineUseCase {
     const { id: _itemId, ...result } = run.results[0];
     this.logger.log({
       msg: "Inline macro run",
-      dispatched: run.dispatched,
+      dispatchAttempted: run.dispatchAttempted,
       operation: "executeMacroInline",
       userId,
       language,
