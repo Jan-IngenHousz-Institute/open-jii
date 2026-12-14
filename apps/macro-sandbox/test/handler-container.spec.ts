@@ -86,7 +86,6 @@ function buildImage(spec: LangSpec): void {
 }
 
 function runContainer(name: string, image: string, port: number, options: string[] = []): void {
-  spawnSync("docker", ["rm", "-f", name], { encoding: "utf8" });
   const args = ["run", "-d", "--name", name, "-p", `${port}:8080`, ...options, image];
   const res = spawnSync("docker", args, { encoding: "utf8" });
   if (res.status !== 0) throw new Error(`docker run ${name} failed: ${res.stderr}`);
@@ -133,6 +132,7 @@ async function waitReady(port: number, event: unknown, attempts = 90): Promise<v
 }
 
 const containers: string[] = [];
+const containerName = (language: string) => `mstest-${language}-passthrough-${process.pid}`;
 
 describe.skipIf(!ENABLED)("handler container data contract", () => {
   beforeAll(async () => {
@@ -141,7 +141,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     }
     for (const spec of LANGS) {
       buildImage(spec);
-      const name = `mstest-${spec.language}-passthrough`;
+      const name = containerName(spec.language);
       runContainer(name, spec.image, spec.port);
       containers.push(name);
       await waitReady(spec.port, {
@@ -153,7 +153,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   }, 900_000);
 
   afterAll(() => {
-    for (const name of containers) spawnSync("docker", ["rm", "-f", name], { encoding: "utf8" });
+    for (const name of containers) spawnSync("docker", ["rm", "-fv", name], { encoding: "utf8" });
   });
 
   for (const spec of LANGS) {
@@ -171,7 +171,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
         });
         expect(response.results[0]?.output?.seen).toEqual({ marker });
 
-        const logs = spawnSync("docker", ["logs", `mstest-${spec.language}-passthrough`], {
+        const logs = spawnSync("docker", ["logs", containerName(spec.language)], {
           encoding: "utf8",
         });
         expect(logs.status).toBe(0);
@@ -297,7 +297,7 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       `;
       const result = spawnSync(
         "docker",
-        ["exec", "mstest-javascript-passthrough", "node", "-e", probe],
+        ["exec", containerName("javascript"), "node", "-e", probe],
         {
           encoding: "utf8",
         },
@@ -578,7 +578,7 @@ runpy.run_path(sys.argv[0])
 `;
       const run = spawnSync(
         "docker",
-        ["exec", "mstest-python-passthrough", "python3", "-c", probe],
+        ["exec", containerName("python"), "python3", "-c", probe],
         {
           encoding: "utf8",
           timeout: 15000,
@@ -727,7 +727,7 @@ runpy.run_path(sys.argv[0])
       const throttledPort = 9104;
 
       beforeAll(async () => {
-        const name = "mstest-python-throttled";
+        const name = `mstest-python-throttled-${process.pid}`;
         runContainer(name, "localhost/macro-sandbox-passthrough-py", throttledPort, [
           "--cpus=0.25",
         ]);
