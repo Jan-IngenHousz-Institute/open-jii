@@ -381,8 +381,10 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("shows the calibration history to a Can view grantee and a Can edit grantee (200)", async () => {
+      const run = await createRun(definitionId);
       const paths = [
         testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }),
+        testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }),
         testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, { deviceId }),
         testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }),
       ];
