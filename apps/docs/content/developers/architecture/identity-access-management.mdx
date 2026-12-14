@@ -126,23 +126,24 @@ organization's ID and name and your role.
 - `find_operation` searches available API operations by name or description.
   It returns up to ten matches with their names, descriptions and input
   schemas. An exact name returns just that operation.
-- `call_operation` runs a read using its exact name and an input object that
+- `call_operation` calls an operation using its exact name and an input object that
   fits its schema. The web API checks your access and the tool
   returns the response in `result`.
 
 Where [direct writes](/developers/design-decisions/agent-writes-adr) are
 enabled, the researcher can opt into `openjii:write` at connection time.
 The write box starts unticked. The client controls when to ask before
-saving. `find_operation` points each write to its tool. Use `save_protocol`,
-`save_macro` or `save_workbook` to create or edit a document.
-`publish_workbook_version` publishes a snapshot. Only an explicit
-`set_experiment_workbook_version` call moves an existing pin. Disconnecting
+saving. `find_operation` lists writes for connected apps with write access.
+For those connections, `call_operation` is marked as a write even when used
+for a read. Review any automatic approvals in the client before enabling
+writes. The app can create or edit a protocol, macro or workbook.
+`workbooks.publishWorkbookVersion` publishes a snapshot. Only an explicit
+`experiments.setWorkbookVersion` call moves an existing pin. Disconnecting
 stops writes immediately. The researcher can see the app's changes on its
 Connected apps card.
 
-Connected run results are staged. Until the storage service is enabled,
-`get_workbook_run_result` returns an unavailable error. Once enabled, it
-reads the latest accessible connected run or one specific run by ID.
+Connected run results are staged. With the storage service enabled,
+`agentChanges.getRunResult` reads your latest connected run or one specific run by ID.
 The researcher starts each measurement in the draft editor.
 
 An app can also read an item at its address. It gets the same answer as
@@ -200,7 +201,7 @@ fails, the backend uses the default and waits up to 10 seconds before trying aga
 
 #### Which API reads can a connected app run?
 
-The app can use `call_operation` for seven read-only operations.
+The app can use `call_operation` for the following reads.
 
 - `protocols.listProtocols`, `macros.listMacros` and `workbooks.listWorkbooks`
   list items you can open. They include the creator's display name when the
@@ -209,6 +210,7 @@ The app can use `call_operation` for seven read-only operations.
   `macros.listCompatibleProtocols` finds protocols for a macro.
 - `workbooks.listWorkbookVersions` lists the published versions of a workbook.
   `workbooks.getWorkbookVersion` opens one version by workbook ID and version ID.
+- Where enabled, `agentChanges.getRunResult` takes a workbook ID and an optional run ID.
 
 A published workbook version includes the protocol and macro code saved when
 it was published. Anyone who can read that version can read the saved code,

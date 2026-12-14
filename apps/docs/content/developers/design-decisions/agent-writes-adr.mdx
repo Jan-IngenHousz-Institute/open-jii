@@ -3,7 +3,7 @@ title: "ADR: Direct writes from connected apps"
 description: "How MCP clients save research, handle concurrent edits and read results from a connected workbook run."
 ---
 
-{/* verified: code@ccf906b45 2026-12-14 */}
+{/* verified: code@f29c0bc6b 2026-12-14 */}
 
 # ADR: Direct writes from connected apps
 
@@ -41,19 +41,26 @@ prevent all edits should grant read access alone.
 
 ### How a write reaches the API
 
-`call_operation` only reads. Clients can remember permission by tool name.
-A researcher who always allows reads must still be able to review a save,
-publication or pin change separately. `find_operation` names the tool, input
-schema and required scope for each available write. The three save tools
-take the operation input under `input`. Publication and pinning each have a
-dedicated tool and take their fields directly.
+JII's Linear project document 14, "External agents: tool catalogue", and
+OJD-2882, "Researcher's agent finds and runs API reads that have no tool",
+define a pair of tools for the remaining API operations. Enrol each route
+by name after checking its guards. `find_operation` returns the name,
+description and input schema. Writes also declare `requiredScope` as
+`openjii:write`. Pass the exact name and input to `call_operation`.
+It returns the read response or a compact write receipt in `result`.
 
-Expose writes only with `AGENT_WRITES_ENABLED` on, both grant and activity
-providers installed and a token carrying `openjii:write`. Each write tool
-declares `readOnlyHint: false` and `destructiveHint: true`. The five initial
-tools use revision checks or create keys to prevent duplicate effects and
-declare `idempotentHint: true`. Pin changes and email invitations carry
-`openWorldHint: true` because they affect devices or other people.
+The [MCP tools specification for 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+says “The set MAY vary by the authorization presented on the request”.
+Annotations are part of the tool definition. For read-only credentials,
+`call_operation` is read-only and idempotent. For credentials with write
+scope, it declares `readOnlyHint: false`, `destructiveHint: true`,
+`idempotentHint: false` and `openWorldHint: true` on that request.
+A client that remembers approvals by tool name can apply one choice to both
+reads and writes. Review client permissions when enabling writes.
+
+Discovery and dispatch require `AGENT_WRITES_ENABLED` to be on, both grant
+and activity providers installed and a token carrying `openjii:write` for
+a write. Read-only clients keep the same tools and see only reads.
 
 Check the account, originating client, token scope and live grant before
 reserving a write. Recheck that same grant after reservation, immediately
@@ -68,13 +75,13 @@ no extra roles. The same rules apply to the in-app assistant.
 
 ### Rollout
 
-| First release of writes           | Catalogue operations                                   | Effect                                                         |
-| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-| `save_protocol`                   | `protocols.createProtocol`, `protocols.updateProtocol` | Save JSON or edit a protocol.                                  |
-| `save_macro`                      | `macros.createMacro`, `macros.updateMacro`             | Save source or edit a macro in place.                          |
-| `save_workbook`                   | `workbooks.createWorkbook`, `workbooks.updateWorkbook` | Save draft cells and metadata.                                 |
-| `publish_workbook_version`        | `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
-| `set_experiment_workbook_version` | `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
+| First catalogue writes                                 | Effect                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------- |
+| `protocols.createProtocol`, `protocols.updateProtocol` | Save JSON or edit a protocol.                                  |
+| `macros.createMacro`, `macros.updateMacro`             | Save source or edit a macro in place.                          |
+| `workbooks.createWorkbook`, `workbooks.updateWorkbook` | Save draft cells and metadata.                                 |
+| `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
+| `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
 
 A create can make a copy with `forkedFrom`. Choose visibility explicitly on
 MCP creates because omitted visibility on the web API defaults to public.
@@ -84,11 +91,11 @@ permissions cover editing existing private or shared work.
 The second part of wave one adds experiment creation and edits, metadata,
 locations, dashboards, visualizations, flows, annotations (including bulk),
 exports and compatibility links between macros and protocols. It also adds
-visibility changes, grant creation, editing and revocation, invitations and
-their revocation, join codes and requests, and leaving a resource. These
-operations can change who sees research. Revoking access counts as a sharing
-change. **Attaching and detaching a workbook also change what field devices
-run**, alongside moving an experiment's pin.
+visibility changes, grant creation and editing, invitations, join codes and
+requests. These operations can change who sees research. **Attaching and
+detaching a workbook also change what field devices run**, alongside
+moving an experiment's pin. All HTTP DELETE routes stay out, including
+access revocations and cancellations.
 
 The consent wording for OJD-2907 does not cover ownership transfers,
 calibration approvals or device changes. Transfer requests, admin and
@@ -148,8 +155,8 @@ of that feed and telemetry.
 
 ### Authoring and publishing
 
-Draft validation is staged separately. Once available, call
-`validate_protocol_json` or `validate_workbook_draft` before writing.
+Draft validation is staged separately. Once available, use the catalogue
+to validate protocol JSON or workbook cells before writing.
 Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
 `cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.
 Use the MultispeQ validator only for that family. The API still enforces its
@@ -233,9 +240,9 @@ under the same key. Return the original result on retry. Expire and purge
 seven days after first receipt or delete with the workbook. Stop retries at
 purge. A failed upload can be retried without another measurement.
 
-`get_workbook_run_result` requires read access and returns the latest
+`agentChanges.getRunResult` requires read access and returns the latest
 accessible result or a specific run. Restrict results to the researcher
-and authorized readers in the owning organization. Check membership and
+who ran the workbook. Check membership in the owning organization and
 workbook access. Public workbook visibility never makes measurements public.
 
 ## Consequences
