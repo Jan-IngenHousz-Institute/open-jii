@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FaqContent } from "~/components/cms/faq";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
@@ -8,6 +9,7 @@ import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PageFaqFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import { isKnownLocale } from "@repo/i18n/config";
 
 interface FaqPageProps {
   params: Promise<{ locale: string }>;
@@ -27,9 +29,13 @@ const getFaqData = cache(async (locale: string, preview: boolean) => {
   return faqQuery.pageFaqCollection?.items[0] as PageFaqFieldsFragment;
 });
 
-export function generateMetadata({ params }: FaqPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: FaqPageProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   return safeMetadata(async () => {
-    const { locale } = await params;
     const { isEnabled: preview } = await draftMode();
     const faq = await getFaqData(locale, preview);
 

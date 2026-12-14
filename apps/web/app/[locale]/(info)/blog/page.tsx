@@ -11,7 +11,7 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
-import { defaultLocale } from "@repo/i18n/config";
+import { defaultLocale, isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 interface LandingPageProps {
@@ -46,9 +46,13 @@ const getBlogData = cache(async (locale: string, preview: boolean) => {
   };
 });
 
-export function generateMetadata({ params }: LandingPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: LandingPageProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   return safeMetadata(async () => {
-    const { locale } = await params;
     const { isEnabled: preview } = await draftMode();
     const { page } = await getBlogData(locale, preview);
 

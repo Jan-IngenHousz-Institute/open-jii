@@ -1,4 +1,5 @@
 import { render, screen } from "@/test/test-utils";
+import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
 
@@ -111,5 +112,16 @@ describe("generateMetadata", () => {
 
     expect(metadata.title).toBeUndefined();
     expect(metadata.description).toBeUndefined();
+  });
+
+  it("answers a missing root file with not found before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      generateMetadata({ params: Promise.resolve({ locale: "apple-touch-icon.png" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockPageHome).not.toHaveBeenCalled();
   });
 });
