@@ -107,9 +107,10 @@ function contactWritten(error: AppError): boolean {
 }
 
 /**
- * Runs the newsletter's queue. Every server runs this loop; Postgres hands each one a different
- * row, and a row runs only when nothing earlier waits on its addresses. A request runs its own
- * rows through `handle` too and waits for them; this timer picks up the rest.
+ * Every server drains the newsletter queue. Postgres preserves the order of operations
+ * on each address. Requests use `startRequestAttempt()` to claim their rows and any
+ * earlier operations on the same addresses. An attempt can finish after the request
+ * stops waiting. The worker picks up remaining rows in `drain()`.
  */
 @Injectable()
 export class NewsletterQueueWorker implements OnApplicationShutdown {
