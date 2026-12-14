@@ -696,6 +696,50 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("python input errors", () => {
+    it("preserves completed rows when a loop catches every deadline", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(`if json.get("slow"):
+    while True:
+        try:
+            while True: pass
+        except:
+            pass
+output["ok"] = True`),
+        items: [
+          { id: "done", data: {} },
+          { id: "stuck", data: { slow: true } },
+          { id: "pending", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.status).toBe("success");
+      expect(response.results).toMatchObject([
+        { id: "done", success: true, output: { ok: true } },
+        { id: "stuck", success: false, errorKind: "timeout" },
+        { id: "pending", success: false, errorKind: "timeout" },
+      ]);
+    });
+
+    it("reports a timeout if the macro catches the deadline and returns immediately", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(`if json.get("slow"):
+    try:
+        while True: pass
+    except:
+        pass
+output["ok"] = True`),
+        items: [
+          { id: "late", data: { slow: true } },
+          { id: "next", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results).toMatchObject([
+        { id: "late", success: false, errorKind: "timeout" },
+        { id: "next", success: true, output: { ok: true } },
+      ]);
+    });
+
     it("repeats the deadline after a bare except and disarms it for the next row", async () => {
       const response = await invoke(PYTHON_PORT, {
         script: b64(`if json.get("slow"):
@@ -731,7 +775,7 @@ output["ok"] = True`),
     it("distinguishes library timeouts and bounds error formatting and output serialization", () => {
       // Supply a test helper in a separate interpreter without extending the macro's builtins.
       const probe = `
-import json, runpy, sys, tempfile
+import json, runpy, signal, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, "/var/task/src/helpers")
 import helpers
@@ -759,9 +803,10 @@ script = folder / "script"
 data = folder / "input"
 script.write_text('output["value"] = MathMEAN(json["case"])')
 data.write_text(json.dumps([{"id": case, "data": {"case": case}}
-                            for case in ("library", "format", "output", "good")]))
+                            for case in ("library", "format", "good", "output")]))
 sys.argv = ["/var/task/wrappers/wrapper.py", str(script), str(data)]
 runpy.run_path(sys.argv[0])
+assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
 `;
       const run = spawnSync("docker", ["exec", containerName("python"), "python3", "-c", probe], {
         encoding: "utf8",
@@ -772,8 +817,8 @@ runpy.run_path(sys.argv[0])
       expect(envelope.results).toMatchObject([
         { id: "library", errorKind: "runtime_error", error: "TimeoutError: library deadline" },
         { id: "format", errorKind: "timeout" },
-        { id: "output", errorKind: "timeout" },
         { id: "good", output: { value: 42 } },
+        { id: "output", errorKind: "timeout" },
       ]);
     });
 

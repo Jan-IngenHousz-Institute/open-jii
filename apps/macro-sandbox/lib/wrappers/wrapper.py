@@ -424,7 +424,25 @@ class _ItemDeadline(BaseException):
     pass
 
 
+def _timeout_result(row_id):
+    return json.dumps({"id": row_id, "success": False, "errorKind": "timeout",
+                       "error": "TimeoutError: Script execution timed out"})
+
+
+def _emit_results():
+    print('{"status":"success","results":[' + ",".join(results) + ']}', flush=True)
+
+
 def _deadline_expired(signum, frame):
+    global deadline_firings
+    deadline_firings += 1
+    # A loop can catch every alarm. After one second of retries, preserve completed rows
+    # before the handler's process timeout discards the whole batch.
+    if deadline_firings > 20:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        results.extend(_timeout_result(row.get("id")) for row in batch_items[len(results):])
+        _emit_results()
+        os._exit(0)
     raise _ItemDeadline
 
 
@@ -522,22 +540,21 @@ for item in batch_items:
         "json_module": SafeModule(json)
     }
     
+    deadline_firings = 0
     try:
         try:
-            # A bare except can swallow the first deadline.
             signal.setitimer(signal.ITIMER_REAL, 1, 0.05)
             result = _run_item(row_id, scope, original_keys)
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
     except _ItemDeadline:
-        result = json.dumps({"id": row_id, "success": False, "errorKind": "timeout",
-                             "error": "TimeoutError: Script execution timed out"})
+        signal.setitimer(signal.ITIMER_REAL, 0)
     except MemoryError:
         raise
     except Exception:
         result = json.dumps({"id": row_id, "success": False, "errorKind": "runtime_error",
                              "error": "Macro execution failed"})
-    results.append(result)
+    results.append(_timeout_result(row_id) if deadline_firings else result)
 
 # 5. OUTPUT
-print('{"status":"success","results":[' + ",".join(results) + ']}')
+_emit_results()
