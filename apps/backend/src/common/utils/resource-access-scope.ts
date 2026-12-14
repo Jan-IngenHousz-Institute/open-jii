@@ -31,11 +31,6 @@ const CONTRIBUTING_ORG_ROLES = Object.keys(roles).filter((role) =>
   orgRoleCan(role, "experiment", "contribute"),
 );
 
-const READING_GRANT_ROLES = GRANT_ROLES.filter((role) => grantRoleCan(role, "experiment", "read"));
-const READING_ORG_ROLES = Object.keys(roles).filter((role) =>
-  orgRoleCan(role, "experiment", "read"),
-);
-
 /** Which stored roles an arm accepts, per role column. Absent means any role. */
 interface RelationshipRoleFilters {
   /** Accepted values of `resource_grants.role`. */
@@ -216,8 +211,10 @@ export function readingResourceCondition(params: ResourceScopeParams): SQL | und
       ...params,
       userId: params.userId,
       roleFilters: {
-        grant: READING_GRANT_ROLES,
-        owningOrg: READING_ORG_ROLES,
+        grant: GRANT_ROLES.filter((role) => grantRoleCan(role, params.resourceType, "read")),
+        owningOrg: Object.keys(roles).filter((role) =>
+          orgRoleCan(role, params.resourceType, "read"),
+        ),
       },
     });
 

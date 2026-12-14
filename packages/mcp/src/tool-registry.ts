@@ -47,6 +47,10 @@ const CALL_OPERATION = "call_operation";
 const LIST_EXPERIMENT_TABLES = "list_experiment_tables";
 const READ_EXPERIMENT_ROWS = "read_experiment_rows";
 
+const VALIDATE_PROTOCOL_JSON = "validate_protocol_json";
+const VALIDATE_WORKBOOK_DRAFT = "validate_workbook_draft";
+
+const DRAFT_VALIDATION_TICKET = "OJD-1891";
 const OPERATION_CATALOGUE_TICKET = "OJD-2882";
 
 export const TOOL_NAMES = [
@@ -58,6 +62,8 @@ export const TOOL_NAMES = [
   CALL_OPERATION,
   LIST_EXPERIMENT_TABLES,
   READ_EXPERIMENT_ROWS,
+  VALIDATE_PROTOCOL_JSON,
+  VALIDATE_WORKBOOK_DRAFT,
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -206,5 +212,40 @@ export const TOOL_REGISTRY = {
     area: "data",
     catalogueSection: "reading-data",
     ticket: "OJD-2819",
+  },
+  [VALIDATE_PROTOCOL_JSON]: {
+    name: VALIDATE_PROTOCOL_JSON,
+    title: "Check protocol JSON",
+    description:
+      "Pass family and code as JSON to check a MultispeQ protocol without saving or running it. " +
+      "Other families report unsupported validation. Fix the fields named in diagnostics and retry.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "protocols",
+    catalogueSection: "reading-work",
+    ticket: DRAFT_VALIDATION_TICKET,
+  },
+  [VALIDATE_WORKBOOK_DRAFT]: {
+    name: VALIDATE_WORKBOOK_DRAFT,
+    title: "Check a workbook draft",
+    description:
+      "Pass cells without answers or outputs to check their format, branch targets and access to " +
+      "saved protocols and macros. Nothing is saved or run. Fix errors at the reported paths and " +
+      "retry until ok is true. Warnings do not block a draft.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "workbooks",
+    catalogueSection: "reading-work",
+    ticket: DRAFT_VALIDATION_TICKET,
   },
 } satisfies { [Name in ToolName]: ToolEntry<Name> };

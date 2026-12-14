@@ -15,6 +15,11 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import {
+  zDraftValidation,
+  MAX_DRAFT_DIAGNOSTICS,
+  MAX_DIAGNOSTIC_LABEL,
+} from "@repo/api/domains/agent-change/draft.schema";
 import { zExperimentDataResponse } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   zListExperimentTablesToolOutput,
@@ -22,6 +27,7 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
+import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
@@ -428,6 +434,8 @@ describe("openJII tools", () => {
         fetch: { id: experiment.id },
         find_operation: { query: "protocols" },
         call_operation: { name: "protocols.listProtocols", input: {} },
+        validate_protocol_json: { family: "multispeq", code: [] },
+        validate_workbook_draft: { cells: [] },
       } satisfies Record<ToolName, Record<string, unknown>>;
 
       assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId));
@@ -597,6 +605,206 @@ describe("openJII tools", () => {
       }
     },
   );
+});
+
+describe.each(protocolEras)("draft validation over %s", (era) => {
+  let client: Awaited<ReturnType<typeof connectMcpClient>>;
+  let userId: string;
+
+  beforeEach(async () => {
+    userId = await app.createTestUser();
+    client = await connectMcpClient(app.application, { token: await tokenFor(userId), era });
+  });
+
+  afterEach(async () => {
+    await client.close();
+  });
+
+  async function check(name: ToolName, input: Record<string, unknown>) {
+    const result = await client.callTool({ name, arguments: input });
+    expect(result.isError).not.toBe(true);
+    return zDraftValidation.parse(result.structuredContent);
+  }
+
+  const workbook = (cells: unknown[]) => check("validate_workbook_draft", { cells });
+  const protocol = (code: unknown, family = "multispeq") =>
+    check("validate_protocol_json", { family, code });
+
+  it("checks MultispeQ fields and refuses to certify another family", async () => {
+    const { code } = agentChangeFixture(userId).protocol;
+    expect(await protocol(code)).toEqual({ ok: true, diagnostics: [] });
+    expect(await protocol(code, "ambit")).toMatchObject({
+      ok: false,
+      diagnostics: [{ level: "error", code: "unsupported-family", path: ["family"] }],
+    });
+    expect(await protocol([{ _protocol_set_: [{ averages: 0, typo: true }] }])).toMatchObject({
+      ok: false,
+      diagnostics: [
+        {
+          code: "too_small",
+          field: "averages",
+          message: "Use a number greater than 0.",
+          path: ["code", 0, "_protocol_set_", 0, "averages"],
+        },
+        {
+          code: "unrecognized_keys",
+          field: "typo",
+          path: ["code", 0, "_protocol_set_", 0, "typo"],
+        },
+      ],
+    });
+  });
+
+  it("locates a broken branch, accepts the repair and saves nothing", async () => {
+    const { cells } = agentChangeFixture(userId).draft;
+    const branch = cells[3];
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    const route = branch.paths[0];
+    const draft = [cells[0], branch, cells[5]];
+    route.gotoCellId = "deleted";
+    const invalid = await workbook(draft);
+    expect(invalid).toMatchObject({
+      ok: false,
+      diagnostics: [
+        {
+          code: "dangling-branch-source",
+          level: "error",
+          cellId: "route",
+          field: "sourceCellId",
+          path: ["cells", 1, "paths", 0, "conditions", 0, "sourceCellId"],
+        },
+        {
+          code: "dangling-branch-goto",
+          level: "error",
+          cellId: "route",
+          field: "gotoCellId",
+          path: ["cells", 1, "paths", 0, "gotoCellId"],
+        },
+      ],
+    });
+    expect(invalid.diagnostics[1].message).toContain("existing cell ID");
+    route.conditions[0].sourceCellId = "replicate";
+    route.gotoCellId = "finish";
+    expect(await workbook(draft)).toEqual({ ok: true, diagnostics: [] });
+    expect(await app.database.select().from(workbooks)).toEqual([]);
+  });
+
+  it("returns field errors for malformed cells, duplicate IDs and run data", async () => {
+    const { cells } = agentChangeFixture(userId).draft;
+    expect(await workbook([{ ...cells[1], payload: { version: 1 } }])).toMatchObject({
+      ok: false,
+      diagnostics: [
+        { cellId: "reading", field: "protocolId", path: ["cells", 0, "payload", "protocolId"] },
+      ],
+    });
+    expect(
+      await workbook([
+        { ...cells[0], answer: "1" },
+        { ...cells[5], id: cells[0].id },
+      ]),
+    ).toMatchObject({
+      ok: false,
+      diagnostics: [
+        { code: "run-data", path: ["cells", 0, "answer"] },
+        { code: "duplicate-cell-id", path: ["cells", 1, "id"] },
+      ],
+    });
+    expect(await workbook([])).toMatchObject({ ok: false, diagnostics: [{ path: ["cells"] }] });
+  });
+
+  it("checks access to saved references and keeps input warnings nonblocking", async () => {
+    const owner = await app.createTestUser();
+    const hidden = { createdBy: owner, visibility: "private", name: "Hidden reference" } as const;
+    const measurement = await app.createProtocol(hidden);
+    const script = await app.createMacro(hidden);
+    const reading = (protocolId: string) => ({
+      id: "p",
+      type: "protocol",
+      payload: { protocolId, version: 1 },
+    });
+    const macro = (macroId: string) => ({
+      id: "m",
+      type: "macro",
+      payload: { macroId, language: "python" },
+    });
+    const inaccessible = await workbook([reading(measurement.id), macro(script.id)]);
+    expect(inaccessible).toMatchObject({
+      ok: false,
+      diagnostics: [
+        { code: "missing-protocol", path: ["cells", 0, "payload", "protocolId"] },
+        { code: "missing-macro", path: ["cells", 1, "payload", "macroId"] },
+      ],
+    });
+    expect(await workbook([reading(crypto.randomUUID()), macro(crypto.randomUUID())])).toEqual(
+      inaccessible,
+    );
+
+    const saved = await app.createMacro({ ...hidden, name: "My macro", createdBy: userId });
+    const visible = await app.createProtocol({
+      ...hidden,
+      name: "Public protocol",
+      visibility: "public",
+    });
+    const step = macro(saved.id);
+    expect(await workbook([step])).toMatchObject({
+      ok: true,
+      diagnostics: [{ level: "warning", code: "macro-without-input", cellId: "m" }],
+    });
+    expect(await workbook([reading(visible.id.toUpperCase()), step])).toEqual({
+      ok: true,
+      diagnostics: [],
+    });
+    expect(
+      await workbook([
+        { id: "c", type: "command", payload: { format: "string", content: "read" } },
+        step,
+      ]),
+    ).toEqual({ ok: true, diagnostics: [] });
+  });
+
+  it("rechecks a shared protocol on each draft check", async () => {
+    const owner = await app.createTestUser();
+    const shared = await app.createProtocol({
+      name: "Shared",
+      createdBy: owner,
+      visibility: "private",
+    });
+    const mine = await app.createProtocol({ name: "Local", createdBy: userId, family: "ambyte" });
+    const grant = await app.addResourceGrant({
+      resourceType: "protocol",
+      resourceId: shared.id,
+      role: "viewer",
+      granteeType: "user",
+      granteeId: userId,
+      createdBy: owner,
+    });
+    const cells = [shared, mine].map(({ id }, index) => ({
+      type: "protocol",
+      id: String(index),
+      payload: { protocolId: id, version: 1 },
+    }));
+    expect(await workbook(cells)).toMatchObject({
+      ok: true,
+      diagnostics: [{ level: "warning", code: "mixed-sensor-families" }],
+    });
+    await app.removeResourceGrant(grant.id);
+    expect(await workbook(cells)).toMatchObject({
+      ok: false,
+      diagnostics: [{ level: "error", code: "missing-protocol", cellId: "0" }],
+    });
+  });
+
+  it("bounds diagnostics even for large field names and cell IDs", async () => {
+    const long = "x".repeat(10_000);
+    const result = await protocol(Array.from({ length: 30 }, () => ({ [long]: 1 })));
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics).toHaveLength(MAX_DRAFT_DIAGNOSTICS);
+    expect(result.diagnostics.at(-1)?.code).toBe("diagnostics-truncated");
+    expect(JSON.stringify(result)).not.toContain(long);
+    const invalid = await workbook([{ id: long, type: "markdown", content: 3 }]);
+    expect(invalid.diagnostics[0].path).toEqual(["cells", 0, "content"]);
+    expect(invalid.diagnostics[0].cellId).toHaveLength(MAX_DIAGNOSTIC_LABEL);
+  });
 });
 
 describe.each(protocolEras)("experiment data over %s", (era) => {
