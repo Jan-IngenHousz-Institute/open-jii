@@ -77,7 +77,7 @@ it("describes the limits of Lab recording, migration and storage", () => {
     "class and style",
     "free text",
     "must configure",
-    "ph_replay_pending_buffer_",
+    'ph_replay_pending_buffer_["lab_prod","<project>"]',
     "_cookie_identity_change_pending",
     "ph_lab_prod",
     "ph_lab_prod_window_id",

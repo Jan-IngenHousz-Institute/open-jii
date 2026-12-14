@@ -73,9 +73,13 @@ export async function interceptAnalytics(page: Page) {
   return { requests, bodies, unexpected };
 }
 
-export async function installRecorder(page: Page, projectMask = false) {
+export async function installRecorder(
+  page: Page,
+  projectMask = false,
+  minimumDurationMilliseconds = 0,
+) {
   await page.addInitScript(
-    ({ key, projectMask }) => {
+    ({ key, projectMask, minimumDurationMilliseconds }) => {
       Object.assign(window, {
         _POSTHOG_REMOTE_CONFIG: {
           [key]: {
@@ -84,7 +88,7 @@ export async function installRecorder(page: Page, projectMask = false) {
                 endpoint: "/s/",
                 ...(projectMask ? { masking: { maskTextSelector: "*", maskAllInputs: true } } : {}),
                 sampleRate: "1",
-                minimumDurationMilliseconds: 0,
+                minimumDurationMilliseconds,
                 networkPayloadCapture: { capturePerformance: { network_timing: true } },
               },
               supportedCompression: ["gzip-js"],
@@ -97,7 +101,7 @@ export async function installRecorder(page: Page, projectMask = false) {
         },
       });
     },
-    { key: token, projectMask },
+    { key: token, projectMask, minimumDurationMilliseconds },
   );
 }
 export const sdkPath = join(sdk, "dist/module.mjs");

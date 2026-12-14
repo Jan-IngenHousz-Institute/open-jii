@@ -17,7 +17,12 @@ const outstanding = consent + "_out_at";
 const toolbar = "_postHogToolbarParams";
 const state = "#__posthog=" + encodeURIComponent(JSON.stringify({ token, action: "ph_authorize" }));
 
-async function setup(page: Page, service: string, projectMask = false) {
+async function setup(
+  page: Page,
+  service: string,
+  projectMask = false,
+  minimumDurationMilliseconds = 0,
+) {
   const host = service === "lab" ? "lab." + domain : domain;
   const origin = "https://" + host;
   const external: string[] = [];
@@ -49,7 +54,7 @@ async function setup(page: Page, service: string, projectMask = false) {
     return route.abort();
   });
   const traffic = await interceptAnalytics(page);
-  await installRecorder(page, projectMask);
+  await installRecorder(page, projectMask, minimumDurationMilliseconds);
   return { origin, ...traffic, external };
 }
 
@@ -363,6 +368,29 @@ for (const service of ["lab", "web"]) {
       },
     );
   }
+  test(service + " clears an actual pending replay on withdrawal", async ({ page }) => {
+    const t = await setup(page, service, false, 60_000);
+    await page.goto(t.origin);
+    await choose(page, true);
+    await inventory(page, true);
+    await page.click("button");
+    const key =
+      "ph_replay_pending_buffer_" + JSON.stringify([service === "lab" ? "lab_prod" : token, token]);
+    await expect
+      .poll(() =>
+        page.evaluate((name) => {
+          window.dispatchEvent(new Event("beforeunload"));
+          return sessionStorage.getItem(name)?.length ?? 0;
+        }, key),
+      )
+      .toBeGreaterThan(0);
+    await choose(page, false);
+    await inventory(page, false, true);
+    await page.reload();
+    await inventory(page, false, true);
+    expect(t.requests).not.toContain("s/");
+    expect(t.unexpected.concat(t.external)).toEqual([]);
+  });
   test(
     service + " crafted debug, experiment and toolbar links cannot enable storage",
     async ({ page }) => {
@@ -385,7 +413,6 @@ for (const service of ["lab", "web"]) {
       await page.evaluate(
         (identity) => {
           localStorage.setItem("ph_debug", "true");
-          sessionStorage.setItem('ph_replay_pending_buffer_["posthog","phc_fixture"]', "parked");
           sessionStorage.setItem(identity + "_cookie_identity_change_pending", "true");
         },
         service === "lab" ? labIdentity : webIdentity,

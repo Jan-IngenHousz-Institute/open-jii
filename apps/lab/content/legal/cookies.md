@@ -55,7 +55,7 @@ Your browser sends requests to the site you are visiting. The service owner must
 | `ph_<project>_posthog` | Cookie | The openJII website sets this analytics identifier after acceptance. Your browser also sends it to Lab, which ignores it. | 365 days |
 | `ph_lab_prod`, `ph_lab_prod_window_id`, `ph_lab_prod_primary_window_exists`, `ph_lab_prod_session_registered_properties` | Session storage | Tab and session details after acceptance | Until the tab closes or storage is cleared |
 | `ph_lab_prod_cookie_identity_change_pending` | Session storage | Signals that another Lab tab changed the visitor identifier | Until processed, cleared or the tab closes |
-| `ph_replay_pending_buffer_<instance and project>` | Session storage | Temporary recording data while waiting for a recording trigger after acceptance | Until processed, cleared or the tab closes |
+| `ph_replay_pending_buffer_["lab_prod","<project>"]` | Session storage | Recording data kept between pages after acceptance, for example until the minimum recording duration is reached | Until processed, cleared or the tab closes |
 | `ph_debug` | Local storage | Old debugging preference. Lab disables debugging and clears this key during cleanup. | Until cleared |
 | `_postHogToolbarParams` | Local storage | Staff toolbar settings for a toolbar link after acceptance | Until cleared |
 
