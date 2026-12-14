@@ -148,6 +148,9 @@ async def converse(message, tags, session, emit, trace):
             )
             inputs += i
             outputs += o
+            await emit(
+                {"type": "step-usage", "inputTokens": inputs, "outputTokens": outputs}
+            )
             calls = [item for item in output if item["type"] == "function_call"]
             if not calls and answered:
                 await emit(

@@ -33,7 +33,8 @@ def reserve(turn, model, size):
     hold = usd(model, size + 16384, OUTPUT_LIMIT)
     with ledger() as db:
         spent = db.execute("SELECT coalesce(sum(usd),0) FROM calls").fetchone()[0]
-        if spent + hold > 9:
+        limit = 1 if os.getenv("DATABRICKS_APP_NAME") else 9
+        if spent + hold > limit:
             raise ValueError("Model budget exhausted")
         return db.execute(
             "INSERT INTO calls VALUES (?,?,?,NULL,NULL)", (turn, model, hold)

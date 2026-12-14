@@ -23,6 +23,8 @@ import type { AssistantRequest } from "./assistant.module";
 const id = z.string().min(1);
 const tokens = z.number().int().nonnegative().nullable();
 const chunk = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("run.started") }),
+  z.object({ type: z.literal("step-usage"), inputTokens: tokens, outputTokens: tokens }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("text-start"), id }),
   z.object({ type: z.literal("text-delta"), id, delta: z.string() }),
@@ -152,8 +154,13 @@ export class AppRelay extends DatabricksRuntime {
       let terminal = false;
       for await (const line of lines) {
         if (terminal || !line.startsWith("data:")) continue;
-        if ((JSON.parse(line.slice(5)) as { type?: string }).type === "run.started") continue;
         const event = chunk.parse(JSON.parse(line.slice(5)));
+        if (event.type === "run.started") continue;
+        if (event.type === "step-usage") {
+          turn.inputTokens = event.inputTokens;
+          turn.outputTokens = event.outputTokens;
+          continue;
+        }
         if (event.type === "tool-input-available") turn.tools.push(event.toolName);
         if (event.type === "data-usage") Object.assign(turn, event.data);
         if (event.type === "finish") turn.status = "completed";

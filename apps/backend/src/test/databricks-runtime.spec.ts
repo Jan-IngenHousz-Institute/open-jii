@@ -28,49 +28,63 @@ async function listen(server: Server) {
 describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with local MCP", () => {
   const app = TestHarness.App;
   let cookie: string, userId: string, sessionId: string, base: string;
-  let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>>;
-  let agent: ReturnType<typeof spawn>;
+  let postHog: Awaited<ReturnType<typeof startPostHogFlagReceiver>> | undefined;
+  let agent: ReturnType<typeof spawn> | undefined;
   const paid = process.env.ASSISTANT_PAID === "sandbox";
+  let mode: "success" | "hang" | "expire" = "success";
   let stopped = false,
     requests = 0;
-  const model = createServer(async (req, res) => {
+  const model = createServer((req, res) => {
     const bytes: Buffer[] = [];
-    for await (const chunk of req) bytes.push(chunk as Buffer);
-    const payload = JSON.parse(Buffer.concat(bytes).toString()) as {
-      input: unknown[];
-      tools: unknown[];
-      model: string;
-    };
-    requests++;
-    if (
-      payload.tools.length !== 8 ||
-      payload.model !== "system.ai.gpt-6-2-sol" ||
-      !req.headers["databricks-ai-gateway-request-tags"]
-    ) {
-      res.writeHead(400).end();
-      return;
-    }
-    res.writeHead(200, { "content-type": "text/event-stream" });
-    const send = (data: unknown) => res.write("data: " + JSON.stringify(data) + "\n\n");
-    const tool = payload.input.length === 1;
-    if (!tool) send({ type: "response.output_text.delta", item_id: "answer", delta: "Done" });
-    if (requests > 2) {
-      res.on("close", () => {
-        stopped = true;
-      });
-      send({ type: "response.output_text.delta", item_id: "partial", delta: "Partial" });
-      return;
-    }
-    send({
-      type: "response.completed",
-      response: {
-        usage: { input_tokens: 10, output_tokens: 5 },
-        output: tool
-          ? [{ type: "function_call", name: "list_experiments", arguments: "{}", call_id: "read" }]
-          : [],
-      },
+    req.on("data", (chunk: Buffer) => bytes.push(chunk));
+    req.on("end", () => {
+      const payload = JSON.parse(Buffer.concat(bytes).toString()) as {
+        input: unknown[];
+        tools: unknown[];
+        model: string;
+      };
+      requests++;
+      if (
+        payload.tools.length !== 8 ||
+        payload.model !== "system.ai.gpt-6-2-sol" ||
+        !req.headers["databricks-ai-gateway-request-tags"]
+      ) {
+        res.writeHead(400).end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const send = (data: unknown) => res.write("data: " + JSON.stringify(data) + "\n\n");
+      const tool = payload.input.length === 1;
+      if (!tool) send({ type: "response.output_text.delta", item_id: "answer", delta: "Done" });
+      if (mode === "hang") {
+        res.on("close", () => {
+          stopped = true;
+        });
+        send({ type: "response.output_text.delta", item_id: "partial", delta: "Partial" });
+        return;
+      }
+      const complete = () => {
+        send({
+          type: "response.completed",
+          response: {
+            usage: { input_tokens: 10, output_tokens: 5 },
+            output: tool
+              ? [
+                  {
+                    type: "function_call",
+                    name: "list_experiments",
+                    arguments: "{}",
+                    call_id: "read",
+                  },
+                ]
+              : [],
+          },
+        });
+        res.end();
+      };
+      if (mode === "expire") setTimeout(complete, 2100);
+      else complete();
     });
-    res.end();
   });
 
   beforeAll(async () => {
@@ -162,7 +176,7 @@ describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with 
       api: base + "/assistant-spike/stream",
       headers: { cookie },
       prepareSendMessagesRequest: () => ({ body: { message, runtime: "databricks" } }),
-      fetch: async (input, init) => {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const res = await fetch(input, init);
         if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
         let pending = "";
@@ -197,7 +211,9 @@ describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with 
       await client.sendMessage(message);
       console.info({ first, elapsed: performance.now() - start, deltaCount, read, usage });
       expect(!!client.getError()).toBe(false);
-      expect(read && usage && first > 0).toBe(true);
+      expect(read).toBe(true);
+      expect(usage).toBe(true);
+      expect(first).toBeGreaterThan(0);
       const parts = client.getMessages().at(-1)?.parts;
       expect(parts?.some((p) => p.type === "text" && p.content.length > 0)).toBe(true);
       expect(
@@ -211,6 +227,8 @@ describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with 
   it.skipIf(paid)(
     "cancels the upstream model on disconnect",
     async () => {
+      mode = "hang";
+      const previous = requests;
       const stop = new AbortController();
       const res = await fetch(base + "/assistant-spike/stream", {
         method: "POST",
@@ -218,7 +236,8 @@ describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with 
         body: JSON.stringify({ message: "Test", runtime: "databricks" }),
         signal: stop.signal,
       });
-      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      if (!res.body) throw new Error("Missing stream");
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       for (;;) {
         const { value, done } = await reader.read();
         if (done) throw new Error("No partial text");
@@ -226,19 +245,41 @@ describe.runIf(process.env.ASSISTANT_INTEGRATION === "1")("Databricks Apps with 
       }
       stop.abort();
       await vi.waitFor(() => expect(stopped).toBe(true), { timeout: 4000 });
-      expect(requests).toBe(3);
+      expect(requests).toBe(previous + 1);
+    },
+    12000,
+  );
+
+  it.skipIf(paid)(
+    "refuses a tool when the grant expires during inference",
+    async () => {
+      mode = "expire";
+      const previous = requests;
+      vi.stubEnv("ASSISTANT_TOKEN_TTL_SECONDS", "2");
+      const res = await fetch(base + "/assistant-spike/stream", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Test", runtime: "databricks" }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const text = await res.text();
+      expect(text.includes('"type":"tool-input-available"')).toBe(true);
+      expect(text.includes('"type":"tool-output-available"')).toBe(false);
+      expect(text.includes('"type":"error"')).toBe(true);
+      expect(text.endsWith("data: [DONE]\n\n")).toBe(true);
+      expect(requests).toBe(previous + 1);
     },
     12000,
   );
 
   it("revokes on explicit release, expiry and session deletion", async () => {
-    vi.stubEnv("ASSISTANT_TOKEN_TTL_SECONDS", "1");
+    vi.stubEnv("ASSISTANT_TOKEN_TTL_SECONDS", "2");
     const a = await mintAssistantGrant(app.database, userId, sessionId);
     expect(!!(await verifyAssistantGrant(a.token))).toBe(true);
     a.revoke();
     expect(await verifyAssistantGrant(a.token)).toBeNull();
     const b = await mintAssistantGrant(app.database, userId, sessionId);
-    await pause(1050);
+    await pause(2050);
     expect(await verifyAssistantGrant(b.token)).toBeNull();
     vi.stubEnv("ASSISTANT_TOKEN_TTL_SECONDS", "300");
     const c = await mintAssistantGrant(app.database, userId, sessionId);
