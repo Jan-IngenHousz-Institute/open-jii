@@ -31593,8 +31593,7 @@
                   },
                   "required": [
                     "macro_id",
-                    "success",
-                    "codeSource"
+                    "success"
                   ]
                 }
               }
@@ -31737,8 +31736,7 @@
                   },
                   "required": [
                     "macro_id",
-                    "success",
-                    "codeSource"
+                    "success"
                   ]
                 }
               }
@@ -31900,8 +31898,7 @@
                         "required": [
                           "id",
                           "macro_id",
-                          "success",
-                          "codeSource"
+                          "success"
                         ]
                       }
                     },

@@ -410,8 +410,15 @@ describe("Macro Schema", () => {
   });
 
   describe("zMacroExecutionResponse", () => {
-    it("requires a source for single and batch results", () => {
+    it("accepts single and batch webhook results without a code source", () => {
       const result = { macro_id: uuidA, success: true };
+      const batch = { success: true, results: [{ ...result, id: "m1" }] };
+      expect(zMacroExecutionResponse.parse(result)).toEqual(result);
+      expect(zMacroBatchExecutionResponse.parse(batch)).toEqual(batch);
+    });
+
+    it("rejects unknown code sources when supplied", () => {
+      const result = { macro_id: uuidA, success: true, codeSource: "other" };
       expect(zMacroExecutionResponse.safeParse(result).success).toBe(false);
       expect(zMacroBatchExecutionResultItem.safeParse({ ...result, id: "m1" }).success).toBe(false);
     });

@@ -232,6 +232,7 @@ export const zMacroExecutionErrorKind = z.enum([
 const executionDetails = {
   codeSource: z
     .enum(["inline", "saved", "snapshot"])
+    .optional()
     .describe(
       "Code supplied by the caller, a live saved macro or a published snapshot. The editor records a failed by-ID request as saved even when no code ran.",
     ),
