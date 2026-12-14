@@ -86,3 +86,36 @@ data; a project that needs other shapes adds its own tables beside them.
 
 HTML reports are written below `playwright-report`. Failed runs retain screenshots and videos below
 `test-results`, and CI retries capture traces there; both directories are ignored by Git.
+
+## Timed list chart QA
+
+OJD-2758 has a browser suite against the real API and ClickHouse, plus four
+capture shots. Use a disposable local stack with migrations and `db:seed`
+applied. Enable `store-experiment-reads` for the seed identity on the backend.
+The store reader needs the standard grants and experiment row policies.
+
+Set `E2E_DATABASE_URL` to that stack's `openjii_local` database and
+`E2E_STORE_URL` to its ClickHouse HTTP URL. The fixture refuses non-loopback
+stores and uses `E2E_STORE_USER` / `E2E_STORE_PASSWORD`, defaulting to
+`openjii_admin` / `local`. `E2E_BASE_URL` and `E2E_API_URL` select the web and API.
+These settings must point to the same stack. The fixture only replaces its three
+named QA datasets in the seed user's first active seeded experiment.
+
+```sh
+pnpm --filter @repo/e2e exec tsx scripts/seed-timed-list-qa.ts
+pnpm --filter @repo/e2e exec playwright test --project setup
+pnpm --filter @repo/e2e exec playwright test specs/timed-list-charts.spec.ts --project chromium --no-deps
+pnpm --filter @repo/e2e capture-docs-media --only timed-list-line,timed-list-scatter,timed-list-dashboard,timed-list-truncation
+```
+
+The fixture gives cohorts A and B three parent rows each. Each row has a scalar
+baseline, three `burst` points at `row_time - 1`, `row_time`, and `row_time + 1`,
+and two `other` points at `row_time + 0.5` and `row_time + 1.5`. The reference
+dataset matches by device name and timestamp. With cohort A selected, the four
+series contain 9, 3, 3, and 6 points; reference values are all 34. Cohort B's
+reference is 38. The cap dataset has one row with 100,001 readings.
+
+The suite verifies picking and saving lists, both chart types, matched scalar
+values, chart and dashboard filters, legacy saves and the expanded cap notice.
+It skips when `E2E_STORE_URL` is unset, so the regular browser suite does not
+require this extra store fixture. Captures stay staged for human review.
