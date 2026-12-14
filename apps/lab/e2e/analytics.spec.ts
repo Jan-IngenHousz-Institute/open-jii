@@ -185,3 +185,62 @@ test("a choice reaches the other host without reload", async ({ page, context })
   await inventory(page, false, true);
   expect(web.unexpected.concat(lab.unexpected)).toEqual([]);
 });
+
+test("web retains safe first-touch attribution across identify and a new session", async ({
+  page,
+}) => {
+  const t = await setup(page, "web");
+  const first = "https://first.example.test";
+  const next = "https://next.example.test";
+  await page.goto(
+    t.origin +
+      "/?utm_campaign=launch&utm_medium=email&utm_source=invite&utm_content=hero&utm_term=lab&secret=private",
+    { referer: first + "/private?secret=hidden" },
+  );
+  await choose(page, true);
+  await inventory(page, true);
+  const touch = async () =>
+    page.evaluate(() => {
+      const sdk = Reflect.get(window, "sdk");
+      const event = sdk.capture("$pageview");
+      return event.properties;
+    });
+  const fields = {
+    $referrer: first,
+    $referring_domain: "first.example.test",
+    utm_campaign: "launch",
+    utm_source: "invite",
+    utm_medium: "email",
+    utm_content: "hero",
+    utm_term: "lab",
+  };
+  expect(await touch()).toMatchObject(fields);
+  await page.evaluate(() => history.pushState({}, "", "/"));
+  expect(await touch()).toMatchObject(fields);
+  await page.goto("about:blank");
+  await page.clock.setFixedTime(new Date(Date.now() + 3600000));
+  await page.goto(t.origin + "/?utm_source=second", { referer: next + "/more" });
+  await inventory(page, true);
+  expect(await touch()).toMatchObject({
+    $referrer: first,
+    $referring_domain: "first.example.test",
+    $session_entry_referrer: next,
+    utm_source: "second",
+  });
+  await page.evaluate(() => Reflect.get(window, "client").setUser({ id: "member" }));
+  await expect.poll(() => JSON.stringify(t.bodies)).toContain('"$identify"');
+  const events = t.bodies
+    .filter(({ path }) => path === "e/")
+    .flatMap(
+      ({ data }) =>
+        (data as { batch: { event: string; $set_once?: Record<string, unknown> }[] }).batch,
+    );
+  const initial = events.find((event) => event.event === "$identify")?.$set_once;
+  const sent = JSON.stringify(t.bodies.filter(({ path }) => path !== "s/"));
+  for (const [key, value] of Object.entries(fields)) {
+    expect(initial?.["$initial_" + key.replace(/^\$/, "")]).toBe(value);
+  }
+  expect(sent).not.toContain("private");
+  expect(sent).not.toContain("secret=hidden");
+  expect(t.unexpected.concat(t.external)).toEqual([]);
+});

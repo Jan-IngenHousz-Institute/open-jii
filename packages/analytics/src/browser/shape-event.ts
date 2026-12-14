@@ -43,6 +43,46 @@ export function templateUrl(raw: string, route: BrowserOptions["routeTemplate"],
   }
 }
 
+interface AttributionStore {
+  sessionPersistence?: {
+    register_once(properties: Record<string, unknown>, defaultValue: undefined): boolean;
+    register(properties: Record<string, unknown>): boolean;
+  };
+  register_once(properties: Record<string, unknown>): void;
+  register(properties: Record<string, unknown>): void;
+  get_property(key: string): unknown;
+  onSessionId(cb: (sessionId: string) => void): () => void;
+}
+
+// The SDK derives flags and $set_once from these entries independently of before_send.
+export function storeAttribution(sdk: AttributionStore, route: BrowserOptions["routeTemplate"]) {
+  const entry = () => ({
+    r: document.referrer ? new URL(document.referrer).origin : "$direct",
+    u: templateUrl(location.href, route, true),
+  });
+  sdk.register_once({ $initial_person_info: entry() });
+  sdk.sessionPersistence?.register_once(
+    {
+      $referrer: entry().r,
+      $referring_domain: document.referrer ? new URL(document.referrer).host : "$direct",
+    },
+    undefined,
+  );
+  sdk.onSessionId((sessionId) => {
+    const previous = sdk.get_property("$client_session_props") as
+      | { sessionId?: string; props?: { u?: string; r?: string } }
+      | undefined;
+    const stored = previous?.sessionId === sessionId ? previous.props : undefined;
+    const props = stored?.u
+      ? {
+          u: templateUrl(stored.u, route, true),
+          r: stored.r && stored.r !== "$direct" ? new URL(stored.r).origin : "$direct",
+        }
+      : entry();
+    sdk.register({ $client_session_props: { sessionId, props } });
+  });
+}
+
 function clean(
   value: unknown,
   route: BrowserOptions["routeTemplate"],
@@ -75,6 +115,7 @@ function clean(
 export function shapeEvent(
   { events, environment, service, routeTemplate }: BrowserOptions,
   accepted: boolean,
+  session?: () => AttributionStore["sessionPersistence"],
 ) {
   return <T extends CapturedEvent>(event: T | null): T | null => {
     if (!event || environment === "local") return null;
@@ -92,17 +133,33 @@ export function shapeEvent(
       const parsed = events[event.event].safeParse(p);
       if (!parsed.success) return null;
       for (const field of Object.keys(p))
-        if (!field.startsWith("$") && field !== "token" && field !== "distinct_id") delete p[field];
+        if (
+          !field.startsWith("$") &&
+          field !== "token" &&
+          field !== "distinct_id" &&
+          !campaigns.has(field)
+        )
+          delete p[field];
       Object.assign(p, parsed.data);
     }
     if (event.event !== "$snapshot") {
-      if (document.referrer) {
+      if (!p.$referrer && document.referrer) {
         const origin = new URL(document.referrer);
         p.$referrer = origin.origin;
         p.$referring_domain = origin.hostname;
       }
-      for (const [name, value] of new URLSearchParams(location.search))
-        if (campaigns.has(name)) p[name] = scrub(value);
+      if (!p.$referrer) {
+        p.$referrer = "$direct";
+        p.$referring_domain = "$direct";
+      }
+      const query = new URLSearchParams(location.search);
+      if ([...campaigns].some((key) => query.has(key))) {
+        const params = Object.fromEntries(
+          [...campaigns].map((key) => [key, query.has(key) ? scrub(query.get(key) ?? "") : null]),
+        );
+        Object.assign(p, params);
+        if (accepted) session?.()?.register(params);
+      }
     }
     const shaped =
       event.event === "$snapshot"

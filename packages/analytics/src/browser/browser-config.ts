@@ -1,10 +1,11 @@
 import { readConsent, consentCookieName } from "./consent.ts";
-import { shapeEvent, templateUrl } from "./shape-event.ts";
+import { shapeEvent, templateUrl, storeAttribution } from "./shape-event.ts";
 import type { BrowserOptions, CapturedEvent } from "./shape-event.ts";
 
 export function browserConfig(options: BrowserOptions, accepted: boolean, signal: AbortSignal) {
   const { environment, routeTemplate, service } = options;
-  const shape = shapeEvent(options, accepted);
+  let store: Parameters<typeof storeAttribution>[0] | undefined;
+  const shape = shapeEvent(options, accepted, () => store?.sessionPersistence);
   return {
     api_host: "/ingest",
     ui_host: "https://eu.posthog.com",
@@ -32,6 +33,12 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     mask_personal_data_properties: true,
     custom_personal_data_properties: ["token"],
     // The SDK also sends its raw initial URL in flags, outside before_send. Add safe attribution in shapeEvent.
+    loaded: (sdk: Parameters<typeof storeAttribution>[0]) => {
+      if (accepted) {
+        store = sdk;
+        storeAttribution(sdk, routeTemplate);
+      }
+    },
     save_referrer: false,
     save_campaign_params: false,
     ip: false,
