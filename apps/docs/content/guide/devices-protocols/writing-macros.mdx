@@ -32,6 +32,10 @@ Experiments and data processing use the code and language pinned to that version
 If a draft cell has no source available, it runs the latest saved macro by ID.
 Clearing the editor leaves an empty draft. Running it shows an error.
 
+To clear outputs, select **Clear all**. This ends **Run all**. A command already
+sent to the device finishes on the hardware, but the workbook discards its
+result. Once the device is idle, you can run a cell or the whole workbook again.
+
 Browser sessions and personal API keys share a limit of 600 inline requests per
 minute and two simultaneous runs per user per backend task. The fleet-wide
 ceiling for each limit is the number of tasks times that limit. Authentication

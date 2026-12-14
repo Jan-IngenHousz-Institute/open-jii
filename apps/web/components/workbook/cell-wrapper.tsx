@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import {
@@ -25,6 +25,8 @@ import {
   TooltipTrigger,
 } from "@repo/ui/components/tooltip";
 import { cn } from "@repo/ui/lib/utils";
+
+import { WorkbookDeviceBusyContext } from "./workbook-device-busy-context";
 
 type ExecutionStatus = "idle" | "running" | "completed" | "error";
 
@@ -102,6 +104,7 @@ export function CellWrapper({
   executionError,
   readOnly = false,
 }: CellWrapperProps) {
+  const isDeviceBusy = useContext(WorkbookDeviceBusyContext);
   const [localCollapsed, setLocalCollapsed] = useState(isCollapsed);
   // Non-creators cannot persist collapse state (the update is rejected by the
   // backend), so a cell whose host stores it stays open for them. One that keeps
@@ -243,6 +246,7 @@ export function CellWrapper({
                 size="sm"
                 className="h-7 w-7 p-0"
                 style={{ color: accentColor }}
+                disabled={isDeviceBusy}
                 onClick={onRun}
                 aria-label={`Run ${labelText ?? (typeof label === "string" ? label : "")}`}
               >

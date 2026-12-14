@@ -260,6 +260,27 @@ export function useWorkbookExecution({
     return executionGeneration.current;
   }, []);
 
+  // Clearing outputs invalidates workbook writes, but cannot interrupt a driver's
+  // SET_CONFIG, RUN and GET_DATA sequence.
+  const pendingDeviceRuns = useRef(0);
+  const [isDeviceBusy, setIsDeviceBusy] = useState(false);
+  const runOnDevices = useCallback(
+    async (
+      devices: IotDeviceConnection[],
+      execute: (device: IotDeviceConnection) => Promise<unknown>,
+    ) => {
+      pendingDeviceRuns.current++;
+      setIsDeviceBusy(true);
+      try {
+        return await Promise.allSettled(devices.map(execute));
+      } finally {
+        pendingDeviceRuns.current--;
+        if (pendingDeviceRuns.current === 0) setIsDeviceBusy(false);
+      }
+    },
+    [],
+  );
+
   // Collapse per-device settled outcomes into one output cell. Primary `data`
   // keeps the legacy result shape, while `deviceResults` now carries identity
   // for both single- and multi-device runs.
@@ -363,8 +384,8 @@ export function useWorkbookExecution({
       const devices = deviceSubset ?? connectionsRef.current;
       // Each driver runs with the family the handshake identified; switching
       // the toolbar family must not retarget live drivers.
-      const settled = await Promise.allSettled(
-        devices.map((d) => executeProtocolWithDriver(d.driver, d.family, protocolCode)),
+      const settled = await runOnDevices(devices, (d) =>
+        executeProtocolWithDriver(d.driver, d.family, protocolCode),
       );
       if (generation !== executionGeneration.current) return currentCells;
       return finishDeviceFanOut(
@@ -377,7 +398,7 @@ export function useWorkbookExecution({
         (data) => data as Record<string, unknown>,
       );
     },
-    [setCellState, finishDeviceFanOut],
+    [setCellState, finishDeviceFanOut, runOnDevices],
   );
 
   const runCommandCell = useCallback(
@@ -412,8 +433,8 @@ export function useWorkbookExecution({
       const startTime = performance.now();
 
       const devices = deviceSubset ?? connectionsRef.current;
-      const settled = await Promise.allSettled(
-        devices.map((d) => executeCommandWithDriver(d.driver, command)),
+      const settled = await runOnDevices(devices, (d) =>
+        executeCommandWithDriver(d.driver, command),
       );
       if (generation !== executionGeneration.current) return currentCells;
       return finishDeviceFanOut(
@@ -426,7 +447,7 @@ export function useWorkbookExecution({
         toOutputData,
       );
     },
-    [setCellState, finishDeviceFanOut],
+    [setCellState, finishDeviceFanOut, runOnDevices],
   );
 
   // The $device entry a macro run for this connection reads from ctx.
@@ -863,6 +884,7 @@ export function useWorkbookExecution({
 
   const runCell = useCallback(
     async (cellId: string) => {
+      if (pendingDeviceRuns.current > 0) return;
       const generation = executionGeneration.current;
       let currentCells = cellsRef.current;
       const cell = currentCells.find((c) => c.id === cellId);
@@ -911,6 +933,7 @@ export function useWorkbookExecution({
   const shouldAbort = () => abortRef.current;
 
   const runAll = useCallback(async () => {
+    if (pendingDeviceRuns.current > 0) return;
     setIsRunningAll(true);
     abortRef.current = false;
     const generation = resetExecution();
@@ -987,6 +1010,7 @@ export function useWorkbookExecution({
     registerDraftMacro,
     executionStates,
     isRunningAll,
+    isDeviceBusy,
     runCell,
     runAll,
     stopExecution,

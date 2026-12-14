@@ -18,6 +18,7 @@ import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { DraftMacroContext } from "./draft-macro-context";
+import { WorkbookDeviceBusyContext } from "./workbook-device-busy-context";
 
 const AUTO_SAVE_DELAY = 1500;
 
@@ -167,6 +168,7 @@ export function WorkbookDraftEditor({
     registerDraftMacro,
     executionStates,
     isRunningAll,
+    isDeviceBusy,
     runCell,
     runAll,
     stopExecution,
@@ -202,30 +204,32 @@ export function WorkbookDraftEditor({
 
   return (
     <DraftMacroContext.Provider value={registerDraftMacro}>
-      <WorkbookEditor
-        cells={cells}
-        onCellsChange={handleCellsChange}
-        readOnly={!canEdit}
-        title={name}
-        executionStates={executionStates}
-        isConnected={isConnected}
-        isConnecting={isConnecting}
-        connectedDevices={connectedDevices}
-        sensorFamily={sensorFamily}
-        onSensorFamilyChange={setSensorFamily}
-        connectionType={connectionType}
-        onConnectionTypeChange={setConnectionType}
-        isRunningAll={isRunningAll}
-        onConnect={connect}
-        onDisconnect={disconnect}
-        onDisconnectDevice={disconnectDevice}
-        onRunAll={runAll}
-        onStopExecution={stopExecution}
-        onClearOutputs={handleClearOutputs}
-        onRunCell={handleRunCell}
-        promptedQuestionId={promptedQuestionId}
-        onQuestionAnswered={handleQuestionAnswered}
-      />
+      <WorkbookDeviceBusyContext.Provider value={isDeviceBusy}>
+        <WorkbookEditor
+          cells={cells}
+          onCellsChange={handleCellsChange}
+          readOnly={!canEdit}
+          title={name}
+          executionStates={executionStates}
+          isConnected={isConnected}
+          isConnecting={isConnecting}
+          connectedDevices={connectedDevices}
+          sensorFamily={sensorFamily}
+          onSensorFamilyChange={setSensorFamily}
+          connectionType={connectionType}
+          onConnectionTypeChange={setConnectionType}
+          isRunningAll={isRunningAll}
+          onConnect={connect}
+          onDisconnect={disconnect}
+          onDisconnectDevice={disconnectDevice}
+          onRunAll={runAll}
+          onStopExecution={stopExecution}
+          onClearOutputs={handleClearOutputs}
+          onRunCell={handleRunCell}
+          promptedQuestionId={promptedQuestionId}
+          onQuestionAnswered={handleQuestionAnswered}
+        />
+      </WorkbookDeviceBusyContext.Provider>
     </DraftMacroContext.Provider>
   );
 }

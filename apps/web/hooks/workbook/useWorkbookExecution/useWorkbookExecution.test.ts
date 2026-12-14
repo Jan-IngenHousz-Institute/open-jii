@@ -487,6 +487,30 @@ describe("useWorkbookExecution", () => {
   });
 
   describe("runCell - inline command", () => {
+    it("rejects new starts after clearing until the last device settles, even on failure", async () => {
+      mockConnections = [mockConnection("a", "First"), mockConnection("b", "Second")];
+      const last = Promise.withResolvers<void>();
+      mockExecuteCommand.mockResolvedValueOnce({ value: 1 }).mockReturnValueOnce(last.promise);
+      const command = createCommandCell();
+      const { result, onCellsChange } = renderExecution([command]);
+      let pending!: Promise<void>;
+      act(() => {
+        pending = result.current.runCell(command.id);
+      });
+      act(() => result.current.clearOutputs());
+      expect(result.current.isDeviceBusy).toBe(true);
+      await act(() => result.current.runAll());
+      await act(() => result.current.runCell(command.id));
+      expect(mockExecuteCommand).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        last.reject(new Error("Device disconnected"));
+        await pending;
+      });
+      expect(result.current.isDeviceBusy).toBe(false);
+      expect(result.current.executionStates).toEqual({});
+      expect(onCellsChange).toHaveBeenCalledTimes(1);
+    });
+
     it("sends a raw string command and wraps a scalar response", async () => {
       const cmd = createCommandCell({ payload: { format: "string", content: "battery" } });
       setMockConnected(true);

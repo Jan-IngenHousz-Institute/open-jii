@@ -6,7 +6,7 @@ import { orpcClient } from "@/lib/orpc";
 import { decodeBase64 } from "@/util/base64";
 import { SENSOR_FAMILY_OPTIONS } from "@/util/sensor-family";
 import { ChevronDown, GitBranch, Play, Square, Trash2, Usb } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { ConnectionStatusCluster } from "~/components/iot/connection-status-cluster";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
@@ -41,6 +41,8 @@ import {
 } from "@repo/ui/components/tooltip";
 import { useIsMobile, useIsLgTablet, useIsTablet } from "@repo/ui/hooks/use-mobile";
 import { cn } from "@repo/ui/lib/utils";
+
+import { WorkbookDeviceBusyContext } from "./workbook-device-busy-context";
 
 interface WorkbookHeaderProps {
   title: string;
@@ -126,6 +128,7 @@ export function WorkbookHeader({
   isSticky,
   readOnly = false,
 }: WorkbookHeaderProps) {
+  const isDeviceBusy = useContext(WorkbookDeviceBusyContext);
   const { t } = useTranslation("iot");
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
@@ -453,7 +456,7 @@ export function WorkbookHeader({
               cells.length === 0 && "cursor-not-allowed opacity-50",
             )}
             onClick={onRunAll}
-            disabled={cells.length === 0}
+            disabled={isDeviceBusy || cells.length === 0}
           >
             <Play className="size-4 fill-current" />
             <span className="hidden xl:inline">{t("iot.workbookBar.runAll")}</span>
