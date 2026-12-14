@@ -1,12 +1,21 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
 import type { contract } from "../../contract.ts";
-import { listTerm } from "../../shared/listing.ts";
+import { listTerm, resolveListScope } from "../../shared/listing.ts";
 
 type Client = ContractRouterClient<typeof contract>;
 type Search = Client["search"]["globalSearch"];
-type Request = Extract<Parameters<Search>[0], { view: string }>;
-type Reply = Awaited<ReturnType<Search>>;
+
+function listQuery<T extends Parameters<typeof resolveListScope>[0] & { search?: string }>(
+  input: T,
+) {
+  const { search, filter, ...fields } = input;
+  return {
+    ...fields,
+    ...(filter ? { scope: resolveListScope(input) } : {}),
+    query: listTerm(search),
+  };
+}
 
 /** Keep list procedure names and inputs as cache keys. Only the unwrapped list goes into the cache. */
 export function resourceLists(call: Search): {
@@ -17,22 +26,48 @@ export function resourceLists(call: Search): {
   organizations: Pick<Client["organizations"], "listOrganizations">;
   iot: Pick<Client["iot"], "listIotDevices">;
 } {
-  function list<V extends Request["view"]>(view: V) {
-    type Input = Omit<Extract<Request, { view: V }>, "query" | "view"> & { search?: string };
-    return async ({ search, ...filters }: Input, options?: Parameters<Search>[1]) => {
-      const result = await call({ ...filters, view, query: listTerm(search) } as Request, options);
-      if (!("view" in result) || result.view !== view || !("data" in result)) {
-        throw new Error("Unexpected resource search response");
-      }
-      return result.data as Extract<Reply, { view: V }>["data"];
-    };
-  }
   return {
-    experiments: { listExperiments: list("experiment") },
-    protocols: { listProtocols: list("protocol") },
-    macros: { listMacros: list("macro") },
-    workbooks: { listWorkbooks: list("workbook") },
-    organizations: { listOrganizations: list("organization") },
-    iot: { listIotDevices: list("device") },
+    experiments: {
+      async listExperiments(input, options) {
+        const result = await call({ ...listQuery(input), view: "experiment" }, options);
+        if ("data" in result && result.view === "experiment") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
+    protocols: {
+      async listProtocols(input, options) {
+        const result = await call({ ...listQuery(input), view: "protocol" }, options);
+        if ("data" in result && result.view === "protocol") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
+    macros: {
+      async listMacros(input, options) {
+        const result = await call({ ...listQuery(input), view: "macro" }, options);
+        if ("data" in result && result.view === "macro") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
+    workbooks: {
+      async listWorkbooks(input, options) {
+        const result = await call({ ...listQuery(input), view: "workbook" }, options);
+        if ("data" in result && result.view === "workbook") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
+    organizations: {
+      async listOrganizations(input, options) {
+        const result = await call({ ...listQuery(input), view: "organization" }, options);
+        if ("data" in result && result.view === "organization") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
+    iot: {
+      async listIotDevices(input, options) {
+        const result = await call({ ...listQuery(input), view: "device" }, options);
+        if ("data" in result && result.view === "device") return result.data;
+        throw new Error("Unexpected resource search response");
+      },
+    },
   };
 }

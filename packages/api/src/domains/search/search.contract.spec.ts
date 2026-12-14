@@ -16,6 +16,7 @@ describe("resource search views", () => {
       "name" | "language" | "protocols" | "activity" | "updated"
     >();
     expectTypeOf<"language">().not.toMatchTypeOf<SortField<"experiment">>();
+    expectTypeOf<Extract<Input, { view: "experiment" }>>().not.toHaveProperty("filter");
     expectTypeOf<Extract<Input, { view: "device" }>>().not.toHaveProperty("visibility");
     expectTypeOf<Extract<Input, { view: "organization" }>>().not.toHaveProperty("page");
   });
@@ -66,6 +67,10 @@ describe("resource search views", () => {
   });
 
   it.each([
+    { view: "experiment", filter: "member" },
+    { view: "protocol", filter: "my" },
+    { view: "macro", filter: "my" },
+    { view: "workbook", filter: "my" },
     { view: "experiment", language: "python" },
     { view: "macro", types: ["experiment"] },
     { view: "organization", page: 1 },

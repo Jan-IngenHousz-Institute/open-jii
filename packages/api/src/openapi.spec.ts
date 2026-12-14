@@ -86,7 +86,15 @@ describe("OpenAPI resource search", () => {
       expect(search).toContain(ref);
       expect(JSON.stringify(response(view))).toContain(ref);
     }
-    expect(paths?.["/api/v1/search"]?.get?.parameters).toEqual(
+
+    for (const list of ["experiments", "protocols", "macros", "workbooks"]) {
+      expect(paths?.["/api/v1/" + list]?.get?.parameters).toContainEqual(
+        expect.objectContaining({ name: "filter" }),
+      );
+    }
+    const parameters = paths?.["/api/v1/search"]?.get?.parameters;
+    expect(parameters).not.toContainEqual(expect.objectContaining({ name: "filter" }));
+    expect(parameters).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: "query", required: false }),
         expect.objectContaining({ name: "view", required: false }),

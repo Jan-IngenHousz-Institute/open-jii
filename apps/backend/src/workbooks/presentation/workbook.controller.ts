@@ -4,7 +4,6 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { workbookContract } from "@repo/api/domains/workbook/workbook.contract";
-import type { WorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -12,7 +11,6 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { isSuccess } from "../../common/utils/fp-utils";
-import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
@@ -20,7 +18,6 @@ import { DeleteWorkbookUseCase } from "../application/use-cases/delete-workbook/
 import { GetWorkbookVersionUseCase } from "../application/use-cases/get-workbook-version/get-workbook-version";
 import { GetWorkbookUseCase } from "../application/use-cases/get-workbook/get-workbook";
 import { ListWorkbookVersionsUseCase } from "../application/use-cases/list-workbook-versions/list-workbook-versions";
-import { ListWorkbooksUseCase } from "../application/use-cases/list-workbooks/list-workbooks";
 import { PublishIfDriftedUseCase } from "../application/use-cases/publish-if-drifted/publish-if-drifted";
 import { UpdateWorkbookUseCase } from "../application/use-cases/update-workbook/update-workbook";
 
@@ -31,7 +28,6 @@ export class WorkbookController {
   constructor(
     private readonly createWorkbookUseCase: CreateWorkbookUseCase,
     private readonly getWorkbookUseCase: GetWorkbookUseCase,
-    private readonly listWorkbooksUseCase: ListWorkbooksUseCase,
     private readonly updateWorkbookUseCase: UpdateWorkbookUseCase,
     private readonly deleteWorkbookUseCase: DeleteWorkbookUseCase,
     private readonly listWorkbookVersionsUseCase: ListWorkbookVersionsUseCase,
@@ -57,13 +53,6 @@ export class WorkbookController {
 
       return throwOrpcFailure(result, this.logger);
     });
-  }
-
-  @Implement(workbookContract.listWorkbooks)
-  listWorkbooks(@Session() session: UserSession) {
-    return implement(workbookContract.listWorkbooks).handler(({ input }) =>
-      listWorkbooks(this.listWorkbooksUseCase, session.user.id, input, this.logger),
-    );
   }
 
   @CanAccess({ resource: "workbook", action: "read" })
@@ -173,13 +162,4 @@ export class WorkbookController {
       return throwOrpcFailure(result, this.logger);
     });
   }
-}
-
-export function listWorkbooks(
-  list: ListWorkbooksUseCase,
-  userId: string,
-  input: WorkbookFilterQuery,
-  logger: Logger,
-) {
-  return listResponse(input, logger, list, listFilters(userId, input));
 }

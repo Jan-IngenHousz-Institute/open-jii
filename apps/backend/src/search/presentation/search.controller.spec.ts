@@ -147,6 +147,41 @@ describe("SearchController", () => {
     },
   );
 
+  it("only accepts the old scope aliases on the original list routes", async () => {
+    const other = await testApp.createTestUser();
+    for (const [createdBy, name] of [
+      [userId, "Related"],
+      [other, "Unrelated"],
+    ] as const) {
+      await testApp.createExperiment({
+        name,
+        userId: createdBy,
+        visibility: "public",
+        status: "active",
+      });
+      await testApp.createProtocol({ name, createdBy, visibility: "public" });
+      await testApp.createMacro({ name, createdBy, visibility: "public" });
+      await testApp.createWorkbook({ name, createdBy, visibility: "public" });
+    }
+    for (const [view, procedure, filter] of [
+      ["experiment", contract.experiments.listExperiments, "member"],
+      ["protocol", contract.protocols.listProtocols, "my"],
+      ["macro", contract.macros.listMacros, "my"],
+      ["workbook", contract.workbooks.listWorkbooks, "my"],
+    ] as const) {
+      const legacy = await testApp
+        .get(testApp.resolveOrpcPath(procedure))
+        .withAuth(userId)
+        .query({ filter })
+        .expect(StatusCodes.OK);
+      const data: unknown = legacy.body;
+      expect(data).toMatchObject([{ name: "Related" }]);
+      const current = await search().query({ view, scope: "related" }).expect(StatusCodes.OK);
+      expect(current.body).toEqual({ view, data });
+      await search().query({ view, filter }).expect(StatusCodes.BAD_REQUEST);
+    }
+  });
+
   it.each([
     "view=macro&status=active",
     "view=experiment&sort[0][field]=language&sort[0][direction]=asc",

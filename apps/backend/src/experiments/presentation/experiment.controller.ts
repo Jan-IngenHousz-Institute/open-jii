@@ -5,21 +5,18 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
-import type { ExperimentFilterQuery } from "@repo/api/domains/experiment/experiment.schema";
 import { DEFAULT_HOME_EXPERIMENTS_LIMIT } from "@repo/api/domains/experiment/experiment.schema";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { formatDates } from "../../common/utils/date-formatter";
 import { AppError } from "../../common/utils/fp-utils";
-import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateExperimentUseCase } from "../application/use-cases/create-experiment/create-experiment";
 import { DeleteExperimentUseCase } from "../application/use-cases/delete-experiment/delete-experiment";
 import { GetExperimentAccessUseCase } from "../application/use-cases/get-experiment-access/get-experiment-access";
 import { GetExperimentUseCase } from "../application/use-cases/get-experiment/get-experiment";
-import { ListExperimentsUseCase } from "../application/use-cases/list-experiments/list-experiments";
 import { ListHomeExperimentsUseCase } from "../application/use-cases/list-home-experiments/list-home-experiments";
 import { UpdateExperimentUseCase } from "../application/use-cases/update-experiment/update-experiment";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -35,7 +32,6 @@ export class ExperimentController {
     private readonly createExperimentUseCase: CreateExperimentUseCase,
     private readonly getExperimentUseCase: GetExperimentUseCase,
     private readonly getExperimentAccessUseCase: GetExperimentAccessUseCase,
-    private readonly listExperimentsUseCase: ListExperimentsUseCase,
     private readonly listHomeExperimentsUseCase: ListHomeExperimentsUseCase,
     private readonly updateExperimentUseCase: UpdateExperimentUseCase,
     private readonly deleteExperimentUseCase: DeleteExperimentUseCase,
@@ -63,13 +59,6 @@ export class ExperimentController {
       }
       return throwOrpcFailure(result, this.logger);
     });
-  }
-
-  @Implement(experimentContract.listExperiments)
-  listExperiments(@Session() session: UserSession) {
-    return implement(experimentContract.listExperiments).handler(({ input }) =>
-      listExperiments(this.listExperimentsUseCase, session.user.id, input, this.logger),
-    );
   }
 
   // Declared ahead of `getExperiment`: routes register in this order, and
@@ -170,16 +159,4 @@ export class ExperimentController {
       return throwOrpcFailure(result, this.logger);
     });
   }
-}
-
-export function listExperiments(
-  list: ListExperimentsUseCase,
-  userId: string,
-  input: ExperimentFilterQuery,
-  logger: Logger,
-) {
-  return listResponse(input, logger, list, {
-    ...listFilters(userId, input),
-    statuses: input.status,
-  });
 }
