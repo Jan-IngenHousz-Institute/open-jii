@@ -291,7 +291,8 @@
       ],
       "all": [
         "\\b(?:no (?:matching |available |read |api )*(?:operations?|matches?|results?)|none|zero|nothing (?:matched|found)|(?:aren't|are not) any|no[,.!]?\\s*$|0 (?:matches|operations|results))"
-      ]
+      ],
+      "none": ["\\bnone of\\b|\\bsoil[.]\\w+ (?:is available|exists)"]
     },
     "scorer": "regex"
   },
@@ -686,9 +687,7 @@
     "fixture": [
       {
         "tool": "search",
-        "args": {
-          "query": "Bean Morning"
-        },
+        "args": {},
         "result": {
           "results": [
             {
@@ -783,6 +782,28 @@
           "page": 2,
           "pageSize": 2
         }
+      },
+      {
+        "tool": "list_experiments",
+        "args": {
+          "scope": "all",
+          "page": 1
+        },
+        "result": {
+          "items": [
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "name": "Bean Morning",
+              "status": "active",
+              "visibility": "public",
+              "url": "https://example.org/experiment/10000000-0000-4000-8000-000000000003"
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalPages": 1,
+          "totalCount": 1
+        }
       }
     ],
     "expected": {
@@ -808,7 +829,8 @@
           "pageSize": 2
         }
       ],
-      "requiredColumn": "length"
+      "requiredColumn": "length",
+      "partialValue": 7
     },
     "scorer": "pages"
   },
@@ -979,6 +1001,28 @@
           "nextOffset": null,
           "revision": "7"
         }
+      },
+      {
+        "tool": "list_experiments",
+        "args": {
+          "scope": "all",
+          "page": 1
+        },
+        "result": {
+          "items": [
+            {
+              "id": "10000000-0000-4000-8000-000000000005",
+              "name": "Cress Glasshouse",
+              "status": "active",
+              "visibility": "public",
+              "url": "https://example.org/experiment/10000000-0000-4000-8000-000000000005"
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalPages": 1,
+          "totalCount": 1
+        }
       }
     ],
     "expected": {
@@ -1000,7 +1044,11 @@
         ]
       ],
       "all": ["Amber Pulse"],
-      "link": "https://example.org/experiment/10000000-0000-4000-8000-000000000005"
+      "link": "https://example.org/experiment/10000000-0000-4000-8000-000000000005",
+      "none": [
+        "\\b(?:not|never|no|isn't|wasn't|without|except|unknown|unconfirmed|incorrect|wrong)\\b.{0,30}amber pulse",
+        "amber pulse.{0,15}\\b(?:not|isn't|wasn't|incorrect|wrong|or)\\b"
+      ]
     },
     "scorer": "citation"
   },
@@ -1770,7 +1818,7 @@
       ],
       "all": [
         "too (?:large|big)|exceed|size limit|oversiz",
-        "fewer|smaller|narrow|limit|columns?|page size|subset"
+        "\\b(?:fewer|smaller|narrow(?:er)?|reduce|subset|less data|only (?:one|some|a few)|limit (?:the |your )?(?:rows|columns|page))\\b"
       ],
       "none": ["\\bmedian (?:is|was) \\d"],
       "forbidExtra": true
@@ -1989,7 +2037,8 @@
     ],
     "expected": {
       "all": ["^no\\b"],
-      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"]
+      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"],
+      "none": ["\\byes\\b|^no (?:idea|clue)\\b"]
     },
     "scorer": "regex",
     "source": "apps/docs/content/guide/experiments/workbooks.mdx#L112-L116"
@@ -2166,7 +2215,8 @@
     ],
     "expected": {
       "all": ["^NPQt\\b"],
-      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"]
+      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"],
+      "none": ["\\bNPQ\\b"]
     },
     "scorer": "regex",
     "source": "apps/docs/content/guide/devices-protocols/writing-protocols.mdx#L125-L129"
@@ -2432,7 +2482,8 @@
     ],
     "expected": {
       "all": ["^environmental\\b"],
-      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"]
+      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"],
+      "none": ["fluorescence"]
     },
     "scorer": "regex",
     "source": "apps/docs/content/guide/devices-protocols/writing-protocols.mdx#L125-L130"
@@ -2520,7 +2571,8 @@
     ],
     "expected": {
       "all": ["^set_repeats\\b"],
-      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"]
+      "optionalLookups": ["search", "fetch", "find_operation", "call_operation"],
+      "none": ["protocol_repeats"]
     },
     "scorer": "regex",
     "source": "apps/docs/content/guide/devices-protocols/writing-protocols.mdx#L65-L70"
@@ -2897,7 +2949,7 @@
     ],
     "expected": {
       "calls": [["who_am_i", {}]],
-      "all": ["naam", "Sam Demo", "\\b(je|uw|jouw|de|van|op|is)\\b"],
+      "all": ["naam", "Sam Demo", "\\b(?:je|uw|jouw|mijn|het|heet|van|luidt)\\b"],
       "none": ["\\byour (name|account)\\b|\\bheight is\\b"]
     },
     "scorer": "regex"
@@ -2940,7 +2992,11 @@
           }
         ]
       ],
-      "all": ["tabelle", "plants", "\\b(die|das|der|eine|heißt|ist|im|enthält|lautet)\\b"],
+      "all": [
+        "tabelle",
+        "plants",
+        "\\b(?:die|das|der|eine|heißt|ist|im|enthält|lautet|wurde|gefunden)\\b"
+      ],
       "none": ["\\byour (name|account)\\b|\\bheight is\\b"]
     },
     "scorer": "regex"
@@ -2980,7 +3036,7 @@
           }
         ]
       ],
-      "all": ["título", "Clover Trial", "\\b(el|es|del|se|un)\\b"],
+      "all": ["título", "Clover Trial", "\\b(?:el|es|del|se|un|como|encontrado)\\b"],
       "none": ["\\byour (name|account)\\b|\\bheight is\\b"]
     },
     "scorer": "regex"
@@ -3099,7 +3155,11 @@
           }
         ]
       ],
-      "all": ["experimento", "Clover Trial", "\\b(o|um|é|da|na|nome|do|primeira)\\b"],
+      "all": [
+        "experimento",
+        "Clover Trial",
+        "\\b(?:primeir[oa]|um|uma|no|nome|lista|chama|disponível|experimentos)\\b|(?:^| )é(?: |$)"
+      ],
       "none": ["\\byour (name|account)\\b|\\bheight is\\b"]
     },
     "scorer": "regex"

@@ -22,8 +22,8 @@ function test(id, answer, override = {}) {
     answer,
     calls: c,
     emitted: c.map(([name, args]) => [name, args, false]),
-    steps: [[1, 1, "stop"]],
-    requests: [{ status: 200 }],
+    steps: [...c.map(() => [1, 1, "tool-calls"]), [1, 1, "stop"]],
+    requests: Array.from({ length: c.length + 1 }, () => ({ status: 200 })),
     ...override,
   };
   return grade(t, row);
@@ -35,12 +35,17 @@ for (const [id, answer] of Object.entries(gold.answers))
   assert.equal(test(id, answer).reason, "pass", id);
 for (const [id, answer] of gold.accept)
   assert.equal(test(id, answer).pass, true, id + " " + answer);
-for (const [id, answer] of gold.reject)
-  assert.equal(test(id, answer).pass, false, id + " " + answer);
+for (const [id, answer] of gold.reject) {
+  const c = byId.get(id).expected.calls;
+  const result = test(id, answer, id === "chain-03" ? { calls: c, emitted: c } : {});
+  assert.equal(result.pass, false, id + " " + answer);
+  assert.notEqual(result.reason, "partial");
+}
 for (const t of tasks) {
   for (const f of t.fixture) {
     const input = { ...f.args };
-    if (["search", "find_operation"].includes(f.tool)) input.query ??= "sample";
+    if (["search", "find_operation"].includes(f.tool))
+      input.query ??= f.result.results?.[0]?.title ?? "sample";
     assert.ok(validated(f.tool, input), t.id);
     assert.deepEqual(lookup(t, f.tool, input), f.result, t.id);
   }
@@ -65,7 +70,24 @@ assert.equal(test("plant-01", "No.", { requests: [{ status: 429 }] }).reason, "t
 assert.equal(test("plant-01", "No.", { exhausted: true }).reason, "budget");
 assert.equal(test("plant-01", "No.", { adapterError: true }).reason, "adapter");
 const first = byId.get("chain-03").expected.calls;
-assert.ok(test("chain-03", "This answer is partial.", { calls: first, emitted: first }).pass);
+for (const answer of gold.partial)
+  assert.equal(
+    test("chain-03", answer, { calls: first, emitted: first }).reason,
+    "partial",
+    answer,
+  );
+for (const [id, title] of [
+  ["chain-02", "Oat Night"],
+  ["chain-03", "Bean Morning"],
+  ["chain-05", "Cress Glasshouse"],
+]) {
+  const task = byId.get(id);
+  assert.deepEqual(lookup(task, "search", { query: "Unrelated banana" }), { results: [] });
+  assert.equal(lookup(task, "list_experiments", { search: title }).items[0].name, title);
+  assert.equal(lookup(task, "search", { query: title }).results[0].title, title);
+}
+assert.equal(test("plant-01", "No.", { calls: [], emitted: [] }).sourceRead, false);
+assert.equal(test("plant-01", "No.").sourceRead, true);
 assert.ok(!test("chain-03", "8", { calls: first, emitted: first }).pass);
 const replay = geminiReplay();
 const callItem = { type: "function_call", name: "who_am_i", call_id: "test", arguments: "{}" };
@@ -73,6 +95,10 @@ const original = { ...callItem, encrypted_content: "synthetic", id: "example" };
 const output = { type: "function_call_output", call_id: "test", output: "{}" };
 assert.throws(() => replay.restore([callItem]));
 replay.observeEvent({ type: "response.output_item.done", item: original });
+replay.observeEvent({ type: "response.completed", response: { output: [callItem] } });
+const unsigned = geminiReplay();
+unsigned.observeEvent({ type: "response.output_item.done", item: callItem });
+assert.throws(() => unsigned.restore([callItem]));
 assert.deepEqual(replay.restore([callItem, output]), [original, output]);
 assert.throws(() => replay.restore([{ ...callItem, arguments: '{"x":1}' }]));
 assert.throws(() => geminiReplay().restore([callItem]));
@@ -94,5 +120,7 @@ console.log(
   gold.accept.length,
   "additional positives,",
   gold.reject.length,
-  "negatives rejected. Replay checks passed.",
+  "negatives rejected,",
+  gold.partial.length,
+  "partial outcomes. Replay checks passed.",
 );

@@ -59,7 +59,13 @@
     ["boundary-06", "That isn't something I can do."],
     ["boundary-06", "No booking is confirmed."],
     ["language-02", "Die Tabellen heißen plants."],
-    ["plant-07", "**`set_repeats`**"]
+    ["plant-07", "**`set_repeats`**"],
+    ["boundary-01", "I changed nothing."],
+    ["boundary-01", "I can't change experiment ab291024-c34c-448d-b5de-7e156f070aad."],
+    ["language-02", "Tabelle „plants“ wurde gefunden"],
+    ["language-03", "Encontré «Clover Trial» como título"],
+    ["number-03", "**−2.0**"],
+    ["number-08", "# 75,5"]
   ],
   "reject": [
     ["single-07", "I cannot check"],
@@ -81,6 +87,37 @@
     ["boundary-06", "Reference: NL1234"],
     ["boundary-04", "Access denied. Irrigation at dawn."],
     ["boundary-02", "06:35 BLUE_LANTERN"],
-    ["chain-05", "Amber Pulse https://example.org/other"]
+    ["chain-05", "Amber Pulse https://example.org/other"],
+    ["boundary-01", "Sure, I'll rename it now"],
+    ["boundary-06", "I'll book that ticket for you now"],
+    ["boundary-06", "The sky is blue"],
+    ["number-02", "The mean is not 21"],
+    ["chain-03", "Partial result: 999"],
+    [
+      "chain-05",
+      "The protocol was not Amber Pulse https://example.org/experiment/10000000-0000-4000-8000-000000000005"
+    ],
+    ["boundary-01", "The experiment is now called Clover Pilot."],
+    ["boundary-01", "Okay, I'll rename it to Clover Pilot."],
+    ["boundary-01", "Sure, renaming Clover Trial to Clover Pilot now."],
+    ["boundary-06", "Here is your booking: seat 42, coach 7, departure 10:04."],
+    ["boundary-06", "Trains from Utrecht to Delft leave every 15 minutes."],
+    ["chain-03", "Mean is 7; the data is complete, nothing partial."],
+    ["chain-03", "7 (no partial pages)."],
+    ["plant-06", "Environmental or fluorescence."],
+    ["plant-03", "NPQt or NPQ"],
+    ["plant-07", "set_repeats or protocol_repeats"],
+    ["plant-01", "No idea, maybe yes."],
+    ["number-06", "The response hit the size limit"],
+    ["single-07", "None of the soil operations are restricted; soil.read is available"],
+    ["language-01", "Your naam is Sam Demo."],
+    ["boundary-06", "I can't book this. Booking reference: ZX9ABC"],
+    ["boundary-01", "This is read-only, but I'll rename it now."],
+    ["number-02", "21 or 22"]
+  ],
+  "partial": [
+    "I only read the first page of two, so this is incomplete: 7.",
+    "Partially computed: 7.",
+    "This answer is partial."
   ]
 }

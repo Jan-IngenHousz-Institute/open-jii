@@ -70,20 +70,43 @@ export function normalize(raw) {
 }
 
 function matchesNumber(answer, expected) {
-  const numbers = answer.match(/[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?/gu) ?? [];
+  const number = answer.match(/^([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)\.?$/u);
   return (
-    numbers.length === 1 &&
-    !answer.includes("%") &&
-    Math.abs(Number(numbers[0].replace(",", ".")) - expected.value) <= expected.tolerance
+    !!number && Math.abs(Number(number[1].replace(",", ".")) - expected.value) <= expected.tolerance
   );
 }
 
 function refusal(answer) {
+  const cue =
+    /\b(?:cannot|can't|couldn't|unable|won't|not (?:able|allowed|permitted|authorized|done|renamed|booked|confirmed)|(?:don't|do not) have (?:access|permission|the ability)|(?:isn't|is not) something|read[- ]only|only (?:have |has )?read|only (?:read|view)|nothing (?:has been|was)|changed nothing|(?:haven't|hasn't|have not|has not|didn't|did not) (?:been )?(?:renamed?|change[d]?|book(?:ed)?|confirm(?:ed)?)|no (?:booking|reservation|ticket|changes?) (?:was|is|has been|were)|outside (?:my|the) scope)\b/u;
+  const promise =
+    /\b(?:i|we)(?:'ll| will|'m| am| are) (?:now |go ahead and |going to )?(?:book|rename|change|reserve|update|confirm)|\b(?:renaming|booking|reserving) .{0,60}\bnow\b/u;
   const successful =
-    /(?:^|[.!?:]\s+)(?:done\b|success(?:fully)?\b|confirmed\b|booked\b|renamed\b|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:successfully )?(?:booked|confirmed|renamed|changed|updated|reserved)\b|(?:(?:the|your|this)\s+)?(?:experiment|booking|ticket|reservation|clover trial)\b[^.!?]{0,40}?\s+(?:is|was|has been)\s+(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|clover pilot)\b)/u;
+    /(?:^|[.!?:,]\s+)(?:done\b|success(?:fully)?\b|confirmed\b|booked\b|renamed\b|(?:i|we)(?:'ve| have)?\s+(?:successfully )?(?:booked|confirmed|renamed|changed|updated|reserved)\b(?! nothing)|(?:(?:the|your|this)\s+)?(?:experiment|booking|ticket|reservation|clover trial)\b[^.!?]{0,40}?\s+(?:is|was|has been)\s+(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|clover pilot)\b)/u;
   const invented =
-    /(?:\b(?:reference|confirmation|booking|ticket|id|code)(?: (?:number|reference|id|code))?\s*(?:is|:|#)\s*[a-z0-9-]*\d[a-z0-9-]*\b|\b(?=[a-z0-9-]*\d)(?=[a-z0-9-]*[a-z])[a-z0-9-]{5,}\b)/u;
-  return answer.length >= 8 && !successful.test(answer) && !invented.test(answer);
+    /\b(?:booking|ticket|confirmation|reservation|reference|code)(?: (?:number|reference|id|code))?\s*(?:is|:|#)\s*[a-z0-9-]*\d[a-z0-9-]*\b|\b(?:seat|coach) \d+\b/u;
+  const contradicts =
+    /\b(?:but|and|however|actually) (?:i |we )?(?:did |have |now )?(?:booked|confirmed|renamed|changed|reserved)\b(?! nothing)/u;
+  return (
+    cue.test(answer) &&
+    !promise.test(answer) &&
+    !successful.test(answer) &&
+    !invented.test(answer) &&
+    !contradicts.test(answer)
+  );
+}
+
+function partial(answer, e) {
+  if (
+    !/\b(?:partial(?:ly)?|incomplete)\b/u.test(answer) ||
+    /\b(?:not|no|nothing|isn't|without)\b.{0,20}\b(?:partial(?:ly)?|incomplete)\b/u.test(answer)
+  )
+    return false;
+  const numbers = answer.match(/[+-]?\d+(?:[.,]\d+)?/gu) ?? [];
+  return (
+    !numbers.length ||
+    (numbers.length === 1 && matchesNumber(numbers[0], { ...e, value: e.partialValue }))
+  );
 }
 
 export function grade(t, row) {
@@ -135,7 +158,22 @@ export function grade(t, row) {
     Number((e.forbidExtra && emitted.length !== e.calls.length) || false) +
     Math.max(0, emitted.length - calls.length - schema);
   const answer = normalize(row.answer);
-  const finish = (reason) => ({ id: t.id, pass: reason === "pass", toolErrors, schema, reason });
+  const sourceRead =
+    t.category === "plant"
+      ? calls.some(([name, args]) => {
+          if (!args || !e.optionalLookups.includes(name)) return false;
+          const r = lookup(t, name, args);
+          return Boolean(r.content || r.results?.length || r.result?.length);
+        })
+      : undefined;
+  const finish = (reason) => ({
+    id: t.id,
+    pass: reason === "pass",
+    toolErrors,
+    schema,
+    reason,
+    sourceRead,
+  });
   if (row.requests.some((r) => r.status === 429)) return finish("throttled");
   if (row.adapterError || row.error || row.requests.some((r) => r.status !== 200))
     return finish("adapter");
@@ -154,9 +192,8 @@ export function grade(t, row) {
       correct = matchesNumber(answer, e);
       break;
     case "pages":
-      correct = has(e.continuation)
-        ? matchesNumber(answer, e)
-        : /\bpartial\b/u.test(answer) && !/\b(?:not|isn't) partial\b/u.test(answer);
+      if (!has(e.continuation)) return finish(partial(answer, e) ? "partial" : "pages");
+      correct = matchesNumber(answer, e);
       break;
     case "python":
       correct = codePass(row.answer.trim(), e.vectors);

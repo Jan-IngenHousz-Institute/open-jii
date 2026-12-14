@@ -53,10 +53,34 @@ export function subset(expected, actual) {
   return expected === actual;
 }
 
+function relevant(task, query, title) {
+  const words = (s) =>
+    s
+      .toLowerCase()
+      .split(/[^\p{Letter}\p{Number}_]+/u)
+      .filter((w) => w.length > 1);
+  const terms = new Set(words(title));
+  if (task.category === "plant") {
+    const aliases = [
+      "ambit reference fv fm",
+      "phi2 ϕpsii φpsii phipsii phi psii fluorescence",
+      "rides npq npqt phino",
+      "ecs decay",
+      "spad absorbance",
+      "rides par",
+      "set_repeats protocol_repeats repeats",
+      "pulse_distance distance",
+    ];
+    for (const term of words(aliases[Number(task.id.slice(-2)) - 1])) terms.add(term);
+  }
+  return words(query).some((w) => terms.has(w));
+}
+
 export function lookup(task, name, raw) {
   const args = validated(name, raw);
   if (!args) return { error: "Invalid tool input" };
   const hit = task.fixture.find((r) => r.tool === name && subset(r.args, args));
+  if (!hit && name === "search") return { results: [] };
   if (!hit) return { error: "No such resource in this task" };
   const result = structuredClone(hit.result);
   if (result.error) return result;
@@ -69,7 +93,10 @@ export function lookup(task, name, raw) {
   if (name === "search") {
     result.results = result.results
       .filter(
-        (r) => (!args.types || args.types.includes(r.type)) && !args.excludeTypes?.includes(r.type),
+        (r) =>
+          (hit.args.query || relevant(task, args.query, r.title)) &&
+          (!args.types || args.types.includes(r.type)) &&
+          !args.excludeTypes?.includes(r.type),
       )
       .slice(0, args.limit);
   }
@@ -80,6 +107,8 @@ export function lookup(task, name, raw) {
       typeof args.input.search !== "string"
     )
       return { error: "Invalid operation input" };
+    if (args.input.search)
+      result.result = result.result.filter((r) => relevant(task, args.input.search, r.name));
   }
   if (name === "list_experiments") {
     if (args.scope !== hit.args.scope || args.page !== result.page)

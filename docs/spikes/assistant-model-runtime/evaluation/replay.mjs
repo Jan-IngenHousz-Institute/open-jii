@@ -6,6 +6,10 @@ export function geminiReplay() {
   function observe(item) {
     if (item?.type !== "function_call") return;
     if (!item.call_id) throw Error("Missing Gemini call id");
+    if (typeof item.encrypted_content !== "string" || !item.encrypted_content.trim()) return;
+    const previous = items.get(item.call_id);
+    if (previous && previous.encrypted_content !== item.encrypted_content)
+      throw Error("Conflicting Gemini signatures");
     items.set(item.call_id, structuredClone(item));
   }
   return {
