@@ -173,10 +173,7 @@ describe("IotCalibrationController", () => {
 
       it("publishes a private definition and returns its new visibility (200)", async () => {
         const created = await createDefinition();
-        await testApp.database
-          .update(calibrationDefinitions)
-          .set({ visibility: "private" })
-          .where(eq(calibrationDefinitions.id, created.body.id));
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
 
         const response = await testApp
           .patch(visibilityPath(created.body.id))
@@ -185,12 +182,20 @@ describe("IotCalibrationController", () => {
           .expect(StatusCodes.OK);
 
         expect(response.body).toEqual({ id: created.body.id, visibility: "public" });
+        await testApp
+          .get(
+            testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
+              definitionId: created.body.id,
+            }),
+          )
+          .withAuth(outsider)
+          .expect(StatusCodes.OK);
       });
 
       // Publishing is one way: a method other labs may already have copied cannot be
       // taken back by making the row private again.
       it("refuses to take a public definition back to private (400)", async () => {
-        const created = await createDefinition();
+        const created = await createDefinition({ ...DEFINITION_BODY, visibility: "public" });
 
         await testApp
           .patch(visibilityPath(created.body.id))
@@ -211,14 +216,14 @@ describe("IotCalibrationController", () => {
       });
     });
 
-    // A definition is a shared recipe, public unless its owner withdraws it.
     it("serves another user's definition while it is public, and 403 once private", async () => {
-      const created = await createDefinition();
+      const created = await createDefinition({ ...DEFINITION_BODY, visibility: "public" });
       const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
       const path = testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
         definitionId: created.body.id,
       });
 
+      expect(created.body.visibility).toBe("public");
       await testApp.get(path).withAuth(outsider).expect(StatusCodes.OK);
 
       await testApp.database
@@ -226,6 +231,98 @@ describe("IotCalibrationController", () => {
         .set({ visibility: "private" })
         .where(eq(calibrationDefinitions.id, created.body.id));
       await testApp.get(path).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
+    });
+
+    describe("a definition created without a visibility", () => {
+      const definitionPath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, { definitionId });
+      const listPath = () => testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitions);
+
+      it("starts private, served to its author and 403 to another user", async () => {
+        const created = await createDefinition();
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+        expect(created.body.visibility).toBe("private");
+        await testApp.get(definitionPath(created.body.id)).withAuth(userId).expect(StatusCodes.OK);
+        await testApp
+          .get(definitionPath(created.body.id))
+          .withAuth(outsider)
+          .expect(StatusCodes.FORBIDDEN);
+      });
+
+      it("is listed, marked private, only to those who can open it", async () => {
+        const created = await createDefinition();
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+        const own: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+          .get(listPath())
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        const theirs: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+          .get(listPath())
+          .withAuth(outsider)
+          .expect(StatusCodes.OK);
+
+        expect(own.body).toEqual([
+          expect.objectContaining({ id: created.body.id, visibility: "private" }),
+        ]);
+        expect(theirs.body.map((row) => row.id)).not.toContain(created.body.id);
+      });
+
+      it("opens to a person and to an organization member once the author shares it", async () => {
+        const created = await createDefinition();
+        const colleague = await testApp.createTestUser({ name: "Cora Colleague" });
+        const organizationId = await testApp.createOrganization();
+        const member = await testApp.createTestUser({ name: "Mia Member" });
+        await testApp.addOrganizationMember(organizationId, userId, "member");
+        await testApp.addOrganizationMember(organizationId, member, "member");
+        const grantPath = testApp.resolveOrpcPath(contract.sharing.createGrant, {
+          resourceType: "calibration_definition",
+          id: created.body.id,
+        });
+
+        await testApp
+          .post(grantPath)
+          .withAuth(userId)
+          .send({ granteeType: "user", granteeId: colleague, role: "viewer" })
+          .expect(StatusCodes.CREATED);
+        await testApp
+          .post(grantPath)
+          .withAuth(userId)
+          .send({ granteeType: "organization", granteeId: organizationId, role: "viewer" })
+          .expect(StatusCodes.CREATED);
+
+        await testApp
+          .get(definitionPath(created.body.id))
+          .withAuth(colleague)
+          .expect(StatusCodes.OK);
+        await testApp.get(definitionPath(created.body.id)).withAuth(member).expect(StatusCodes.OK);
+        const listed: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+          .get(listPath())
+          .withAuth(colleague)
+          .expect(StatusCodes.OK);
+        expect(listed.body.map((row) => row.id)).toContain(created.body.id);
+      });
+    });
+
+    // Rows written before create took a visibility kept the column default, and nothing
+    // turns a public definition private.
+    it("keeps a definition stored with the column default public to other users", async () => {
+      const stored = await testApp.createCalibrationDefinition({
+        name: "Older bench",
+        createdBy: userId,
+      });
+      const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+      expect(stored.visibility).toBe("public");
+      await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
+            definitionId: stored.id,
+          }),
+        )
+        .withAuth(outsider)
+        .expect(StatusCodes.OK);
     });
 
     it("deletes the author's definition (204)", async () => {

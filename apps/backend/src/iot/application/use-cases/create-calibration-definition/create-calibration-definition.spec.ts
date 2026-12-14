@@ -55,6 +55,18 @@ describe("CreateCalibrationDefinitionUseCase", () => {
     expect(created.value.organizationId).toBe(await testApp.personalOrganizationId(userId));
   });
 
+  it("creates a private definition when the caller names no visibility", async () => {
+    const created = await useCase.execute(body(), userId);
+    assertSuccess(created);
+    expect(created.value.visibility).toBe("private");
+  });
+
+  it("creates a public definition when the caller asks for one", async () => {
+    const created = await useCase.execute(body({ visibility: "public" }), userId);
+    assertSuccess(created);
+    expect(created.value.visibility).toBe("public");
+  });
+
   // Older firmware answers unknown commands with numbers that look like readings, so a
   // definition that names a floor must keep it: dropping it leaves the gate open forever.
   it("keeps the firmware floor the caller declared", async () => {
