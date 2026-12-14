@@ -16,6 +16,25 @@ same format. Verify it is reachable from the release commit. Until then the
 workflow skips Lab with a warning and semantic-release refuses a standalone
 Lab release. Other applications can still release.
 
+## Who checks each gate
+
+The owner records every decision privately. A workflow check covers only the condition listed here.
+
+| Gate                      | What the code checks                                                                                                  | What the owner checks                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1. Foundation             | Separate foundation plan and approval workflow.                                                                       | Policy scope, environment rules and human evidence writer.                              |
+| 2. Dev preparation        | The stage defaults to off. A reviewed stage change enables resources.                                                 | Idle cost, plan contents and timing.                                                    |
+| 3. Runner access          | The module limits the added read to the Lab owner secret.                                                             | Accept that grant on the existing role in each account. No separate automated approval. |
+| 4. Access and rehearsal   | Hosted settings and bootstrap credentials must validate.                                                              | Secret custody, membership, sign-in and rehearsal results.                              |
+| 5. Platform access        | SQL checks the database and exact loss list. Production provisioning refuses public CONNECT.                          | Authorize the ACL change and test every platform client.                                |
+| 6. Production capacity    | Both ceilings default to 1. No check orders the increase before preparation.                                          | Approve cost and confirm the increase before gate 7.                                    |
+| 7. Production preparation | The workflow checks the stage order and presents the plan for review.                                                 | Certificates, delegation, runner access and a successful rehearsal.                     |
+| 8. Freeze and transfer    | No automated freeze or approval. The offline verifier checks only the supplied inventory.                             | Stop writes, verify the recovery point, inventory, copy and deadline.                   |
+| 9. Candidate              | Deployment checks the writer, version, expiry, SHA and digest. A successful rollout writes the receipt.               | Verify the actual data and approve the candidate.                                       |
+| 10. Address and writes    | Forward DNS requires an unexpired matching import, candidate receipt, running revision and compatible parent records. | Check propagation and approve the first write. The workflow cannot keep users out.      |
+| 11. Delivery and sync     | Both switches default off and require live production.                                                                | Approve each channel and check for duplicate deliveries.                                |
+| 12. Dormancy              | No automated check.                                                                                                   | Confirm old compute is at zero and the old account stays frozen.                        |
+
 ## What merging does, before anyone enables anything
 
 This inventory comes from source and mocked providers. There was no live plan or
@@ -72,8 +91,8 @@ read the relevant private receipts and create the approved parameters only.
 Use that SSO session in the eu-central-1 Parameter Store console to create each
 SecureString from reviewed JSON. Confirm account, role, name, encryption,
 version 1 and audit event privately. Never overwrite or reuse a claim. A new
-import at the fixed path needs a fresh review and controlled replacement by
-the owner. Keep parameter values out of commands, shell history and GitHub.
+import at the fixed path needs fresh approval. The human writer updates
+the existing parameter so its version increases. Never delete and recreate it. Keep parameter values out of commands, shell history and GitHub.
 The deployment role still controls application releases and writes machine
 receipts under `/lab/<env>/results/`. Treat those as reports to check against
 private task and database evidence. They cannot authorize a change on their own.
@@ -183,7 +202,7 @@ Keep plan and state access restricted.
 | `access`                               | JSON keys `BOOTSTRAP_ADMIN_EMAILS`, `OPENJII_REQUIRED_ORG_ID` and `OPEN_ACCESS` as strings. Restrict the initial admin list. Confirm the preapproval rule separately. Use a fresh 32-byte hex `NOTIFICATIONS_ENCRYPTION_KEY` here only for dev delivery tests. |
 | `github` in prod                       | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_ALLOWED_IDS`, `AUTH_GITHUB_BOOTSTRAP_ADMIN_IDS`. Verify the callback in the GitHub App. Preserve reviewed admission lists.                                                                  |
 | `notification-encryption-key` in prod  | Transfer the existing 32-byte hex key privately so old encrypted destinations still decrypt. Prove a safe round trip before delivery.                                                                                                                          |
-| `databricks` in prod                   | After approval, set `host`, `http_path`, `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled.                                                                                                            |
+| `databricks` in prod                   | After approval, set `host` to `https://<workspace>.cloud.databricks.com`, `http_path` to `/sql/1.0/warehouses/<hex-id>`, plus `client_id` and `client_secret` for the reviewed read-only principal. No credential lookup while disabled.                       |
 
 1. For dev, review gate 5 before creating the logins if possible. For prod,
    complete it before even applying `prepare`. Confirm ECR exists.
@@ -216,7 +235,9 @@ Keep plan and state access restricted.
    against `infrastructure/modules/lab/main.tf`. A hosted URL requires the
    environment and the image's `NODE_ENV=production`. Never override it. The
    web service runs the notification worker and scheduler with its own tuple
-   and providers. Bootstrap shares those providers. Verify the hosted settings
+   and providers. The image includes `scripts/notifications.mjs` for one-off
+   use. No hosted job invokes it. At gate 11, enable the web worker only.
+   Bootstrap shares the web providers. Verify the hosted settings
    before database work in bootstrap, privacy and notifications. Offline migration
    and privacy select `openjii` without GitHub secrets. The privacy task's
    injected secret list must be empty. It reads the Lab owner credential with
@@ -393,19 +414,28 @@ both sides. The live app reads existing snapshots by the original binding.
 Never supply a copied version in place of an existing snapshot's version.
 
 **Gate 9. Approve the verified import and candidate start.** Keep public access
-closed. Move to `imported` and dispatch `deploy_app=lab` with infrastructure on.
-Wait for the scans. Before approving the saved plan, the gate 1 human SSO
-role must bind the verified copy to
-this exact build in SSM SecureString `/lab/prod/import`. Use JSON with
-`verified` set to boolean true, `sha` set to the full release commit and `image`
-set to the complete Lab ECR URI ending in `@sha256:<digest>`. Attach the
-checksums, recovery point and sign-off to the private change record. Never set
-this marker on a failed or partial copy.
+closed. Freeze production releases from every other ref until main carries the
+applied stage and import version. Reserve the next Parameter Store version
+(1 on first creation) and commit it as `lab_import_version` alongside
+`lab_stage="imported"`. Keep it pinned through both DNS steps. Dispatch
+`deploy_app=lab` with infrastructure on. Wait for the scans. Before approving
+the saved plan, have the gate 1 human SSO role write the following four fields
+as JSON in SecureString `/lab/prod/import`.
 
-The first prod start from zero compares `LastModifiedUser` to that designated
-role or its assumed-role session in the target account. It checks the parameter
-version and modification time against the value it read. A missing designation,
-different writer or changed parameter stops deployment. Confirm the human
+| Field      | Value                                                                   |
+| ---------- | ----------------------------------------------------------------------- |
+| `verified` | Boolean true, only after the copy passes all checks.                    |
+| `sha`      | Full release commit.                                                    |
+| `image`    | Complete Lab ECR URI ending in `@sha256:<digest>`.                      |
+| `expires`  | Agreed rollback deadline in RFC 3339 UTC with seconds and a trailing Z. |
+
+Check the returned version against the commit. Attach the checksums, recovery
+point and sign-off to the private change record. Stop on any discrepancy.
+
+Every candidate deploy checks `LastModifiedUser` against the designated role
+or its assumed-role session in the target account. It checks version and
+modification time against the value it read, checks expiry and repeats the
+binding check before rollout and before saving the receipt. Confirm the human
 operator and independent approval in the private record. The release runs provisioning,
 migration and bootstrap. It starts a private probe with the candidate image,
 checks liveness, database health, version, revision and login, then updates the
@@ -413,12 +443,20 @@ service. Verify the running digest and `/lab/prod/released`. The old NS delegati
 remains. Workers stay disabled. Bootstrap and routine auth cleanup may change
 this candidate, which can still be discarded. Run the isolated drill below.
 Recheck the transfer evidence and review every intervening commit before live.
-Keep the import marker restricted to the three fields above. The plan reads
-it into protected state. Both `handoff` and `live` require a verified
-SecureString. In addition, the forward handoff requires an `imported` release
-receipt with the approved SHA and digest and the matching task revision
-running at desired count. A `live` receipt allows the reverse handoff.
-An approval marker alone cannot replace a successful candidate start.
+
+The plan reads the marker into protected state. Forward handoff and initial
+publication require an unexpired marker, an `imported` receipt with its version,
+SHA and digest, and the matching task revision running at desired count.
+The workflow rechecks the marker before the approved forward change. Allow time
+for completion before expiry. No check interrupts a change already in flight.
+A live receipt cannot authorize a fresh forward handoff.
+
+Only a dedicated production release with `deploy_app=lab` or `none` can change
+Lab infrastructure. Other plans hold Lab and its dependent replication
+configuration unchanged once enabled or when the stage cannot be confirmed.
+Automatic deployments require an aligned live stage and import version.
+Failures in the automatic Lab build or rollout warn and leave the platform
+release running. Check the receipt and rerun Lab separately.
 
 ## Transfer the address and reopen
 
@@ -509,7 +547,11 @@ on errors. Dev has no scheduled sync.
   task revision and count. Verify both in ECS. Database changes, outbound effects,
   DNS, IAM and secret versions persist. Check schema compatibility before
   redeploying a previous app revision. Never use `off` to undo preparation.
-- **Before the first authoritative write**, keep both sides closed. In
+- **Before the first authoritative write**, keep both sides closed. Record
+  `lab_rollback=true` on each reverse step with the same import version.
+  This suspends Lab operations and permits DNS recovery even after expiry.
+  To advance again, return to `imported`, repeat the freeze and copy, clear
+  the rollback flag and pin a higher import version at gate 9. In
   `imported`, verify the existing delegation and original distribution alias.
   From `handoff`, reclaim the original CloudFront alias and verify TLS and
   child-zone answers, then apply `imported` with infrastructure alone to
@@ -676,18 +718,19 @@ Counts cover the hosting branch before the app layers join it.
 | Kind          | Added or changed                                                                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenTofu      | 12 new `.tf` files (two environment entries, seven Lab module files, one foundation policy, two test fixtures), five existing `.tf` files changed, two stage JSON files and two Seeds gates.  |
-| Workflows     | Four new workflows (Lab deploy and the three operations above), seven existing workflows changed and one edited OpenNext composite action.                                                    |
-| Python        | Five standard-library helpers and one test file under `.github/lab/`.                                                                                                                         |
+| Workflows     | Four new workflows (Lab deploy and the three operations above), nine existing workflows changed and two edited composite actions.                                                             |
+| Python        | Six standard-library helpers and one test file under `.github/lab/`.                                                                                                                          |
 | JavaScript    | A provisioning script, integration test, edge template and redirect tests in `infrastructure/modules/lab` and the candidate probe in `.github/lab`. The existing docs workflow guard changed. |
 | Shell and SQL | Three Bash test runners, a Compose fixture and one platform access SQL script.                                                                                                                |
-| Tests         | Four OpenTofu test files with six Lab module, one IAM and 11 root cases, a PostgreSQL 16 integration test, 16 Python cases, two edited auth test files and the extended release guard.        |
+| Tests         | Four OpenTofu test files with six Lab module, one IAM and 18 root cases, a PostgreSQL 16 integration test, 22 Python cases, two edited auth test files and the extended release guard.        |
 
 Of the previous Python deployment scripts, one survives
-as adapted logic in `privacy_task.py`. Four new helpers share the runner's
+as adapted logic in `privacy_task.py`. Five new helpers share the runner's
 standard Python and AWS CLI. Application code and its build remain Node and pnpm.
 
 | Helper            | Reason for keeping this work together in Python                                                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `cutover.py`      | Checks stage direction and evidence with the same Parameter Store client before planning and after approval.                       |
 | `runner.py`       | Parses CLI JSON and checks ECS task identity, exits and cancellation once for all four workflows, without exposing raw output.     |
 | `deploy.py`       | Uses the same client across digest checks, sequential tasks and exception handling that restores the prior revision and count.     |
 | `privacy_task.py` | Retains the old strict JSON parser, bounded counts and immutable decision binding in one tested implementation.                    |
@@ -697,11 +740,10 @@ standard Python and AWS CLI. Application code and its build remain Node and pnpm
 The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guard,
 22 redirect and cookie checks (`node --test infrastructure/modules/lab/tests/canonical.test.mjs`),
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
-The original 11 dispatch tests are joined by image identity, digest, import writer and two claim tests.
-The docs guard runs on every pull request. Hosting changes also run the Lab,
-IAM and root provider mocks. A hosting-only edit does not start the Lab
-application suite. That suite includes the 15 edge, privacy, Seeds and
-restore checks against this checkout and two manifest transfer tests.
+The docs guard runs on every pull request. Hosting changes run the Lab,
+IAM and root provider mocks, the edge and dispatch contracts and two private
+PostgreSQL 16 projects for provisioning and recovery contracts. The full Lab
+application and browser suites run separately for application changes.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
 the three existing uses in `deploy.yml`, `dev-release.yml` and
 `production-release.yml`. Filtering just that
