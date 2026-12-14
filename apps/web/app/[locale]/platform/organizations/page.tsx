@@ -1,9 +1,7 @@
+import { resourcePageMetadata } from "@/components/resource-list/resource-list-page";
 import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queries";
-import { organizationsListQuery } from "@/hooks/organization/useOrganizations/organizations-list-query";
-import type { Metadata } from "next";
+import { organizationsListQuery } from "@/hooks/resource-list-queries";
 import { auth } from "~/app/actions/auth";
-
-import initTranslations from "@repo/i18n/server";
 
 import OrganizationsListContent from "./organizations-list-content";
 
@@ -12,14 +10,7 @@ interface OrganizationsPageProps {
   searchParams: Promise<{ q?: string; sort?: string; type?: string }>;
 }
 
-export async function generateMetadata({
-  params,
-}: Pick<OrganizationsPageProps, "params">): Promise<Metadata> {
-  const { locale } = await params;
-  const { t } = await initTranslations({ locale, namespaces: ["common"] });
-
-  return { title: t("organizations.title") };
-}
+export const generateMetadata = resourcePageMetadata("organizations.title");
 
 /** Render the directory with server prefetching only when `q`, `sort`, and `type` are empty or absent. */
 export default async function OrganizationsPage({ searchParams }: OrganizationsPageProps) {

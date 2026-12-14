@@ -369,6 +369,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     DeleteExperimentMetadataUseCase,
   ],
   exports: [
+    ListExperimentsUseCase,
     ExperimentRepository,
     ExperimentDashboardRepository,
     ExperimentVisualizationRepository,

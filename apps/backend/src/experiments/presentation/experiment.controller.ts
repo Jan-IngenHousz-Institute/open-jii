@@ -6,20 +6,17 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import { DEFAULT_HOME_EXPERIMENTS_LIMIT } from "@repo/api/domains/experiment/experiment.schema";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
-import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
+import { formatDates } from "../../common/utils/date-formatter";
 import { AppError } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { CreateExperimentUseCase } from "../application/use-cases/create-experiment/create-experiment";
 import { DeleteExperimentUseCase } from "../application/use-cases/delete-experiment/delete-experiment";
 import { GetExperimentAccessUseCase } from "../application/use-cases/get-experiment-access/get-experiment-access";
 import { GetExperimentUseCase } from "../application/use-cases/get-experiment/get-experiment";
-import { ListExperimentsUseCase } from "../application/use-cases/list-experiments/list-experiments";
 import { ListHomeExperimentsUseCase } from "../application/use-cases/list-home-experiments/list-home-experiments";
 import { UpdateExperimentUseCase } from "../application/use-cases/update-experiment/update-experiment";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -35,7 +32,6 @@ export class ExperimentController {
     private readonly createExperimentUseCase: CreateExperimentUseCase,
     private readonly getExperimentUseCase: GetExperimentUseCase,
     private readonly getExperimentAccessUseCase: GetExperimentAccessUseCase,
-    private readonly listExperimentsUseCase: ListExperimentsUseCase,
     private readonly listHomeExperimentsUseCase: ListHomeExperimentsUseCase,
     private readonly updateExperimentUseCase: UpdateExperimentUseCase,
     private readonly deleteExperimentUseCase: DeleteExperimentUseCase,
@@ -60,49 +56,6 @@ export class ExperimentController {
 
       if (result.isSuccess()) {
         return formatDates(result.value);
-      }
-      return throwOrpcFailure(result, this.logger);
-    });
-  }
-
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
-  @Implement(experimentContract.listExperiments)
-  listExperiments(@Session() session: UserSession) {
-    return implement(experimentContract.listExperiments).handler(async ({ input }) => {
-      const scope = resolveListScope(input);
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listExperimentsUseCase.executePaginated(
-          session.user.id,
-          input.page,
-          pageSize,
-          scope,
-          input.status,
-          input.search,
-          input.sort,
-          input.visibility,
-        );
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, formatDatesList),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listExperimentsUseCase.execute(
-        session.user.id,
-        scope,
-        input.status,
-        input.search,
-        input.sort,
-        input.visibility,
-      );
-      if (result.isSuccess()) {
-        return formatDatesList(result.value);
       }
       return throwOrpcFailure(result, this.logger);
     });
