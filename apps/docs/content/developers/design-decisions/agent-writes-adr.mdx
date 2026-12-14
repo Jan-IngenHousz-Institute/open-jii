@@ -3,7 +3,7 @@ title: "ADR: Direct writes from connected apps"
 description: "How MCP clients save research, handle concurrent edits and read results from a connected workbook run."
 ---
 
-{/* verified: code@4d3f8c2c9 2026-12-14 */}
+{/* verified: code@8773438f5 2026-12-15 */}
 
 # ADR: Direct writes from connected apps
 
@@ -105,16 +105,22 @@ route's default visibility is public.
 An omitted organization means the researcher's personal workspace. The same
 permissions cover editing existing private or shared work.
 
-The second part of wave one adds experiment creation and edits, metadata,
+The extended catalogue adds experiment creation and edits, metadata,
 locations, dashboards, visualizations, flows, annotations (including bulk),
 exports and compatibility links between macros and protocols. It also adds
 visibility changes, grant creation and editing, invitations, join codes and
 requests. Researchers can share experiments, macros, protocols, workbooks,
 devices, device groups and calibration definitions through the same grant
-routes they use on the web. **Attaching and
-detaching a workbook also change what field devices run**, alongside
+routes they use on the web. Creating an experiment can include members and
+a workbook. An embargo can schedule publication. An invitation sends email,
+and creating a grant can replace a collaborator's existing role.
+
+**Attaching and detaching a workbook also change what field devices run**, alongside
 moving an experiment's pin. All HTTP DELETE routes stay out, including
-access revocations and cancellations.
+access revocations and cancellations. Exclude bulk deletion by POST too.
+Keep `experiments.upgradeWorkbookVersion` out because it can move a pin
+without naming the version it replaces. Use `experiments.setWorkbookVersion`
+to change versions.
 
 The consent wording for research writes does not cover ownership transfers,
 calibration approvals or device administration. Transfer requests, admin and
@@ -142,7 +148,12 @@ updates and publication and `expectedVersionId` on pin changes because
 a conditional write must name the version the agent read. On
 `stale_source`, read the current item and reconcile edits before retrying.
 
-For creates, copies and publication, pass `idempotencyKey` beside `name`
+For operations without revisions, record null. Record the owning experiment
+for its subresources. For grants, invitations and join codes check the
+permission needed to share on retry. Return `access_lost` if access changed.
+
+For creates, copies, additions, export requests and publication, pass
+`idempotencyKey` beside `name`
 and `input` in the arguments to `call_operation`. Use 1 to 128 ASCII letters,
 digits, periods, underscores, colons or hyphens. Other operations refuse the
 key. It never reaches the route.
@@ -186,8 +197,8 @@ own checks.
 Standalone `PATCH /api/v1/workbooks/{id}` edits the live draft without
 publishing. The experiment Design tab also requests an upgrade after saving.
 Upgrade and attach can publish a snapshot on drift. An agent
-saves the standalone draft, publishes separately and moves an experiment
-only by an explicit pin change. A draft can reference another owner's
+can save the draft without publishing. It can separately publish, attach
+or change the experiment pin. A draft can reference another owner's
 changing macro. A [published version](/developers/design-decisions/workbook-versioning-adr)
 preserves its dependencies.
 

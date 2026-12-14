@@ -137,10 +137,16 @@ saving. `find_operation` lists writes for connected apps with write access.
 For those connections, `call_operation` is marked as a write even when used
 for a read. Review any automatic approvals in the client before enabling
 writes. The app can create or edit a protocol, macro or workbook.
-`workbooks.publishWorkbookVersion` publishes a snapshot. Only an explicit
-`experiments.setWorkbookVersion` call moves an existing pin. Disconnecting
+`workbooks.publishWorkbookVersion` publishes a snapshot. To move an existing pin,
+use `experiments.setWorkbookVersion` with the version being replaced. Disconnecting
 stops writes immediately. The researcher can see the app's changes on its
 Connected apps card.
+
+Through the same pair an app can edit experiments, share work, invite
+people by email, manage join requests and make research public. Publishing
+changes visibility permanently. Attaching or detaching a workbook changes
+what field devices run. The catalogue excludes all HTTP DELETE routes,
+including invitation cancellations and access revocations.
 
 Connected run results are staged. With the storage service enabled,
 `agentChanges.getRunResult` reads your latest connected run or one specific run by ID.
