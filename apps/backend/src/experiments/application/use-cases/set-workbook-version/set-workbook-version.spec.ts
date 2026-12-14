@@ -1,10 +1,12 @@
 import { assertFailure, assertSuccess, failure, AppError } from "../../../../common/utils/fp-utils";
+import { barrier } from "../../../../test/barrier";
 import { TestHarness } from "../../../../test/test-harness";
 import { PublishVersionUseCase } from "../../../../workbooks/application/use-cases/publish-version/publish-version";
 import { WorkbookRepository } from "../../../../workbooks/core/repositories/workbook.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
 import { FlowRepository } from "../../../core/repositories/flow.repository";
 import { AttachWorkbookUseCase } from "../attach-workbook/attach-workbook";
+import { DetachWorkbookUseCase } from "../detach-workbook/detach-workbook";
 import { UpgradeWorkbookVersionUseCase } from "../upgrade-workbook-version/upgrade-workbook-version";
 import { SetWorkbookVersionUseCase } from "./set-workbook-version";
 
@@ -73,6 +75,54 @@ describe("SetWorkbookVersionUseCase", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+  });
+
+  it("keeps a legacy upgrade invisible to a concurrent conditional pin until its flow commits", async () => {
+    assertSuccess(
+      await workbookRepo.update(workbookId, {
+        cells: [{ id: "md1", type: "markdown", content: "v3", isCollapsed: false }],
+      }),
+    );
+    const writing = barrier();
+    const resume = barrier();
+    const upsert = vi.spyOn(flowRepo, "upsert").mockImplementationOnce(async (...args) => {
+      writing.release();
+      await resume.wait;
+      upsert.mockRestore();
+      return flowRepo.upsert(...args);
+    });
+    const upgrade = upgradeUseCase.execute(experimentId, adminUserId);
+    await writing.wait;
+    const visible = await experimentRepo.findOne(experimentId);
+    const pin = setUseCase.execute(experimentId, v1Id, adminUserId, v2Id);
+    resume.release();
+    const [upgraded, competing] = await Promise.all([upgrade, pin]);
+    assertSuccess(visible);
+    expect(visible.value?.workbookVersionId).toBe(v2Id);
+    assertSuccess(upgraded);
+    assertFailure(competing);
+    expect(competing.error.code).toBe("stale_source");
+    const final = await experimentRepo.findOne(experimentId);
+    const flow = await flowRepo.getByExperimentId(experimentId);
+    assertSuccess(final);
+    assertSuccess(flow);
+    expect(final.value?.workbookVersionId).toBe(upgraded.value.workbookVersionId);
+    expect(flow.value?.graph.nodes[0]).toMatchObject({ content: { text: "v3" } });
+  });
+
+  it.each(["attach", "detach"] as const)("rolls back a failed %s with its flow", async (action) => {
+    const other = await testApp.createWorkbook({ name: "Other", createdBy: adminUserId });
+    const error = failure(AppError.internal("flow failed"));
+    vi.spyOn(flowRepo, "upsert").mockResolvedValueOnce(error);
+    vi.spyOn(flowRepo, "deleteByExperimentId").mockResolvedValueOnce(error);
+    const result =
+      action === "attach"
+        ? await attachUseCase.execute(experimentId, other.id, adminUserId)
+        : await testApp.module.get(DetachWorkbookUseCase).execute(experimentId, adminUserId);
+    expect(result.isFailure()).toBe(true);
+    const current = await experimentRepo.findOne(experimentId);
+    assertSuccess(current);
+    expect(current.value).toMatchObject({ workbookId, workbookVersionId: v2Id });
   });
 
   it("moves the pin and flow only when the expected version still matches", async () => {

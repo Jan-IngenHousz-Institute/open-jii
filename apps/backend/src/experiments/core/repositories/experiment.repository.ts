@@ -565,31 +565,35 @@ export class ExperimentRepository {
     });
   }
 
-  async pinWorkbookVersion(
+  async changeWorkbook(
     experimentId: string,
-    workbookId: string,
-    versionId: string,
-    expectedVersionId: string | undefined,
+    expected: { workbookId: string | null; workbookVersionId?: string | null },
+    next: { workbookId: null } | { workbookId: string; workbookVersionId: string },
     refreshFlow: (tx: DbOrTx) => Promise<Result<unknown>>,
-  ): Promise<Result<void>> {
+  ): Promise<Result<ExperimentDto>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
         const updated = await tx
           .update(experiments)
-          .set({ workbookVersionId: versionId })
+          .set(next)
           .where(
             and(
               eq(experiments.id, experimentId),
-              eq(experiments.workbookId, workbookId),
-              expectedVersionId === undefined
+              expected.workbookId === null
+                ? isNull(experiments.workbookId)
+                : eq(experiments.workbookId, expected.workbookId),
+              expected.workbookVersionId === undefined
                 ? undefined
-                : eq(experiments.workbookVersionId, expectedVersionId),
+                : expected.workbookVersionId === null
+                  ? isNull(experiments.workbookVersionId)
+                  : eq(experiments.workbookVersionId, expected.workbookVersionId),
             ),
           )
-          .returning({ id: experiments.id });
+          .returning(experimentColumns);
         if (!updated.length) throw staleSource();
         const flow = await refreshFlow(tx);
         if (flow.isFailure()) throw flow.error;
+        return updated[0];
       }),
     );
   }

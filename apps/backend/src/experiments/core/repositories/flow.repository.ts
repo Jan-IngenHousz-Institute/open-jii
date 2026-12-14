@@ -68,9 +68,12 @@ export class FlowRepository {
     });
   }
 
-  async deleteByExperimentId(experimentId: string): Promise<Result<void>> {
+  async deleteByExperimentId(
+    experimentId: string,
+    executor: DbOrTx = this.database,
+  ): Promise<Result<void>> {
     return tryCatch(async () => {
-      await this.database.delete(flows).where(eq(flows.experimentId, experimentId));
+      await executor.delete(flows).where(eq(flows.experimentId, experimentId));
     });
   }
 }

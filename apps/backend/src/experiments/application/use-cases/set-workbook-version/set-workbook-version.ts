@@ -86,11 +86,10 @@ export class SetWorkbookVersionUseCase {
         );
       }
 
-      const updateResult = await this.experimentRepository.pinWorkbookVersion(
+      const updateResult = await this.experimentRepository.changeWorkbook(
         experimentId,
-        experiment.workbookId,
-        target.id,
-        expectedVersionId,
+        { workbookId: experiment.workbookId, workbookVersionId: expectedVersionId },
+        { workbookId: experiment.workbookId, workbookVersionId: target.id },
         (tx) => this.flowRepository.upsert(experimentId, cellsToFlowGraph(target.cells), tx),
       );
       if (updateResult.isFailure()) return updateResult;
