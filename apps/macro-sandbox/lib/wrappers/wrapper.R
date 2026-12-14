@@ -204,7 +204,7 @@ for (item in batch_items) {
     error_kind <- "runtime_error"
     tryCatch({
     limit <- 1.0
-    started <- proc.time()[["elapsed"]]
+    started <- proc.time()
     setTimeLimit(cpu = limit, elapsed = limit, transient = TRUE)
     on.exit(setTimeLimit(cpu = Inf, elapsed = Inf, transient = FALSE))
     
@@ -226,8 +226,13 @@ for (item in batch_items) {
   }, error = function(e) {
     # R reports both time limits as simpleError with no distinct timeout class.
     message <- conditionMessage(e)
-    timed_out <- message == "reached CPU time limit" ||
-      (message == "reached elapsed time limit" && proc.time()[["elapsed"]] - started >= limit - 0.05)
+    used <- proc.time() - started
+    cpu <- sum(used[c("user.self", "sys.self", "user.child", "sys.child")], na.rm = TRUE)
+    timed_out <- (identical(message, "reached CPU time limit") && cpu >= limit) ||
+      (identical(message, "reached elapsed time limit") && used[["elapsed"]] >= limit - 0.05)
+    if (!is.character(message) || length(message) != 1L || is.na(message)) {
+      message <- "Macro execution failed"
+    }
     if (timed_out) {
       error_kind <- "timeout"
     } else if (error_kind == "invalid_output") {

@@ -33,10 +33,10 @@ while true; do
   wait "$DRAIN_PID"
 
   KIND=
-  if [ -f "$DIAGNOSTICS/no_output" ] || [ -z "$RESPONSE" ]; then
-    KIND=no_output
-  elif [ "$EXIT_CODE" -ne 0 ]; then
+  if [ "$EXIT_CODE" -ne 0 ]; then
     KIND=invocation_failed
+  elif [ -f "$DIAGNOSTICS/no_output" ] || [ -z "$RESPONSE" ]; then
+    KIND=no_output
   elif [ "$(cat "$DIAGNOSTICS/bytes")" -gt 0 ]; then
     KIND=wrapper_stderr
   fi

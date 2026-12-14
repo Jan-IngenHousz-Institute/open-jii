@@ -27,7 +27,7 @@ event_file <- args[1]
 event <- tryCatch({
   fromJSON(event_file, simplifyVector = FALSE)
 }, error = function(e) {
-  cat(toJSON(list(status = "error", results = list(), errors = list(paste0("Failed to parse event: ", e$message))), auto_unbox = TRUE))
+  cat(toJSON(list(status = "error", results = list(), errors = list("Failed to parse event")), auto_unbox = TRUE))
   quit(status = 0)
 })
 
@@ -111,7 +111,10 @@ result <- tryCatch({
     } else {
       output_str <- paste(readLines(output_path, warn = FALSE), collapse = "\n")
       if (nchar(output_str) > 0) {
-        fromJSON(output_str, simplifyVector = FALSE)
+        tryCatch(
+          parse_json(output_str, simplifyVector = FALSE),
+          error = function(e) list(status = "error", results = list(), errors = list("Wrapper returned invalid JSON"))
+        )
       } else {
         no_output("Wrapper returned no output")
       }
@@ -120,7 +123,7 @@ result <- tryCatch({
     no_output("Wrapper produced no output file")
   }
 }, error = function(e) {
-  list(status = "error", results = list(), errors = list(paste0("Execution failed: ", e$message)))
+  list(status = "error", results = list(), errors = list("Execution failed"))
 })
 
 # Clean up

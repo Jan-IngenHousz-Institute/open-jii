@@ -270,15 +270,96 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     });
   }
 
-  it.each([
-    ["reached elapsed time limit", "runtime_error"],
-    ["reached CPU time limit", "timeout"],
-  ])("classifies an immediate R error with the text %s", async (message, errorKind) => {
-    const response = await invoke(R_PORT, {
-      script: b64(`stop("${message}")`),
-      items: [{ id: "error", data: {} }],
+  describe("R diagnostics", () => {
+    it.each(["reached elapsed time limit", "reached CPU time limit"])(
+      "keeps an immediate %s message as a runtime error",
+      async (message) => {
+        const response = await invoke(R_PORT, {
+          script: b64(`stop("${message}")`),
+          items: [{ id: "error", data: {} }],
+        });
+        expect(response.results[0]).toMatchObject({ errorKind: "runtime_error", error: message });
+      },
+    );
+
+    it.each(["NULL", 'c("one", "two")'])(
+      "isolates a non-scalar R condition message %s",
+      async (message) => {
+        const response = await invoke(R_PORT, {
+          script: b64(`
+          if (isTRUE(json$bad)) {
+            stop(structure(list(message = ${message}, call = NULL), class = c("error", "condition")))
+          }
+          output$ok <- TRUE
+        `),
+          items: [
+            { id: "bad", data: { bad: true } },
+            { id: "good", data: {} },
+          ],
+        });
+        expect(response.results).toMatchObject([
+          {
+            id: "bad",
+            success: false,
+            errorKind: "runtime_error",
+            error: "Macro execution failed",
+          },
+          { id: "good", success: true, output: { ok: true } },
+        ]);
+      },
+    );
+
+    it.each([
+      ["event", "Failed to parse event"],
+      ["wrapper", "Wrapper returned invalid JSON"],
+    ])("keeps malformed %s JSON out of R decoder errors", (stage, message) => {
+      const script = `
+        event <- tempfile()
+        marker <- '{"measurement":"PRIVATE_MARKER"'
+        writeLines(if ("${stage}" == "event") marker else '{"script":"YQ==","items":[]}', event)
+        commandArgs <- function(...) event
+        system2 <- function(command, args, ...) {
+          writeLines(marker, tail(args, 1))
+          0L
+        }
+        source("/var/task/handler.R")
+      `;
+      const run = spawnSync("docker", ["exec", containerName("r"), "Rscript", "-e", script], {
+        encoding: "utf8",
+      });
+      expect(run.status).toBe(0);
+      const raw = JSON.parse(run.stdout) as { payload?: string };
+      const response = raw.payload
+        ? gunzipSync(Buffer.from(raw.payload, "base64")).toString()
+        : run.stdout;
+      expect(response + run.stderr).not.toContain("PRIVATE_MARKER");
+      expect(JSON.parse(response)).toMatchObject({ status: "error", errors: [message] });
     });
-    expect(response.results[0]).toMatchObject({ errorKind, error: message });
+
+    it.each([
+      [1, "invocation_failed"],
+      [0, "no_output"],
+    ])("classifies an empty R response with exit code %i", (exitCode, kind) => {
+      const script = `
+        export AWS_LAMBDA_RUNTIME_API=unused
+        curl() {
+          if [ "$2" = "-LD" ]; then
+            printf 'Lambda-Runtime-Aws-Request-Id: test\\n' > "$3"
+            printf '%s' '{"items":[{}]}'
+          else
+            exit 0
+          fi
+        }
+        Rscript() { return ${exitCode}; }
+        . /var/runtime/bootstrap
+      `;
+      const run = spawnSync("docker", ["exec", containerName("r"), "sh", "-c", script], {
+        encoding: "utf8",
+        timeout: 10000,
+      });
+      expect(run.status).toBe(0);
+      expect(run.stderr).toContain(`{"language":"r","itemCount":1,"errorKind":"${kind}"}`);
+    });
   });
 
   describe("javascript row globals", () => {
