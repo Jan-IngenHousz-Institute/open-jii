@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
+import { staleSource } from "../../../../common/utils/revision";
 import { UpdateMacroDto, MacroDto } from "../../../core/models/macro.model";
 import { MacroRepository } from "../../../core/repositories/macro.repository";
 
@@ -47,6 +48,7 @@ export class UpdateMacroUseCase {
 
     const macros = updateResult.value;
     if (macros.length === 0) {
+      if (data.expectedRevision !== undefined) return failure(staleSource());
       this.logger.error({
         msg: "Failed to update macro",
         errorCode: ErrorCodes.MACRO_UPDATE_FAILED,

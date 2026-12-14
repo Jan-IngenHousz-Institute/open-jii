@@ -36,6 +36,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { expectedRevision } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -314,13 +315,12 @@ export class ProtocolRepository {
   }
 
   async update(id: string, updateProtocolDto: UpdateProtocolDto): Promise<Result<ProtocolDto[]>> {
+    const { expectedRevision: expected, ...changes } = updateProtocolDto;
     return tryCatch(async () => {
       const results = await this.database
         .update(protocols)
-        .set({
-          ...updateProtocolDto,
-        })
-        .where(eq(protocols.id, id))
+        .set(changes)
+        .where(and(eq(protocols.id, id), expectedRevision(protocols.revision, expected)))
         .returning(protocolColumns);
 
       return results as unknown as ProtocolDto[];

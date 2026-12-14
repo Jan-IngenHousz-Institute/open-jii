@@ -1,9 +1,10 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import { and, desc, eq, inArray, workbookVersions } from "@repo/database";
+import { and, desc, eq, inArray, workbooks, workbookVersions } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { expectedRevision, staleSource } from "../../../common/utils/revision";
 import type {
   CreateWorkbookVersionDto,
   WorkbookVersionDto,
@@ -83,22 +84,40 @@ export class WorkbookVersionRepository {
    *  the `(workbook_id, version)` unique, we return whatever's now the
    *  latest row instead of bubbling a unique-violation up the stack —
    *  both racing attaches end up pinned to the same version. */
-  async create(data: CreateWorkbookVersionDto): Promise<Result<WorkbookVersionDto>> {
-    return tryCatch(async () => {
-      const inserted = await this.database
-        .insert(workbookVersions)
-        .values(data)
-        .onConflictDoNothing()
-        .returning();
-      if (inserted.length > 0) return inserted[0] as WorkbookVersionDto;
+  async create(
+    data: CreateWorkbookVersionDto,
+    expected?: string,
+  ): Promise<Result<WorkbookVersionDto>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        if (expected !== undefined) {
+          const [draft] = await tx
+            .select({ id: workbooks.id })
+            .from(workbooks)
+            .where(
+              and(
+                eq(workbooks.id, data.workbookId),
+                expectedRevision(workbooks.revision, expected),
+              ),
+            )
+            .for("share");
+          if (!draft) throw staleSource();
+        }
+        const inserted = await tx
+          .insert(workbookVersions)
+          .values(data)
+          .onConflictDoNothing()
+          .returning();
+        if (inserted.length > 0) return inserted[0] as WorkbookVersionDto;
 
-      const [latest] = await this.database
-        .select()
-        .from(workbookVersions)
-        .where(eq(workbookVersions.workbookId, data.workbookId))
-        .orderBy(desc(workbookVersions.version))
-        .limit(1);
-      return latest as WorkbookVersionDto;
-    });
+        const [latest] = await tx
+          .select()
+          .from(workbookVersions)
+          .where(eq(workbookVersions.workbookId, data.workbookId))
+          .orderBy(desc(workbookVersions.version))
+          .limit(1);
+        return latest as WorkbookVersionDto;
+      }),
+    );
   }
 }

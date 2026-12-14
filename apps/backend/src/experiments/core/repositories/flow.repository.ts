@@ -1,7 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import { eq, flows } from "@repo/database";
-import type { DatabaseInstance } from "@repo/database";
+import type { DatabaseInstance, DbOrTx } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
 import type { FlowDto, FlowGraphDto } from "../models/flow.model";
@@ -50,9 +50,13 @@ export class FlowRepository {
   }
 
   // Race-free via ON CONFLICT against the unique experiment_id constraint.
-  async upsert(experimentId: string, graph: FlowGraphDto): Promise<Result<FlowDto>> {
+  async upsert(
+    experimentId: string,
+    graph: FlowGraphDto,
+    executor: DbOrTx = this.database,
+  ): Promise<Result<FlowDto>> {
     return tryCatch(async () => {
-      const rows = await this.database
+      const rows = await executor
         .insert(flows)
         .values({ experimentId, graph })
         .onConflictDoUpdate({

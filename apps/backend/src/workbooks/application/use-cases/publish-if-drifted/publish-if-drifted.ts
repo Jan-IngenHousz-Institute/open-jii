@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
+import { staleSource } from "../../../../common/utils/revision";
 import type { WorkbookVersionDto } from "../../../core/models/workbook-version.model";
 import { WorkbookVersionRepository } from "../../../core/repositories/workbook-version.repository";
 import { WorkbookRepository } from "../../../core/repositories/workbook.repository";
@@ -25,13 +26,19 @@ export class PublishIfDriftedUseCase {
   async execute(
     workbookId: string,
     userId: string,
-    options?: { forExperimentId?: string },
+    options?: { forExperimentId?: string; expectedRevision?: string },
   ): Promise<Result<WorkbookVersionDto>> {
     const workbookResult = await this.workbookRepository.findById(workbookId);
     if (workbookResult.isFailure()) return workbookResult;
     if (!workbookResult.value) {
       return failure(AppError.notFound(`Workbook with ID ${workbookId} not found`));
     }
+
+    if (
+      options?.expectedRevision !== undefined &&
+      workbookResult.value.revision !== options.expectedRevision
+    )
+      return failure(staleSource());
 
     const latestResult = await this.workbookVersionRepository.getLatestVersion(workbookId);
     if (latestResult.isFailure()) return latestResult;

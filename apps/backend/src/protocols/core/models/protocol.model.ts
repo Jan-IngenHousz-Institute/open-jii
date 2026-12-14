@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
 import { zJsonValue, zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { protocols } from "@repo/database";
 
 /**
@@ -34,7 +35,8 @@ export const updateProtocolSchema = createInsertSchema(protocols, {
     updatedAt: true,
     revision: true,
     createdBy: true,
-  });
+  })
+  .extend({ expectedRevision: zRowRevision.optional() });
 
 export const selectProtocolSchema = createSelectSchema(protocols, {
   code: protocolCodeSchema,

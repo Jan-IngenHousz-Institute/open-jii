@@ -6,6 +6,7 @@ import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-versio
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
+import { staleSource } from "../../../../common/utils/revision";
 import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { ProtocolRepository } from "../../../../protocols/core/repositories/protocol.repository";
@@ -33,7 +34,7 @@ export class PublishVersionUseCase {
   async execute(
     workbookId: string,
     userId: string,
-    options?: { forExperimentId?: string },
+    options?: { forExperimentId?: string; expectedRevision?: string },
   ): Promise<Result<WorkbookVersionDto>> {
     const workbookResult = await this.workbookRepository.findById(workbookId);
     if (workbookResult.isFailure()) return workbookResult;
@@ -73,6 +74,12 @@ export class PublishVersionUseCase {
           : AppError.forbidden("You do not have access to this workbook"),
       );
     }
+
+    if (
+      options?.expectedRevision !== undefined &&
+      workbookResult.value.revision !== options.expectedRevision
+    )
+      return failure(staleSource());
 
     const latestResult = await this.workbookVersionRepository.getLatestVersion(workbookId);
     if (latestResult.isFailure()) return latestResult;
@@ -137,14 +144,17 @@ export class PublishVersionUseCase {
       version: nextVersion,
     });
 
-    const createResult = await this.workbookVersionRepository.create({
-      workbookId,
-      version: nextVersion,
-      cells: workbook.cells,
-      metadata: workbook.metadata,
-      entitySnapshots,
-      createdBy: userId,
-    });
+    const createResult = await this.workbookVersionRepository.create(
+      {
+        workbookId,
+        version: nextVersion,
+        cells: workbook.cells,
+        metadata: workbook.metadata,
+        entitySnapshots,
+        createdBy: userId,
+      },
+      options?.expectedRevision,
+    );
 
     if (createResult.isFailure()) {
       this.logger.error({

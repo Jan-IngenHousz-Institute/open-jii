@@ -75,6 +75,16 @@ describe("SetWorkbookVersionUseCase", () => {
     await testApp.teardown();
   });
 
+  it("moves the pin and flow only when the expected version still matches", async () => {
+    const upsert = vi.spyOn(flowRepo, "upsert");
+    const stale = await setUseCase.execute(experimentId, v1Id, adminUserId, v1Id);
+    assertFailure(stale);
+    expect(stale.error).toMatchObject({ code: "stale_source", statusCode: 409 });
+    expect(upsert).not.toHaveBeenCalled();
+    assertSuccess(await setUseCase.execute(experimentId, v1Id, adminUserId, v2Id));
+    expect(upsert).toHaveBeenCalledOnce();
+  });
+
   it("rolls the experiment back to an earlier version without publishing", async () => {
     expect(v2Id).not.toBe(v1Id);
 

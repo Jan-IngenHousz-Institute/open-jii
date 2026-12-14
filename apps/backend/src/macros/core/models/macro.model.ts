@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
+import { zRowRevision } from "@repo/api/shared/revision";
 import { macros } from "@repo/database";
 
 /**
@@ -22,14 +23,17 @@ export const createMacroSchema = createInsertSchema(macros).omit({
   createdBy: true,
 });
 
-export const updateMacroSchema = createInsertSchema(macros).partial().omit({
-  id: true,
-  filename: true, // filename is derived from name
-  createdAt: true,
-  updatedAt: true,
-  revision: true,
-  createdBy: true,
-});
+export const updateMacroSchema = createInsertSchema(macros)
+  .partial()
+  .omit({
+    id: true,
+    filename: true, // filename is derived from name
+    createdAt: true,
+    updatedAt: true,
+    revision: true,
+    createdBy: true,
+  })
+  .extend({ expectedRevision: zRowRevision.optional() });
 
 export const selectMacroSchema = createSelectSchema(macros).omit({ searchVector: true }).extend({
   revision: z.string().optional(),

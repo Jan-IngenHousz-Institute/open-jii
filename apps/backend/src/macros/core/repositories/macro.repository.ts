@@ -35,6 +35,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { expectedRevision } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -321,8 +322,13 @@ export class MacroRepository {
   }
 
   async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
+    const { expectedRevision: expected, ...changes } = data;
     return tryCatch(() =>
-      this.database.update(macros).set(data).where(eq(macros.id, id)).returning(macroColumns),
+      this.database
+        .update(macros)
+        .set(changes)
+        .where(and(eq(macros.id, id), expectedRevision(macros.revision, expected)))
+        .returning(macroColumns),
     );
   }
 

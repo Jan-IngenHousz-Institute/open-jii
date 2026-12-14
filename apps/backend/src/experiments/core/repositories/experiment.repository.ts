@@ -53,6 +53,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { staleSource } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -562,6 +563,35 @@ export class ExperimentRepository {
 
       return result[0];
     });
+  }
+
+  async pinWorkbookVersion(
+    experimentId: string,
+    workbookId: string,
+    versionId: string,
+    expectedVersionId: string | undefined,
+    refreshFlow: (tx: DbOrTx) => Promise<Result<unknown>>,
+  ): Promise<Result<void>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(experiments)
+          .set({ workbookVersionId: versionId })
+          .where(
+            and(
+              eq(experiments.id, experimentId),
+              eq(experiments.workbookId, workbookId),
+              expectedVersionId === undefined
+                ? undefined
+                : eq(experiments.workbookVersionId, expectedVersionId),
+            ),
+          )
+          .returning({ id: experiments.id });
+        if (!updated) throw staleSource();
+        const flow = await refreshFlow(tx);
+        if (flow.isFailure()) throw flow.error;
+      }),
+    );
   }
 
   async update(

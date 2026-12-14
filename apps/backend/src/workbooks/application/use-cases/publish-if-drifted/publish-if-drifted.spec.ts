@@ -52,6 +52,29 @@ describe("PublishIfDriftedUseCase", () => {
     await testApp.teardown();
   });
 
+  it("rejects stale drafts before publishing or reusing the latest version", async () => {
+    await drift("changed");
+    const result = await useCase.execute(workbookId, userId, { expectedRevision: "1" });
+    assertFailure(result);
+    expect(result.error).toMatchObject({ code: "stale_source", statusCode: 409 });
+    expect(await versionsOf(workbookId)).toEqual([]);
+    assertSuccess(await useCase.execute(workbookId, userId, { expectedRevision: "2" }));
+    assertFailure(await useCase.execute(workbookId, userId, { expectedRevision: "1" }));
+    expect(await versionsOf(workbookId)).toEqual([1]);
+  });
+
+  it("rechecks the draft in the insert transaction after snapshot assembly", async () => {
+    const create = versionRepo.create.bind(versionRepo);
+    vi.spyOn(versionRepo, "create").mockImplementationOnce(async (data, revision) => {
+      await drift("changed during publish");
+      return create(data, revision);
+    });
+    const result = await useCase.execute(workbookId, userId, { expectedRevision: "1" });
+    assertFailure(result);
+    expect(result.error.code).toBe("stale_source");
+    expect(await versionsOf(workbookId)).toEqual([]);
+  });
+
   it("publishes version 1 for a workbook with no version yet", async () => {
     const result = await useCase.execute(workbookId, userId);
 
