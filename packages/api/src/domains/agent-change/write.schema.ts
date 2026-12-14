@@ -4,8 +4,10 @@ import { zInlineMacroExecutionRequestBody } from "../macro/macro.schema.ts";
 
 export const zAgentMacroCode = zInlineMacroExecutionRequestBody.shape.code.refine((encoded) => {
   try {
-    const source = new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
-    return !/[\p{Bidi_Control}\u200B-\u200D\u2060\uFEFF]/u.test(source);
+    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)),
+    );
+    return !/\p{Cf}/u.test(source);
   } catch {
     return false;
   }

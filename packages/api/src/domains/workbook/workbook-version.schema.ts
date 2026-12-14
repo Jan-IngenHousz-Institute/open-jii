@@ -51,7 +51,6 @@ export const zAttachWorkbookBody = z.object({
 });
 
 export const zSetWorkbookVersionBody = z.object({
-  expectedVersionId: z.guid().optional(),
   versionId: z.string().guid(),
 });
 

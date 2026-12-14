@@ -117,3 +117,16 @@ describe("agent change OpenAPI visibility", () => {
     }
   });
 });
+
+it("leaves unimplemented REST preconditions out of the reference", async () => {
+  const spec = JSON.stringify(await generateOpenApiDocument());
+  for (const key of [
+    "idempotencyKey",
+    "expectedRevision",
+    "expectedVersionId",
+    "stale_source",
+    "idempotency_conflict",
+    "revision",
+  ])
+    expect(spec.includes(JSON.stringify(key)), key).toBe(false);
+});

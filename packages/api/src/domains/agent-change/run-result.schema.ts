@@ -65,11 +65,10 @@ const zStep = z.strictObject({
 export const zRunStep = z
   .discriminatedUnion("kind", [
     zStep.extend({ kind: z.literal("question") }),
-    zStep.extend({ kind: z.literal("command"), deviceIndex: zStep.shape.deviceIndex.unwrap() }),
+    zStep.extend({ kind: z.literal("command") }),
     zStep.extend({
       kind: z.literal("protocol"),
-      deviceIndex: zStep.shape.deviceIndex.unwrap(),
-      protocol: z.strictObject({ id: z.guid(), codeHash: z.hash("sha256") }),
+      protocol: z.strictObject({ id: z.guid(), codeHash: z.hash("sha256") }).optional(),
     }),
     zStep.extend({
       kind: z.literal("macro"),
@@ -79,6 +78,16 @@ export const zRunStep = z
     zStep.extend({ kind: z.literal("branch"), branch: zBranchDecision.optional() }),
   ])
   .superRefine((step, ctx) => {
+    if (step.status !== "stopped") {
+      if ((step.kind === "command" || step.kind === "protocol") && step.deviceIndex === undefined)
+        ctx.addIssue({ code: "custom", path: ["deviceIndex"], message: "Identify the device" });
+      if (step.kind === "protocol" && !step.protocol)
+        ctx.addIssue({
+          code: "custom",
+          path: ["protocol"],
+          message: "Identify the executed protocol",
+        });
+    }
     if ((step.status === "ok" || step.status === "skipped") && step.error) {
       ctx.addIssue({
         code: "custom",

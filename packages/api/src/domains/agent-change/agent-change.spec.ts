@@ -22,47 +22,39 @@ import { zAgentMacroCode, zAgentWrite } from "./write.schema.ts";
 
 const routes = contract.agentChanges;
 const ranBy = randomUUID();
-const { protocol, macro, correctedMacro, draft, reading, failure, correction, success } =
+const { protocol, macro, correctedMacro, draft, reading, failure, stopped, correction, success } =
   agentChangeFixture(ranBy);
 const expected = { id: failure.workbookId, revision: "1" };
 const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
 
 describe("direct agent writes", () => {
-  it("supports conditional edits without requiring a revision from older web clients", () => {
-    for (const route of [
-      contract.macros.updateMacro,
-      contract.protocols.updateProtocol,
-      contract.workbooks.updateWorkbook,
-      contract.workbooks.publishWorkbookVersion,
-    ]) {
+  it("rejects unsupported REST preconditions before a write reaches the handler", () => {
+    for (const [route, body] of [
+      [
+        contract.macros.createMacro,
+        { name: macro.name, language: macro.language, code: macro.code },
+      ],
+      [
+        contract.protocols.createProtocol,
+        { name: protocol.name, family: protocol.family, code: protocol.code },
+      ],
+      [contract.workbooks.createWorkbook, { name: "Light", cells: draft.cells }],
+      [contract.macros.updateMacro, { id: macro.id }],
+      [contract.protocols.updateProtocol, { id: protocol.id }],
+      [contract.workbooks.updateWorkbook, { id: failure.workbookId }],
+      [contract.workbooks.publishWorkbookVersion, { id: failure.workbookId }],
+      [contract.experiments.setWorkbookVersion, { id: randomUUID(), versionId: randomUUID() }],
+    ] as const) {
       const schema = route["~orpc"].inputSchema;
-      if (!schema) throw new Error("Missing update schema");
-      expect(schema.safeParse({ id: macro.id }).success).toBe(true);
-      expect(schema.safeParse({ id: macro.id, expectedRevision: "9007199254740993" }).success).toBe(
-        true,
-      );
-      for (const expectedRevision of ["0", "01", 1, macro.updatedAt]) {
-        expect(schema.safeParse({ id: macro.id, expectedRevision }).success).toBe(false);
+      if (!schema) throw new Error("Missing contract input");
+      expect(schema.safeParse(body).success).toBe(true);
+      for (const extra of [
+        { expectedRevision: "1" },
+        { expectedVersionId: randomUUID() },
+        { idempotencyKey: randomUUID() },
+      ]) {
+        expect(schema.safeParse({ ...body, ...extra }).success).toBe(false);
       }
-      expect(route["~orpc"].errorMap.stale_source.status).toBe(409);
-    }
-    const pin = { id: randomUUID(), versionId: randomUUID(), expectedVersionId: randomUUID() };
-    expect(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.parse(pin)).toEqual(pin);
-  });
-
-  it("accepts bounded create keys and advertises a typed conflict", () => {
-    for (const route of [
-      contract.macros.createMacro,
-      contract.protocols.createProtocol,
-      contract.workbooks.createWorkbook,
-      contract.workbooks.publishWorkbookVersion,
-    ]) {
-      const key = route["~orpc"].inputSchema?.shape.idempotencyKey;
-      if (!key) throw new Error("Missing idempotency key");
-      expect(key.parse(" retry ")).toBe("retry");
-      expect(key.safeParse(" ").success).toBe(false);
-      expect(key.safeParse("a".repeat(129)).success).toBe(false);
-      expect(route["~orpc"].errorMap.idempotency_conflict.status).toBe(409);
     }
   });
 
@@ -74,6 +66,10 @@ describe("direct agent writes", () => {
       Buffer.from([0xff]).toString("base64"),
       encode("# \u202E"),
       encode("# \u200B"),
+      encode("# \u00AD"),
+      encode("# \u180E"),
+      encode("# \u{E0041}"),
+      encode("\uFEFFprint(1)"),
     ]) {
       expect(zAgentMacroCode.safeParse(code).success).toBe(false);
     }
@@ -144,7 +140,7 @@ describe("connected workbook run", () => {
   });
 
   it("runs unsaved code before updating the same macro ID", () => {
-    expect(contract.macros.updateMacro["~orpc"].inputSchema?.parse(correction)).toEqual(correction);
+    expect(correction).toEqual({ id: macro.id, expectedRevision: "1", code: correctedMacro.code });
     expect(failure.finishedAt < success.startedAt).toBe(true);
     expect(success.finishedAt < correctedMacro.updatedAt).toBe(true);
     expect(failure.steps[2]).toMatchObject({
@@ -240,6 +236,19 @@ describe("connected workbook run", () => {
     ]) {
       expect(zRunStep.safeParse({ ...step, macro }).success).toBe(false);
     }
+  });
+
+  it("allows stopping before a device receives the command or protocol", () => {
+    expect(zStoredRunReport.parse(stopped)).toEqual(stopped);
+    for (const kind of ["command", "protocol"]) {
+      const step = { cellId: "reading", kind, status: "stopped" };
+      expect(zRunStep.parse(step)).toEqual(step);
+      expect(zRunStep.safeParse({ ...step, status: "ok" }).success).toBe(false);
+    }
+    expect(
+      zRunStep.safeParse({ kind: "protocol", status: "ok", cellId: "reading", deviceIndex: 0 })
+        .success,
+    ).toBe(false);
   });
 
   it("records a missing script without inventing a revision", () => {

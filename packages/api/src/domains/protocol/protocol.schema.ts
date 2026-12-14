@@ -7,7 +7,6 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import { zRowRevision, zIdempotencyKey } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -62,7 +61,6 @@ export const zProtocol = z.object({
   forkedFrom: z.string().guid().nullish(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  revision: zRowRevision.optional(),
   organizationId: z.string().guid().nullable(),
   /**
    * Display name of the owning organization, `null` for a personal workspace.
@@ -127,7 +125,6 @@ export const zProtocolIdPathParam = z.object({
 
 // Request body schemas
 export const zCreateProtocolRequestBody = z.object({
-  idempotencyKey: zIdempotencyKey.optional(),
   name: z
     .string()
     .trim()
@@ -148,7 +145,6 @@ export const zCreateProtocolRequestBody = z.object({
 });
 
 export const zUpdateProtocolRequestBody = z.object({
-  expectedRevision: zRowRevision.optional(),
   name: z
     .string()
     .trim()

@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { staleSourceError, idempotencyError } from "../../shared/revision.ts";
+import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -38,14 +38,12 @@ export const macroContract = {
     .input(zMacroIdPathParam)
     .output(zMacroDetail),
   createMacro: oc
-    .errors(idempotencyError)
     .route({ method: "POST", path: "/api/v1/macros", successStatus: 201 })
-    .input(zCreateMacroRequestBody)
+    .input(withoutUnsupportedWriteOptions(zCreateMacroRequestBody))
     .output(zMacro),
   updateMacro: oc
-    .errors(staleSourceError)
     .route({ method: "PUT", path: "/api/v1/macros/{id}", successStatus: 200 })
-    .input(zMacroIdPathParam.merge(zUpdateMacroRequestBody))
+    .input(withoutUnsupportedWriteOptions(zMacroIdPathParam.merge(zUpdateMacroRequestBody)))
     .output(zMacro),
   deleteMacro: oc
     .route({ method: "DELETE", path: "/api/v1/macros/{id}", successStatus: 204 })

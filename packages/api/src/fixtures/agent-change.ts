@@ -147,6 +147,20 @@ export function agentChangeFixture(createdBy: string) {
       },
     ],
   };
+  const stopped: RecordRunResult = {
+    ...failure,
+    runId: "77777777-7777-4777-8777-777777777777",
+    stopReason: "cell_stopped",
+    steps: [
+      start[0],
+      {
+        cellId: "reading",
+        kind: "protocol",
+        status: "stopped",
+        error: { errorKind: "missing_protocol", message: "Protocol unavailable before dispatch" },
+      },
+    ],
+  };
   const success: RecordRunResult = {
     ...failure,
     runId: "66666666-6666-4666-8666-666666666666",
@@ -177,5 +191,5 @@ export function agentChangeFixture(createdBy: string) {
       { cellId: "finish", kind: "question", status: "skipped" },
     ],
   };
-  return { protocol, macro, correctedMacro, draft, reading, failure, correction, success };
+  return { protocol, macro, correctedMacro, draft, reading, failure, stopped, correction, success };
 }
