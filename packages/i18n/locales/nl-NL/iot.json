@@ -1266,9 +1266,6 @@
         "numbers": "Getallen gescheiden door komma's, hoogstens {{max}}.",
         "points": "Punten gescheiden door komma's, hoogstens {{max}}.",
         "wholeNumber": "Moet een geheel getal zijn."
-      },
-      "refusal": {
-        "unitMismatch": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}, dus het platform weigerde het voor dit apparaat vast te leggen."
       }
     },
     "workbookBar": {

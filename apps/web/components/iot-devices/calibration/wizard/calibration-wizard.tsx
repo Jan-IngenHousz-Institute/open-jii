@@ -3,6 +3,7 @@
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
@@ -14,7 +15,8 @@ import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
-import { parseApiError } from "@/util/apiError";
+import type { ApiErrorText } from "@/util/apiError";
+import { describeApiError } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -26,11 +28,7 @@ import type {
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import {
-  zReportedFirmwareVersion,
-  zUnitMismatchDetails,
-} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { ReasonCode } from "@repo/api/shared/errors";
+import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { IDeviceDriver } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
@@ -137,7 +135,7 @@ export function CalibrationWizard({
   );
   const [payload, setPayload] = useState<CalibrationRunPayload | null>(null);
   const [skipped, setSkipped] = useState<SkippedSeriesList>([]);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [run, setRun] = useState<CalibrationRun | null>(null);
   const [applied, setApplied] = useState<DeviceCalibration | null>(
@@ -147,7 +145,7 @@ export function CalibrationWizard({
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<ApiErrorText | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [verification, setVerification] = useState<CalibrationRunPayload | null>(null);
   const [verifyOutcome, setVerifyOutcome] = useState<PhaseResult | null>(null);
@@ -210,20 +208,6 @@ export function CalibrationWizard({
   // none leaves the field out rather than claiming the platform's serial as the device's.
   const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : undefined;
 
-  /** A refusal whose values parse reads as its own sentence; anything else keeps its message. */
-  function apiMessageOf(error: unknown): string {
-    const apiError = parseApiError(error);
-    const unitMismatch = zUnitMismatchDetails.safeParse(apiError?.details);
-    const isUnitMismatch =
-      apiError?.code === ("UNIT_MISMATCH" satisfies ReasonCode) && unitMismatch.success;
-
-    if (isUnitMismatch) {
-      return t("iot.calibration.refusal.unitMismatch", unitMismatch.data);
-    }
-
-    return messageOf(error);
-  }
-
   async function submitRun(readings: CalibrationRunPayload, notRun: SkippedSeriesList) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
     // nowhere to be recorded and the bench says so rather than posting it somewhere.
@@ -263,7 +247,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(apiMessageOf(error));
+      setSubmitError(describeApiError(error, t));
     } finally {
       setIsSubmitting(false);
     }
@@ -361,7 +345,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(apiMessageOf(error));
+      setReportError(describeApiError(error, t));
       return false;
     }
   }
@@ -652,7 +636,7 @@ export function CalibrationWizard({
           <Alert variant="destructive">
             <AlertDescription>
               {t("iot.calibration.capture.submitFailed")}
-              <span className="mt-1 block font-mono text-xs">{submitError}</span>
+              <ApiErrorDetail error={submitError} />
             </AlertDescription>
           </Alert>
         )}

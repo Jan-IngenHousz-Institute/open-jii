@@ -135,7 +135,7 @@ describe("CalibrationWriteStep", () => {
   it("reports a failed recording apart from the write it is reporting", () => {
     renderStep({
       results: { par: { verified: true } },
-      reportError: "Request failed with status 500",
+      reportError: { kind: "message", text: "Request failed with status 500" },
     });
 
     expect(screen.getByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
