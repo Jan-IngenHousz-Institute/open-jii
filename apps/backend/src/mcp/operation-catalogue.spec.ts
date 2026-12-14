@@ -33,6 +33,13 @@ describe("operation catalogue", () => {
     }
   });
 
+  it.each(["missingProcedure", "toString"])("refuses to enrol protocols.%s", (key) => {
+    // @ts-expect-error A stale runtime contract can lack a procedure known to TypeScript.
+    expect(() => enrol("protocols", key, "Invalid read.")).toThrow(
+      `protocols.${key} is not a contract procedure.`,
+    );
+  });
+
   it("refuses to enrol a route that changes data", () => {
     expect(() => enrol("protocols", "deleteProtocol", "Delete a protocol.")).toThrow(/GET/);
     expect(() => enrol("macros", "createMacro", "Create a macro.")).toThrow(/GET/);

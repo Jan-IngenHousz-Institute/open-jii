@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
-import type { AnyContractProcedure } from "@orpc/contract";
+import { getContractRouter, isContractProcedure } from "@orpc/contract";
 import {
   StandardBracketNotationSerializer,
   StandardOpenAPIJsonSerializer,
@@ -40,7 +40,10 @@ export function enrol<D extends Domain>(
   description: string,
 ): Operation {
   const name = `${domain}.${procedureName}`;
-  const procedure = contract[domain][procedureName] as AnyContractProcedure;
+  const procedure = getContractRouter(contract, [domain, procedureName]);
+  if (!isContractProcedure(procedure)) {
+    throw new Error(`${name} is not a contract procedure.`);
+  }
   const { route } = procedure["~orpc"];
   const inputSchema: unknown = procedure["~orpc"].inputSchema;
   if (route.method !== "GET" || !route.path || !(inputSchema instanceof z.ZodObject)) {
