@@ -185,9 +185,10 @@ export function RichTextarea({
       // keeps the legacy 300px-tall textarea look.
       className={
         compact
-          ? "flex h-full w-full flex-col overflow-hidden rounded-md border border-input bg-transparent text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-          : "flex w-full flex-col overflow-hidden rounded-md border border-input bg-transparent text-base shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+          ? "flex h-full w-full flex-col overflow-hidden rounded-md border border-muted-foreground bg-transparent text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+          : "flex w-full flex-col overflow-hidden rounded-md border border-muted-foreground bg-transparent text-base shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
       }
+      data-slot="rich-textarea"
       data-rta-compact={compact ? "" : undefined}
       onBlur={onBlur}
     >
@@ -208,14 +209,14 @@ export function RichTextarea({
       />
       <style>
         {`
-          .ql-container {
+          [data-slot="rich-textarea"] > .ql-container.ql-snow {
             flex: 1;
             display: flex;
             flex-direction: column;
             overflow: hidden;
             border: none;
           }
-          .ql-toolbar {
+          [data-slot="rich-textarea"] > .ql-toolbar.ql-snow {
             border-bottom: 1px solid var(--border);
             border-top: none;
             border-left: none;
