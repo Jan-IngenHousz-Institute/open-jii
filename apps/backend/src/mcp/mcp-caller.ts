@@ -1,3 +1,4 @@
+import type { AgentFunctionContext } from "@nestjs/ai";
 import { HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { McpContext } from "@nestjs/mcp";
 import { z } from "zod";
@@ -5,14 +6,18 @@ import { z } from "zod";
 import type { AppError, Failure } from "../common/utils/fp-utils";
 import { UserRepository } from "../users/core/repositories/user.repository";
 
+export type ReadContext = McpContext | AgentFunctionContext<{ user?: { id: string } }>;
+
 const userIdSchema = z.guid();
 
 @Injectable()
 export class McpCaller {
   constructor(private readonly users: UserRepository) {}
 
-  async resolve(context: Pick<McpContext, "authInfo">) {
-    const userId = userIdSchema.safeParse(context.authInfo?.extra?.userId);
+  async resolve(context: Pick<McpContext, "authInfo"> | ReadContext) {
+    const userId = userIdSchema.safeParse(
+      "toolCallId" in context ? context.request?.user?.id : context.authInfo?.extra?.userId,
+    );
     if (userId.success) {
       const account = await this.users.findOpenAccount(userId.data);
       if (account.isFailure()) {

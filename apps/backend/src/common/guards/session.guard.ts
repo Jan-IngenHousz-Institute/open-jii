@@ -1,3 +1,4 @@
+import { AiExecutionContext } from "@nestjs/ai";
 import { Inject, Injectable, SetMetadata } from "@nestjs/common";
 import type { ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -16,6 +17,14 @@ export class SessionGuard extends AuthGuard {
   private readonly sessionReflector!: Reflector;
 
   override canActivate(context: ExecutionContext): Promise<boolean> {
+    if (context.getType<string>() === "ai") {
+      // Only the HTTP guard looks up the session. Argument zero here is model input.
+      const request = AiExecutionContext.create(context).getRequest<{
+        user?: { id: string };
+        session?: { user?: { id: string } };
+      }>();
+      return Promise.resolve(!!request?.user?.id && request.user.id === request.session?.user?.id);
+    }
     if (
       context.getType<string>() === "mcp" ||
       Reflect.getMetadata(SKIP_SESSION_LOOKUP, context.getClass()) === true

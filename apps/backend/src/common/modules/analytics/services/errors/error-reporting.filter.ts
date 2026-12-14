@@ -28,6 +28,7 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
   }
 
   override catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType<string>() === "ai") throw exception;
     if (host.getType<string>() === "mcp") {
       if (this.reporter.isServerError(exception)) {
         const call = McpExecutionContext.create(host);

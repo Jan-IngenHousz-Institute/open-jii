@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { callTool } from "@nestjs/ai/testing";
 import { HttpException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { HttpAdapterHost } from "@nestjs/core";
@@ -6,6 +7,9 @@ import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { createORPCClient } from "@orpc/client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import { ChatClient } from "@tanstack/ai-react";
+import { fromChatTransport } from "@tanstack/ai-vercel-compat";
+import { DefaultChatTransport } from "ai";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
@@ -43,6 +47,7 @@ import { AppError, assertSuccess, failure } from "../common/utils/fp-utils";
 import { ExperimentStoreReadsService } from "../experiments/application/services/experiment-store-reads.service";
 import { GetExperimentDataUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
+import { AssistantModule } from "../test/assistant.module";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
@@ -78,6 +83,7 @@ beforeAll(async () => {
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
   await app.setup({
+    extraImports: [AssistantModule],
     useProductionBodyParser: true,
     logTo: { write: (line) => written.push(line) },
   });
@@ -111,6 +117,29 @@ async function tokenFor(sub: string, extra: Record<string, unknown> = {}) {
     },
   });
   return token;
+}
+
+interface Researcher {
+  id: string;
+  email: string;
+  cookie: string;
+  token: string;
+}
+
+async function researcher(email: string): Promise<Researcher> {
+  const id = await app.createTestUser({ email, emailVerified: true, name: email });
+  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+  const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
+  if (!otp) throw new Error("No sign-in code was stored");
+  const { headers } = await auth.api.signInEmailOTP({
+    body: { email, otp },
+    returnHeaders: true,
+  });
+  const cookie = headers
+    .getSetCookie()
+    .map((entry) => entry.split(";", 1)[0])
+    .join("; ");
+  return { id, email, cookie, token: await tokenFor(id) };
 }
 
 function listTools(path = MCP_PATH) {
@@ -1184,29 +1213,7 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
 });
 
 describe.each(protocolEras)("operation catalogue over %s", (era) => {
-  interface Researcher {
-    id: string;
-    email: string;
-    cookie: string;
-    token: string;
-  }
   type Mcp = Awaited<ReturnType<typeof connectMcpClient>>;
-
-  async function researcher(email: string): Promise<Researcher> {
-    const id = await app.createTestUser({ email, emailVerified: true, name: email });
-    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
-    const { otp } = await auth.api.getVerificationOTP({ query: { email, type: "sign-in" } });
-    if (!otp) throw new Error("No sign-in code was stored");
-    const { headers } = await auth.api.signInEmailOTP({
-      body: { email, otp },
-      returnHeaders: true,
-    });
-    const cookie = headers
-      .getSetCookie()
-      .map((entry) => entry.split(";", 1)[0])
-      .join("; ");
-    return { id, email, cookie, token: await tokenFor(id) };
-  }
 
   /** The path the web client's own oRPC link requests for this read and input. */
   async function webPath(name: string, input: Record<string, unknown>) {
@@ -1926,6 +1933,86 @@ describe("internal operation dispatch", () => {
       expect(JSON.stringify((failed as HttpException).getResponse())).not.toContain("sentinel");
     } finally {
       dispatch.onApplicationShutdown();
+    }
+  });
+});
+
+describe("assistant spike", () => {
+  it("runs both agent reads as the signed-in researcher through SessionGuard", async () => {
+    const owner = await researcher("signed-in@example.com");
+    const other = await app.createTestUser();
+    await app.createExperiment({ name: "Mine", userId: owner.id });
+    await app.createExperiment({ name: "Private", userId: other });
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+    await app.post("/assistant-spike/read").send({}).expect(401);
+    app.sessionLookup.mockClear();
+    const response = await app
+      .post("/assistant-spike/read")
+      .set("Cookie", owner.cookie)
+      .send({})
+      .expect(201);
+    expect(response.body).toMatchObject([
+      { toolName: "who_am_i", output: { user: { id: owner.id, email: owner.email } } },
+      { toolName: "list_experiments", output: { items: [{ name: "Mine" }] } },
+    ]);
+    expect(app.sessionLookup).toHaveBeenCalledOnce();
+  });
+
+  it("rejects agent calls without an authenticated request", async () => {
+    await expect(callTool(app.application, "who_am_i")).rejects.toThrow("Forbidden resource");
+    await expect(
+      callTool(app.application, "list_papers", {}, { caller: { user: { id: "job" } } }),
+    ).rejects.toThrow("Forbidden resource");
+  });
+
+  it("runs an agent-only function without Can and keeps it out of MCP tools/list", async () => {
+    const owner = await researcher("library@example.com");
+    const session = await auth.api.getSession({ headers: new Headers({ cookie: owner.cookie }) });
+    const caller = { request: { session, user: session?.user } };
+    await expect(callTool(app.application, "who_am_i", {}, { caller })).resolves.toMatchObject({
+      user: { id: owner.id },
+    });
+    await expect(
+      callTool(app.application, "list_experiments", { page: 0 }, { caller }),
+    ).rejects.toThrow("Invalid input");
+    await expect(callTool(app.application, "list_papers", {}, { caller })).resolves.toEqual([
+      "Leaf area",
+    ]);
+    const client = await connectMcpClient(app.application, { token: owner.token });
+    try {
+      const names = (await client.listTools()).tools.map((t) => t.name);
+      expect(names).toContain("who_am_i");
+      expect(names).toContain("list_experiments");
+      expect(names).not.toContain("list_papers");
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("streams a tool step and answer to TanStack ChatClient through fromChatTransport", async () => {
+    const owner = await researcher("stream@example.com");
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+    const transport = new DefaultChatTransport({
+      api: new URL("/assistant-spike/stream", await app.application.getUrl()).href,
+      headers: { cookie: owner.cookie },
+    });
+    const client = new ChatClient({
+      threadId: "library",
+      connection: fromChatTransport(transport),
+    });
+    try {
+      await client.sendMessage("What is in my library?");
+      expect(client.getError()).toBeUndefined();
+      const last = client.getMessages().at(-1);
+      expect(last?.role).toBe("assistant");
+      expect(last?.parts).toContainEqual(
+        expect.objectContaining({ type: "text", content: "Leaf area" }),
+      );
+      expect(last?.parts).toContainEqual(
+        expect.objectContaining({ type: "tool-call", name: "list_papers", output: ["Leaf area"] }),
+      );
+    } finally {
+      client.dispose();
     }
   });
 });

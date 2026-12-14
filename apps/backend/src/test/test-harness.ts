@@ -95,6 +95,7 @@ const ADAPTERS = {
 type AdapterKey = keyof typeof ADAPTERS;
 
 export interface TestSetupOptions {
+  extraImports?: ModuleMetadata["imports"];
   mock?: Partial<Record<AdapterKey, boolean>>;
   useProductionBodyParser?: boolean;
   /**
@@ -150,7 +151,7 @@ export class TestHarness {
       nock.enableNetConnect(/^(localhost|127\.0\.0\.1):\d+$/);
 
       const moduleBuilder = Test.createTestingModule({
-        imports: this._imports,
+        imports: [...(this._imports ?? []), ...(options.extraImports ?? [])],
       });
 
       // The outbox loop is silenced for every spec: its schedule and its nudge would
