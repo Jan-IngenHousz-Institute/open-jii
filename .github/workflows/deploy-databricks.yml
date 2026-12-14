@@ -121,7 +121,7 @@ jobs:
           fi
 
           # The workloads adopted from OpenTofu exist live, so creating one means its bind is missing.
-          ADOPTED='^resources\.(pipelines\.(centrum|macro|metrics)|jobs\.(metrics_pipeline_scheduler|metrics_heartbeat_export|centrum_backup|data_upload|data_export|project_transfer|serving_store_reload))$'
+          ADOPTED='^resources\.(pipelines\.(centrum|macro|metrics)|jobs\.(pipeline_hours|metrics_pipeline_scheduler|metrics_heartbeat_export|centrum_backup|data_upload|data_export|project_transfer|serving_store_reload))$'
           UNBOUND=$(jq -r --arg adopted "$ADOPTED" '
             (.plan // {}) | to_entries[]
             | select(.value.action == "create")

@@ -16,7 +16,7 @@ resources:
           retry_on_timeout: false
           new_cluster:
             spark_version: 18.x-scala2.13
-            node_type_id: r6id.large
+            node_type_id: ${var.reload_worker_node_type}
             driver_node_type_id: r6id.large
             num_workers: 1
             data_security_mode: SINGLE_USER

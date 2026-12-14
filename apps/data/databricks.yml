@@ -69,6 +69,9 @@ variables:
   macro_shuffle_partitions:
     description: One shuffle partition per worker core, since streaming skips AQE
     default: "2"
+  reload_worker_node_type:
+    description: The worker the reload policy fixes (infrastructure/env/<env>/main.tf)
+    default: r6id.large
   export_retries:
     default: 1
   transfer_performance_target:
@@ -191,5 +194,6 @@ targets:
       centrum_shuffle_partitions: "12"
       macro_worker_node_type: m5a.xlarge
       macro_shuffle_partitions: "4"
+      reload_worker_node_type: r6id.4xlarge
       export_retries: 2
       transfer_performance_target: STANDARD

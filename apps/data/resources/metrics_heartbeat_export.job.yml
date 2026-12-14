@@ -49,7 +49,7 @@ resources:
               # Environment dimension, which the catalog and Grafana query as-is.
               ENVIRONMENT: ${bundle.target}
               HEARTBEAT_LOCATION: s3://open-jii-heartbeat-${bundle.target}
-              PIPELINE_LOGS_PATH: /Volumes/${var.catalog}/centrum/pipeline-logs
+              PIPELINE_LOGS_PATH: /Volumes/${var.catalog}/centrum/cluster-logs
               COST_COMPONENTS: >-
                 {"centrum":{"dlt_pipeline_id":"${resources.pipelines.centrum.id}"},"investigations":{"warehouse_id":"${var.investigations_warehouse}"},"macro":{"dlt_pipeline_id":"${resources.pipelines.macro.id}"},"metrics":{"dlt_pipeline_id":"${resources.pipelines.metrics.id}"},"warehouse":{"warehouse_id":"${var.backend_warehouse}"}}
               WORKSPACE_ID: ${var.workspace_id}
@@ -68,3 +68,17 @@ resources:
           service_principal_name: ${var.owner_principal}
         - level: CAN_MANAGE_RUN
           service_principal_name: ${var.node_principal}
+
+targets:
+  dev:
+    resources:
+      jobs:
+        metrics_heartbeat_export:
+          # Every half hour from the pipelines' start until an hour after their stop
+          # (pipeline_hours.job.yml), so the last runs count the half hour the macro pipeline
+          # stops in. Weekends too, because each run reports the previous day's Databricks spend.
+          # Overnight there is nothing to count, and the alerts and the status page expect the
+          # silence.
+          schedule:
+            quartz_cron_expression: 0 0/30 7-20 * * ?
+            timezone_id: Europe/Amsterdam

@@ -32,7 +32,7 @@ resources:
           policy_id: ${var.macro_policy}
           cluster_log_conf:
             volumes:
-              destination: /Volumes/${var.catalog}/centrum/pipeline-logs/macro
+              destination: /Volumes/${var.catalog}/centrum/cluster-logs/macro
           spark_conf:
             "spark.sql.shuffle.partitions": ${var.macro_shuffle_partitions}
             # Adds the Python and other processes' memory to the driver's metrics, which the
@@ -71,11 +71,20 @@ targets:
     resources:
       pipelines:
         macro:
-          # The store feed runs on dev only. The start is the gold version its sink begins at
-          # when its checkpoint is new (docs/runbooks/store-feed-stalled.md); Centrum holds the
-          # other tables' starts.
+          # The start is the gold version the store feed's sink begins at when its checkpoint is
+          # new (docs/runbooks/store-feed-stalled.md); Centrum holds the other tables' starts.
           configuration:
             "SERVING_STORE_FEED_START_MACRO_RESULTS": "57120"
+          libraries:
+            - notebook:
+                path: ../src/pipelines/macros/serving_store_feed.py
+
+  prod:
+    resources:
+      pipelines:
+        macro:
+          configuration:
+            "SERVING_STORE_FEED_START_MACRO_RESULTS": "636558"
           libraries:
             - notebook:
                 path: ../src/pipelines/macros/serving_store_feed.py
