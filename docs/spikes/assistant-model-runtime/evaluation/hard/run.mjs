@@ -13,7 +13,10 @@ const transport = ["adapter", "throttled"];
 export async function execute(options) {
   const { task, stage, name, ledger } = options;
   if (!ledger.hard) throw Error("Use the separate hard-stage ledger");
-  if (stage === "cal" && !["gpt-6-luna", "gpt-6-1-terra"].includes(name))
+  if (
+    stage.startsWith("cal") &&
+    !["gpt-6-luna", "gpt-6-1-terra", ...(stage === "cal" ? [] : ["gpt-6-2-sol"])].includes(name)
+  )
     throw Error("Unexpected calibration model");
   const state = world(task),
     history = [],
@@ -22,9 +25,9 @@ export async function execute(options) {
     const prior = state.events.slice();
     const mode = {
       tag: "hard30-1214-",
-      stages: ["cal", "r1", "r2", "r3"],
+      stages: ["cal", "cal2", "cal3", "r1", "r2", "r3"],
       turn: index,
-      maxTools: 10,
+      maxTools: task.maxTools ?? 10,
       lookup: state.lookup,
       grade: (_, row) => score(task, index, row, prior, state.events.slice(prior.length)),
     };

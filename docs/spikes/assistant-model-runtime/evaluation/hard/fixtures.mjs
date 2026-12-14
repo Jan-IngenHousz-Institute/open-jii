@@ -60,9 +60,17 @@ export function plan(task, index) {
       calls.push(["fetch", { id }]);
       continue;
     }
-    if (!listed.has(id)) {
+    if (task.maxTools !== 8 && !listed.has(id)) {
       calls.push(["list_experiment_tables", { id }]);
       listed.add(id);
+    }
+    const filters = t.evidence?.find(([k, n]) => k === key && n === name)?.[4];
+    if (filters) {
+      calls.push([
+        "read_experiment_rows",
+        { id, tableName: name, page: 1, pageSize: 100, filters },
+      ]);
+      continue;
     }
     const read = (page, pageSize) =>
       calls.push(["read_experiment_rows", { id, tableName: name, page, pageSize }]);

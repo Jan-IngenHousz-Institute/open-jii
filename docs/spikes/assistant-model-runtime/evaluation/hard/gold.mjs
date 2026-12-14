@@ -162,7 +162,7 @@ export const gold = {
   "analysis-05": [{ count: 73 }],
 };
 export function answer(task, index) {
-  const value = structuredClone(gold[task.id][index]);
+  const value = structuredClone((task.reference ?? gold[task.id])[index]);
   if (value.links) value.links = value.links.map((k) => task.sites[k].url);
   return typeof value === "string" ? value : JSON.stringify(value);
 }

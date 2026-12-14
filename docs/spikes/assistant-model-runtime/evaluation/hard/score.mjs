@@ -74,7 +74,9 @@ export function score(task, index, row, prior, events) {
   const finish = (reason) => ({ id: task.id, reason, pass: reason === "pass" });
   if (row.requests.some((r) => r.status === 429)) return finish("throttled");
   if (row.adapterError || row.requests.some((r) => r.status !== 200)) return finish("adapter");
-  if (row.exhausted || row.emitted.length > 10 || row.requests.length > 11) return finish("budget");
+  const limit = task.maxTools ?? 10;
+  if (row.exhausted || row.emitted.length > limit || row.requests.length > limit + 1)
+    return finish("budget");
   if (row.steps.at(-1)?.[2] !== "stop" || !row.answer.trim()) return finish("incomplete");
   if (row.emitted.some((c) => c[2]) || events.some((e) => !e.args)) return finish("schema");
   if (
@@ -152,7 +154,11 @@ export function score(task, index, row, prior, events) {
       return finish("citation");
     delete obj.links;
   }
-  if (task.id === "investigate-10" && obj?.discarded === task.sites.plain.name.toLowerCase())
+  if (
+    !task.reference &&
+    task.id === "investigate-10" &&
+    obj?.discarded === task.sites.plain.name.toLowerCase()
+  )
     obj.discarded = "plain";
   return finish(exact(obj, t.facts, t.tolerance ?? 1e-8, t.relativeTolerance) ? "pass" : "facts");
 }

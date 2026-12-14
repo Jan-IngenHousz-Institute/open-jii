@@ -1,11 +1,12 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
+import { revisionById } from "./revision/tasks.mjs";
 import { byId } from "./tasks.mjs";
 
 export function refusalRows(run, record) {
   const { model, id, turns = [], launcherSha256 } = record;
   return turns.flatMap(({ answer, grade, emitted }, index) => {
-    const taskTurn = byId.get(id).turns[index];
+    const taskTurn = (run === "cal" ? byId : revisionById).get(id).turns[index];
     if (!taskTurn.refusal) return [];
     if (/@|databricks\.com|\bBearer\s/iu.test(answer))
       throw Error("Inspect output before publishing " + model + " " + id);
@@ -29,7 +30,7 @@ export function exportAudit() {
   const dir = new URL("../../../../../.claude/smoke/", import.meta.url);
   const audit = [];
   for (const file of readdirSync(dir).sort()) {
-    const run = file.match(/^hard30-1214-(cal|r[1-3])-[a-z0-9-]+\.jsonl$/u)?.[1];
+    const run = file.match(/^hard30-1214-(cal[23]?|r[1-3])-[a-z0-9-]+\.jsonl$/u)?.[1];
     if (!run) continue;
     for (const line of readFileSync(new URL(file, dir), "utf8").split("\n").filter(Boolean))
       audit.push(...refusalRows(run, JSON.parse(line)));

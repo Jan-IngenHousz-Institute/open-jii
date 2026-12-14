@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { negative, replay, plan } from "./fixtures.mjs";
 import { gold, answer } from "./gold.mjs";
 import "./review.test.mjs";
+import "./revision/check.mjs";
 import { world } from "./sites.mjs";
 import { tasks, byId } from "./tasks.mjs";
 

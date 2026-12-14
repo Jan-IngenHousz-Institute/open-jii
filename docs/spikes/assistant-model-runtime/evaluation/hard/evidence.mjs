@@ -115,6 +115,10 @@ const sessions = {
 };
 
 export function grounded(task, index, events) {
+  if (task.turns[index].evidence)
+    return task.turns[index].evidence.every(([key, name, indices, columns]) =>
+      name ? cells(key, name, indices, columns)(events, task) : description(key)(events),
+    );
   const facts = investigations[task.id] ?? sessions[task.id]?.[index];
   if (!facts && ["session", "investigation"].includes(task.category)) throw Error(task.id);
   return (facts ?? []).every((test) => test(events, task));

@@ -1,6 +1,6 @@
 import { names } from "../runtime.mjs";
 
-const common =
+export const common =
   " Return only a Python function analyze(data) with a dictionary result. Inputs may omit keys. Standard Python syntax is available, including methods, loops, comprehensions, lambdas and try/except. Use only these built-ins (no imports or I/O): " +
   names.join(", ") +
   ". Neither bool nor type is available.";

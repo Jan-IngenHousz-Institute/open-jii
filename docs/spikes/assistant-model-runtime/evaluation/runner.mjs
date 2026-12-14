@@ -230,7 +230,7 @@ export async function runTurn({
       maxOutputTokens: limit,
       prepareStep: (step) => prepareStep(step, maxTools),
       stopWhen: [stepCountIs(stage === "probe" ? 1 : maxRequests), () => exhausted],
-      abortSignal: AbortSignal.timeout(115000),
+      abortSignal: AbortSignal.timeout(maxTools > 10 ? 360000 : 115000),
       onError: (e) => {
         error = e.error;
       },

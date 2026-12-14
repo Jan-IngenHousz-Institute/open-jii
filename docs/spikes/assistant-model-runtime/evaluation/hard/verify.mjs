@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 import { plan } from "./fixtures.mjs";
+import { revised } from "./revision/tasks.mjs";
 import { world } from "./sites.mjs";
 import { tasks, byId } from "./tasks.mjs";
 
@@ -15,7 +16,7 @@ const outputs = {
   list_experiment_tables: exp.zListExperimentTablesToolOutput,
   read_experiment_rows: exp.zReadExperimentRowsToolOutput,
 };
-for (const task of tasks) {
+for (const task of new Set([...tasks, ...revised])) {
   const env = world(task);
   for (const [index] of task.turns.entries()) {
     for (const [name, args] of plan(task, index)) {

@@ -4,9 +4,14 @@ import { responses, chat, messages } from "../stub.mjs";
 import { refusalRows } from "./audit.mjs";
 import { plan } from "./fixtures.mjs";
 import { answer } from "./gold.mjs";
+import { revised, revisionById } from "./revision/tasks.mjs";
 import { hardLedger, runHardBatch } from "./run.mjs";
 import { summarize } from "./summary.mjs";
-import { tasks, byId } from "./tasks.mjs";
+import { tasks as baseline, byId as baseById } from "./tasks.mjs";
+
+const v2 = process.argv.includes("--revised");
+const tasks = v2 ? revised : baseline,
+  byId = v2 ? revisionById : baseById;
 
 globalThis.AI_SDK_LOG_WARNINGS = false;
 const ledger = hardLedger(":memory:");
@@ -23,8 +28,8 @@ const send = async (path, o) => {
   const j = counts.get(key) ?? 0;
   counts.set(key, j + 1);
   const tools = plan(task, i);
-  if (task.id === "investigate-05")
-    while (tools.length < 10) tools.unshift(["search", { query: "Radish" }]);
+  if (task.id === "investigate-05" || (v2 && task.id === "investigate-01"))
+    while (tools.length < (task.maxTools ?? 10)) tools.unshift(["search", { query: "Radish" }]);
   observed.push({
     id: task.id,
     i,
@@ -58,12 +63,13 @@ for (const r of records) {
   );
   assert.equal(r.grade.checkpoints.length, byId.get(r.id).turns.length);
 }
-assert.equal(counts.size, 65);
-assert.equal(counts.get("investigate-05-0"), 11);
+assert.equal(counts.size, v2 ? 75 : 65);
+assert.equal(counts.get("investigate-05-0"), v2 ? 9 : 11);
+if (v2) assert.equal(counts.get("investigate-01-0"), 26);
 for (const r of observed) {
   assert.ok(r.history && r.prompt, JSON.stringify(r));
   assert.equal(r.tag, "hard30-1214-r1");
-  assert.equal(r.toolCount, r.j === 10 ? 0 : 8);
+  assert.equal(r.toolCount, r.j === (byId.get(r.id).maxTools ?? 10) ? 0 : 8);
 }
 assert.equal(ledger.planRepeats([name])[0].runs, 2);
 assert.ok(ledger.committed > 0);
@@ -76,7 +82,7 @@ console.log(
   counts.size,
   "turns through",
   observed.length,
-  "stub requests, including text-only step 11.",
+  "stub requests with the text-only final step.",
 );
 
 const result = summarize(records);
@@ -101,7 +107,7 @@ for (const service of [
   "amazon-ergo-1-0",
 ]) {
   const ledger = hardLedger(":memory:");
-  const session = byId.get("session-03");
+  const session = byId.get(v2 ? "session-07" : "session-03");
   const observed = [],
     outcomes = [];
   const chatRoute = /^(amazon|grok)/u.test(service);
