@@ -427,6 +427,25 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("releases a reservation when cancelled after the grant check but before send", async () => {
+    const dispatch = app.get(InternalOperationDispatch);
+    const write = dispatch.write.bind(dispatch);
+    const beforeSend = vi
+      .spyOn(dispatch, "write")
+      .mockImplementationOnce((request, principal, caller) =>
+        write(request, principal, { ...caller, signal: AbortSignal.abort() }),
+      );
+    try {
+      const result = await call(...cases[0]);
+      expect(result.isError).toBe(true);
+      expect(requireGrant).toHaveBeenCalledTimes(2);
+      expect(save).not.toHaveBeenCalled();
+      expect(finish).toHaveBeenCalledWith(writeId, { outcome: "failed" });
+    } finally {
+      beforeSend.mockRestore();
+    }
+  });
+
   it("keeps an uncertain result pending so the same key cannot insert twice", async () => {
     save.mockImplementationOnce(() => {
       throw new HttpException("Unavailable", 503);

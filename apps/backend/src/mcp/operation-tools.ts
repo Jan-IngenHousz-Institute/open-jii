@@ -300,12 +300,16 @@ export class OperationTools {
     }
     if (attempt.replayed) return this.dispatch.checkReplay(attempt.response);
 
+    let sent = false;
     let result: unknown = null;
     let unavailable: ConfirmedWriteFailure | undefined;
     try {
       result = await this.dispatch.write(encoded.request, principal, {
         requestId,
         signal,
+        onSend: () => {
+          sent = true;
+        },
         onWriteConfirmed,
         operation: operation.name,
         agent: auth,
@@ -315,9 +319,10 @@ export class OperationTools {
       else {
         // A transport failure can follow a committed write. Leave that key pending.
         if (
-          error instanceof HttpException &&
-          error.getStatus() < 500 &&
-          !(error instanceof OperationCancelledException)
+          !sent ||
+          (error instanceof HttpException &&
+            error.getStatus() < 500 &&
+            !(error instanceof OperationCancelledException))
         )
           await store.finish(attempt.writeId, { outcome: "failed" });
         throw error;

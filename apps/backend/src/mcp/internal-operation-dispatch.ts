@@ -63,6 +63,7 @@ export class ReportedOperationFailure extends BadGatewayException {}
 
 /** What a read carries from the MCP call that runs it. */
 export interface OperationCall {
+  onSend?: () => void;
   onWriteConfirmed?: () => void;
   /** The MCP request's log id, which the read's own log lines then carry. */
   requestId?: string;
@@ -196,6 +197,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     this.pending.set(nonce, dispatch);
     try {
       signal.throwIfAborted();
+      caller.onSend?.();
       const response = await this.send({ port, method, path, body, nonce, signal });
       const status = response.statusCode ?? 500;
       if (access === "write" && status >= 200 && status < 300) caller.onWriteConfirmed?.();
