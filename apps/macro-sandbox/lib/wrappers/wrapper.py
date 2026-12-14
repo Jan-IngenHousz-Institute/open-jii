@@ -79,14 +79,17 @@ def _input_lookups():
     }
 
 
-def _missing_input_key(error, data):
-    if not isinstance(data, dict) or len(error.args) != 1 or not isinstance(error.args[0], str):
+def _missing_input_key(error, data, original_keys):
+    if original_keys is None or len(error.args) != 1 or type(error.args[0]) is not str:
+        return None
+    if error.args[0] in original_keys:
         return None
     tb = error.__traceback__
     while tb.tb_next:
         tb = tb.tb_next
     frame = tb.tb_frame
-    if frame.f_code.co_filename != script_path or frame.f_locals.get("json", frame.f_globals.get("json")) is not data:
+    if (frame.f_code.co_filename != script_path
+            or frame.f_locals.get("json", frame.f_globals.get("json")) is not data):
         return None
     location = traceback.extract_tb(tb)[0]
     if (location.lineno, location.end_lineno, location.colno, location.end_colno) in _input_lookups():
@@ -422,6 +425,7 @@ results = []
 # 4. EXECUTION LOOP
 for item in batch_items:
     row_data = item.get("data")
+    original_keys = frozenset(row_data) if isinstance(row_data, dict) else None
     row_id = item.get("id")
     row_context = item.get("context") or {}
 
@@ -505,17 +509,22 @@ for item in batch_items:
     except MemoryError:
         raise
     except Exception as e:
-        signal.alarm(0)
-
-        err_msg = "".join(traceback.format_exception_only(type(e), e)).strip()
-        failure = {"id": row_id, "success": False, "error": err_msg, "errorKind": error_kind}
-        if isinstance(e, TimeoutError):
-            failure["errorKind"] = "timeout"
-        elif isinstance(e, KeyError):
-            key = _missing_input_key(e, row_data)
-            if key is not None:
-                failure["errorKind"] = "missing_input"
-                failure["missingKey"] = key
+        # Keep traceback inspection inside the item's remaining time budget.
+        try:
+            err_msg = "".join(traceback.format_exception_only(type(e), e)).strip()
+            failure = {"id": row_id, "success": False, "error": err_msg, "errorKind": error_kind}
+            if isinstance(e, TimeoutError):
+                failure["errorKind"] = "timeout"
+            elif isinstance(e, KeyError) and error_kind == "runtime_error":
+                key = _missing_input_key(e, row_data, original_keys)
+                if key is not None:
+                    failure["errorKind"] = "missing_input"
+                    failure["missingKey"] = key
+        except Exception:
+            failure = {"id": row_id, "success": False, "error": "Macro execution failed",
+                       "errorKind": "runtime_error"}
+        finally:
+            signal.alarm(0)
         results.append(failure)
 
 # 5. OUTPUT

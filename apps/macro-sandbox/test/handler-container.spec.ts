@@ -318,6 +318,26 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("python input errors", () => {
+    it("distinguishes deleted keys from absent keys and keeps running siblings", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(
+          'if json.get("remove"):\n    del json["light"]\noutput["value"] = json["light"]',
+        ),
+        items: [
+          { id: "removed", data: { light: 23, remove: true } },
+          { id: "missing", data: {} },
+          { id: "good", data: { light: 42 } },
+        ],
+      });
+      expect(response.results[0]?.errorKind).toBe("runtime_error");
+      expect(response.results[0]?.missingKey).toBeUndefined();
+      expect(response.results[1]).toMatchObject({
+        errorKind: "missing_input",
+        missingKey: "light",
+      });
+      expect(response.results[2]).toEqual({ id: "good", success: true, output: { value: 42 } });
+    });
+
     it("identifies missing input keys without parsing the exception message", async () => {
       const key = "light_'value";
       const response = await invoke(PYTHON_PORT, {
