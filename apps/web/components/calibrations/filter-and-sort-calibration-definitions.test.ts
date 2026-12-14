@@ -40,8 +40,13 @@ describe("filterAndSortCalibrationDefinitions", () => {
     expect(rows).toEqual([a, b, c]);
   });
   it("combines multiple family values, visibility, and trimmed case-insensitive search", () => {
+    const publicBench = createCalibrationDefinitionSummary({
+      name: "Public bench",
+      family: "minipar",
+      visibility: "public",
+    });
     expect(
-      filterAndSortCalibrationDefinitions(rows, {
+      filterAndSortCalibrationDefinitions([...rows, publicBench], {
         ...options,
         filters: { family: ["minipar", "ambit"], visibility: ["private"] },
         search: "  BENCH  ",
