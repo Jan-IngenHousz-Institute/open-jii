@@ -18,14 +18,16 @@ import { zOrganizationDirectoryEntry } from "./domains/organization/organization
 import { zProtocolList, zProtocolListResponse } from "./domains/protocol/protocol.schema.ts";
 import { zWorkbookList, zWorkbookListResponse } from "./domains/workbook/workbook.schema.ts";
 
+// Add a procedure only when its public handler ships. Browser-only actions stay private.
+const publishedAgentProcedures = new Set<string>();
+
 const generator = new OpenAPIGenerator({
   schemaConverters: [new ZodToJsonSchemaConverter()],
 });
 
 export async function generateOpenApiDocument() {
   const openApiDocument = await generator.generate(contract, {
-    // Publish these routes with their handlers. They are contracts only for now.
-    filter: ({ path }) => path[0] !== "agentChanges",
+    filter: ({ path }) => path[0] !== "agentChanges" || publishedAgentProcedures.has(path[1]),
     commonSchemas: {
       // Browse and search return the same list rows in both arrays and pages.
       ExperimentListItem: { schema: zExperimentList.element, strategy: "output" },

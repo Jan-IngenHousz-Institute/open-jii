@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { contract } from "./contract.ts";
 import { generateOpenApiDocument } from "./openapi.ts";
 
 describe("OpenAPI tables listing", () => {
@@ -101,5 +102,24 @@ describe("OpenAPI resource search", () => {
         expect.objectContaining({ name: "sort", required: false }),
       ]),
     );
+  });
+});
+
+describe("agent change OpenAPI visibility", () => {
+  it("keeps browser-only procedures out of the public reference", async () => {
+    const { paths } = await generateOpenApiDocument();
+    const { approveProposal, declineProposal, listPendingProposals, recordRunResult } =
+      contract.agentChanges;
+    for (const procedure of [
+      approveProposal,
+      declineProposal,
+      listPendingProposals,
+      recordRunResult,
+    ]) {
+      const { method, path } = procedure["~orpc"].route;
+      if (!method || !path) throw new Error("Missing agent change route");
+      const operations = paths?.[path] ?? {};
+      expect(operations).not.toHaveProperty(method.toLowerCase());
+    }
   });
 });
