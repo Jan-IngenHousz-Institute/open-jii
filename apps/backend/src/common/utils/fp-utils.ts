@@ -3,6 +3,8 @@ import { isAxiosError } from "axios";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
+import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+
 /**
  * Result type that represents either a success or failure
  */
@@ -305,6 +307,19 @@ export class AppError extends Error {
     details?: unknown,
   ): AppError {
     return new AppError(message, code, StatusCodes.SERVICE_UNAVAILABLE, details);
+  }
+
+  /**
+   * A refusal under a reason code the contract lists. Its values reach the client in every
+   * environment, so the details are typed by that code's schema.
+   */
+  static reason<C extends ReasonCode>(
+    message: string,
+    code: C,
+    details: ReasonCodeDetails<C>,
+    statusCode: number = StatusCodes.BAD_REQUEST,
+  ): AppError {
+    return new AppError(message, code, statusCode, details);
   }
 }
 
