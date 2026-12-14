@@ -9,6 +9,7 @@ import {
   zCreateMacroRequestBody,
   zUpdateMacroRequestBody,
   zMacroErrorResponse,
+  zInlineMacroExecutionRequestBody,
   zMacroExecutionRequestBody,
   zMacroExecutionResponse,
   zMacroBatchExecutionItem,
@@ -327,6 +328,33 @@ describe("Macro Schema", () => {
     it("rejects missing fields", () => {
       expect(() => zMacroErrorResponse.parse({ message: "x" })).toThrow();
       expect(() => zMacroErrorResponse.parse({ statusCode: 500 })).toThrow();
+    });
+  });
+
+  describe("zInlineMacroExecutionRequestBody", () => {
+    const body = {
+      language: "python",
+      code: Buffer.from("# µmol").toString("base64"),
+      data: { light: 23 },
+      context: { sample: {} },
+      timeout: 60,
+    };
+
+    it("accepts UTF-8 source with the same input and context as a saved run", () => {
+      expect(zInlineMacroExecutionRequestBody.parse(body)).toEqual(body);
+    });
+
+    it.each([
+      { language: "ruby" },
+      { code: "" },
+      { code: "not base64" },
+      { code: "/w==" },
+      { timeout: 61 },
+      { data: undefined },
+    ])("refuses invalid inline input %j", (invalid) => {
+      expect(zInlineMacroExecutionRequestBody.safeParse({ ...body, ...invalid }).success).toBe(
+        false,
+      );
     });
   });
 

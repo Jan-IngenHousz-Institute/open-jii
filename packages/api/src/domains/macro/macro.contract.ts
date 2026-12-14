@@ -5,6 +5,7 @@ import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibi
 import {
   zAddCompatibleProtocolsBody,
   zCreateMacroRequestBody,
+  zInlineMacroExecutionRequestBody,
   zMacro,
   zMacroDetail,
   zMacroBatchExecutionRequestBody,
@@ -71,6 +72,16 @@ export const macroContract = {
   executeMacro: oc
     .route({ method: "POST", path: "/api/v1/macros/{id}/execute", successStatus: 200 })
     .input(zMacroIdPathParam.merge(zMacroExecutionRequestBody))
+    .output(zMacroExecutionResponse),
+  executeMacroInline: oc
+    .route({
+      method: "POST",
+      path: "/api/v1/macros/execute-inline",
+      successStatus: 200,
+      description:
+        "Run the supplied macro without saving it. The returned macro_id identifies this invocation only.",
+    })
+    .input(zInlineMacroExecutionRequestBody)
     .output(zMacroExecutionResponse),
   executeMacroBatch: oc
     .route({ method: "POST", path: "/api/v1/macros/execute-batch", successStatus: 200 })

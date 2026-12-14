@@ -190,6 +190,25 @@ export const zMacroExecutionRequestBody = z.object({
   timeout: z.number().int().min(1).max(60).optional(),
 });
 
+export const zInlineMacroExecutionRequestBody = zMacroExecutionRequestBody.extend({
+  language: zMacroLanguage,
+  code: z
+    .base64()
+    .min(1)
+    .refine((code) => {
+      try {
+        const binary = atob(code);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Expected base64-encoded UTF-8 source")
+    .describe("Base64-encoded UTF-8 macro source"),
+});
+
 export const zMacroExecutionErrorKind = z.enum([
   "missing_input",
   "runtime_error",
@@ -199,6 +218,10 @@ export const zMacroExecutionErrorKind = z.enum([
 ]);
 
 const executionDetails = {
+  codeSource: z
+    .enum(["inline", "saved", "snapshot"])
+    .optional()
+    .describe("Code supplied by the caller, a live saved macro or a published snapshot"),
   codeHash: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -290,6 +313,7 @@ export type MacroBatchExecutionResultItem = z.infer<typeof zMacroBatchExecutionR
 export type MacroBatchExecutionResponse = z.infer<typeof zMacroBatchExecutionResponse>;
 export type MacroBatchWebhookErrorResponse = z.infer<typeof zMacroBatchWebhookErrorResponse>;
 export type MacroExecutionRequestBody = z.infer<typeof zMacroExecutionRequestBody>;
+export type InlineMacroExecutionRequestBody = z.infer<typeof zInlineMacroExecutionRequestBody>;
 export type MacroExecutionResponse = z.infer<typeof zMacroExecutionResponse>;
 
 // Wire-format types: what Databricks actually sends before Zod preprocessing.
