@@ -69,19 +69,23 @@ function sandbox() {
 
 @Injectable()
 export class AssistantModel {
-  create(tags: GatewayTags): Exclude<LanguageModel, string> {
+  create(
+    tags: GatewayTags,
+    record: (step: number, input: number, output: number) => void,
+  ): Exclude<LanguageModel, string> {
     try {
       const stub =
         process.env.NODE_ENV === "test" ? process.env.ASSISTANT_TEST_MODEL_BASE_URL : undefined;
       if (stub && !/^http:\/\/127\.0\.0\.1:\d+(?:\/[a-zA-Z0-9_/-]*)?$/.test(stub))
         throw new Error();
       const { baseURL, apiKey } = stub ? { baseURL: stub, apiKey: "local-test-only" } : sandbox();
+      let step = 0;
       let reservation = 0;
       const model = createOpenAI({
         baseURL,
         apiKey,
         headers: { "Databricks-Ai-Gateway-Request-Tags": JSON.stringify(tags) },
-        fetch: async (url, init) => {
+        fetch: async (url: RequestInfo | URL, init?: RequestInit) => {
           if (url !== baseURL + "/responses" || typeof init?.body !== "string" || reservation)
             throw new Error();
           const bytes = Buffer.byteLength(init.body);
@@ -103,7 +107,7 @@ export class AssistantModel {
               stream: result.stream.pipeThrough(
                 new TransformStream({
                   transform(chunk, controller) {
-                    if (chunk.type === "finish" && reservation) {
+                    if (chunk.type === "finish") {
                       const input = chunk.usage.inputTokens.total;
                       const output = chunk.usage.outputTokens.total;
                       if (
@@ -111,10 +115,12 @@ export class AssistantModel {
                         output === undefined ||
                         input <= 0 ||
                         output < 0 ||
-                        cost(input, output) > reservation
+                        (!stub && cost(input, output) > reservation)
                       )
                         throw new Error();
-                      adjust(cost(input, output) - reservation);
+                      // A stop during tool execution can precede Nest's end-of-step onUsage.
+                      record(step++, input, output);
+                      if (!stub) adjust(cost(input, output) - reservation);
                       reservation = 0;
                     }
                     controller.enqueue(chunk);

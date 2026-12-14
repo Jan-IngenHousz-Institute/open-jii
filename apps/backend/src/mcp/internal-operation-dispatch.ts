@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import { runAsAgent } from "../common/config/agent-requests";
 import type { BridgedRequest } from "../common/config/agent-requests";
+import { assistantRead, privateRead } from "../common/utils/private-read";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
@@ -60,6 +61,7 @@ interface PendingOperation extends OperationCall {
   path: string;
   principal: OperationPrincipal;
   bridge?: BridgedRequest;
+  turnSignal?: AbortSignal;
 }
 
 const LOOPBACK_HOST = "127.0.0.1";
@@ -106,7 +108,12 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     const nonce = randomBytes(32).toString("base64url");
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = caller.signal ? AbortSignal.any([deadline, caller.signal]) : deadline;
-    const dispatch: PendingOperation = { ...caller, path, principal };
+    const dispatch: PendingOperation = {
+      ...caller,
+      path,
+      principal,
+      turnSignal: assistantRead.getStore(),
+    };
     this.pending.set(nonce, dispatch);
     try {
       signal.throwIfAborted();
@@ -205,6 +212,11 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     // The receiver runs in the loopback connection's context, not the MCP request's, so the agent's
     // logging policy is set again for every line the read writes.
     const emit = () => api.emit("request", req, res);
+    if (dispatch.turnSignal) {
+      const signal = dispatch.turnSignal;
+      if (!assistantRead.run(signal, () => privateRead.run(signal, emit))) res.writeHead(500).end();
+      return;
+    }
     dispatch.bridge = { request: req };
     if (!(dispatch.agent ? runAsAgent(dispatch.agent, emit, dispatch.bridge) : emit())) {
       res.writeHead(500).end();

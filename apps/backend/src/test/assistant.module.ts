@@ -40,10 +40,11 @@ import type {
 } from "@repo/api/domains/assistant/assistant-spike.schema";
 import { TOOL_NAMES } from "@repo/mcp/tool-registry";
 
-import { privateRead } from "../common/utils/private-read";
+import { privateRead, assistantRead } from "../common/utils/private-read";
 import { ListMyOrganizationsUseCase } from "../organizations/application/use-cases/list-my-organizations/list-my-organizations";
 import { OrganizationModule } from "../organizations/organization.module";
 import { AssistantModel, outputLimit } from "./assistant-model";
+import { AssistantQueries } from "./assistant-queries";
 
 export type { AssistantRequest };
 export abstract class DatabricksRuntime {
@@ -74,11 +75,13 @@ class AssistantTools implements NestInterceptor {
     const { signal } = AiExecutionContext.create(context).getContext();
     signal.throwIfAborted();
     return new Observable((subscriber) =>
-      privateRead.run(signal, () =>
-        next
-          .handle()
-          .pipe(takeUntil(fromEvent(signal, "abort")))
-          .subscribe(subscriber),
+      assistantRead.run(signal, () =>
+        privateRead.run(signal, () =>
+          next
+            .handle()
+            .pipe(takeUntil(fromEvent(signal, "abort")))
+            .subscribe(subscriber),
+        ),
       ),
     );
   }
@@ -167,11 +170,21 @@ class AssistantController {
       const org = memberships.value.find((item) => (active ? item.id === active : item.isPersonal));
       if (!org) throw new ForbiddenException("Organization membership required");
       signal.throwIfAborted();
-      const model = this.model.create({
-        researcher_id: request.user.id,
-        organization_id: org.id,
-        turn_id: turnId,
-      });
+      const measured = new Set<number>();
+      function record(step: number, inputTokens: number, outputTokens: number) {
+        if (measured.has(step)) return;
+        measured.add(step);
+        turn.inputTokens = (turn.inputTokens ?? 0) + inputTokens;
+        turn.outputTokens = (turn.outputTokens ?? 0) + outputTokens;
+      }
+      const model = this.model.create(
+        {
+          researcher_id: request.user.id,
+          organization_id: org.id,
+          turn_id: turnId,
+        },
+        record,
+      );
       const result = this.ai.streamText({
         model,
         prompt: body.message,
@@ -192,9 +205,8 @@ class AssistantController {
           },
         },
         abortSignal: signal,
-        onUsage: ({ usage }) => {
-          turn.inputTokens = (turn.inputTokens ?? 0) + usage.inputTokens;
-          turn.outputTokens = (turn.outputTokens ?? 0) + usage.outputTokens;
+        onUsage: ({ step, usage }) => {
+          if (usage.inputTokens > 0) record(step, usage.inputTokens, usage.outputTokens);
         },
       });
       const stream = result.toUIMessageStream().pipeThrough(
@@ -240,6 +252,7 @@ class AssistantController {
 @Module({
   imports: [OrganizationModule, AiModule.forRoot({ models: { default: new FakeModel() } })],
   providers: [
+    AssistantQueries,
     AssistantTurns,
     AssistantModel,
     { provide: APP_INTERCEPTOR, useClass: AssistantTools },
