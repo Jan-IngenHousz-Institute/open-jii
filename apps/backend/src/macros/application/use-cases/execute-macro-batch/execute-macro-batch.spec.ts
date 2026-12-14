@@ -233,6 +233,27 @@ describe("ExecuteMacroBatchUseCase", () => {
       );
     });
 
+    it("never substitutes a live macro when a requested snapshot is missing", async () => {
+      const macro = await createTestMacro();
+      const invoke = vi.spyOn(lambdaPort, "invokeLambda");
+      const result = await useCase.execute({
+        items: [
+          { id: "missing", macro_id: macro.id, workbook_version_id: faker.string.uuid(), data: {} },
+        ],
+      });
+
+      assertSuccess(result);
+      expect(result.value.results).toMatchObject([
+        {
+          success: false,
+          macro_id: macro.id,
+          codeSource: "snapshot",
+          errorKind: "invocation_failed",
+        },
+      ]);
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
     it("uses the published snapshot and separates versions of the same macro", async () => {
       const macroId = faker.string.uuid();
       const version1 = faker.string.uuid();

@@ -67,6 +67,7 @@ describe("MacroWebhookController", () => {
       const results = items.map(({ id }) => ({
         id,
         macro_id: macroId,
+        codeSource: "saved" as const,
         success: true,
         output: { processed: true },
         codeHash: "a".repeat(64),
@@ -99,7 +100,15 @@ describe("MacroWebhookController", () => {
       vi.spyOn(executeMacroBatchUseCase, "execute").mockResolvedValue(
         success({
           success: true as const,
-          results: [{ id: "item-1", macro_id: macroId, success: false, error: "Macro not found" }],
+          results: [
+            {
+              id: "item-1",
+              macro_id: macroId,
+              codeSource: "saved" as const,
+              success: false,
+              error: "Macro not found",
+            },
+          ],
           errors: [`Macro not found: ${macroId}`],
         }),
       );
@@ -189,7 +198,15 @@ describe("MacroWebhookController", () => {
       vi.spyOn(executeMacroBatchUseCase, "execute").mockResolvedValue(
         success({
           success: true as const,
-          results: [{ id: "item-1", macro_id: macroId, success: true, output: { mean: 15 } }],
+          results: [
+            {
+              id: "item-1",
+              macro_id: macroId,
+              codeSource: "saved" as const,
+              success: true,
+              output: { mean: 15 },
+            },
+          ],
         }),
       );
 

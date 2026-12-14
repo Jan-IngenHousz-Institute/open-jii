@@ -190,23 +190,35 @@ export const zMacroExecutionRequestBody = z.object({
   timeout: z.number().int().min(1).max(60).optional(),
 });
 
+const MAX_INLINE_SCRIPT_BYTES = 1024 * 1024;
+const MAX_INLINE_BASE64_LENGTH = Math.ceil(MAX_INLINE_SCRIPT_BYTES / 3) * 4;
+
 export const zInlineMacroExecutionRequestBody = zMacroExecutionRequestBody.extend({
   language: zMacroLanguage,
   code: z
     .base64()
     .min(1)
-    .refine((code) => {
+    .max(MAX_INLINE_BASE64_LENGTH, "Macro source exceeds 1 MiB")
+    .superRefine((code, ctx) => {
+      if (code.length > MAX_INLINE_BASE64_LENGTH) return;
       try {
         const binary = atob(code);
+        if (binary.length > MAX_INLINE_SCRIPT_BYTES) {
+          ctx.addIssue({ code: "custom", message: "Macro source exceeds 1 MiB" });
+          return;
+        }
+        if (btoa(binary) !== code) {
+          ctx.addIssue({ code: "custom", message: "Expected canonical base64 encoding" });
+          return;
+        }
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
         new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        return true;
       } catch {
-        return false;
+        ctx.addIssue({ code: "custom", message: "Expected base64-encoded UTF-8 source" });
       }
-    }, "Expected base64-encoded UTF-8 source")
-    .describe("Base64-encoded UTF-8 macro source"),
+    })
+    .describe("Canonical base64 encoding of up to 1 MiB of UTF-8 macro source"),
 });
 
 export const zMacroExecutionErrorKind = z.enum([
@@ -220,7 +232,6 @@ export const zMacroExecutionErrorKind = z.enum([
 const executionDetails = {
   codeSource: z
     .enum(["inline", "saved", "snapshot"])
-    .optional()
     .describe("Code supplied by the caller, a live saved macro or a published snapshot"),
   codeHash: z
     .string()

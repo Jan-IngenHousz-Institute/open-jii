@@ -21,7 +21,7 @@ import {
 import type { MacroScript } from "../../core/models/macro.model";
 import { LAMBDA_PORT, LambdaPort } from "../../core/ports/lambda.port";
 
-type CodeSource = NonNullable<MacroBatchExecutionResultItem["codeSource"]>;
+type CodeSource = MacroBatchExecutionResultItem["codeSource"];
 type MacroItems = Pick<MacroBatchExecutionItem, "id" | "data" | "context">[];
 
 interface NormalizedItem {

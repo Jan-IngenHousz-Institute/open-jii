@@ -348,6 +348,7 @@ describe("Macro Schema", () => {
       { language: "ruby" },
       { code: "" },
       { code: "not base64" },
+      { code: "YR==" },
       { code: "/w==" },
       { timeout: 61 },
       { data: undefined },
@@ -409,19 +410,26 @@ describe("Macro Schema", () => {
   });
 
   describe("zMacroExecutionResponse", () => {
+    it("requires a source for single and batch results", () => {
+      const result = { macro_id: uuidA, success: true };
+      expect(zMacroExecutionResponse.safeParse(result).success).toBe(false);
+      expect(zMacroBatchExecutionResultItem.safeParse({ ...result, id: "m1" }).success).toBe(false);
+    });
+
     it("valid success response", () => {
-      const r = { macro_id: uuidA, success: true, output: { result: 42 } };
+      const r = { macro_id: uuidA, codeSource: "saved", success: true, output: { result: 42 } };
       expect(zMacroExecutionResponse.parse(r)).toEqual(r);
     });
 
     it("valid failure response", () => {
-      const r = { macro_id: uuidA, success: false, error: "Script failed" };
+      const r = { macro_id: uuidA, codeSource: "saved", success: false, error: "Script failed" };
       expect(zMacroExecutionResponse.parse(r)).toEqual(r);
     });
 
     it("keeps actionable errors in single and batch responses alongside the legacy error", () => {
       const result = {
         macro_id: uuidA,
+        codeSource: "saved",
         success: false,
         error: "KeyError: 'light_value'",
         codeHash: "a".repeat(64),
@@ -437,7 +445,7 @@ describe("Macro Schema", () => {
     });
 
     it("output and error are optional", () => {
-      const r = { macro_id: uuidA, success: true };
+      const r = { macro_id: uuidA, codeSource: "saved", success: true };
       expect(zMacroExecutionResponse.parse(r)).toEqual(r);
     });
   });
@@ -540,12 +548,24 @@ describe("Macro Schema", () => {
 
   describe("zMacroBatchExecutionResultItem", () => {
     it("valid success result", () => {
-      const r = { id: "m1", macro_id: uuidA, success: true, output: { x: 1 } };
+      const r = {
+        id: "m1",
+        macro_id: uuidA,
+        codeSource: "snapshot",
+        success: true,
+        output: { x: 1 },
+      };
       expect(zMacroBatchExecutionResultItem.parse(r)).toEqual(r);
     });
 
     it("valid failure result", () => {
-      const r = { id: "m1", macro_id: uuidA, success: false, error: "not found" };
+      const r = {
+        id: "m1",
+        macro_id: uuidA,
+        codeSource: "snapshot",
+        success: false,
+        error: "not found",
+      };
       expect(zMacroBatchExecutionResultItem.parse(r)).toEqual(r);
     });
   });
@@ -554,7 +574,7 @@ describe("Macro Schema", () => {
     it("valid response with results", () => {
       const res = {
         success: true,
-        results: [{ id: "m1", macro_id: uuidA, success: true }],
+        results: [{ id: "m1", macro_id: uuidA, codeSource: "snapshot", success: true }],
       };
       expect(zMacroBatchExecutionResponse.parse(res)).toEqual(res);
     });
@@ -562,7 +582,9 @@ describe("Macro Schema", () => {
     it("valid response with errors array", () => {
       const res = {
         success: true,
-        results: [{ id: "m1", macro_id: uuidA, success: false, error: "fail" }],
+        results: [
+          { id: "m1", macro_id: uuidA, codeSource: "snapshot", success: false, error: "fail" },
+        ],
         errors: ["Macro not found: abc"],
       };
       expect(zMacroBatchExecutionResponse.parse(res)).toEqual(res);

@@ -680,6 +680,7 @@ describe("MacroController", () => {
       vi.spyOn(executeMacroUseCase, "execute").mockResolvedValue(
         success({
           macro_id: macroId,
+          codeSource: "saved" as const,
           success: true,
           output: { result: 42 },
         }),
@@ -695,6 +696,7 @@ describe("MacroController", () => {
       // Assert
       expect(response.body).toMatchObject({
         macro_id: macroId,
+        codeSource: "saved" as const,
         success: true,
         output: { result: 42 },
       });
@@ -709,6 +711,7 @@ describe("MacroController", () => {
       const macroId = faker.string.uuid();
       const failed = {
         macro_id: macroId,
+        codeSource: "saved" as const,
         success: false,
         codeHash: "a".repeat(64),
         updatedAt: "2026-01-01T00:00:00.000Z",

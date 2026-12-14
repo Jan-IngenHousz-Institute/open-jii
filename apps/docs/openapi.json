@@ -31593,7 +31593,8 @@
                   },
                   "required": [
                     "macro_id",
-                    "success"
+                    "success",
+                    "codeSource"
                   ]
                 }
               }
@@ -31605,7 +31606,7 @@
     "/api/v1/macros/execute-inline": {
       "post": {
         "operationId": "macros.executeMacroInline",
-        "description": "Run the supplied macro without saving it. The returned macro_id identifies this invocation only.",
+        "description": "Run the supplied macro without saving it. Browser sessions and personal API keys share per-user limits of 30 requests per minute and two simultaneous runs per server. The returned macro_id identifies this invocation only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -31651,8 +31652,9 @@
                   "code": {
                     "type": "string",
                     "minLength": 1,
+                    "maxLength": 1398104,
                     "contentEncoding": "base64",
-                    "description": "Base64-encoded UTF-8 macro source"
+                    "description": "Canonical base64 encoding of up to 1 MiB of UTF-8 macro source"
                   }
                 },
                 "required": [
@@ -31735,7 +31737,8 @@
                   },
                   "required": [
                     "macro_id",
-                    "success"
+                    "success",
+                    "codeSource"
                   ]
                 }
               }
@@ -31897,7 +31900,8 @@
                         "required": [
                           "id",
                           "macro_id",
-                          "success"
+                          "success",
+                          "codeSource"
                         ]
                       }
                     },
