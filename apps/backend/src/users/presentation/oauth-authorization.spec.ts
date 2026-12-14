@@ -440,10 +440,10 @@ describe("OAuth authorization server", () => {
       const store = testApp.module.get(AgentChangeStore);
       const paused = holdRequest();
       const resume = holdRequest();
-      const spy = vi.spyOn(store, "begin").mockImplementationOnce(async (input) => {
+      const spy = vi.spyOn(store, "begin").mockImplementationOnce(async (...args) => {
         paused.release();
         await resume.pending;
-        return store.begin(input);
+        return store.begin(...args);
       });
       try {
         const editing = app.create();
