@@ -1,11 +1,13 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { IncomingMessage } from "node:http";
 
+import { RUN_RESULT_BODY_LIMIT_BYTES } from "@repo/api/domains/agent-change/run-result.schema";
+
 import { MCP_PATH } from "../../mcp/mcp-routes";
 
 type ParsedRequest = IncomingMessage & {
   originalUrl: string;
-  is(type: string): unknown;
+  is(type: string | string[]): unknown;
 };
 
 function isParsedRequest(message: IncomingMessage): message is ParsedRequest {
@@ -29,5 +31,15 @@ export const jsonOutsideMcp = outsideMcp("application/json");
 export const urlencodedOutsideMcp = outsideMcp("application/x-www-form-urlencoded");
 
 export function configureJsonBodyParser(app: Pick<NestExpressApplication, "useBodyParser">) {
+  app.useBodyParser("json", {
+    limit: RUN_RESULT_BODY_LIMIT_BYTES,
+    type: (message) =>
+      isParsedRequest(message) &&
+      message.method === "POST" &&
+      /^\/api\/v1\/agent-changes\/workbooks\/[^/]+\/run-results\/?$/i.test(
+        message.originalUrl.split("?", 1)[0],
+      ) &&
+      Boolean(message.is(["application/json", "application/*+json"])),
+  });
   app.useBodyParser("json", { limit: "10mb", type: jsonOutsideMcp });
 }
