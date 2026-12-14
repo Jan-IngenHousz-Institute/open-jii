@@ -2007,6 +2007,16 @@ test("the built Lab server has no ingest proxy", async ({ request }) => {
   }
 });
 
+async function emulateVisitor(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      value: navigator.userAgent.replace("HeadlessChrome", "Chrome"),
+    });
+    Object.defineProperty(navigator, "webdriver", { value: false });
+    Object.defineProperty(navigator, "userAgentData", { value: undefined });
+  });
+}
+
 test("Lab replay masks fixture data on every accessibility route", async ({ page }) => {
   test.setTimeout(360_000);
   const lab = await startLab(analyticsToken);
@@ -2014,13 +2024,7 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
     await page.route("**/*", (route) =>
       new URL(route.request().url()).origin === lab.origin ? route.continue() : route.abort(),
     );
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, "userAgent", {
-        value: navigator.userAgent.replace("HeadlessChrome", "Chrome"),
-      });
-      Object.defineProperty(navigator, "webdriver", { value: false });
-      Object.defineProperty(navigator, "userAgentData", { value: undefined });
-    });
+    await emulateVisitor(page);
     const traffic = await interceptAnalytics(page);
     await installRecorder(page);
     const fixtures = [
@@ -2091,6 +2095,57 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
     );
     for (const fixture of fixtures) expect(recordings.includes(fixture), fixture).toBe(false);
     expect(traffic.unexpected).toEqual([]);
+  } finally {
+    await stopLab(lab.server);
+  }
+});
+
+test("the built Lab banner remembers a decline without identifying the visitor", async ({
+  page,
+}) => {
+  const lab = await startLab(analyticsToken);
+  try {
+    const host = hostedFixture.BETTER_AUTH_URL;
+    await page.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== host) return route.abort();
+      const response = await route.fetch({
+        url: lab.origin + url.pathname + url.search,
+        maxRedirects: 0,
+      });
+      return route.fulfill({ response });
+    });
+    await emulateVisitor(page);
+    const traffic = await interceptAnalytics(page);
+    await page.goto(host + "/");
+    await page.getByRole("button", { name: "Decline analytics" }).click();
+    await page.waitForLoadState("networkidle");
+    const events = () =>
+      traffic.bodies
+        .filter((b) => b.path === "e/" || b.path === "i/v0/e/")
+        .flatMap((b) => (b.data as { batch: unknown[] }).batch);
+    const beforeReload = events().length;
+    await page.reload({ waitUntil: "networkidle" });
+    await expect.poll(() => events().length).toBeGreaterThan(beforeReload);
+    for (const event of events())
+      expect(event).toMatchObject({
+        properties: { service: "lab", distinct_id: "$posthog_cookieless", $cookieless_mode: true },
+      });
+    expect(traffic.requests).not.toContain("s/");
+    expect(traffic.unexpected).toEqual([]);
+    const state = await page.evaluate(() => ({
+      cookies: document.cookie
+        .split("; ")
+        .filter((c) => /^(openjii_analytics|ph_|__ph_|equipment_analytics)/.test(c))
+        .sort(),
+      storage: [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) =>
+        /^(openjii_analytics|ph_|__ph_|_postHog)/.test(k),
+      ),
+    }));
+    expect(state).toEqual({
+      cookies: [consent + "=0", expect.stringMatching(/^openjii_analytics_consent_out_at=\d+$/)],
+      storage: [],
+    });
   } finally {
     await stopLab(lab.server);
   }
