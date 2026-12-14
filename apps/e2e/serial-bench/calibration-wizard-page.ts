@@ -85,14 +85,15 @@ export class CalibrationWizardPage {
     });
   }
 
-  /** Waits for Review to reject every block for one reason, with nothing offered to write. */
+  /** Waits for Review to reject every block for one reason, offering a new run instead of approval. */
   async expectRejected(blocks: number, reason: string | RegExp): Promise<void> {
     await expect(this.page.getByText("Quality gates failed")).toHaveCount(blocks, {
       timeout: 60_000,
     });
     await expect(this.page.getByText("Rejected", { exact: true })).toHaveCount(blocks);
     await expect(this.page.getByText(reason).first()).toBeVisible();
-    await expect(this.page.getByRole("button", { name: "Write to device" })).toHaveCount(0);
+    await expect(this.page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(this.page.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
   }
 
   async finish(): Promise<void> {
