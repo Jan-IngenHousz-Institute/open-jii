@@ -1,3 +1,4 @@
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { HttpException, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
@@ -113,6 +114,23 @@ describe("ErrorReportingFilter", () => {
     expect(() => filter.catch(error, host)).toThrow(error);
     expect(reporter.reports).toEqual([]);
     expect(respond).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an MCP refusal answered as a protocol error without logging or reporting it", () => {
+    const error = new ProtocolError(ProtocolErrorCode.InvalidParams, "You cannot read this macro", {
+      uri: "openjii://macro/42",
+      status: 403,
+    });
+    const host = new ExecutionContextHost([{}, {}]);
+    host.setType("mcp");
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      expect(() => filter.catch(error, host)).toThrow(error);
+      expect(log).not.toHaveBeenCalled();
+      expect(reporter.reports).toEqual([]);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("logs and reports an unexpected MCP tool failure before rethrowing it", () => {
