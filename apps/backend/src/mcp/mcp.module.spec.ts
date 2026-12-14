@@ -44,11 +44,13 @@ import { TOOL_NAMES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { AppError, assertSuccess, failure } from "../common/utils/fp-utils";
+import { assistantRead } from "../common/utils/private-read";
 import { ExperimentStoreReadsService } from "../experiments/application/services/experiment-store-reads.service";
 import { GetExperimentDataUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
+import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
 import { AssistantModel } from "../test/assistant-model";
-import { AssistantModule } from "../test/assistant.module";
+import { AssistantModule, AssistantTurns } from "../test/assistant.module";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
@@ -1939,6 +1941,254 @@ describe("internal operation dispatch", () => {
 });
 
 describe("assistant spike", () => {
+  async function turn() {
+    const owner = await researcher(`turn-${crypto.randomUUID()}@example.com`);
+    const org = await app.personalOrganizationId(owner.id);
+    app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
+    const url = new URL("/assistant-spike/stream", await app.application.getUrl());
+    const controller = new AbortController();
+    const record = vi.spyOn(app.module.get(AssistantTurns), "record");
+    return {
+      owner,
+      org,
+      controller,
+      record,
+      send: () =>
+        fetch(url, {
+          method: "POST",
+          headers: { cookie: owner.cookie, "content-type": "application/json" },
+          body: JSON.stringify({ message: "private question", threadId: "private thread" }),
+          signal: controller.signal,
+        }),
+    };
+  }
+
+  it("offers the eight reads, tags the verified researcher and sums both model steps", async () => {
+    const { owner, org, send, record } = await turn();
+    const model = new FakeModel([
+      { toolCalls: [{ name: "who_am_i" }] },
+      { text: "private response", usage: { inputTokens: 23, outputTokens: 7 } },
+    ]);
+    const create = vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(model);
+    const response = await send();
+    const turnId = response.headers.get("x-assistant-turn-id");
+    const stream = await response.text();
+    expect(stream).toContain('"data":{"inputTokens":33,"outputTokens":17}');
+    expect(stream).toContain("data: [DONE]");
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      researcher_id: owner.id,
+      organization_id: org,
+      turn_id: turnId,
+    });
+    expect(model.calls[0]?.tools.toSorted()).toEqual([...TOOL_NAMES].sort());
+    expect(record.mock.calls[0]?.[0]).toMatchObject({
+      turnId,
+      tools: ["who_am_i"],
+      status: "completed",
+      inputTokens: 33,
+      outputTokens: 17,
+    });
+    expect(JSON.stringify(record.mock.calls)).not.toContain("private");
+    expect(written.join("")).not.toContain("private question");
+  });
+
+  it("executes every offered read through the shared providers", async () => {
+    const { owner, send } = await turn();
+    const {
+      experiment: { id },
+    } = await app.createExperiment({ name: "Assistant trial", userId: owner.id });
+    await app.store.insert({
+      table: "measurements",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: id,
+          id: 1,
+          user_id: owner.id,
+          timestamp: "2026-10-19 13:00:00.000001",
+          processed_timestamp: "2026-10-19 13:00:03",
+          device_name: "fixture",
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: "2026-10-19 13:00:04",
+        },
+      ],
+    });
+    const samples = {
+      who_am_i: {},
+      search: { query: "Assistant trial" },
+      list_experiment_tables: { id },
+      read_experiment_rows: { id, tableName: "raw_data" },
+      list_experiments: {},
+      fetch: { id },
+      find_operation: { query: "protocols" },
+      call_operation: { name: "protocols.listProtocols", input: {} },
+    } satisfies Record<ToolName, Record<string, unknown>>;
+    const model = new FakeModel([
+      { toolCalls: TOOL_NAMES.map((name) => ({ name, input: samples[name] })) },
+      "Done",
+    ]);
+    vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(model);
+    const stream = await (await send()).text();
+    const chunks = stream
+      .split("\n")
+      .filter((l) => l.startsWith("data: {"))
+      .map((line) =>
+        z
+          .object({
+            type: z.string(),
+            toolCallId: z.string().optional(),
+            toolName: z.string().optional(),
+          })
+          .parse(JSON.parse(line.slice(6))),
+      );
+    const completed = new Set(
+      chunks.filter((c) => c.type === "tool-output-available").map((c) => c.toolCallId),
+    );
+    expect(
+      chunks
+        .filter((c) => c.type === "tool-input-available" && completed.has(c.toolCallId))
+        .map((c) => c.toolName)
+        .sort(),
+    ).toEqual([...TOOL_NAMES].sort());
+    expect(written.join("")).not.toContain("Assistant trial");
+  });
+
+  it("sends a tagged Sol request to the test endpoint and redacts a 503", async () => {
+    const { owner, org, send, record } = await turn();
+    const seen: { tags?: unknown; body?: unknown; dummy?: boolean; path?: string }[] = [];
+    const upstream = createServer((req, res) => {
+      let body = "";
+      req
+        .setEncoding("utf8")
+        .on("data", (chunk: string) => {
+          body += chunk;
+        })
+        .on("end", () => {
+          seen.push({
+            path: req.url,
+            dummy: req.headers.authorization === "Bearer local-test-only",
+            tags: JSON.parse(
+              String(req.headers["databricks-ai-gateway-request-tags"] ?? "null"),
+            ) as unknown,
+            body: JSON.parse(body) as unknown,
+          });
+          res
+            .writeHead(503, { "content-type": "application/json" })
+            .end(JSON.stringify({ error: { message: "private diagnostic" } }));
+        });
+    });
+    upstream.listen(0, "127.0.0.1");
+    await once(upstream, "listening");
+    const address = upstream.address();
+    if (!address || typeof address === "string") throw new Error();
+    const before = process.env.ASSISTANT_TEST_MODEL_BASE_URL;
+    vi.stubEnv("ASSISTANT_TEST_MODEL_BASE_URL", `http://127.0.0.1:${address.port}`);
+    try {
+      const response = await send();
+      const stream = await response.text();
+      const turnId = response.headers.get("x-assistant-turn-id");
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({
+        path: "/responses",
+        dummy: true,
+        tags: { researcher_id: owner.id, organization_id: org, turn_id: turnId },
+        body: {
+          model: "system.ai.gpt-6-2-sol",
+          stream: true,
+          store: false,
+          reasoning: { effort: "medium" },
+          parallel_tool_calls: false,
+          include: ["reasoning.encrypted_content"],
+        },
+      });
+      expect(stream).toContain('"type":"error"');
+      expect(stream + written.join("")).not.toContain("private diagnostic");
+      expect(record.mock.calls[0]?.[0]).toMatchObject({
+        turnId,
+        status: "failed",
+        inputTokens: null,
+      });
+    } finally {
+      vi.stubEnv("ASSISTANT_TEST_MODEL_BASE_URL", before);
+      await upstream[Symbol.asyncDispose]();
+    }
+  });
+
+  it.each(["401", "403"])("denies a tool with test fault %s", async (status) => {
+    const { send, owner } = await turn();
+    const model = new FakeModel([{ toolCalls: [{ name: "who_am_i" }] }, "Denied"]);
+    vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(model);
+    const before = process.env.ASSISTANT_TEST_TOOL_STATUS;
+    vi.stubEnv("ASSISTANT_TEST_TOOL_STATUS", status);
+    try {
+      const response = await send();
+      const stream = await response.text();
+      expect(stream).toContain('"type":"tool-output-error"');
+      expect(stream).not.toContain(owner.email);
+    } finally {
+      vi.stubEnv("ASSISTANT_TEST_TOOL_STATUS", before);
+    }
+  });
+
+  it("aborts model inference on disconnect and records a stopped turn", async () => {
+    const { send, controller, record } = await turn();
+    const model = new FakeModel([{ text: "a long answer ".repeat(20), chunkDelay: 40 }]);
+    vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(model);
+    const response = await send();
+    const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+    let received = "";
+    while (reader && !received.includes("text-delta")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      received += value;
+    }
+    expect(received).toContain("text-delta");
+    controller.abort();
+    await vi.waitFor(() =>
+      expect(record.mock.calls[0]?.[0]).toMatchObject({ status: "stopped", inputTokens: null }),
+    );
+    expect(model.calls[0]?.options.abortSignal?.aborted).toBe(true);
+  });
+
+  it("cancels the active Postgres tool query on disconnect before a second model call", async () => {
+    const { send, controller, record } = await turn();
+    const model = new FakeModel([{ toolCalls: [{ name: "list_experiments" }] }, "unwanted"]);
+    vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(model);
+    let signal: AbortSignal | undefined;
+    let cancelled = false;
+    vi.spyOn(app.module.get(ExperimentRepository), "findPage").mockImplementation(async () => {
+      signal = assistantRead.getStore();
+      try {
+        await app.database.execute(sql`select pg_sleep(8) /*assistant-delay*/`);
+      } catch (error) {
+        cancelled = signal?.aborted === true;
+        throw error;
+      }
+      throw new Error("Query finished without cancellation");
+    });
+    const response = await send();
+    expect(response.status).toBe(200);
+    try {
+      await vi.waitFor(async () => {
+        const rows = await app.database.execute(
+          sql`select 1 from pg_stat_activity where pid <> pg_backend_pid() and state='active' and query like '%assistant-delay%'`,
+        );
+        expect(rows.length).toBeGreaterThan(0);
+        expect(signal).toBeDefined();
+      });
+    } finally {
+      controller.abort();
+    }
+    await vi.waitFor(() => expect(cancelled).toBe(true));
+    expect(record.mock.calls[0]?.[0]).toMatchObject({
+      status: "stopped",
+      tools: ["list_experiments"],
+    });
+    expect(model.calls).toHaveLength(1);
+  });
+
   it("runs both agent reads as the signed-in researcher through SessionGuard", async () => {
     const owner = await researcher(`signed-in-${crypto.randomUUID()}@example.com`);
     const other = await app.createTestUser();
@@ -1995,7 +2245,7 @@ describe("assistant spike", () => {
     app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
     await app.personalOrganizationId(owner.id);
     vi.spyOn(app.module.get(AssistantModel), "create").mockReturnValue(
-      new FakeModel([{ toolCalls: [{ name: "who_am_i" }] }, "Leaf area"]),
+      new FakeModel([{ toolCalls: [{ name: "who_am_i" }] }, "Signed in"]),
     );
     const transport = new DefaultChatTransport({
       prepareSendMessagesRequest: () => ({ body: { message: "Who am I?" } }),
@@ -2007,12 +2257,12 @@ describe("assistant spike", () => {
       connection: fromChatTransport(transport),
     });
     try {
-      await client.sendMessage("What is in my library?");
+      await client.sendMessage("Who am I?");
       expect(client.getError()).toBeUndefined();
       const last = client.getMessages().at(-1);
       expect(last?.role).toBe("assistant");
       expect(last?.parts).toContainEqual(
-        expect.objectContaining({ type: "text", content: "Leaf area" }),
+        expect.objectContaining({ type: "text", content: "Signed in" }),
       );
       expect(last?.parts).toContainEqual(
         expect.objectContaining({

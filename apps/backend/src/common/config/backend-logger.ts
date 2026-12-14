@@ -6,6 +6,7 @@ import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
 
 import { MCP_PATH } from "../../mcp/mcp-routes";
 import { classNameOf, errorCodeOf } from "../utils/error-names";
+import { assistantRead } from "../utils/private-read";
 import { agentLogFields, isAgentLogMessage, WITHHELD_MESSAGE } from "./agent-log-fields";
 import { agentCaller, bridgedOperation } from "./agent-requests";
 
@@ -16,7 +17,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 setLogPolicy({
-  active: () => agentCaller() !== undefined,
+  active: () => agentCaller() !== undefined || assistantRead.getStore() !== undefined,
   fields: agentLogFields,
   arguments: agentLogArguments,
 });
