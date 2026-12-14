@@ -360,7 +360,8 @@ run "independent_ingest_rate" {
     condition = try(alltrue([
       for scope in [
         one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "public-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].not_statement[0].statement[0].and_statement[0],
-        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].and_statement[0]
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "ingest-rate"]).statement[0].rate_based_statement[0].scope_down_statement[0].and_statement[0],
+        one([for r in aws_wafv2_web_acl.app.rule : r if r.name == "AWSManagedRulesCommonRuleSet"]).statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].and_statement[0]
         ] : length(scope.statement) == 2 && toset([
           for part in scope.statement : one(part.byte_match_statement[0].text_transformation).type
           if part.byte_match_statement[0].search_string == "/ingest/" &&
@@ -368,7 +369,7 @@ run "independent_ingest_rate" {
           length(part.byte_match_statement[0].field_to_match[0].uri_path) == 1
       ]) == toset(["NONE", "NORMALIZE_PATH"])
     ]), false)
-    error_message = "The two rate rules must use the same raw and normalized prefix checks, negated only for public traffic."
+    error_message = "Only the raw and normalized ingest prefix qualifies for the higher rate and exclusion from the public rate and Common Rule Set."
   }
   assert {
     condition = try(alltrue([
@@ -396,16 +397,10 @@ run "independent_ingest_rate" {
     error_message = "The sign-in rule still covers the decoded auth path."
   }
   assert {
-    condition = length([
-      for r in aws_wafv2_web_acl.app.rule : r if try(
-        toset([
-          for part in r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].and_statement[0].statement :
-          one(part.byte_match_statement[0].text_transformation).type
-          if part.byte_match_statement[0].search_string == "/ingest/" &&
-          part.byte_match_statement[0].positional_constraint == "STARTS_WITH" &&
-          length(part.byte_match_statement[0].field_to_match[0].uri_path) == 1
-      ]) == toset(["NONE", "NORMALIZE_PATH"]), false)
-    ]) == 2
-    error_message = "Keep analytics payloads out of both managed rule groups."
+    condition = try(length(one([
+      for r in aws_wafv2_web_acl.app.rule : r.statement[0].managed_rule_group_statement[0]
+      if try(r.statement[0].managed_rule_group_statement[0].name == "AWSManagedRulesAmazonIpReputationList", false)
+    ]).scope_down_statement) == 0, false)
+    error_message = "The IP reputation list must evaluate all paths, including analytics."
   }
 }

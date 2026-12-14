@@ -50,22 +50,25 @@ resource "aws_wafv2_web_acl" "app" {
         managed_rule_group_statement {
           name        = rule.key
           vendor_name = "AWS"
-          scope_down_statement {
-            not_statement {
-              statement {
-                and_statement {
-                  dynamic "statement" {
-                    for_each = local.ingest_transforms
-                    content {
-                      byte_match_statement {
-                        field_to_match {
-                          uri_path {}
-                        }
-                        positional_constraint = "STARTS_WITH"
-                        search_string         = local.ingest_path
-                        text_transformation {
-                          priority = 0
-                          type     = statement.value
+          dynamic "scope_down_statement" {
+            for_each = rule.key == "AWSManagedRulesCommonRuleSet" ? [1] : []
+            content {
+              not_statement {
+                statement {
+                  and_statement {
+                    dynamic "statement" {
+                      for_each = local.ingest_transforms
+                      content {
+                        byte_match_statement {
+                          field_to_match {
+                            uri_path {}
+                          }
+                          positional_constraint = "STARTS_WITH"
+                          search_string         = local.ingest_path
+                          text_transformation {
+                            priority = 0
+                            type     = statement.value
+                          }
                         }
                       }
                     }
