@@ -1,0 +1,151 @@
+/** What the page side of the bench asks of the Node side. */
+export interface SerialHost {
+  /** The unit the spec chose for this request, or null when it chose none. */
+  requestPort(): Promise<string | null>;
+  write(portId: string, text: string): Promise<void>;
+}
+
+export interface SimulatedPort extends EventTarget {
+  readonly readable: ReadableStream<Uint8Array> | null;
+  readonly writable: WritableStream<Uint8Array> | null;
+  open(options: unknown): Promise<void>;
+  close(): Promise<void>;
+  forget(): Promise<void>;
+  getInfo(): { usbVendorId: number; usbProductId: number };
+}
+
+export interface SimulatedSerial extends EventTarget {
+  requestPort(): Promise<SimulatedPort>;
+  getPorts(): Promise<SimulatedPort[]>;
+}
+
+export interface SerialStandIn {
+  serial: SimulatedSerial;
+  deliver(portId: string, chunk: string): void;
+  unplug(portId: string): void;
+}
+
+/**
+ * The browser's serial interface, answered by the Node side of the bench. It is serialised
+ * into the page, so its body may reference nothing outside itself.
+ */
+export function createSerialStandIn(host: SerialHost): SerialStandIn {
+  const encoder = new TextEncoder();
+
+  class StandInPort extends EventTarget implements SimulatedPort {
+    readable: ReadableStream<Uint8Array> | null = null;
+    writable: WritableStream<Uint8Array> | null = null;
+    isUnplugged = false;
+    private controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+    constructor(private readonly portId: string) {
+      super();
+    }
+
+    open(_options: unknown): Promise<void> {
+      if (this.isUnplugged) {
+        return Promise.reject(new DOMException("The device has been lost.", "NetworkError"));
+      }
+      if (this.readable !== null) {
+        return Promise.reject(new DOMException("The port is already open.", "InvalidStateError"));
+      }
+
+      const decoder = new TextDecoder();
+      this.readable = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          this.controller = controller;
+        },
+      });
+      this.writable = new WritableStream<Uint8Array>({
+        write: (chunk) => host.write(this.portId, decoder.decode(chunk, { stream: true })),
+      });
+      return Promise.resolve();
+    }
+
+    close(): Promise<void> {
+      this.readable = null;
+      this.writable = null;
+      this.controller = null;
+      return Promise.resolve();
+    }
+
+    forget(): Promise<void> {
+      return Promise.resolve();
+    }
+
+    getInfo() {
+      return { usbVendorId: 0x303a, usbProductId: 0x1001 };
+    }
+
+    receive(chunk: string): void {
+      this.controller?.enqueue(encoder.encode(chunk));
+    }
+
+    lose(): void {
+      this.isUnplugged = true;
+      this.controller?.error(new DOMException("The device has been lost.", "NetworkError"));
+      this.controller = null;
+    }
+  }
+
+  const ports = new Map<string, StandInPort>();
+
+  class StandInSerial extends EventTarget implements SimulatedSerial {
+    async requestPort(): Promise<SimulatedPort> {
+      const portId = await host.requestPort();
+      if (portId === null) {
+        throw new DOMException("No port selected by the user.", "NotFoundError");
+      }
+
+      const known = ports.get(portId);
+      if (known !== undefined && !known.isUnplugged) {
+        return known;
+      }
+
+      const port = new StandInPort(portId);
+      ports.set(portId, port);
+      return port;
+    }
+
+    getPorts(): Promise<SimulatedPort[]> {
+      return Promise.resolve([...ports.values()].filter((port) => !port.isUnplugged));
+    }
+  }
+
+  const serial = new StandInSerial();
+
+  function deliver(portId: string, chunk: string): void {
+    ports.get(portId)?.receive(chunk);
+  }
+
+  function unplug(portId: string): void {
+    const port = ports.get(portId);
+    if (port === undefined) {
+      return;
+    }
+
+    port.lose();
+
+    // The real event is fired at the port and bubbles up to here, so its target is the port.
+    const event = new Event("disconnect");
+    Object.defineProperty(event, "target", { get: () => port });
+    serial.dispatchEvent(event);
+  }
+
+  return { serial, deliver, unplug };
+}
+
+/** Installs the stand-in as `navigator.serial` before any page script runs. */
+export function serialStandInScript(): string {
+  return `(() => {
+  const standIn = (${createSerialStandIn.toString()})({
+    requestPort: () => window.serialBenchRequestPort(),
+    write: (portId, text) => window.serialBenchWrite(portId, text),
+  });
+  window.serialBench = standIn;
+  Object.defineProperty(Navigator.prototype, "serial", {
+    configurable: true,
+    get: () => standIn.serial,
+  });
+})();`;
+}
