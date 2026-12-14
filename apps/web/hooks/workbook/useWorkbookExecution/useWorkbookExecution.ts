@@ -261,8 +261,9 @@ export function useWorkbookExecution({
     return executionGeneration.current;
   }, []);
 
-  // Clearing outputs invalidates workbook writes, but cannot interrupt a driver's
-  // SET_CONFIG, RUN and GET_DATA sequence.
+  // Drivers queue individual commands. A protocol resuming after a fetch must
+  // wait for the whole SET_CONFIG, RUN and GET_DATA sequence on that driver.
+  const deviceTails = useRef(new WeakMap<IotDeviceConnection["driver"], Promise<unknown>>());
   const pendingDeviceRuns = useRef(0);
   const [isDeviceBusy, setIsDeviceBusy] = useState(false);
   const runOnDevices = useCallback(
@@ -270,10 +271,24 @@ export function useWorkbookExecution({
       devices: IotDeviceConnection[],
       execute: (device: IotDeviceConnection) => Promise<unknown>,
     ) => {
+      const generation = executionGeneration.current;
+      const enqueue = (device: IotDeviceConnection) => {
+        const { driver } = device;
+        const tails = deviceTails.current;
+        const previous = tails.get(driver);
+        const start = () =>
+          generation === executionGeneration.current ? execute(device) : Promise.resolve();
+        const operation = previous ? previous.then(start, start) : start();
+        tails.set(driver, operation);
+        return operation.finally(() => {
+          if (tails.get(driver) === operation) tails.delete(driver);
+        });
+      };
+
       pendingDeviceRuns.current++;
       setIsDeviceBusy(true);
       try {
-        return await Promise.allSettled(devices.map(execute));
+        return await Promise.allSettled(devices.map(enqueue));
       } finally {
         pendingDeviceRuns.current--;
         if (pendingDeviceRuns.current === 0) setIsDeviceBusy(false);
