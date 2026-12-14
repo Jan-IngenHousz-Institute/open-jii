@@ -9,7 +9,8 @@ test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_C
 test.use({ video: "on" });
 test.setTimeout(120_000);
 
-const PROCEDURE = /MiniPAR PAR calibration, manual bench/;
+// A copy made in the library carries the same name with a suffix such as " (copy)".
+const PROCEDURE = /\[Seed\] MiniPAR PAR calibration, manual bench(?! \()/;
 
 const TRUTH: MiniParTruth = {
   slope: 1.1,
