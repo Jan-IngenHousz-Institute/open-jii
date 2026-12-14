@@ -32,6 +32,8 @@ describe("MCP writes", () => {
         extra: { ...extra, grantVersion: grant.writeGrantVersion },
         token: randomUUID(),
       };
+      const expired = new Error("Dispatch deadline reached");
+      await expect(requireWriteGrant(token, AbortSignal.abort(expired))).rejects.toBe(expired);
       for (const invalid of [
         { ...token, scopes: [MCP_SCOPES.read] },
         { ...token, extra: { userId: user.id } },

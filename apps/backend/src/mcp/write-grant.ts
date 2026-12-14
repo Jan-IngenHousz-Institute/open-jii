@@ -11,7 +11,8 @@ const identity = z.object({
   grantVersion: z.number().int().positive(),
 });
 
-export async function requireWriteGrant(authInfo: AuthInfo) {
+export async function requireWriteGrant(authInfo: AuthInfo, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const { clientId, scopes, extra } = authInfo;
   const actor = identity.safeParse(extra).data;
   if (
@@ -41,6 +42,7 @@ export async function requireWriteGrant(authInfo: AuthInfo) {
         eq(oauthConsents.clientId, clientId),
       ),
     );
+  signal?.throwIfAborted();
   const grant = grants.at(0);
   if (
     !grant ||
