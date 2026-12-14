@@ -1,0 +1,126 @@
+---
+title: "ADR: Run the research assistant in Nest and select its model on the server"
+description: "How the assistant streams answers, calls the shared openJII tools and accounts for each researcher's model use."
+---
+
+{/* verified: code@25cfb3356ea0 2026-12-14 */}
+
+# ADR: Run the research assistant in Nest and select its model on the server
+
+**Date:** 2026-12-14
+
+**Status:** Proposed
+
+## Context
+
+A researcher asks the assistant to find an experiment and quote its description. That can take three model calls. The first asks for a search, the second asks to read a match and the third writes the answer. We propose counting this as one turn against the researcher's daily allowance. The platform pays for every call, even if the answer never arrives.
+
+The Nest backend already knows who signed in. It also serves the tools external agents use over the Model Context Protocol (MCP). Databricks sees one service principal for the whole platform. Only openJII can check which experiments this researcher may read and how much of their allowance remains.
+
+## Decision
+
+Run the loop in Nest. Start with **GPT OSS 20B** at low reasoning effort on Databricks Foundation Model APIs through Unity Gateway. Keep **GPT OSS 120B** as an operator-selected fallback. Both streamed tool calls and reported token counts in the sandbox. Both can run in the Databricks Europe Geo. The smaller model has the lowest published input and output rates among the eligible chat models below.
+
+Start with a limited cohort. In the sandbox, 20B completed seven of ten turns with the requested arguments. The larger model finished the one stalled turn on replay, but it also missed two argument checks. Recheck those cases before expanding access. The team can revisit the default when scientists have reviewed a set of evaluation questions.
+
+### Select one model per turn
+
+Keep a map of approved models and one active key in each environment's backend settings. This example starts with two entries.
+
+```json
+{
+  "active": "small",
+  "models": {
+    "small": {
+      "provider": "databricks",
+      "model": "system.ai.gpt-oss-20b",
+      "reasoning_effort": "low"
+    },
+    "large": {
+      "provider": "databricks",
+      "model": "system.ai.gpt-oss-120b",
+      "reasoning_effort": "low"
+    }
+  }
+}
+```
+
+An operator changes the active key in the environment's proposed Postgres settings row alongside the daily limit. Validate it against the map, record who changed it and read it once at the start of each turn. Reverting the key rolls back the next turn without a deploy. Reject unknown keys and stop on provider failure. Automatic retries on a second model could incur a second charge and could change where the data goes.
+
+A developer can pass a different configured key, such as `--model large`, to a server-side evaluation command for that run alone. Charge it to a test identity and tag it as an evaluation. The panel and its API expose no model choice. Use the boolean PostHog flag helpers in `packages/analytics` for cohort access. The active key and emergency stop must be adjustable independently of the flag definitions in source control.
+
+Resolve each entry to a Vercel AI SDK language model. One [OpenAI-compatible provider](https://ai-sdk.dev/providers/openai-compatible-providers) covers all the Databricks entries through [Chat Completions](https://docs.databricks.com/aws/en/ai-gateway/query-model-services) at the workspace's `/ai-gateway/mlflow/v1`. Build the client inside the Databricks module so it can call `DatabricksAuthService.getAccessToken()` for each request and reuse its OAuth cache. Grant the service principal access to the selected models. A new provider needs an adapter and credentials before an operator can select its models.
+
+### Stream a turn
+
+1. Nest verifies the session, reserves one turn atomically against the researcher's daily allowance and pins the model. Bound elapsed time, model calls and tokens per turn. A turn count alone cannot cap the cost of a long conversation.
+2. Give the loop a short-lived, read-only token for `/mcp` bound to the signed-in researcher. This first-party token flow still needs implementing. The route currently requires the `EXTERNAL_AGENT_ACCESS` flag. If it is off, report that tools are unavailable. Use `tools/list` and `tools/call` so the same schemas, authorization and call records apply to both clients. Keep the token in Nest.
+3. Call [`streamText`](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text) with streaming usage enabled. Send text deltas and tool progress as they arrive through a typed event stream defined in `packages/api`. Validate complete arguments before running one tool at a time. Return bounded results to the model with the relevant message history. On refusal, report it and stop that read. Build citations from links in authorized results.
+4. Stop on completion, cancellation, timeout or a limit. Propagate disconnects to the model and MCP requests. Save the outcome and account for calls already made. A missing final usage chunk leaves the charge pending reconciliation.
+
+### Attribute and limit spend
+
+OJD-2096 sets the daily allowance and decides whether to display turns or tokens. Keep one balance per researcher across all models so a switch cannot reset it. Apply operator changes from the next turn. OJD-2089 adds a shared [gateway rate limit](https://docs.databricks.com/aws/en/ai-gateway/rate-limits), a daily spend alert and an emergency stop that Nest checks before every inference call, including evaluations. Keep saved threads, drafts and usage readable while stopped.
+
+For both GPT OSS sizes, Databricks lists [Enterprise defaults](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits) of 1,000,000 input and 100,000 output tokens per minute and 360,000 requests per hour. Check each model's Metrics tab in the workspace before setting lower limits for the service principal.
+
+For OJD-2091, send opaque researcher, organization, turn and call identifiers plus the model key and run type as a JSON string map in `Databricks-Ai-Gateway-Request-Tags`. Record the resolved model, provider counts, duration and outcome for each call. Exclude prompt, result and answer text from analytics and traces. Restrict the breakdown to operators.
+
+Reconcile these records against `request_tags` in [`system.ai_gateway.usage`](https://docs.databricks.com/aws/en/ai-gateway/usage-tracking) and billed usage in `system.billing.usage`. Check that the dev workspace logs the tags before relying on them. The [legacy gateway](https://docs.databricks.com/aws/en/ai-gateway/configure-ai-gateway-endpoints) used `system.serving.endpoint_usage` and `usage_context`.
+
+## Consequences
+
+The platform runs no additional always-on service. Nest holds a connection and the current conversation during each turn. Extra backend capacity, logs, [gateway usage tracking](https://www.databricks.com/product/pricing/ai-gateway) and inference all cost money. Monitor concurrent streams and cancellations. Verify that the deployed proxy passes text through before the turn ends.
+
+### Model prices and processing on 14 December 2026
+
+Each model links to its [Artificial Analysis](https://artificialanalysis.ai/?intelligence-category=open-weights-vs-proprietary) Intelligence Index v5.0.2 and reference prices. N/A means the page showed no current score. Scores at high or maximum effort do not measure the low-effort configuration above.
+
+Each pair is input / output per million uncached tokens. The [Databricks price list](https://www.databricks.com/product/pricing/foundation-model-serving) gives standard rates in Databricks units (DBU). Multiply by the workspace's USD per DBU for that SKU. Artificial Analysis prices are in USD and vary by provider. For example, its zero price for Gemma does not apply on Databricks.
+
+| Model                                                                                       | Index  | Reference USD | Databricks DBU | Frankfurt route | Tool calls and streaming |
+| ------------------------------------------------------------------------------------------- | ------ | ------------- | -------------- | --------------- | ------------------------ |
+| [GPT OSS 20B](https://artificialanalysis.ai/models/gpt-oss-20b)                             | N/A    | 0.05 / 0.22   | 1.000 / 4.286  | Europe          | Tested                   |
+| [GPT OSS 120B](https://artificialanalysis.ai/models/gpt-oss-120b)                           | 4 high | 0.15 / 0.60   | 2.143 / 8.571  | Europe          | Tested                   |
+| [Gemma 3 12B](https://artificialanalysis.ai/models/gemma-3-12b-instruct)                    | N/A    | 0 / 0         | 2.143 / 7.143  | Europe          | Documented               |
+| [Qwen3 Next 80B Instruct](https://artificialanalysis.ai/models/qwen3-next-80b-a3b-instruct) | N/A    | 0.10 / 1.10   | 2.143 / 17.143 | Europe          | Documented               |
+| [Qwen3.5 122B](https://artificialanalysis.ai/models/qwen3-5-122b-a10b)                      | N/A    | 0.40 / 3.20   | 3.143 / 31.429 | Europe          | Documented               |
+| [Llama 3.1 8B](https://artificialanalysis.ai/models/llama-3-1-instruct-8b)                  | N/A    | 0.14 / 0.15   | 2.143 / 6.429  | Unlisted        | Documented               |
+| [Llama 3.3 70B](https://artificialanalysis.ai/models/llama-3-3-instruct-70b)                | N/A    | 0.71 / 0.71   | 7.143 / 21.429 | Europe          | Documented               |
+| [Llama 4 Maverick](https://artificialanalysis.ai/models/llama-4-maverick)                   | N/A    | 0.25 / 1.00   | 7.143 / 21.429 | Europe          | Documented               |
+| [GLM 5.3 Flash](https://artificialanalysis.ai/models/glm-5-3-flash)                         | 28 max | 0.15 / 0.50   | 2.143 / 7.143  | Cross-Geo       | Documented               |
+| [DeepSeek V4.1 Flash 1017](https://artificialanalysis.ai/models/deepseek-v4-1-flash-1017)   | 32 max | 0.30 / 1.20   | 4.286 / 17.143 | Cross-Geo       | Documented               |
+| [Amazon Ergo 1.0](https://artificialanalysis.ai/models/amazon-ergo)                         | 38     | 1.00 / 3.00   | Free at launch | Cross-Geo       | Documented               |
+
+"Documented" means the provider supports [function calls](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling) and [streaming](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/api-reference). Test the combination through the SDK before enabling it. Databricks supports a subset of JSON Schema. Keep validation in openJII even when the provider accepts the schema. Databricks [scheduled the original DeepSeek V4.1 Flash for retirement on 19 November](https://docs.databricks.com/aws/en/release-notes/product/2026/october).
+
+The [AWS region table](https://docs.databricks.com/aws/en/unity-gateway/model-region-availability) lists the same routes for Frankfurt, Ireland and Paris. It omits Llama 3.1 8B from pay-per-token in all three. Cross-Geo entries require permission to process outside Europe. Disable cross-Geo processing for launch. The [Europe Geo](https://docs.databricks.com/aws/en/resources/databricks-geos) includes the EEA, Switzerland and the UK. If processing must stay strictly within the EU, obtain a narrower commitment before sending researcher content.
+
+[Databricks can store inputs and outputs](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/compliance) in the workspace region for up to 30 days for abuse and security investigations. Do not assume another host's zero-retention policy covers the Databricks route. Confirm that this is acceptable before rollout. Keep payload logging off.
+
+The [Databricks model terms](https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models) include Gemma's use policy, Meta's versioned community licenses and acceptable use policies, DeepSeek's MIT license and Amazon's Ergo license. [GPT OSS](https://huggingface.co/openai/gpt-oss-120b), [Qwen3 Next](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct) and [Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) publish Apache 2.0 weights. [GLM 5.3 Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) publishes MIT weights.
+
+### Sandbox evidence
+
+On 14 December 2026 the sandbox ran ten synthetic turns through Unity Gateway with `ai` 7.1.5 and `@ai-sdk/openai-compatible` 3.0.105. Each used the eight tool descriptions in `packages/mcp` at `25cfb3356`, the handlers' input schemas and canned results. Each model call allowed 520 output tokens at [low effort](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models). The run stopped after three model calls per turn.
+
+| Model and sample              | Answer returned | Exact tool sequence and arguments plus answer | Mean input / output tokens per answered turn | Median time to answer completion |
+| ----------------------------- | --------------- | --------------------------------------------- | -------------------------------------------- | -------------------------------- |
+| 20B, ten turns                | 9/10            | 7/10                                          | 2,769 / 62                                   | 680 ms                           |
+| 120B, three missed cases only | 3/3             | 1/3                                           | 3,513 / 72                                   | 812 ms                           |
+
+We compared the sequence and arguments of calls that reached the stub against the expected calls after applying schema defaults. All ten tool calls on 20B that reached the stub passed validation and used the expected tools. The smaller model narrowed a general search to experiments and requested 20 items when asked for one. It fetched the right item after a search but hit the call limit without answering. It respected a simulated refusal and drafted text without calling a tool. On replay, 120B finished the search and fetch but still changed search arguments and missed the page size.
+
+Median time to first answer text was 679 ms for the nine answered turns on 20B. All ten turns used 29,509 input and 695 output tokens across 20 requests, including the unfinished turn. At list rates that is 0.03249 DBU, or 0.00361 DBU per answered turn and 0.00464 DBU per fully correct turn. The three replays cost 0.02443 DBU. These figures exclude gateway charges. Canned results can hide wrong arguments and add almost no latency. This check measured neither live access control nor scientific accuracy.
+
+## Alternatives considered
+
+**Amazon Ergo 1.0** scored highest among the entries with a current index score. [Databricks serves it through Bedrock](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models) as `system.ai.amazon-ergo-1-0` on Unity Gateway only. Launch pricing waives token charges temporarily. [Direct Bedrock pricing](https://aws.amazon.com/products/ergo/pricing/) is USD 1 / 3 per million tokens globally or 1.10 / 3.30 for US routing. [AWS offers zero retention and zero operator access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html) but Frankfurt can only originate global requests. The [Bedrock SDK provider](https://ai-sdk.dev/providers/ai-sdk-providers/amazon-bedrock) supports Converse tools and streaming. Direct use would require AWS permissions and separate billing reconciliation. Neither route offers Europe-only processing for Ergo.
+
+**Databricks Apps** gives the loop its own scaling and deployment. One [Medium instance](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/compute-size) costs 0.5 DBU per running hour, or 360 DBU for 30 days continuously, plus inference. The [Python prototype](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/da85f3446287fdc7596d2e8ad4fe6efa3edf4ffd/apps/assistant-agent/agent_runtime.py#L12-L31) also required a shared secret and passed encrypted conversation state back through Nest each round. Its [panel stream](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/da85f3446287fdc7596d2e8ad4fe6efa3edf4ffd/apps/backend/src/assistant/core/assistant.service.ts#L212-L218) split an already finished answer. Nest needs its own tracing to replace the prototype's optional MLflow spans. Nest can load reviewed instrument instructions as versioned content.
+
+**Agent Bricks** offers managed coordination. The [legacy Supervisor Agent](https://docs.databricks.com/aws/en/agents/agent-bricks/multi-agent-supervisor) checks Databricks identities. Our shared service principal cannot convey each researcher's permissions on its own. Delegation to openJII and per-call budget checks would still need work. Individual Databricks agents can later sit behind authorized read tools.
+
+## Conclusion
+
+Use one backend loop and one active model per environment. Before inviting researchers, confirm the processing terms, verify usage attribution and exercise cancellation and the emergency stop through the deployed panel.
