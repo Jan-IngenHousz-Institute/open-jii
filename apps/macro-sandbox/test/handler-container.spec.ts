@@ -436,6 +436,17 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     });
   });
 
+  it("clamps a one-second request to ten seconds plus five for the wrapper", async () => {
+    const start = performance.now();
+    const response = await invoke(JAVASCRIPT_PORT, {
+      script: b64("while (true) {}"),
+      items: Array.from({ length: 20 }, (_, i) => ({ id: String(i), data: {} })),
+      timeout: 1,
+    });
+    expect(response).toMatchObject({ status: "error", errors: ["Execution timed out"] });
+    expect(performance.now() - start).toBeGreaterThanOrEqual(14_000);
+  }, 30_000);
+
   describe("javascript errors", () => {
     it.each([
       ["invalid_output", "Wrapper returned invalid JSON"],

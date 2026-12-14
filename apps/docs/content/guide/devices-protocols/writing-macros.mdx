@@ -27,8 +27,16 @@ it needs, then run the workbook with representative data.
 
 In a web workbook draft, run the macro cell as soon as you edit it. It runs the
 code and language shown in the cell, even while autosave is pending. If the cell
-hasn't loaded the code yet, it runs the latest saved macro. Experiments and data
-processing use the saved code and language pinned to the published workbook version.
+can't load the code, it runs the latest saved macro. When two cells share a macro,
+the last successful save determines the code for both cells. Publishing pins that
+saved code and language for experiments and data processing. Later edits leave
+published versions unchanged.
+
+Each measurement gets about one second of processing time. For the whole run,
+the web editor requests 30 seconds. The API accepts a timeout of 1 to 60 seconds.
+Python, JavaScript and R raise requests below 10 seconds to 10 and allow another
+5 seconds to start and finish the subprocess. The subprocess limit is therefore
+15 to 65 seconds, or 35 seconds by default.
 
 <PlatformCta path="/en-US/platform/macros/new">Create a macro</PlatformCta>
 
