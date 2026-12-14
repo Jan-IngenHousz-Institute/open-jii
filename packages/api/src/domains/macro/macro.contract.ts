@@ -79,7 +79,7 @@ export const macroContract = {
       path: "/api/v1/macros/execute-inline",
       successStatus: 200,
       description:
-        "Run the supplied macro without saving it. Browser sessions and personal API keys share per-user limits of 30 requests per minute and two simultaneous runs per server. The returned macro_id identifies this invocation only.",
+        "Run the supplied macro without saving it. Browser sessions and personal API keys share per-user limits of 600 requests per minute and two simultaneous runs per backend task. Each fleet-wide ceiling is the number of tasks times the corresponding limit. The returned macro_id identifies this invocation only.",
     })
     .input(zInlineMacroExecutionRequestBody)
     .output(zMacroExecutionResponse),

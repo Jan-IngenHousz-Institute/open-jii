@@ -31551,7 +31551,7 @@
                         "snapshot"
                       ],
                       "type": "string",
-                      "description": "Code supplied by the caller, a live saved macro or a published snapshot"
+                      "description": "Code supplied by the caller, a live saved macro or a published snapshot. The editor records a failed by-ID request as saved even when no code ran."
                     },
                     "codeHash": {
                       "type": "string",
@@ -31606,7 +31606,7 @@
     "/api/v1/macros/execute-inline": {
       "post": {
         "operationId": "macros.executeMacroInline",
-        "description": "Run the supplied macro without saving it. Browser sessions and personal API keys share per-user limits of 30 requests per minute and two simultaneous runs per server. The returned macro_id identifies this invocation only.",
+        "description": "Run the supplied macro without saving it. Browser sessions and personal API keys share per-user limits of 600 requests per minute and two simultaneous runs per backend task. Each fleet-wide ceiling is the number of tasks times the corresponding limit. The returned macro_id identifies this invocation only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -31695,7 +31695,7 @@
                         "snapshot"
                       ],
                       "type": "string",
-                      "description": "Code supplied by the caller, a live saved macro or a published snapshot"
+                      "description": "Code supplied by the caller, a live saved macro or a published snapshot. The editor records a failed by-ID request as saved even when no code ran."
                     },
                     "codeHash": {
                       "type": "string",
@@ -31857,7 +31857,7 @@
                               "snapshot"
                             ],
                             "type": "string",
-                            "description": "Code supplied by the caller, a live saved macro or a published snapshot"
+                            "description": "Code supplied by the caller, a live saved macro or a published snapshot. The editor records a failed by-ID request as saved even when no code ran."
                           },
                           "codeHash": {
                             "type": "string",

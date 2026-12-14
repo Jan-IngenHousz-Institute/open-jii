@@ -25,12 +25,16 @@ and optionally associate compatible protocols. You can also create or select a
 macro while adding a **Macro** cell to a workbook. Put the macro after the values
 it needs, then run the workbook with representative data.
 
-In a web workbook draft, run the macro cell as soon as you edit it. It runs the
-code and language shown in the cell, even while autosave is pending. If the cell
-can't load the code, it runs the latest saved macro. When two cells share a macro,
-the last successful save determines the code for both cells. Publishing pins that
-saved code and language for experiments and data processing. Later edits leave
-published versions unchanged.
+In a web workbook draft, run a macro as soon as you edit it, even while autosave
+is pending. Each cell runs the code it shows. A cell without unsaved edits picks
+up a save made in the other cell. Publishing pins the last successful save.
+Experiments and data processing use the code and language pinned to that version.
+If a draft cell has no source available, it runs the latest saved macro by ID.
+Clearing the editor leaves an empty draft. Running it shows an error.
+
+Browser sessions and personal API keys share a limit of 600 inline requests per
+minute and two simultaneous runs per user per backend task. The fleet-wide
+ceiling for each limit is the number of tasks times that limit.
 
 Each measurement gets about one second of processing time. For the whole run,
 the web editor requests 30 seconds. The API accepts a timeout of 1 to 60 seconds.
