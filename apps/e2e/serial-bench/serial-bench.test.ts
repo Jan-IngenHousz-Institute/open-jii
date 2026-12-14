@@ -136,16 +136,14 @@ describe("the simulated serial ports", () => {
     expect(await serial.getPorts()).toEqual([]);
   });
 
-  it("drops what the host writes to an unplugged unit", async () => {
+  it("fails a write to an unplugged unit, as a lost device does", async () => {
     const { bench, serial } = wiredBench();
     bench.choose("shouter");
     const port = await serial.requestPort();
     await port.open({ baudRate: 115200 });
     await bench.unplug("shouter");
 
-    await write(port, "par\n");
-    await bench.settled();
-
+    await expect(write(port, "par\n")).rejects.toMatchObject({ name: "NetworkError" });
     expect(bench.traffic("shouter")).toEqual([]);
   });
 });

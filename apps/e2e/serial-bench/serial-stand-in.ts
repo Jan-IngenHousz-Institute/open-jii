@@ -37,6 +37,7 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
     writable: WritableStream<Uint8Array> | null = null;
     isUnplugged = false;
     private controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+    private writer: WritableStreamDefaultController | null = null;
 
     constructor(private readonly portId: string) {
       super();
@@ -57,6 +58,9 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
         },
       });
       this.writable = new WritableStream<Uint8Array>({
+        start: (controller) => {
+          this.writer = controller;
+        },
         write: (chunk) => host.write(this.portId, decoder.decode(chunk, { stream: true })),
       });
       return Promise.resolve();
@@ -66,6 +70,7 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
       this.readable = null;
       this.writable = null;
       this.controller = null;
+      this.writer = null;
       return Promise.resolve();
     }
 
@@ -83,8 +88,11 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
 
     lose(): void {
       this.isUnplugged = true;
-      this.controller?.error(new DOMException("The device has been lost.", "NetworkError"));
+      const lost = new DOMException("The device has been lost.", "NetworkError");
+      this.controller?.error(lost);
+      this.writer?.error(lost);
       this.controller = null;
+      this.writer = null;
     }
   }
 
