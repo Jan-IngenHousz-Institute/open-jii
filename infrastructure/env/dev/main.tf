@@ -1141,6 +1141,10 @@ module "pipeline_hours" {
     {
       principal_application_id = local.node_service_principal_application_id
       permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = local.github_cicd_service_principal_application_id
+      permission_level         = "CAN_MANAGE"
     }
   ]
 
