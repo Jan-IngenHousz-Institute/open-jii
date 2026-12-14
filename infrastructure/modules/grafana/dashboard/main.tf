@@ -1437,8 +1437,9 @@ resource "grafana_rule_group" "page_regeneration" {
   folder_uid       = grafana_folder.folder.uid
   interval_seconds = 300
 
-  # Catalog entry 145. A page whose regeneration failed five times lands in the DLQ and keeps
-  # serving its old copy, and the DLQ holds it for 14 days, so any message there is the signal.
+  # Catalog entry 145. A page whose regeneration failed five times lands in the DLQ, which keeps it
+  # for 14 days. The rule fires when the count rises and clears an hour later, so one burst alerts
+  # once; the daily report's board stays red until the queue is purged.
   rule {
     name      = "Page Regeneration Failures"
     condition = "C"
@@ -1460,7 +1461,51 @@ resource "grafana_rule_group" "page_regeneration" {
       })
 
       relative_time_range {
-        from = 900
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "L"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "last"
+        refId      = "L"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "M"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "min"
+        refId      = "M"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
         to   = 0
       }
     }
@@ -1471,14 +1516,9 @@ resource "grafana_rule_group" "page_regeneration" {
       datasource_uid = "__expr__"
 
       model = jsonencode({
-        expression = "A"
-        type       = "reduce"
-        reducer    = "max"
+        expression = "$L - $M"
+        type       = "math"
         refId      = "B"
-        settings = {
-          mode             = "replaceNN"
-          replaceWithValue = 0
-        }
       })
 
       relative_time_range {
@@ -1509,7 +1549,7 @@ resource "grafana_rule_group" "page_regeneration" {
     for            = "5m"
 
     annotations = {
-      description      = "Pages failed to regenerate five times and wait in the revalidation DLQ, so visitors see their old copies."
+      description      = "New pages failed to regenerate five times and moved to the revalidation DLQ, so visitors see their old copies."
       summary          = "Web pages are failing to regenerate"
       runbook_url      = "${var.runbook_base_url}/docs/runbooks/web-regeneration-failures.md"
       __dashboardUid__ = local.heartbeat_daily_uid
