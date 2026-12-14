@@ -410,6 +410,37 @@ export const DOCUMENT_WRITES: readonly WriteOperation[] = [
     "Create or copy a workbook draft. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
     { keyed: true, replayAction: "read" },
   ),
+  write("macros", "updateMacro", "macro", "Edit a macro. Supply the expectedRevision you read.", {
+    revision: "expectedRevision",
+  }),
+  write(
+    "protocols",
+    "updateProtocol",
+    "protocol",
+    "Edit a protocol. Supply the expectedRevision you read.",
+    { revision: "expectedRevision" },
+  ),
+  write(
+    "workbooks",
+    "updateWorkbook",
+    "workbook",
+    "Edit a draft at expectedRevision. Existing experiment pins stay unchanged.",
+    { revision: "expectedRevision" },
+  ),
+  write(
+    "workbooks",
+    "publishWorkbookVersion",
+    "workbook",
+    "Publish the draft at expectedRevision. Pass idempotencyKey beside input and reuse it for retries.",
+    { keyed: true, revision: "expectedRevision", replayAction: "update" },
+  ),
+  write(
+    "experiments",
+    "setWorkbookVersion",
+    "experiment",
+    "Move the experiment from expectedVersionId to versionId. This changes what field devices run.",
+    { revision: "expectedVersionId" },
+  ),
 ];
 
 export const WRITE_OPERATIONS = DOCUMENT_WRITES;
