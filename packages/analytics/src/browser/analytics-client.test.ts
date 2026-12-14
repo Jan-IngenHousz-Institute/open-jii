@@ -253,3 +253,13 @@ it.each(["lab", "web"] as const)(
         expect(config.session_recording).not.toHaveProperty(field);
   },
 );
+
+it("blocks Lab portals outside protected content", () => {
+  const config = browserConfig(options, true, new AbortController().signal);
+  const { blockSelector } = config.session_recording;
+  for (const role of ["dialog", "alertdialog", "listbox", "menu", "tooltip"]) {
+    const portal = document.createElement("div");
+    portal.setAttribute("role", role);
+    expect(portal.matches(blockSelector ?? "none"), role).toBe(true);
+  }
+});

@@ -47,6 +47,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "save_campaign_params": false,
   "save_referrer": false,
   "session_recording": {
+    "blockSelector": "dialog,[role=dialog],[role=alertdialog],[role=listbox],[role=menu],[role=tooltip],[data-radix-popper-content-wrapper],[data-sonner-toast]",
     "captureCanvas": {
       "recordCanvas": false,
     },

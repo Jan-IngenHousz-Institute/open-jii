@@ -830,6 +830,7 @@ for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width, height: 900 });
       await signIn(page, "member");
       await page.goto(`${origin}/proposals/new?instrument=multispeq`);
+      await expect(page.locator("main.ph-no-capture")).toContainText("Title");
       await keyboardActivate(page, "Continue");
       await expect(page.getByRole("alert")).toContainText("Add a title, aim and setting");
       await keyboardWrite(page, "Title", "Accessible lab proposal");

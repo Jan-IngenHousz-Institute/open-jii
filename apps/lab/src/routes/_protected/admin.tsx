@@ -44,7 +44,11 @@ export const Route = createFileRoute("/_protected/admin")({
       <Outlet />
     </div>
   ),
-  errorComponent: AdminError,
+  errorComponent: (props) => (
+    <div className="ph-no-capture contents">
+      <AdminError {...props} />
+    </div>
+  ),
 });
 
 function AdminError({ error }: ErrorComponentProps) {

@@ -335,7 +335,9 @@ function Requests() {
         <p className="text-sm text-muted-foreground">{administration.message}</p>
       )}
       {search.tab === "proposals" && admin ? (
-        <ProposalQueue userId={session.user.id} view={search.view} filter={search.q} />
+        <div className="ph-no-capture contents">
+          <ProposalQueue userId={session.user.id} view={search.view} filter={search.q} />
+        </div>
       ) : search.tab === "upcoming" ? (
         <DataTable
           label="Upcoming reservations"

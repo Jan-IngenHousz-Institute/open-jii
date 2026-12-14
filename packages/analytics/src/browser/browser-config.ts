@@ -63,6 +63,8 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
         ? {
             maskAllInputs: true,
             maskTextSelector: "*",
+            blockSelector:
+              "dialog,[role=dialog],[role=alertdialog],[role=listbox],[role=menu],[role=tooltip],[data-radix-popper-content-wrapper],[data-sonner-toast]",
             maskAllElementAttributes: false,
             maskAttributeFn: (name: string, value: string) =>
               layoutAttributes.has(name) ? value : "***",

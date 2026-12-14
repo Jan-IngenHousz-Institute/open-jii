@@ -443,7 +443,7 @@ export function ProposalWizard({
   }
   if (initial && !["draft", "changes_requested"].includes(initial.proposal.status))
     return (
-      <main>
+      <main className="ph-no-capture">
         <h1>This proposal cannot be edited</h1>
         <Link to="/proposals/$id" params={{ id }}>
           View proposal
@@ -451,7 +451,7 @@ export function ProposalWizard({
       </main>
     );
   return (
-    <main>
+    <main className="ph-no-capture">
       <div>
         <h1>
           {initial?.proposal.status === "changes_requested" ? "Edit proposal" : "New proposal"}
