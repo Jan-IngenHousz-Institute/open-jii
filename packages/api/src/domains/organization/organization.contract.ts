@@ -3,6 +3,7 @@ import { oc } from "@orpc/contract";
 import {
   zGranteeTeamList,
   zGranteeTeamsPathParams,
+  zLinkOrganizationRorBody,
   zMyOrganizationList,
   zOrganizationDeletionBlockers,
   zOrganizationDirectory,
@@ -19,7 +20,8 @@ import {
 
 /**
  * Reads over the Better Auth organization models. Nobody is put on a roster from
- * here; the one write is the caller's own profile-display choice on a membership.
+ * here; the writes are the caller's own profile-display choice on a membership and
+ * an owner's ROR link.
  *
  * Joining an organization is always an invitation the recipient holds, whether or not
  * they already have an account — nobody joins an organization they did not ask to
@@ -104,6 +106,22 @@ export const organizationContract = {
     })
     .input(zOrganizationIdPathParam)
     .output(zOrganizationDeletionBlockers),
+  /**
+   * Links the organization to a ROR record and copies the named fields from it, in one
+   * write. Owner only. The record is read from ROR first, so only an identifier ROR lists
+   * as active is stored: 404 for one it does not know, 400 for one that is not active, and
+   * 409 `ROR_RECORD_CHANGED`, with nothing written, when a field named in `fill` differs
+   * from `shown`.
+   */
+  linkOrganizationRor: oc
+    .route({ method: "PUT", path: "/api/v1/organizations/{id}/ror", successStatus: 200 })
+    .input(zOrganizationIdPathParam.merge(zLinkOrganizationRorBody))
+    .output(zOrganizationProfile),
+  /** Removes the link and leaves every other field as it is. Owner only. */
+  unlinkOrganizationRor: oc
+    .route({ method: "DELETE", path: "/api/v1/organizations/{id}/ror", successStatus: 200 })
+    .input(zOrganizationIdPathParam)
+    .output(zOrganizationProfile),
   /** Teams with their members, for the teams surface. Members only. */
   listOrganizationTeams: oc
     .route({ method: "GET", path: "/api/v1/organizations/{id}/teams", successStatus: 200 })

@@ -61,6 +61,7 @@ describe("orpc contract surface", () => {
       "notifications",
       "organizations",
       "protocols",
+      "ror",
       "search",
       "sharing",
       "users",

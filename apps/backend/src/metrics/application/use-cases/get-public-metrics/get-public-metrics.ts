@@ -238,10 +238,13 @@ export class GetPublicMetricsUseCase {
       return organizations;
     }
 
+    // Organizations linked to one ROR record are one institution. The prefixes keep a ROR
+    // identifier from ever equalling an organization id.
     const distinct = new Set(
-      organizations.value
-        .map((row) => row.organizationId)
-        .filter((organizationId) => organizationId !== null),
+      organizations.value.flatMap((row) => {
+        if (row.organizationId === null) return [];
+        return [row.rorId === null ? `org:${row.organizationId}` : `ror:${row.rorId}`];
+      }),
     );
     return success(distinct.size);
   }

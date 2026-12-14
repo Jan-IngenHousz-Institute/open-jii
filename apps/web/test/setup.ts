@@ -193,7 +193,20 @@ vi.mock("@repo/i18n", () => ({
                                     },
                                   ),
                                 ].join(":")
-                              : key,
+                              : key.startsWith("organizations.ror.") && options
+                                ? [
+                                    key,
+                                    ...["count", "name", "organization", "field"].flatMap(
+                                      (name) => {
+                                        const value = options[name];
+                                        return typeof value === "string" ||
+                                          typeof value === "number"
+                                          ? [String(value)]
+                                          : [];
+                                      },
+                                    ),
+                                  ].join(":")
+                                : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

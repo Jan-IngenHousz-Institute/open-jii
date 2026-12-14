@@ -6,10 +6,10 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { experimentJoinCodesContract } from "@repo/api/domains/experiment/join-codes/experiment-join-codes.contract";
 
+import { SignedInUserThrottlerGuard } from "../../common/guards/signed-in-user-throttler.guard";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { RedeemJoinCodeUseCase } from "../application/use-cases/experiment-join-codes/redeem-join-code";
 import { ResolveJoinCodeUseCase } from "../application/use-cases/experiment-join-codes/resolve-join-code";
-import { JoinCodeThrottlerGuard } from "./join-code-throttler.guard";
 
 /**
  * The joiner's two routes, and the only surface from which the code space can be
@@ -18,7 +18,7 @@ import { JoinCodeThrottlerGuard } from "./join-code-throttler.guard";
  * and redeeming get a bucket each.
  */
 @Controller()
-@UseGuards(JoinCodeThrottlerGuard)
+@UseGuards(SignedInUserThrottlerGuard)
 @Throttle({ default: { limit: 10, ttl: 60_000 } })
 export class ExperimentJoinCodeRedemptionController {
   private readonly logger = new Logger(ExperimentJoinCodeRedemptionController.name);

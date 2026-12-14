@@ -1,7 +1,7 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
 import { fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@repo/ui/components/sidebar";
@@ -303,5 +303,27 @@ describe("<PeoplePicker />", () => {
     render(<Harness disabled />);
 
     expect(box()).toBeDisabled();
+  });
+
+  it("shows a caller's own failed line in place of the stock one", async () => {
+    render(
+      <Harness
+        status={{ isLoading: false, isError: true, onRetry: vi.fn() }}
+        errorMessage="The registry could not be reached"
+      />,
+    );
+
+    await userEvent.type(box(), "Cora");
+
+    expect(screen.getByText("The registry could not be reached")).toBeVisible();
+    expect(screen.queryByText("common.searchFailed")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "errors.tryAgain" })).toBeVisible();
+  });
+
+  it("hands its search box to a caller's ref", () => {
+    const inputRef = createRef<HTMLInputElement>();
+    render(<Harness inputRef={inputRef} />);
+
+    expect(inputRef.current).toBe(box());
   });
 });

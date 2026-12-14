@@ -1,6 +1,8 @@
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import type { Cache } from "cache-manager";
 
+import { eq, experiments, organizations } from "@repo/database";
+
 import { DatabricksAdapter } from "../../../../common/modules/databricks/databricks.adapter";
 import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -429,7 +431,7 @@ describe("GetPublicMetricsUseCase", () => {
   it("keeps a complete snapshot when a refresh's institution lookup fails", async () => {
     const repository = testApp.module.get(MetricsRepository);
     vi.spyOn(repository, "getExperimentOrganizations")
-      .mockResolvedValueOnce(success([{ experimentId, organizationId: "org-1" }]))
+      .mockResolvedValueOnce(success([{ experimentId, organizationId: "org-1", rorId: null }]))
       .mockResolvedValue(failure(AppError.internal("database down")));
     vi.spyOn(repository, "countPublicExperiments").mockResolvedValue(success(1));
     const lastLookup = vi.spyOn(repository, "countSharedExperiments").mockResolvedValue(success(1));
@@ -451,7 +453,7 @@ describe("GetPublicMetricsUseCase", () => {
     const repository = testApp.module.get(MetricsRepository);
     vi.spyOn(repository, "getExperimentOrganizations")
       .mockResolvedValueOnce(failure(AppError.internal("database down")))
-      .mockResolvedValue(success([{ experimentId, organizationId: "org-1" }]));
+      .mockResolvedValue(success([{ experimentId, organizationId: "org-1", rorId: null }]));
     vi.spyOn(repository, "countPublicExperiments").mockResolvedValue(success(1));
     const lastLookup = vi.spyOn(repository, "countSharedExperiments").mockResolvedValue(success(1));
     const cold = await useCase.execute();
@@ -551,5 +553,65 @@ describe("GetPublicMetricsUseCase", () => {
     assertSuccess(result);
     const kinds = result.value.captions.map((caption) => caption.kind);
     expect(kinds).not.toContain("milestone");
+  });
+  describe("institutions counted by ROR record", () => {
+    async function activeExperimentIn(organizationId: string, rorId: string | null) {
+      const userId = await testApp.createTestUser({});
+      await testApp.addOrganizationMember(organizationId, userId, "member");
+      await testApp.database
+        .update(organizations)
+        .set({ rorId })
+        .where(eq(organizations.id, organizationId));
+      const { experiment } = await testApp.createExperiment({
+        name: `Experiment ${crypto.randomUUID()}`,
+        userId,
+        organizationId,
+        visibility: "public",
+      });
+      return experiment.id;
+    }
+
+    async function institutionsFor(experimentIds: string[]) {
+      vi.spyOn(adapter, "getContributorPairs").mockResolvedValue(
+        success(experimentIds.map((id) => ({ experimentId: id, userId: "contributor-1" }))),
+      );
+      const result = await useCase.execute();
+      assertSuccess(result);
+      return result.value.community?.institutions30d;
+    }
+
+    it("counts two organizations linked to one record once", async () => {
+      const first = await activeExperimentIn(await testApp.createOrganization(), "04qw24q55");
+      const second = await activeExperimentIn(await testApp.createOrganization(), "04qw24q55");
+
+      expect(await institutionsFor([first, second])).toBe(1);
+    });
+
+    it("counts a linked and an unlinked organization twice", async () => {
+      const linked = await activeExperimentIn(await testApp.createOrganization(), "04qw24q55");
+      const unlinked = await activeExperimentIn(await testApp.createOrganization(), null);
+
+      expect(await institutionsFor([linked, unlinked])).toBe(2);
+    });
+
+    it("counts organizations as before when none is linked", async () => {
+      const organizationId = await testApp.createOrganization();
+      const first = await activeExperimentIn(organizationId, null);
+      const second = await activeExperimentIn(organizationId, null);
+      const other = await activeExperimentIn(await testApp.createOrganization(), null);
+
+      expect(await institutionsFor([first, second, other])).toBe(2);
+    });
+
+    it("ignores an experiment with no organization, as before", async () => {
+      const linked = await activeExperimentIn(await testApp.createOrganization(), "04qw24q55");
+      const orphan = await activeExperimentIn(await testApp.createOrganization(), null);
+      await testApp.database
+        .update(experiments)
+        .set({ organizationId: null })
+        .where(eq(experiments.id, orphan));
+
+      expect(await institutionsFor([linked, orphan])).toBe(1);
+    });
   });
 });

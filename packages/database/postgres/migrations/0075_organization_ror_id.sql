@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "ror_id" varchar(9);

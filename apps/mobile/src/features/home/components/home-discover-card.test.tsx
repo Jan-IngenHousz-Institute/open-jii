@@ -63,6 +63,7 @@ function organization(
     type: null,
     description: null,
     location: null,
+    rorId: null,
     memberCount: 12,
     resourceCount: 0,
     visibility: "public",

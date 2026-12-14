@@ -351,6 +351,7 @@ export class OrganizationRepository {
       description: string | null;
       website: string | null;
       location: string | null;
+      rorId: string | null;
       visibility: "private" | "public";
       memberCount: number;
       resourceCount: number;
@@ -368,6 +369,7 @@ export class OrganizationRepository {
           description: organizations.description,
           website: organizations.website,
           location: organizations.location,
+          rorId: organizations.rorId,
           visibility: organizations.visibility,
           memberCount: memberCountSql(),
           // The directory's own sum, so the profile and the listing pill report the
@@ -380,6 +382,27 @@ export class OrganizationRepository {
         .limit(1);
 
       return rows.length > 0 ? rows[0] : null;
+    });
+  }
+
+  /**
+   * Sets the ROR link and the fields filled from the record in one statement, so a link
+   * never lands without its fill. `null` unlinks; fields left out are not touched.
+   */
+  async updateRorLink(
+    organizationId: string,
+    values: {
+      rorId: string | null;
+      type?: OrganizationType;
+      location?: string;
+      website?: string;
+    },
+  ): Promise<Result<void>> {
+    return tryCatch(async () => {
+      await this.database
+        .update(organizations)
+        .set(values)
+        .where(eq(organizations.id, organizationId));
     });
   }
 
@@ -406,6 +429,7 @@ export class OrganizationRepository {
         slug: organizations.slug,
         logo: organizations.logo,
         location: organizations.location,
+        rorId: organizations.rorId,
         memberCount: memberCountSql(),
         resourceCount: resourceCountSql(this.database, userId),
         visibility: organizations.visibility,
