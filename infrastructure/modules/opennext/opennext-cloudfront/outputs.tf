@@ -22,3 +22,7 @@ output "origin_access_control_id" {
   description = "ID of the Origin Access Control"
   value       = aws_cloudfront_origin_access_control.s3_oac.id
 }
+
+output "analytics_edge" {
+  value = module.analytics_edge.config
+}

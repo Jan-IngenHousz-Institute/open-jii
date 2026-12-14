@@ -149,19 +149,23 @@ function handler(event) {
 EOT
 }
 
-resource "aws_cloudfront_function" "posthog_rewrite" {
-  name    = "${var.project_name}-posthog-rewrite"
-  runtime = "cloudfront-js-1.0"
-  comment = "Strip /ingest prefix for PostHog origin"
-  publish = true
-  code    = <<-EOT
-function handler(event) {
-  var request = event.request;
-  request.uri = request.uri.replace(/^\/ingest/, '');
-  return request;
+moved {
+  from = aws_cloudfront_function.posthog_rewrite
+  to   = module.analytics_edge.aws_cloudfront_function.posthog_rewrite
 }
-EOT
+
+moved {
+  from = aws_cloudfront_origin_request_policy.posthog_passthrough
+  to   = module.analytics_edge.aws_cloudfront_origin_request_policy.posthog_passthrough
 }
+
+module "analytics_edge" {
+  source         = "../../analytics-edge"
+  project_name   = var.project_name
+  environment    = var.analytics_environment
+  recording_gate = var.analytics_recording_gate
+}
+
 locals {
   # The proxy skips these extensions, so on the server a missing file reads as an unknown locale and
   # fails with a 500 instead of a 404.
@@ -242,29 +246,18 @@ resource "aws_cloudfront_distribution" "distribution" {
     }
   }
 
-  # PostHog ingest origin - direct passthrough to avoid body corruption
-  origin {
-    origin_id   = "PostHogIngest"
-    domain_name = "eu.i.posthog.com"
+  dynamic "origin" {
+    for_each = module.analytics_edge.config.routes
+    content {
+      origin_id   = origin.value.id
+      domain_name = origin.value.host
 
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "https-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
-    }
-  }
-
-  # PostHog static assets origin
-  origin {
-    origin_id   = "PostHogAssets"
-    domain_name = "eu-assets.i.posthog.com"
-
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "https-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
     }
   }
 
@@ -317,37 +310,24 @@ resource "aws_cloudfront_distribution" "distribution" {
     origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # Managed-AllViewerExceptHostHeader
   }
 
-  # Cache behavior for PostHog ingest routes - direct passthrough to PostHog
-  ordered_cache_behavior {
-    path_pattern           = "/ingest/static/*"
-    target_origin_id       = "PostHogAssets"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
+  dynamic "ordered_cache_behavior" {
+    for_each = module.analytics_edge.config.routes
+    iterator = route
+    content {
+      path_pattern               = route.value.pattern
+      target_origin_id           = route.value.id
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = route.value.methods
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = route.value.compress
+      cache_policy_id            = route.value.cache
+      origin_request_policy_id   = module.analytics_edge.config.request_id
+      response_headers_policy_id = module.analytics_edge.config.response_id
 
-    cache_policy_id = "658327ea-f89d-4fab-a63d-7e88639e58f6" # Managed-CachingOptimizedForUncompressedObjects
-
-    function_association {
-      event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.posthog_rewrite.arn
-    }
-  }
-
-  ordered_cache_behavior {
-    path_pattern           = "/ingest/*"
-    target_origin_id       = "PostHogIngest"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = false # Don't compress - PostHog sends pre-compressed gzip data
-
-    cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
-    origin_request_policy_id = aws_cloudfront_origin_request_policy.posthog_passthrough.id
-
-    function_association {
-      event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.posthog_rewrite.arn
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = module.analytics_edge.config.viewer_arn
+      }
     }
   }
 
@@ -564,24 +544,3 @@ resource "aws_cloudfront_cache_policy" "image_cache_policy" {
     }
   }
 }
-
-# Origin Request Policy for PostHog passthrough
-# Forwards query strings, content-type, and cookies but NOT the Host header
-# so CloudFront uses the origin domain (eu.i.posthog.com) as Host
-resource "aws_cloudfront_origin_request_policy" "posthog_passthrough" {
-  name    = "${var.project_name}-posthog-passthrough"
-  comment = "Forward query strings and content-type to PostHog without Host header"
-  headers_config {
-    header_behavior = "whitelist"
-    headers {
-      items = ["content-type", "origin"]
-    }
-  }
-  cookies_config {
-    cookie_behavior = "none"
-  }
-  query_strings_config {
-    query_string_behavior = "all"
-  }
-}
-

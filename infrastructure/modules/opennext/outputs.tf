@@ -165,3 +165,7 @@ output "revalidation_function_role_arn" {
   description = "ARN of the revalidation Lambda function's IAM role"
   value       = module.revalidate_function.role_arn
 }
+
+output "analytics_edge" {
+  value = module.cloudfront.analytics_edge
+}

@@ -82,3 +82,6 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "analytics_environment" { type = string }
+variable "analytics_recording_gate" { type = bool }

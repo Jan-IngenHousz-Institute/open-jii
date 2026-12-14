@@ -296,3 +296,12 @@ variable "secrets_extension_layer_arn" {
   default = "arn:aws:lambda:eu-central-1:187925254637:layer:AWS-Parameters-and-Secrets-Lambda-Extension-Arm64:187"
 }
 
+variable "analytics_recording_gate" {
+  type    = bool
+  default = false
+}
+
+variable "analytics_environment" {
+  type    = string
+  default = null
+}

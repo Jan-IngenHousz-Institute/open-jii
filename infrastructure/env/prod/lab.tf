@@ -113,3 +113,8 @@ module "lab" {
   runtime_generation   = var.lab_runtime_generation
   seed_gate            = jsonencode(jsondecode(file("${path.module}/seeds-gate.json")))
 }
+
+variable "analytics_recording_gate" {
+  type    = bool
+  default = false
+}

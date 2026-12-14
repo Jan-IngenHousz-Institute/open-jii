@@ -740,6 +740,8 @@ module "docs_cloudfront" {
 module "opennext" {
   source = "../../modules/opennext"
 
+  analytics_environment = var.primary_environment
+
   project_name = "open-jii"
   environment  = var.environment
   region       = var.aws_region

@@ -2565,6 +2565,8 @@ module "opennext_waf" {
 module "opennext" {
   source = "../../modules/opennext"
 
+  analytics_recording_gate = var.analytics_recording_gate
+
   project_name = "open-jii"
   environment  = var.environment
   region       = var.aws_region
