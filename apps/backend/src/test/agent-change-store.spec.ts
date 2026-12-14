@@ -14,12 +14,14 @@ import {
   organizationMembers,
   resourceGrants,
   sql,
+  users,
   workbooks,
 } from "@repo/database";
 
 import { AgentChangeStore } from "../agent-changes/agent-change-store.service";
 import { digest } from "../agent-changes/digest";
 import { boundReport } from "../agent-changes/run-report";
+import { AuthorizationService } from "../authorization/authorization.service";
 import { MCP_CHANGE_STORE } from "../mcp/operation-tools";
 import { TestHarness } from "./test-harness";
 
@@ -440,6 +442,28 @@ it("reads private reports only as the signed-in runner, even on a public workboo
   const response = await app.get(path).withAuth(userId).query({ runId }).expect(200);
   expect(zRunResult.parse(response.body)).toEqual(result);
   expect(response.headers["cache-control"]).toContain("no-store");
+});
+
+it("reads reports without taking account or workbook row locks", async () => {
+  const first = await store.recordRunResult(userId, report());
+  const auth = app.module.get(AuthorizationService);
+  const check = vi.spyOn(auth, "can").mockImplementationOnce(async (...args) => {
+    check.mockRestore();
+    await app.database.transaction(async (tx) => {
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for("update", { noWait: true });
+      await tx
+        .select({ id: workbooks.id })
+        .from(workbooks)
+        .where(eq(workbooks.id, workbookId))
+        .for("update", { noWait: true });
+    });
+    return auth.can(...args);
+  });
+  expect(await store.getRunResult(userId, { workbookId })).toEqual(first);
 });
 
 it("returns the latest run by receipt time and looks up older runs by ID", async () => {

@@ -228,9 +228,10 @@ export class AgentChangeStore implements McpChangeStore {
     };
   }
 
-  private async workbookAccess(tx: Transaction, userId: string, workbookId: string) {
-    if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) denied();
-    const rows = await tx
+  private async workbookAccess(tx: Transaction, userId: string, workbookId: string, lock: boolean) {
+    if (lock && !(await lockUserAccount(tx, userId))) denied();
+    if (!(await isLivingUser(tx, userId))) denied();
+    const query = tx
       .select({ organizationId: workbooks.organizationId })
       .from(workbooks)
       .innerJoin(
@@ -240,8 +241,8 @@ export class AgentChangeStore implements McpChangeStore {
           eq(organizationMembers.userId, userId),
         ),
       )
-      .where(eq(workbooks.id, workbookId))
-      .for("share");
+      .where(eq(workbooks.id, workbookId));
+    const rows = await (lock ? query.for("share") : query);
     const row = rows.at(0);
     if (!row?.organizationId) denied();
     const access = await this.auth.can(
@@ -256,7 +257,7 @@ export class AgentChangeStore implements McpChangeStore {
   async recordRunResult(ranBy: string, input: RecordRunResult) {
     const { workbookId, runId } = input;
     return this.db.transaction(async (tx) => {
-      const organizationId = await this.workbookAccess(tx, ranBy, workbookId);
+      const organizationId = await this.workbookAccess(tx, ranBy, workbookId, true);
       await lockRequest(tx, [ranBy, workbookId, runId]);
       const requestHash = digest(input);
       const matches = await tx
@@ -309,7 +310,7 @@ export class AgentChangeStore implements McpChangeStore {
     { workbookId, runId }: { workbookId: string; runId?: string },
   ) {
     return this.db.transaction(async (tx) => {
-      const organizationId = await this.workbookAccess(tx, userId, workbookId);
+      const organizationId = await this.workbookAccess(tx, userId, workbookId, false);
       const rows = await tx
         .select()
         .from(agentRunResults)
