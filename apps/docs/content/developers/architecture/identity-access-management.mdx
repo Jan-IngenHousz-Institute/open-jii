@@ -167,8 +167,12 @@ even if they cannot open the original protocol or macro.
 
 The encoded request path, including the query string, can be at most 8,192
 bytes. The tool waits up to ten seconds for the API and accepts responses up
-to 1 MiB. If a list is too large, narrow the search or request a smaller page
-with `page` and `pageSize`.
+to 1 MiB.
+
+If `protocols.listProtocols`, `macros.listMacros` or `workbooks.listWorkbooks`
+returns too much data, narrow the results with `search` or request a smaller
+page with `page` and `pageSize`. The two compatibility lists and the workbook
+version list do not support search or pagination.
 
 ### Personal API keys
 
