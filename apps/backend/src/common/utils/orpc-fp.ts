@@ -1,6 +1,8 @@
 import type { Logger } from "@nestjs/common";
 import { ORPCError } from "@orpc/server";
 
+import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+
 import { ProtocolValidationError } from "./fp-utils";
 import type { AppError, Failure } from "./fp-utils";
 
@@ -41,13 +43,35 @@ export function throwOrpcError(
       data: {
         code: error.code,
         ...(error instanceof ProtocolValidationError ? { issues: error.issues } : {}),
-        ...(process.env.NODE_ENV !== "production" && error.details
-          ? { details: error.details }
-          : {}),
+        ...clientDetails(error, logger),
       },
     }),
     { status: error.statusCode },
   );
+}
+
+/**
+ * A listed reason code sends the values its schema declares in every environment; any other
+ * error sends its details only outside production. A listed code whose values do not parse
+ * still goes out as the refusal it is, without values.
+ */
+function clientDetails(error: AppError, logger: Logger): { details?: unknown } {
+  if (!isReasonCode(error.code)) {
+    const isDevelopment = process.env.NODE_ENV !== "production";
+    return isDevelopment && error.details ? { details: error.details } : {};
+  }
+
+  const values = REASON_CODES[error.code].safeParse(error.details);
+  if (!values.success) {
+    logger.error({
+      msg: "Reason code values do not match the contract",
+      errorCode: error.code,
+      issues: values.error.issues,
+    });
+    return {};
+  }
+
+  return { details: values.data };
 }
 
 export function throwOrpcFailure(
