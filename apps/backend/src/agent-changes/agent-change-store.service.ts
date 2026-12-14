@@ -30,18 +30,11 @@ import {
 import type { DatabaseInstance, Transaction } from "@repo/database";
 
 import { AuthorizationService } from "../authorization/authorization.service";
+import type { McpChangeStore } from "../mcp/operation-tools";
 import { digest } from "./digest";
 import { boundReport } from "./run-report";
 
-type StartWrite = Pick<
-  AgentWrite,
-  "userId" | "clientId" | "clientName" | "operation" | "targetKind"
-> & {
-  targetId?: string;
-  beforeRevision?: string;
-  idempotencyKey?: string;
-  input: unknown;
-};
+type StartWrite = Parameters<McpChangeStore["begin"]>[0];
 type FinishWrite =
   | { outcome: "failed" }
   | {
@@ -88,7 +81,7 @@ function asResult(row: typeof agentRunResults.$inferSelect) {
 }
 
 @Injectable()
-export class AgentChangeStore {
+export class AgentChangeStore implements McpChangeStore {
   constructor(
     @Inject("DATABASE") private readonly db: DatabaseInstance,
     private readonly auth: AuthorizationService,

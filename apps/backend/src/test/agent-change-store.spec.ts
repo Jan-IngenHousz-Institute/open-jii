@@ -101,6 +101,24 @@ it("reserves one pending write, replays a finished result and rejects changed in
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
 
+it("logs unversioned writes but denies replay without a resource access check", async () => {
+  const request = { ...write(), operation: "teams.createTeam", targetKind: "team" as const };
+  const started = await store.begin(request);
+  if (started.replayed) throw new Error("Unexpected replay");
+  const targetId = randomUUID();
+  await store.finish(started.writeId, {
+    outcome: "succeeded",
+    targetId,
+    afterRevision: null,
+    response: { id: targetId },
+  });
+  const page = await store.listForClient(userId, request.clientId);
+  expect(page.items).toMatchObject([
+    { targetKind: "team", targetId, beforeRevision: null, afterRevision: null },
+  ]);
+  await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
 it("allows retry after a confirmed failure and expires activity with its replay records", async () => {
   const request = write();
   const first = await store.begin(request);
