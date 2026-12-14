@@ -1,0 +1,123 @@
+import type { ZodType } from "zod";
+
+import { redactRequestUrl } from "../redact-url.ts";
+import type { Environment } from "./consent.ts";
+
+export type Registry = Record<string, ZodType<Record<string, unknown>>>;
+export function defineEvents<T extends Registry>(events: T): T {
+  return events;
+}
+export interface BrowserOptions {
+  environment: Environment;
+  service: "web" | "lab";
+  events: Registry;
+  routeTemplate: (pathname: string) => string;
+}
+export interface CapturedEvent {
+  event: string;
+  properties: Record<string, unknown>;
+  $set?: Record<string, unknown>;
+  $set_once?: Record<string, unknown>;
+}
+
+const campaigns = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]);
+export function scrub(text: string) {
+  return text
+    .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
+    .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")
+    .replace(/\b[A-Z][A-Z0-9]{1,15}-\d{3,}\b/gi, "[tag]")
+    .replace(/([a-z]+:\/\/[^\s?#]+)[?#][^\s]*/gi, "$1");
+}
+
+export function templateUrl(raw: string, route: BrowserOptions["routeTemplate"], campaign = false) {
+  try {
+    const url = new URL(redactRequestUrl(raw), location.origin);
+    if (!["https:", "http:"].includes(url.protocol)) return "";
+    const query = new URLSearchParams();
+    if (campaign)
+      for (const [key, value] of url.searchParams)
+        if (campaigns.has(key)) query.set(key, scrub(value));
+    return url.origin + route(url.pathname) + (query.size ? "?" + query.toString() : "");
+  } catch {
+    return "";
+  }
+}
+
+function clean(
+  value: unknown,
+  route: BrowserOptions["routeTemplate"],
+  exception = false,
+  key = "",
+): unknown {
+  if (Array.isArray(value)) return value.map((item) => clean(item, route, exception, key));
+  if (typeof value === "string") {
+    if (/referrer$/i.test(key) && value !== "$direct") {
+      try {
+        return new URL(value).origin;
+      } catch {
+        return "";
+      }
+    }
+    if (/pathname$/i.test(key)) return route(value.split(/[?#]/)[0]);
+    if (/url$|href$/i.test(key)) return templateUrl(value, route, true);
+    return exception ? scrub(value) : value;
+  }
+  if (!value || typeof value !== "object" || value instanceof Date) return value;
+  const result: Record<string, unknown> = {};
+  for (const [field, item] of Object.entries(value)) {
+    if (field === "$ip" || field === "title" || field === "__proto__") continue;
+    const name = /^https?:\/\//.test(field) ? templateUrl(field, route, true) : field;
+    result[name] = clean(item, route, exception || field.startsWith("$exception"), field);
+  }
+  return result;
+}
+
+export function shapeEvent(
+  { events, environment, service, routeTemplate }: BrowserOptions,
+  accepted: boolean,
+) {
+  return <T extends CapturedEvent>(event: T | null): T | null => {
+    if (!event || environment === "local") return null;
+    const p = event.properties;
+    if (
+      !accepted &&
+      (p.distinct_id !== "$posthog_cookieless" ||
+        p.$cookieless_mode !== true ||
+        event.event === "$snapshot" ||
+        event.event === "$identify")
+    )
+      return null;
+    if (!event.event.startsWith("$")) {
+      if (!Object.hasOwn(events, event.event)) return null;
+      const parsed = events[event.event].safeParse(p);
+      if (!parsed.success) return null;
+      for (const field of Object.keys(p))
+        if (!field.startsWith("$") && field !== "token" && field !== "distinct_id") delete p[field];
+      Object.assign(p, parsed.data);
+    }
+    if (event.event !== "$snapshot") {
+      if (document.referrer) {
+        const origin = new URL(document.referrer);
+        p.$referrer = origin.origin;
+        p.$referring_domain = origin.hostname;
+      }
+      for (const [name, value] of new URLSearchParams(location.search))
+        if (campaigns.has(name)) p[name] = scrub(value);
+    }
+    const shaped =
+      event.event === "$snapshot"
+        ? event
+        : (clean(event, routeTemplate, event.event === "$exception") as T);
+    delete shaped.properties.$ip;
+    if (!accepted) {
+      delete shaped.$set;
+      delete shaped.$set_once;
+      delete shaped.properties.$set;
+      delete shaped.properties.$set_once;
+    }
+    Object.assign(shaped.properties, { environment, service });
+    if (service === "lab" && event.event !== "$snapshot")
+      shaped.properties.page = routeTemplate(location.pathname);
+    return shaped;
+  };
+}

@@ -9,6 +9,42 @@
     "./server": {
       "types": "./src/server.ts",
       "default": "./dist/server.js"
+    },
+    "./browser/client": {
+      "types": "./src/browser/analytics-client.ts",
+      "default": "./dist/browser/analytics-client.js"
+    },
+    "./browser/consent": {
+      "types": "./src/browser/consent.ts",
+      "default": "./dist/browser/consent.js"
+    },
+    "./browser/consent-migration": {
+      "types": "./src/browser/consent-migration.ts",
+      "default": "./dist/browser/consent-migration.js"
+    },
+    "./browser/public-key": {
+      "types": "./src/browser/public-key.ts",
+      "default": "./dist/browser/public-key.js"
+    },
+    "./browser/config": {
+      "types": "./src/browser/browser-config.ts",
+      "default": "./dist/browser/browser-config.js"
+    },
+    "./browser/shape-event": {
+      "types": "./src/browser/shape-event.ts",
+      "default": "./dist/browser/shape-event.js"
+    },
+    "./feature-flags": {
+      "types": "./src/feature-flags.ts",
+      "default": "./dist/feature-flags.js"
+    },
+    "./react": {
+      "types": "./src/react/use-analytics.ts",
+      "default": "./dist/react/use-analytics.js"
+    },
+    "./testing": {
+      "types": "./src/browser/fake-sdk.ts",
+      "default": "./dist/browser/fake-sdk.js"
     }
   },
   "private": true,
@@ -30,13 +66,17 @@
   },
   "peerDependencies": {
     "posthog-js": "^1.458.9",
-    "posthog-node": "^5.51.4"
+    "posthog-node": "^5.51.4",
+    "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
     "posthog-js": {
       "optional": true
     },
     "posthog-node": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },
@@ -49,6 +89,9 @@
     "posthog-js": "catalog:",
     "posthog-node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:testing"
+    "vitest": "catalog:testing",
+    "happy-dom": "21.0.4",
+    "react": "catalog:react19",
+    "@types/react": "catalog:react19"
   }
 }

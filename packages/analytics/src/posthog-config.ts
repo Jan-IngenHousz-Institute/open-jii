@@ -40,7 +40,7 @@ const maskRecordedRequest = <T extends RecordedNetworkRequest>(request: T): T =>
 });
 
 /** The `service` property every app puts on its events, so one project can tell them apart. */
-export type PostHogService = "web" | "backend" | "mobile";
+export type PostHogService = "web" | "backend" | "mobile" | "lab";
 
 /**
  * PostHog configuration interface for environment variables

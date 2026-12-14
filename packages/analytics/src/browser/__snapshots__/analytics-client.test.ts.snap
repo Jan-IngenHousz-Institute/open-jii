@@ -1,0 +1,58 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pins the shared recorder and transport configuration 1`] = `
+{
+  "api_host": "/ingest",
+  "autocapture": true,
+  "before_send": [Function],
+  "capture_dead_clicks": false,
+  "capture_exceptions": {
+    "capture_console_errors": false,
+    "capture_unhandled_errors": true,
+    "capture_unhandled_rejections": true,
+  },
+  "capture_pageleave": true,
+  "capture_pageview": "history_change",
+  "capture_webmcp": false,
+  "consent_persistence_name": "openjii_analytics_consent",
+  "cookie_expiration": 365,
+  "cookieless_mode": "on_reject",
+  "cross_subdomain_cookie": true,
+  "custom_personal_data_properties": [
+    "token",
+  ],
+  "disable_capture_url_hashes": true,
+  "disable_conversations": true,
+  "disable_external_dependency_loading": false,
+  "disable_product_tours": true,
+  "disable_session_recording": false,
+  "disable_surveys": true,
+  "disable_web_experiments": true,
+  "enable_recording_console_log": false,
+  "fetch_options": {
+    "cache": "no-store",
+    "credentials": "same-origin",
+    "signal": undefined,
+  },
+  "ip": false,
+  "mask_all_element_attributes": true,
+  "mask_all_text": true,
+  "mask_personal_data_properties": true,
+  "opt_out_capturing_by_default": true,
+  "opt_out_capturing_persistence_type": "cookie",
+  "persistence": "localStorage+cookie",
+  "person_profiles": "identified_only",
+  "save_campaign_params": false,
+  "save_referrer": false,
+  "session_recording": {
+    "maskAllElementAttributes": true,
+    "maskAllInputs": true,
+    "maskCapturedNetworkRequestFn": [Function],
+    "maskTextSelector": ".ph-mask",
+    "recordBody": false,
+    "recordHeaders": false,
+  },
+  "strict_script_versioning": true,
+  "ui_host": "https://eu.posthog.com",
+}
+`;

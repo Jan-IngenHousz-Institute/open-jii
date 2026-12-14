@@ -1,0 +1,233 @@
+// @vitest-environment happy-dom
+// @vitest-environment-options {"url":"https://lab.openjii.org/"}
+import { afterEach, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { AnalyticsClient } from "./analytics-client.ts";
+import type { BrowserSdk } from "./analytics-client.ts";
+import { browserConfig } from "./browser-config.ts";
+import { migrateLegacyConsent } from "./consent-migration.ts";
+import {
+  consentCookie,
+  consentCookieName,
+  readConsent,
+  storeCookie,
+  writeConsent,
+} from "./consent.ts";
+import { fakeSdk } from "./fake-sdk.ts";
+import { publicAnalyticsKey } from "./public-key.ts";
+import { defineEvents, shapeEvent } from "./shape-event.ts";
+
+const key = "phc_fixture";
+const cookie = consentCookie("prod");
+const options = {
+  key,
+  environment: "prod" as const,
+  service: "lab" as const,
+  routeTemplate: (path: string) => (path.startsWith("/assets/") ? "/assets/:tag" : "/other"),
+  events: defineEvents({ checkout: z.object({ quantity: z.number().int() }) }),
+};
+let disconnect: (() => void) | undefined;
+afterEach(() => {
+  disconnect?.();
+  disconnect = undefined;
+  storeCookie(cookie, "");
+  storeCookie({ ...cookie, name: cookie.name + "_out_at" }, "");
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("limits public configuration to non-placeholder project tokens", () => {
+  for (const value of [
+    undefined,
+    "phc_0000",
+    "phx_private",
+    "phs_private",
+    "phc_",
+    "phc_a/",
+    "phc_" + "a".repeat(257),
+  ])
+    expect(publicAnalyticsKey({ POSTHOG_KEY: value })).toBe("");
+  expect(publicAnalyticsKey({ POSTHOG_KEY: " " + key + " " })).toBe(key);
+  expect(consentCookieName("dev")).toBe("openjii_analytics_consent_dev");
+  expect(consentCookie("local").domain).toBeUndefined();
+  expect(readConsent("x=1; x=0", "x")).toBe("declined");
+});
+it("pins the shared recorder and transport configuration", () => {
+  const config = browserConfig(options, true, new AbortController().signal);
+  expect({
+    ...config,
+    fetch_options: { ...config.fetch_options, signal: undefined },
+  }).toMatchSnapshot();
+  expect(
+    config.session_recording.maskCapturedNetworkRequestFn({
+      name: "https://lab.openjii.org/assets/AMB-0001?q=name",
+    }),
+  ).toEqual({ name: "https://lab.openjii.org/assets/:tag" });
+});
+
+for (const host of ["lab.openjii.org", "openjii.org"]) {
+  it("migrates all 81 combinations on " + host, () => {
+    (window as unknown as { happyDOM: { setURL: (url: string) => void } }).happyDOM.setURL(
+      "https://" + host + "/",
+    );
+    for (const shared of ["", "1", "0"])
+      for (const lab of ["", "1", "0"])
+        for (const web of ["", "accepted", "rejected"])
+          for (const sdk of ["", "1", "0"]) {
+            storeCookie(cookie, shared);
+            const old = (name: string, value: string) => storeCookie({ name, secure: true }, value);
+            old("equipment_analytics_consent", lab);
+            old("equipment_analytics_consent_out_at", "11");
+            old("jii_cookie_consent", web);
+            const storage = "__ph_opt_in_out_" + key;
+            if (sdk) localStorage.setItem(storage, sdk);
+            localStorage.setItem(storage + "_out_at", "11");
+            migrateLegacyConsent(cookie, key);
+            const decline = web === "rejected" || [shared, lab, sdk].includes("0");
+            expect(readConsent(document.cookie, cookie.name)).toBe(
+              decline ? "declined" : shared === "1" ? "accepted" : "pending",
+            );
+            expect(document.cookie).not.toMatch(/equipment_|jii_cookie/);
+            expect(localStorage.length).toBe(0);
+          }
+  });
+}
+
+it("validates named properties and shapes URLs, exceptions and referrers", () => {
+  const shape = shapeEvent(options, true);
+  expect(shape({ event: "unknown", properties: {} })).toBeNull();
+  expect(shape({ event: "checkout", properties: { quantity: "oops" } })).toBeNull();
+  const properties = {
+    quantity: 1,
+    secret: "extra",
+    $ip: "unknown",
+    $current_url: "https://lab.openjii.org/assets/AMB-0001?utm_source=mail&q=test#frag",
+    $referrer: "https://example.test/a?token=secret",
+  };
+  expect(shape({ event: "checkout", properties })?.properties).toEqual({
+    quantity: 1,
+    $current_url: "https://lab.openjii.org/assets/:tag?utm_source=mail",
+    $referrer: "https://example.test",
+    environment: "prod",
+    service: "lab",
+    page: "/other",
+  });
+  const event = {
+    event: "$exception",
+    properties: {
+      $exception_list: [
+        {
+          value: "Fail " + "person" + "@example.test AMB-0001",
+          stacktrace: { frames: [{ filename: "bundle.js", function: "read" }] },
+        },
+      ],
+    },
+  };
+  const result = JSON.stringify(shape(event));
+  expect(result).toContain("bundle.js");
+  expect(result).toContain("Fail [email] [tag]");
+  expect(shapeEvent({ ...options, environment: "local" }, true)(event)).toBeNull();
+  expect(shapeEvent(options, false)(event)).toBeNull();
+});
+
+it("applies a choice made during import and drops stale generations", async () => {
+  let resolve!: (sdk: BrowserSdk) => void;
+  const deferred = new Promise<BrowserSdk>((done) => {
+    resolve = done;
+  });
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => deferred });
+  disconnect = client.connect();
+  client.setUser({ id: "member" });
+  client.choose(true);
+  resolve(sdk);
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(1));
+  expect(sdk.init.mock.calls[0][1].persistence).toBe("localStorage+cookie");
+  expect(sdk.identify).toHaveBeenCalledWith("member", undefined);
+  client.capture("checkout", { quantity: 1 });
+  expect(sdk.capture).toHaveBeenCalledWith("checkout", { quantity: 1 });
+  client.choose(false);
+  expect(sdk.init.mock.calls[0][1].fetch_options.signal.aborted).toBe(true);
+  expect(sdk.shutdown).toHaveBeenCalled();
+  expect(document.cookie).toContain(cookie.name + "_out_at=");
+});
+
+it("reconciles focus, page restoration, expiry, sign-out and flags", async () => {
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  const user = { id: "member", email: "member" + "@example.test" };
+  client.setUser(user);
+  client.setFlagProperties({ email: user.email, organizationIds: ["org"] });
+  await vi.waitFor(() =>
+    expect(sdk.setPersonPropertiesForFlags).toHaveBeenCalledWith({ organization_ids: "org" }, true),
+  );
+  expect(sdk.identify).not.toHaveBeenCalled();
+  expect(client.isFeatureEnabled("feature")).toBe(true);
+  writeConsent("accepted", cookie);
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(sdk.identify).toHaveBeenCalled());
+  expect(sdk.setPersonProperties).toHaveBeenCalledWith({
+    email: user.email,
+    organization_ids: "org",
+  });
+  client.setUser(null);
+  expect(client.active).toBe(true);
+  sessionStorage.setItem("ph_" + key + "_window_id", "old");
+  localStorage.setItem("ph_" + key + "_posthog", "old");
+  storeCookie(cookie, "");
+  window.dispatchEvent(new Event("pageshow"));
+  expect(client.consent).toBe("pending");
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it("the installed SDK reads the same cookie and captures without storage after decline", async () => {
+  vi.spyOn(window, "fetch").mockImplementation(() => Promise.resolve(Response.json({})));
+  vi.spyOn(window.navigator, "sendBeacon").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(Response.json({})));
+  const { PostHog } = await import("posthog-js");
+  const sdk = new PostHog();
+  const config = browserConfig(options, false, new AbortController().signal);
+  writeConsent("declined", cookie);
+  sdk.init(key, {
+    ...config,
+    opt_out_useragent_filter: true,
+    disable_external_dependency_loading: true,
+  });
+  expect(sdk.has_opted_out_capturing()).toBe(true);
+  expect(sdk.capture("$pageview")?.properties).toMatchObject({
+    $cookieless_mode: true,
+    distinct_id: "$posthog_cookieless",
+    service: "lab",
+  });
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+  writeConsent("accepted", cookie);
+  expect(sdk.has_opted_out_capturing()).toBe(false);
+  await sdk.shutdown();
+});
+
+it("validates data-attr actions and rejects email as an identity", async () => {
+  const sdk = fakeSdk();
+  writeConsent("accepted", cookie);
+  const client = new AnalyticsClient({
+    ...options,
+    events: { ui_clicked: z.object({ action: z.literal("checkout") }) },
+    load: () => Promise.resolve(sdk),
+  });
+  disconnect = client.connect();
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalled());
+  client.setUser({ id: "user" + "@example.test" });
+  expect(sdk.identify).not.toHaveBeenCalled();
+  const host = document.createElement("div");
+  host.innerHTML =
+    '<button data-attr="checkout"><span>private</span></button><button data-attr="unknown">Secret</button><input data-attr="checkout">';
+  document.body.append(host);
+  host.querySelector("span")?.click();
+  host.querySelectorAll("button")[1].click();
+  host.querySelector("input")?.click();
+  expect(sdk.capture.mock.calls).toEqual([["ui_clicked", { action: "checkout" }]]);
+  host.remove();
+});

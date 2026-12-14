@@ -1,0 +1,241 @@
+import type { input } from "zod";
+
+import { flagPersonProperties } from "../feature-flags.ts";
+import { browserConfig } from "./browser-config.ts";
+import { clearAnalyticsStorage, migrateLegacyConsent } from "./consent-migration.ts";
+import { consentCookie, readConsent, writeConsent, values } from "./consent.ts";
+import type { AnalyticsConsent } from "./consent.ts";
+import { publicAnalyticsKey } from "./public-key.ts";
+import type { BrowserOptions, Registry } from "./shape-event.ts";
+
+export interface BrowserSdk {
+  init(key: string, config: ReturnType<typeof browserConfig>): void;
+  identify(id: string, properties?: Record<string, string>): void;
+  get_property(key: string): unknown;
+  capture(name: string, properties?: Record<string, unknown>): unknown;
+  captureException(error: unknown, properties?: Record<string, string>): void;
+  setPersonPropertiesForFlags(properties: Record<string, string>, reload: boolean): void;
+  setPersonProperties(properties: Record<string, string>): void;
+  isFeatureEnabled(flag: string): boolean | undefined;
+  onFeatureFlags(callback: () => void): () => void;
+  set_config(config: { disable_beacon: boolean }): void;
+  shutdown(): Promise<void>;
+}
+interface Options<R extends Registry> extends BrowserOptions {
+  key: string;
+  events: R;
+  load: () => Promise<BrowserSdk>;
+}
+interface User {
+  id: string;
+  email?: string;
+}
+interface FlagProperties {
+  email?: string;
+  organizationIds: string[];
+}
+type Listener = () => void;
+
+export class AnalyticsClient<R extends Registry = Registry> {
+  private sdk?: BrowserSdk;
+  private controller?: AbortController;
+  private channel?: BroadcastChannel;
+  private listeners = new Set<Listener>();
+  private flagListeners = new Set<Listener>();
+  private unsubscribeFlags?: Listener;
+  private user?: User | null;
+  private flags?: FlagProperties;
+  private previousWithdrawal?: string;
+  private connected = false;
+  private state: AnalyticsConsent = "pending";
+  private options: Options<R>;
+  readonly key: string;
+
+  constructor(options: Options<R>) {
+    this.options = options;
+    this.key = publicAnalyticsKey({ POSTHOG_KEY: options.key });
+  }
+  get enabled() {
+    return !!this.key && !(this.options.service === "lab" && this.options.environment === "dev");
+  }
+  get active() {
+    return this.enabled && this.consent === "accepted";
+  }
+  get consent() {
+    return typeof document === "undefined"
+      ? "pending"
+      : readConsent(document.cookie, consentCookie(this.options.environment).name);
+  }
+  get ready() {
+    return this.connected;
+  }
+  subscribe = (listener: Listener) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  onFeatureFlags = (listener: Listener) => {
+    this.flagListeners.add(listener);
+    return () => {
+      this.flagListeners.delete(listener);
+    };
+  };
+  private notifyFlags = () => {
+    for (const listener of this.flagListeners) listener();
+  };
+
+  connect() {
+    if (!this.enabled || this.connected) return () => undefined;
+    this.connected = true;
+    const cookie = consentCookie(this.options.environment);
+    migrateLegacyConsent(cookie, this.key);
+    if (typeof BroadcastChannel !== "undefined") {
+      this.channel = new BroadcastChannel(cookie.name);
+      this.channel.onmessage = this.refresh;
+    }
+    if ("cookieStore" in window) window.cookieStore.addEventListener("change", this.refresh);
+    window.addEventListener("focus", this.refresh);
+    window.addEventListener("pageshow", this.refresh);
+    document.addEventListener("visibilitychange", this.refresh);
+    document.addEventListener("click", this.click);
+    // Cookie expiry and changes on a sibling host do not fire a storage event.
+    const timer = window.setInterval(this.refresh, 1000);
+    this.reconcile(true);
+    return () => {
+      this.connected = false;
+      window.clearInterval(timer);
+      if ("cookieStore" in window) window.cookieStore.removeEventListener("change", this.refresh);
+      window.removeEventListener("focus", this.refresh);
+      window.removeEventListener("pageshow", this.refresh);
+      document.removeEventListener("visibilitychange", this.refresh);
+      document.removeEventListener("click", this.click);
+      this.channel?.close();
+      this.channel = undefined;
+      this.stop();
+    };
+  }
+  private click = (event: MouseEvent) => {
+    if (!(event.target instanceof Element)) return;
+    const action = event.target
+      .closest("button[data-attr],a[data-attr]")
+      ?.getAttribute("data-attr");
+    if (action) this.send("ui_clicked", { action });
+  };
+  private refresh = () => this.reconcile(false);
+  private reconcile(force: boolean) {
+    const cookie = consentCookie(this.options.environment);
+    const state = this.consent;
+    const withdrawal = values(document.cookie, cookie.name + "_out_at")[0];
+    if (!force && state === this.state && withdrawal === this.previousWithdrawal) return;
+    this.stop();
+    if (state !== "accepted" || (!force && withdrawal !== this.previousWithdrawal)) {
+      clearAnalyticsStorage(cookie, this.key, this.options.environment);
+    }
+    this.state = state;
+    this.previousWithdrawal = withdrawal;
+    const controller = new AbortController();
+    this.controller = controller;
+    void this.start(controller.signal);
+    for (const listener of this.listeners) listener();
+  }
+  choose = (accepted: boolean) => {
+    if (!this.enabled) return;
+    writeConsent(accepted ? "accepted" : "declined", consentCookie(this.options.environment));
+    if (this.connected) this.refresh();
+    this.channel?.postMessage("changed");
+  };
+  private async start(signal: AbortSignal) {
+    try {
+      const sdk = await this.options.load();
+      if (signal.aborted) return;
+      if (this.state !== this.consent) {
+        this.refresh();
+        return;
+      }
+      const config = browserConfig(this.options, this.active, signal);
+      sdk.init(this.key, config);
+      this.sdk = sdk;
+      this.unsubscribeFlags = sdk.onFeatureFlags(this.notifyFlags);
+      if (this.user === null && sdk.get_property("$user_state") === "identified") {
+        this.forgetIdentity();
+        return;
+      }
+      this.identify();
+      this.applyFlags();
+      this.notifyFlags();
+    } catch {
+      /* Analytics must not interrupt app workflows. */
+    }
+  }
+  private stop() {
+    this.controller?.abort();
+    this.unsubscribeFlags?.();
+    this.unsubscribeFlags = undefined;
+    // shutdown flushes queued batches via sendBeacon, which ignores the aborted fetch signal.
+    this.sdk?.set_config({ disable_beacon: true });
+    void this.sdk?.shutdown().catch(() => undefined);
+    this.sdk = undefined;
+  }
+  private forgetIdentity() {
+    // SDK reset removes consent. Recreate it anonymously without extending the choice.
+    this.stop();
+    clearAnalyticsStorage(
+      consentCookie(this.options.environment),
+      this.key,
+      this.options.environment,
+    );
+    this.reconcile(true);
+  }
+  setUser(user: User | null) {
+    if (user && !/^(?:lab:)?[a-zA-Z0-9_-]{1,256}$/.test(user.id)) user = null;
+    const changed = this.user?.id !== user?.id;
+    if (changed) this.flags = undefined;
+    this.user = user;
+    if (!this.sdk) return;
+    if (
+      (!user && changed) ||
+      (this.sdk.get_property("$user_state") === "identified" &&
+        this.sdk.get_property("distinct_id") !== user?.id)
+    ) {
+      this.forgetIdentity();
+    } else this.identify();
+  }
+  private identify() {
+    if (this.active && this.user)
+      this.sdk?.identify(this.user.id, this.user.email ? { email: this.user.email } : undefined);
+  }
+  setFlagProperties(properties: FlagProperties) {
+    this.flags = properties;
+    this.applyFlags();
+  }
+  private applyFlags() {
+    if (!this.sdk || !this.flags) return;
+    const properties = flagPersonProperties({
+      ...this.flags,
+      email: this.active ? this.flags.email : undefined,
+    });
+    this.sdk.setPersonPropertiesForFlags(properties, true);
+    if (this.active) this.sdk.setPersonProperties(properties);
+  }
+  isFeatureEnabled(flag: string) {
+    return this.sdk?.isFeatureEnabled(flag);
+  }
+  capture<K extends keyof R & string>(event: K, properties: input<R[K]>) {
+    this.send(event, properties);
+  }
+  private send(event: string, properties: unknown) {
+    if (!this.sdk || !Object.hasOwn(this.options.events, event)) return;
+    const parsed = this.options.events[event].safeParse(properties);
+    if (parsed.success) {
+      try {
+        this.sdk.capture(event, parsed.data);
+      } catch {
+        /* The application command succeeded. */
+      }
+    }
+  }
+  captureException(error: unknown, properties?: Record<string, string>) {
+    this.sdk?.captureException(error, properties);
+  }
+}

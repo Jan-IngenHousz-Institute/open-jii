@@ -1,0 +1,66 @@
+import { readConsent, consentCookieName } from "./consent.ts";
+import { shapeEvent, templateUrl } from "./shape-event.ts";
+import type { BrowserOptions, CapturedEvent } from "./shape-event.ts";
+
+export function browserConfig(options: BrowserOptions, accepted: boolean, signal: AbortSignal) {
+  const { environment, routeTemplate, service } = options;
+  const shape = shapeEvent(options, accepted);
+  return {
+    api_host: "/ingest",
+    ui_host: "https://eu.posthog.com",
+    person_profiles: "identified_only" as const,
+    persistence: accepted ? ("localStorage+cookie" as const) : ("memory" as const),
+    cross_subdomain_cookie: environment !== "local",
+    ...(environment === "prod" ? {} : { persistence_name: environment }),
+    consent_persistence_name: consentCookieName(environment),
+    opt_out_capturing_persistence_type: "cookie" as const,
+    opt_out_capturing_by_default: true,
+    cookieless_mode: "on_reject" as const,
+    cookie_expiration: 365,
+    capture_pageview: "history_change" as const,
+    capture_pageleave: true,
+    autocapture: true,
+    mask_all_text: true,
+    mask_all_element_attributes: service === "lab",
+    capture_exceptions: {
+      capture_unhandled_errors: true,
+      capture_unhandled_rejections: true,
+      capture_console_errors: false,
+    },
+    capture_dead_clicks: false,
+    disable_capture_url_hashes: true,
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ["token"],
+    // The SDK also sends its raw initial URL in flags, outside before_send. Add safe attribution in shapeEvent.
+    save_referrer: false,
+    save_campaign_params: false,
+    ip: false,
+    disable_session_recording: !accepted || environment === "local",
+    session_recording: {
+      maskAllInputs: true,
+      maskTextSelector: ".ph-mask",
+      ...(service === "lab" ? { maskAllElementAttributes: true } : {}),
+      recordHeaders: false,
+      recordBody: false,
+      maskCapturedNetworkRequestFn: <T extends { name: string }>(request: T) => ({
+        ...request,
+        name: templateUrl(request.name, routeTemplate),
+      }),
+    },
+    enable_recording_console_log: false,
+    disable_surveys: true,
+    disable_conversations: true,
+    disable_product_tours: true,
+    disable_web_experiments: true,
+    capture_webmcp: false,
+    disable_external_dependency_loading: false,
+    strict_script_versioning: true,
+    ...(!accepted ? { __extensionClasses: { toolbar: undefined } } : {}),
+    fetch_options: { cache: "no-store" as const, credentials: "same-origin" as const, signal },
+    before_send: <T extends CapturedEvent>(event: T | null): T | null =>
+      signal.aborted ||
+      accepted !== (readConsent(document.cookie, consentCookieName(environment)) === "accepted")
+        ? null
+        : shape(event),
+  };
+}
