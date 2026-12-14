@@ -1429,6 +1429,55 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     });
   });
 
+  it("returns the web API's draft-too-large for deeply nested objects on both routes", async () => {
+    const { owner } = await fixtures();
+    // Insert the JSON on the wire so the client's JSON.stringify cannot overflow first.
+    const deep = '{"nested":'.repeat(20_000) + "null" + "}".repeat(20_000);
+    const expand = (json: string) => json.replace('"nested-draft"', deep);
+    const client = new Client(
+      { name: "draft-limits-spec", version: "1.0" },
+      { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+    );
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+          requestInit: { headers: { Authorization: `Bearer ${owner.token}` } },
+          fetch: async (input, init) => {
+            const outgoing = new Request(input, init);
+            if (outgoing.method !== "POST") return fetch(outgoing);
+            return fetch(outgoing, { body: expand(await outgoing.clone().text()) });
+          },
+        }),
+      );
+      for (const [name, path, input] of [
+        [
+          "protocols.validateProtocolJson",
+          app.resolveOrpcPath(contract.protocols.validateProtocolJson),
+          { family: "multispeq", code: ["nested-draft"] },
+        ],
+        [
+          "workbooks.validateWorkbookDraft",
+          app.resolveOrpcPath(contract.workbooks.validateWorkbookDraft),
+          { cells: ["nested-draft"] },
+        ],
+      ] as const) {
+        const web = await app
+          .post(path)
+          .set("Cookie", owner.cookie)
+          .type("json")
+          .send(expand(JSON.stringify(input)))
+          .expect(200);
+        const result = zDraftValidation.parse(web.body);
+        expect(result).toMatchObject({ ok: false, diagnostics: [{ code: "draft-too-large" }] });
+        const tool = await call(client, name, input);
+        expect(tool.structuredContent).toEqual({ result });
+      }
+    } finally {
+      await client.close();
+      app.afterEach();
+    }
+  });
+
   it("answers and refuses every enrolled GET as the web API does for each researcher", async () => {
     const f = await fixtures();
     const searchTerm = "chlorophyll & ü/+";
