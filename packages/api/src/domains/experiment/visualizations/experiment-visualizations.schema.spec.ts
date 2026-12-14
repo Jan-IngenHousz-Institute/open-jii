@@ -399,3 +399,28 @@ describe("Y-axis persistence", () => {
     expect(zExperimentSeriesAxis.safeParse("y7").success).toBe(false);
   });
 });
+
+describe("timed list save compatibility", () => {
+  const legacy = { tableName: "t", dataSources: [{ tableName: "t", columnName: "v", role: "y" }] };
+  it("leaves legacy configs unchanged", () => {
+    expect(zExperimentChartDataConfig.parse(legacy)).toEqual(legacy);
+  });
+  it("round trips the optional list setting", () => {
+    const config = { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] };
+    expect(zExperimentChartDataConfig.parse(config)).toEqual(config);
+  });
+  it("rejects grouped list points and non-Y lists", () => {
+    const timed = { ...legacy.dataSources[0], timedList: true };
+    expect(
+      zExperimentChartDataConfig.safeParse({
+        ...legacy,
+        dataSources: [timed],
+        aggregation: { functions: [{ column: "v", function: "avg" }] },
+      }).success,
+    ).toBe(false);
+    expect(
+      zExperimentChartDataConfig.safeParse({ ...legacy, dataSources: [{ ...timed, role: "x" }] })
+        .success,
+    ).toBe(false);
+  });
+});

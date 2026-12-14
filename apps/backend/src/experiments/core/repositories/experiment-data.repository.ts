@@ -1,5 +1,6 @@
 import { Injectable, Inject, Logger } from "@nestjs/common";
 
+import type { ExperimentTimedLists } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   takesWindow,
   DATA_QUERY_MAX_LIMIT,
@@ -58,6 +59,7 @@ import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
+import { expandTimedLists } from "./timed-list-query";
 
 type ReadMode =
   | "aggregation"
@@ -99,7 +101,9 @@ interface ChartRead {
   join?: ExperimentDataJoin;
   shape: TableShape;
   read: ReadTrace;
-  query: Pick<ExperimentQueryParams, "columns" | "filters" | "aggregation">;
+  query: Pick<ExperimentQueryParams, "columns" | "filters" | "aggregation"> & {
+    timedLists?: ExperimentTimedLists;
+  };
   ordering?: QueryOrdering;
   ceiling: number;
 }
@@ -196,6 +200,7 @@ export class ExperimentDataRepository {
     columns?: string[];
     filters?: FilterCondition[];
     aggregation?: AggregationSpec;
+    timedLists?: ExperimentTimedLists;
     join?: ExperimentDataJoin;
     orderBy?: string;
     orderDirection?: "ASC" | "DESC";
@@ -212,6 +217,7 @@ export class ExperimentDataRepository {
       columns,
       filters,
       aggregation,
+      timedLists,
       join,
       orderBy,
       orderDirection = "ASC",
@@ -226,7 +232,15 @@ export class ExperimentDataRepository {
       (aggregation?.groupBy?.length ?? 0) > 0 || (aggregation?.functions?.length ?? 0) > 0;
     // A flag filter narrows the rows as a filter does, so the read counts them itself.
     const hasFilters = (filters?.length ?? 0) > 0 || flagged !== undefined;
-    const hasColumns = join !== undefined || (columns?.length ?? 0) > 0;
+    const hasColumns = timedLists !== undefined || join !== undefined || (columns?.length ?? 0) > 0;
+    if (
+      timedLists &&
+      (hasAggregation || page !== undefined || pageSize !== undefined || !columns?.length)
+    ) {
+      return failure(
+        AppError.badRequest("Timed list reads require columns and cannot be paged or aggregated"),
+      );
+    }
     const hasPaging = page !== undefined && pageSize !== undefined;
     const ceiling = limit ?? DATA_QUERY_MAX_LIMIT;
     const isUnflaggedChart =
@@ -395,7 +409,7 @@ export class ExperimentDataRepository {
         join,
         shape,
         read,
-        query: { columns, filters: effectiveFilters },
+        query: { columns, filters: effectiveFilters, timedLists },
         ordering,
         ceiling,
       });
@@ -1132,12 +1146,29 @@ export class ExperimentDataRepository {
     ordering,
     ceiling,
   }: ChartRead): Promise<Result<TableDataDto[]>> {
-    const queryResult = await this.buildQuery(experimentId, shape, {
-      ...query,
-      ordering,
-      limit: ceiling + 1,
-      isChartRead: true,
-    });
+    const build = async (limit?: number): Promise<Result<TableQuery>> => {
+      const built = await this.buildQuery(experimentId, shape, {
+        ...query,
+        ordering: query.timedLists ? undefined : ordering,
+        limit: query.timedLists ? undefined : limit,
+        isChartRead: true,
+      });
+      if (built.isFailure() || !query.timedLists) return built;
+      const metadata = shape.columns
+        ? success(shape.columns)
+        : await this.getTableColumns({ experimentId, tableName, source: shape.source });
+      if (metadata.isFailure()) return metadata;
+      return expandTimedLists(
+        built.value,
+        shape.source,
+        query.columns ?? [],
+        query.timedLists,
+        metadata.value,
+        limit,
+        ordering,
+      );
+    };
+    const queryResult = await build(ceiling + 1);
     if (queryResult.isFailure()) {
       return queryResult;
     }
@@ -1151,7 +1182,14 @@ export class ExperimentDataRepository {
       experiment,
       shape,
       query: queryResult.value,
-      countQuery: () => this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
+      countQuery: async () => {
+        if (!query.timedLists)
+          return this.countQuery(experimentId, shape, { ...counted, isChartRead: true });
+        const expanded = await build();
+        return expanded.isFailure()
+          ? expanded
+          : success(this.reads(shape).countQuery(expanded.value));
+      },
       ceiling,
       read,
     });

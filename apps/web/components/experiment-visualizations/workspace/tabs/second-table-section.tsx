@@ -53,6 +53,7 @@ export function SecondTableSection({ form, experimentId, tables, tableName }: Pr
         ...source,
         columnName: isSecondaryColumn(source.columnName) ? "" : source.columnName,
         aggregate: isSecondaryColumn(source.columnName) ? undefined : source.aggregate,
+        timedList: isSecondaryColumn(source.columnName) ? undefined : source.timedList,
         partitionColumn:
           isSecondaryColumn(source.columnName) ||
           (source.partitionColumn && isSecondaryColumn(source.partitionColumn))

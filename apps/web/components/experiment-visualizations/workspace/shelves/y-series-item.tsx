@@ -239,6 +239,10 @@ export function YSeriesItem({
         )}
       </div>
 
+      {form.getValues(`dataConfig.dataSources.${dsIndex}.timedList`) && (
+        <p className="text-muted-foreground text-xs">{t("workspace.shelves.timedListHint")}</p>
+      )}
+
       {windowed && (
         <div className="space-y-3">
           {rowWindowConflict && (

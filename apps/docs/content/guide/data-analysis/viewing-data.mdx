@@ -558,3 +558,23 @@ remove the filter on purpose.
 
 For R, Python, or another statistics tool, continue with
 [Exporting data](/guide/data-analysis/exporting-data).
+
+### Plot every reading in a timed list
+
+On a **Line** or **Scatter** chart, the **Y axis** column picker also offers
+lists of `{t, v}` pairs, where `t` is a numeric time and `v` is a numeric value.
+Choose that column to plot every reading at its own time. Lists of plain numbers
+are available on trace charts, but are not offered here.
+
+Use **Add series** to combine timed lists with ordinary columns, including
+columns from a second table. Ordinary series keep the chart's **X axis** column;
+each timed list uses its own `t` values. You can leave X unselected when every
+series is a timed list. Keep the time units consistent across the series.
+
+Chart filters and dashboard filters select rows first, then the chart expands
+the readings in those rows. The read limit applies after expansion, and the
+chart's truncation notice reports how many expanded rows were returned. A burst
+of 45 readings therefore uses 45 rows of that limit. Timed list series use raw
+readings; aggregation and time buckets are unavailable while a timed list is
+selected. Long lists use the chart's screen resolution drawing after the read,
+with **Show every point** available to inspect all returned points.

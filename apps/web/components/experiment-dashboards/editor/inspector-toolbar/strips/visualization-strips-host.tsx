@@ -146,6 +146,7 @@ function SectionBody({ form, experimentId, tableName, section }: SectionBodyProp
       columnName: "",
       alias: "",
       aggregate: undefined,
+      timedList: undefined,
       partitionColumn: "",
       orderColumn: "",
     }));

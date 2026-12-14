@@ -26,6 +26,7 @@ function ScatterYShelf({ form, columns }: ChartPanelProps) {
     <YAxisShelf
       form={form}
       columns={yColumns}
+      chartType="scatter"
       showCartesianControls
       defaultTraceType="scatter"
       showErrorColumn
