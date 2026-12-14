@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { ORPCError } from "@orpc/nest";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RecordRunResult } from "@repo/api/domains/agent-change/run-result.schema";
@@ -57,9 +58,21 @@ function privateWriteFailed(): never {
   throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Could not store the result." });
 }
 
-async function lockRequest(tx: Transaction, key: string[]) {
+async function lockRequest(tx: Transaction, key: string[], signal?: AbortSignal) {
   // The first caller has no row yet. Wait for its transaction before checking for a retry.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(key)}, 0))`);
+  const hash = sql`hashtextextended(${JSON.stringify(key)}, 0)`;
+  if (!signal) {
+    await tx.execute(sql`select pg_advisory_xact_lock(${hash})`);
+    return;
+  }
+  for (;;) {
+    signal.throwIfAborted();
+    const [row] = await tx.execute<{ locked: boolean }>(
+      sql`select pg_try_advisory_xact_lock(${hash}) as locked`,
+    );
+    if (row.locked) return;
+    await delay(25, undefined, { signal });
+  }
 }
 
 function asResult(row: typeof agentRunResults.$inferSelect) {
@@ -80,9 +93,10 @@ export class AgentChangeStore implements McpChangeStore {
     private readonly auth: AuthorizationService,
   ) {}
 
-  async begin(request: StartWrite) {
+  async begin(request: StartWrite, signal?: AbortSignal) {
     const { userId, clientId, operation, replayAction, idempotencyKey, requestHash } = request;
     return this.db.transaction(async (tx) => {
+      signal?.throwIfAborted();
       const key = idempotencyKey && {
         userId,
         clientId,
@@ -91,7 +105,7 @@ export class AgentChangeStore implements McpChangeStore {
         requestHash,
       };
       if (key) {
-        await lockRequest(tx, [userId, clientId, operation, idempotencyKey]);
+        await lockRequest(tx, [userId, clientId, operation, idempotencyKey], signal);
         const originals = await tx
           .select({
             request: agentCreateRequests,
@@ -123,6 +137,7 @@ export class AgentChangeStore implements McpChangeStore {
           return { replayed: true as const, response: original.request.result };
         }
       }
+      signal?.throwIfAborted();
       const [write] = await tx
         .insert(agentWrites)
         .values({
@@ -137,6 +152,7 @@ export class AgentChangeStore implements McpChangeStore {
         })
         .returning({ id: agentWrites.id });
       if (key) await tx.insert(agentCreateRequests).values({ ...key, writeId: write.id });
+      signal?.throwIfAborted();
       return { replayed: false as const, writeId: write.id };
     });
   }

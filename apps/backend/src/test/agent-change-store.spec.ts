@@ -267,6 +267,22 @@ it("records an unknown target without returning the answer on a retry", async ()
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
 
+it("cancels a waiting reservation before it can create an activity row", async () => {
+  const request = write();
+  const key = JSON.stringify([userId, request.clientId, request.operation, request.idempotencyKey]);
+  const attempt = await app.database.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    const result = store.begin(request, AbortSignal.timeout(50)).then(
+      () => "started",
+      () => "cancelled",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return { result };
+  });
+  expect(await attempt.result).toBe("cancelled");
+  expect(await app.database.select().from(agentWrites)).toEqual([]);
+});
+
 it("expires a key with its activity even between hourly purges", async () => {
   const request = write();
   const original = await store.begin(request);
