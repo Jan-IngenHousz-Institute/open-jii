@@ -15,6 +15,11 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import { zExperimentDataResponse } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  zListExperimentTablesToolOutput,
+  zReadExperimentRowsToolOutput,
+} from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
@@ -34,7 +39,9 @@ import { checkToolRegistry } from "@repo/mcp/check-tool-registry";
 import { TOOL_NAMES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
-import { assertSuccess } from "../common/utils/fp-utils";
+import { AppError, assertSuccess, failure } from "../common/utils/fp-utils";
+import { ExperimentStoreReadsService } from "../experiments/application/services/experiment-store-reads.service";
+import { GetExperimentDataUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GlobalSearchUseCase } from "../search/application/use-cases/global-search/global-search";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
@@ -52,6 +59,7 @@ import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
+const written: string[] = [];
 const resourceMetadataPath = `${MCP_RESOURCE_METADATA_PATH}${MCP_PATH}`;
 
 let auth: typeof AuthServer.auth;
@@ -65,16 +73,21 @@ beforeAll(async () => {
   postHog = await startPostHogFlagReceiver(({ distinct_id }) => ({
     [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: true,
     [FEATURE_FLAGS.CALIBRATION]: distinct_id === calibrationEnabledEmail,
+    [FEATURE_FLAGS.STORE_EXPERIMENT_READS]: true,
   }));
   vi.stubEnv("POSTHOG_KEY", "phc_test");
   vi.stubEnv("POSTHOG_HOST", postHog.origin);
-  await app.setup({ useProductionBodyParser: true });
+  await app.setup({
+    useProductionBodyParser: true,
+    logTo: { write: (line) => written.push(line) },
+  });
   webBaseUrl = app.module.get(ConfigService).getOrThrow<string>("email.baseUrl");
 });
 
 beforeEach(async () => {
   await app.beforeEach();
   app.sessionLookup.mockClear();
+  written.length = 0;
 });
 
 afterAll(async () => {
@@ -409,6 +422,8 @@ describe("openJII tools", () => {
       const samples = {
         who_am_i: {},
         search: { query: "experiment" },
+        list_experiment_tables: { id: experiment.id },
+        read_experiment_rows: { id: experiment.id, tableName: "raw_data" },
         list_experiments: {},
         fetch: { id: experiment.id },
         find_operation: { query: "protocols" },
@@ -582,6 +597,244 @@ describe("openJII tools", () => {
       }
     },
   );
+});
+
+describe.each(protocolEras)("experiment data over %s", (era) => {
+  const list = TOOL_REGISTRY.list_experiment_tables.name;
+  const read = TOOL_REGISTRY.read_experiment_rows.name;
+  const tableName = "raw_data";
+  const contributor = { name: "Synthetic Contributor", image: "https://example.com/avatar.png" };
+
+  async function seed(visibility: "public" | "private", questions: Record<string, string> = {}) {
+    const owner = await app.createTestUser(contributor);
+    const {
+      experiment: { id },
+    } = await app.createExperiment({
+      name: "Field trial",
+      userId: owner,
+      visibility,
+      anonymizeContributors: visibility === "public",
+    });
+    await app.store.insert({
+      table: "measurements",
+      format: "JSONEachRow",
+      values: Array.from({ length: 102 }, (_, index) => ({
+        experiment_id: id,
+        id: index + 1,
+        user_id: owner,
+        timestamp: `2026-10-19 13:00:00.${String(index).padStart(6, "0")}`,
+        processed_timestamp: "2026-10-19 13:00:03",
+        device_name: index === 0 ? "other" : "measurement-marker",
+        questions_data: questions,
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2026-10-19 13:00:04",
+      })),
+    });
+    return { id, owner };
+  }
+
+  it("reads exact listed names without splitting commas or trimming spaces", async () => {
+    const fields = { plot: "plain", " plot ": "padded", "plot,id": "combined" };
+    const { id, owner } = await seed("private", fields);
+    await app.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: id,
+          table_type: "static",
+          identifier: tableName,
+          payload: "questions_data",
+          schema: "OBJECT<plot: STRING, ` plot `: STRING, `plot,id`: STRING>",
+          _commit_version: 1,
+        },
+      ],
+    });
+    const client = await connectMcpClient(app.application, { token: await tokenFor(owner), era });
+    try {
+      const tables = await client.callTool({ name: list, arguments: { id } });
+      const [raw] = zListExperimentTablesToolOutput.parse(tables.structuredContent).tables;
+      const names = raw.columns.map(({ name }) => name);
+      expect(names).toEqual(expect.arrayContaining(Object.keys(fields)));
+
+      const select = (columns: string[]) =>
+        client.callTool({ name: read, arguments: { id, tableName, columns, pageSize: 1 } });
+      const selected = await select([" plot ", "plot,id"]);
+      const page = zReadExperimentRowsToolOutput.parse(selected.structuredContent);
+      expect(page.columns.map(({ name }) => name).sort()).toEqual([" plot ", "plot,id"]);
+      expect(page.rows).toEqual([{ " plot ": "padded", "plot,id": "combined" }]);
+      expect((await select(["plot"])).structuredContent).toMatchObject({
+        rows: [{ plot: "plain" }],
+      });
+
+      const execute = vi.spyOn(app.module.get(GetExperimentDataUseCase), "execute");
+      for (const name of [" plot", "plot,device_name"]) {
+        expect((await select([name])).isError).toBe(true);
+      }
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("lists and pages a private table for a collaborator and matches Data tab refusals for another account", async () => {
+    const { id } = await seed("private");
+    const reader = await app.createTestUser();
+    const other = await app.createTestUser();
+    await app.addExperimentCollaborator(id, reader);
+    const client = await connectMcpClient(app.application, { token: await tokenFor(reader), era });
+    const denied = await connectMcpClient(app.application, { token: await tokenFor(other), era });
+    try {
+      const tables = await client.callTool({ name: list, arguments: { id } });
+      const [raw] = zListExperimentTablesToolOutput.parse(tables.structuredContent).tables;
+      expect(raw.columns).toContainEqual(expect.objectContaining({ name: "contributor" }));
+      expect(tables.structuredContent).toEqual({
+        tables: [
+          {
+            identifier: tableName,
+            displayName: "Raw Data",
+            totalRows: 102,
+            columns: raw.columns,
+          },
+        ],
+      });
+      const page = await client.callTool({ name: read, arguments: { id, tableName } });
+      expect(page.structuredContent).toMatchObject({
+        page: 1,
+        pageSize: 100,
+        totalRows: 102,
+        totalPages: 2,
+        nextPage: 2,
+      });
+      expect(zReadExperimentRowsToolOutput.parse(page.structuredContent).rows).toHaveLength(100);
+      expect(JSON.stringify(page.structuredContent)).toContain(contributor.name);
+      expect(page.structuredContent).not.toHaveProperty("catalog_name");
+
+      for (const [name, path, args] of [
+        [list, "tables", { id }],
+        [read, "data?tableName=raw_data", { id, tableName }],
+      ] as const) {
+        const response = await app
+          .get(`/api/v1/experiments/${id}/${path}`)
+          .withAuth(other)
+          .expect(403);
+        const { message } = z.object({ message: z.string() }).parse(response.body);
+        expectToolRefusal(await denied.callTool({ name, arguments: args }), message);
+      }
+    } finally {
+      await client.close();
+      await denied.close();
+    }
+  });
+
+  it("uses the same pseudonyms as the public Data tab through the last filtered page and keeps rows and filters out of logs", async () => {
+    const { id, owner } = await seed("public");
+    const reader = await app.createTestUser();
+    // The in-process test client skips the middleware that scopes the agent log policy.
+    const client = new Client(
+      { name: "openjii-data-spec", version: "1.0" },
+      { versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" } },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(MCP_PATH, await app.application.getUrl()), {
+        requestInit: { headers: { Authorization: `Bearer ${await tokenFor(reader)}` } },
+      }),
+    );
+    const columns = ["id", "contributor", "device_name"];
+    const filters = [{ column: "device_name", operator: "equals", value: "measurement-marker" }];
+    try {
+      const response = await app
+        .post(`/api/v1/experiments/${id}/data/query`)
+        .withAuth(reader)
+        .send({
+          tableName,
+          columns: columns.join(","),
+          filters,
+          page: 1,
+          pageSize: 100,
+          orderBy: "timestamp",
+          orderDirection: "DESC",
+        })
+        .expect(200);
+      const firstRows = zExperimentDataResponse.parse(response.body)[0].data?.rows;
+      expect(firstRows).toHaveLength(100);
+      const masked = z.string().parse(firstRows?.[0].contributor);
+      const { id: pseudonym } = z
+        .object({ id: z.string().regex(/^Contributor-[A-F0-9]{6}$/) })
+        .parse(JSON.parse(masked));
+      expect(JSON.parse(masked)).toEqual({ id: pseudonym, name: pseudonym, avatar: null });
+
+      written.length = 0;
+      const call = (args: Record<string, unknown>) =>
+        client.callTool({ name: read, arguments: { id, tableName, columns, filters, ...args } });
+      const full = await client.callTool({ name: read, arguments: { id, tableName, pageSize: 1 } });
+      expect(full.structuredContent).toMatchObject({ rows: [{ contributor: masked }] });
+      const first = await call({});
+      expect(first.structuredContent).toMatchObject({
+        totalRows: 101,
+        pageSize: 100,
+        nextPage: 2,
+        rows: firstRows,
+      });
+      const last = await call({ page: 2 });
+      expect(last.structuredContent).toMatchObject({
+        totalRows: 101,
+        nextPage: null,
+        rows: [{ id: "2", contributor: masked }],
+      });
+      const byId = (value: string) =>
+        call({ filters: [{ column: "contributor.id", operator: "equals", value }], pageSize: 1 });
+      expect((await byId(pseudonym)).structuredContent).toMatchObject({
+        totalRows: 102,
+        nextPage: 2,
+      });
+      expect((await byId(owner)).structuredContent).toMatchObject({
+        rows: [],
+        totalRows: 0,
+        nextPage: null,
+      });
+      for (const args of [
+        { columns: ["contributor.name"] },
+        { filters: [{ column: "contributor.name", operator: "equals", value: contributor.name }] },
+        { tableName: "unknown-table-marker" },
+        { tableName: "device" },
+      ]) {
+        const refusal = await call(args);
+        expect(refusal.isError).toBe(true);
+        expect(JSON.stringify(refusal)).not.toMatch(
+          /unknown-table-marker|Synthetic Contributor|measurement-marker/,
+        );
+      }
+      vi.spyOn(app.module.get(ExperimentStoreReadsService), "runQuery").mockResolvedValueOnce(
+        failure(AppError.badRequest("SELECT measurement-marker")),
+      );
+      const failed = await call({});
+      expect(failed.isError).toBe(true);
+      expect(JSON.stringify(failed)).not.toContain("measurement-marker");
+      const execute = vi.spyOn(app.module.get(GetExperimentDataUseCase), "execute");
+      for (const invalid of [{ pageSize: 101 }, { pageSize: "2" }, { limit: 101 }]) {
+        expect((await call(invalid)).isError).toBe(true);
+      }
+      expect(execute).not.toHaveBeenCalled();
+      execute.mockResolvedValueOnce(failure(AppError.timeout("measurement-marker")));
+      expectToolRefusal(
+        await call({}),
+        "The read timed out. Ask for fewer rows with a smaller pageSize.",
+      );
+
+      const recorded = written.join("\n");
+      expect(recorded).toContain("getExperimentData");
+      for (const value of [owner, contributor.name, contributor.image, "unknown-table-marker"]) {
+        expect(JSON.stringify([full, first, last])).not.toContain(value);
+        expect(recorded).not.toContain(value);
+      }
+      expect(recorded).not.toContain(pseudonym);
+      expect(recorded).not.toContain("measurement-marker");
+    } finally {
+      await client.close();
+    }
+  });
 });
 
 describe.each(protocolEras)("search and experiment tools over %s", (era) => {

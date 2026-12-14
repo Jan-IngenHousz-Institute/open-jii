@@ -2,8 +2,11 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { McpServer, ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { ConflictException, ForbiddenException, Logger } from "@nestjs/common";
 import type { ModulesContainer } from "@nestjs/core";
-import type { McpRegistry } from "@nestjs/mcp";
+import { MCP_MODULE_OPTIONS, McpRegistry } from "@nestjs/mcp";
+import type { McpModuleOptions } from "@nestjs/mcp";
 import { PinoLogger } from "nestjs-pino";
+import nock from "nock";
+import { once } from "node:events";
 import { request as httpRequest } from "node:http";
 import type { Socket } from "node:net";
 import { Readable } from "node:stream";
@@ -19,12 +22,22 @@ import { eq, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
+import { CanAccessGuard } from "../authorization/can-access.guard";
 import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/agent-log-fields";
 import { agentLogClientId, runAsAgent } from "../common/config/agent-requests";
+import { DatabricksAuthService } from "../common/modules/databricks/services/auth/auth.service";
+import { DatabricksSqlService } from "../common/modules/databricks/services/sql/sql.service";
+import { ServingStoreClientService } from "../common/modules/serving-store/services/client/client.service";
+import { assertFailure, success } from "../common/utils/fp-utils";
+import { privateRead } from "../common/utils/private-read";
+import { ExperimentDataSourceService } from "../experiments/application/services/experiment-data-source.service";
+import { GetExperimentTablesUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-tables";
 import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
+import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
+import { McpCaller } from "./mcp-caller";
 import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
 import { MCP_PATH } from "./mcp-routes";
 
@@ -423,6 +436,9 @@ describe("a log line written during an agent's request", () => {
     ["tool", sentinel],
     ["resource", `openjii://experiment/${sentinel}`],
     ["operation", sentinel],
+    ["experimentId", sentinel],
+    ["source", sentinel],
+    ["kind", sentinel],
     ["clientId", "https://other.example.org/oauth-client.json"],
     ["userId", "34a948d7-69ee-435e-81e1-12d13ec72bc5"],
     ["outcome", sentinel],
@@ -440,6 +456,22 @@ describe("a log line written during an agent's request", () => {
     const written = asAgent(() => PinoLogger.root.info({ msg: MCP_CALL_MESSAGE, [key]: value }));
     expect(written).toEqual([expect.objectContaining({ msg: MCP_CALL_MESSAGE })]);
     expect(written[0]).not.toHaveProperty(key);
+  });
+
+  it("keeps the store failure category without the statement or driver error", async () => {
+    const store = app.module.get(ServingStoreClientService);
+    const result = await runAsAgent({ token: "unused", clientId: agent, scopes: [] }, () =>
+      store.query("SELECT nonexistent_private_filter_column"),
+    );
+    assertFailure(result);
+    expect(lines()).toContainEqual(
+      expect.objectContaining({
+        msg: "Serving store query failed",
+        operation: "query",
+        errorCode: "SERVING_STORE_QUERY_FAILED",
+      }),
+    );
+    expect(written.join("")).not.toContain("nonexistent_private_filter_column");
   });
 
   it("drops what a child logger created during the request binds outside the allowed fields", () => {
@@ -544,6 +576,172 @@ describe("the record's boundary", () => {
 describe.each(Object.keys(REVISIONS) as Revision[])(
   "MCP call records over the %s revision",
   (revision) => {
+    it.each(["list_experiment_tables", "read_experiment_rows"] as const)(
+      "runs one caller lookup and access decision inside the %s deadline",
+      async (name) => {
+        const userId = await app.createTestUser();
+        const {
+          experiment: { id },
+        } = await app.createExperiment({ name: "Trial", userId });
+        const signals: (AbortSignal | undefined)[] = [];
+        const caller = app.module.get(McpCaller);
+        const resolve = caller.resolve.bind(caller) as McpCaller["resolve"];
+        const lookup = vi.spyOn(caller, "resolve").mockImplementation((context) => {
+          signals.push(privateRead.getStore());
+          return resolve(context);
+        });
+        const access = app.module.get(CanAccessGuard);
+        const decide = access.decide.bind(access) as CanAccessGuard["decide"];
+        const check = vi.spyOn(CanAccessGuard.prototype, "decide").mockImplementation((...args) => {
+          signals.push(privateRead.getStore());
+          return decide(...args);
+        });
+        vi.spyOn(app.module.get(GetExperimentTablesUseCase), "execute").mockImplementation(() => {
+          signals.push(privateRead.getStore());
+          return Promise.resolve(success([]));
+        });
+        const client = await connect(userId, revision);
+        try {
+          await client.callTool({
+            name,
+            arguments: name === "list_experiment_tables" ? { id } : { id, tableName: "raw_data" },
+          });
+        } finally {
+          await client.close();
+        }
+        expect(lookup).toHaveBeenCalledOnce();
+        expect(check).toHaveBeenCalledExactlyOnceWith(
+          userId,
+          { resource: "experiment", action: "read" },
+          id,
+        );
+        expect(signals).toHaveLength(3);
+        expect(signals[0]).toBeInstanceOf(AbortSignal);
+        expect(signals[1]).toBe(signals[0]);
+        expect(signals[2]).toBe(signals[0]);
+      },
+    );
+
+    it.each(["before the handler", "during the read"] as const)(
+      "records a data disconnect %s as cancellation without a server report",
+      async (when) => {
+        const userId = await app.createTestUser();
+        const {
+          experiment: { id },
+        } = await app.createExperiment({ name: "Trial", userId });
+        const connection = cuttableFetch();
+        const client = await connect(userId, revision, { fetch: connection.fetch });
+        const options = app.module.get<McpModuleOptions>(MCP_MODULE_OPTIONS);
+        const previous = options.filter;
+        const name =
+          when === "before the handler" ? "list_experiment_tables" : "read_experiment_rows";
+        const entry = app.module.get(McpRegistry).tools.find((tool) => tool.name === name);
+        if (!entry) throw new Error("Missing experiment data tool");
+        const handle = entry.handler;
+        const lookup = vi.spyOn(app.module.get(McpCaller), "resolve");
+        const tables = vi
+          .spyOn(app.module.get(GetExperimentTablesUseCase), "execute")
+          .mockResolvedValue(success([]));
+        const disconnect = async (request?: Request) => {
+          if (!request) throw new Error("Missing HTTP request");
+          const closed = once(request.signal, "abort");
+          connection.cut();
+          await closed;
+        };
+        // A 2025 server dispatches after an HTTP disconnect during setup.
+        if (when === "before the handler" && revision === "legacy") {
+          options.filter = async (primitives, serving) => {
+            await disconnect(serving.requestInfo);
+            return previous?.(primitives, serving) ?? {};
+          };
+        }
+        const handler = vi
+          .spyOn(entry, "handler")
+          .mockImplementationOnce(async (input, context) => {
+            if (when === "during the read") {
+              vi.spyOn(
+                app.module.get(ExperimentDataSourceService),
+                "sourceFor",
+              ).mockImplementationOnce(async () => {
+                await disconnect(context.requestInfo);
+                return "warehouse";
+              });
+            } else if (revision === "modern") {
+              await disconnect(context.requestInfo);
+            }
+            return handle(input, context);
+          });
+        try {
+          void client
+            .callTool({
+              name,
+              arguments: when === "before the handler" ? { id } : { id, tableName: "raw_data" },
+            })
+            .catch(() => undefined);
+          await vi.waitFor(() => expect(handler.mock.settledResults[0]?.type).toBe("rejected"));
+          expect(handler.mock.settledResults[0].value).toMatchObject({
+            status: OPERATION_CANCELLED_STATUS,
+          });
+          expect(lookup).toHaveBeenCalledTimes(when === "before the handler" ? 0 : 1);
+          expect(tables).not.toHaveBeenCalled();
+          expect(records()).toEqual([record(name, userId, "refused", "cancelled")]);
+          expect(lines().filter(({ msg }) => msg === "MCP request failed")).toEqual([]);
+          expect(await exceptionProperties()).toEqual([]);
+        } finally {
+          options.filter = previous;
+          await client.close().catch(() => undefined);
+        }
+      },
+    );
+
+    it("keeps the failed metadata lookup and its experiment ID without the warehouse statement or error", async () => {
+      const userId = await app.createTestUser();
+      const {
+        experiment: { id },
+      } = await app.createExperiment({ name: "Trial", userId });
+      vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor").mockResolvedValue(
+        "warehouse",
+      );
+      vi.spyOn(app.module.get(DatabricksAuthService), "getAccessToken").mockResolvedValue(
+        success("synthetic-token"),
+      );
+      const warehouse = nock(`${process.env.DATABRICKS_HOST}`)
+        .post(DatabricksSqlService.SQL_STATEMENTS_ENDPOINT + "/")
+        .reply(200, {
+          status: {
+            state: "FAILED",
+            error: { message: "SELECT private_measurement", error_code: "INTERNAL_ERROR" },
+          },
+        });
+      const client = await connect(userId, revision);
+      const name = TOOL_REGISTRY.list_experiment_tables.name;
+      try {
+        await answer(client.callTool({ name, arguments: { id } }));
+      } finally {
+        await client.close();
+      }
+      expect(warehouse.isDone()).toBe(true);
+      expect(records()).toEqual([record(name, userId, "failed", "error")]);
+      expect(mcpLines()).toContainEqual(
+        expect.objectContaining({
+          msg: "Failed to get experiment table metadata",
+          experimentId: id,
+          operation: "getExperimentTables",
+        }),
+      );
+      expect(mcpLines()).toContainEqual(
+        expect.objectContaining({
+          msg: "Warehouse statement failed",
+          operation: "executeSqlQuery",
+          kind: "STATEMENT_FAILED",
+        }),
+      );
+      const sent = JSON.stringify([written, await exceptionProperties()]);
+      expect(sent).not.toMatch(
+        /private_measurement|experiment_table_metadata_view|synthetic-token/,
+      );
+    });
+
     it("writes one line per call or address read, with its outcome", async () => {
       const userId = await app.createTestUser();
       const owner = await app.createTestUser();
