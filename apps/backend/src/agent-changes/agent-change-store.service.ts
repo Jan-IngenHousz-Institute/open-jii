@@ -1,0 +1,293 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { Cron } from "@nestjs/schedule";
+import { ORPCError } from "@orpc/nest";
+import { randomUUID } from "node:crypto";
+
+import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import type { RecordRunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
+import type { PaginatedList, PaginationQuery } from "@repo/api/shared/listing";
+import { idempotencyError } from "@repo/api/shared/revision";
+import {
+  agentCreateRequests,
+  agentRunResults,
+  agentWrites,
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  isLivingUser,
+  lockUserAccount,
+  lte,
+  organizationMembers,
+  sql,
+  workbooks,
+} from "@repo/database";
+import type { DatabaseInstance, Transaction } from "@repo/database";
+
+import { AuthorizationService } from "../authorization/authorization.service";
+import { digest } from "./digest";
+import { boundReport } from "./run-report";
+
+type StartWrite = Pick<
+  AgentWrite,
+  "userId" | "clientId" | "clientName" | "operation" | "targetKind"
+> & {
+  targetId?: string;
+  beforeRevision?: string;
+  idempotencyKey?: string;
+  input: unknown;
+};
+type FinishWrite =
+  | { outcome: "failed" }
+  | {
+      outcome: "succeeded";
+      targetId: string;
+      targetName?: string;
+      afterRevision: string;
+      response: unknown;
+    };
+
+const retentionStart = sql`statement_timestamp() - interval '2160 hours'`;
+const now = sql`statement_timestamp()`;
+
+function conflict(message?: string): never {
+  throw new ORPCError("idempotency_conflict", {
+    ...idempotencyError.idempotency_conflict,
+    ...(message && { message }),
+  });
+}
+
+function denied(): never {
+  throw new ORPCError("access_lost", { status: 403 });
+}
+
+async function lockRequest(tx: Transaction, key: string[]) {
+  // The first caller has no row yet. Wait for its transaction before checking for a retry.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(key)}, 0))`);
+}
+
+function asResult(row: typeof agentRunResults.$inferSelect) {
+  return zRunResult.parse({
+    ranBy: row.ranBy,
+    organizationId: row.organizationId,
+    visibility: "private",
+    report: row.report,
+    recordedAt: row.recordedAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+  });
+}
+
+@Injectable()
+export class AgentChangeStore {
+  constructor(
+    @Inject("DATABASE") private readonly db: DatabaseInstance,
+    private readonly auth: AuthorizationService,
+  ) {}
+
+  async begin(request: StartWrite) {
+    const { userId, clientId, operation, idempotencyKey, input, ...details } = request;
+    return this.db.transaction(async (tx) => {
+      const key = idempotencyKey && { userId, clientId, operation, idempotencyKey };
+      const requestHash = digest(input);
+      if (key) {
+        await lockRequest(tx, [userId, clientId, operation, idempotencyKey]);
+        const [original] = await tx
+          .select({ request: agentCreateRequests, write: agentWrites })
+          .from(agentCreateRequests)
+          .innerJoin(agentWrites, eq(agentWrites.id, agentCreateRequests.writeId))
+          .where(
+            and(
+              eq(agentCreateRequests.userId, userId),
+              eq(agentCreateRequests.clientId, clientId),
+              eq(agentCreateRequests.operation, operation),
+              eq(agentCreateRequests.idempotencyKey, idempotencyKey),
+            ),
+          )
+          .for("share");
+        if (original) {
+          if (original.request.requestHash !== requestHash) conflict();
+          const { outcome, targetId, targetKind } = original.write;
+          if (outcome !== "succeeded" || !targetId)
+            conflict(
+              "The original request's outcome is unknown. Check the target before retrying.",
+            );
+          if (
+            !(
+              await this.auth.can(
+                userId,
+                { resourceType: targetKind, resourceId: targetId, action: "read" },
+                tx,
+              )
+            ).allow
+          )
+            denied();
+          return { replayed: true as const, response: original.request.result };
+        }
+      }
+      const [write] = await tx
+        .insert(agentWrites)
+        .values({ userId, clientId, operation, ...details, requestId: randomUUID() })
+        .returning({ id: agentWrites.id });
+      if (key)
+        await tx.insert(agentCreateRequests).values({ ...key, requestHash, writeId: write.id });
+      return { replayed: false as const, writeId: write.id };
+    });
+  }
+
+  async finish(writeId: string, result: FinishWrite) {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(agentWrites)
+        .set(
+          result.outcome === "failed"
+            ? { outcome: "failed" }
+            : {
+                outcome: result.outcome,
+                targetId: result.targetId,
+                targetName: result.targetName,
+                afterRevision: result.afterRevision,
+              },
+        )
+        .where(and(eq(agentWrites.id, writeId), eq(agentWrites.outcome, "pending")))
+        .returning({ id: agentWrites.id });
+      if (!row) throw new ORPCError("CONFLICT");
+      const key = eq(agentCreateRequests.writeId, writeId);
+      if (result.outcome === "failed") await tx.delete(agentCreateRequests).where(key);
+      else await tx.update(agentCreateRequests).set({ result: result.response }).where(key);
+    });
+  }
+
+  async listForClient(
+    userId: string,
+    clientId: string,
+    { page = 1, pageSize = DEFAULT_PAGE_SIZE }: PaginationQuery = {},
+  ): Promise<PaginatedList<AgentWrite>> {
+    const where = and(
+      eq(agentWrites.userId, userId),
+      eq(agentWrites.clientId, clientId),
+      gt(agentWrites.createdAt, retentionStart),
+    );
+    const [{ totalCount }] = await this.db
+      .select({ totalCount: count() })
+      .from(agentWrites)
+      .where(where);
+    const rows = await this.db
+      .select()
+      .from(agentWrites)
+      .where(where)
+      .orderBy(desc(agentWrites.createdAt), desc(agentWrites.id))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+    return {
+      page,
+      pageSize,
+      totalCount,
+      totalPages: Math.ceil(totalCount / pageSize),
+      items: rows.map((row) => ({
+        ...row,
+        createdAt: row.createdAt.toISOString(),
+        targetName: row.targetName ?? undefined,
+      })),
+    };
+  }
+
+  private async workbookAccess(tx: Transaction, userId: string, workbookId: string) {
+    if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) denied();
+    const [row] = await tx
+      .select({ organizationId: workbooks.organizationId })
+      .from(workbooks)
+      .innerJoin(
+        organizationMembers,
+        and(
+          eq(organizationMembers.organizationId, workbooks.organizationId),
+          eq(organizationMembers.userId, userId),
+        ),
+      )
+      .where(eq(workbooks.id, workbookId))
+      .for("share");
+    if (
+      !row?.organizationId ||
+      !(
+        await this.auth.can(
+          userId,
+          { resourceType: "workbook", resourceId: workbookId, action: "read" },
+          tx,
+        )
+      ).allow
+    )
+      denied();
+    return row.organizationId;
+  }
+
+  async recordRunResult(ranBy: string, input: RecordRunResult) {
+    const { workbookId, runId } = input;
+    return this.db.transaction(async (tx) => {
+      const organizationId = await this.workbookAccess(tx, ranBy, workbookId);
+      await lockRequest(tx, [ranBy, workbookId, runId]);
+      const requestHash = digest(input);
+      const [existing] = await tx
+        .select({
+          row: agentRunResults,
+          live: sql<boolean>`${agentRunResults.expiresAt} > statement_timestamp()`,
+        })
+        .from(agentRunResults)
+        .where(
+          and(
+            eq(agentRunResults.ranBy, ranBy),
+            eq(agentRunResults.workbookId, workbookId),
+            eq(agentRunResults.runId, runId),
+          ),
+        )
+        .for("share");
+      if (existing) {
+        if (!existing.live || existing.row.organizationId !== organizationId) denied();
+        if (existing.row.requestHash !== requestHash) conflict();
+        return asResult(existing.row);
+      }
+      const report = boundReport(input);
+      if (Date.parse(report.finishedAt) < Date.now() - 7 * 86400000)
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This run finished more than seven days ago.",
+        });
+      const [row] = await tx
+        .insert(agentRunResults)
+        .values({ ranBy, workbookId, runId, organizationId, requestHash, report })
+        .returning();
+      return asResult(row);
+    });
+  }
+
+  async getRunResult(
+    userId: string,
+    { workbookId, runId }: { workbookId: string; runId?: string },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const organizationId = await this.workbookAccess(tx, userId, workbookId);
+      const [row] = await tx
+        .select()
+        .from(agentRunResults)
+        .where(
+          and(
+            eq(agentRunResults.ranBy, userId),
+            eq(agentRunResults.workbookId, workbookId),
+            eq(agentRunResults.organizationId, organizationId),
+            runId ? eq(agentRunResults.runId, runId) : undefined,
+            gt(agentRunResults.expiresAt, now),
+          ),
+        )
+        .orderBy(desc(agentRunResults.recordedAt), desc(agentRunResults.runId))
+        .limit(1);
+      if (!row) throw new ORPCError("NOT_FOUND");
+      return asResult(row);
+    });
+  }
+
+  @Cron("0 * * * *")
+  async purge() {
+    await this.db.delete(agentRunResults).where(lte(agentRunResults.expiresAt, now));
+    await this.db.delete(agentWrites).where(lte(agentWrites.createdAt, retentionStart));
+  }
+}
