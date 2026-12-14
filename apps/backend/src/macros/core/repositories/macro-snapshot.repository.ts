@@ -70,10 +70,13 @@ export class MacroSnapshotRepository {
     const bundle: MacroSnapshotBundle = {};
     const cells = row.cells as WorkbookCell[];
     const snapshots = row.entitySnapshots as Partial<EntitySnapshots>;
+    const macros = new Map(
+      Object.entries(snapshots.macros ?? {}).map(([id, snapshot]) => [id.toLowerCase(), snapshot]),
+    );
     for (const cell of cells) {
       if (cell.type !== "macro") continue;
-      const macroId = cell.payload.macroId;
-      const snapshot = snapshots.macros?.[macroId];
+      const macroId = cell.payload.macroId.toLowerCase();
+      const snapshot = macros.get(macroId);
       if (!snapshot?.code) continue;
       // Snapshot language wins: the cell payload copy goes stale when the macro
       // row's language is changed outside this workbook.

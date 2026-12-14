@@ -31,39 +31,53 @@ describe("MacroSnapshotRepository", () => {
     expect(result.value.size).toBe(0);
   });
 
-  it("resolves code and language from the immutable workbook snapshot", async () => {
-    const macroId = faker.string.uuid();
-    const workbook = await testApp.createWorkbook({ name: "Snapshot workbook", createdBy: userId });
-    const versionResult = await workbookVersionRepository.create({
-      workbookId: workbook.id,
-      version: 1,
-      cells: [
-        {
-          id: "macro-cell",
-          type: "macro",
-          isCollapsed: false,
-          payload: { macroId, language: "python", name: "Pinned analysis" },
+  it.each(["original", "upper", "mixed"])(
+    "resolves immutable snapshots with %s cell UUIDs",
+    async (format) => {
+      const macroId = faker.string.uuid();
+      const workbook = await testApp.createWorkbook({
+        name: "Snapshot workbook",
+        createdBy: userId,
+      });
+      const versionResult = await workbookVersionRepository.create({
+        workbookId: workbook.id,
+        version: 1,
+        cells: [
+          {
+            id: "macro-cell",
+            type: "macro",
+            isCollapsed: false,
+            payload: {
+              macroId: format === "original" ? macroId : macroId.toUpperCase(),
+              language: "python",
+              name: "Pinned analysis",
+            },
+          },
+        ],
+        metadata: {},
+        entitySnapshots: {
+          protocols: {},
+          macros: {
+            [format === "mixed" ? macroId.slice(0, 8).toUpperCase() + macroId.slice(8) : macroId]: {
+              code: "cGlubmVkLWNvZGU=",
+            },
+          },
         },
-      ],
-      metadata: {},
-      entitySnapshots: {
-        protocols: {},
-        macros: { [macroId]: { code: "cGlubmVkLWNvZGU=" } },
-      },
-      createdBy: userId,
-    });
-    assertSuccess(versionResult);
+        createdBy: userId,
+      });
+      assertSuccess(versionResult);
 
-    const result = await repository.findScriptsByVersionIds([versionResult.value.id]);
+      const result = await repository.findScriptsByVersionIds([versionResult.value.id]);
 
-    assertSuccess(result);
-    expect(result.value.get(macroSnapshotKey(versionResult.value.id, macroId))).toEqual({
-      id: macroId,
-      name: "Pinned analysis",
-      language: "python",
-      code: "cGlubmVkLWNvZGU=",
-    });
-  });
+      assertSuccess(result);
+      expect(result.value.get(macroSnapshotKey(versionResult.value.id, macroId))).toEqual({
+        id: macroId,
+        name: "Pinned analysis",
+        language: "python",
+        code: "cGlubmVkLWNvZGU=",
+      });
+    },
+  );
 
   it("prefers the snapshot language over a stale cell payload language", async () => {
     const macroId = faker.string.uuid();
