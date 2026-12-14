@@ -408,7 +408,9 @@ describe("openJII tools", () => {
     async (era) => {
       const userId = await app.createTestUser();
       await app.personalOrganizationId(userId);
-      const token = await tokenFor(userId);
+      const token = await tokenFor(userId, {
+        scope: [MCP_SCOPES.read, MCP_SCOPES.write].join(" "),
+      });
       const owner = await app.createTestUser();
       const { experiment } = await app.createExperiment({
         name: "Public experiment for caller verification",
@@ -427,6 +429,10 @@ describe("openJII tools", () => {
         list_experiments: {},
         fetch: { id: experiment.id },
         find_operation: { query: "protocols" },
+        save_protocol: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
+        save_workbook: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
+        save_macro: { input: { id: crypto.randomUUID(), expectedRevision: "1", name: "Test" } },
+        get_workbook_run_result: { workbookId: crypto.randomUUID() },
         call_operation: { name: "protocols.listProtocols", input: {} },
       } satisfies Record<ToolName, Record<string, unknown>>;
 

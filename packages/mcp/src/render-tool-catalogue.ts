@@ -5,6 +5,7 @@ const SECTION_HEADINGS = {
   "finding-work": "Finding work",
   "reading-work": "Reading work",
   "reading-data": "Reading data",
+  "writing-work": "Writing work",
 } satisfies Record<CatalogueSection, string>;
 
 export function renderToolCatalogue(entries: readonly ToolEntry[]): string {
@@ -25,8 +26,8 @@ export function renderToolCatalogue(entries: readonly ToolEntry[]): string {
       "This page is rendered from the tool registry in `packages/mcp`. A tool is added there by " +
       "the ticket that builds it, with the name and the description a model reads.",
     ...sections,
-    "## Not in the first release",
-    "Every tool in this release is read-only. The first tool that makes changes will have its own permission and confirmation step.",
+    "## Permissions",
+    "Writes require opt-in `openjii:write` permission. Ask before each write. The client controls confirmation prompts.",
     "",
   ].join("\n\n");
 }

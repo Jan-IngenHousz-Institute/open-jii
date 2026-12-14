@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import { runAsAgent } from "../common/config/agent-requests";
 import type { BridgedRequest } from "../common/config/agent-requests";
+import type { WriteRequest } from "./operation-catalogue";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
@@ -57,6 +58,7 @@ export interface OperationCall {
 }
 
 interface PendingOperation extends OperationCall {
+  method: string;
   path: string;
   principal: OperationPrincipal;
   bridge?: BridgedRequest;
@@ -64,15 +66,15 @@ interface PendingOperation extends OperationCall {
 
 const LOOPBACK_HOST = "127.0.0.1";
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
-const errorBody = z.object({ message: z.string().min(1) });
+const errorBody = z.object({ message: z.string().min(1), code: z.string().optional() });
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
 
 /**
- * Runs an enrolled read through the backend's own HTTP pipeline as one researcher, so the global
+ * Runs an enrolled operation through the backend's own HTTP pipeline as one researcher, so the global
  * session guard, the route's `CanAccess` rule and its handler run exactly as they do for the web.
  *
- * The read is sent to a listener on the loopback address with a one-use value bound to the
- * researcher and the exact path. The receiver ties the researcher to that request object and hands
+ * The operation is sent to a listener on the loopback address with a one-use value bound to the
+ * researcher, method and exact path. The receiver ties the researcher to that request object and hands
  * it to the main listener; the session guard reads the researcher from there. No token, cookie or
  * key is forwarded.
  */
@@ -102,19 +104,40 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     principal: OperationPrincipal,
     caller: OperationCall = {},
   ): Promise<unknown> {
+    return this.execute({ method: "GET", path }, principal, caller);
+  }
+
+  async write(
+    request: WriteRequest,
+    principal: OperationPrincipal,
+    caller: OperationCall,
+  ): Promise<unknown> {
+    return this.execute(request, principal, caller);
+  }
+
+  private async execute(
+    request: WriteRequest | { method: "GET"; path: string; body?: undefined },
+    principal: OperationPrincipal,
+    caller: OperationCall,
+  ): Promise<unknown> {
+    const { method, path, body } = request;
     const port = await (this.listener ??= this.listen());
     const nonce = randomBytes(32).toString("base64url");
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = caller.signal ? AbortSignal.any([deadline, caller.signal]) : deadline;
-    const dispatch: PendingOperation = { ...caller, path, principal };
+    const dispatch: PendingOperation = { ...caller, method, path, principal };
     this.pending.set(nonce, dispatch);
     try {
       signal.throwIfAborted();
-      const response = await this.send({ port, path, nonce, signal });
-      return await this.readResponse(addAbortSignal(signal, response), dispatch.bridge);
+      const response = await this.send({ port, method, path, body, nonce, signal });
+      return await this.readResponse(addAbortSignal(signal, response), dispatch.bridge, method);
     } catch (error) {
       if (signal.aborted && (error === signal.reason || abortCauseIs(error, signal.reason))) {
         if (deadline.aborted && signal.reason === deadline.reason) {
+          if (method !== "GET")
+            throw new GatewayTimeoutException(
+              "Write outcome unknown. Check Connected apps before retrying.",
+            );
           throw new GatewayTimeoutException(
             `The read took longer than ${this.limits.timeoutMs / 1000} seconds. Narrow the request, ` +
               "for example with a search term or a page, and try again.",
@@ -148,6 +171,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     nonce: string;
     signal: AbortSignal;
     method?: string;
+    body?: string;
   }): Promise<IncomingMessage> {
     return new Promise((resolve, reject) => {
       request(
@@ -156,14 +180,22 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
           port: call.port,
           path: call.path,
           method: call.method ?? "GET",
-          headers: { [DISPATCH_HEADER]: call.nonce },
+          headers: {
+            [DISPATCH_HEADER]: call.nonce,
+            ...(call.body !== undefined
+              ? {
+                  "content-type": "application/json",
+                  "content-length": Buffer.byteLength(call.body),
+                }
+              : {}),
+          },
           agent: this.agent,
           signal: call.signal,
         },
         resolve,
       )
         .on("error", reject)
-        .end();
+        .end(call.body);
     });
   }
 
@@ -188,7 +220,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     const nonce = req.headers[DISPATCH_HEADER];
     const dispatch = typeof nonce === "string" ? this.pending.get(nonce) : undefined;
     if (typeof nonce === "string") this.pending.delete(nonce);
-    if (!dispatch || req.method !== "GET" || req.url !== dispatch.path) {
+    if (!dispatch || req.method !== dispatch.method || req.url !== dispatch.path) {
       res.writeHead(401).end();
       return;
     }
@@ -211,9 +243,17 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     }
   }
 
-  private async readResponse(response: IncomingMessage, bridge?: BridgedRequest): Promise<unknown> {
+  private async readResponse(
+    response: IncomingMessage,
+    bridge: BridgedRequest | undefined,
+    method: string,
+  ): Promise<unknown> {
     const tooLarge = () => {
       response.destroy();
+      if (method !== "GET")
+        return new BadGatewayException(
+          "Write response too large. Check Connected apps before retrying.",
+        );
       return new PayloadTooLargeException(
         `The read's answer is larger than ${this.limits.maxResponseBytes / (1024 * 1024)} MiB. ` +
           "Narrow the request, for example with a search term, a page or a smaller pageSize, " +
@@ -241,14 +281,21 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     // Only a route's own refusal is passed on: a server error's text and Nest's answer for a path
     // no route serves, which echoes the path, stay inside.
     const unmatched =
-      status === 404 && refusal.success && refusal.data.message.startsWith("Cannot GET /");
+      status === 404 && refusal.success && refusal.data.message.startsWith(`Cannot ${method} /`);
     if (status >= 400 && status < 500 && refusal.success && !unmatched) {
+      if (status === 409 && refusal.data.code === "stale_source")
+        throw new HttpException(
+          "stale_source: Refresh the changed resource and reapply the edit.",
+          409,
+        );
       throw new HttpException(refusal.data.message, status);
     }
+    const noAnswer =
+      method === "GET" ? NO_ANSWER : "Write outcome unknown. Check Connected apps before retrying.";
     if (status >= 500 && bridge?.reportedStatus === status) {
-      throw new ReportedOperationFailure(NO_ANSWER);
+      throw new ReportedOperationFailure(noAnswer);
     }
-    throw new BadGatewayException(NO_ANSWER);
+    throw new BadGatewayException(noAnswer);
   }
 }
 

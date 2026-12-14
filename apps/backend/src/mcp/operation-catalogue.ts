@@ -9,16 +9,23 @@ import {
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
+import { zAgentMacroCode } from "@repo/api/domains/agent-change/write.schema";
+import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { MCP_SCOPES } from "@repo/mcp/tool-registry";
 
-/** The most reads one find_operation call returns, so a broad search cannot pull in every schema. */
+/** The most operations one find_operation call returns, so a broad search cannot pull in every schema. */
 export const MAX_OPERATION_MATCHES = 10;
 /** The longest request path, query included, a read may send. */
 export const MAX_OPERATION_REQUEST_BYTES = 8192;
 
-export interface Operation {
+export interface OperationDescription {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  requiredScope?: typeof MCP_SCOPES.write;
+}
+
+export interface Operation extends OperationDescription {
   /** The request path, query included, that the web client sends for this input. */
   requestPath(input: unknown): Promise<string>;
 }
@@ -26,13 +33,23 @@ export interface Operation {
 type Domain = keyof typeof contract;
 type ProcedureName<D extends Domain> = keyof (typeof contract)[D] & string;
 
-// The web client's own encoder (OpenAPILink), so the backend parses a dispatched read exactly as it
+// The web client's own encoder (OpenAPILink), so the backend parses an operation exactly as it
 // parses the web's request for the same input.
 const serializer = new StandardOpenAPISerializer(
   new StandardOpenAPIJsonSerializer(),
   new StandardBracketNotationSerializer({ maxBracketNotationArrayIndex: 4294967294 }),
 );
 const codec = new StandardOpenapiLinkCodec(contract, serializer, { url: "http://127.0.0.1" });
+
+function publishedSchema(inputSchema: z.ZodObject) {
+  return z.toJSONSchema(inputSchema, {
+    io: "input",
+    override({ zodSchema, jsonSchema }) {
+      // Zod emits both the GUID pattern and the stricter UUID format. Only the pattern applies.
+      if ("format" in zodSchema && zodSchema.format === "guid") delete jsonSchema.format;
+    },
+  });
+}
 
 export function enrol<D extends Domain>(
   domain: D,
@@ -57,13 +74,7 @@ export function enrol<D extends Domain>(
       .join("[^/.][^/]*")}$`,
   );
 
-  const published = z.toJSONSchema(inputSchema, {
-    io: "input",
-    override({ zodSchema, jsonSchema }) {
-      // Zod emits both the GUID pattern and the stricter UUID format. Only the pattern applies.
-      if ("format" in zodSchema && zodSchema.format === "guid") delete jsonSchema.format;
-    },
-  });
+  const published = publishedSchema(inputSchema);
   // The input arrives as JSON, so it is held to the published types before the contract, whose
   // query coercion would otherwise turn a boolean page into 1.
   const asPublished = z.fromJSONSchema(published);
@@ -176,13 +187,13 @@ function words(value: string): string[] {
 }
 
 /**
- * An exact name returns that read alone. Otherwise reads are ranked by how many of the query's
+ * An exact name returns that operation alone. Otherwise matches are ranked by how many of the query's
  * words start a word of their name or description; those matching more than half as many as the
  * best are returned, at most {@link MAX_OPERATION_MATCHES}.
  */
 export function findOperations(
   query: string,
-  operations: readonly Operation[] = ENROLLED_OPERATIONS,
+  operations: readonly OperationDescription[] = ENROLLED_OPERATIONS,
   limit = MAX_OPERATION_MATCHES,
 ) {
   const exact = operations.find(({ name }) => name === query.trim());
@@ -202,9 +213,12 @@ export function findOperations(
         .filter(({ score }, _index, [best]) => score * 2 > best.score)
         .map(({ operation }) => operation);
 
-  return ranked
-    .slice(0, limit)
-    .map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+  return ranked.slice(0, limit).map(({ name, description, inputSchema, requiredScope }) => ({
+    name,
+    description,
+    inputSchema,
+    ...(requiredScope ? { requiredScope } : {}),
+  }));
 }
 
 export function enrolledOperation(
@@ -219,3 +233,147 @@ export function enrolledOperation(
   }
   return operation;
 }
+
+export interface WriteRequest {
+  method: "POST" | "PUT" | "PATCH";
+  path: string;
+  body: string;
+}
+export interface WriteOperation extends OperationDescription {
+  targetKind: AgentWrite["targetKind"];
+  request(input: unknown): Promise<{ request: WriteRequest; input: Record<string, unknown> }>;
+}
+
+function write<D extends Domain, S extends z.ZodObject>(
+  domain: D,
+  procedureName: ProcedureName<D>,
+  targetKind: AgentWrite["targetKind"],
+  schema: S,
+  description: string,
+): WriteOperation {
+  const name = `${domain}.${procedureName}`;
+  const procedure = getContractRouter(contract, [domain, procedureName]);
+  if (!isContractProcedure(procedure)) throw new Error(`${name} is not a contract procedure.`);
+  const { method, path } = procedure["~orpc"].route;
+  if (!path || (method !== "POST" && method !== "PATCH" && method !== "PUT"))
+    throw new Error(`Invalid write method for ${name}.`);
+  return {
+    name,
+    description,
+    targetKind,
+    requiredScope: MCP_SCOPES.write,
+    inputSchema: publishedSchema(schema),
+    async request(input) {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success)
+        throw new BadRequestException(
+          `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
+        );
+      const data: Record<string, unknown> = parsed.data;
+      const encoded = await codec.encode([domain, procedureName], data, { context: {} });
+      const target = path.replace("{id}", String(data.id));
+      if (encoded.url.pathname !== target || encoded.url.search || encoded.method !== method)
+        throw new BadRequestException(`Invalid path for ${name}.`);
+      return { request: { method, path: target, body: JSON.stringify(encoded.body) }, input: data };
+    },
+  };
+}
+
+function input<S extends z.ZodObject>(schema: S | undefined): S {
+  if (!schema) throw new Error("Missing operation input schema");
+  return schema;
+}
+
+const createProtocol = input(contract.protocols.createProtocol["~orpc"].inputSchema)
+  .required({ idempotencyKey: true, visibility: true })
+  .strict();
+const updateProtocol = input(contract.protocols.updateProtocol["~orpc"].inputSchema)
+  .required({ expectedRevision: true })
+  .strict();
+const createMacro = input(contract.macros.createMacro["~orpc"].inputSchema)
+  .required({ idempotencyKey: true, visibility: true })
+  .extend({ code: zAgentMacroCode })
+  .strict();
+const updateMacro = input(contract.macros.updateMacro["~orpc"].inputSchema)
+  .required({ expectedRevision: true })
+  .extend({ code: zAgentMacroCode.optional() })
+  .strict();
+const createWorkbook = input(contract.workbooks.createWorkbook["~orpc"].inputSchema)
+  .required({ idempotencyKey: true, visibility: true })
+  .strict();
+const updateWorkbook = input(contract.workbooks.updateWorkbook["~orpc"].inputSchema)
+  .required({ expectedRevision: true })
+  .strict();
+const publishVersion = input(contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema)
+  .required({ expectedRevision: true, idempotencyKey: true })
+  .strict();
+const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema)
+  .required({ expectedVersionId: true })
+  .strict();
+
+export const saveProtocolInput = z.strictObject({
+  input: z.union([createProtocol, updateProtocol]),
+});
+export const saveMacroInput = z.strictObject({ input: z.union([createMacro, updateMacro]) });
+export const saveWorkbookInput = z.strictObject({
+  input: z.union([createWorkbook, updateWorkbook]),
+});
+
+export const WRITE_OPERATIONS: readonly WriteOperation[] = [
+  write(
+    "protocols",
+    "createProtocol",
+    "protocol",
+    createProtocol,
+    "Create or copy a protocol. Validate JSON first. Set visibility and reuse the same idempotencyKey for retries.",
+  ),
+  write(
+    "protocols",
+    "updateProtocol",
+    "protocol",
+    updateProtocol,
+    "Edit a protocol at expectedRevision. Validate changed JSON first.",
+  ),
+  write(
+    "macros",
+    "createMacro",
+    "macro",
+    createMacro,
+    "Create or copy a macro with base64-encoded UTF-8 code, explicit visibility and a unique idempotencyKey.",
+  ),
+  write(
+    "macros",
+    "updateMacro",
+    "macro",
+    updateMacro,
+    "Edit a macro at expectedRevision. Send code as base64-encoded UTF-8.",
+  ),
+  write(
+    "workbooks",
+    "createWorkbook",
+    "workbook",
+    createWorkbook,
+    "Create or copy a workbook draft. Validate cells first and set visibility and idempotencyKey.",
+  ),
+  write(
+    "workbooks",
+    "updateWorkbook",
+    "workbook",
+    updateWorkbook,
+    "Edit a workbook draft at expectedRevision. Validate changed cells first. This leaves experiment pins unchanged.",
+  ),
+  write(
+    "workbooks",
+    "publishWorkbookVersion",
+    "workbook",
+    publishVersion,
+    "Publish an immutable version of this revision. Existing experiment pins stay unchanged.",
+  ),
+  write(
+    "experiments",
+    "setWorkbookVersion",
+    "experiment",
+    pinVersion,
+    "Change the experiment from expectedVersionId to versionId. This changes what field devices run.",
+  ),
+];

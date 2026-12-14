@@ -13,7 +13,12 @@ export type ToolArea =
   | "macros"
   | "workbooks"
   | "data";
-export type CatalogueSection = "account" | "finding-work" | "reading-work" | "reading-data";
+export type CatalogueSection =
+  | "account"
+  | "finding-work"
+  | "reading-work"
+  | "reading-data"
+  | "writing-work";
 
 export interface ToolEntry<Name extends string = string> {
   name: Name;
@@ -37,6 +42,10 @@ const LIST_EXPERIMENTS = "list_experiments";
 const FETCH = "fetch";
 const FIND_OPERATION = "find_operation";
 const CALL_OPERATION = "call_operation";
+const SAVE_PROTOCOL = "save_protocol";
+const SAVE_MACRO = "save_macro";
+const SAVE_WORKBOOK = "save_workbook";
+const GET_RUN_RESULT = "get_workbook_run_result";
 const LIST_EXPERIMENT_TABLES = "list_experiment_tables";
 const READ_EXPERIMENT_ROWS = "read_experiment_rows";
 
@@ -49,6 +58,10 @@ export const TOOL_NAMES = [
   FETCH,
   FIND_OPERATION,
   CALL_OPERATION,
+  SAVE_PROTOCOL,
+  SAVE_MACRO,
+  SAVE_WORKBOOK,
+  GET_RUN_RESULT,
   LIST_EXPERIMENT_TABLES,
   READ_EXPERIMENT_ROWS,
 ] as const;
@@ -134,13 +147,9 @@ export const TOOL_REGISTRY = {
   },
   [FIND_OPERATION]: {
     name: FIND_OPERATION,
-    title: "Find an openJII API read",
+    title: "Find an openJII API operation",
     description:
-      "Searches the openJII API reads you can run with call_operation and returns up to ten " +
-      "matches, each with its name, description and input schema. Pass words for what you need, " +
-      'such as "macros compatible with a protocol", or a read\'s exact name to get that read ' +
-      "alone. Use it for what the other tools do not cover, such as listing protocols, macros or " +
-      "workbooks, or reading a workbook's published versions.",
+      "Search the operations available to this connection. Returns up to ten names, descriptions and input schemas. Use an exact name for one match. Writes require openjii:write.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -154,13 +163,25 @@ export const TOOL_REGISTRY = {
   },
   [CALL_OPERATION]: {
     name: CALL_OPERATION,
-    title: "Run an openJII API read",
+    title: "Call an openJII API operation",
     description:
-      "Runs one openJII API read as you, by the exact name find_operation returned and with " +
-      "input that fits the input schema it returned, and returns the read's answer as result. " +
-      "You get the answer or refusal the openJII web app would get. A read that takes too long " +
-      "or answers with too much is stopped with a message; narrow the request, for example with " +
-      "a search term or a page, and try again.",
+      "Call the exact operation found by find_operation with its input. Reads use openjii:read. Writes also require openjii:write and take effect immediately. Ask before each write. Changing an experiment's pinned version affects field devices.",
+    scopes: [MCP_SCOPES.read],
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    area: "catalogue",
+    catalogueSection: "finding-work",
+    ticket: OPERATION_CATALOGUE_TICKET,
+  },
+  [GET_RUN_RESULT]: {
+    name: GET_RUN_RESULT,
+    title: "Read a workbook run result",
+    description:
+      "Read a researcher's private connected run report by workbookId and optional runId. Omit runId to read the latest accessible result. This tool never runs the workbook.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -168,9 +189,57 @@ export const TOOL_REGISTRY = {
       idempotentHint: true,
       openWorldHint: false,
     },
-    area: "catalogue",
+    area: "workbooks",
     catalogueSection: "reading-work",
-    ticket: OPERATION_CATALOGUE_TICKET,
+    ticket: "OJD-2099",
+  },
+  [SAVE_PROTOCOL]: {
+    name: SAVE_PROTOCOL,
+    title: "Save a protocol",
+    description:
+      "Ask before writing. Create a protocol with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current protocol. Validate the protocol JSON first.",
+    scopes: [MCP_SCOPES.write],
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "protocols",
+    catalogueSection: "writing-work",
+    ticket: "OJD-2882",
+  },
+  [SAVE_MACRO]: {
+    name: SAVE_MACRO,
+    title: "Save a macro",
+    description:
+      "Ask before writing. Create a macro with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current macro. Send base64-encoded UTF-8 code. Saving never runs code.",
+    scopes: [MCP_SCOPES.write],
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "macros",
+    catalogueSection: "writing-work",
+    ticket: "OJD-2882",
+  },
+  [SAVE_WORKBOOK]: {
+    name: SAVE_WORKBOOK,
+    title: "Save a workbook",
+    description:
+      "Ask before writing. Create a workbook with idempotencyKey and explicit visibility, optionally copying with forkedFrom. To edit, send id and expectedRevision from the current workbook. Validate the cells first. Saving leaves published versions and experiment pins unchanged.",
+    scopes: [MCP_SCOPES.write],
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    area: "workbooks",
+    catalogueSection: "writing-work",
+    ticket: "OJD-2882",
   },
   [LIST_EXPERIMENT_TABLES]: {
     name: LIST_EXPERIMENT_TABLES,

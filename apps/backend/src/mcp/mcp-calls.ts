@@ -17,7 +17,7 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { ENROLLED_OPERATIONS } from "./operation-catalogue";
+import { ENROLLED_OPERATIONS, WRITE_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -152,8 +152,7 @@ interface Call {
  * as MCP; a 2026-07-28 request the SDK rejects before building a server, such as one whose Mcp-Name
  * header does not match its body (HTTP 400). A call whose dispatch completed is written as it ended
  * even if the transport then fails to deliver the answer. A 2025 batch stops at its first scope
- * challenge, so only that entry would be written; every tool needs only the read scope the token
- * check already demands, so no challenge happens today.
+ * challenge, so only that entry would be written; write tools can issue a challenge to a read-only client.
  *
  * `@nestjs/mcp` 0.0.5 builds an SDK server per request and offers no hook on it, so its factory's
  * `create` is wrapped to wrap each server's `tools/call` and `resources/read` dispatch, which sees
@@ -408,7 +407,9 @@ function cancelledOperation(target: McpCallTarget, request: DispatchRequest): st
   if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
   const args = request.params?.arguments;
   if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
-  return ENROLLED_OPERATIONS.find((read) => read.name === args.name)?.name;
+  return [...ENROLLED_OPERATIONS, ...WRITE_OPERATIONS].find(
+    (operation) => operation.name === args.name,
+  )?.name;
 }
 
 function isErrorResult(answer: unknown): boolean {
