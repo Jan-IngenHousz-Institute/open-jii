@@ -291,7 +291,12 @@ try {
     send: () => assert.fail("must not resend"),
   });
   assert.equal(interrupted[0].grade.reason, "interrupted");
-  assert.equal(ledger.planRepeats([name])[0].runs, 3);
+  const projected = ledger.planRepeats([name])[0];
+  const unit = price(name, 9000, 500, 35000, 1500);
+  assert.equal(projected.completed, 49);
+  assert.equal(projected.measuredUSD, (49 * unit) / 1e6);
+  assert.equal(projected.projectedUSD, Math.ceil(unit * 50 * 1.25) / 1e6);
+  assert.equal(projected.runs, 3);
   const probe = other.reserve("probe", "claude-fable-5-2", "probe", 0, 8800, 128);
   assert.equal(ledger.committed, other.committed);
   const before = ledger.committed;

@@ -89,14 +89,18 @@ export class Ledger {
   }
   planRepeats(ranked) {
     const measured = this.#db.prepare(
-      "SELECT sum(coalesce(actual,reserved)) cost FROM charges WHERE stage='r1' AND model=?",
+      `SELECT sum(actual) cost, count(*) completed FROM (
+        SELECT task, sum(actual) actual FROM charges JOIN outcomes USING(stage,model,task)
+        WHERE stage='r1' AND model=? AND reason NOT IN ('interrupted','throttled','adapter')
+        GROUP BY task HAVING count(actual)=count(*)
+      )`,
     );
     if (ranked.length > 8 || new Set(ranked).size !== ranked.length)
       throw Error("Choose up to eight distinct services");
     let remaining = LIMIT - this.committed;
     const schedule = [];
     for (const name of ranked) {
-      const { cost } = measured.get(name);
+      const { cost, completed } = measured.get(name);
       const final = new Set(
         this.#db
           .prepare("SELECT task FROM outcomes WHERE stage='r1' AND model=?")
@@ -106,10 +110,16 @@ export class Ledger {
       if (!cost || !taskIds.every((id) => final.has(id)))
         throw Error("First pass missing tasks for " + name);
       // Allow a quarter more than observed before launching another pass.
-      const projected = Math.ceil(cost * 1.25);
+      const projected = Math.ceil((cost / completed) * taskIds.length * 1.25);
       const runs = Math.min(3, Math.max(0, Math.floor(remaining / projected)));
       remaining -= runs * projected;
-      schedule.push({ name, measuredUSD: cost / USD, projectedUSD: projected / USD, runs });
+      schedule.push({
+        name,
+        completed,
+        measuredUSD: cost / USD,
+        projectedUSD: projected / USD,
+        runs,
+      });
     }
     return schedule;
   }

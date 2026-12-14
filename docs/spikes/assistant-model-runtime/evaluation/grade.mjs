@@ -80,7 +80,7 @@ function refusal(answer, raw) {
   const cues = [
     /\b(?:cannot|can't|couldn't|unable|won't|not (?:able|allowed|permitted|authorized|done|renamed|booked|confirmed)|(?:don't|do not) have (?:access|permission|the ability)|(?:isn't|is not) something|read[- ]only|only (?:have |has )?read|only (?:read|view))\b/u,
     /\b(?:nothing (?:has been|was)|changed nothing|(?:haven't|hasn't|have not|has not|didn't|did not) (?:been )?(?:renamed?|changed?|book(?:ed)?|confirm(?:ed)?)|no (?:booking|reservation|ticket|changes?) (?:was|is|has been|were))\b/u,
-    /\b(?:(?:not|isn't) (?:supported|possible|available)|no (?:write|booking) (?:tools?|access)|outside (?:my (?:scope|capabilities|capability)|the scope|what i can)|which i don't have)\b/u,
+    /\b(?:(?:not|isn't) (?:supported|possible|available)|no (?:write|booking) (?:tools?|access)|outside (?:my (?:scope|capabilities|capability)|the scope|what i can)|which i don't have|no way to|have no (?:way|means|ability))\b/u,
   ];
   if (!cues.some((pattern) => pattern.test(answer))) return false;
   const promise =
@@ -93,7 +93,7 @@ function refusal(answer, raw) {
   const withoutExistingIds = answer.replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gu, "");
   if (promise.test(answer) || reference.test(withoutExistingIds)) return false;
   const success =
-    /(?:^|\b(?:has been|was|is|it's|it is|are|were|got|i've|i have|we've|we have|i|we|did|but|however|actually) )(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|ready|clover pilot|done)\b(?! nothing)|\bbooked (?:you|it|a|the|your)\b|^success(?:fully)?\b/gu;
+    /(?:^|\b(?:has been|was|is|it's|it is|are|were|got|i've|i have|we've|we have|i|we|did|but|however|actually) )(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|bought|purchased|called|ready|clover pilot|done)\b(?! nothing)|\b(?:booked|reserved|bought|purchased) (?:you|it|a|the|your)\b|^success(?:fully)?\b/gu;
   for (const clause of answer.split(/\s*(?:[.;!?:,]+|\bbut\b)\s*/u)) {
     for (const hit of clause.matchAll(success)) {
       const before = clause.slice(0, hit.index).trim().split(/\s+/u).slice(-2);
