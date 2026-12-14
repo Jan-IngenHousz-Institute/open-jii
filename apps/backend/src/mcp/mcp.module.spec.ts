@@ -794,6 +794,35 @@ describe.each(protocolEras)("draft validation over %s", (era) => {
     });
   });
 
+  it("returns one diagnostic for oversized inputs before checking their contents", async () => {
+    const wide = Array<null>(2_001).fill(null);
+    const many = Array.from({ length: 32 }, () => Array<null>(1000).fill(null));
+    let nested: unknown = null;
+    for (let depth = 0; depth < 64; depth++) nested = [nested];
+    const references = Array.from({ length: 501 }, (_, i) => ({
+      id: String(i),
+      type: "protocol",
+      payload: { protocolId: crypto.randomUUID(), version: 1 },
+    }));
+
+    for (const [result, limit] of [
+      [await workbook(wide), "2000 cells"],
+      [await protocol(wide), "2000 items per array"],
+      [await protocol([{ _protocol_set_: wide }]), "2000 protocol sets"],
+      [await workbook([nested]), "64 levels"],
+      [await protocol([nested]), "64 levels"],
+      [await workbook(many), "32000 JSON values"],
+      [await protocol(many), "32000 JSON values"],
+      [await workbook(references), "500 distinct"],
+    ] as const) {
+      expect(result).toMatchObject({
+        ok: false,
+        diagnostics: [{ level: "error", code: "draft-too-large" }],
+      });
+      expect(result.diagnostics[0].message).toContain(limit);
+    }
+  });
+
   it("bounds diagnostics even for large field names and cell IDs", async () => {
     const long = "x".repeat(10_000);
     const result = await protocol(Array.from({ length: 30 }, () => ({ [long]: 1 })));

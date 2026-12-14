@@ -12,6 +12,7 @@ import { validateProtocolJson } from "@repo/api/domains/protocol/protocol-valida
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { schemaDiagnostics, validationResult } from "./draft-diagnostics";
+import { checkDraftLimits } from "./draft-limits";
 import { McpCaller } from "./mcp-caller";
 
 function* protocolDiagnostics(issues: z.ZodIssue[]): Generator<DraftDiagnostic> {
@@ -29,6 +30,8 @@ export class ValidateProtocolJsonTool {
   })
   async validate({ family, code }: z.infer<typeof zValidateProtocolJson>, context: McpContext) {
     await this.caller.resolve(context);
+    const limit = checkDraftLimits("code", code);
+    if (limit) return limit;
     if (family !== "multispeq") {
       return validationResult("code", [
         {

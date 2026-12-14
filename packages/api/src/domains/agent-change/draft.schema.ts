@@ -1,17 +1,20 @@
 import { z } from "zod";
 
 import { zRowRevision } from "../../shared/revision.ts";
-import { zJsonValue, zProtocolFamily } from "../protocol/protocol.schema.ts";
+import { zProtocolFamily } from "../protocol/protocol.schema.ts";
 import { zWorkbookCellArrayInput } from "../workbook/workbook-cells.schema.ts";
 
+// MCP already supplies JSON. Keep the envelopes shallow until the tool checks the work limits.
 export const zValidateProtocolJson = z.strictObject({
   family: zProtocolFamily,
-  code: zJsonValue,
+  code: z.unknown().nonoptional(),
 });
 
-// The validator needs the offending fields intact to return repair diagnostics.
 export const zValidateWorkbookDraft = z.strictObject({
-  cells: z.array(zJsonValue),
+  cells: z
+    .unknown()
+    .refine((value): value is unknown[] => Array.isArray(value), "Expected an array of cells")
+    .meta({ type: "array", items: {} }),
 });
 
 export const MAX_DRAFT_DIAGNOSTICS = 20;

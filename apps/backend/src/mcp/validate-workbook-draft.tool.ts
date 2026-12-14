@@ -24,6 +24,7 @@ import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import { readingResourceCondition } from "../common/utils/resource-access-scope";
 import { resourceColumns } from "../common/utils/search-listing";
 import { schemaDiagnostics, validationResult } from "./draft-diagnostics";
+import { checkDraftLimits } from "./draft-limits";
 import { McpCaller } from "./mcp-caller";
 
 type Draft = z.infer<typeof zValidateWorkbookDraft>;
@@ -77,7 +78,9 @@ export class ValidateWorkbookDraftTool {
     outputSchema: zDraftValidation,
   })
   async validate({ cells }: Draft, context: McpContext) {
+    const limit = checkDraftLimits("cells", cells);
     const { id } = await this.caller.resolve(context);
+    if (limit) return limit;
     const parsed = zAgentWorkbookCells.safeParse(cells);
     if (!parsed.success)
       return validationResult("cells", cellDiagnostics(cells, parsed.error.issues));
