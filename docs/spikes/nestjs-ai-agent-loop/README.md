@@ -1,22 +1,23 @@
 # Can Nest AI run the openJII assistant?
 
 **Adopt with conditions.** Nest AI 1.0.0 can run the interactive loop in the existing backend.
-It reused two MCP reads under a real Better Auth session, called both sandbox models through
-Databricks and streamed a tool result into TanStack's chat client. Start with explicitly selected
+It ran all eight MCP reads under a real Better Auth test session, called both sandbox models
+through Databricks and streamed a tool result into TanStack's chat client. Start with explicitly selected
 reads. Before enabling writes, define how a worker reestablishes a researcher's authority after
 a restart. Before opening paid access, reserve budget across concurrent runs.
 
 Evidence for OJD-2085, 2026-12-14, on `spike/nestjs-ai-agent-loop` from `17cbe8022`.
 This branch is disposable. The [assistant controller](../../../apps/backend/src/test/assistant.module.ts)
-loads only in tests. The live script uses synthetic data. No researcher data went to either model.
+loads only in local development and tests. The paid checks used synthetic accounts and fixtures.
+The comparison panel sends real tool results to the model. Use disposable data only.
 
 ## 1. Upgrade
 
 On Node 26.13.1 and Nest 12.6.3, `@nestjs/mcp` 0.0.5 to 1.0.0 needed no MCP source changes.
 At `c08e5e0b9` all **65 existing MCP module tests passed** with the new packages installed.
 The two MCP SDK packages stayed at 2.4.0. AI, workflows and resilience are 1.0.0, Nest testing
-was already 12.6.3 and the lockfile resolves `ai` to 7.1.5. After adding the assistant the
-module passed 69 tests. The wider MCP and session guard run passed 217 across nine files.
+was already 12.6.3 and the lockfile resolves `ai` to 7.1.5. At the two-read checkpoint,
+the module passed 69 tests and the MCP and session guard run passed 217 across nine files.
 The failures below came from invoking tools in the new execution context.
 
 ## 2. One method per read
@@ -166,11 +167,11 @@ node apps/backend/scripts/assistant-gateway.mjs --paid ../spike-assistant-model-
 ## 8. TanStack streaming
 
 "streams a tool step and answer to TanStack ChatClient through fromChatTransport" posts to
-the Nest controller over HTTP in Node. `AiService.streamText().pipeUIMessageStreamToResponse`
-writes AI SDK UI chunks. The React package reexports `ChatClient` from `@tanstack/ai-client`.
+the Nest controller over HTTP in Node. `AiService.streamText().toUIMessageStream()`
+produces SDK chunks. `createUIMessageStreamResponse` encodes them as SSE. The React package reexports `ChatClient` from `@tanstack/ai-client`.
 Its connection is `fromChatTransport(new DefaultChatTransport({ api }))`, using
 `@tanstack/ai-vercel-compat` 0.1.0 and `ai` 7.1.5. With React bindings 1.4.0 and client 1.5.0
-the final assistant message contained the paper tool call, its output and the text "Leaf area".
+the final assistant message contained the `who_am_i` tool call, its output and the text "Signed in".
 No custom parser or browser was involved. Reconnect and durable approval events remain untested.
 
 ## 9. Monthly budget sketch
@@ -193,11 +194,11 @@ the callback and retain the per-run limit as a second check.
 2. Add explicit agent policies, denied-access tests and safe tool error reporting. Restrict which account and experiment fields can reach a provider.
 3. Ship a workflow migration and worker lifecycle. Set journal encryption, access and retention rules. Reauthorize the actor and approver, expire pending decisions and deduplicate writes by idempotency key.
 4. Implement reservation and settlement transactions. Test races, failed requests, duplicate reports and billing reconciliation.
-5. Define the authenticated chat and approval contracts, persist history and test cancellation, resume and adapter compatibility before building the UI.
+5. Define the authenticated chat and approval contracts, persist history and test cancellation and resume across reconnects and adapter upgrades.
 
 ## OJD-2085 comparison contract
 
-Both panels and the evaluator use the same authenticated `POST /assistant-spike/stream`.
+Both runtime choices and the evaluator use the same authenticated `POST /assistant-spike/stream`.
 Send a Better Auth session cookie and `Content-Type: application/json`. The
 [shared schema](../../../packages/api/src/domains/assistant/assistant-spike.schema.ts)
 rejects extra fields. Only `message` is required. After trimming it must contain 1 to 16,000
@@ -231,3 +232,103 @@ The backend imports the module in development only. In tests use
 `ASSISTANT_TEST_MODEL_BASE_URL` accepts a numeric IPv4 loopback HTTP address with port and
 optional path. The provider appends `/responses` and sends a dummy key only.
 `ASSISTANT_TEST_TOOL_STATUS` may be 401 or 403 to deny tool execution in tests.
+
+## Running the comparison
+
+Use Node 26 and build the workspace packages first. Start the backend and web app in local
+development with an isolated database and a disposable signed-in researcher. Open
+`/[locale]/platform/assistant-spike`. The [page](../../../apps/web/app/[locale]/platform/assistant-spike/page.tsx)
+returns 404 outside development. There is no feature flag in this spike. Choose a runtime
+and send a question. The [panel](../../../apps/web/app/[locale]/platform/assistant-spike/assistant-panel.tsx)
+renders one turn, showing tool names, completion, failures and text as it arrives. Stop leaves
+the received text visible and frees the composer. Sending again replaces that turn.
+
+**Nest calls cost money.** [AssistantModel](../../../apps/backend/src/test/assistant-model.ts)
+checks the sandbox CLI profile against the private launcher in the sibling
+`spike-assistant-model-runtime` checkout. It sends `system.ai.gpt-6-2-sol` through Responses
+at medium effort with storage and parallel tools off, encrypted reasoning included, at most
+five steps and 1,024 output tokens per step. No retry or fallback. TestHarness normally
+allows only loopback HTTP. A paid harness must also allow the verified sandbox destination
+in nock. Never forward a real key to the test proxy.
+
+The server supplies `researcher_id`, `organization_id` and `turn_id` in
+`Databricks-Ai-Gateway-Request-Tags` on each request. It checks the active organization
+against current memberships, using personal membership only when no active one is selected.
+The HTTP guard verifies the session once. Each read reloads the open account and uses the
+existing domain access checks. Revoking a session mid-turn does not force another cookie lookup.
+
+The offered reads are `who_am_i`, `list_experiments`, `search`, `fetch`, `list_experiment_tables`,
+`read_experiment_rows`, `find_operation` and `call_operation`. Search and fetch give the agent
+structured data directly. MCP retains its resource links. The paper fixture is absent from
+the offered reads.
+
+### Stop and accounting
+
+Look for `Assistant turn` and the response's `X-Assistant-Turn-Id` value in the backend log.
+`AssistantTurns` records the generated turn id, status (`completed`, `failed` or `stopped`),
+duration, tool names and reported input and output tokens. It omits question, answer,
+tool arguments and results. A handled tool error can still end in a completed answer.
+No OTel exporter or durable conversation store is installed.
+
+A premature response close aborts the model stream and tool invocation. Read code propagates
+the signal through the serving store and internal operation dispatch. The development module
+[wraps postgres.js](../../../apps/backend/src/test/assistant-queries.ts) to cancel in-flight
+queries belonging to the turn. Drizzle hides the driver's cancel handle. Replace this shared
+client wrapper with a supported cancellable query path before shipping. The tests prove local
+cancellation. They cannot establish when a remote provider stops billing.
+
+Provider finish events supply usage before a tool might block. Nest's `onUsage` also reports
+the step, so the turn counts each step once. A stop preserves measured steps. Missing totals
+stay null if no step reported. The worktree-local USD 10 ledger at
+`git rev-parse --git-path assistant-panel-usd` reserves the serialized request byte count
+plus 16,384 input tokens and the full output allowance before sending. Maximum request size
+is 262,144 bytes. Missing usage keeps that reservation. This local file cannot coordinate
+budgets across worktrees or replicas.
+
+### Evidence at the comparison checkpoint
+
+The paid smoke used a temporary HTTP test with an empty experiment list and synthetic session.
+The request asked the model to call `list_experiments` once and answer with the count.
+The instrumented turn returned HTTP 200, streamed the tool and usage event, logged the
+completed turn and exposed no encrypted reasoning. Its two provider steps measured as follows.
+
+| Sol step | Input | Output |            USD |
+| -------- | ----: | -----: | -------------: |
+| Tool     | 1,664 |     16 | 0.003836744912 |
+| Answer   | 1,729 |      5 | 0.003858742888 |
+| Turn     | 3,393 |     21 | 0.007695487800 |
+
+The two sandbox turns together settled USD 0.015390975600. Two earlier requests blocked
+locally by nock retained USD 0.134550297112 in reservations. The comparison ledger reached
+USD 0.149941272712. Including section 7, **total measured spend was USD 0.024538482122**.
+The evaluator runs separately. The rates above estimate spend from usage, pending billing reconciliation.
+
+The model-free checks use the isolated stores from section 6.
+
+- `pnpm --filter backend exec vitest run src/mcp/ src/common/guards/session.guard.spec.ts`
+  passed 224 tests across nine files, including 76 in the MCP module.
+  In `mcp.module.spec.ts`, "executes every offered read through the shared providers" checks
+  all eight tool results. "offers the eight reads" checks identity and usage across steps.
+  "sends a tagged Sol request" checks the actual outgoing body, dummy key, tags and redacted
+  503 response. "denies a tool" exercises 401 and 403. "aborts model inference" checks
+  the abort signal and stopped record. "cancels the active Postgres tool query" observes
+  a running query, disconnects, sees the query fail and checks that no second model call ran.
+- `pnpm --filter web exec vitest run assistant-panel.test.tsx` passed five React tests
+  with HTTP stream fixtures for both runtimes, Stop, a turn failure and a tool failure.
+  Only the Nest route ran live on this branch. Databricks Apps integration belongs to
+  the companion branch.
+- `pnpm --filter backend build`, both apps' `check-types` and ESLint on changed files passed.
+
+## What each ticket needs on Nest
+
+| Ticket   | Remaining work                                                                                                                                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OJD-2088 | Deploy the loop with the dev backend. Bind secrets to the OJD-1887 identity, agree grant ownership with Petar and document the deploy command and endpoint. Record a real model call as the health check. Name missing permission or secret on failure.                             |
+| OJD-2089 | Show gateway QPM and TPM ceilings and return a clear refusal above them. Add a daily spend alert and an operator switch to stop and restore inference within minutes without a deploy. Keep threads, drafts and usage readable.                                                     |
+| OJD-2090 | Evaluate one organization cohort consistently in browser, web server and backend, including literature and upload routes. Support zero and full rollout and membership changes without deploy. Restrict overrides to development.                                                   |
+| OJD-2091 | Reconcile the per-call tags and provider counts against gateway billing. Give operators a PostHog view by researcher, organization and date with requests, errors, tokens and costs. Keep content out of analytics.                                                                 |
+| OJD-2093 | Move streaming and Stop into the gated panel. Persist partial text and stopped status, count the turn and reconcile missing usage. Verify disconnects through deployed proxies and cancel all downstream reads.                                                                     |
+| OJD-2094 | Store owner-scoped threads in Postgres with titles, last activity, ordered messages, failures and answer ratings. Enforce ownership on every read and write. Delete on account closure under the OJD-2690 retention policy.                                                         |
+| OJD-2095 | Suggest supported prompts and map typed failures to provider retry, daily limit or page-access guidance with search alternatives. Hide every entry point when disabled. Add a dismissible phone sheet.                                                                              |
+| OJD-2096 | Apply section 9 reservations per researcher per day. Show remaining spendable budget before exhaustion, reset the next day and read the operator's current default on the next turn without deploying.                                                                              |
+| OJD-2689 | Count failures by model, tool and budget cause. Alert through the existing channel on hourly failure share and slow turns. Start with the proposed 10% and 60-second p95 thresholds, send recovery notices and include the result in daily reporting. Exclude content from metrics. |
