@@ -131,6 +131,7 @@ export const zExperimentDataSourceConfig = z.object({
   // value alongside `columnName` and emits error bars on each point. Only
   // consumed by the error-bar chart today; other chart types ignore it.
   errorColumn: z.string().optional(),
+  timedList: z.literal(true).optional(),
 });
 
 // Axis configuration schema
@@ -199,9 +200,24 @@ export function unsupportedSlopedReferenceLineIndexes(
 }
 
 function validateReferenceLineChartType(
-  body: { chartType: ExperimentChartType; config?: ExperimentChartConfig },
+  body: {
+    chartType: ExperimentChartType;
+    config?: ExperimentChartConfig;
+    dataConfig: ExperimentChartDataConfig;
+  },
   ctx: z.RefinementCtx,
 ): void {
+  if (
+    body.chartType !== "line" &&
+    body.chartType !== "scatter" &&
+    body.dataConfig.dataSources.some((source) => source.timedList)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["dataConfig", "dataSources"],
+      message: "Timed list series require a line or scatter chart.",
+    });
+  }
   for (const index of unsupportedSlopedReferenceLineIndexes(body.chartType, body.config)) {
     ctx.addIssue({
       code: "custom",
@@ -224,6 +240,27 @@ export const zExperimentChartDataConfig = z
     aggregation: zExperimentDataAggregation.optional(),
   })
   .superRefine((config, ctx) => {
+    const hasTimedLists = config.dataSources.some((source) => source.timedList);
+    if (
+      hasTimedLists &&
+      ((config.aggregation?.functions?.length ?? 0) > 0 ||
+        (config.aggregation?.groupBy?.length ?? 0) > 0 ||
+        config.dataSources.some((source) => source.aggregate))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aggregation"],
+        message: "Timed list series require unaggregated rows.",
+      });
+    }
+    config.dataSources.forEach((source, index) => {
+      if (source.timedList && source.role !== "y")
+        ctx.addIssue({
+          code: "custom",
+          path: ["dataSources", index, "timedList"],
+          message: "Timed lists are Y series.",
+        });
+    });
     const functions = [
       ...(config.aggregation?.functions?.map((item) => item.function) ?? []),
       ...config.dataSources.flatMap((source) => (source.aggregate ? [source.aggregate] : [])),

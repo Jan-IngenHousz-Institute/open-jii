@@ -1,3 +1,8 @@
+import {
+  READING_SERIES,
+  READING_TIME,
+  READING_VALUE,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentDataSourceConfig,
   ExperimentSeriesAxis,
@@ -90,7 +95,17 @@ export function transformCartesianData(
   // (`aggregateAliasForSource`) so two series on the same column with
   // different aggregates land in separate columns. Without an aggregate
   // the source's column name is the row key directly.
+  const hasTimedLists = dataSources.some((source) => source.timedList && source.columnName);
+  const seriesRows = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) =>
+    hasTimedLists
+      ? rows.filter((row) => row[READING_SERIES] === (source.timedList ? source.columnName : ""))
+      : rows;
+  const seriesX = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) =>
+    source.timedList
+      ? buildXValues(rows, READING_TIME, false)
+      : buildXValues(rows, xColumn, useIndexForX);
   const rowKeyFor = (source: { columnName: string }, dsIndex: number): string => {
+    if (dataSources[dsIndex].timedList) return READING_VALUE;
     const ds = dataSources[dsIndex];
     if (ds.aggregate) {
       return aggregateAliasForSource(ds.columnName, ds.aggregate, dsIndex);
@@ -189,13 +204,12 @@ export function transformCartesianData(
     if (!colorColumn) {
       return [];
     }
-    // X and color values are shared across every Y series in this cell.
-    const x = buildXValues(cellRows, xColumn, useIndexForX);
-    const colorValues = cellRows.map((row) => Number(row[colorColumn]));
     return effectiveYEntries.map(({ source, index: dsIndex }, seriesOrdinal): CartesianSeries => {
       const yKey = rowKeyFor(source, dsIndex);
-      const y = cellRows.map((row) => coerceCell(row[yKey]));
-      const errorValues = readErrorValues(cellRows, source.errorColumn);
+      const ownRows = seriesRows(cellRows, source);
+      const ownX = seriesX(ownRows, source);
+      const y = ownRows.map((row) => coerceCell(row[yKey]));
+      const errorValues = readErrorValues(ownRows, source.errorColumn);
       const series = buildSeries({
         chartConfig,
         source,
@@ -204,10 +218,10 @@ export function transformCartesianData(
         horizontalBars,
         axis: axes[seriesOrdinal],
         fallbackColor: pickFallbackColor(seriesOrdinal),
-        continuousColorValues: colorValues,
+        continuousColorValues: ownRows.map((row) => Number(row[colorColumn])),
         sizeContext: sizeCtx,
         name: source.alias ?? source.columnName,
-        x,
+        x: ownX,
         y,
         errorValues,
       });
@@ -222,11 +236,12 @@ export function transformCartesianData(
     yaxisId: string | undefined,
     showlegend: boolean | undefined,
   ): CartesianSeries[] => {
-    const x = buildXValues(cellRows, xColumn, useIndexForX);
     return effectiveYEntries.map(({ source, index: dsIndex }, seriesOrdinal): CartesianSeries => {
       const yKey = rowKeyFor(source, dsIndex);
-      const y = cellRows.map((row) => coerceCell(row[yKey]));
-      const errorValues = readErrorValues(cellRows, source.errorColumn);
+      const ownRows = seriesRows(cellRows, source);
+      const ownX = seriesX(ownRows, source);
+      const y = ownRows.map((row) => coerceCell(row[yKey]));
+      const errorValues = readErrorValues(ownRows, source.errorColumn);
       const series = buildSeries({
         chartConfig,
         source,
@@ -237,7 +252,7 @@ export function transformCartesianData(
         fallbackColor: pickFallbackColor(seriesOrdinal),
         sizeContext: sizeCtx,
         name: source.alias ?? source.columnName,
-        x,
+        x: ownX,
         y,
         errorValues,
       });
@@ -299,11 +314,13 @@ export function transformCartesianData(
       const yKey = rowKeyFor(source, dsIndex);
       return globalCategoryLabels.map((categoryValue, catIndex): CartesianSeries => {
         const key = globalCategoryKeys[catIndex];
-        const groupRows = cellByCategory.get(key)?.rows ?? [];
+        const groupRows = seriesRows(cellByCategory.get(key)?.rows ?? [], source);
         const categoryLabel = categoryValue == null ? "(none)" : String(categoryValue);
         const traceName =
           effectiveYEntries.length === 1 ? categoryLabel : `${baseName} — ${categoryLabel}`;
-        const x = sharedX ?? xByCategory.get(key) ?? [];
+        const x = hasTimedLists
+          ? seriesX(groupRows, source)
+          : (sharedX ?? xByCategory.get(key) ?? []);
         const y = sharedX
           ? alignYToSharedX(groupRows, xColumn, yKey, sharedX)
           : groupRows.map((row: Record<string, unknown>) => coerceCell(row[yKey]));
@@ -520,7 +537,10 @@ function resolveSeries(
 ): { effectiveYEntries: IndexedDataSource[]; useIndexForX: boolean } {
   return {
     effectiveYEntries: yEntries,
-    useIndexForX: yEntries.length > 0 && !xColumn,
+    useIndexForX:
+      yEntries.length > 0 &&
+      !xColumn &&
+      !yEntries.some(({ source }) => source.timedList && source.columnName),
   };
 }
 

@@ -70,6 +70,57 @@ describe("useChartData", () => {
     expect(screen.getByText("1 of 9")).toBeInTheDocument();
   });
 
+  it("requests independent list points with joined columns and reports the expanded truncation", async () => {
+    const rows = [
+      { __openjii_reading_series: "burst", __openjii_reading_time: 1, __openjii_reading_value: 10 },
+    ];
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({ data: { columns: [], rows, totalRows: 45, truncated: true } }),
+      ],
+    });
+    const viz = buildViz();
+    viz.dataConfig.dataSources.push({
+      tableName: "readings",
+      columnName: "burst",
+      role: "y",
+      timedList: true,
+    });
+    viz.dataConfig.filters = [{ column: "temp", operator: "greater_than", value: 5 }];
+    viz.dataConfig.join = {
+      tableName: "weather",
+      matchColumn: "sensor",
+      primaryTimeColumn: "time",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
+    viz.dataConfig.dataSources.push({
+      tableName: "readings",
+      columnName: "second__value",
+      role: "y",
+    });
+    const widgets = [
+      createFilterWidget({
+        config: { tableName: "readings", column: "sensor", operator: "equals", defaultValue: "A" },
+      }),
+    ];
+    const { result } = renderBareHook(() => useChartData(viz, "exp-1", undefined), {
+      wrapper: ({ children }) => (
+        <AllProviders>
+          <DashboardFiltersProvider widgets={widgets}>{children}</DashboardFiltersProvider>
+        </AllProviders>
+      ),
+    });
+    await waitFor(() => expect(result.current.rows).toEqual(rows));
+    expect(readOf(spy.calls[0]).join).toEqual(viz.dataConfig.join);
+    expect(readOf(spy.calls[0]).timedLists).toEqual({ columns: ["burst"], includeRows: true });
+    expect(readOf(spy.calls[0]).filters).toEqual([
+      ...viz.dataConfig.filters,
+      { column: "sensor", operator: "equals", value: "A" },
+    ]);
+    expect(result.current.truncation).toEqual({ shown: 1, total: 45 });
+  });
+
   it("returns the fetched rows when no providedData is supplied", async () => {
     const rows = [
       { time: 1, temp: 21 },

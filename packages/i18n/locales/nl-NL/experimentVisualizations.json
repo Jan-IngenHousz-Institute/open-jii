@@ -305,6 +305,7 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
+      "timedListHint": "Elke meting gebruikt zijn eigen tijd (t) en waarde (v). Filters selecteren rijen voordat de metingen worden uitgeklapt.",
       "xAxis": "X-as",
       "yAxis": "Y-as",
       "barYAxisHelp": "Optioneel. Laat leeg om rijen per X-waarde te tellen.",

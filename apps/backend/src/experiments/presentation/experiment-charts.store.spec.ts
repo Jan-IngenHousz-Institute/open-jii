@@ -161,6 +161,168 @@ describe("A chart read from the serving store", () => {
     await testApp.teardown();
   });
 
+  it("expands filtered lists before the cap and counts the remaining points", async () => {
+    const macro = "timed-lists";
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: [
+        {
+          id: 100,
+          timestamp: "2027-01-01 01:00:00",
+          device_name: "keep",
+          v: 42,
+          burst: [
+            { t: 2, v: 20 },
+            { t: 1, v: 10 },
+          ],
+          other: [{ t: 50, v: 5 }],
+        },
+        {
+          id: 101,
+          timestamp: "2027-01-01 02:00:00",
+          device_name: "keep",
+          v: 43,
+          burst: [],
+          other: [],
+        },
+        {
+          id: 102,
+          timestamp: "2027-01-01 03:00:00",
+          device_name: "drop",
+          v: 99,
+          burst: [{ t: 999, v: 999 }],
+          other: [],
+        },
+      ].map(({ id, timestamp, device_name, ...macro_output }) => ({
+        experiment_id: experimentId,
+        id,
+        raw_id: id,
+        timestamp,
+        device_name,
+        macro_id: macro,
+        workbook_version_id: "wv-timed",
+        macro_output,
+        macro_output_text: JSON.stringify(macro_output),
+        questions_data: {},
+        annotations: [],
+        _commit_version: 1,
+        _commit_timestamp: "2027-01-02 00:00:00",
+      })),
+    });
+    await testApp.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: experimentId,
+          table_type: "macro",
+          identifier: macro,
+          payload: "macro_output",
+          schema:
+            "OBJECT<v: DOUBLE, burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>, other: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>",
+          _commit_version: 1,
+        },
+      ],
+    });
+    const body = {
+      tableName: macro,
+      columns: "timestamp,v,burst,other",
+      timedLists: { columns: ["burst", "other"], includeRows: true },
+      filters: [{ column: "device_name", operator: "equals", value: "keep" }],
+      orderBy: "timestamp",
+      limit: 4,
+    };
+    const response: SuperTestResponse<ExperimentDataResponse> = await testApp
+      .post(`/api/v1/experiments/${experimentId}/data/query`)
+      .withAuth(ben)
+      .send(body)
+      .expect(200);
+    const data = response.body[0].data;
+    expect(data?.truncated).toBe(true);
+    expect(data?.totalRows).toBe(5);
+    expect(data?.rows).toHaveLength(4);
+    expect(
+      data?.rows.map((row) => [
+        row.__openjii_reading_series,
+        row.__openjii_reading_time === null ? null : Number(row.__openjii_reading_time),
+        row.__openjii_reading_value === null ? null : Number(row.__openjii_reading_value),
+      ]),
+    ).toEqual([
+      ["", null, null],
+      ["", null, null],
+      ["burst", 1, 10],
+      ["burst", 2, 20],
+    ]);
+    const listOnly: SuperTestResponse<ExperimentDataResponse> = await testApp
+      .get(`/api/v1/experiments/${experimentId}/data`)
+      .withAuth(ben)
+      .query({
+        tableName: macro,
+        columns: "burst,other",
+        timedLists: JSON.stringify({ columns: ["burst", "other"], includeRows: false }),
+        filters: JSON.stringify(body.filters),
+        limit: 10,
+      })
+      .expect(200);
+    expect(listOnly.body[0].data?.rows).toHaveLength(3);
+    await testApp
+      .post(`/api/v1/experiments/${experimentId}/data/query`)
+      .withAuth(ben)
+      .send({ ...body, timedLists: { columns: ["v"], includeRows: false } })
+      .expect(400);
+    const full: SuperTestResponse<ExperimentDataResponse> = await testApp
+      .post(`/api/v1/experiments/${experimentId}/data/query`)
+      .withAuth(ben)
+      .send({ ...body, limit: 10 })
+      .expect(200);
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: experimentId,
+          id: 200,
+          raw_id: 200,
+          timestamp: "2027-01-01 00:30:00",
+          device_name: "keep",
+          macro_id: "m2",
+          workbook_version_id: "wv-timed",
+          macro_output: { w: 8 },
+          macro_output_text: '{"w":8}',
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: "2027-01-02 00:00:00",
+        },
+      ],
+    });
+    const joined: SuperTestResponse<ExperimentDataResponse> = await testApp
+      .post(`/api/v1/experiments/${experimentId}/data/query`)
+      .withAuth(ben)
+      .send({
+        ...body,
+        limit: 10,
+        columns: "timestamp,v,burst,other,second__w",
+        join: {
+          tableName: "m2",
+          matchColumn: "device_name",
+          primaryTimeColumn: "timestamp",
+          secondaryTimeColumn: "timestamp",
+          toleranceMinutes: 120,
+        },
+      })
+      .expect(200);
+    expect(joined.body[0].data?.rows).toHaveLength(5);
+    expect(joined.body[0].data?.rows.map((row) => Number(row.second__w))).toEqual([8, 8, 8, 8, 8]);
+    expect(full.body[0].data?.truncated).toBe(false);
+    expect(full.body[0].data?.rows.at(-1)).toMatchObject({
+      __openjii_reading_series: "other",
+      __openjii_reading_time: "50.0",
+      __openjii_reading_value: "5.0",
+    });
+  });
+
   it("aggregates a member's chart as Spark aggregates the same rows", async () => {
     const { aggregation, ordering } = PARITY.cases.groupedStats;
 

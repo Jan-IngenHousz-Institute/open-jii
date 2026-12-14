@@ -19,7 +19,7 @@ import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
 import { ChartWithReadNotice } from "../charts/chart-with-read-notice";
 import { sanitizeDataConfigForSave } from "../charts/data/aggregation";
-import { dataSourcesByRole } from "../charts/data/data-sources";
+import { dataSourcesByRole, timedListsOf } from "../charts/data/data-sources";
 import { truncationOf } from "../charts/hooks/use-chart-data";
 import { ProvidedChartRead } from "../charts/provided-read-context";
 
@@ -86,6 +86,7 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
       ? {
           tableName,
           join: dataConfig.join,
+          timedLists: timedListsOf(configuredSources),
           columns: configuredSources.map((ds) => ds.columnName),
           filters,
           aggregation,

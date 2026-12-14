@@ -2567,6 +2567,15 @@
           },
           {
             "in": "query",
+            "name": "timedLists",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "type": "integer",
@@ -2907,6 +2916,27 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "timedLists": {
+                    "type": "object",
+                    "properties": {
+                      "columns": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "includeRows": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "columns",
+                      "includeRows"
+                    ]
+                  },
                   "page": {
                     "type": "integer",
                     "minimum": 1,
@@ -12569,6 +12599,10 @@
                                 },
                                 "errorColumn": {
                                   "type": "string"
+                                },
+                                "timedList": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -12991,6 +13025,10 @@
                             },
                             "errorColumn": {
                               "type": "string"
+                            },
+                            "timedList": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -13378,6 +13416,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -13827,6 +13869,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -14259,6 +14305,10 @@
                             },
                             "errorColumn": {
                               "type": "string"
+                            },
+                            "timedList": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -14646,6 +14696,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [

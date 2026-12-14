@@ -308,6 +308,7 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
+      "timedListHint": "Jeder Messwert verwendet seine eigene Zeit (t) und seinen Wert (v). Filter wählen Zeilen vor der Aufteilung aus.",
       "xAxis": "X-Achse",
       "yAxis": "Y-Achse",
       "barYAxisHelp": "Optional. Leer lassen, um Zeilen pro X-Wert zu zählen.",

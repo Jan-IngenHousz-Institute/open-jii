@@ -884,3 +884,72 @@ describe("numbered Y axes", () => {
     },
   );
 });
+
+describe("independent timed list points", () => {
+  const sources: ExperimentDataSourceConfig[] = [
+    ds("x", "x"),
+    ds("y", "ordinary"),
+    ds("y", "second.value"),
+    { ...ds("y", "burst"), timedList: true },
+    { ...ds("y", "otherBurst"), timedList: true },
+  ];
+  const point = (series: string, time: number | null, value: number | null, x = 900) => ({
+    __openjii_reading_series: series,
+    __openjii_reading_time: time,
+    __openjii_reading_value: value,
+    x,
+    ordinary: 42,
+    "second.value": 84,
+    group: "A",
+    panel: "P",
+    shade: 7,
+  });
+  const rows = [
+    point("", null, null),
+    point("burst", 1, 10),
+    point("burst", 2, 20),
+    point("otherBurst", 50, 5),
+  ];
+  it.each(["line", "scatter"] as const)(
+    "keeps each %s series on its own times",
+    (defaultTraceType) => {
+      const result = transformCartesianData(
+        rows,
+        sources,
+        {},
+        { ...baseOptions, defaultTraceType },
+      );
+      expect(result.chartSeries.map((series) => ({ x: series.x, y: series.y }))).toEqual([
+        { x: [900], y: [42] },
+        { x: [900], y: [84] },
+        { x: [1, 2], y: [10, 20] },
+        { x: [50], y: [5] },
+      ]);
+    },
+  );
+  it("keeps groups and facets while separating the series", () => {
+    const result = transformCartesianData(
+      rows,
+      [...sources, ds("color", "group"), ds("facet", "panel")],
+      {},
+      baseOptions,
+    );
+    expect(result.chartSeries.map((series) => series.x)).toEqual([[900], [900], [1, 2], [50]]);
+    expect(result.subplots?.cells).toHaveLength(1);
+  });
+  it("aligns continuous colour with the list's own points", () => {
+    const result = transformCartesianData(
+      rows,
+      [...sources, ds("color", "shade")],
+      { colorMode: "continuous" },
+      { ...baseOptions, supportsContinuousColor: true, colorColumnType: "DOUBLE" },
+    );
+    expect(result.chartSeries[2].x).toEqual([1, 2]);
+    expect(result.chartSeries[2].marker?.color).toEqual([7, 7]);
+  });
+  it("uses embedded times when there is no shared X", () => {
+    const result = transformCartesianData(rows, [sources[3]], {}, baseOptions);
+    expect(result.useIndexForX).toBe(false);
+    expect(result.chartSeries[0].x).toEqual([1, 2]);
+  });
+});

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { lineChartType } from "../../charts/basic/line";
+import { LineDataPanel } from "../../charts/basic/line/panels/data-panel";
+import { ScatterDataPanel } from "../../charts/basic/scatter/panels/data-panel";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { DataSourcesFieldArrayProvider } from "../context/data-sources-field-array-context";
 import { YAxisShelf } from "./y-axis-shelf";
@@ -854,3 +856,33 @@ it("keeps conflict explanations out of the selected label", async () => {
     screen.getByRole("option", { name: "workspace.shelves.windowFunctions.previous" }),
   ).toHaveAccessibleDescription("workspace.shelves.rowWindowNeedsRawRows");
 });
+
+it.each(["line", "scatter"] as const)(
+  "selects a timed list in the %s panel and restores an ordinary series",
+  async (chartType) => {
+    const user = userEvent.setup();
+    const pairedColumns: ExperimentDataColumn[] = [
+      ...columns,
+      { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+      { name: "plain", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
+    ];
+    const DataPanel = chartType === "line" ? LineDataPanel : ScatterDataPanel;
+    const { form } = renderShelf((form) => <DataPanel form={form} columns={pairedColumns} />, {
+      useFormProps: { defaultValues: defaults() },
+    });
+    const picker = screen.getAllByRole("combobox", { name: "workspace.shelves.column" }).at(-1);
+    if (!picker) throw new Error("Missing Y picker");
+    await user.click(picker);
+    expect(screen.queryByRole("option", { name: /plain/ })).toBeNull();
+    await user.click(screen.getByRole("option", { name: /burst/ }));
+    expect(form.getValues("dataConfig.dataSources.1.timedList")).toBe(true);
+    expect(screen.getByText("workspace.shelves.timedListHint")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "workspace.shelves.aggregate" })).toBeNull();
+    await user.click(picker);
+    await user.click(screen.getByRole("option", { name: /humidity/ }));
+    expect(form.getValues("dataConfig.dataSources.1.timedList")).toBeUndefined();
+    expect(
+      screen.getByRole("combobox", { name: "workspace.shelves.aggregate" }),
+    ).toBeInTheDocument();
+  },
+);
