@@ -20,8 +20,11 @@ const defaults = new Map(
 const prices = {
   // Standard input and output DBU per million, USD per DBU and regional multiplier.
   "gpt-6-2-sol": [28.571, 142.857, 0.07, 1.1],
+  "gpt-6-1-terra": [14.286, 71.429, 0.07, 1.1],
+  "gpt-6-luna": [1.429, 7.143, 0.07, 1.1],
+  // Databricks has no 6.3 row yet. Model the cost at the 6.2 Astra rate.
+  "gpt-6-3-astra": [114.286, 571.429, 0.07, 1.1],
   "claude-sonnet-5-5": [28.571, 142.857, 0.07, 1.1],
-  "claude-haiku-5-5": [1.429, 7.143, 0.07, 1.1],
 };
 const sum = (items, value) => items.reduce((total, x) => total + value(x), 0);
 function median(items) {
@@ -52,9 +55,29 @@ function exact(row) {
 const turnsPerMonth = 20 * 40 * 30;
 const totals = [];
 assert.equal(fixture.prompts.length, 11);
-assert.equal(rows.length, 32);
+assert.equal(rows.length, Object.keys(prices).length * fixture.prompts.length);
 for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
-  const turns = rows.filter((r) => r.model === model && r.i < 10);
+  const all = rows.filter((r) => r.model === model);
+  const turns = all.filter((r) => r.i < 10);
+  const route = fixture.run.routes[model];
+  const responses = route.path.endsWith("/responses");
+  assert.equal(responses ? route.options.reasoningEffort : route.options.effort, "medium");
+  for (const row of all) {
+    let returned = 0;
+    for (const { status, wire } of row.requests) {
+      assert.equal(status, 200);
+      assert.equal(wire.effort, "medium");
+      if (responses) {
+        assert.equal(wire.storePresent, false);
+        assert.equal(wire.parallel, false);
+        assert.deepEqual(wire.include, ["reasoning.encrypted_content"]);
+        assert.equal(wire.carried, returned);
+        returned += wire.returned;
+      } else {
+        assert.equal(wire.disableParallel, true);
+      }
+    }
+  }
   assert.deepEqual(
     turns.map((r) => r.i),
     Array.from({ length: 10 }, (_, i) => i),
@@ -70,6 +93,7 @@ for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
   const steps = turns.flatMap((r) => r.steps);
   const summary = {
     model,
+    rateSource: model === "gpt-6-3-astra" ? "proxy: 6.2 Astra" : "published",
     requests: requests.length,
     emitted: sum(turns, (r) => r.emitted.length),
     executed: sum(turns, (r) => r.calls.length),
@@ -95,6 +119,17 @@ for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
     ...summary,
     input: tokens(steps, 0),
     output: tokens(steps, 1),
+    cacheReads: requests.every((r) => Number.isInteger(r.cached))
+      ? sum(requests, (r) => r.cached)
+      : null,
+    allInput: tokens(
+      all.flatMap((r) => r.steps),
+      0,
+    ),
+    allOutput: tokens(
+      all.flatMap((r) => r.steps),
+      1,
+    ),
     meanIn: tokens(replySteps, 0) / replies.length,
     meanOut: tokens(replySteps, 1) / replies.length,
     medianMs: median(replies.map((r) => r.elapsed)),
@@ -108,6 +143,7 @@ for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
     usdPerExact: cost / summary.exact,
     usdInferenceMonth: (estimatedDBU * usd * turnsPerMonth) / turns.length,
     usdMonth: (cost * turnsPerMonth) / turns.length,
+    usdMonthAt084: ((estimatedDBU * 0.084 + tracking) * turnsPerMonth) / turns.length,
   });
 }
 const long = rows
@@ -120,5 +156,5 @@ const long = rows
     last,
     elapsed,
   }));
-assert.deepEqual(long.map((r) => r.model).sort(), ["claude-sonnet-5-5", "gpt-6-2-sol"]);
+assert.deepEqual(long.map((r) => r.model).sort(), Object.keys(prices).sort());
 console.log(JSON.stringify({ totals, long }, null, 2));

@@ -402,15 +402,14 @@
         "path": "/ai-gateway/mlflow/v1/responses",
         "model": "system.ai.gpt-6-2-sol",
         "options": {
-          "reasoningEffort": "low",
+          "reasoningEffort": "medium",
           "store": false,
           "strictJsonSchema": false,
-          "parallelToolCalls": false
+          "parallelToolCalls": false,
+          "forceReasoning": true
         },
-        "warnings": [
-          "SDK omitted reasoningEffort for the qualified model name.",
-          "SDK removed propertyNames from call_operation."
-        ]
+        "warnings": ["SDK removed propertyNames from call_operation."],
+        "transport": "Remove store from the serialized body before sending. Request encrypted reasoning and carry returned items into subsequent tool steps."
       },
       "claude-sonnet-5-5": {
         "sdk": "@ai-sdk/anthropic@4.0.120",
@@ -418,17 +417,52 @@
         "model": "system.ai.claude-sonnet-5-5",
         "options": {
           "disableParallelToolUse": true,
-          "effort": "low"
+          "effort": "medium"
         }
       },
-      "claude-haiku-5-5": {
-        "sdk": "@ai-sdk/openai-compatible@3.0.105",
-        "path": "/ai-gateway/mlflow/v1/chat/completions",
-        "model": "system.ai.claude-haiku-5-5",
+      "gpt-6-1-terra": {
+        "sdk": "@ai-sdk/openai@4.0.134",
+        "path": "/ai-gateway/mlflow/v1/responses",
+        "model": "system.ai.gpt-6-1-terra",
         "options": {
-          "includeUsage": true
-        }
+          "reasoningEffort": "medium",
+          "store": false,
+          "strictJsonSchema": false,
+          "parallelToolCalls": false,
+          "forceReasoning": true
+        },
+        "warnings": ["SDK removed propertyNames from call_operation."],
+        "transport": "Remove store from the serialized body before sending. Request encrypted reasoning and carry returned items into subsequent tool steps."
+      },
+      "gpt-6-luna": {
+        "sdk": "@ai-sdk/openai@4.0.134",
+        "path": "/ai-gateway/mlflow/v1/responses",
+        "model": "system.ai.gpt-6-luna",
+        "options": {
+          "reasoningEffort": "medium",
+          "store": false,
+          "strictJsonSchema": false,
+          "parallelToolCalls": false,
+          "forceReasoning": true
+        },
+        "warnings": ["SDK removed propertyNames from call_operation."],
+        "transport": "Remove store from the serialized body before sending. Request encrypted reasoning and carry returned items into subsequent tool steps."
+      },
+      "gpt-6-3-astra": {
+        "sdk": "@ai-sdk/openai@4.0.134",
+        "path": "/ai-gateway/mlflow/v1/responses",
+        "model": "system.ai.gpt-6-3-astra",
+        "options": {
+          "reasoningEffort": "medium",
+          "store": false,
+          "strictJsonSchema": false,
+          "parallelToolCalls": false,
+          "forceReasoning": true
+        },
+        "warnings": ["SDK removed propertyNames from call_operation."],
+        "transport": "Remove store from the serialized body before sending. Request encrypted reasoning and carry returned items into subsequent tool steps."
       }
-    }
+    },
+    "tag": "synthetic-medium-20261214"
   }
 }
