@@ -6,6 +6,7 @@ import {
   MAX_OPERATION_MATCHES,
   MAX_OPERATION_REQUEST_BYTES,
   enrol,
+  enrolReadPost,
   enrolledOperation,
   findOperations,
 } from "./operation-catalogue";
@@ -46,6 +47,14 @@ describe("operation catalogue", () => {
     expect(() => enrol("macros", "createMacro", "Create a macro.")).toThrow(/GET/);
     expect(() => enrol("experiments", "updateFlow", "Replace a flow.")).toThrow(/GET/);
     expect(() => enrol("workbooks", "updateWorkbook", "Change a workbook.")).toThrow(/GET/);
+  });
+
+  it("rejects POST reads outside the explicitly approved validation procedures", () => {
+    expect(() => enrolReadPost("protocols", "createProtocol", "Save")).toThrow(/read-only POST/);
+    expect(() => enrolReadPost("macros", "executeMacro", "Run")).toThrow(/read-only POST/);
+    expect(() => enrolReadPost("workbooks", "publishWorkbookVersion", "Publish")).toThrow(
+      /read-only POST/,
+    );
   });
 
   it("keeps inline macro runs out of tools and the operation catalogue", () => {

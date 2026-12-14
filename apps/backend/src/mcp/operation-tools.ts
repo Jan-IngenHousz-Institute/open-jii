@@ -24,6 +24,7 @@ import {
   enrolledOperation,
   findOperations,
   READS_WITH_RUN_RESULTS,
+  READ_POSTS,
 } from "./operation-catalogue";
 import type { WriteOperation } from "./operation-catalogue";
 
@@ -134,11 +135,9 @@ export class OperationTools {
   async find({ query }: z.infer<typeof findInput>, context: McpContext) {
     await this.caller.resolve(context);
     const writes = this.writesEnabled() && context.authInfo?.scopes.includes(MCP_SCOPES.write);
+    const reads = [...this.reads(), ...READ_POSTS];
     return {
-      operations: findOperations(
-        query,
-        writes ? [...this.reads(), ...WRITE_OPERATIONS] : this.reads(),
-      ),
+      operations: findOperations(query, writes ? [...reads, ...WRITE_OPERATIONS] : reads),
     };
   }
 
@@ -150,18 +149,22 @@ export class OperationTools {
     checkReadCancellation(signal);
     const principal = await this.caller.resolve(context);
     checkReadCancellation(signal);
+    const caller = {
+      requestId: requestIdOf(context.request),
+      signal,
+      operation: name,
+      agent: context.authInfo,
+    };
+    const post = READ_POSTS.find((candidate) => candidate.name === name);
+    if (post) {
+      this.calls.nameOperation(post.name);
+      return { result: await this.dispatch.readPost(post.request(input), principal, caller) };
+    }
     const operation = enrolledOperation(name, this.reads());
     this.calls.nameOperation(operation.name);
     const path = await operation.requestPath(input);
     checkReadCancellation(signal);
-    return {
-      result: await this.dispatch.get(path, principal, {
-        requestId: requestIdOf(context.request),
-        signal,
-        operation: name,
-        agent: context.authInfo,
-      }),
-    };
+    return { result: await this.dispatch.get(path, principal, caller) };
   }
 
   private async write(operation: WriteOperation, input: unknown, context: McpContext) {

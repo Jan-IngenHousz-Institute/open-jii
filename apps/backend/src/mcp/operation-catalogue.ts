@@ -109,6 +109,51 @@ export function enrol<D extends Domain>(
   };
 }
 
+export interface ReadPost extends OperationDescription {
+  request(input: unknown): { method: "POST"; path: string; body: string };
+}
+
+const readPostPaths = new Map([
+  ["protocols.validateProtocolJson", "/api/v1/protocols/validate"],
+  ["workbooks.validateWorkbookDraft", "/api/v1/workbooks/validate"],
+]);
+
+export function enrolReadPost(
+  domain: Domain,
+  procedureName: string,
+  description: string,
+): ReadPost {
+  const name = `${domain}.${procedureName}`;
+  const procedure = getContractRouter(contract, [domain, procedureName]);
+  if (!isContractProcedure(procedure)) throw new Error(`${name} is not a contract procedure.`);
+  const { route } = procedure["~orpc"];
+  const schema: unknown = procedure["~orpc"].inputSchema;
+  if (
+    route.method !== "POST" ||
+    !route.path ||
+    readPostPaths.get(name) !== route.path ||
+    !(schema instanceof z.ZodObject)
+  )
+    throw new Error(`${name} is not an allowed read-only POST.`);
+  const path = route.path;
+  return {
+    name,
+    description,
+    inputSchema: publishedSchema(schema),
+    request(input) {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success)
+        throw new BadRequestException(
+          `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
+        );
+      // These routes validate arbitrary nested JSON themselves. Keep it out of the query encoder.
+      return { method: "POST", path, body: JSON.stringify(parsed.data) };
+    },
+  };
+}
+
+export const READ_POSTS: readonly ReadPost[] = [];
+
 /** The top-level field that takes the most of an encoded query string. */
 function longestField(search: string): string {
   const sizes = new Map<string, number>();

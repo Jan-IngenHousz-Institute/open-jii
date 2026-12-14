@@ -155,8 +155,11 @@ of that feed and telemetry.
 
 ### Authoring and publishing
 
-Draft validation is staged separately. Once available, use the catalogue
-to validate protocol JSON or workbook cells before writing.
+Reads default to GET. Draft validation is staged separately. Its two POST
+routes, `protocols.validateProtocolJson` and `workbooks.validateWorkbookDraft`,
+accept draft JSON in the request body and change nothing. Enrol them
+explicitly as reads under `openjii:read`. They use the read time and size
+limits and require no write grant, activity entry or idempotency key.
 Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
 `cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.
 Use the MultispeQ validator only for that family. The API still enforces its

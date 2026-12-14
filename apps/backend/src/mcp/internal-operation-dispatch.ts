@@ -20,7 +20,7 @@ import { z } from "zod";
 
 import { runAsAgent } from "../common/config/agent-requests";
 import type { BridgedRequest } from "../common/config/agent-requests";
-import type { WriteRequest } from "./operation-catalogue";
+import type { ReadPost, WriteRequest } from "./operation-catalogue";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
@@ -139,7 +139,15 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     principal: OperationPrincipal,
     caller: OperationCall = {},
   ): Promise<unknown> {
-    return this.execute({ method: "GET", path }, principal, caller);
+    return this.execute({ method: "GET", path }, principal, caller, "read");
+  }
+
+  async readPost(
+    request: ReturnType<ReadPost["request"]>,
+    principal: OperationPrincipal,
+    caller: OperationCall,
+  ): Promise<unknown> {
+    return this.execute(request, principal, caller, "read");
   }
 
   async write(
@@ -147,13 +155,14 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     principal: OperationPrincipal,
     caller: OperationCall,
   ): Promise<unknown> {
-    return this.execute(request, principal, caller);
+    return this.execute(request, principal, caller, "write");
   }
 
   private async execute(
     request: WriteRequest | { method: "GET"; path: string; body?: undefined },
     principal: OperationPrincipal,
     caller: OperationCall,
+    access: "read" | "write",
   ): Promise<unknown> {
     const { method, path, body } = request;
     const port = await (this.listener ??= this.listen());
@@ -165,11 +174,16 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     try {
       signal.throwIfAborted();
       const response = await this.send({ port, method, path, body, nonce, signal });
-      return await this.readResponse(addAbortSignal(signal, response), dispatch.bridge, method);
+      return await this.readResponse(
+        addAbortSignal(signal, response),
+        dispatch.bridge,
+        method,
+        access,
+      );
     } catch (error) {
       if (signal.aborted && (error === signal.reason || abortCauseIs(error, signal.reason))) {
         if (deadline.aborted && signal.reason === deadline.reason) {
-          if (method !== "GET")
+          if (access === "write")
             throw new GatewayTimeoutException(
               "Write outcome unknown. Check Connected apps before retrying.",
             );
@@ -178,7 +192,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
               "for example with a search term or a page, and try again.",
           );
         }
-        throw new OperationCancelledException(method !== "GET");
+        throw new OperationCancelledException(access === "write");
       }
       throw error;
     } finally {
@@ -282,9 +296,10 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     response: IncomingMessage,
     bridge: BridgedRequest | undefined,
     method: string,
+    access: "read" | "write",
   ): Promise<unknown> {
     const status = response.statusCode ?? 500;
-    if (method !== "GET" && status >= 200 && status < 300) {
+    if (access === "write" && status >= 200 && status < 300) {
       // Headers already confirm a committed write. A missing body must not turn it into a retry.
       if (bridge?.request.url?.endsWith("/versions")) {
         response.destroy();
@@ -301,7 +316,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     }
     const tooLarge = () => {
       response.destroy();
-      if (method !== "GET")
+      if (access === "write")
         return new BadGatewayException(
           "Write response too large. Check Connected apps before retrying.",
         );
@@ -334,6 +349,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       status === 404 && refusal.success && refusal.data.message.startsWith(`Cannot ${method} /`);
     if (status >= 400 && status < 500 && refusal.success && !unmatched) {
       if (
+        access === "write" &&
         status === 409 &&
         (refusal.data.code === "stale_source" || refusal.data.code === "idempotency_conflict")
       )
@@ -341,7 +357,9 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       throw new HttpException(refusal.data.message, status);
     }
     const noAnswer =
-      method === "GET" ? NO_ANSWER : "Write outcome unknown. Check Connected apps before retrying.";
+      access === "read"
+        ? NO_ANSWER
+        : "Write outcome unknown. Check Connected apps before retrying.";
     if (status >= 500 && bridge?.reportedStatus === status) {
       throw new ReportedOperationFailure(noAnswer);
     }

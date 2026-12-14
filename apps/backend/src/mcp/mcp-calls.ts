@@ -17,7 +17,7 @@ import { MCP_SCOPES, TOOL_REGISTRY, WRITE_OPERATION_ANNOTATIONS } from "@repo/mc
 
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
 import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { READS_WITH_RUN_RESULTS, WRITE_OPERATIONS } from "./operation-catalogue";
+import { READS_WITH_RUN_RESULTS, READ_POSTS, WRITE_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -438,7 +438,7 @@ function cancelledOperation(target: McpCallTarget, request: DispatchRequest): st
   if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
   const args = request.params?.arguments;
   if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
-  return [...READS_WITH_RUN_RESULTS, ...WRITE_OPERATIONS].find(
+  return [...READS_WITH_RUN_RESULTS, ...READ_POSTS, ...WRITE_OPERATIONS].find(
     (operation) => operation.name === args.name,
   )?.name;
 }

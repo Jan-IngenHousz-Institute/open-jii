@@ -20,6 +20,7 @@ import { AuthModule, Session } from "@thallesp/nestjs-better-auth";
 import request from "supertest";
 import type { App } from "supertest/types";
 
+import type * as ApiModule from "@repo/api/contract";
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import { auth } from "@repo/auth/server";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
@@ -31,9 +32,29 @@ import { SessionGuard, SkipSessionLookup } from "../common/guards/session.guard"
 import { InternalOperationDispatch } from "./internal-operation-dispatch";
 import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
-import { WRITE_OPERATIONS } from "./operation-catalogue";
+import type * as Catalogue from "./operation-catalogue";
+import { READ_POSTS, WRITE_OPERATIONS } from "./operation-catalogue";
 import { OperationTools, MCP_WRITE_GRANT, MCP_CHANGE_STORE } from "./operation-tools";
 import type { McpChangeStore } from "./operation-tools";
+
+vi.mock("@repo/api/contract", async (importOriginal) => {
+  const { contract } = await importOriginal<typeof ApiModule>();
+  const { oc } = await import("@orpc/contract");
+  const { z } = await import("zod");
+  const validateProtocolJson = oc
+    .route({ method: "POST", path: "/api/v1/protocols/validate" })
+    .input(z.strictObject({ code: z.unknown() }));
+  return { contract: { ...contract, protocols: { ...contract.protocols, validateProtocolJson } } };
+});
+vi.mock("./operation-catalogue", async (importOriginal) => {
+  const catalogue = await importOriginal<typeof Catalogue>();
+  return {
+    ...catalogue,
+    READ_POSTS: [
+      catalogue.enrolReadPost("protocols", "validateProtocolJson", "Validate protocol JSON"),
+    ],
+  };
+});
 
 const userId = crypto.randomUUID();
 const grant = {
@@ -89,6 +110,11 @@ class WriteRoutes {
   ) {
     if (workbookId !== success.workbookId) throw new HttpException("No run", 404);
     return { ranBy: session.user.id, workbookId, runId };
+  }
+
+  @Post("protocols/validate")
+  validate(@Body() body: { code: unknown }, @Session() session: { user: { id: string } }) {
+    return { userId: session.user.id, code: body.code };
   }
 
   @Post(["protocols", "macros", "workbooks"])
@@ -474,6 +500,40 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(result.isError).toBe(true);
     expect(begin).toHaveBeenCalledOnce();
     expect(finish).not.toHaveBeenCalled();
+  });
+
+  it("passes deeply nested JSON to the validator without query encoding", () => {
+    let code: unknown = 1;
+    for (let i = 0; i < 10000; i++) code = [code];
+    const validation = READ_POSTS[0].request({ code });
+    expect(validation.body).toBe(JSON.stringify({ code }));
+    expect(validation.path).toBe("/api/v1/protocols/validate");
+  });
+
+  it("discovers and dispatches a read-only POST with no write grant or reservation", async () => {
+    const read = await connectMcpClient(app, { token: crypto.randomUUID() });
+    const name = "protocols.validateProtocolJson";
+    try {
+      const match = await read.callTool({ name: "find_operation", arguments: { query: name } });
+      expect(match.structuredContent).toMatchObject({ operations: [{ name }] });
+      expect(match.structuredContent).not.toHaveProperty("operations.0.requiredScope");
+      const input = { code: [{ light: [1, 2] }] };
+      const validation = await read.callTool({
+        name: "call_operation",
+        arguments: { name, input },
+      });
+      expect(validation.structuredContent).toEqual({ result: { userId, ...input } });
+      const invalid = await read.callTool({
+        name: "call_operation",
+        arguments: { name, input: { ...input, idempotencyKey: crypto.randomUUID() } },
+      });
+      expect(invalid.isError).toBe(true);
+      expect(requireGrant).not.toHaveBeenCalled();
+      expect(begin).not.toHaveBeenCalled();
+      expect(finish).not.toHaveBeenCalled();
+    } finally {
+      await read.close();
+    }
   });
 
   it("reads a connected run as the researcher over the guarded route", async () => {
