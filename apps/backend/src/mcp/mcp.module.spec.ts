@@ -57,7 +57,7 @@ import {
 } from "./internal-operation-dispatch";
 import type { OperationLimits } from "./internal-operation-dispatch";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
-import { READS_WITH_RUN_RESULTS, enrolledOperation } from "./operation-catalogue";
+import { ENROLLED_OPERATIONS, enrolledOperation } from "./operation-catalogue";
 
 const app = TestHarness.App;
 const NO_ANSWER = "The read did not return an answer this tool can pass on.";
@@ -1364,9 +1364,7 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       string,
       { inputs: Record<string, unknown>[]; hidden?: string; private?: true }
     >;
-    expect(Object.keys(parity).sort()).toEqual(
-      READS_WITH_RUN_RESULTS.map(({ name }) => name).sort(),
-    );
+    expect(Object.keys(parity).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
 
     await withClients([f.owner.token, f.other.token], async (ownerMcp, otherMcp) => {
       for (const [name, testCase] of Object.entries(parity)) {
@@ -1557,10 +1555,8 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       "workbooks.listWorkbookVersions": { id: f.workbook.id },
       "workbooks.getWorkbookVersion": { id: f.workbook.id, versionId: f.version.id },
     };
-    expect(Object.keys(inputs).sort()).toEqual(
-      READS_WITH_RUN_RESULTS.map(({ name }) => name).sort(),
-    );
-    for (const operation of READS_WITH_RUN_RESULTS) {
+    expect(Object.keys(inputs).sort()).toEqual(ENROLLED_OPERATIONS.map(({ name }) => name).sort());
+    for (const operation of ENROLLED_OPERATIONS) {
       const path = await operation.requestPath(inputs[operation.name]);
       await app.get(path).set("Authorization", `Bearer ${f.owner.token}`).expect(401);
       for (const forged of [f.owner.id, randomBytes(32).toString("base64url")]) {

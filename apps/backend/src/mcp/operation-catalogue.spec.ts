@@ -21,10 +21,11 @@ const FIRST_READS = [
   "workbooks.listWorkbooks",
   "workbooks.listWorkbookVersions",
   "workbooks.getWorkbookVersion",
+  "agentChanges.getRunResult",
 ];
 
 describe("operation catalogue", () => {
-  it("enrols the seven first reads, each a GET route of the contract", () => {
+  it("enrols the named reads, each a GET route of the contract", () => {
     expect(ENROLLED_OPERATIONS.map(({ name }) => name)).toEqual(FIRST_READS);
     for (const { name } of ENROLLED_OPERATIONS) {
       const [domain, procedure] = name.split(".");

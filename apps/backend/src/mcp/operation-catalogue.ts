@@ -251,6 +251,11 @@ export const ENROLLED_OPERATIONS: readonly Operation[] = [
     "Read one published version of a workbook in full, by the workbook's id and the version's " +
       "id: its cells, metadata and the protocol and macro code it was published with.",
   ),
+  enrol(
+    "agentChanges",
+    "getRunResult",
+    "Read your own workbook run report by runId, or your latest report for that workbook. Reports expire after seven days.",
+  ),
 ];
 
 function words(value: string): string[] {
