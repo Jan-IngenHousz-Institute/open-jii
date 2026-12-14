@@ -119,3 +119,32 @@ The suite verifies picking and saving lists, both chart types, matched scalar
 values, chart and dashboard filters, legacy saves and the expanded cap notice.
 It skips when `E2E_STORE_URL` is unset, so the regular browser suite does not
 require this extra store fixture. Captures stay staged for human review.
+
+### Authorized private traces
+
+For an explicitly authorized production-data check, keep the export outside Git.
+`E2E_PRIVATE_TIMED_READINGS` accepts a JSON array of 200 measurements, each an array
+of numeric `{t, v}` pairs with no other fields. Use a mode-0600 file in a mode-0700
+folder under `/tmp`. The helper removes the common time origin and loads only the
+`private_timed_qa` dataset of the disposable seeded experiment. It generates local
+row metadata; production identifiers are never needed.
+
+Use the same loopback stack settings as above. The private suite verifies the
+expanded API count, exact plotted time/value pairs, scalar context, screen
+reduction, Show every point, zoom and reload for line and scatter. A parent filter
+also checks one complete longest burst. It prints only
+counts and boolean results, and disables browser recordings and failure captures.
+It skips unless both private input and local store settings are provided.
+
+```sh
+pnpm --filter @repo/e2e exec playwright test specs/private-timed-list-charts.spec.ts --project chromium --no-deps --reporter list --output "$PRIVATE_RESULTS"
+pnpm --filter @repo/e2e capture-docs-media --only timed-list-ambit-line,timed-list-ambit-scatter,timed-list-ambit-burst
+```
+
+Set `PRIVATE_RESULTS` and `OPENJII_CAPTURE_STAGING_DIR` to private temporary
+folders outside Git before running these commands. The capture helper requires
+mode-0700 temporary staging. Inspect every image for identifying metadata before
+sharing it. Publish only permitted sanitized images to the PR's separate asset
+branch. Never commit the sample, warehouse configuration, browser state or raw
+request/response files. The committed synthetic cap fixture remains the check for
+100,001 points; do not describe it as a production sample.
