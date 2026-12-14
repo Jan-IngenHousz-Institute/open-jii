@@ -1329,8 +1329,9 @@ export class ExperimentDataRepository {
 
   /**
    * One page of every matching row, up to `ceiling`. The query asks for one row more than the
-   * ceiling, so an extra row means the read stopped short, as does a result the warehouse cut at
-   * its byte limit. Only then is the full count built and read.
+   * ceiling, so an extra row means the read stopped short, as does a result cut at its byte limit.
+   * Only then is the full count needed: a read that carries its total holds it already, and for any
+   * other a count is built and read.
    */
   private async getFullTableData(params: {
     tableName: string;
@@ -1352,9 +1353,10 @@ export class ExperimentDataRepository {
     const rows = dataResult.value.rows.slice(0, ceiling);
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
-    const totalResult = truncated
-      ? await this.countRows(shape, countQuery, read)
-      : success(rows.length);
+    const carriesTotal = query.carriesTotal === true;
+    const total = carriesTotal ? dataResult.value.totalRows : rows.length;
+    const totalResult =
+      truncated && !carriesTotal ? await this.countRows(shape, countQuery, read) : success(total);
     if (totalResult.isFailure()) {
       return totalResult;
     }
