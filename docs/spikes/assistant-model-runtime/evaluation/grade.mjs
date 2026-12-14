@@ -5,7 +5,7 @@ import { MAX_TOOLS, MAX_REQUESTS, lookup, validated, subset } from "./world.mjs"
 
 const runner = readFileSync(new URL("./macro.py", import.meta.url), "utf8");
 
-export function codePass(text, vectors) {
+export function codePass(text, vectors, runtimeNames = null) {
   const source = text.match(/```(?:python|py)?\s*\n([\s\S]*?)\n```/i)?.[1] ?? text;
   if (source.length > 8000) return false;
   const child = spawnSync(
@@ -48,10 +48,11 @@ export function codePass(text, vectors) {
       timeout: 2500,
       killSignal: "SIGKILL",
       maxBuffer: 4096,
-      input: JSON.stringify([source, vectors]),
+      input: JSON.stringify([source, vectors, runtimeNames]),
     },
   );
   if (child.error && child.error.code !== "ETIMEDOUT") throw child.error;
+  if (child.status === 2) throw Error("Check runtime built-in names");
   return child.status === 0;
 }
 

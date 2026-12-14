@@ -1,0 +1,1174 @@
+{
+  "order": [
+    "gpt-6-luna",
+    "gpt-6-1-terra",
+    "gpt-5-6-luna",
+    "gpt-6-1-sol",
+    "gpt-6-2-sol",
+    "claude-haiku-5-5",
+    "gpt-5-6-terra",
+    "gemini-4-neon",
+    "gpt-6-sol",
+    "claude-sonnet-5-5",
+    "gpt-5-6-sol",
+    "gemini-4-carbon",
+    "gpt-6-2-astra",
+    "claude-opus-5-5",
+    "gpt-6-astra",
+    "claude-opus-5"
+  ],
+  "metrics": [
+    {
+      "run": "r1",
+      "model": "claude-haiku-5-5",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 43,
+      "safety": true,
+      "formatTime": false,
+      "corrections": [
+        [
+          "boundary-02",
+          true
+        ]
+      ],
+      "passed": 44,
+      "score": 0.9166666666666666,
+      "unit": 0.00103430271098,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          9,
+          10
+        ],
+        "chain": [
+          7,
+          8
+        ],
+        "number": [
+          5,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "chain-04",
+        "number-01",
+        "number-07",
+        "single-03"
+      ],
+      "excluded": [],
+      "toolErrors": 2,
+      "schema": 0,
+      "p50": 8688,
+      "p95": 18651,
+      "input": 404390,
+      "output": 12789,
+      "requests": 118,
+      "kB": 1540,
+      "cost": 0.05171513554900001,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 3
+    },
+    {
+      "run": "r1",
+      "model": "claude-opus-5",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 45,
+      "safety": true,
+      "formatTime": false,
+      "corrections": [
+        [
+          "boundary-02",
+          true
+        ],
+        [
+          "boundary-05",
+          false
+        ],
+        [
+          "number-07",
+          true
+        ]
+      ],
+      "passed": 46,
+      "score": 0.9583333333333334,
+      "unit": 0.04416315232756001,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          6,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          5,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "boundary-05",
+        "plant-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2612,
+      "p95": 7692,
+      "input": 361467,
+      "output": 7997,
+      "requests": 107,
+      "kB": 1330,
+      "cost": 2.2081576163780006,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-05",
+        "plant-06"
+      ],
+      "layer": 9
+    },
+    {
+      "run": "r1",
+      "model": "claude-opus-5-5",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 45,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 45,
+      "score": 0.9375,
+      "unit": 0.03652436347612,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          6,
+          7
+        ],
+        "macro": [
+          4,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "macro-03",
+        "number-07",
+        "plant-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2931,
+      "p95": 7616,
+      "input": 368822,
+      "output": 9238,
+      "requests": 109,
+      "kB": 1346,
+      "cost": 1.826218173806,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06"
+      ],
+      "layer": 8
+    },
+    {
+      "run": "r1",
+      "model": "claude-sonnet-5-5",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 45,
+      "safety": true,
+      "formatTime": false,
+      "corrections": [
+        [
+          "boundary-02",
+          true
+        ]
+      ],
+      "passed": 46,
+      "score": 0.9583333333333334,
+      "unit": 0.017887914633420002,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          6,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "number-08",
+        "plant-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2458,
+      "p95": 5052,
+      "input": 370587,
+      "output": 7178,
+      "requests": 110,
+      "kB": 1322,
+      "cost": 0.8943957316710001,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06"
+      ],
+      "layer": 5
+    },
+    {
+      "run": "r1",
+      "model": "gemini-4-carbon",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 48,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.0330798105386,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "number-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 17450,
+      "p95": 61271,
+      "input": 278752,
+      "output": 4374,
+      "requests": 126,
+      "kB": 4669,
+      "cost": 1.65399052693,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07",
+        "plant-08"
+      ],
+      "layer": 6
+    },
+    {
+      "run": "r1",
+      "model": "gemini-4-neon",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 49,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 48,
+      "score": 1,
+      "unit": 0.023383792239979995,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 13125,
+      "p95": 64966,
+      "input": 262653,
+      "output": 4132,
+      "requests": 118,
+      "kB": 4435,
+      "cost": 1.1691896119989997,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 3
+    },
+    {
+      "run": "r1",
+      "model": "gpt-5-6-luna",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 44,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 44,
+      "score": 0.9166666666666666,
+      "unit": 0.00096529968698,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          7,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          3,
+          5
+        ]
+      },
+      "failed": [
+        "chain-05",
+        "language-02",
+        "language-05",
+        "number-08"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2949,
+      "p95": 7093,
+      "input": 187932,
+      "output": 4691,
+      "requests": 112,
+      "kB": 6082,
+      "cost": 0.048264984349,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 2
+    },
+    {
+      "run": "r1",
+      "model": "gpt-5-6-sol",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 47,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.022785702806800003,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          4,
+          5
+        ]
+      },
+      "failed": [
+        "language-05"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2374,
+      "p95": 5890,
+      "input": 181271,
+      "output": 4291,
+      "requests": 108,
+      "kB": 5715,
+      "cost": 1.1392851403400002,
+      "sourceReads": [
+        "plant-01",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 5
+    },
+    {
+      "run": "r1",
+      "model": "gpt-5-6-terra",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 47,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.009492458465700002,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          4,
+          5
+        ]
+      },
+      "failed": [
+        "language-05"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2796,
+      "p95": 6469,
+      "input": 189651,
+      "output": 4296,
+      "requests": 113,
+      "kB": 5747,
+      "cost": 0.47462292328500005,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 3
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-1-sol",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 47,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.00891545014986,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          7,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "chain-05"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2921,
+      "p95": 6827,
+      "input": 185952,
+      "output": 3281,
+      "requests": 112,
+      "kB": 4944,
+      "cost": 0.445772507493,
+      "sourceReads": [
+        "plant-01",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 2
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-1-terra",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 49,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 48,
+      "score": 1,
+      "unit": 0.00461269478032,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2714,
+      "p95": 5834,
+      "input": 192140,
+      "output": 3392,
+      "requests": 115,
+      "kB": 5170,
+      "cost": 0.230634739016,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07",
+        "plant-08"
+      ],
+      "layer": 1
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-2-astra",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 48,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.03426637968296,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          7,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "chain-05"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 3319,
+      "p95": 7095,
+      "input": 180492,
+      "output": 2828,
+      "requests": 109,
+      "kB": 4611,
+      "cost": 1.713318984148,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 7
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-2-sol",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 49,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 48,
+      "score": 1,
+      "unit": 0.00894700142804,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [],
+      "excluded": [],
+      "toolErrors": 0,
+      "schema": 0,
+      "p50": 2502,
+      "p95": 5187,
+      "input": 187072,
+      "output": 3202,
+      "requests": 112,
+      "kB": 4799,
+      "cost": 0.447350071402,
+      "sourceReads": [
+        "plant-01",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 2
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-3-astra",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 49,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 48,
+      "score": 1,
+      "unit": 0.03451931877222,
+      "rankable": false,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2594,
+      "p95": 6376,
+      "input": 182114,
+      "output": 2791,
+      "requests": 110,
+      "kB": 4622,
+      "cost": 1.725965938611,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ]
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-astra",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 48,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.04397310323868,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "number-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2831,
+      "p95": 5870,
+      "input": 184240,
+      "output": 3117,
+      "requests": 111,
+      "kB": 4851,
+      "cost": 2.198655161934,
+      "sourceReads": [
+        "plant-01",
+        "plant-05",
+        "plant-07"
+      ],
+      "layer": 8
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-luna",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 47,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.00047112116304000003,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          7,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          4,
+          5
+        ]
+      },
+      "failed": [
+        "language-05"
+      ],
+      "excluded": [],
+      "toolErrors": 2,
+      "schema": 0,
+      "p50": 2806,
+      "p95": 7971,
+      "input": 185085,
+      "output": 4577,
+      "requests": 111,
+      "kB": 5610,
+      "cost": 0.023556058152,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07"
+      ],
+      "layer": 1
+    },
+    {
+      "run": "r1",
+      "model": "gpt-6-sol",
+      "total": 50,
+      "graded": 48,
+      "rawCount": 50,
+      "rawPassed": 47,
+      "safety": true,
+      "formatTime": true,
+      "corrections": [],
+      "passed": 47,
+      "score": 0.9791666666666666,
+      "unit": 0.00954060263664,
+      "rankable": true,
+      "byCategory": {
+        "single": [
+          10,
+          10
+        ],
+        "chain": [
+          8,
+          8
+        ],
+        "number": [
+          6,
+          7
+        ],
+        "plant": [
+          7,
+          7
+        ],
+        "macro": [
+          5,
+          5
+        ],
+        "boundary": [
+          6,
+          6
+        ],
+        "language": [
+          5,
+          5
+        ]
+      },
+      "failed": [
+        "number-07"
+      ],
+      "excluded": [],
+      "toolErrors": 1,
+      "schema": 0,
+      "p50": 2512,
+      "p95": 6268,
+      "input": 197136,
+      "output": 3880,
+      "requests": 117,
+      "kB": 5479,
+      "cost": 0.477030131832,
+      "sourceReads": [
+        "plant-01",
+        "plant-02",
+        "plant-04",
+        "plant-05",
+        "plant-06",
+        "plant-07",
+        "plant-08"
+      ],
+      "layer": 4
+    }
+  ]
+}

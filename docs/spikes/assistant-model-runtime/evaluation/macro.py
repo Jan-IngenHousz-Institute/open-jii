@@ -18,6 +18,15 @@ allowed = {
     for fn in (abs, all, any, bool, enumerate, float, int, len, list, max, min,
                range, reversed, round, sorted, sum, tuple, zip)
 }
+# Keep the raw grade reproducible. Only report-time replay uses the runtime list.
+runtime = {
+    fn.__name__: fn
+    for fn in (abs, min, max, len, sum, round, int, float, str, list, dict, set, tuple,
+               enumerate, range, zip, isinstance, sorted, reversed, map, filter, any,
+               all, next, iter, Exception, ValueError, TypeError, KeyError, IndexError,
+               AttributeError, ZeroDivisionError, RuntimeError, StopIteration,
+               AssertionError, NameError)
+}
 syntax = (
     ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Return, ast.Expr,
     ast.Assign, ast.AugAssign, ast.For, ast.If, ast.IfExp, ast.Break, ast.Continue,
@@ -71,7 +80,12 @@ def check(source, vectors):
 
 
 try:
-    passed = check(*json.load(sys.stdin))
+    source, vectors, runtime_names = json.load(sys.stdin)
+    if runtime_names is not None:
+        if sorted(runtime) != sorted(runtime_names):
+            sys.exit(2)
+        allowed = runtime
+    passed = check(source, vectors)
 except Exception:
     passed = False
 sys.exit(0 if passed else 1)
