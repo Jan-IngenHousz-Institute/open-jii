@@ -291,6 +291,12 @@ text in keys and values. A workbook can reference up to 500 distinct saved
 protocols and macros combined. A protocol can contain up to 2,000 sets,
 counting both top-level entries and entries in `_protocol_set_`.
 
+The whole request body must also fit within 4 MiB over MCP or 10 MB over
+REST. JSON escaping and the MCP envelope can push a request over the limit
+even when the decoded draft fits. In that case the server rejects the request
+before validation. Both clients get the same diagnostics for drafts that fit
+both request limits.
+
 ### Personal API keys
 
 A personal API key is a non-browser credential for REST clients:
