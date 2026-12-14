@@ -309,7 +309,7 @@ describe("settle", () => {
 
 describe("McpCalls at boot", () => {
   const registry = { tools: [], resources: [], resourceTemplates: [] } as unknown as McpRegistry;
-  const serving = (build: () => McpServer) =>
+  const serving = (build: unknown) =>
     new Map([
       [
         "McpModule",
@@ -320,6 +320,23 @@ describe("McpCalls at boot", () => {
         },
       ],
     ]) as unknown as ModulesContainer;
+
+  it("stops the boot when the factory's create hook is no longer callable", async () => {
+    await expect(new McpCalls(registry, serving(null)).onApplicationBootstrap()).rejects.toThrow(
+      /server factory has no create method; written for/,
+    );
+  });
+
+  it("stops the boot when the SDK no longer exposes its tool validation hooks", async () => {
+    const server = new McpServer({ name: "probe", version: "0" });
+    Object.assign(server, { validateToolInput: undefined, validateToolOutput: false });
+    await expect(
+      new McpCalls(
+        registry,
+        serving(() => server),
+      ).onApplicationBootstrap(),
+    ).rejects.toThrow(/has no validateToolInput, validateToolOutput; written for/);
+  });
 
   it("stops the boot when a server the factory builds lacks a handler the record wraps", async () => {
     const withToolsOnly = () => {

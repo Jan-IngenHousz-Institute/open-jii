@@ -26,6 +26,18 @@ function activePolicy(): LogPolicy | undefined {
   return policy?.active?.() === false ? undefined : policy;
 }
 
+function hasPinoBindings(logger: object | null): logger is { [pino.symbols.chindingsSym]: string } {
+  return (
+    logger !== null &&
+    pino.symbols.chindingsSym in logger &&
+    typeof logger[pino.symbols.chindingsSym] === "string"
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * pino resets the bindings formatter for children and keeps their bindings as a JSON fragment, so
  * the bindings this child added on top of its parent's are read back, and rewritten only when the
@@ -35,15 +47,23 @@ function activePolicy(): LogPolicy | undefined {
 function applyPolicyToBindings(child: pino.Logger): void {
   const policy = activePolicy();
   if (!policy) return;
-  const { chindingsSym } = pino.symbols;
-  const self = child as unknown as Record<symbol, string>;
-  const inherited = (Object.getPrototypeOf(child) as Record<symbol, string>)[chindingsSym] ?? "";
-  const added = self[chindingsSym].slice(inherited.length);
+  const chindingsSym: typeof pino.symbols.chindingsSym = pino.symbols.chindingsSym;
+  const parent = Reflect.getPrototypeOf(child);
+  if (
+    !hasPinoBindings(child) ||
+    !hasPinoBindings(parent) ||
+    !child[chindingsSym].startsWith(parent[chindingsSym])
+  ) {
+    throw new Error("Cannot filter pino child bindings");
+  }
+  const inherited = parent[chindingsSym];
+  const added = child[chindingsSym].slice(inherited.length);
   if (!added) return;
-  const bindings = JSON.parse(`{${added.slice(1)}}`) as Record<string, unknown>;
+  const bindings: unknown = JSON.parse(`{${added.slice(1)}}`);
+  if (!isRecord(bindings)) throw new Error("Invalid pino child bindings");
   const kept = policy.fields(bindings);
   if (JSON.stringify(kept) === JSON.stringify(bindings)) return;
-  self[chindingsSym] =
+  child[chindingsSym] =
     inherited +
     Object.entries(kept)
       .map(([key, value]) => `,${JSON.stringify(key)}:${JSON.stringify(value)}`)

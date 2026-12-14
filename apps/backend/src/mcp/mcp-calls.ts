@@ -95,12 +95,39 @@ interface Dispatcher {
 
 /** The checks `McpServer` runs around a tool's handler inside its `tools/call` handler. */
 interface ToolChecks {
-  validateToolInput(...args: unknown[]): Promise<unknown>;
-  validateToolOutput(...args: unknown[]): Promise<unknown>;
+  validateToolInput: (this: McpServer, ...args: unknown[]) => Promise<unknown>;
+  validateToolOutput: (this: McpServer, ...args: unknown[]) => Promise<unknown>;
 }
 
 interface ServerFactory {
-  create(serving: McpServing): Promise<McpServer>;
+  create: (this: ServerFactory, serving: McpServing) => Promise<McpServer>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isServerFactory(value: unknown): value is ServerFactory {
+  return isRecord(value) && typeof value.create === "function";
+}
+
+/** The SDK exposes no hook covering both dispatch and schema checks. Verify its private hooks
+ * before wrapping them so an incompatible upgrade fails the boot probe. */
+function assertSdkHooks(server: unknown): asserts server is ToolChecks & { server: Dispatcher } {
+  const checks = isRecord(server) ? server : {};
+  const dispatcher = isRecord(checks.server) ? checks.server : {};
+  const missing = [
+    typeof dispatcher._getRequestHandler !== "function" && "_getRequestHandler",
+    !(dispatcher._requestHandlers instanceof Map) && "_requestHandlers",
+    typeof checks.validateToolInput !== "function" && "validateToolInput",
+    typeof checks.validateToolOutput !== "function" && "validateToolOutput",
+    typeof checks.resolveScopeChallenge !== "function" && "resolveScopeChallenge",
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    throw new Error(
+      `McpCalls: the MCP server has no ${missing.join(", ")}; written for ${WRAPPED}`,
+    );
+  }
 }
 
 /** One call from dispatch to its first terminal event. */
@@ -161,7 +188,8 @@ export class McpCalls implements OnApplicationBootstrap {
     }
 
     const factory = this.factory();
-    const create = factory.create.bind(factory) as ServerFactory["create"];
+    const original = factory.create;
+    const create = (serving: McpServing) => Reflect.apply(original, factory, [serving]);
     // A library upgrade that moved what the wrap reaches stops the boot here, not every call later.
     this.watch(await create({ era: "modern", transport: "http" }));
     factory.create = async (serving) => this.watch(await create(serving));
@@ -181,7 +209,13 @@ export class McpCalls implements OnApplicationBootstrap {
         `McpCalls: found ${factories.size} @nestjs/mcp server factories, not one; written for ${WRAPPED}`,
       );
     }
-    return [...factories][0] as ServerFactory;
+    const [factory] = factories;
+    if (!isServerFactory(factory)) {
+      throw new Error(
+        `McpCalls: the MCP server factory has no create method; written for ${WRAPPED}`,
+      );
+    }
+    return factory;
   }
 
   private noting(handler: McpToolEntry["handler"]): McpToolEntry["handler"] {
@@ -201,24 +235,12 @@ export class McpCalls implements OnApplicationBootstrap {
   }
 
   private watch(server: McpServer): McpServer {
-    const dispatcher = server.server as unknown as Partial<Dispatcher> | undefined;
-    const checks = server as unknown as Partial<ToolChecks>;
-    const missing = [
-      typeof dispatcher?._getRequestHandler !== "function" && "_getRequestHandler",
-      !(dispatcher?._requestHandlers instanceof Map) && "_requestHandlers",
-      typeof checks.validateToolInput !== "function" && "validateToolInput",
-      typeof checks.validateToolOutput !== "function" && "validateToolOutput",
-      typeof server.resolveScopeChallenge !== "function" && "resolveScopeChallenge",
-    ].filter(Boolean);
-    if (missing.length > 0) {
-      throw new Error(
-        `McpCalls: the MCP server has no ${missing.join(", ")}; written for ${WRAPPED}`,
-      );
-    }
-    const handlers = dispatcher as Dispatcher;
+    const checks: unknown = server;
+    assertSdkHooks(checks);
+    const handlers = checks.server;
     for (const method of METHODS) {
       const dispatch = handlers._getRequestHandler(method);
-      if (!dispatch) {
+      if (typeof dispatch !== "function") {
         throw new Error(
           `McpCalls: the MCP server has no ${method} handler; written for ${WRAPPED}`,
         );
@@ -228,23 +250,19 @@ export class McpCalls implements OnApplicationBootstrap {
       );
     }
 
-    const validateInput = (checks as ToolChecks).validateToolInput.bind(
-      server,
-    ) as ToolChecks["validateToolInput"];
+    const validateInput = checks.validateToolInput;
     checks.validateToolInput = async (...args) => {
       try {
-        return await validateInput(...args);
+        return await Reflect.apply(validateInput, server, args);
       } catch (error) {
         this.note({ outcome: "refused", reason: "invalid_argument" });
         throw error;
       }
     };
-    const validateOutput = (checks as ToolChecks).validateToolOutput.bind(
-      server,
-    ) as ToolChecks["validateToolOutput"];
+    const validateOutput = checks.validateToolOutput;
     checks.validateToolOutput = async (...args) => {
       try {
-        return await validateOutput(...args);
+        return await Reflect.apply(validateOutput, server, args);
       } catch (error) {
         this.note({ outcome: "failed", reason: "invalid_result" });
         throw error;
@@ -255,10 +273,10 @@ export class McpCalls implements OnApplicationBootstrap {
     server.resolveScopeChallenge = async (context) => {
       const started = performance.now();
       const challenge = await resolve(context);
-      const method = context.request.method;
-      if (challenge && (METHODS as readonly string[]).includes(method)) {
+      const method = METHODS.find((name) => name === context.request.method);
+      if (challenge && method) {
         this.write(
-          this.targetOf(method as Method, context.request.params),
+          this.targetOf(method, context.request.params),
           this.callerOf(context.authInfo),
           started,
           {

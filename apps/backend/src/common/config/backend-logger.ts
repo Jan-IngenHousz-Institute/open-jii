@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { IncomingMessage } from "node:http";
 import type { Options } from "pino-http";
 
 import { pinoConfig, redactRequestUrl, setLogPolicy } from "@repo/analytics";
@@ -9,10 +8,11 @@ import { classNameOf, errorCodeOf } from "../utils/error-names";
 import { agentLogFields, isAgentLogMessage, WITHHELD_MESSAGE } from "./agent-log-fields";
 import { agentCaller } from "./agent-requests";
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" &&
-  value !== null &&
-  [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype = Reflect.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
 
 setLogPolicy({
   active: () => agentCaller() !== undefined,
@@ -56,8 +56,11 @@ export const backendPinoHttpOptions: Options = {
   genReqId: (request) => {
     const traceId = request.headers["x-amzn-trace-id"];
     if (typeof traceId !== "string") return randomUUID();
-    const { originalUrl } = request as IncomingMessage & { originalUrl?: string };
-    if (!isMcpRequest(originalUrl ?? request.url)) return traceId;
+    const url =
+      "originalUrl" in request && typeof request.originalUrl === "string"
+        ? request.originalUrl
+        : request.url;
+    if (!isMcpRequest(url)) return traceId;
     return AWS_TRACE_ROOT.exec(traceId)?.[1] ?? randomUUID();
   },
   serializers: {

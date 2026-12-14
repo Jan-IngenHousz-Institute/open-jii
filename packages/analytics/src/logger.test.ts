@@ -53,6 +53,15 @@ describe("the log policy", () => {
     expect(JSON.stringify(written)).not.toContain('"child"');
   });
 
+  it("rejects a child whose bindings no longer extend its parent's while filtering", () => {
+    const root = pino({ ...pinoConfig, transport: undefined });
+    const child = root.child({ input: "private" });
+    Object.defineProperty(child, pino.symbols.chindingsSym, { value: ',"input":"private"' });
+    setLogPolicy({ fields: () => ({}) });
+
+    expect(() => root.onChild(child)).toThrow("Cannot filter pino child bindings");
+  });
+
   it("applies the policy set after the config was read", () => {
     setLogPolicy({ fields: ({ msg }) => ({ msg }) });
 
