@@ -1868,15 +1868,6 @@ importers:
       '@repo/multispeq-protocol':
         specifier: workspace:*
         version: link:../multispeq-protocol
-      react-native-ble-plx:
-        specifier: ^3.5.0
-        version: 3.5.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      react-native-bluetooth-classic:
-        specifier: ^1.73.0-rc.13
-        version: 1.73.0-rc.13(patch_hash=4610abe0d23a3d07432fa381266721c33c7cfea6a23b5343d1412ba0e2928869)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
-      react-native-usb-serialport-for-android:
-        specifier: ^0.5.0
-        version: 0.5.0(patch_hash=d9297a61c16f40a2ea02b4706c621f2c45c76213493c714040d2c0e80c69bef8)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
     devDependencies:
       '@repo/eslint-config':
         specifier: workspace:*
