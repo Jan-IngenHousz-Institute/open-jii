@@ -53,6 +53,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "opt_out_capturing_persistence_type": "cookie",
   "persistence": "localStorage+cookie",
   "persistence_name": "lab_prod",
+  "persistence_save_debounce_ms": 0,
   "person_profiles": "identified_only",
   "save_campaign_params": false,
   "save_referrer": false,

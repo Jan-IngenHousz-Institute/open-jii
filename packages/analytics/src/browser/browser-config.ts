@@ -26,6 +26,7 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     ui_host: "https://eu.posthog.com",
     person_profiles: "identified_only" as const,
     persistence: accepted ? ("localStorage+cookie" as const) : ("memory" as const),
+    persistence_save_debounce_ms: 0,
     cross_subdomain_cookie: identity.shared,
     ...(identity.name ? { persistence_name: identity.name } : {}),
     consent_persistence_name: consentCookieName(environment),
