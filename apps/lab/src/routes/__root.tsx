@@ -74,7 +74,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <ScriptOnce>{THEME_MIGRATION_SCRIPT}</ScriptOnce>
         <HeadContent />
       </head>
-      <body className="flex min-h-screen flex-col">
+      <body className="ph-mask flex min-h-screen flex-col">
         <ThemeProvider
           nonce={nonce}
           attribute="class"

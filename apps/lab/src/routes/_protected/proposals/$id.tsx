@@ -75,7 +75,7 @@ function ProposalPage() {
   const editable = ["draft", "changes_requested"].includes(proposal.status);
   const raw = proposal.status === "draft" ? proposal.draftState?.answers : undefined;
   return (
-    <main>
+    <main className="ph-no-capture">
       <Link className="text-sm underline" to="/proposals">
         My proposals
       </Link>

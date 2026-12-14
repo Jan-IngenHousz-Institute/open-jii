@@ -48,7 +48,7 @@ function NewProposal() {
   );
   if (!catalogue.parameters)
     return (
-      <main className="space-y-4">
+      <main className="ph-no-capture space-y-4">
         <h1>Propose a deployment</h1>
         <section className="space-y-3 rounded-md border p-4" aria-label="Kit setup required">
           <h2>Kit parameters haven't been set up</h2>
@@ -107,7 +107,7 @@ function WizardLoader({
   });
   if (draft && !data)
     return (
-      <main>
+      <main className="ph-no-capture">
         <h1>Loading proposal…</h1>
       </main>
     );

@@ -55,7 +55,7 @@ function Account() {
   }
   return (
     <PublicLayout>
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-12">
+      <main className="ph-no-capture mx-auto max-w-2xl space-y-6 px-4 py-12">
         <h1 className="text-3xl font-semibold">Your account and data</h1>
         <p>{session.user.email}</p>
         <p>

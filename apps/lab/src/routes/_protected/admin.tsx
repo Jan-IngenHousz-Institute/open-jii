@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
@@ -39,6 +39,11 @@ export const Route = createFileRoute("/_protected/admin")({
     requireAdministrator(context.session.user.role);
     requireProvedAdministration(await getAdministration());
   },
+  component: () => (
+    <div className="ph-no-capture contents">
+      <Outlet />
+    </div>
+  ),
   errorComponent: AdminError,
 });
 

@@ -11,12 +11,14 @@ function ObservationTypesPage() {
   const { seedQueryScope } = Route.useRouteContext();
   const router = useRouter();
   return (
-    <SeedObservationTypes
-      queryScope={seedQueryScope}
-      canEditTypes={canEditTypes}
-      onChanged={async () => {
-        await router.invalidate();
-      }}
-    />
+    <div className="ph-no-capture contents">
+      <SeedObservationTypes
+        queryScope={seedQueryScope}
+        canEditTypes={canEditTypes}
+        onChanged={async () => {
+          await router.invalidate();
+        }}
+      />
+    </div>
   );
 }

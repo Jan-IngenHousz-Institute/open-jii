@@ -63,7 +63,7 @@ function Proposals() {
     },
   ];
   return (
-    <main>
+    <main className="ph-no-capture">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1>My proposals</h1>

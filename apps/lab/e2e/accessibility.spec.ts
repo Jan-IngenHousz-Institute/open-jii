@@ -26,11 +26,19 @@ import { saveSowingDraft } from "../src/modules/seeds/application/use-cases/save
 import { seedImportColumns, seedImportTemplate } from "../src/modules/seeds/core/models/import.ts";
 import { testDatabase } from "../src/testing/database.ts";
 import { connectOpenjii, startOpenjiiMembership } from "../src/testing/openjii-membership.ts";
+import {
+  consent,
+  installRecorder,
+  interceptAnalytics,
+  token as analyticsToken,
+} from "./analytics-browser.ts";
 import { inspectIncompleteContrast } from "./contrast.ts";
 
 let store: Awaited<ReturnType<typeof testDatabase>>;
 let server: ChildProcess | undefined;
 let origin: string;
+let openjiiCertificate: string;
+let organizationId: string;
 let metadataTrialPath: string;
 const secret = randomUUID() + randomUUID();
 const cookies = new Map<string, string>();
@@ -119,7 +127,7 @@ test.beforeAll(async () => {
     );
   }
   const { subject } = await connectOpenjii(store.db, "a11y-admin", "a11y-admin");
-  const openjiiCertificate = await startLocalOpenjii();
+  openjiiCertificate = await startLocalOpenjii();
   adminOpenjii = openjii.session(subject);
   const [collection] = await store.db.select().from(s.seedCollections);
   const owner = {
@@ -209,6 +217,11 @@ test.beforeAll(async () => {
     trialId,
     fields: ["plot_id", "lot_code", "sowing_state"],
   });
+  organizationId = collection.organizationId;
+  ({ origin, server } = await startLab());
+});
+
+async function startLab(posthogKey = "") {
   const socket = createServer();
   await new Promise<void>((resolve) => socket.listen(0, "127.0.0.1", resolve));
   const address = socket.address();
@@ -217,8 +230,8 @@ test.beforeAll(async () => {
   await new Promise<void>((resolve, reject) =>
     socket.close((error) => (error ? reject(error) : resolve())),
   );
-  origin = `http://127.0.0.1:${port}`;
-  server = spawn("node", hostedProcessArgs(), {
+  const origin = `http://127.0.0.1:${port}`;
+  const server = spawn("node", hostedProcessArgs(), {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
@@ -227,6 +240,7 @@ test.beforeAll(async () => {
       PORT: String(port),
       DATABASE_URL: store.ownerUrl,
       ...hostedFixture,
+      POSTHOG_KEY: posthogKey,
       BETTER_AUTH_SECRET: secret,
       AUTH_PROVIDERS: "github,openjii",
       AUTH_GITHUB_CLIENT_ID: "a11y-local-fixture",
@@ -235,7 +249,7 @@ test.beforeAll(async () => {
       NODE_EXTRA_CA_CERTS: openjiiCertificate,
       TELEMETRY_SOURCE: "disabled",
       SEEDS_PILOT: JSON.stringify({
-        organizationId: collection.organizationId,
+        organizationId,
         userIds: ["a11y-admin", "a11y-member"],
       }),
     },
@@ -244,7 +258,7 @@ test.beforeAll(async () => {
   await expect
     .poll(
       async () => {
-        if (server?.exitCode !== null)
+        if (server.exitCode !== null)
           throw new Error("Production server exited; run pnpm run build first");
         try {
           return (await fetch(`${origin}/api/health`)).status;
@@ -255,9 +269,10 @@ test.beforeAll(async () => {
       { timeout: 30_000 },
     )
     .toBe(200);
-});
+  return { origin, server };
+}
 
-test.afterAll(async () => {
+async function stopLab(server?: ChildProcess) {
   // oxlint-disable-next-line typescript/prefer-optional-chain -- Only attach exit listeners to a live child process during teardown.
   if (server && server.exitCode === null && server.signalCode === null) {
     await new Promise<void>((resolve) => {
@@ -269,6 +284,10 @@ test.afterAll(async () => {
       server?.kill("SIGTERM");
     });
   }
+}
+
+test.afterAll(async () => {
+  await stopLab(server);
   await openjii?.close();
   await store?.dispose();
 });
@@ -377,6 +396,77 @@ async function expectFieldContrast(field: Locator) {
     return Math.min(ratio(luminance(0), luminance(2)), ratio(luminance(1), luminance(2)));
   });
   expect(contrast, field.toString()).toBeGreaterThanOrEqual(3);
+}
+
+const invalidDevice = `/assets/by-device/${"x".repeat(101)}`;
+function accessibilityRoutes() {
+  return [
+    [
+      undefined,
+      [
+        "/",
+        "/about",
+        "/unlisted",
+        "/how-it-works",
+        "/contact",
+        "/equipment",
+        "/equipment/ambyte",
+        "/equipment/ambit",
+        "/equipment/minipar",
+        "/equipment/multispeq",
+        "/login",
+        "/legal/privacy",
+        "/legal/cookies",
+        "/legal/terms",
+        "/legal/subprocessors",
+        "/legal/responsible-disclosure",
+      ],
+    ],
+    [
+      "admin",
+      [
+        "/assets",
+        "/assets/AMB-0001",
+        "/proposals/new",
+        "/proposals",
+        "/requests?tab=all",
+        "/allocations",
+        "/account",
+        "/admin/users",
+        "/admin/types",
+        "/admin/reference",
+        "/admin/import",
+        "/admin/kit-rules",
+        "/admin/sync",
+        "/admin/privacy",
+        "/admin/notifications",
+        "/seeds",
+        "/seeds/import",
+        "/seeds/genotypes/G-A11Y",
+        "/seeds/lots/L-A11Y",
+        "/seeds/storage",
+        metadataTrialPath,
+      ],
+    ],
+    [
+      "member",
+      [
+        invalidDevice,
+        "/assets",
+        "/proposals/new",
+        "/requests?tab=all",
+        "/admin/users",
+        "/account",
+        "/seeds",
+        "/seeds/import",
+        "/seeds/genotypes/G-A11Y",
+        "/seeds/lots/L-A11Y",
+        "/seeds/storage",
+        metadataTrialPath,
+      ],
+    ],
+    ["pending", ["/access", "/account", "/terms"]],
+  ] as const;
 }
 
 for (const theme of ["light", "dark"]) {
@@ -543,78 +633,11 @@ async function audit(page: Page) {
 for (const theme of ["light", "dark"]) {
   for (const width of [1280, 320]) {
     test(`WCAG 2.2 AA routes: ${theme} ${width}`, async ({ page }, testInfo) => {
-      const invalidDevice = `/assets/by-device/${"x".repeat(101)}`;
       const failures: unknown[] = [];
       const checks: unknown[] = [];
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await page.setViewportSize({ width, height: 900 });
-      for (const [role, paths] of [
-        [
-          undefined,
-          [
-            "/",
-            "/about",
-            "/unlisted",
-            "/how-it-works",
-            "/contact",
-            "/equipment",
-            "/equipment/ambyte",
-            "/equipment/ambit",
-            "/equipment/minipar",
-            "/equipment/multispeq",
-            "/login",
-            "/legal/privacy",
-            "/legal/cookies",
-            "/legal/terms",
-            "/legal/subprocessors",
-            "/legal/responsible-disclosure",
-          ],
-        ],
-        [
-          "admin",
-          [
-            "/assets",
-            "/assets/AMB-0001",
-            "/proposals/new",
-            "/proposals",
-            "/requests?tab=all",
-            "/allocations",
-            "/account",
-            "/admin/users",
-            "/admin/types",
-            "/admin/reference",
-            "/admin/import",
-            "/admin/kit-rules",
-            "/admin/sync",
-            "/admin/privacy",
-            "/admin/notifications",
-            "/seeds",
-            "/seeds/import",
-            "/seeds/genotypes/G-A11Y",
-            "/seeds/lots/L-A11Y",
-            "/seeds/storage",
-            metadataTrialPath,
-          ],
-        ],
-        [
-          "member",
-          [
-            invalidDevice,
-            "/assets",
-            "/proposals/new",
-            "/requests?tab=all",
-            "/admin/users",
-            "/account",
-            "/seeds",
-            "/seeds/import",
-            "/seeds/genotypes/G-A11Y",
-            "/seeds/lots/L-A11Y",
-            "/seeds/storage",
-            metadataTrialPath,
-          ],
-        ],
-        ["pending", ["/access", "/account", "/terms"]],
-      ] as const) {
+      for (const [role, paths] of accessibilityRoutes()) {
         await signIn(page, role);
         for (const path of paths) {
           const response = await page.goto(origin + path);
@@ -1972,8 +1995,95 @@ test("equipment shortcuts respect text input and exclusive dialogs", async ({ pa
 test("the built Lab server has no ingest proxy", async ({ request }) => {
   for (const path of ["anything", "e/", "s/", "static/example.js"]) {
     for (const method of ["GET", "POST"]) {
-      const response = await request.fetch(origin + "/ingest/" + path, { method, maxRedirects: 0 });
+      const url = origin + "/ingest/" + path;
+      let response = await request.fetch(url, { method, maxRedirects: 0 });
+      if (response.status() === 307 && path.endsWith("/")) {
+        const target = new URL(response.headers().location, origin);
+        expect(target.href).toBe(url.slice(0, -1));
+        response = await request.fetch(target.href, { method, maxRedirects: 0 });
+      }
       expect(response.status(), method + " " + path).toBe(404);
     }
+  }
+});
+
+test("Lab replay masks fixture data on every accessibility route", async ({ page }) => {
+  test.setTimeout(360_000);
+  const lab = await startLab(analyticsToken);
+  try {
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).origin === lab.origin ? route.continue() : route.abort(),
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "userAgent", {
+        value: navigator.userAgent.replace("HeadlessChrome", "Chrome"),
+      });
+      Object.defineProperty(navigator, "webdriver", { value: false });
+      Object.defineProperty(navigator, "userAgentData", { value: undefined });
+    });
+    const traffic = await interceptAnalytics(page);
+    await installRecorder(page);
+    const fixtures = [
+      "AMB-0001",
+      "G-A11Y",
+      "L-A11Y",
+      "P-A11Y",
+      "S01234567",
+      "Accessibility genotype",
+      "Metadata accessibility trial",
+      ...["admin", "member", "pending"].flatMap((role) => [
+        "Accessibility " + role,
+        role + "@example.invalid",
+      ]),
+    ];
+    for (const [role, paths] of accessibilityRoutes()) {
+      await signIn(page, role);
+      await page
+        .context()
+        .addCookies([{ name: consent, value: "1", domain: "127.0.0.1", secure: true, path: "/" }]);
+      for (const path of paths) {
+        await test.step((role ?? "visitor") + " " + path, async () => {
+          await page.goto("about:blank");
+          const start = traffic.bodies.length;
+          const response = await page.goto(lab.origin + path);
+          expect(response?.status()).toBe(
+            path === "/unlisted"
+              ? 404
+              : path === invalidDevice
+                ? 500
+                : role === "member" && path.startsWith("/admin")
+                  ? 403
+                  : 200,
+          );
+          expect(new URL(page.url()).pathname).toBe(new URL(path, lab.origin).pathname);
+          await page.evaluate(() => document.fonts.ready);
+          await page.waitForLoadState("networkidle");
+          await page.locator("body").dispatchEvent("click");
+          const snapshots = () =>
+            traffic.bodies
+              .slice(start)
+              .filter((entry) => entry.path === "s/")
+              .flatMap(({ data }) =>
+                (
+                  data as { properties: { $snapshot_data: { type: number; data: unknown }[] } }[]
+                ).flatMap((item) => item.properties.$snapshot_data),
+              );
+          await expect
+            .poll(
+              () =>
+                snapshots().some(
+                  (event) => event.type === 2 && JSON.stringify(event.data).includes("childNodes"),
+                ),
+              { timeout: 10000 },
+            )
+            .toBe(true);
+          const text = JSON.stringify(snapshots());
+          for (const fixture of fixtures) expect(text.includes(fixture), fixture).toBe(false);
+        });
+      }
+    }
+    expect(traffic.unexpected).toEqual([]);
+  } finally {
+    await stopLab(lab.server);
   }
 });
