@@ -1437,8 +1437,9 @@ resource "grafana_rule_group" "page_regeneration" {
   folder_uid       = grafana_folder.folder.uid
   interval_seconds = 300
 
-  # Catalog entry 145. A page whose regeneration failed five times lands in the DLQ and keeps
-  # serving its old copy, and the DLQ holds it for 14 days, so any message there is the signal.
+  # Catalog entry 145. A page whose regeneration failed five times lands in the DLQ, which keeps it
+  # for 14 days. The rule fires when the count rises and clears an hour later, so one burst alerts
+  # once; the daily report's board stays red until the queue is purged.
   rule {
     name      = "Page Regeneration Failures"
     condition = "C"
@@ -1460,7 +1461,51 @@ resource "grafana_rule_group" "page_regeneration" {
       })
 
       relative_time_range {
-        from = 900
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "L"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "last"
+        refId      = "L"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "M"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "min"
+        refId      = "M"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
         to   = 0
       }
     }
@@ -1471,14 +1516,9 @@ resource "grafana_rule_group" "page_regeneration" {
       datasource_uid = "__expr__"
 
       model = jsonencode({
-        expression = "A"
-        type       = "reduce"
-        reducer    = "max"
+        expression = "$L - $M"
+        type       = "math"
         refId      = "B"
-        settings = {
-          mode             = "replaceNN"
-          replaceWithValue = 0
-        }
       })
 
       relative_time_range {
@@ -1509,7 +1549,7 @@ resource "grafana_rule_group" "page_regeneration" {
     for            = "5m"
 
     annotations = {
-      description      = "Pages failed to regenerate five times and wait in the revalidation DLQ, so visitors see their old copies."
+      description      = "New pages failed to regenerate five times and moved to the revalidation DLQ, so visitors see their old copies."
       summary          = "Web pages are failing to regenerate"
       runbook_url      = "${var.runbook_base_url}/docs/runbooks/web-regeneration-failures.md"
       __dashboardUid__ = local.heartbeat_daily_uid
@@ -4515,6 +4555,144 @@ resource "grafana_rule_group" "sign_in_and_exports" {
       severity  = "warning"
       service   = "backend"
       metric_id = "sign-in-emails-failed"
+    }
+  }
+}
+
+resource "grafana_rule_group" "external_agents" {
+  provider         = grafana.amg
+  name             = "External Agents"
+  folder_uid       = grafana_folder.folder.uid
+  interval_seconds = 300
+
+  # Catalog entry 153. Metric filters count the backend's "MCP call" lines, all of them and the
+  # failed ones. A refusal is the agent's side and is left out. Below ten calls an hour, two failures
+  # would be a fifth and page someone over what two researchers saw.
+  rule {
+    name      = "External Agent Calls Failing"
+    condition = "E"
+
+    data {
+      ref_id         = "A"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "A"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "McpCallsFailed"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "C"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "C"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "McpCalls"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "F"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "F"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "D"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "C"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "D"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    # More than a tenth failed, compared without dividing so an empty hour cannot divide by zero.
+    data {
+      ref_id         = "E"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "10 * $F > $D && $D >= 10"
+        type       = "math"
+        refId      = "E"
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    # No pending period: the hour's sums are the smoothing, and a breach can age out of the hour
+    # before a pending period ends. No calls is no data, which is OK.
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    for            = "0m"
+
+    annotations = {
+      description      = "More than a tenth of the tool calls and address reads external agents made in the last hour failed on our side, out of at least ten."
+      summary          = "External agents' calls are failing"
+      runbook_url      = "${var.runbook_base_url}/docs/runbooks/mcp-calls-failing.md"
+      __dashboardUid__ = local.heartbeat_daily_uid
+      __panelId__      = local.heartbeat_panel_ids["mcp-calls-failing"]
+    }
+    labels = {
+      severity  = "warning"
+      service   = "backend"
+      metric_id = "mcp-calls-failing"
     }
   }
 }

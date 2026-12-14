@@ -35,7 +35,7 @@ export class GetExperimentDataUseCase {
   async execute(
     experimentId: string,
     userId: string,
-    query: ExperimentDataQuery,
+    query: Omit<ExperimentDataQuery, "columns"> & { columns?: string | string[] },
     source: ExperimentDataSource,
   ): Promise<Result<ExperimentDataDto>> {
     this.logger.log({
@@ -43,7 +43,6 @@ export class GetExperimentDataUseCase {
       operation: "getExperimentData",
       experimentId,
       userId,
-      query,
     });
 
     // Read authorization (owning-org role / grant / public) is enforced by the
@@ -87,7 +86,8 @@ export class GetExperimentDataUseCase {
         return failure(AppError.badRequest("tableName parameter is required"));
       }
 
-      const parsedColumns = columns?.split(",").map((c) => c.trim());
+      const parsedColumns =
+        typeof columns === "string" ? columns.split(",").map((c) => c.trim()) : columns;
 
       const evaluatedAt = hasRelativeTimeFilters(filters)
         ? relativeTimeMinute(Date.now())

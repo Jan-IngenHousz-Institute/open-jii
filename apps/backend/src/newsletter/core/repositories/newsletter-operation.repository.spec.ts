@@ -69,6 +69,19 @@ describe("NewsletterOperationRepository", () => {
     throw new Error(`backend ${pid} never blocked`);
   };
 
+  /** Waits until some backend is waiting on a lock that backend holds, whichever pooled connection it is. */
+  const waitUntilBlockedBehind = async (holderPid: number, observer: DatabaseInstance) => {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const [{ waiting }] = await observer.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE ${holderPid} = ANY(pg_blocking_pids(pid))`,
+      );
+      if (Number(waiting) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`nothing ever waited behind backend ${holderPid}`);
+  };
+
   describe("the move an address change owes", () => {
     it("is written in the transaction that changes the address, and rolls back with it", async () => {
       const userId = await testApp.createTestUser({ email: A });
@@ -398,6 +411,7 @@ describe("NewsletterOperationRepository", () => {
 
     it("waits for a change made first, then erases both addresses in its own transaction", async () => {
       const userId = await testApp.createTestUser({ email: A });
+      const changerPid = await backendPidOf(changer.database);
       const change = gate();
       const changing = changer.database.transaction(async (tx) => {
         await tx.update(users).set({ email: B }).where(eq(users.id, userId));
@@ -405,11 +419,10 @@ describe("NewsletterOperationRepository", () => {
         await change.released;
       });
       await change.held;
-      const appPid = await backendPidOf(testApp.database);
       const erasure = pauseAtErasure();
 
       const deleting = testApp.module.get(DeleteUserUseCase).execute(userId);
-      await waitUntilBlocked(appPid, observer.database);
+      await waitUntilBlockedBehind(changerPid, observer.database);
       change.release();
       await changing;
       await erasure.held;

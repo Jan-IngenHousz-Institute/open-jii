@@ -116,11 +116,8 @@ export class CanAccessGuard implements CanActivate {
     return true;
   }
 
-  private async decide(
-    userId: string,
-    meta: CanAccessMetadata,
-    candidateId: unknown,
-  ): Promise<void> {
+  /** The access decision `canActivate` enforces, for callers that learn the resource at run time. */
+  async decide(userId: string, meta: CanAccessMetadata, candidateId: unknown): Promise<void> {
     const param = meta.param ?? "id";
     const parsed = z.string().guid().safeParse(candidateId);
     if (!parsed.success) {

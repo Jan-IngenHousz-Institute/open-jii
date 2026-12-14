@@ -36,45 +36,29 @@ export class NotificationRetentionService {
     await this.run();
   }
 
-  /** Every task fires the schedule; the lock lets one of them do the work. */
+  /** Every task fires the schedule. Only one task can delete a batch at a time. */
   async run(periods: RetentionPeriods = RETENTION_PERIODS): Promise<void> {
-    const locked = await this.notificationRepository.tryRetentionLock();
-
-    if (locked.isFailure()) {
-      this.reportFailure(locked.error, "lock");
-      return;
-    }
-
-    if (!locked.value) {
-      this.logger.log({
-        msg: "Notification retention skipped: another task is running it",
-        operation: OPERATION,
-      });
-      return;
-    }
-
     let deleted = 0;
     let batches = 0;
     let removed = 0;
-    let deleteFailure: AppError | null = null;
 
     do {
       const batch = await this.notificationRepository.deleteExpiredBatch(periods);
       if (batch.isFailure()) {
-        deleteFailure = batch.error;
-        break;
+        this.reportFailure(batch.error);
+        return;
       }
-      removed = batch.value;
+      if (batch.value.skipped) {
+        this.logger.log({
+          msg: "Notification retention skipped: another task is running it",
+          operation: OPERATION,
+        });
+        return;
+      }
+      removed = batch.value.deleted;
       deleted += removed;
       batches++;
     } while (removed === periods.batchSize);
-
-    const released = await this.notificationRepository.releaseRetentionLock();
-
-    if (deleteFailure) {
-      this.reportFailure(deleteFailure, "delete");
-      return;
-    }
 
     this.logger.log({
       msg: "Notification retention completed",
@@ -82,21 +66,10 @@ export class NotificationRetentionService {
       deleted,
       batches,
     });
-
-    if (released.isFailure()) {
-      this.reportFailure(released.error, "unlock");
-      return;
-    }
-
-    if (!released.value) {
-      this.logger.warn({
-        msg: "Notification retention lock was gone at release: the session was replaced mid-run, or the pool is no longer one connection",
-        operation: OPERATION,
-      });
-    }
   }
 
-  private reportFailure(error: AppError, stage: "lock" | "delete" | "unlock"): void {
+  private reportFailure(error: AppError): void {
+    const stage = "delete";
     this.logger.error({
       msg: "Notification retention failed",
       errorCode: ErrorCodes.NOTIFICATION_RETENTION_FAILED,
