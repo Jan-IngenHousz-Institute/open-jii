@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { agentWrites, eq, workbooks } from "@repo/database";
+import { agentWrites, eq, oauthClients, oauthConsents, workbooks } from "@repo/database";
 
 import { TestHarness } from "../test/test-harness";
 
@@ -53,6 +53,50 @@ describe("Connected app activity", () => {
     });
     expect(hidden.body).toHaveProperty("items.0.createdAt", expect.any(String));
     expect(hidden.body).not.toHaveProperty("items.0.targetName");
+  });
+
+  it("keeps only the researcher's recently disconnected apps, once per client", async () => {
+    const userId = await app.createTestUser();
+    const other = await app.createTestUser();
+    const clientId = randomUUID();
+    const clientName = "Notebook";
+    const action = {
+      clientId,
+      userId,
+      clientName,
+      operation: "workbooks.createWorkbook",
+      targetKind: "workbook" as const,
+    };
+    const today = new Date();
+    await app.database
+      .insert(oauthClients)
+      .values({ clientId, name: clientName, redirectUris: [] });
+    await app.database
+      .insert(oauthConsents)
+      .values({ clientId, userId, scopes: ["openjii:read"], createdAt: today, updatedAt: today });
+    await app.database.insert(agentWrites).values([
+      { ...action, requestId: randomUUID() },
+      { ...action, requestId: randomUUID() },
+      { ...action, userId: other, clientId: randomUUID(), requestId: randomUUID() },
+      {
+        ...action,
+        clientId: randomUUID(),
+        requestId: randomUUID(),
+        createdAt: new Date(today.getTime() - 91 * 86400000),
+      },
+    ]);
+    const url = "/api/v1/agent-changes/disconnected";
+    const history = () =>
+      app.get(url).withAuth(userId).unset("Authorization").set("Cookie", "test=mock").expect(200);
+    try {
+      expect((await history()).body).toEqual([]);
+      await app.database.delete(oauthConsents).where(eq(oauthConsents.clientId, clientId));
+      expect((await history()).body).toEqual([{ clientId, userId, clientName }]);
+      await app.get(url).withAuth(userId).expect(403);
+      await app.get(url).withoutAuth().expect(401);
+    } finally {
+      await app.database.delete(oauthClients).where(eq(oauthClients.clientId, clientId));
+    }
   });
 
   it("only lists the signed-in researcher's writes for the selected client", async () => {

@@ -295,6 +295,8 @@
     "activity": "Recente wijzigingen",
     "activityLoading": "Recente wijzigingen laden…",
     "activityError": "Kan recente wijzigingen niet laden.",
+    "disconnected": "Onlangs losgekoppeld",
+    "changed": "Item gewijzigd",
     "activityEmpty": "Geen wijzigingen in de afgelopen 90 dagen.",
     "newer": "Nieuwer",
     "older": "Ouder",

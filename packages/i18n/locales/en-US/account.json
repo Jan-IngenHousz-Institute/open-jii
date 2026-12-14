@@ -295,6 +295,8 @@
     "activity": "Recent changes",
     "activityLoading": "Loading recent changes…",
     "activityError": "Could not load recent changes.",
+    "disconnected": "Recently disconnected",
+    "changed": "Changed an item",
     "activityEmpty": "No changes in the past 90 days.",
     "newer": "Newer",
     "older": "Older",

@@ -32,9 +32,11 @@ export function ConnectedAppRow({
       <div className="wrap-anywhere">
         <div className="flex flex-wrap items-center gap-2">
           <bdi className="text-sm font-semibold">{name}</bdi>
-          <Badge variant={writable ? "secondary" : "outline"}>
-            {t(writable ? "connectedApps.writable" : "connectedApps.noWrites")}
-          </Badge>
+          {app.writesEnabled && (
+            <Badge variant={writable ? "secondary" : "outline"}>
+              {t(writable ? "connectedApps.writable" : "connectedApps.noWrites")}
+            </Badge>
+          )}
         </div>
         <p className="text-muted-foreground mt-0.5 text-xs">
           {t("connectedApps.connectedOn", { date: app.date })}

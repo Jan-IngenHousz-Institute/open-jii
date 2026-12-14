@@ -15,6 +15,10 @@ const limited = oc.errors({
 });
 const accessChecked = oc.errors({ access_lost: { status: 403 } });
 export const agentChangeContract = {
+  listDisconnectedApps: accessChecked
+    .route({ method: "GET", path: "/api/v1/agent-changes/disconnected", successStatus: 200 })
+    .input(z.object({}))
+    .output(z.array(zAgentWrite.pick({ userId: true, clientId: true, clientName: true }))),
   listAgentWrites: accessChecked
     .route({ method: "GET", path: "/api/v1/agent-changes/writes", successStatus: 200 })
     .input(zPaginationQuery.extend({ clientId: z.string().min(1) }))

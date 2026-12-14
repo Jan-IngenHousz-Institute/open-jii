@@ -42,6 +42,7 @@ vi.unmock("@/hooks/useLocale");
 
 const i18n = createInstance();
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
+const historyUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/disconnected`;
 const approvalsUrl = `${authUrl}/oauth2/get-consents`;
 const disconnectUrl = `${authUrl}/oauth2/delete-consent`;
 const notebook = "Research Notebook";
@@ -73,6 +74,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   const session = renderHook(() => useSession());
   await act(() => session.result.current.refetch());
@@ -201,6 +203,7 @@ it("uses the unnamed app label if one approval has no name and displays the othe
 it("retries the session after a 503 without a cached principal before requesting approvals", async () => {
   const user = userEvent.setup();
   const session = renderHook(() => useSession());
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(null)));
   await act(() => session.result.current.refetch());
   const lookup = Promise.withResolvers<Response>();
@@ -221,6 +224,7 @@ it("retries the session after a 503 without a cached principal before requesting
   expect(screen.getByRole("alert")).toHaveTextContent("Could not load your connected apps.");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(list).not.toHaveBeenCalled();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(empty)).toBeVisible();
@@ -236,12 +240,14 @@ it("keeps denied approvals hidden across a pending and then failed session reche
   queryClient.setDefaultOptions({ queries: { staleTime: 30_000 } });
   showCard(i18n, queryClient);
   await openDisconnect(user);
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 
   const recheck = Promise.withResolvers<Response>();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   const pending = session.result.current.refetch();
   await waitFor(() => expect(session.result.current.isRefetching).toBe(true));
@@ -253,6 +259,7 @@ it("keeps denied approvals hidden across a pending and then failed session reche
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
   expect(list).toHaveBeenCalledOnce();
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(notebook)).toBeVisible();
@@ -282,9 +289,11 @@ it("keeps denied data hidden if the platform remounts during a session outage", 
   }
   const { rerender } = render(securityTab(true), { queryClient });
   expect(await screen.findByText(notebook)).toBeVisible();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 503 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
@@ -295,6 +304,7 @@ it("keeps denied data hidden if the platform remounts during a session outage", 
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 
   const next = createSession({ user: { id: "user-2" }, session: { id: "session-2" } });
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(next)));
   mountApps([createOAuthApproval({ userId: next.user.id }), fieldApp]);
   await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -680,6 +690,7 @@ it.each([
     showCard();
     const dialog = await openDisconnect(user);
     const cancel = dialog.getByRole("button", { name: "Cancel" });
+    server.use(http.get(historyUrl, () => HttpResponse.json([])));
     server.use(http.get(`${authUrl}/get-session`, fail));
     await act(() => session.result.current.refetch());
 
@@ -703,6 +714,7 @@ it.each([
   showCard();
   await openDisconnect(user);
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, reply));
   await act(() => session.result.current.refetch());
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -730,6 +742,7 @@ it("keeps an in-flight disconnect unavailable across a same-account session rech
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(submitted).toHaveBeenCalledOnce());
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   act(() => {
     void session.result.current.refetch();
@@ -784,6 +797,7 @@ it("drops the old account's pending disconnect and its late failure when the acc
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(submitted).toHaveBeenCalledExactlyOnceWith({ id: aliceApproval.id }));
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   act(() => {
     void session.result.current.refetch();
@@ -1011,4 +1025,52 @@ it("hides activity belonging to another app and lets the researcher retry", asyn
   server.use(http.get(url, () => HttpResponse.json({ items: [], totalPages: 0 })));
   await user.click(screen.getByRole("button", { name: /retry|try again/i }));
   expect(await screen.findByText("No changes in the past 90 days.")).toBeVisible();
+});
+
+it("keeps activity for disconnected apps and uses a generic action when the operation is unknown", async () => {
+  const app = createOAuthApproval();
+  mountApps();
+  server.use(
+    http.get(historyUrl, () =>
+      HttpResponse.json([{ userId: app.userId, clientId: app.clientId, clientName: notebook }]),
+    ),
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, () =>
+      HttpResponse.json({
+        items: [
+          {
+            id: crypto.randomUUID(),
+            userId: app.userId,
+            clientId: app.clientId,
+            operation: "unknown.operation",
+            targetKind: "workbook",
+            targetId: null,
+            createdAt: "2026-07-02T10:00:00.000Z",
+            outcome: "succeeded",
+          },
+        ],
+        totalPages: 1,
+      }),
+    ),
+  );
+  showCard();
+  expect(await screen.findByText("Recently disconnected")).toBeVisible();
+  expect(screen.getByText(notebook)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Disconnect / })).toBeNull();
+  await userEvent.setup().click(screen.getByText("Recent changes"));
+  expect(await screen.findByText("Changed an item")).toBeVisible();
+  expect(screen.queryByText("unknown.operation")).toBeNull();
+});
+
+it("hides the badge while writes are disabled and keeps access to earlier activity", async () => {
+  const app = createOAuthApproval({ scopes: ["openjii:read"] });
+  server.use(
+    http.get(approvalsUrl, () =>
+      HttpResponse.json([{ ...app, appName: notebook, writesEnabled: false }]),
+    ),
+  );
+  showCard();
+  expect(await screen.findByText(notebook)).toBeVisible();
+  expect(screen.queryByText("Can write")).toBeNull();
+  expect(screen.queryByText("No write access")).toBeNull();
+  expect(screen.getByText("Recent changes")).toBeVisible();
 });

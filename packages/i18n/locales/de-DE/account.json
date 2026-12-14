@@ -295,6 +295,8 @@
     "activity": "Letzte Änderungen",
     "activityLoading": "Letzte Änderungen werden geladen…",
     "activityError": "Letzte Änderungen konnten nicht geladen werden.",
+    "disconnected": "Kürzlich getrennt",
+    "changed": "Eintrag geändert",
     "activityEmpty": "Keine Änderungen in den letzten 90 Tagen.",
     "newer": "Neuere",
     "older": "Ältere",

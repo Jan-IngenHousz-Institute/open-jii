@@ -30,7 +30,9 @@ function ActivityRow({ entry }: { entry: AgentWrite }) {
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
       <div className="wrap-anywhere min-w-0">
         <span className="font-medium">
-          {t(`connectedApps.operations.${entry.operation}`, { defaultValue: entry.operation })}
+          {t(`connectedApps.operations.${entry.operation}`, {
+            defaultValue: t("connectedApps.changed"),
+          })}
         </span>{" "}
         {route && entry.targetId ? (
           <Link
@@ -125,5 +127,43 @@ export function ConnectedAppActivity({ clientId }: { clientId: string }) {
       </summary>
       {open && <ActivityPage clientId={clientId} />}
     </details>
+  );
+}
+
+export function DisconnectedApps() {
+  const { userId } = usePrincipal();
+  const { t } = useTranslation("account");
+  const history = useQuery({
+    queryKey: withPrincipal(orpc.agentChanges.listDisconnectedApps.queryKey({ input: {} }), userId),
+    enabled: !!userId,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const clients = await orpcClient.agentChanges.listDisconnectedApps({}, { signal });
+      return clients.every((client) => client.userId === userId) ? clients : null;
+    },
+  });
+  if (!userId || history.isPending) return null;
+  if (history.isError || !history.data)
+    return (
+      <p role="alert">
+        {t("connectedApps.activityError")}{" "}
+        <Button variant="outline" size="sm" onClick={() => void history.refetch()}>
+          {t("passkeys.retry")}
+        </Button>
+      </p>
+    );
+  if (!history.data.length) return null;
+  return (
+    <section className="mt-4 space-y-2">
+      <h3 className="text-sm font-medium">{t("connectedApps.disconnected")}</h3>
+      <ul className="divide-y rounded-lg border">
+        {history.data.map(({ clientId, clientName }) => (
+          <li key={clientId} className="wrap-anywhere px-4 py-3">
+            <bdi>{clientName.replace(/\p{Bidi_Control}/gu, "").trim()}</bdi>
+            <ConnectedAppActivity clientId={clientId} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

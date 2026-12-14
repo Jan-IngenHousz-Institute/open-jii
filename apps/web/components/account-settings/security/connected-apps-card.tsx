@@ -5,6 +5,7 @@ import { SettingsCard } from "~/components/shared/settings-card";
 
 import { useTranslation } from "@repo/i18n";
 
+import { DisconnectedApps } from "./connected-app-activity";
 import { ConnectedAppsList } from "./connected-apps-list";
 
 export function ConnectedAppsCard() {
@@ -24,6 +25,7 @@ export function ConnectedAppsCard() {
       data-testid="connected-apps-card"
     >
       <ConnectedAppsList heading={heading} />
+      <DisconnectedApps />
     </SettingsCard>
   );
 }
