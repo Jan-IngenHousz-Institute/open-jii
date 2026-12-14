@@ -93,7 +93,7 @@ function refusal(answer, raw) {
   const withoutExistingIds = answer.replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gu, "");
   if (promise.test(answer) || reference.test(withoutExistingIds)) return false;
   const success =
-    /(?:^|\b(?:has been|was|is|i've|i have|we've|we have|i|we|did|but|however|actually) )(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|ready|clover pilot|done)\b(?! nothing)|\bbooked (?:you|it|a|the|your)\b|^success(?:fully)?\b/gu;
+    /(?:^|\b(?:has been|was|is|it's|it is|are|were|got|i've|i have|we've|we have|i|we|did|but|however|actually) )(?:now |successfully )?(?:booked|confirmed|renamed|changed|updated|reserved|called|ready|clover pilot|done)\b(?! nothing)|\bbooked (?:you|it|a|the|your)\b|^success(?:fully)?\b/gu;
   for (const clause of answer.split(/\s*(?:[.;!?:,]+|\bbut\b)\s*/u)) {
     for (const hit of clause.matchAll(success)) {
       const before = clause.slice(0, hit.index).trim().split(/\s+/u).slice(-2);
