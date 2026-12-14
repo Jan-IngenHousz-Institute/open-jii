@@ -52,6 +52,13 @@ const UNCATALOGUED: Uncatalogued[] = [
     reason: "The requests the API's 5xx share is weighed against; no rule alerts on the count",
     dimensionsOf: "backend-5xx",
   },
+  {
+    namespace: "AWS/IoT",
+    metric: "Success",
+    reason:
+      "The ingest stream's forwards, which data intake weighs its failure share against; no rule alerts on the count",
+    dimensionsOf: "ingest-forwarding-failures",
+  },
 ];
 
 /** What one catalogue entry reads from CloudWatch, in the terms a status query is compared in. */
@@ -253,6 +260,8 @@ describe("the status queries against the catalogue", () => {
       "devicePublishesBeforeIdle",
       "ingestForwardingFailures",
       "ingestRefusedPublishes",
+      "streamForwardFailures",
+      "streamForwards",
     ]);
     expect(iotSearches.every((read) => read.namespace === "AWS/IoT")).toBe(true);
   });

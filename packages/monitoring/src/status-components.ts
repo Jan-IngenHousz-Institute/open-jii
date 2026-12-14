@@ -37,6 +37,8 @@ export const STATUS_SIGNAL_IDS = [
   "emailUp",
   "signInEmailsFailed",
   "ingestForwardingFailures",
+  "streamForwardFailures",
+  "streamForwards",
   "ingestRefusedPublishes",
   "ingestThrottled",
   "iotUp",
@@ -152,7 +154,14 @@ export const STATUS_COMPONENTS: StatusComponentDefinition[] = [
   {
     id: "data-intake",
     live: true,
-    signals: ["ingestForwardingFailures", "ingestRefusedPublishes", "ingestThrottled", "iotUp"],
+    signals: [
+      "ingestForwardingFailures",
+      "streamForwardFailures",
+      "streamForwards",
+      "ingestRefusedPublishes",
+      "ingestThrottled",
+      "iotUp",
+    ],
   },
   {
     id: "data-delivery",
@@ -307,6 +316,24 @@ export function statusSignals(config: StatusConfig): StatusSignal[] {
       ...awsCount,
       id: "ingestForwardingFailures",
       read: searchSum("{AWS/IoT,ActionType,RuleName}", 'MetricName="Failure"'),
+    }),
+    // Only the measurement rules forward to the ingest stream, so the Kinesis action alone weighs
+    // lost measurements against stored ones, without the lifecycle or sampling rules.
+    define({
+      ...awsCount,
+      id: "streamForwardFailures",
+      read: searchSum(
+        "{AWS/IoT,ActionType,RuleName}",
+        'MetricName="Failure" AND ActionType="Kinesis"',
+      ),
+    }),
+    define({
+      ...awsCount,
+      id: "streamForwards",
+      read: searchSum(
+        "{AWS/IoT,ActionType,RuleName}",
+        'MetricName="Success" AND ActionType="Kinesis"',
+      ),
     }),
     define({
       ...awsCount,
