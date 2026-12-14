@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.ts";
+import {
+  checkQuestionName,
+  MAX_QUESTION_NAME_LENGTH,
+} from "../../transforms/label-sanitization.ts";
 import { zCommandFormat, zExperimentQuestionContent } from "../experiment/experiment.schema.ts";
 import { zMacroLanguage } from "../macro/macro.schema.ts";
 import { zSensorFamily } from "../protocol/protocol.schema.ts";
@@ -53,8 +56,6 @@ export const zMacroCell = zBaseCell.extend({
   type: z.literal("macro"),
   payload: zMacroPayload,
 });
-
-const MAX_QUESTION_NAME_LENGTH = 64;
 
 export const zQuestionCell = zBaseCell.extend({
   type: z.literal("question"),
@@ -135,30 +136,13 @@ export const zWorkbookCell = z.union([
 // serialize, otherwise oRPC output validation turns one legacy row into a 500.
 export const zWorkbookCellArray = z.array(zWorkbookCell);
 
-export function checkQuestionName(
-  name: string,
-  index: number,
-  seen: Set<string>,
-  ctx: z.RefinementCtx,
-) {
-  if (name.length > MAX_QUESTION_NAME_LENGTH) return;
-  const canonical = sanitizeQuestionLabel(name);
-  if (seen.has(canonical)) {
-    ctx.addIssue({
-      code: "custom",
-      params: { diagnosticCode: "duplicate-question-name" },
-      path: [index, "name"],
-      message: "Question names must be unique after normalization. Choose a different name",
-    });
-  }
-  seen.add(canonical);
-}
-
 // Input-side variant with cross-cell rules; use wherever clients submit cells.
 export const zWorkbookCellArrayInput = zWorkbookCellArray.superRefine((cells, ctx) => {
   const names = new Set<string>();
   cells.forEach((cell, index) => {
-    if (cell.type === "question") checkQuestionName(cell.name, index, names, ctx);
+    if (cell.type !== "question") return;
+    const message = checkQuestionName(cell.name, names);
+    if (message) ctx.addIssue({ code: "custom", path: [index, "name"], message });
   });
 });
 

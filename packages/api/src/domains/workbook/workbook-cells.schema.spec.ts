@@ -214,7 +214,10 @@ describe("Workbook Cells Schema", () => {
           question: { kind: "open_ended", text: "B?" },
         },
       ];
-      expect(() => zWorkbookCellArrayInput.parse(cells)).toThrow(/must be unique/i);
+      const result = zWorkbookCellArrayInput.safeParse(cells);
+      expect(result.error?.issues).toMatchObject([
+        { path: [1, "name"], message: 'Question name "Soil_Moisture!" must be unique' },
+      ]);
       // The plain (output) array tolerates them: rows persisted before the rule
       // existed must still serialize on read.
       expect(zWorkbookCellArray.parse(cells)).toHaveLength(2);

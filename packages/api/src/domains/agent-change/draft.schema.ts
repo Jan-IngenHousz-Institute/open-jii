@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { zRowRevision } from "../../shared/revision.ts";
+import { checkQuestionName } from "../../transforms/label-sanitization.ts";
 import { zProtocolFamily } from "../protocol/protocol.schema.ts";
-import { checkQuestionName, zWorkbookCell } from "../workbook/workbook-cells.schema.ts";
+import { zWorkbookCell } from "../workbook/workbook-cells.schema.ts";
 import type { WorkbookCell } from "../workbook/workbook-cells.schema.ts";
 
 // Keep the JSON envelopes shallow until the route checks the draft size and depth.
@@ -68,7 +69,15 @@ export const zAgentWorkbookCells = z
       ids.add(cell.id);
       if (!("type" in cell)) return;
       if (cell.type === "question" && "name" in cell && typeof cell.name === "string") {
-        checkQuestionName(cell.name, index, names, ctx);
+        const message = checkQuestionName(cell.name, names);
+        if (message) {
+          ctx.addIssue({
+            code: "custom",
+            params: { diagnosticCode: "duplicate-question-name" },
+            path: [index, "name"],
+            message: `${message} after normalization. Choose a different name`,
+          });
+        }
       }
       if (cell.type === "output") {
         ctx.addIssue({

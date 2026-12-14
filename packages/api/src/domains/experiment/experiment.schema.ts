@@ -7,7 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.ts";
+import { checkQuestionName } from "../../transforms/label-sanitization.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zExperimentData } from "./data/experiment-data.schema.ts";
@@ -288,27 +288,11 @@ export const zExperimentFlowGraph = z
     // Reject duplicate question-node labels (canonicalized) and any whose
     // canonical form collides with a reserved experiment-data column name: both
     // shadow/collide as column keys in `questions_data` and lose answers.
-    const seen = new Map<string, number>();
+    const names = new Set<string>();
     graph.nodes.forEach((node, index) => {
       if (node.type !== "question") return;
-      const canonical = sanitizeQuestionLabel(node.name);
-      if (RESERVED_EXPERIMENT_COLUMN_NAMES.has(canonical)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Question label "${node.name}" resolves to reserved column "${canonical}"`,
-          path: ["nodes", index, "name"],
-        });
-        return;
-      }
-      if (seen.has(canonical)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Question node label "${node.name}" must be unique`,
-          path: ["nodes", index, "name"],
-        });
-        return;
-      }
-      seen.set(canonical, index);
+      const message = checkQuestionName(node.name, names, RESERVED_EXPERIMENT_COLUMN_NAMES);
+      if (message) ctx.addIssue({ code: "custom", path: ["nodes", index, "name"], message });
     });
   });
 

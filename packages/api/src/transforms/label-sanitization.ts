@@ -12,6 +12,22 @@ export function sanitizeQuestionLabel(label: string): string {
   return s;
 }
 
+export const MAX_QUESTION_NAME_LENGTH = 64;
+
+export function checkQuestionName(
+  name: string,
+  seen: Set<string>,
+  reserved?: ReadonlySet<string>,
+): string | undefined {
+  if (name.length > MAX_QUESTION_NAME_LENGTH) return;
+  const canonical = sanitizeQuestionLabel(name);
+  if (reserved?.has(canonical)) {
+    return `Question label "${name}" resolves to reserved column "${canonical}"`;
+  }
+  if (seen.has(canonical)) return `Question name "${name}" must be unique`;
+  seen.add(canonical);
+}
+
 /**
  * Strip characters outside the allowlist (ASCII letters, digits, underscore,
  * and space) from a user-typed value. Useful for inputs whose value later
