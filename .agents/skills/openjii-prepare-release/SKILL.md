@@ -47,8 +47,9 @@ all `IOT_DEVICES` / `iot-devices` uses, including backend controllers, web gates
 Removing those gates is separate implementation work. Preserve authorization guards and distinguish
 product flags from mock-device switches. Never announce general availability while access remains gated.
 
-A release that changes Centrum's or the macro pipeline's settings, in `infrastructure/modules/databricks/pipeline`
-or their blocks in `infrastructure/env/prod/main.tf`, restarts that pipeline when it deploys, and new
+A release that changes Centrum's or the macro pipeline's settings, in `infrastructure/modules/databricks/pipeline`,
+their blocks in `infrastructure/env/prod/main.tf`, or a value those blocks read, such as
+`serving_store_feed_start_versions` in `infrastructure/env/prod/locals.tf`, restarts that pipeline when it deploys, and new
 measurements arrive late until it catches up. Name such a release in the packet, and draft planned
 maintenance for Data delivery and Macro processing over the deploy window with `openjii-status-incident`,
 so the status page reads maintenance rather than an unexplained delay. Posting it is a handoff action.

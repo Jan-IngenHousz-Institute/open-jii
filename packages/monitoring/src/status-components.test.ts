@@ -268,11 +268,19 @@ describe("statusQueries", () => {
       },
     ],
     [
-      "ingestForwards",
+      "streamForwardFailures",
       {
-        Id: "ingestForwards",
+        Id: "streamForwardFailures",
         Expression:
-          "SUM(SEARCH('{AWS/IoT,ActionType,RuleName} MetricName=\"Success\"', 'Sum', 60))",
+          "SUM(SEARCH('{AWS/IoT,ActionType,RuleName} MetricName=\"Failure\" AND ActionType=\"Kinesis\"', 'Sum', 60))",
+      },
+    ],
+    [
+      "streamForwards",
+      {
+        Id: "streamForwards",
+        Expression:
+          "SUM(SEARCH('{AWS/IoT,ActionType,RuleName} MetricName=\"Success\" AND ActionType=\"Kinesis\"', 'Sum', 60))",
       },
     ],
     [

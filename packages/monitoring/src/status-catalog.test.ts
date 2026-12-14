@@ -56,7 +56,7 @@ const UNCATALOGUED: Uncatalogued[] = [
     namespace: "AWS/IoT",
     metric: "Success",
     reason:
-      "The forwards data intake's failure share is weighed against; no rule alerts on the count",
+      "The ingest stream's forwards, which data intake weighs its failure share against; no rule alerts on the count",
     dimensionsOf: "ingest-forwarding-failures",
   },
 ];
@@ -259,8 +259,9 @@ describe("the status queries against the catalogue", () => {
     expect(iotSearches.map((read) => read.signal).sort()).toEqual([
       "devicePublishesBeforeIdle",
       "ingestForwardingFailures",
-      "ingestForwards",
       "ingestRefusedPublishes",
+      "streamForwardFailures",
+      "streamForwards",
     ]);
     expect(iotSearches.every((read) => read.namespace === "AWS/IoT")).toBe(true);
   });

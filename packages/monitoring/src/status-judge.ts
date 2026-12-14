@@ -194,11 +194,12 @@ function judgeApi({ probes, readings }: ComponentEvidence): ComponentVerdict {
 
 function judgeDataIntake({ readings }: ComponentEvidence): ComponentVerdict {
   const failures = readings.ingestForwardingFailures ?? 0;
-  const forwards = readings.ingestForwards ?? 0;
+  const streamFailures = readings.streamForwardFailures ?? 0;
+  const streamForwards = readings.streamForwards ?? 0;
 
   const isLosingData =
-    failures > INGEST_OUTAGE_FAILURES &&
-    failures > (failures + forwards) * INGEST_OUTAGE_FAILURE_SHARE;
+    streamFailures > INGEST_OUTAGE_FAILURES &&
+    streamFailures > (streamFailures + streamForwards) * INGEST_OUTAGE_FAILURE_SHARE;
   const isFailingSome = failures > 0;
   const isRefusing = (readings.ingestRefusedPublishes ?? 0) > 0;
   const isThrottled = (readings.ingestThrottled ?? 0) > 0;
