@@ -52,7 +52,8 @@ export class MacroSandboxService {
     timeout: number,
     codeSource: CodeSource = "saved",
   ): Promise<MacroRunOutcome> {
-    const normalizedItems = this.normalize(macroId, items);
+    const diagnosticId = codeSource === "inline" ? "inline" : macroId;
+    const normalizedItems = this.normalize(diagnosticId, items);
     const validItems = normalizedItems.flatMap(({ item, normalized }) =>
       normalized.ok ? [{ item, data: normalized.value }] : [],
     );
@@ -79,7 +80,7 @@ export class MacroSandboxService {
     // is all the caller's request allows. The Lambda client retries a throttled one.
     const outcomes = await Promise.all(
       this.chunkByInvocationBytes(macro.code, timeout, payloadItems).map((chunk) =>
-        this.invokeChunk(macro, macroId, chunk, timeout),
+        this.invokeChunk(macro, diagnosticId, chunk, timeout),
       ),
     );
     const errors = outcomes.flatMap((outcome) => (outcome.error ? [outcome.error] : []));

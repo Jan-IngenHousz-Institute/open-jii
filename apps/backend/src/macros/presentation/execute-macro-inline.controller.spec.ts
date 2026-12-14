@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 import { createHash } from "node:crypto";
 
@@ -94,6 +95,7 @@ describe("executeMacroInline", () => {
   );
 
   it("keeps the inline revision on a sandbox timeout", async () => {
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     sandbox.invoke.mockResolvedValue(
       success({
         statusCode: 200,
@@ -116,6 +118,21 @@ describe("executeMacroInline", () => {
       message: "Execution timed out",
     });
     expect(response.body).not.toHaveProperty("updatedAt");
+    const result = zMacroExecutionResponse.parse(response.body);
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ macroId: "inline" }));
+    expect(JSON.stringify(log.mock.calls)).not.toContain(result.macro_id);
+  });
+
+  it("refuses source that exceeds the invocation limit before calling the sandbox", async () => {
+    const response = await post()
+      .withAuth(userId)
+      .send({ ...body, code: Buffer.alloc(5 * 1024 * 1024, "a").toString("base64") })
+      .expect(StatusCodes.REQUEST_TOO_LONG);
+    expect(response.body).toMatchObject({
+      code: "PAYLOAD_TOO_LARGE",
+      message: "Macro payload exceeds the 6 MiB sandbox limit",
+    });
+    expect(sandbox.invoke).not.toHaveBeenCalled();
   });
 
   it("rejects an oversized invocation after restoring context", async () => {
