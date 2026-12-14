@@ -2,6 +2,7 @@
   "title": "Design Decisions",
   "pages": [
     "index",
+    "agent-change-proposals-adr",
     "centrum-data-architecture-adr",
     "orpc-migration-adr",
     "workbook-versioning-adr",
