@@ -87,6 +87,13 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     IotModule,
     MacroModule,
     OpenJiiMcpModule,
+    ...(process.env.NODE_ENV === "development"
+      ? [
+          import("./test/assistant.module").then(({ AssistantModule }) =>
+            AssistantModule.register(),
+          ),
+        ]
+      : []),
     MetricsModule,
     NewsletterModule,
     NotificationModule,

@@ -1368,6 +1368,18 @@ importers:
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/ai':
+        specifier: 1.13.1
+        version: 1.13.1(@opentelemetry/api@1.9.1)(zod@4.6.7)
+      '@tanstack/ai-client':
+        specifier: 1.5.0
+        version: 1.5.0(@opentelemetry/api@1.9.1)(zod@4.6.7)
+      '@tanstack/ai-react':
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.9.1)(@tanstack/ai@1.13.1(@opentelemetry/api@1.9.1)(zod@4.6.7))(@types/react@19.2.14)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.7)
+      '@tanstack/ai-vercel-compat':
+        specifier: 0.1.0
+        version: 0.1.0(@tanstack/ai-client@1.5.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(@tanstack/ai@1.13.1(@opentelemetry/api@1.9.1)(zod@4.6.7))(ai@7.1.5(zod@4.6.7))
       '@tanstack/react-hotkeys':
         specifier: 0.10.0
         version: 0.10.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -1383,6 +1395,9 @@ importers:
       '@xyflow/react':
         specifier: ^12.10.2
         version: 12.11.2(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      ai:
+        specifier: 7.1.5
+        version: 7.1.5(zod@4.6.7)
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0

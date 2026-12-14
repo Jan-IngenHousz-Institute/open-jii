@@ -1,7 +1,7 @@
+import { AgentFunction } from "@nestjs/ai";
 import { Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -10,6 +10,7 @@ import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import { zSearchToolInput, zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import type { ReadContext } from "../../mcp/mcp-caller";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { GlobalSearchUseCase } from "../application/use-cases/global-search/global-search";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -26,12 +27,17 @@ export class SearchTools {
     private readonly config: ConfigService,
   ) {}
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.search.name,
+    description: TOOL_REGISTRY.search.description,
+    inputSchema: zSearchToolInput,
+  })
   @Tool({
     ...TOOL_REGISTRY.search,
     inputSchema: zSearchToolInput,
     outputSchema: zSearchToolOutput,
   })
-  async search(input: z.infer<typeof zSearchToolInput>, context: McpContext) {
+  async search(input: z.infer<typeof zSearchToolInput>, context: ReadContext) {
     const user = await this.caller.resolve(context);
     const includeCalibrations = await this.analytics.isFeatureFlagEnabled(
       FEATURE_FLAGS.CALIBRATION,
@@ -54,6 +60,7 @@ export class SearchTools {
         return { ...entry, url: new URL(path, baseUrl).href };
       }),
     });
+    if ("toolCallId" in context) return answer;
     const links = answer.results.flatMap(({ type, id, title }) => {
       const fetchable = zFetchItemType.safeParse(type);
       return fetchable.success ? [resourceLink({ type: fetchable.data, id, title })] : [];

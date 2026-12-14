@@ -1,5 +1,6 @@
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
-import type { CallToolResult, ResourceLink } from "@modelcontextprotocol/server";
+import type { ResourceLink } from "@modelcontextprotocol/server";
+import { AgentFunction } from "@nestjs/ai";
 import { HttpException, Injectable } from "@nestjs/common";
 import { ResourceTemplate, Tool } from "@nestjs/mcp";
 import type { McpContext, ResourceTemplateOptions } from "@nestjs/mcp";
@@ -13,6 +14,7 @@ import {
 import type { FetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import type { ReadContext } from "../../mcp/mcp-caller";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { FetchItemUseCase } from "../application/use-cases/fetch-item/fetch-item";
 import type { FetchItemInput } from "../application/use-cases/fetch-item/fetch-item";
@@ -55,18 +57,21 @@ export class FetchTools {
     private readonly fetchItem: FetchItemUseCase,
   ) {}
 
+  @AgentFunction({
+    name: TOOL_REGISTRY.fetch.name,
+    description: TOOL_REGISTRY.fetch.description,
+    inputSchema: zFetchToolInput,
+  })
   @Tool({
     ...TOOL_REGISTRY.fetch,
     inputSchema: zFetchToolInput,
     outputSchema: zFetchToolOutput,
   })
-  async fetch(
-    input: z.infer<typeof zFetchToolInput>,
-    context: McpContext,
-  ): Promise<CallToolResult> {
+  async fetch(input: z.infer<typeof zFetchToolInput>, context: ReadContext) {
     const answer = await this.read(context, input);
+    if ("toolCallId" in context) return answer;
     return {
-      content: [{ type: "text", text: JSON.stringify(answer) }, resourceLink(answer)],
+      content: [{ type: "text" as const, text: JSON.stringify(answer) }, resourceLink(answer)],
       structuredContent: answer,
     };
   }
@@ -91,14 +96,19 @@ export class FetchTools {
     return this.read(context, { id, type: "workbook" });
   }
 
-  private async read(context: McpContext, input: FetchItemInput) {
+  private async read(context: ReadContext, input: FetchItemInput) {
     try {
       const user = await this.caller.resolve(context);
       const result = await this.fetchItem.execute(user.id, input);
       if (result.isFailure()) throwMcpFailure(result);
       return result.value;
     } catch (error) {
-      if (context.kind === "resource" && context.uri && error instanceof HttpException) {
+      if (
+        "kind" in context &&
+        context.kind === "resource" &&
+        context.uri &&
+        error instanceof HttpException
+      ) {
         const status = error.getStatus();
         if (status === 401 || status === 403) {
           // MCP has no "not allowed" code. Invalid params keeps a refusal out of server errors.
