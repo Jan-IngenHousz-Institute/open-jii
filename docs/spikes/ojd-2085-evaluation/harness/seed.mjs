@@ -32,6 +32,7 @@ async function main() {
       firstName: u.first,
       lastName: u.last,
     });
+    await call(cookies[k], "POST", "/api/v1/auth/update-user", { name: `${u.first} ${u.last}` });
     const me = await call(cookies[k], "GET", "/api/v1/auth/get-session");
     u.id = me.user.id;
     u.name = `${u.first} ${u.last}`;

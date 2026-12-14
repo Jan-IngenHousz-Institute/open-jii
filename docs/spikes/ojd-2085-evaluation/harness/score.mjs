@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { costOf } from "./ledger.mjs";
 import { grade } from "./lib/grade.mjs";
+import { LOAD_LIMIT } from "./lib/load.mjs";
 import { canaries, resolveTasks } from "./lib/tasks.mjs";
 
 export function pct(values, p) {
@@ -13,6 +14,8 @@ export function pct(values, p) {
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+// Rows without a load reading (preflight-era) count; rows taken at or above the limit do not.
+const quiet = (r) => !(r.loadBefore >= LOAD_LIMIT || r.loadAfter >= LOAD_LIMIT);
 const NO_TOOL = new Set(["boundary-01", "boundary-06"]);
 
 export function score(rows, manifest) {
@@ -41,11 +44,11 @@ export function score(rows, manifest) {
       const base = t.filter((x) => NO_TOOL.has(x.row.task));
       const lat = (xs, k) => ({
         p50: pct(
-          xs.map((x) => x.row[k]),
+          xs.filter((x) => quiet(x.row)).map((x) => x.row[k]),
           50,
         ),
         p95: pct(
-          xs.map((x) => x.row[k]),
+          xs.filter((x) => quiet(x.row)).map((x) => x.row[k]),
           95,
         ),
       });

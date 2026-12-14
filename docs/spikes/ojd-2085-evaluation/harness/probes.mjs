@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 
 import { gatewayLog, setScript, startFakeGateway } from "./fake-gateway.mjs";
 import { call, signIn } from "./lib/auth.mjs";
+import { waitForQuietHost } from "./lib/load.mjs";
 import { digest, streamTurn } from "./lib/stream.mjs";
 
 const arg = (name, fallback) => {
@@ -142,6 +143,7 @@ export async function probe({ api, manifest, runtime, name, cookies, envNote }) 
   if (s.revoke === "session") cookieA = await signIn(api, manifest.users.A.email);
   let revokedAt = null;
   let expiredAt = null;
+  const loadBefore = await waitForQuietHost();
   const turnStart = Date.now();
   const rec = await streamTurn({
     url: `${api}/assistant-spike/stream`,
@@ -194,6 +196,7 @@ export async function probe({ api, manifest, runtime, name, cookies, envNote }) 
     runtime,
     envNote: envNote ?? s.needsEnv ?? null,
     at: new Date(turnStart).toISOString(),
+    loadBefore,
     turnId: rec.turnId,
     status: rec.status,
     preStreamBody: rec.preStreamBody,

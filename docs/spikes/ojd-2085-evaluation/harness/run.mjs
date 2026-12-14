@@ -3,9 +3,11 @@
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { loadavg } from "node:os";
 
 import { reserve, settle } from "./ledger.mjs";
 import { signIn } from "./lib/auth.mjs";
+import { waitForQuietHost } from "./lib/load.mjs";
 import { digest, streamTurn } from "./lib/stream.mjs";
 import { message, resolveTasks } from "./lib/tasks.mjs";
 
@@ -68,6 +70,7 @@ export async function runPlan({ api, manifest, out, plan, paid, label, cookies }
     const who = task.as ?? "A";
     for (let attempt = 1; attempt <= 2; attempt++) {
       const id = randomUUID();
+      const loadBefore = await waitForQuietHost();
       if (paid) reserve(ledger, id, `${task.id} ${runtime} r${repeat} a${attempt}`);
       const rec = await streamTurn({
         url: `${api}/assistant-spike/stream`,
@@ -88,6 +91,8 @@ export async function runPlan({ api, manifest, out, plan, paid, label, cookies }
         attempt,
         counted: !(retryable && attempt === 1),
         as: who,
+        loadBefore,
+        loadAfter: loadavg()[0],
         shas,
         ...rec,
       };
