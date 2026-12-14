@@ -79,6 +79,10 @@ export async function generateMetadata({ params }: LandingPageProps): Promise<Me
 
 export default async function Page({ params }: LandingPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale });
 

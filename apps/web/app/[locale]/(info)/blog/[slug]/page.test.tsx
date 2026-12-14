@@ -78,6 +78,17 @@ describe("BlogDetailPage", () => {
     expect(mockBlogDetail).not.toHaveBeenCalled();
   });
 
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      Page({ params: Promise.resolve({ locale: "fr-FR", slug: "test-post" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockBlogDetail).not.toHaveBeenCalled();
+  });
+
   it("builds every published post ahead in the locale its layout builds", async () => {
     mockSitemapPages.mockResolvedValue({
       pageBlogPostCollection: { items: [{ slug: "first" }, null, { slug: "second" }] },

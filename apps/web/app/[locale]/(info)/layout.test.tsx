@@ -1,5 +1,6 @@
 import { createSession } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
+import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
 import { getContentfulClients } from "~/lib/contentful";
@@ -54,5 +55,16 @@ describe("InfoGroupLayout", () => {
     expect(screen.getByRole("navigation")).toBeInTheDocument();
     expect(screen.getByTestId("child")).toHaveTextContent("Child content");
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  });
+
+  it("renders not found for an unknown locale before asking Contentful for the footer", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      Layout({ children: <div />, params: Promise.resolve({ locale: "fr-FR" }) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(mockFooter).not.toHaveBeenCalled();
   });
 });

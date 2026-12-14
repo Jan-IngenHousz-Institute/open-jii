@@ -45,6 +45,10 @@ export async function generateMetadata({ params }: TermsAndConditionsPageProps):
 
 export default async function TermsAndConditionsPageRoute({ params }: TermsAndConditionsPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const termsAndConditions = await getTermsAndConditionsData(locale, preview);
 

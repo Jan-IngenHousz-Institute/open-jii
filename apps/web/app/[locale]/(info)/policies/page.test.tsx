@@ -81,6 +81,17 @@ describe("PoliciesPage", () => {
     });
   });
 
+  it("renders not found for an unknown locale before asking Contentful", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(PoliciesPage({ params: Promise.resolve({ locale: "fr-FR" }) })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    expect(mockPagePolicies).not.toHaveBeenCalled();
+  });
+
   it("renders PoliciesContent with locale", async () => {
     render(await PoliciesPage(defaultProps));
     expect(screen.getByRole("region", { name: /policies content/i })).toHaveTextContent(

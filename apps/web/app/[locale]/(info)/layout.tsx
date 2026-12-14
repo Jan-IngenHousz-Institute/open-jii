@@ -3,6 +3,7 @@ import { NewsletterSubscribeForm } from "@/components/newsletter/newsletter-subs
 import { TranslationBundles } from "@/components/translation-bundles";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import React from "react";
 import { HomeFooter } from "~/components/cms/footer";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
@@ -10,6 +11,7 @@ import { buildTimeLocaleParams, getContentfulClients } from "~/lib/contentful";
 
 import type { FooterFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import type { Namespace } from "@repo/i18n";
+import { isKnownLocale } from "@repo/i18n/config";
 import { loadNamespaceBundles } from "@repo/i18n/server";
 import { Toaster } from "@repo/ui/components/toaster";
 
@@ -39,8 +41,12 @@ const getPublishedFooter = unstable_cache(
 );
 
 export default async function InfoGroupLayout({ children, params }: InfoLayoutProps) {
-  const { isEnabled: preview } = await draftMode();
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
+  const { isEnabled: preview } = await draftMode();
   const bundles = await loadNamespaceBundles(locale, INFO_NAMESPACES);
 
   let footerData: FooterFieldsFragment | undefined;

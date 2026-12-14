@@ -72,6 +72,10 @@ export async function generateStaticParams({ params }: { params: { locale?: stri
 /** Public per-note permalink (openjii.org/releases/[slug]). */
 export default async function ReleaseDetailPage({ params }: ReleaseDetailPageProps) {
   const { locale, slug } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale, namespaces: ["navigation"] });
   const [entry, all] = await Promise.all([

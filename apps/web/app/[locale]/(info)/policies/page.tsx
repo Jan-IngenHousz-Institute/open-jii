@@ -61,6 +61,10 @@ export async function generateMetadata({ params }: PoliciesPageProps): Promise<M
 
 export default async function PoliciesPage({ params }: PoliciesPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { isEnabled: preview } = await draftMode();
   const policies = await getPoliciesData(locale, preview);
 
