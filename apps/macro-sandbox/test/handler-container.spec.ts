@@ -85,10 +85,17 @@ function buildImage(spec: LangSpec): void {
   }
 }
 
+const containerIds: string[] = [];
+
 function runContainer(name: string, image: string, port: number, options: string[] = []): void {
-  const args = ["run", "-d", "--name", name, "-p", `${port}:8080`, ...options, image];
-  const res = spawnSync("docker", args, { encoding: "utf8" });
-  if (res.status !== 0) throw new Error(`docker run ${name} failed: ${res.stderr}`);
+  const args = ["create", "--name", name, "-p", `${port}:8080`, ...options, image];
+  const created = spawnSync("docker", args, { encoding: "utf8" });
+  if (created.status !== 0) throw new Error(`docker create ${name} failed: ${created.stderr}`);
+  const id = created.stdout.trim();
+  if (!/^[a-f0-9]{64}$/.test(id)) throw new Error(`Missing container ID for ${name}`);
+  containerIds.push(id);
+  const started = spawnSync("docker", ["start", id], { encoding: "utf8" });
+  if (started.status !== 0) throw new Error(`docker start ${name} failed: ${started.stderr}`);
 }
 
 interface ResultRow {
@@ -131,7 +138,6 @@ async function waitReady(port: number, event: unknown, attempts = 90): Promise<v
   throw new Error(`container on port ${port} never became ready`);
 }
 
-const containers: string[] = [];
 const containerName = (language: string) => `mstest-${language}-passthrough-${process.pid}`;
 
 describe.skipIf(!ENABLED)("handler container data contract", () => {
@@ -143,7 +149,6 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
       buildImage(spec);
       const name = containerName(spec.language);
       runContainer(name, spec.image, spec.port);
-      containers.push(name);
       await waitReady(spec.port, {
         script: b64(spec.echoScript),
         items: [{ id: "warm", data: { ready: true } }],
@@ -153,7 +158,9 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   }, 900_000);
 
   afterAll(() => {
-    for (const name of containers) spawnSync("docker", ["rm", "-fv", name], { encoding: "utf8" });
+    if (containerIds.length === 0) return;
+    const removed = spawnSync("docker", ["rm", "-fv", ...containerIds], { encoding: "utf8" });
+    if (removed.status !== 0) throw new Error(`docker rm failed: ${removed.stderr}`);
   });
 
   for (const spec of LANGS) {
@@ -907,7 +914,6 @@ runpy.run_path(sys.argv[0])
         runContainer(name, "localhost/macro-sandbox-passthrough-py", throttledPort, [
           "--cpus=0.25",
         ]);
-        containers.push(name);
         await waitReady(throttledPort, {
           script: b64('output["ready"] = True'),
           items: [{ id: "warm", data: {} }],
