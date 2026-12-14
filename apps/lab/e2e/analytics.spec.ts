@@ -382,3 +382,29 @@ test("web retains safe first-touch attribution across identify and a new session
   expect(sent).not.toContain("secret=hidden");
   expect(t.unexpected.concat(t.external)).toEqual([]);
 });
+
+test("web autocapture preserves the platform selector without link or label attributes", async ({
+  page,
+}) => {
+  const t = await setup(page, "web");
+  await page.goto(t.origin);
+  await choose(page, true);
+  await inventory(page, true);
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "/join/FixtureCode?q=FixtureQuery";
+    link.title = "FixtureTitle";
+    link.setAttribute("aria-label", "FixtureLabel");
+    link.innerHTML = '<span class="relative">Click</span>';
+    link.onclick = (e) => e.preventDefault();
+    document.body.append(link);
+  });
+  await page.locator("a .relative").click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  const events = () => JSON.stringify(t.bodies.filter((b) => b.path === "e/").map((b) => b.data));
+  await expect.poll(events).toContain("$elements_chain");
+  expect(events()).toContain(".relative");
+  expect(events()).not.toMatch(
+    /Fixture(Code|Query|Title|Label)|attr__href|attr__title|attr__aria-label/,
+  );
+});

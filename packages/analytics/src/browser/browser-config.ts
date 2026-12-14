@@ -34,7 +34,17 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     cookie_expiration: 365,
     capture_pageview: "history_change" as const,
     capture_pageleave: true,
-    autocapture: true,
+    autocapture: {
+      element_attribute_ignorelist: [
+        "href",
+        "title",
+        "aria-label",
+        "placeholder",
+        "alt",
+        "src",
+        "value",
+      ],
+    },
     mask_all_text: true,
     mask_all_element_attributes: service === "lab",
     capture_exceptions: {

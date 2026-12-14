@@ -89,6 +89,8 @@ export async function installRecorder(page: Page, projectMask = false) {
               },
               supportedCompression: ["gzip-js"],
               heatmaps: true,
+              elementsChainAsString: true,
+              autocapture_opt_out: false,
               capturePerformance: { web_vitals: true },
             },
           },

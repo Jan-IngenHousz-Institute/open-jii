@@ -3,7 +3,17 @@
 exports[`pins the shared recorder and transport configuration 1`] = `
 {
   "api_host": "/ingest",
-  "autocapture": true,
+  "autocapture": {
+    "element_attribute_ignorelist": [
+      "href",
+      "title",
+      "aria-label",
+      "placeholder",
+      "alt",
+      "src",
+      "value",
+    ],
+  },
   "before_send": [Function],
   "capture_dead_clicks": false,
   "capture_exceptions": {
