@@ -1,0 +1,8 @@
+command: ["uv", "run", "--frozen", "--no-dev", "start-server"]
+env:
+  - name: ASSISTANT_MCP_URL
+    value: "https://api.dev.openjii.org/mcp"
+  - name: MLFLOW_TRACKING_URI
+    value: "sqlite:////tmp/ojd2085-traces.db"
+  - name: ASSISTANT_LEDGER
+    value: "/tmp/ojd2085-ledger.db"
