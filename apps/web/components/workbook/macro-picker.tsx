@@ -11,6 +11,7 @@ import { zMacroLanguage } from "@repo/api/domains/macro/macro.schema";
 import type { MacroLanguage } from "@repo/api/domains/macro/macro.schema";
 import type { MacroCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useSession } from "@repo/auth/client";
+import { useTranslation } from "@repo/i18n";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,8 @@ function getDefaultCode(language: MacroLanguage, username: string): string {
 }
 
 export function MacroPicker({ onSelect, children }: MacroPickerProps) {
+  const { t } = useTranslation("workbook");
+  const languageLabel = t("cellPicker.macro.language");
   const { data: session } = useSession();
   const [language, setLanguage] = useState<MacroLanguage>();
   const picker = useMacroPicker({ language });
@@ -87,18 +90,18 @@ export function MacroPicker({ onSelect, children }: MacroPickerProps) {
           value={language ?? "all"}
           onValueChange={(v) => setLanguage(v === "all" ? undefined : zMacroLanguage.parse(v))}
         >
-          <SelectTrigger className="h-8 w-[90px] text-xs">
-            <SelectValue placeholder="Lang" />
+          <SelectTrigger aria-label={languageLabel} className="h-8 w-[90px] text-xs">
+            <SelectValue placeholder={languageLabel} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="all">{t("cellPicker.macro.all")}</SelectItem>
             {languages}
           </SelectContent>
         </Select>
       }
       createOptions={
         <Select value={newLanguage} onValueChange={(v) => setNewLanguage(zMacroLanguage.parse(v))}>
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={languageLabel} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>{languages}</SelectContent>
