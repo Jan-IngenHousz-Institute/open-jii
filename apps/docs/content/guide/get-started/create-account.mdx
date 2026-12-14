@@ -108,10 +108,10 @@ shows that it returns to a service on your device.
 
 Read the list before you decide. With read access, the app can read what you can
 open in openJII, including your name, email address and the results of draft runs
-you start in the editor. The app can also ask to
-see your name and, if you have one, your profile picture. If it says the app stays connected after you sign out,
-the app keeps access when you sign out of openJII. If the app goes 30 days
-without using the connection, it loses access and needs to ask to connect again.
+you start in the editor. The app can also ask to see your name and, if you
+have one, your profile picture. If you allow the app to stay connected, it
+keeps access when you sign out of openJII. After 30 days without using the
+connection, the app loses access and needs to ask to connect again.
 
 ### Allow an agent to make changes
 
@@ -119,7 +119,8 @@ When openJII enables changes and an agent requests them, you’ll see
 **Allow changes (optional)**. The box starts unchecked for a new connection.
 Leave it unchecked to give the agent read access only. Select it if you want the
 agent to save changes directly. Check the confirmation settings in your agent.
-openJII does not ask you to approve each change.
+openJII does not ask you to approve each change. Depending on your agent’s
+settings, it may ask for confirmation even when reading your work.
 
 openJII remembers your choice. When you review an existing connection, a
 checked box means the app can already make changes. Uncheck it and select
@@ -130,6 +131,15 @@ For example, when Research Notebook asks for this permission, openJII explains
 what it covers.
 
 > If you also allow changes, Research Notebook can create, edit and publish anything you can edit in openJII. It can also share your work, invite people and change who can see your work. Moving an experiment to a new workbook version changes what is run in the field. Research Notebook cannot delete anything or run macros and protocols. openJII lists every change Research Notebook makes under Connected apps. Disconnecting stops further changes but does not undo changes already made.
+
+Check which workbook and version the experiment will use before agreeing
+to a change. Attaching or detaching a workbook also changes what runs in
+the field. If someone saved a newer version while the agent was editing,
+openJII refuses the edit. Ask the agent to read the latest version before
+trying again.
+
+This permission does not cover ownership transfers, calibration approvals
+or device changes.
 
 - Select **Approve** to return to the app with the permissions you chose.
 - Select **Decline** to return to the app without making a connection.
