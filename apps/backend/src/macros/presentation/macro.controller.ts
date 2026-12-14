@@ -5,7 +5,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { macroContract } from "@repo/api/domains/macro/macro.contract";
-import type { MacroFilterQuery } from "@repo/api/domains/macro/macro.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -13,7 +12,6 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { AppError, isSuccess } from "../../common/utils/fp-utils";
-import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { AddCompatibleProtocolsUseCase } from "../application/use-cases/add-compatible-protocols/add-compatible-protocols";
@@ -22,7 +20,6 @@ import { DeleteMacroUseCase } from "../application/use-cases/delete-macro/delete
 import { ExecuteMacroUseCase } from "../application/use-cases/execute-macro/execute-macro";
 import { GetMacroUseCase } from "../application/use-cases/get-macro/get-macro";
 import { ListCompatibleProtocolsUseCase } from "../application/use-cases/list-compatible-protocols/list-compatible-protocols";
-import { ListMacrosUseCase } from "../application/use-cases/list-macros/list-macros";
 import { RemoveCompatibleProtocolUseCase } from "../application/use-cases/remove-compatible-protocol/remove-compatible-protocol";
 import { UpdateMacroUseCase } from "../application/use-cases/update-macro/update-macro";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -38,7 +35,6 @@ export class MacroController {
     private readonly createMacroUseCase: CreateMacroUseCase,
     private readonly executeMacroUseCase: ExecuteMacroUseCase,
     private readonly getMacroUseCase: GetMacroUseCase,
-    private readonly listMacrosUseCase: ListMacrosUseCase,
     private readonly updateMacroUseCase: UpdateMacroUseCase,
     private readonly deleteMacroUseCase: DeleteMacroUseCase,
     private readonly listCompatibleProtocolsUseCase: ListCompatibleProtocolsUseCase,
@@ -63,13 +59,6 @@ export class MacroController {
       }
       return throwOrpcFailure(result, this.logger);
     });
-  }
-
-  @Implement(macroContract.listMacros)
-  listMacros(@Session() session: UserSession) {
-    return implement(macroContract.listMacros).handler(({ input }) =>
-      listMacros(this.listMacrosUseCase, session.user.id, input, this.logger),
-    );
   }
 
   @CanAccess({ resource: "macro", action: "read" })
@@ -199,21 +188,4 @@ export class MacroController {
       return throwOrpcFailure(result, this.logger);
     });
   }
-}
-
-export async function listMacros(
-  list: ListMacrosUseCase,
-  userId: string,
-  input: MacroFilterQuery,
-  logger: Logger,
-) {
-  const result = await listResponse(input, logger, list, {
-    ...listFilters(userId, input),
-    languages: input.language,
-  });
-  if (input.fields !== "summary") return result;
-  const summary = <T extends { code?: string }>({ code: _code, ...row }: T) => row;
-  return Array.isArray(result)
-    ? result.map(summary)
-    : { ...result, items: result.items.map(summary) };
 }

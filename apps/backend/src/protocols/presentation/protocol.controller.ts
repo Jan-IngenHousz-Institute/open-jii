@@ -6,7 +6,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { validateProtocolJson } from "@repo/api/domains/protocol/protocol-validator";
 import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
-import type { ProtocolFilterQuery } from "@repo/api/domains/protocol/protocol.schema";
 import { zJsonValue } from "@repo/api/domains/protocol/protocol.schema";
 import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
 
@@ -17,7 +16,6 @@ import { resolveResourceCapabilities } from "../../authorization/resource-capabi
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
-import { listFilters, listResponse } from "../../common/utils/list-response";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { AddCompatibleMacrosUseCase } from "../application/use-cases/add-compatible-macros/add-compatible-macros";
@@ -25,7 +23,6 @@ import { CreateProtocolUseCase } from "../application/use-cases/create-protocol/
 import { DeleteProtocolUseCase } from "../application/use-cases/delete-protocol/delete-protocol";
 import { GetProtocolUseCase } from "../application/use-cases/get-protocol/get-protocol";
 import { ListCompatibleMacrosUseCase } from "../application/use-cases/list-compatible-macros/list-compatible-macros";
-import { ListProtocolsUseCase } from "../application/use-cases/list-protocols/list-protocols";
 import { RemoveCompatibleMacroUseCase } from "../application/use-cases/remove-compatible-macro/remove-compatible-macro";
 import { UpdateProtocolUseCase } from "../application/use-cases/update-protocol/update-protocol";
 import { CreateProtocolDto } from "../core/models/protocol.model";
@@ -113,7 +110,6 @@ export class ProtocolController {
     private readonly analyticsPort: AnalyticsPort,
     private readonly createProtocolUseCase: CreateProtocolUseCase,
     private readonly getProtocolUseCase: GetProtocolUseCase,
-    private readonly listProtocolsUseCase: ListProtocolsUseCase,
     private readonly updateProtocolUseCase: UpdateProtocolUseCase,
     private readonly deleteProtocolUseCase: DeleteProtocolUseCase,
     private readonly listCompatibleMacrosUseCase: ListCompatibleMacrosUseCase,
@@ -122,13 +118,6 @@ export class ProtocolController {
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
     private readonly authz: AuthorizationService,
   ) {}
-
-  @Implement(protocolContract.listProtocols)
-  listProtocols(@Session() session: UserSession) {
-    return implement(protocolContract.listProtocols).handler(({ input }) =>
-      listProtocols(this.listProtocolsUseCase, session.user.id, input, this.logger),
-    );
-  }
 
   @CanAccess({ resource: "protocol", action: "read" })
   @Implement(protocolContract.getProtocol)
@@ -356,16 +345,4 @@ export class ProtocolController {
       return throwOrpcFailure(result, this.logger);
     });
   }
-}
-
-export function listProtocols(
-  list: ListProtocolsUseCase,
-  userId: string,
-  input: ProtocolFilterQuery,
-  logger: Logger,
-) {
-  return listResponse(input, logger, list, {
-    ...listFilters(userId, input),
-    families: input.family,
-  });
 }
