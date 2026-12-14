@@ -5309,6 +5309,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "write_grant_version": {
+          "name": "write_grant_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
