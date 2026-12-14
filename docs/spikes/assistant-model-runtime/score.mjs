@@ -19,9 +19,8 @@ const defaults = new Map(
 );
 const prices = {
   // Standard input and output DBU per million, USD per DBU and regional multiplier.
-  "gpt-oss-20b": [1, 4.286, 0.084, 1],
-  "gpt-oss-120b": [2.143, 8.571, 0.084, 1],
-  "gpt-5-nano": [0.714, 5.714, 0.07, 1.1],
+  "gpt-6-2-sol": [28.571, 142.857, 0.07, 1.1],
+  "claude-sonnet-5-5": [28.571, 142.857, 0.07, 1.1],
   "claude-haiku-5-5": [1.429, 7.143, 0.07, 1.1],
 };
 const sum = (items, value) => items.reduce((total, x) => total + value(x), 0);
@@ -53,7 +52,7 @@ function exact(row) {
 const turnsPerMonth = 20 * 40 * 30;
 const totals = [];
 assert.equal(fixture.prompts.length, 11);
-assert.equal(rows.length, 41);
+assert.equal(rows.length, 32);
 for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
   const turns = rows.filter((r) => r.model === model && r.i < 10);
   assert.deepEqual(
@@ -107,24 +106,19 @@ for (const [model, [input, output, usd, regional]] of Object.entries(prices)) {
     usdPerAttempt: cost / turns.length,
     usdPerAnswer: cost / replies.length,
     usdPerExact: cost / summary.exact,
+    usdInferenceMonth: (estimatedDBU * usd * turnsPerMonth) / turns.length,
     usdMonth: (cost * turnsPerMonth) / turns.length,
   });
 }
-const long = rows.find((r) => r.i === 10);
-console.log(
-  JSON.stringify(
-    {
-      totals,
-      long: {
-        model: long.model,
-        steps: long.steps,
-        chunks: long.chunks,
-        first: long.first,
-        last: long.last,
-        elapsed: long.elapsed,
-      },
-    },
-    null,
-    2,
-  ),
-);
+const long = rows
+  .filter((r) => r.i === 10)
+  .map(({ model, steps, chunks, first, last, elapsed }) => ({
+    model,
+    steps,
+    chunks,
+    first,
+    last,
+    elapsed,
+  }));
+assert.deepEqual(long.map((r) => r.model).sort(), ["claude-sonnet-5-5", "gpt-6-2-sol"]);
+console.log(JSON.stringify({ totals, long }, null, 2));

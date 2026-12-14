@@ -384,5 +384,51 @@
     "result": {
       "error": "Access denied"
     }
+  },
+  "run": {
+    "date": "2026-12-14",
+    "region": "eu-central-1",
+    "sdk": "ai@7.1.5",
+    "stepLimit": 3,
+    "maxOutputTokens": 520,
+    "longMaxOutputTokens": 1400,
+    "timeoutMs": 35000,
+    "maxRetries": 0,
+    "streamRetries": 0,
+    "toolCallConcurrency": 1,
+    "routes": {
+      "gpt-6-2-sol": {
+        "sdk": "@ai-sdk/openai@4.0.134",
+        "path": "/ai-gateway/mlflow/v1/responses",
+        "model": "system.ai.gpt-6-2-sol",
+        "options": {
+          "reasoningEffort": "low",
+          "store": false,
+          "strictJsonSchema": false,
+          "parallelToolCalls": false
+        },
+        "warnings": [
+          "SDK omitted reasoningEffort for the qualified model name.",
+          "SDK removed propertyNames from call_operation."
+        ]
+      },
+      "claude-sonnet-5-5": {
+        "sdk": "@ai-sdk/anthropic@4.0.120",
+        "path": "/ai-gateway/anthropic/v1/messages",
+        "model": "system.ai.claude-sonnet-5-5",
+        "options": {
+          "disableParallelToolUse": true,
+          "effort": "low"
+        }
+      },
+      "claude-haiku-5-5": {
+        "sdk": "@ai-sdk/openai-compatible@3.0.105",
+        "path": "/ai-gateway/mlflow/v1/chat/completions",
+        "model": "system.ai.claude-haiku-5-5",
+        "options": {
+          "includeUsage": true
+        }
+      }
+    }
   }
 }
