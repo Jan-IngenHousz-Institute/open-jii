@@ -271,7 +271,6 @@ describe("IotCalibrationRunController", () => {
         inputSource: "external_bench",
         status: "computed",
         params: PARAMS,
-        blocks: COMPUTED.blocks,
       });
       assertSuccess(stored);
 
