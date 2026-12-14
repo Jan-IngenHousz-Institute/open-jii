@@ -6,7 +6,6 @@ import type {
   InlineMacroExecutionRequestBody,
   MacroExecutionResponse,
 } from "@repo/api/domains/macro/macro.schema";
-import { normalizeMacroInput } from "@repo/api/transforms/normalize-macro-input";
 
 import type { Result } from "../../../../common/utils/fp-utils";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
@@ -48,27 +47,19 @@ export class ExecuteMacroInlineUseCase {
     userId: string,
     { language, code, data, context, timeout = 30 }: InlineMacroExecutionRequestBody,
   ): Promise<Result<MacroExecutionResponse>> {
-    const items = [{ id: "single", data, context }];
-    // An empty envelope returns locally, before the sandbox checks dispatch size.
-    // Its context stays unprojected, so measure the submitted item as-is.
-    if (
-      !normalizeMacroInput(data).ok &&
-      Buffer.byteLength(JSON.stringify({ script: code, timeout, items })) > 6 * 1024 * 1024
-    ) {
-      return this.payloadTooLarge();
-    }
     const id = randomUUID();
     const run = await this.sandbox.run(
       { id, name: "Inline macro", language, code },
       id,
-      items,
+      [{ id: "single", data, context }],
       timeout,
       "inline",
     );
     if (run.payloadTooLarge) return this.payloadTooLarge();
     const { id: _itemId, ...result } = run.results[0];
     this.logger.log({
-      msg: "Inline macro executed",
+      msg: "Inline macro run",
+      dispatched: run.dispatched,
       operation: "executeMacroInline",
       userId,
       language,

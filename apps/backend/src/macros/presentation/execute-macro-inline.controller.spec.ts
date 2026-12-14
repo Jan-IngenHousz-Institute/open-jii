@@ -71,7 +71,8 @@ describe("executeMacroInline", () => {
       timeout: 30,
     });
     expect(log).toHaveBeenCalledExactlyOnceWith({
-      msg: "Inline macro executed",
+      msg: "Inline macro run",
+      dispatched: true,
       operation: "executeMacroInline",
       userId,
       language: body.language,
@@ -108,6 +109,7 @@ describe("executeMacroInline", () => {
     const bucket = increment.mock.lastCall;
     if (!bucket) throw new Error("Missing inline throttle bucket");
     expect(bucket.slice(1, 3)).toEqual([60_000, 600]);
+    // Replay the guard’s increment arguments to reach the limit without 600 HTTP calls.
     for (let i = 1; i < 599; i++) await storage.increment(...bucket);
     await post().set("Cookie", cookie).send(body).expect(StatusCodes.OK);
     await post().set("Cookie", cookie).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
@@ -222,6 +224,7 @@ describe("executeMacroInline", () => {
   });
 
   it("keeps an empty measurement within the size limit as a local input failure", async () => {
+    const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
     const response = await post()
       .withAuth(userId)
       .send({ ...body, data: { sample: [] } })
@@ -231,6 +234,9 @@ describe("executeMacroInline", () => {
       codeSource: "inline",
       errorKind: "missing_input",
     });
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "executeMacroInline", dispatched: false }),
+    );
     expect(sandbox.invoke).not.toHaveBeenCalled();
   });
 

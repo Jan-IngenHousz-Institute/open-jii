@@ -45,6 +45,7 @@ describe("MacroSandboxService", () => {
       [{ id: "sample", data: { light: 23 } }],
       10,
     );
+    expect(run.dispatched).toBe(false);
     expect(run.results[0]).toMatchObject({
       success: false,
       errorKind: "invocation_failed",

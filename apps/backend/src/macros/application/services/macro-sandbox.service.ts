@@ -58,10 +58,19 @@ export class MacroSandboxService {
       normalized.ok ? [{ item, data: normalized.value }] : [],
     );
 
-    // The 6 MiB invocation limit applies only to dispatched payloads. An empty
-    // envelope needs neither a restored context nor a configured Lambda.
     if (validItems.length === 0) {
-      return { results: this.assemble(macro, macroId, codeSource, normalizedItems, []) };
+      // Only inline requests enforce the size limit even without a dispatch.
+      if (
+        codeSource === "inline" &&
+        Buffer.byteLength(JSON.stringify({ script: macro.code, timeout, items })) >
+          MacroSandboxService.MAX_INVOCATION_BYTES
+      ) {
+        return { dispatched: false, results: [], payloadTooLarge: true };
+      }
+      return {
+        dispatched: false,
+        results: this.assemble(macro, macroId, codeSource, normalizedItems, []),
+      };
     }
 
     const payloadItems = validItems.map(({ item, data }) => ({
@@ -73,7 +82,7 @@ export class MacroSandboxService {
     }));
 
     if (codeSource === "inline" && this.exceedsInlineLimit(macro.code, timeout, payloadItems[0])) {
-      return { results: [], payloadTooLarge: true };
+      return { dispatched: false, results: [], payloadTooLarge: true };
     }
 
     // Together, so a split group still finishes within one Lambda timeout, which
@@ -86,6 +95,7 @@ export class MacroSandboxService {
     const errors = outcomes.flatMap((outcome) => (outcome.error ? [outcome.error] : []));
 
     return {
+      dispatched: outcomes.some((outcome) => outcome.dispatched),
       results: this.assemble(
         macro,
         macroId,
@@ -238,17 +248,19 @@ export class MacroSandboxService {
     macroId: string,
     items: LambdaExecutionPayload["items"],
     timeout: number,
-  ): Promise<{ results: LambdaExecutionResultItem[]; error?: string }> {
+  ): Promise<{ dispatched: boolean; results: LambdaExecutionResultItem[]; error?: string }> {
     const logContext = {
       operation: "executeMacro",
       macroId,
       language: macro.language,
       itemCount: items.length,
     };
+    let stage = "configuration";
     const failAll = (
       errorMsg: string,
       errorKind: MacroBatchExecutionResultItem["errorKind"] = "invocation_failed",
     ) => ({
+      dispatched: stage === "invocation",
       results: items.map(({ id }) => ({
         id,
         success: false,
@@ -260,7 +272,6 @@ export class MacroSandboxService {
 
     const payload: LambdaExecutionPayload = { script: macro.code, items, timeout };
     let lambdaResult: Awaited<ReturnType<LambdaPort["invokeLambda"]>>;
-    let stage = "configuration";
     try {
       const functionName = this.lambdaPort.getFunctionNameForLanguage(macro.language);
       stage = "invocation";
@@ -347,6 +358,6 @@ export class MacroSandboxService {
       );
     }
 
-    return { results: lambdaResults };
+    return { dispatched: true, results: lambdaResults };
   }
 }

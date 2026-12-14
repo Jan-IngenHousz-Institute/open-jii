@@ -157,6 +157,7 @@ export class ExecuteMacroBatchUseCase {
       ? `Macro snapshot not found: ${macroId} in workbook version ${workbookVersionId}`
       : `Macro not found: ${macroId}`;
     return {
+      dispatched: false,
       results: items.map((item) => ({
         id: item.id,
         macro_id: macroId,
