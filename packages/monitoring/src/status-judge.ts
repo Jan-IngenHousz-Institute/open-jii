@@ -58,7 +58,11 @@ export const PLATFORM_MIN_ERRORS = 10;
 /** A few failed forwards can be a retry that lands, so only past this many is data being lost. */
 export const INGEST_OUTAGE_FAILURES = 5;
 
-/** Past half the forwards failing, intake is losing more than it stores. */
+/**
+ * Past half the forwards failing, intake is losing more than it stores. Like the API's 5xx share, a
+ * total failure reads degraded until its failures pass half the window, and an outage lasts on
+ * recovery until successes overtake them.
+ */
 export const INGEST_OUTAGE_FAILURE_SHARE = 0.5;
 
 /**
@@ -200,7 +204,7 @@ function judgeDataIntake({ readings }: ComponentEvidence): ComponentVerdict {
   const isLosingData =
     streamFailures > INGEST_OUTAGE_FAILURES &&
     streamFailures > (streamFailures + streamForwards) * INGEST_OUTAGE_FAILURE_SHARE;
-  const isFailingSome = failures > 0;
+  const isFailingSome = failures > 0 || streamFailures > 0;
   const isRefusing = (readings.ingestRefusedPublishes ?? 0) > 0;
   const isThrottled = (readings.ingestThrottled ?? 0) > 0;
   const isBrokerDown = isDependencyDown(readings.iotUp);

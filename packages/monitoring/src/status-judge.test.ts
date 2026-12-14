@@ -333,11 +333,19 @@ const thresholdCases: Case[] = [
   },
   {
     id: "data-intake",
-    name: "stream forwarding failures with no forward count at all",
+    name: "stream forwarding failures before their forward count arrives, so a total failure is never hidden",
     change: {
       readings: { ...streamFailing(INGEST_OUTAGE_FAILURES + 1, 0), streamForwards: undefined },
     },
     state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "a stream failure the all-action count has not caught",
+    change: {
+      readings: { ingestForwardingFailures: 0, streamForwardFailures: 1, streamForwards: 600 },
+    },
+    state: "degraded",
   },
   {
     id: "data-intake",
