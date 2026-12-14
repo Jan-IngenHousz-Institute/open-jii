@@ -91,7 +91,7 @@ export class WorkbookVersionRepository {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
         if (expected !== undefined) {
-          const [draft] = await tx
+          const draft = await tx
             .select({ id: workbooks.id })
             .from(workbooks)
             .where(
@@ -101,7 +101,7 @@ export class WorkbookVersionRepository {
               ),
             )
             .for("share");
-          if (!draft) throw staleSource();
+          if (!draft.length) throw staleSource();
         }
         const inserted = await tx
           .insert(workbookVersions)

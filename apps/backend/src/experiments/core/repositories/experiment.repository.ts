@@ -574,7 +574,7 @@ export class ExperimentRepository {
   ): Promise<Result<void>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        const [updated] = await tx
+        const updated = await tx
           .update(experiments)
           .set({ workbookVersionId: versionId })
           .where(
@@ -587,7 +587,7 @@ export class ExperimentRepository {
             ),
           )
           .returning({ id: experiments.id });
-        if (!updated) throw staleSource();
+        if (!updated.length) throw staleSource();
         const flow = await refreshFlow(tx);
         if (flow.isFailure()) throw flow.error;
       }),

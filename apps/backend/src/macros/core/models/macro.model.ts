@@ -36,7 +36,7 @@ export const updateMacroSchema = createInsertSchema(macros)
   .extend({ expectedRevision: zRowRevision.optional() });
 
 export const selectMacroSchema = createSelectSchema(macros).omit({ searchVector: true }).extend({
-  revision: z.string().optional(),
+  revision: zRowRevision.optional(),
   createdByName: z.string().optional(),
   /** Display name of the owning organization; `null` for a personal workspace. */
   organizationName: z.string().nullish(),

@@ -40,7 +40,7 @@ it.each(["workbook", "macro", "protocol"] as const)(
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(results.find((r) => r.status === 409)?.body).toMatchObject({
       code: "stale_source",
-      message: expect.stringMatching(/Refresh/),
+      message: expect.stringMatching(/Refresh/) as unknown,
     });
     const read = z.object({ name: z.string(), revision: zRowRevision });
     const winner = read.parse(results.find((r) => r.status === 200)?.body);

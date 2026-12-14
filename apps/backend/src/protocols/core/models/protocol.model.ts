@@ -43,7 +43,7 @@ export const selectProtocolSchema = createSelectSchema(protocols, {
 })
   .omit({ searchVector: true })
   .extend({
-    revision: z.string().optional(),
+    revision: zRowRevision.optional(),
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

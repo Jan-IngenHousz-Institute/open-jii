@@ -201,6 +201,7 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
           title: protocol.name,
           fields: {
             name: protocol.name,
+            revision: protocol.revision,
             family: protocol.family,
             visibility: "private",
             code: [{ pulses: [20, 50], measure: "fluorescence" }],
@@ -212,7 +213,7 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
           fields: {
             name: macro.name,
             revision: macro.revision,
-            codeHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+            codeHash: expect.stringMatching(/^[a-f0-9]{64}$/) as unknown,
             language: "python",
             code: "output['phi2'] = 0.71\n",
           },
@@ -220,7 +221,12 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
         workbook: {
           id: workbook.id,
           title: workbook.name,
-          fields: { name: workbook.name, visibility: "private", cells: servedCells },
+          fields: {
+            name: workbook.name,
+            revision: workbook.revision,
+            visibility: "private",
+            cells: servedCells,
+          },
         },
       } satisfies Record<FetchItemType, { id: string; title: string; fields: object }>;
 

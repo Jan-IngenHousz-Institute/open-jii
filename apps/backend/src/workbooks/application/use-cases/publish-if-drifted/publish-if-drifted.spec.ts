@@ -64,10 +64,11 @@ describe("PublishIfDriftedUseCase", () => {
   });
 
   it("rechecks the draft in the insert transaction after snapshot assembly", async () => {
-    const create = versionRepo.create.bind(versionRepo);
-    vi.spyOn(versionRepo, "create").mockImplementationOnce(async (data, revision) => {
+    const spy = vi.spyOn(versionRepo, "create");
+    spy.mockImplementationOnce(async (data, revision) => {
       await drift("changed during publish");
-      return create(data, revision);
+      spy.mockRestore();
+      return versionRepo.create(data, revision);
     });
     const result = await useCase.execute(workbookId, userId, { expectedRevision: "1" });
     assertFailure(result);
