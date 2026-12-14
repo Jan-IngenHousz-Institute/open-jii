@@ -19,7 +19,7 @@ Set `TEST_DATABASE_URL` to a disposable local PostgreSQL 16 cluster before `pnpm
 - Nitro ignores forwarded host and protocol when deriving the request origin. With null Origin and same-origin Fetch Metadata on an internal HTTP hop, that HTTP origin fails the trusted HTTPS comparison. Reassess both checks before enabling proxy trust.
 - Recheck openJII sessions after five minutes. Missing, revoked or changed subjects invalidate the Lab session. Outages can use at most sixty minutes from the last successful check. Never advance that timestamp on failure.
 - Keep preapproval and verified admin promotion creation-only. Require the saved admin role and live membership of the configured admin organization for administration. Keep privileged writes and their audit records in the same transaction. Preserve the last-admin guard and separate pending, rejected and revoked access from application permissions.
-- Keep analytics opt-in, memory-only and behind the same-origin proxy. Preserve the privacy command environment checks and dry-run defaults.
+- Use `@repo/analytics` and same-origin `/ingest`. Require acceptance for analytics identifiers and recordings. Run the replay masking test before enabling recording. Preserve the privacy command environment checks and dry-run defaults.
 
 ## Data and environment
 

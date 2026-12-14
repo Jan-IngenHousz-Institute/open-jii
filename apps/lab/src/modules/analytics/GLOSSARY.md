@@ -1,21 +1,13 @@
 # Analytics
 
-What the Lab learns about how its screens are used, only from people who agreed to it.
+How openJII and Lab measure visits and actions through PostHog.
 
 ## Language
 
-**Consent**:
-A visitor's recorded choice to allow or refuse product analytics. Nothing is collected before an allow.
-_Avoid_: Tracking permission, cookie acceptance
+**Consent** is a choice shared by openJII and Lab in one browser for 365 days. Acceptance allows stored identifiers and session recordings. Before a choice or after a decline, PostHog discards cookieless events. Feature checks can still run.
 
-**Product event**:
-A named, sanitised record of a screen view or action, such as a workflow completed, sent only after consent.
-_Avoid_: Telemetry (telemetry is instrument data), log, metric
+**Product event** is a named record of a page visit or action, such as a completed checkout. Lab validates its named actions against event schemas. Telemetry refers to instrument data.
 
-**Ingest proxy**:
-The Lab's own endpoint that forwards product events to the analytics provider, so browsers never contact it directly.
-_Avoid_: Tracker, beacon
+**Ingest proxy** routes requests from the site's `/ingest` path to PostHog. Vite does this during development. Hosted traffic needs routing at the edge.
 
-**Withdrawal**:
-Revoking consent, which stops pending events and resets the anonymous identifiers.
-_Avoid_: Opt-out (as a noun), unsubscribe
+**Withdrawal** stops identified events and recordings, cancels pending requests and clears analytics identifiers. The choice and withdrawal time remain in cookies.

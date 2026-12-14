@@ -9,7 +9,9 @@ it("every legal page declares its version, update date and adoption status", () 
     expect(data.version, name).toMatch(/^\d{4}-\d{2}-\d{2}(?:\.\d+)?$/);
     expect(Number.isNaN(Date.parse(data.last_updated)), name).toBe(false);
     expect(data.legal_review_status, name).toBe(
-      "Adopted from openJII's policies (service owner decision, 2026-11-13)",
+      ["cookies.md", "privacy.md", "subprocessors.md"].includes(name)
+        ? "Draft for service owner approval, 2026-12-14"
+        : "Adopted from openJII's policies (service owner decision, 2026-11-13)",
     );
   }
 });
@@ -38,7 +40,7 @@ it("uses the adopted controller/contact and describes service-specific processin
       expect(email).toBe("openjii@jii.org");
     expect(page).not.toContain("awaiting legal review");
   }
-  expect(readFileSync("content/legal/cookies.md", "utf8")).toContain("180 days");
+  expect(readFileSync("content/legal/cookies.md", "utf8")).toContain("365 days");
 });
 
 it("serves the published contact with an unexpired canonical security policy", async () => {

@@ -1,12 +1,12 @@
 ---
 title: Cookies and browser storage
-version: "2026-11-13"
-legal_review_status: "Adopted from openJII's policies (service owner decision, 2026-11-13)"
-last_updated: 13 November 2026
+version: "2026-12-14"
+legal_review_status: "Draft for service owner approval, 2026-12-14"
+last_updated: 14 December 2026
 description: Sign-in and display preferences work without optional analytics.
 ---
 
-This notice adopts [openJII’s Cookie Policy](https://openjii.org/en-US/cookie-policy) for openJII Lab, by service-owner decision on 13 November 2026. The authentication and storage inventory below describes this app. Necessary service storage follows openJII’s contract/service-operation rule; optional analytics requires separate consent. Lab keeps its actual 180-day consent preference, shorter than the general policy’s twelve months. No advertising storage is enabled.
+This notice adopts [openJII’s Cookie Policy](https://openjii.org/en-US/cookie-policy) for openJII Lab, by service-owner decision on 13 November 2026. The authentication and storage inventory below describes this app. Necessary service storage follows openJII’s contract/service-operation rule; optional analytics requires separate consent. Your analytics choice covers openJII and Lab for 365 days. No advertising storage is enabled.
 
 ## Necessary storage
 
@@ -35,25 +35,29 @@ After sign-in, Lab uses its own host-only session. On your first request after f
 
 Signing out of Lab ends only the Lab session. Signing out of openJII ends its Lab session at the next due check. GitHub-created Lab accounts keep using GitHub and are not linked or moved automatically. The adopted policy covers this optional sign-in; selecting it still requires the configured release and identity controls. The current release setting remains GitHub-only.
 
-## Optional analytics for launch
+## Analytics and feature checks
 
-PostHog analytics is optional. It is not active in deployments without an analytics project key. When configured, a consent banner offers a choice before the analytics SDK loads or sends any events. Declining leaves sign-in and equipment workflows available. Session replay is not used.
+Lab loads PostHog only when the service owner configures it. You can borrow equipment and use Lab whether you accept or decline. Before you choose and after you decline, PostHog receives cookieless events with no persistent visitor ID. Our project discards those events. Feature checks can still run. Lab sends no organisation list for these checks.
 
-When enabled with your consent, the analytics integration sends data to PostHog's EU cloud at eu.i.posthog.com. PostHog Inc. is a US company. EU data hosting does not settle international-transfer questions. JII applies openJII’s processor and international-transfer safeguards to this supplier; the provider inventory records the actual flow. See the [supplier list](/legal/subprocessors).
+If you accept, PostHog can link visits across openJII and Lab. When you sign in, we send your email and openJII account ID, or your Lab ID prefixed with `lab:` if you use GitHub alone. Lab records page visits and departures, clicks without their text, scrolling, page performance and errors. Lab actions include request IDs and quantities, checkout, return and fault counts, scan method and search result counts.
+
+PostHog can replay the layout of Lab pages and your interactions. We mask page text, form inputs and element attributes. We block administration, privacy management, account settings and proposal content. We exclude request and response bodies and headers. Page addresses use route templates in place of record identifiers. We keep the referring site's origin and campaign source, medium, campaign, content and term. We remove query strings from recorded network addresses. We keep error messages and stack traces after filtering email addresses, record IDs and equipment tags.
+
+Your browser sends requests to the site you are visiting. The hosting service routes analytics and scripts to PostHog's EU cloud. Network requests can disclose your IP address and browser type. PostHog Inc. is a US company. JII applies openJII's processor and international transfer safeguards. The service owner must record the project's masking, retention and deletion settings before activation. See the [supplier list](/legal/subprocessors).
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
-| equipment_analytics_consent | First-party cookie | Records your analytics choice, 1 for accepted or 0 for declined | 180 days. Host-only, Path=/, SameSite=Lax, Secure on HTTPS. |
+| `openjii_analytics_consent` | Cookie | Your shared choice, 1 for accept or 0 for decline | 365 days |
+| `openjii_analytics_consent_out_at` | Cookie | Time of the last decline or withdrawal, so other tabs can clear old identifiers | 365 days, including if you accept again |
+| `ph_<project>_posthog` | Cookie and local storage | Analytics identity and preferences after acceptance | Cookie for 365 days. Local storage until cleared. |
+| `ph_<project>_posthog`, `ph_<project>_window_id`, `ph_<project>_primary_window_exists`, `ph_<project>_session_registered_properties` | Session storage | Tab and session details after acceptance | Until the tab closes or storage is cleared |
+| `_postHogToolbarParams` | Local storage | Staff toolbar settings for a toolbar link after acceptance | Until cleared |
 
-The integration uses memory-only PostHog persistence. It sets no PostHog identifier cookie, local-storage key or session-storage key. Anonymous identifiers last until a page reload. A signed-in analytics identity uses the internal account ID, not your name or email. The choice cookie records a preference; it does not identify your register account.
-
-Analytics events describe route templates, selected interface actions, equipment-request UUIDs and quantities, checkout, return and fault counts, scan method, and search result counts. Search text, form values, URL queries and fragments, asset tags, referrers, names, emails and organisations are excluded. The integration records event time, event identifiers and redacted exception types. It does not record exception messages. It disables IP and geolocation properties.
-
-Events pass through a same-origin proxy that forwards no browser cookies, authorisation, client IP, user-agent or referrer headers to PostHog. This minimises the information the analytics service receives. Analytics records follow openJII’s purpose-based necessity rule and the project’s configured deletion controls. The service owner must record the project settings when activating analytics.
+These cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them to openjii.org and its subdomains. Local and session storage belong to each site separately. We carry forward previous declines. If you previously accepted on just one site, we ask again for the shared choice.
 
 ## Cookie settings
 
-When analytics is configured, Cookie settings on this page, in the footer and in the register sidebar reopens your choice. You can decline or withdraw consent there. Withdrawal stops further capture, clears in-memory identifiers, disables exception capture and aborts pending transport. The declined choice cookie remains so the service remembers your decision. It does not undo processing that happened lawfully before withdrawal.
+Open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. A closed site clears its own remaining storage when you next open it. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
 
 You can also delete cookies and local storage through your browser's site-data settings. Clearing the choice cookie makes the service ask again when analytics is configured. Clearing the session cookie signs you out. Blocking sign-in cookies can prevent login; blocking preference storage can reset the interface to its defaults.
 
