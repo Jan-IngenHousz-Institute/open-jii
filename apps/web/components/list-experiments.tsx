@@ -1,10 +1,14 @@
 "use client";
 
-import { CircleDashed, Eye } from "lucide-react";
+import { overviewProps } from "@/components/resource-list/overview-props";
+import { CircleDashed } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { getExperimentColumns } from "~/components/overview-table/experiment-columns";
 import { ResourceList } from "~/components/resource-list/resource-list";
-import { resourceListFilter } from "~/components/resource-list/resource-list-filter";
+import {
+  resourceListFilter,
+  visibilityFilter,
+} from "~/components/resource-list/resource-list-filter";
 import { useExperiments } from "~/hooks/experiment/useExperiments/useExperiments";
 import { useLocale } from "~/hooks/useLocale";
 
@@ -25,11 +29,7 @@ export function ListExperiments({ archived = false }: ListExperimentsProps) {
   // Only links that ask for it take focus; the sidebar and "See all" land here too.
   const focusSearch = useSearchParams().get("focus") === "search";
 
-  const visibility = resourceListFilter(list, "visibility", {
-    label: t("filters.visibility"),
-    icon: Eye,
-    optionLabel: (value) => t(`visibility.${value}`),
-  });
+  const visibility = visibilityFilter(list, "experiments", t);
   const filters = archived
     ? [visibility]
     : [
@@ -45,25 +45,15 @@ export function ListExperiments({ archived = false }: ListExperimentsProps) {
     <ResourceList
       list={list}
       filters={filters}
-      searchInput={{
+      {...overviewProps("experiments", locale, t, {
+        empty: t("experiments.noExperiments"),
         placeholder: t("experiments.searchExperiments"),
-        clearLabel: t("experiments.clearSearch"),
         loadingLabel: t("experiments.loadingExperiments"),
         autoFocus: focusSearch,
-      }}
+        detailSection: archived ? "experiments-archive" : undefined,
+        errorMessage: t("experiments.errorLoadingExperiment"),
+      })}
       columns={getExperimentColumns(t, locale)}
-      getRowKey={(experiment) => experiment.id}
-      getRowHref={(experiment) =>
-        archived
-          ? `/${locale}/platform/experiments-archive/${experiment.id}`
-          : `/${locale}/platform/experiments/${experiment.id}`
-      }
-      errorMessage={t("experiments.errorLoadingExperiment")}
-      emptyMessages={{
-        filtered: t("experiments.noFilterMatches"),
-        searched: t("experiments.noMatches"),
-        empty: t("experiments.noExperiments"),
-      }}
       emptyHelpPath={archived ? undefined : "/guide/get-started/quick-start"}
     />
   );

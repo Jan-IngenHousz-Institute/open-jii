@@ -83,6 +83,30 @@
     },
     "forkedFrom": "Geforkt van"
   },
+  "cellPicker": {
+    "macro": {
+      "create": "Nieuwe macro maken",
+      "name": "Macronaam",
+      "search": "Macro's zoeken...",
+      "loading": "Macro's laden...",
+      "error": "Macro's konden niet worden geladen.",
+      "empty": "Geen macro's beschikbaar",
+      "noMatches": "Geen macro's gevonden",
+      "language": "Programmeertaal",
+      "all": "Alle"
+    },
+    "protocol": {
+      "create": "Nieuw protocol maken",
+      "name": "Protocolnaam",
+      "search": "Protocollen zoeken...",
+      "loading": "Protocollen laden...",
+      "error": "Protocollen konden niet worden geladen.",
+      "empty": "Geen protocollen beschikbaar",
+      "noMatches": "Geen protocollen gevonden",
+      "generic": "Algemeen",
+      "mobile": "Mobiel"
+    }
+  },
   "output": {
     "label": "Uitvoer",
     "expand": "Uitvoer uitvouwen",

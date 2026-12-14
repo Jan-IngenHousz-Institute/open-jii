@@ -83,6 +83,30 @@
     },
     "forkedFrom": "Geforkt von"
   },
+  "cellPicker": {
+    "macro": {
+      "create": "Neues Makro erstellen",
+      "name": "Makroname",
+      "search": "Makros suchen...",
+      "loading": "Makros werden geladen...",
+      "error": "Makros konnten nicht geladen werden.",
+      "empty": "Keine Makros verfügbar",
+      "noMatches": "Keine Makros gefunden",
+      "language": "Programmiersprache",
+      "all": "Alle"
+    },
+    "protocol": {
+      "create": "Neues Protokoll erstellen",
+      "name": "Protokollname",
+      "search": "Protokolle suchen...",
+      "loading": "Protokolle werden geladen...",
+      "error": "Protokolle konnten nicht geladen werden.",
+      "empty": "Keine Protokolle verfügbar",
+      "noMatches": "Keine Protokolle gefunden",
+      "generic": "Allgemein",
+      "mobile": "Mobil"
+    }
+  },
   "output": {
     "label": "Ausgabe",
     "expand": "Ausgabe ausklappen",

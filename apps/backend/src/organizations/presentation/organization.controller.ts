@@ -16,7 +16,6 @@ import { ListOrganizationMembersUseCase } from "../application/use-cases/list-or
 import { ListOrganizationResourcesUseCase } from "../application/use-cases/list-organization-resources/list-organization-resources";
 import { ListOrganizationTeamGrantsUseCase } from "../application/use-cases/list-organization-team-grants/list-organization-team-grants";
 import { ListOrganizationTeamsUseCase } from "../application/use-cases/list-organization-teams/list-organization-teams";
-import { ListOrganizationsUseCase } from "../application/use-cases/list-organizations/list-organizations";
 import { SetOrganizationProfileDisplayUseCase } from "../application/use-cases/set-organization-profile-display/set-organization-profile-display";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -28,7 +27,6 @@ export class OrganizationController {
   constructor(
     @Inject(ANALYTICS_PORT)
     private readonly analyticsPort: AnalyticsPort,
-    private readonly listOrganizationsUseCase: ListOrganizationsUseCase,
     private readonly listMyOrganizationsUseCase: ListMyOrganizationsUseCase,
     private readonly getOrganizationUseCase: GetOrganizationUseCase,
     private readonly listOrganizationResourcesUseCase: ListOrganizationResourcesUseCase,
@@ -39,28 +37,6 @@ export class OrganizationController {
     private readonly getOrganizationDeletionBlockersUseCase: GetOrganizationDeletionBlockersUseCase,
     private readonly setOrganizationProfileDisplayUseCase: SetOrganizationProfileDisplayUseCase,
   ) {}
-
-  /**
-   * Build the session user's directory handler. It returns all matching organizations
-   * and converts failed Results to ORPCError responses.
-   */
-  @Implement(organizationContract.listOrganizations)
-  listOrganizations(@Session() session: UserSession) {
-    return implement(organizationContract.listOrganizations).handler(async ({ input }) => {
-      const result = await this.listOrganizationsUseCase.execute(session.user.id, {
-        search: input.search,
-        scope: input.scope,
-        sort: input.sort,
-        types: input.type,
-      });
-
-      if (result.isSuccess()) {
-        return result.value;
-      }
-
-      return throwOrpcFailure(result, this.logger);
-    });
-  }
 
   @Implement(organizationContract.listMyOrganizations)
   listMyOrganizations(@Session() session: UserSession) {

@@ -32,6 +32,36 @@ export async function dismissCookieBanner(page: Page): Promise<void> {
   if (await button.isVisible().catch(() => false)) await button.click();
 }
 
+/** Browse requests omit the keyword, including after clearing a search. */
+export function waitForListBrowse(
+  page: Page,
+  view: string,
+  filters: Record<string, string | null>,
+) {
+  return page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    if (
+      pathname !== "/api/v1/search" ||
+      searchParams.get("view") !== view ||
+      searchParams.has("query")
+    )
+      return false;
+    return Object.entries(filters).every(([key, value]) => {
+      const actual = arrayParam(response.url(), key);
+      return value === null
+        ? actual.length === 0 && !searchParams.has(key)
+        : actual.join(",") === value;
+    });
+  });
+}
+
+export function arrayParam(url: string, key: string): string[] {
+  const params = new URL(url).searchParams;
+  return [...params.keys()]
+    .filter((name) => name.startsWith(`${key}[`))
+    .map((name) => params.get(name) ?? "");
+}
+
 /** Reopen the saved list URL through both a document reload and a fresh shared link. */
 export async function expectSearchSurvivesReopen(
   page: Page,
