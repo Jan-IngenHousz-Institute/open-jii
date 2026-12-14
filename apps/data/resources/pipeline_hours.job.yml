@@ -1,0 +1,62 @@
+# Dev only: prod's pipelines run around the clock.
+targets:
+  dev:
+    resources:
+      jobs:
+        pipeline_hours:
+          name: Pipeline-Hours-DEV
+          description: Starts the always-on pipelines on weekday mornings and stops them in the evening
+          max_concurrent_runs: 1
+          performance_target: STANDARD
+          queue:
+            enabled: false
+
+          # On the hour and the half hour at the start, at the stop, and at 01:00 for a pipeline
+          # that a deploy or a person started after hours. The half hours are for the macro
+          # pipeline. The alerts' quiet hours (infrastructure/env/dev/locals.tf) and the dev
+          # schedules of the heartbeat export and the metrics scheduler follow the same hours, so
+          # change them in one pull request.
+          schedule:
+            quartz_cron_expression: 0 0/30 1,7,19 * * ?
+            timezone_id: Europe/Amsterdam
+            pause_status: UNPAUSED
+
+          environments:
+            - environment_key: pipeline_hours
+              spec:
+                environment_version: "4"
+                dependencies:
+                  - ../src/lib/openjii/dist/*.whl
+
+          tasks:
+            - task_key: keep_pipeline_hours
+              environment_key: pipeline_hours
+              max_retries: 2
+              min_retry_interval_millis: 60000
+              retry_on_timeout: true
+              notebook_task:
+                notebook_path: ../src/tasks/pipeline_hours_task.py
+                base_parameters:
+                  # Minutes behind the hours. The macro pipeline reads what Centrum writes, so it
+                  # starts once Centrum is up and stops once it has worked through what Centrum
+                  # left.
+                  PIPELINES: >-
+                    {"${resources.pipelines.macro.id}":30,"${resources.pipelines.centrum.id}":0}
+                  START_HOUR: "7"
+                  STOP_HOUR: "19"
+                  TIMEZONE: Europe/Amsterdam
+
+          # A missed start leaves dev without new data for the day, so a failed run has to reach
+          # someone.
+          webhook_notifications:
+            on_failure:
+              - id: ${var.slack_destination}
+
+          lifecycle:
+            prevent_destroy: true
+
+          permissions:
+            - level: IS_OWNER
+              service_principal_name: ${var.owner_principal}
+            - level: CAN_MANAGE_RUN
+              service_principal_name: ${var.node_principal}

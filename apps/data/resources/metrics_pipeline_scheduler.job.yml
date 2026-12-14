@@ -36,3 +36,16 @@ resources:
           service_principal_name: ${var.owner_principal}
         - level: CAN_MANAGE_RUN
           service_principal_name: ${var.node_principal}
+
+targets:
+  dev:
+    resources:
+      jobs:
+        metrics_pipeline_scheduler:
+          # At half past while dev's pipelines run (pipeline_hours.job.yml). The heartbeat export
+          # reads the tables' age at about five and 35 past, so a healthy refresh is read at about
+          # 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads dev's
+          # public metrics overnight.
+          schedule:
+            quartz_cron_expression: 0 30 7-19 * * ?
+            timezone_id: Europe/Amsterdam
