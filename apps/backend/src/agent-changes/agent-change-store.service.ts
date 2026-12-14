@@ -40,7 +40,7 @@ type FinishWrite =
   | { outcome: "failed" }
   | {
       outcome: "succeeded";
-      targetId: string;
+      targetId: string | null;
       targetName?: string;
       afterRevision: string | null;
       response: unknown;
@@ -116,10 +116,11 @@ export class AgentChangeStore implements McpChangeStore {
         if (original) {
           if (original.request.requestHash !== key.requestHash) conflict();
           const { outcome, targetId, targetKind } = original.write;
-          if (outcome !== "succeeded" || !targetId)
+          if (outcome !== "succeeded")
             conflict(
               "The original request's outcome is unknown. Check the target before retrying.",
             );
+          if (!targetId) denied();
           await this.checkReplayAccess(tx, userId, operation, targetKind, targetId);
           return { replayed: true as const, response: original.request.result };
         }
@@ -173,7 +174,19 @@ export class AgentChangeStore implements McpChangeStore {
         )
         .where(and(eq(agentWrites.id, writeId), eq(agentWrites.outcome, "pending")))
         .returning({ id: agentWrites.id });
-      if (!updated.length) throw new ORPCError("CONFLICT");
+      if (!updated.length) {
+        if (result.outcome === "failed") throw new ORPCError("CONFLICT");
+        const rows = await tx.select().from(agentWrites).where(eq(agentWrites.id, writeId));
+        const prior = rows.at(0);
+        if (
+          prior?.outcome === "succeeded" &&
+          prior.targetId === result.targetId &&
+          prior.afterRevision === result.afterRevision &&
+          prior.targetName === (result.targetName ?? null)
+        )
+          return;
+        throw new ORPCError("CONFLICT");
+      }
       const key = eq(agentCreateRequests.writeId, writeId);
       if (result.outcome === "failed") await tx.delete(agentCreateRequests).where(key);
       else

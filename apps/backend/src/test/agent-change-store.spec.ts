@@ -70,12 +70,17 @@ it("reserves one pending write, replays a finished result and rejects changed in
     clientName: request.clientName,
   });
   const response = { id: workbookId, name: "Light", revision: "1" };
-  await store.finish(pending.id, {
-    outcome: "succeeded",
+  const result = {
+    outcome: "succeeded" as const,
     targetId: workbookId,
     targetName: response.name,
     afterRevision: "1",
     response,
+  };
+  await store.finish(pending.id, result);
+  await store.finish(pending.id, result);
+  await expect(store.finish(pending.id, { ...result, afterRevision: "2" })).rejects.toMatchObject({
+    status: 409,
   });
   await expect(
     store.begin({ ...request, input: { visibility: "public", name: "Light" } }),
