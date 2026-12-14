@@ -32,7 +32,7 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     opt_out_capturing_by_default: true,
     cookieless_mode: "on_reject" as const,
     cookie_expiration: 365,
-    capture_pageview: "history_change" as const,
+    capture_pageview: true,
     capture_pageleave: true,
     autocapture: {
       element_attribute_ignorelist: [

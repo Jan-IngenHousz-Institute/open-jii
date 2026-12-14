@@ -38,6 +38,8 @@ type Listener = () => void;
 
 export class AnalyticsClient<R extends Registry = Registry> {
   private sdk?: BrowserSdk;
+  private viewedPath?: string;
+  private viewedWithConsent = false;
   private pendingException?: { error: unknown; properties?: Record<string, string> };
   private controller?: AbortController;
   private channel?: BroadcastChannel;
@@ -158,6 +160,9 @@ export class AnalyticsClient<R extends Registry = Registry> {
         return;
       }
       const config = browserConfig(this.options, this.active, signal);
+      // PostHog patches history once per document. Router commits belong to the current instance.
+      config.capture_pageview =
+        this.viewedPath !== location.pathname || (this.active && !this.viewedWithConsent);
       sdk.init(this.key, config);
       this.sdk = sdk;
       this.unsubscribeFlags = sdk.onFeatureFlags(this.notifyFlags);
@@ -165,6 +170,8 @@ export class AnalyticsClient<R extends Registry = Registry> {
         this.forgetIdentity();
         return;
       }
+      this.viewedPath = location.pathname;
+      this.viewedWithConsent = this.active;
       if (this.pendingException) {
         const { error, properties } = this.pendingException;
         this.pendingException = undefined;
@@ -176,6 +183,11 @@ export class AnalyticsClient<R extends Registry = Registry> {
     } catch {
       /* Analytics must not interrupt app workflows. */
     }
+  }
+  pageChanged() {
+    if (!this.sdk || this.viewedPath === location.pathname) return;
+    this.viewedPath = location.pathname;
+    this.sdk.capture("$pageview");
   }
   private stop() {
     if (this.controller) this.pendingException = undefined;

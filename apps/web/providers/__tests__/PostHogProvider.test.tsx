@@ -124,3 +124,13 @@ describe("PostHog on authentication routes", () => {
     expect(posthog.init).not.toHaveBeenCalled();
   });
 });
+
+it("captures a committed Next route only once", async () => {
+  navigate("/en-US/about");
+  const view = render(<AuthPage />);
+  await act(() => vi.dynamicImportSettled());
+  navigate("/en-US/platform/experiments");
+  view.rerender(<AuthPage />);
+  view.rerender(<AuthPage />);
+  expect(posthog.capture).toHaveBeenCalledExactlyOnceWith("$pageview");
+});

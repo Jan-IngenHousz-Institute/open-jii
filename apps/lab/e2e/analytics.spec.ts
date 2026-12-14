@@ -37,9 +37,9 @@ async function setup(page: Page, service: string, projectMask = false) {
         contentType: "text/html",
         body: `<!doctype html><button>Check</button><script type=module>
  import { AnalyticsClient } from '/browser/analytics-client.js';
- window.client=new AnalyticsClient({key:"${token}",service:"${service}",environment:"prod",events:{},routeTemplate:()=>"/",
+ window.client=new AnalyticsClient({key:"${token}",service:"${service}",environment:"prod",events:{},routeTemplate:path=>path,
  load:async()=>{await window.hold; const {PostHog}=await import("/sdk.js");const sdk=new PostHog();
- const init=sdk.init.bind(sdk);sdk.init=(key,config)=>{window.sdk=sdk;return init(key,{...config,opt_out_useragent_filter:true})};return sdk;}});
+ const init=sdk.init.bind(sdk);sdk.init=(key,config)=>{window.sdk=sdk;return init(key,{...config,opt_out_useragent_filter:true,...window.configOverrides})};return sdk;}});
  client.connect();
  </script>`,
       });
@@ -97,6 +97,62 @@ async function inventory(
 }
 
 for (const service of ["lab", "web"]) {
+  test(
+    service + " counts router commits once across account and consent changes",
+    async ({ page }) => {
+      const t = await setup(page, service);
+      await page.addInitScript(() =>
+        Object.assign(window, { configOverrides: { request_batching: false } }),
+      );
+      await page.goto(t.origin);
+      const views = () =>
+        t.bodies
+          .filter((b) => b.path === "e/")
+          .flatMap((b) => {
+            const data = b.data as { batch?: unknown[] };
+            return (data.batch ?? [data]) as {
+              event: string;
+              properties: { $pathname: string; distinct_id: string };
+            }[];
+          })
+          .filter((e) => e.event === "$pageview")
+          .map((e) => e.properties.$pathname);
+      const expected = ["/"];
+      const check = async () => expect.poll(views).toEqual(expected);
+      const visit = async (path: string) => {
+        await page.evaluate((path) => {
+          history.pushState({}, "", path);
+          const client = Reflect.get(window, "client");
+          client.pageChanged?.();
+          history.replaceState({}, "", path);
+          client.pageChanged?.();
+        }, path);
+        expected.push(path);
+        await check();
+      };
+      await inventory(page, undefined);
+      await check();
+      await visit("/first");
+      await choose(page, true);
+      await inventory(page, true);
+      // An accepted landing replaces the previous cookieless view discarded by the project.
+      expected.push("/first");
+      await check();
+      await visit("/accepted");
+      await page.evaluate(() => Reflect.get(window, "client").setUser({ id: "account" }));
+      await visit("/account");
+      await page.evaluate(() => Reflect.get(window, "client").setUser(null));
+      await inventory(page, true);
+      await visit("/signed-out");
+      await choose(page, false);
+      await inventory(page, false, true);
+      await visit("/declined");
+      await page.goBack();
+      await page.evaluate(() => Reflect.get(window, "client").pageChanged());
+      expected.push("/signed-out");
+      await check();
+    },
+  );
   test(
     service + " keeps project text masking and protects the whole Lab document",
     async ({ page }) => {

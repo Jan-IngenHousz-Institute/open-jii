@@ -22,7 +22,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
     "capture_unhandled_rejections": true,
   },
   "capture_pageleave": true,
-  "capture_pageview": "history_change",
+  "capture_pageview": true,
   "capture_webmcp": false,
   "consent_persistence_name": "openjii_analytics_consent",
   "cookie_expiration": 365,

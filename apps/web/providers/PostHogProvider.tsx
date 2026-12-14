@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
@@ -12,7 +13,9 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
     if (typeof document === "undefined" || isOAuthRequestDocument()) return null;
     return createWebAnalytics();
   });
+  const pathname = usePathname();
   useEffect(() => client?.connect(), [client]);
+  useEffect(() => client?.pageChanged(), [client, pathname]);
 
   return <PostHogContext.Provider value={client}>{children}</PostHogContext.Provider>;
 }

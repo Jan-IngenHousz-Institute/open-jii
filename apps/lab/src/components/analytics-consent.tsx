@@ -1,3 +1,4 @@
+import { useRouterState } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 
@@ -33,7 +34,9 @@ export function AnalyticsProvider({
   const client = useMemo(() => createLabClient(projectKey, environment), [projectKey, environment]);
   const { ready, consent, choose, settingsOpen, openSettings, closeSettings } =
     useAnalyticsConsent(client);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   useEffect(() => connectLab(client), [client]);
+  useEffect(() => client.pageChanged(), [client, pathname]);
   const explanation =
     "With your permission, PostHog records page visits, clicks, Lab actions, errors and masked session recordings on openJII and Lab. We link signed-in activity to your account ID and email. Without permission, we send cookieless events that PostHog discards. Your choice applies to both sites.";
   const choices = (
