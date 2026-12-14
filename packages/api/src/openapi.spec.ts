@@ -108,11 +108,12 @@ describe("OpenAPI resource search", () => {
 describe("agent change OpenAPI visibility", () => {
   it("keeps browser-only procedures out of the public reference", async () => {
     const { paths } = await generateOpenApiDocument();
-    const { getRunResult, listAgentWrites, recordRunResult } = contract.agentChanges;
+    const { getRunResult, listAgentWrites, listDisconnectedApps, recordRunResult } =
+      contract.agentChanges;
     const runPath = getRunResult["~orpc"].route.path;
     if (!runPath) throw new Error("Missing run result route");
     expect(paths?.[runPath]).toHaveProperty("get");
-    for (const procedure of [listAgentWrites, recordRunResult]) {
+    for (const procedure of [listAgentWrites, listDisconnectedApps, recordRunResult]) {
       const { method, path } = procedure["~orpc"].route;
       if (!method || !path) throw new Error("Missing agent change route");
       const operations = paths?.[path] ?? {};
