@@ -56,7 +56,7 @@ export class ExecuteMacroBatchUseCase {
     const workbookVersionIds = [
       ...new Set(
         request.items.flatMap((item) =>
-          item.workbook_version_id ? [item.workbook_version_id] : [],
+          item.workbook_version_id ? [item.workbook_version_id.toLowerCase()] : [],
         ),
       ),
     ];
@@ -79,7 +79,7 @@ export class ExecuteMacroBatchUseCase {
       this.groupByScript(request.items).map(async (group) => {
         const macro = group.workbookVersionId
           ? snapshotMap.get(macroSnapshotKey(group.workbookVersionId, group.macroId))
-          : macroMap.get(group.macroId.toLowerCase());
+          : macroMap.get(group.macroId);
         const outcome = macro
           ? await this.macroSandbox.run(macro, group.macroId, group.items, request.timeout ?? 30)
           : this.scriptNotFound(group);
@@ -96,7 +96,8 @@ export class ExecuteMacroBatchUseCase {
 
     for (const group of groupResults) {
       group.results.forEach((result, i) => {
-        allResults[group.indexes[i]] = result;
+        const index = group.indexes[i];
+        allResults[index] = { ...result, macro_id: request.items[index].macro_id };
       });
       if (group.error) {
         errors.push(group.error);
@@ -126,12 +127,14 @@ export class ExecuteMacroBatchUseCase {
   private groupByScript(items: MacroBatchExecutionRequestBody["items"]): ScriptGroup[] {
     const groups = new Map<string, ScriptGroup>();
     items.forEach((item, index) => {
-      const key = item.workbook_version_id
-        ? macroSnapshotKey(item.workbook_version_id, item.macro_id)
-        : `live:${item.macro_id}`;
+      const macroId = item.macro_id.toLowerCase();
+      const workbookVersionId = item.workbook_version_id?.toLowerCase();
+      const key = workbookVersionId
+        ? macroSnapshotKey(workbookVersionId, macroId)
+        : `live:${macroId}`;
       const group = groups.get(key) ?? {
-        macroId: item.macro_id,
-        workbookVersionId: item.workbook_version_id,
+        macroId,
+        workbookVersionId,
         items: [],
         indexes: [],
       };

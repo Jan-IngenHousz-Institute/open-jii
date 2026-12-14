@@ -882,6 +882,45 @@ describe("ExecuteMacroBatchUseCase", () => {
       expect(serialized).not.toContain("phi2");
     });
 
+    it("groups mixed-case snapshot UUIDs and echoes each original macro ID", async () => {
+      const macroId = faker.string.uuid().toLowerCase();
+      const versionId = faker.string.uuid().toLowerCase();
+      const lookup = vi
+        .spyOn(macroSnapshotRepository, "findScriptsByVersionIds")
+        .mockResolvedValue(
+          success(
+            new Map([
+              [
+                macroSnapshotKey(versionId, macroId),
+                { id: macroId, name: "Pinned", language: "python", code: "c25hcHNob3Q=" },
+              ],
+            ]),
+          ),
+        );
+      const invoke = mockEchoLambda();
+      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
+
+      const result = await useCase.execute({
+        items: [
+          {
+            id: "A",
+            macro_id: macroId.toUpperCase(),
+            workbook_version_id: versionId.toUpperCase(),
+            data: {},
+          },
+          { id: "b", macro_id: macroId, workbook_version_id: versionId, data: {} },
+        ],
+      });
+
+      assertSuccess(result);
+      expect(lookup).toHaveBeenCalledWith([versionId]);
+      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(result.value.results).toMatchObject([
+        { id: "A", macro_id: macroId.toUpperCase(), success: true },
+        { id: "b", macro_id: macroId, success: true },
+      ]);
+    });
+
     it("keeps published-snapshot resolution unchanged", async () => {
       const macroId = faker.string.uuid();
       const versionId = faker.string.uuid();
