@@ -16,8 +16,6 @@ import { TestHarness } from "../../../test/test-harness";
 import type { SuperTestResponse } from "../../../test/test-harness";
 import type { CreateMacroDto } from "../models/macro.model";
 import { generateHashedFilename } from "../models/macro.model";
-import type { CachePort } from "../ports/cache.port";
-import { CACHE_PORT } from "../ports/cache.port";
 import { MacroRepository } from "./macro.repository";
 import type { MacroFilter } from "./macro.repository";
 
@@ -1311,36 +1309,6 @@ describe("MacroRepository", () => {
       expect(result.value.size).toBe(0);
     });
   });
-
-  it.each(["update", "delete"])(
-    "waits for local invalidation after %s commits",
-    async (operation) => {
-      const created = await repository.create(
-        { name: "Local invalidation", language: "python", code: "Y29kZQ==" },
-        testUserId,
-      );
-      assertSuccess(created);
-      const { id } = created.value[0];
-      const cache = testApp.module.get<CachePort>(CACHE_PORT);
-      let rejectInvalidation: (error: Error) => void = () => undefined;
-      const pending = new Promise<void>((_, reject) => {
-        rejectInvalidation = reject;
-      });
-      const invalidate = vi.spyOn(cache, "invalidate").mockReturnValueOnce(pending);
-
-      const settled = vi.fn();
-      const write =
-        operation === "update" ? repository.update(id, { code: "bmV3" }) : repository.delete(id);
-      void write.then(settled);
-      await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith(id));
-      const saved = await repository.findScriptById(id);
-      assertSuccess(saved);
-      expect(saved.value?.code).toBe(operation === "update" ? "bmV3" : undefined);
-      expect(settled).not.toHaveBeenCalled();
-      rejectInvalidation(new Error("Cache unavailable"));
-      assertSuccess(await write);
-    },
-  );
 
   describe("grant teardown on delete", () => {
     let owner: string;

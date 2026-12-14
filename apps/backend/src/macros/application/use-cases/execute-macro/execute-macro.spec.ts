@@ -1,9 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { Logger } from "@nestjs/common";
-import { createCache } from "cache-manager";
 import { createHash } from "node:crypto";
 
-import { CacheAdapter } from "../../../../common/modules/cache/cache.adapter";
 import {
   assertFailure,
   assertSuccess,
@@ -264,8 +262,7 @@ describe("ExecuteMacroUseCase", () => {
   });
 
   it("uses the committed revision for single and batch runs on another task after an update or delete", async () => {
-    const cacheA = new CacheAdapter(createCache(), { prefix: "macro:", ttlMs: 300_000 });
-    const writer = new MacroRepository(testApp.database, cacheA);
+    const writer = new MacroRepository(testApp.database);
     const cacheB = testApp.module.get<CachePort>(CACHE_PORT);
     const batch = testApp.module.get(ExecuteMacroBatchUseCase);
     const source = 'output["value"] = json["light_value"]';

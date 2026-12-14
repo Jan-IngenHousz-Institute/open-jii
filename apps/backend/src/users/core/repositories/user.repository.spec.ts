@@ -34,7 +34,6 @@ import type { DatabaseInstance } from "@repo/database";
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
 import { IotDeviceGroupRepository } from "../../../iot/core/repositories/iot-device-group.repository";
-import { CACHE_PORT } from "../../../macros/core/ports/cache.port";
 import { MacroRepository } from "../../../macros/core/repositories/macro.repository";
 import {
   livingOrgOwnerIdsSql,
@@ -3156,7 +3155,7 @@ describe("UserRepository", () => {
       const blocker = createSecondaryDatabase();
       const creator = createSecondaryDatabase();
       try {
-        const creatorRepo = new MacroRepository(creator.database, testApp.module.get(CACHE_PORT));
+        const creatorRepo = new MacroRepository(creator.database);
 
         const soleOwner = await testApp.createTestUser({ email: "racing-create@example.com" });
         const personalOrg = await testApp.personalOrganizationId(soleOwner);
@@ -3198,7 +3197,7 @@ describe("UserRepository", () => {
     it("refuses a create from an account whose deletion already committed", async () => {
       const creator = createSecondaryDatabase();
       try {
-        const creatorRepo = new MacroRepository(creator.database, testApp.module.get(CACHE_PORT));
+        const creatorRepo = new MacroRepository(creator.database);
 
         const soleOwner = await testApp.createTestUser({
           email: "deleted-then-creates@example.com",
@@ -3246,7 +3245,7 @@ describe("UserRepository", () => {
     it("refuses a create by a closed account even when the organization still has an owner", async () => {
       const creator = createSecondaryDatabase();
       try {
-        const creatorRepo = new MacroRepository(creator.database, testApp.module.get(CACHE_PORT));
+        const creatorRepo = new MacroRepository(creator.database);
 
         const org = await testApp.createOrganization();
         const livingOwner = await testApp.createTestUser({ email: "still-here@example.com" });
@@ -3288,7 +3287,7 @@ describe("UserRepository", () => {
     it("leaves a tombstone profile when deleting an account that never onboarded", async () => {
       const creator = createSecondaryDatabase();
       try {
-        const creatorRepo = new MacroRepository(creator.database, testApp.module.get(CACHE_PORT));
+        const creatorRepo = new MacroRepository(creator.database);
 
         const preOnboarding = await testApp.createTestUser({
           email: "never-onboarded@example.com",

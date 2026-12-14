@@ -23,7 +23,6 @@ import {
   failure,
   success,
 } from "../../../../common/utils/fp-utils";
-import type { CachePort } from "../../../../macros/core/ports/cache.port";
 import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { NotificationRepository } from "../../../../notifications/core/repositories/notification.repository";
@@ -41,12 +40,6 @@ describe("createGrant", () => {
   let emailAdapter: EmailAdapter;
   let owner: string;
   let secondary: { database: DatabaseInstance; close: () => Promise<void> };
-
-  // Deleting a macro is all these tests use the repository for, so only the
-  // invalidation hook that path calls needs a stand-in.
-  const cache = {
-    invalidate: () => Promise.resolve(),
-  } as unknown as CachePort;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -129,7 +122,7 @@ describe("createGrant", () => {
       role: "viewer",
     });
     await checkFinished;
-    assertSuccess(await new MacroRepository(secondary.database, cache).delete(macro.id));
+    assertSuccess(await new MacroRepository(secondary.database).delete(macro.id));
     release();
 
     const result = await creating;
@@ -220,7 +213,7 @@ describe("createGrant", () => {
     const grantee = await testApp.createTestUser({ name: "Swept Grantee" });
     const blocker = createSecondaryDatabase();
     try {
-      const deleter = new MacroRepository(secondary.database, cache);
+      const deleter = new MacroRepository(secondary.database);
       const [{ pid }] = await secondary.database.execute<{ pid: number }>(
         sql`SELECT pg_backend_pid() AS pid`,
       );

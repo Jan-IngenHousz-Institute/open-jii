@@ -53,7 +53,6 @@ import {
   MacroScript,
   generateHashedFilename,
 } from "../models/macro.model";
-import { CACHE_PORT, CachePort } from "../ports/cache.port";
 
 export interface MacroFilter extends ListingFilter {
   languages?: MacroLanguage[];
@@ -81,7 +80,6 @@ export class MacroRepository {
   constructor(
     @Inject("DATABASE")
     private readonly database: DatabaseInstance,
-    @Inject(CACHE_PORT) private readonly cachePort: CachePort,
   ) {}
 
   async create(
@@ -323,34 +321,19 @@ export class MacroRepository {
   }
 
   async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
-    return tryCatch(async () => {
-      // The filename is based on the macro ID hash and should not change during updates
-      const results = await this.database
-        .update(macros)
-        .set({
-          ...data,
-        })
-        .where(eq(macros.id, id))
-        .returning(macroColumns);
-
-      await this.invalidateCache(id);
-      return results;
-    });
+    return tryCatch(() =>
+      this.database.update(macros).set(data).where(eq(macros.id, id)).returning(macroColumns),
+    );
   }
 
   async delete(id: string): Promise<Result<MacroDto[]>> {
-    return tryCatch(async () => {
-      const results = await this.database.transaction(async (tx) => {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
         await lockStaffedResource(tx, "macro", id, "update");
-
         await deleteResourceGrants(tx, "macro", id);
-
         return tx.delete(macros).where(eq(macros.id, id)).returning(macroColumns);
-      });
-
-      await this.invalidateCache(id);
-      return results;
-    });
+      }),
+    );
   }
 
   /**
@@ -401,10 +384,5 @@ export class MacroRepository {
 
       return new Map(rows.map((row) => [row.id, row]));
     });
-  }
-
-  private async invalidateCache(id: string): Promise<void> {
-    // Invalidation runs after commit and cannot undo a successful write.
-    await this.cachePort.invalidate(id).catch(() => undefined);
   }
 }
