@@ -5,6 +5,8 @@ import nock from "nock";
 
 import { TestHarness } from "../../../../../test/test-harness";
 import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
+import type { Result } from "../../../../utils/fp-utils";
+import { ROR_CACHE, ROR_CACHE_MAX_SIZE } from "../../ror-cache";
 import { RorOrganizationsService, escapeRorQuery } from "./organizations.service";
 
 const ROR = "https://api.ror.org";
@@ -40,12 +42,15 @@ describe("RorOrganizationsService", () => {
   beforeEach(async () => {
     await testApp.beforeEach();
     service = testApp.module.get(RorOrganizationsService);
-    await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+    await testApp.module.get<Cache>(ROR_CACHE).clear();
+    service.pausedUntil = 0;
     nock.cleanAll();
   });
 
   afterEach(() => {
     service.requestTimeoutMs = 5000;
+    service.now = () => Date.now();
+    service.pausedUntil = 0;
     nock.cleanAll();
     testApp.afterEach();
   });
@@ -357,6 +362,180 @@ describe("RorOrganizationsService", () => {
 
       assertFailure(result);
       expect(result.error.statusCode).toBe(503);
+    });
+  });
+
+  describe("the pause after a 429", () => {
+    const START = Date.UTC(2026, 11, 14, 12, 0, 0);
+    let clock = START;
+
+    beforeEach(() => {
+      clock = START;
+      service.now = () => clock;
+    });
+
+    /** Counts requests that reach ROR after the 429, whatever the path. */
+    function countLaterRequests() {
+      const counter = { calls: 0 };
+      nock(ROR)
+        .get(/.*/)
+        .query(true)
+        .times(10)
+        .reply(() => {
+          counter.calls += 1;
+          return [200, { items: [record()] }];
+        });
+      return counter;
+    }
+
+    it.each([
+      ["a search", () => service.search("first question")],
+      ["a record read", () => service.getRecord("04qw24q55")],
+    ])(
+      "after a 429 with Retry-After 120 on %s, nothing goes out for 120 seconds",
+      async (_, ask) => {
+        nock(ROR).get(/.*/).query(true).reply(429, {}, { "Retry-After": "120" });
+        const refused: Result<unknown> = await ask();
+        assertFailure(refused);
+        const later = countLaterRequests();
+
+        clock = START + 119_000;
+        const search = await service.search("a different question");
+        const read = await service.getRecord("05xvt9f17");
+
+        assertFailure(search);
+        expect(search.error.code).toBe("ROR_UNAVAILABLE");
+        assertFailure(read);
+        expect(read.error.code).toBe("ROR_UNAVAILABLE");
+        expect(later.calls).toBe(0);
+
+        clock = START + 120_001;
+        assertSuccess(await service.search("yet another question"));
+        expect(later.calls).toBe(1);
+      },
+    );
+
+    it("still answers a cached search while paused", async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+      assertSuccess(await service.search("wageningen"));
+      nock(ROR).get(SEARCH_PATH).query(true).reply(429);
+      assertFailure(await service.search("something else"));
+
+      const cached = await service.search("wageningen");
+
+      assertSuccess(cached);
+      expect(cached.value[0]?.rorId).toBe("04qw24q55");
+    });
+
+    it.each([
+      ["no header", undefined, 60_000],
+      ["Retry-After 1", "1", 30_000],
+      ["Retry-After 86400", "86400", 300_000],
+      ["an HTTP date 200 seconds ahead", new Date(START + 200_000).toUTCString(), 200_000],
+      ["a header that is neither a number nor a date", "soon", 60_000],
+    ])("pauses for the right time with %s", async (_, retryAfter, expected) => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(429, {}, retryAfter === undefined ? {} : { "Retry-After": retryAfter });
+
+      assertFailure(await service.search("wageningen"));
+
+      expect(service.pausedUntil - START).toBe(expected);
+    });
+
+    it("logs the 429 once, not again for the questions refused while paused", async () => {
+      const warn = vi.spyOn(Logger.prototype, "warn");
+      nock(ROR).get(SEARCH_PATH).query(true).reply(429);
+
+      assertFailure(await service.search("first"));
+      assertFailure(await service.search("second"));
+      assertFailure(await service.getRecord("04qw24q55"));
+
+      const pauses = warn.mock.calls.filter(
+        ([entry]) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          (entry as { operation?: string }).operation === "pauseRor",
+      );
+      expect(pauses).toHaveLength(1);
+      expect(pauses[0]?.[0]).toMatchObject({ pauseMs: 60_000 });
+    });
+
+    it("does not let a 5xx on one search stop a different one", async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query((query) => (query as { query?: string }).query?.startsWith("broken") ?? false)
+        .reply(502);
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+
+      assertFailure(await service.search("broken"));
+      const other = await service.search("wageningen");
+
+      assertSuccess(other);
+      expect(service.pausedUntil).toBe(0);
+    });
+  });
+
+  describe("its own store", () => {
+    /** The keys a store holds, with Keyv's namespace taken off. */
+    function keysOf(cache: Cache): string[] {
+      const store = cache.stores[0]?.store as { keys(): Iterable<string> };
+      return [...store.keys()].map((key) => key.replace(/^keyv:/, ""));
+    }
+
+    it("keeps ROR's entries out of the shared cache", async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+
+      assertSuccess(await service.search("wageningen"));
+
+      const shared = keysOf(testApp.module.get<Cache>(CACHE_MANAGER));
+      const own = keysOf(testApp.module.get<Cache>(ROR_CACHE));
+      expect(shared.filter((key) => key.startsWith("ror-"))).toEqual([]);
+      expect(own).toEqual(
+        expect.arrayContaining(["ror-search:wageningen", "ror-record:04qw24q55"]),
+      );
+    });
+
+    it("stays within twice its bound and leaves the shared cache's entries alone", async () => {
+      const shared = testApp.module.get<Cache>(CACHE_MANAGER);
+      await shared.set("not-ror:probe", "kept", 60_000);
+      let call = 0;
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .times(100)
+        .reply(() => {
+          call += 1;
+          return [
+            200,
+            {
+              items: Array.from({ length: 10 }, (_, index) =>
+                record({
+                  id: `https://ror.org/0${String(call).padStart(4, "0")}${index}x${index}`,
+                }),
+              ),
+            },
+          ];
+        });
+
+      for (let i = 0; i < 100; i++) {
+        assertSuccess(await service.search(`question ${i}`));
+      }
+
+      expect(keysOf(testApp.module.get<Cache>(ROR_CACHE)).length).toBeLessThanOrEqual(
+        ROR_CACHE_MAX_SIZE * 2,
+      );
+      expect(await shared.get("not-ror:probe")).toBe("kept");
     });
   });
 });

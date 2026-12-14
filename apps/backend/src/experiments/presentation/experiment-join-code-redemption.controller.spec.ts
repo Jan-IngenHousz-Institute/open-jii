@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
 import nock from "nock";
@@ -11,6 +10,7 @@ import type {
 } from "@repo/api/domains/experiment/join-codes/experiment-join-codes.schema";
 import { formatJoinCode } from "@repo/api/domains/experiment/join-codes/experiment-join-codes.schema";
 
+import { ROR_CACHE } from "../../common/modules/ror/ror-cache";
 import { ErrorCodes } from "../../common/utils/error-codes";
 import { assertSuccess } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
@@ -189,7 +189,7 @@ describe("ExperimentJoinCodeRedemptionController", () => {
     const searchPath = () => testApp.resolveOrpcPath(contract.ror.searchRorOrganizations);
 
     beforeEach(async () => {
-      await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+      await testApp.module.get<Cache>(ROR_CACHE).clear();
       // One answer, cached after the first search, so only the throttle changes between requests.
       nock("https://api.ror.org").get("/v2/organizations").query(true).reply(200, { items: [] });
     });

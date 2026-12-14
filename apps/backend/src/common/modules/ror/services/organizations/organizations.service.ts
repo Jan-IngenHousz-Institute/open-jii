@@ -1,7 +1,7 @@
 import { HttpService } from "@nestjs/axios";
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { isAxiosError } from "axios";
+import type { AxiosError } from "axios";
 import type { Cache } from "cache-manager";
 
 import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
@@ -9,6 +9,7 @@ import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../utils/fp-utils";
+import { ROR_CACHE } from "../../ror-cache";
 import type { RorRecord, RorRecordPayload, RorSearchPayload } from "./organizations.types";
 import { toRorOrganization } from "./to-ror-organization";
 
@@ -18,9 +19,8 @@ const REQUEST_TIMEOUT_MS = 5000;
 const MAX_RESULTS = 10;
 
 /**
- * ROR registration for client IDs is paused and its anonymous limit is shared by every
- * caller behind our egress address, so answers are cached and a failed question is not
- * asked again for a while.
+ * ROR counts our whole backend as one caller, so answers are cached, a failed question is
+ * not asked again for a while, and a 429 pauses every call to ROR.
  */
 const SEARCH_TTL_MS = 60 * 60 * 1000;
 const RECORD_TTL_MS = 24 * 60 * 60 * 1000;
@@ -29,6 +29,22 @@ const SEARCH_PREFIX = "ror-search:";
 const SEARCH_FAILED_PREFIX = "ror-search-failed:";
 const RECORD_PREFIX = "ror-record:";
 const RECORD_FAILED_PREFIX = "ror-record-failed:";
+const PAUSE_DEFAULT_MS = 60 * 1000;
+const PAUSE_MIN_MS = 30 * 1000;
+const PAUSE_MAX_MS = 5 * 60 * 1000;
+
+/** How long a 429 pauses ROR: its `Retry-After` in seconds or as a date, bounded. */
+export function rorPauseMs(retryAfter: unknown, now: number): number {
+  let ms = PAUSE_DEFAULT_MS;
+  const value = typeof retryAfter === "string" ? retryAfter.trim() : "";
+  if (/^\d+$/.test(value)) {
+    ms = Number(value) * 1000;
+  } else if (value !== "") {
+    const at = Date.parse(value);
+    if (!Number.isNaN(at)) ms = at - now;
+  }
+  return Math.min(PAUSE_MAX_MS, Math.max(PAUSE_MIN_MS, ms));
+}
 
 // Elasticsearch's reserved characters, which ROR refuses to parse when left bare.
 const RESERVED_CHARACTERS = /[+\-=&|><!(){}[\]^"~*?:\\/]/g;
@@ -59,10 +75,17 @@ export class RorOrganizationsService {
   private readonly logger = new Logger(RorOrganizationsService.name);
   /** Per request; a field so a spec can shorten it without fake timers. */
   requestTimeoutMs = REQUEST_TIMEOUT_MS;
+  /** Read through this, so a spec can move the clock without fake timers. */
+  now: () => number = () => Date.now();
+  /**
+   * Until when no call goes to ROR, after a 429. A field rather than a cache entry, so the
+   * cache dropping entries cannot end the pause early.
+   */
+  pausedUntil = 0;
 
   constructor(
     private readonly httpService: HttpService,
-    @Inject(CACHE_MANAGER)
+    @Inject(ROR_CACHE)
     private readonly cache: Cache,
   ) {}
 
@@ -75,6 +98,9 @@ export class RorOrganizationsService {
       return success(cached);
     }
     if (await this.readCache<true>(`${SEARCH_FAILED_PREFIX}${query}`)) {
+      return failure(this.unavailable());
+    }
+    if (this.isPaused()) {
       return failure(this.unavailable());
     }
 
@@ -93,6 +119,9 @@ export class RorOrganizationsService {
         items = (response.data.items ?? []).slice(0, MAX_RESULTS);
       }
     } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 429) {
+        return failure(this.pause(error));
+      }
       if (!(isAxiosError(error) && error.response?.status === 400)) {
         this.logger.error({
           msg: "ROR search failed",
@@ -142,6 +171,9 @@ export class RorOrganizationsService {
     if (await this.readCache<true>(`${RECORD_FAILED_PREFIX}${rorId}`)) {
       return failure(this.unavailable());
     }
+    if (this.isPaused()) {
+      return failure(this.unavailable());
+    }
 
     try {
       const response = await this.httpService.axiosRef.get<RorRecordPayload>(
@@ -162,6 +194,9 @@ export class RorOrganizationsService {
         await this.writeCache(`${RECORD_PREFIX}${rorId}`, { record: null }, RECORD_TTL_MS);
         return this.found(null, rorId);
       }
+      if (isAxiosError(error) && error.response?.status === 429) {
+        return failure(this.pause(error));
+      }
 
       this.logger.error({
         msg: "ROR record read failed",
@@ -178,6 +213,22 @@ export class RorOrganizationsService {
     return record
       ? success(record)
       : failure(AppError.notFound(`ROR has no record ${rorId}`, ErrorCodes.ROR_RECORD_NOT_FOUND));
+  }
+
+  private isPaused(): boolean {
+    return this.now() < this.pausedUntil;
+  }
+
+  /** Logged once per 429, not again for the questions refused while paused. */
+  private pause(error: AxiosError): AppError {
+    const pauseMs = rorPauseMs(error.response?.headers["retry-after"], this.now());
+    this.pausedUntil = this.now() + pauseMs;
+    this.logger.warn({
+      msg: "ROR is rate limiting us, pausing every call to it",
+      operation: "pauseRor",
+      pauseMs,
+    });
+    return this.unavailable();
   }
 
   private unavailable(): AppError {

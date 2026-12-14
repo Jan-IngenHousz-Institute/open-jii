@@ -1,4 +1,3 @@
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
 import nock from "nock";
@@ -6,6 +5,7 @@ import nock from "nock";
 import { contract } from "@repo/api/contract";
 import type { RorOrganization, RorSearchResults } from "@repo/api/domains/ror/ror.schema";
 
+import { ROR_CACHE } from "../../common/modules/ror/ror-cache";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
 
@@ -33,7 +33,7 @@ describe("RorController", () => {
 
   beforeEach(async () => {
     await testApp.beforeEach();
-    await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+    await testApp.module.get<Cache>(ROR_CACHE).clear();
     nock.cleanAll();
     userId = await testApp.createTestUser({ email: "searcher@example.com" });
   });

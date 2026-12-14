@@ -1,4 +1,3 @@
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import type { Cache } from "cache-manager";
 import { StatusCodes } from "http-status-codes";
 import nock from "nock";
@@ -10,6 +9,7 @@ import type {
 } from "@repo/api/domains/organization/organization.schema";
 import { eq, organizations } from "@repo/database";
 
+import { ROR_CACHE } from "../../common/modules/ror/ror-cache";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
 
@@ -55,7 +55,7 @@ describe("OrganizationController ROR link", () => {
 
   beforeEach(async () => {
     await testApp.beforeEach();
-    await testApp.module.get<Cache>(CACHE_MANAGER).clear();
+    await testApp.module.get<Cache>(ROR_CACHE).clear();
     nock.cleanAll();
     ownerId = await testApp.createTestUser({ email: "owner@example.com" });
     adminId = await testApp.createTestUser({ email: "admin@example.com" });
