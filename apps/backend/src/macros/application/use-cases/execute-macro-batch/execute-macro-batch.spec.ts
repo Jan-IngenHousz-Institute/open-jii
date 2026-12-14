@@ -469,6 +469,26 @@ describe("ExecuteMacroBatchUseCase", () => {
       });
     }
 
+    it("looks up an uppercase live UUID and echoes the requested ID", async () => {
+      const { id } = await createTestMacro();
+      const lookup = vi.spyOn(macroRepository, "findScriptsByIds");
+      mockEchoLambda();
+      vi.spyOn(lambdaPort, "getFunctionNameForLanguage").mockReturnValue("test-fn");
+
+      const result = await useCase.execute({
+        items: [{ id: "reading", macro_id: id.toUpperCase(), data: { phi2: 0.8 } }],
+      });
+
+      assertSuccess(result);
+      expect(lookup).toHaveBeenCalledWith([id]);
+      expect(result.value.results[0]).toMatchObject({
+        id: "reading",
+        macro_id: id.toUpperCase(),
+        success: true,
+        output: { echo: 0.8 },
+      });
+    });
+
     it("splits a group whose restored contexts pass Lambda's request limit, keeping order", async () => {
       const macro = await createTestMacro();
       const invokeSpy = mockEchoLambda();

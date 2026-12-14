@@ -48,7 +48,9 @@ export class ExecuteMacroBatchUseCase {
     // callers without a workbook version continue to use the live macro row.
     const liveMacroIds = [
       ...new Set(
-        request.items.filter((item) => !item.workbook_version_id).map((item) => item.macro_id),
+        request.items
+          .filter((item) => !item.workbook_version_id)
+          .map((item) => item.macro_id.toLowerCase()),
       ),
     ];
     const workbookVersionIds = [
@@ -77,7 +79,7 @@ export class ExecuteMacroBatchUseCase {
       this.groupByScript(request.items).map(async (group) => {
         const macro = group.workbookVersionId
           ? snapshotMap.get(macroSnapshotKey(group.workbookVersionId, group.macroId))
-          : macroMap.get(group.macroId);
+          : macroMap.get(group.macroId.toLowerCase());
         const outcome = macro
           ? await this.macroSandbox.run(macro, group.macroId, group.items, request.timeout ?? 30)
           : this.scriptNotFound(group);
