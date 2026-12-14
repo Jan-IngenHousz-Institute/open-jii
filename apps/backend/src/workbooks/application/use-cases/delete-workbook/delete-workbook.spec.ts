@@ -48,7 +48,7 @@ describe("DeleteWorkbookUseCase", () => {
     assertSuccess(result);
 
     // Verify it no longer exists
-    const getResult = await getUseCase.execute(workbook.id);
+    const getResult = await getUseCase.execute(workbook.id, userId);
     assertFailure(getResult);
     expect(getResult.error.statusCode).toBe(404);
   });
@@ -64,7 +64,7 @@ describe("DeleteWorkbookUseCase", () => {
     const wb2 = await testApp.createWorkbook({ name: "WB 2", createdBy: userId });
     await useCase.execute(wb1.id, userId);
 
-    const getResult = await getUseCase.execute(wb2.id);
+    const getResult = await getUseCase.execute(wb2.id, userId);
     assertSuccess(getResult);
     expect(getResult.value.id).toBe(wb2.id);
   });
