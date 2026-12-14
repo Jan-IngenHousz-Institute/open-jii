@@ -6,9 +6,35 @@ import * as React from "react";
 
 import { cn } from "../lib/utils";
 
-const Dialog = DialogPrimitive.Root;
+const PointerOpener = React.createContext<React.RefObject<HTMLElement | null> | null>(null);
 
-const DialogTrigger = DialogPrimitive.Trigger;
+function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const opener = React.useRef<HTMLElement | null>(null);
+  return (
+    <PointerOpener value={opener}>
+      <DialogPrimitive.Root {...props} />
+    </PointerOpener>
+  );
+}
+
+function DialogTrigger({
+  onClick,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  const opener = React.useContext(PointerOpener);
+  return (
+    <DialogPrimitive.Trigger
+      {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        // A pointer click need not focus the button, even when it opens the dialog.
+        if (opener && !event.defaultPrevented) {
+          opener.current = event.detail > 0 ? event.currentTarget : null;
+        }
+      }}
+    />
+  );
+}
 
 const DialogPortal = DialogPrimitive.Portal;
 
@@ -45,6 +71,7 @@ const DialogContent = React.forwardRef<
     ref,
   ) => {
     const opener = React.useRef<HTMLElement | null>(null);
+    const pointerOpener = React.useContext(PointerOpener);
     return (
       <DialogPortal>
         <DialogOverlay className={overlayClassName} />
@@ -58,7 +85,9 @@ const DialogContent = React.forwardRef<
           {...props}
           onOpenAutoFocus={(event) => {
             opener.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              pointerOpener?.current ??
+              (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+            if (pointerOpener) pointerOpener.current = null;
             props.onOpenAutoFocus?.(event);
           }}
           onCloseAutoFocus={(event) => {

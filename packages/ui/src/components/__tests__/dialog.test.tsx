@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "../dialog";
 
 function renderDialog(body: React.ReactNode) {
@@ -27,6 +28,34 @@ function renderDialog(body: React.ReactNode) {
 }
 
 describe("Dialog", () => {
+  it("returns to the clicked trigger when pointer activation leaves focus on main", async () => {
+    render(
+      <main tabIndex={-1}>
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button">
+              <span>Open</span>
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogDescription>Preferences</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </main>,
+    );
+    const main = screen.getByRole("main");
+    const trigger = screen.getByRole("button", { name: "Open" });
+    const label = screen.getByText("Open");
+    main.focus();
+    fireEvent.pointerDown(label);
+    fireEvent.pointerUp(label);
+    expect(main).toHaveFocus();
+    fireEvent.click(label, { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("caps the content at the viewport and scrolls it as a last resort", () => {
     renderDialog(<p>Body</p>);
 
