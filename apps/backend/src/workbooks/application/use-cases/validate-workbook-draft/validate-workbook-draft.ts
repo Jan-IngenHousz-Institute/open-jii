@@ -1,14 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
-import {
-  zAgentWorkbookCells,
-  zDraftValidation,
+import { zAgentWorkbookCells } from "@repo/api/domains/agent-change/draft.schema";
+import type {
+  DraftDiagnostic,
   zValidateWorkbookDraft,
 } from "@repo/api/domains/agent-change/draft.schema";
-import type { DraftDiagnostic } from "@repo/api/domains/agent-change/draft.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { validateWorkbook } from "@repo/api/transforms/validate-workbook";
@@ -18,13 +15,11 @@ import type {
 } from "@repo/api/transforms/validate-workbook";
 import { and, eq, inArray, macros, or, protocols } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
-import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { readingResourceCondition } from "../common/utils/resource-access-scope";
-import { resourceColumns } from "../common/utils/search-listing";
-import { schemaDiagnostics, validationResult } from "./draft-diagnostics";
-import { checkDraftLimits } from "./draft-limits";
-import { McpCaller } from "./mcp-caller";
+import { schemaDiagnostics, validationResult } from "../../../../common/utils/draft-diagnostics";
+import { checkDraftLimits } from "../../../../common/utils/draft-limits";
+import { readingResourceCondition } from "../../../../common/utils/resource-access-scope";
+import { resourceColumns } from "../../../../common/utils/search-listing";
 
 type Draft = z.infer<typeof zValidateWorkbookDraft>;
 
@@ -54,26 +49,17 @@ function* cellDiagnostics(cells: Draft["cells"], issues: z.ZodIssue[]): Generato
 }
 
 @Injectable()
-export class ValidateWorkbookDraftTool {
-  constructor(
-    private readonly caller: McpCaller,
-    @Inject("DATABASE") private readonly db: DatabaseInstance,
-  ) {}
+export class ValidateWorkbookDraftUseCase {
+  constructor(@Inject("DATABASE") private readonly db: DatabaseInstance) {}
 
-  @Tool({
-    ...TOOL_REGISTRY.validate_workbook_draft,
-    inputSchema: zValidateWorkbookDraft,
-    outputSchema: zDraftValidation,
-  })
-  async validate({ cells }: Draft, context: McpContext) {
+  async execute({ cells }: Draft, userId: string) {
     const limit = checkDraftLimits("cells", cells);
-    const { id } = await this.caller.resolve(context);
     if (limit) return limit;
     const parsed = zAgentWorkbookCells.safeParse(cells);
     if (!parsed.success)
       return validationResult("cells", cellDiagnostics(cells, parsed.error.issues));
 
-    const references = await this.readableReferences(id, parsed.data);
+    const references = await this.readableReferences(userId, parsed.data);
     const { issues } = validateWorkbook(parsed.data, {
       ...references,
       reportEachBranchField: true,

@@ -17,6 +17,7 @@ import { ListWorkbooksUseCase } from "./application/use-cases/list-workbooks/lis
 import { PublishIfDriftedUseCase } from "./application/use-cases/publish-if-drifted/publish-if-drifted";
 import { PublishVersionUseCase } from "./application/use-cases/publish-version/publish-version";
 import { UpdateWorkbookUseCase } from "./application/use-cases/update-workbook/update-workbook";
+import { ValidateWorkbookDraftUseCase } from "./application/use-cases/validate-workbook-draft/validate-workbook-draft";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { WorkbookVersionRepository } from "./core/repositories/workbook-version.repository";
 import { WorkbookRepository } from "./core/repositories/workbook.repository";
@@ -34,6 +35,7 @@ import { WorkbookController } from "./presentation/workbook.controller";
     GetWorkbookUseCase,
     ListWorkbooksUseCase,
     UpdateWorkbookUseCase,
+    ValidateWorkbookDraftUseCase,
     DeleteWorkbookUseCase,
     PublishVersionUseCase,
     PublishIfDriftedUseCase,

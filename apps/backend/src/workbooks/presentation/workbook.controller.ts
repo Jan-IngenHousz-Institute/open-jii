@@ -21,6 +21,7 @@ import { GetWorkbookUseCase } from "../application/use-cases/get-workbook/get-wo
 import { ListWorkbookVersionsUseCase } from "../application/use-cases/list-workbook-versions/list-workbook-versions";
 import { PublishIfDriftedUseCase } from "../application/use-cases/publish-if-drifted/publish-if-drifted";
 import { UpdateWorkbookUseCase } from "../application/use-cases/update-workbook/update-workbook";
+import { ValidateWorkbookDraftUseCase } from "../application/use-cases/validate-workbook-draft/validate-workbook-draft";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
 
@@ -31,6 +32,7 @@ export class WorkbookController {
   constructor(
     private readonly createWorkbookUseCase: CreateWorkbookUseCase,
     private readonly getWorkbookUseCase: GetWorkbookUseCase,
+    private readonly validateWorkbookDraftUseCase: ValidateWorkbookDraftUseCase,
     private readonly updateWorkbookUseCase: UpdateWorkbookUseCase,
     private readonly deleteWorkbookUseCase: DeleteWorkbookUseCase,
     private readonly listWorkbookVersionsUseCase: ListWorkbookVersionsUseCase,
@@ -40,6 +42,13 @@ export class WorkbookController {
     private readonly authz: AuthorizationService,
     @Inject(ANALYTICS_PORT) private readonly analyticsPort: AnalyticsPort,
   ) {}
+
+  @Implement(workbookContract.validateWorkbookDraft)
+  validateWorkbookDraft(@Session() session: UserSession) {
+    return implement(workbookContract.validateWorkbookDraft).handler(({ input }) =>
+      this.validateWorkbookDraftUseCase.execute(input, session.user.id),
+    );
+  }
 
   @CanCreateInOrg()
   @Implement(workbookContract.createWorkbook)

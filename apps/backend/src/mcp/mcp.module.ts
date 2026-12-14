@@ -15,8 +15,6 @@ import { McpAvailabilityMiddleware, MCP_READ_SCOPES } from "./mcp-availability.m
 import { McpCalls } from "./mcp-calls";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
 import { OperationTools } from "./operation-tools";
-import { ValidateProtocolJsonTool } from "./validate-protocol-json.tool";
-import { ValidateWorkbookDraftTool } from "./validate-workbook-draft.tool";
 
 @Module({
   providers: [
@@ -53,14 +51,7 @@ class McpSigningModule {}
       }),
     }),
   ],
-  providers: [
-    UserTools,
-    McpCalls,
-    InternalOperationDispatch,
-    OperationTools,
-    ValidateProtocolJsonTool,
-    ValidateWorkbookDraftTool,
-  ],
+  providers: [UserTools, McpCalls, InternalOperationDispatch, OperationTools],
 })
 export class OpenJiiMcpModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

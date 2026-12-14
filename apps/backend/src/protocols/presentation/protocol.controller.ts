@@ -24,6 +24,7 @@ import { GetProtocolUseCase } from "../application/use-cases/get-protocol/get-pr
 import { ListCompatibleMacrosUseCase } from "../application/use-cases/list-compatible-macros/list-compatible-macros";
 import { RemoveCompatibleMacroUseCase } from "../application/use-cases/remove-compatible-macro/remove-compatible-macro";
 import { UpdateProtocolUseCase } from "../application/use-cases/update-protocol/update-protocol";
+import { validateProtocolDraft } from "../application/validate-protocol-draft";
 import { CreateProtocolDto } from "../core/models/protocol.model";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -93,6 +94,13 @@ export class ProtocolController {
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
     private readonly authz: AuthorizationService,
   ) {}
+
+  @Implement(protocolContract.validateProtocolJson)
+  validateProtocolJson() {
+    return implement(protocolContract.validateProtocolJson).handler(({ input }) =>
+      validateProtocolDraft(input),
+    );
+  }
 
   @CanAccess({ resource: "protocol", action: "read" })
   @Implement(protocolContract.getProtocol)
