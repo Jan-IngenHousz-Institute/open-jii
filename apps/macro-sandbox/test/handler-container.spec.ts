@@ -270,16 +270,16 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
     });
   }
 
-  it.each(["reached elapsed time limit", "reached CPU time limit"])(
-    "keeps an immediate R error with the text %s as a runtime error",
-    async (message) => {
-      const response = await invoke(R_PORT, {
-        script: b64(`stop("${message}")`),
-        items: [{ id: "error", data: {} }],
-      });
-      expect(response.results[0]).toMatchObject({ errorKind: "runtime_error", error: message });
-    },
-  );
+  it.each([
+    ["reached elapsed time limit", "runtime_error"],
+    ["reached CPU time limit", "timeout"],
+  ])("classifies an immediate R error with the text %s", async (message, errorKind) => {
+    const response = await invoke(R_PORT, {
+      script: b64(`stop("${message}")`),
+      items: [{ id: "error", data: {} }],
+    });
+    expect(response.results[0]).toMatchObject({ errorKind, error: message });
+  });
 
   describe("javascript errors", () => {
     it("logs only fixed fields when the wrapper emits malformed JSON and stderr", () => {
@@ -538,6 +538,59 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("python input errors", () => {
+    it("distinguishes library timeouts and bounds error formatting and output serialization", () => {
+      // Supply a test helper in a separate interpreter without extending the macro's builtins.
+      const probe = `
+import json, runpy, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, "/var/task/src/helpers")
+import helpers
+
+class SlowRepr:
+    def __repr__(self):
+        while True: pass
+
+class SlowOutput(dict):
+    def items(self):
+        while True: pass
+
+def helper(case):
+    if case == "library":
+        raise TimeoutError("library deadline")
+    if case == "format":
+        raise KeyError(SlowRepr())
+    if case == "output":
+        return SlowOutput(x=1)
+    return 42
+
+helpers.MathMEAN = helper
+folder = Path(tempfile.mkdtemp())
+script = folder / "script"
+data = folder / "input"
+script.write_text('output["value"] = MathMEAN(json["case"])')
+data.write_text(json.dumps([{"id": case, "data": {"case": case}}
+                            for case in ("library", "format", "output", "good")]))
+sys.argv = ["/var/task/wrappers/wrapper.py", str(script), str(data)]
+runpy.run_path(sys.argv[0])
+`;
+      const run = spawnSync(
+        "docker",
+        ["exec", "mstest-python-passthrough", "python3", "-c", probe],
+        {
+          encoding: "utf8",
+          timeout: 15000,
+        },
+      );
+      expect(run.status).toBe(0);
+      const envelope = JSON.parse(run.stdout) as Envelope;
+      expect(envelope.results).toMatchObject([
+        { id: "library", errorKind: "runtime_error", error: "TimeoutError: library deadline" },
+        { id: "format", errorKind: "timeout" },
+        { id: "output", errorKind: "timeout" },
+        { id: "good", output: { value: 42 } },
+      ]);
+    });
+
     it("preserves the timeout message and continues with the next item", async () => {
       const response = await invoke(PYTHON_PORT, {
         script: b64('if json.get("slow"):\n    while True: pass\noutput["ok"] = True'),

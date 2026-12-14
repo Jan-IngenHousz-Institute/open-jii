@@ -217,12 +217,7 @@ for (item in batch_items) {
     if (length(output) == 0) {
       names(output) <- character(0)
     }
-    # Serialised per item, so an output JSON cannot carry, such as an environment, fails its own
-    # item instead of the whole batch.
-    tryCatch(
-      toJSON(output, auto_unbox = TRUE, digits = NA, null = "null"),
-      error = function(e) stop(paste0("output cannot be sent as JSON: ", conditionMessage(e)), call. = FALSE)
-    )
+    toJSON(output, auto_unbox = TRUE, digits = NA, null = "null")
     list(
       id = item$id,
       success = TRUE,
@@ -230,14 +225,15 @@ for (item in batch_items) {
     )
   }, error = function(e) {
     # R reports both time limits as simpleError with no distinct timeout class.
-    timed_out <- e$message %in% c("reached elapsed time limit", "reached CPU time limit") &&
-      proc.time()[["elapsed"]] - started >= limit - 0.05
-    list(
-      id = item$id,
-      success = FALSE,
-      errorKind = if (timed_out) "timeout" else error_kind,
-      error = as.character(e$message)
-    )
+    message <- conditionMessage(e)
+    timed_out <- message == "reached CPU time limit" ||
+      (message == "reached elapsed time limit" && proc.time()[["elapsed"]] - started >= limit - 0.05)
+    if (timed_out) {
+      error_kind <- "timeout"
+    } else if (error_kind == "invalid_output") {
+      message <- paste0("output cannot be sent as JSON: ", message)
+    }
+    list(id = item$id, success = FALSE, errorKind = error_kind, error = message)
   })
   }
   

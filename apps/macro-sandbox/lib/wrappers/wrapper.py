@@ -420,7 +420,46 @@ def _deny_escapes(event, args):
 # process may only compute and print its one line.
 sys.addaudithook(_deny_escapes)
 
+class _ItemDeadline(BaseException):
+    pass
+
+
+def _deadline_expired(signum, frame):
+    raise _ItemDeadline
+
+
+def _run_item(row_id, scope, original_keys):
+    row_data = scope["json"]
+    try:
+        exec(compiled_code, scope)
+    except MemoryError:
+        raise
+    except Exception as error:
+        # Even a library exception's message can call user-defined formatting.
+        message = f"{type(error).__name__}: {error}"
+        failure = {"id": row_id, "success": False, "error": message, "errorKind": "runtime_error"}
+        if isinstance(error, KeyError):
+            key = _missing_input_key(error, row_data, original_keys)
+            if key is not None:
+                failure["errorKind"] = "missing_input"
+                failure["missingKey"] = key
+        return json.dumps(failure)
+
+    # Serialize once, before the alarm is disarmed. The final batch must never
+    # walk a user-defined container a second time.
+    try:
+        return json.dumps({"id": row_id, "success": True, "output": scope.get("output", {})},
+                          allow_nan=False)
+    except MemoryError:
+        raise
+    except Exception as error:
+        return json.dumps({"id": row_id, "success": False, "errorKind": "invalid_output",
+                           "error": f"TypeError: output cannot be sent as JSON: {error}"})
+
+
+signal.signal(signal.SIGALRM, _deadline_expired)
 results = []
+
 
 # 4. EXECUTION LOOP
 for item in batch_items:
@@ -482,47 +521,19 @@ for item in batch_items:
     
     try:
         try:
-            signal.signal(signal.SIGALRM, lambda signum, frame: (_ for _ in ()).throw(TimeoutError("Script execution timed out")))
             signal.alarm(1)
-            exec(compiled_code, scope)
-        except (MemoryError, TimeoutError):
-            raise
-        except Exception as e:
-            # Keep traceback inspection inside the item's remaining time budget.
-            err_msg = "".join(traceback.format_exception_only(type(e), e)).strip()
-            failure = {"id": row_id, "success": False, "error": err_msg, "errorKind": "runtime_error"}
-            if isinstance(e, KeyError):
-                key = _missing_input_key(e, row_data, original_keys)
-                if key is not None:
-                    failure["errorKind"] = "missing_input"
-                    failure["missingKey"] = key
-        else:
-            failure = None
+            result = _run_item(row_id, scope, original_keys)
         finally:
             signal.alarm(0)
+    except _ItemDeadline:
+        result = json.dumps({"id": row_id, "success": False, "errorKind": "timeout",
+                             "error": "TimeoutError: Script execution timed out"})
     except MemoryError:
         raise
-    except TimeoutError as e:
-        failure = {"id": row_id, "success": False, "error": f"TimeoutError: {e}", "errorKind": "timeout"}
     except Exception:
-        failure = {"id": row_id, "success": False, "error": "Macro execution failed",
-                   "errorKind": "runtime_error"}
-
-    if failure is not None:
-        results.append(failure)
-        continue
-
-    output = scope.get("output", {})
-    # A NumPy number or NaN must fail only the row that produced it.
-    try:
-        json.dumps(output, allow_nan=False)
-    except MemoryError:
-        raise
-    except Exception as e:
-        results.append({"id": row_id, "success": False, "errorKind": "invalid_output",
-                        "error": f"TypeError: output cannot be sent as JSON: {e}"})
-    else:
-        results.append({"id": row_id, "success": True, "output": output})
+        result = json.dumps({"id": row_id, "success": False, "errorKind": "runtime_error",
+                             "error": "Macro execution failed"})
+    results.append(result)
 
 # 5. OUTPUT
-print(json.dumps({"status": "success", "results": results}))
+print('{"status":"success","results":[' + ",".join(results) + ']}')
