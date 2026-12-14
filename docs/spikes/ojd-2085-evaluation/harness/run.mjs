@@ -54,10 +54,10 @@ function sha(ref) {
   }
 }
 
-export async function runPlan({ api, manifest, out, plan, paid, label, cookies }) {
+export async function runPlan({ api, manifest, out, plan, paid, label, cookies, ledgerPath }) {
   mkdirSync(out, { recursive: true });
   const file = `${out}/turns.jsonl`;
-  const ledger = `${out}/ledger.json`;
+  const ledger = ledgerPath ?? `${out}/ledger.json`;
   const shas = {
     evaluation: sha("HEAD"),
     nest: sha("spike/nestjs-ai-agent-loop"),
@@ -138,6 +138,7 @@ async function main() {
     paid: !process.argv.includes("--fake-model"),
     label: arg("--label", out.split("/").at(-1)),
     cookies,
+    ledgerPath: arg("--ledger"),
   });
 }
 

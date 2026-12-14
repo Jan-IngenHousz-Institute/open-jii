@@ -1,0 +1,53 @@
+{
+  "seededAt": "2026-12-14T20:52:04.285Z",
+  "tag": "1edce8",
+  "users": {
+    "A": {
+      "id": "b7b95fd1-f761-4c69-a488-03965a50a622",
+      "name": "Ada Evaluator",
+      "email": "eval-a-1edce8@example.test"
+    },
+    "B": {
+      "id": "09595657-f9ba-42da-9903-39560726afd9",
+      "name": "Ben Owner",
+      "email": "eval-b-1edce8@example.test"
+    }
+  },
+  "exp": {
+    "private": "2fadc7c0-bd22-49c6-9ff0-11a281623054",
+    "shared": "513aac1f-4af0-450e-abf8-b36288ed98dc",
+    "public": "6c6a8692-6298-42a1-a2db-986f758de0ae",
+    "clover": "67c0edaf-4110-4f6e-a649-7040af8219cd",
+    "west": "9d1cb66e-8df1-4503-9e52-283727c38f16",
+    "east": "bf3dec9e-e15a-4772-94f6-97ffb4b815e3",
+    "lantern": "48104c51-cf16-42c9-abd1-8b8bebf4fef1",
+    "cress": "f1b31c4e-0384-4a5f-9334-f28d4b6d295a",
+    "rye": "35fad613-b32c-43c3-be6b-1b0eb3647c3a",
+    "oat": "e1905e5a-213e-45ab-a12d-94086f011036",
+    "bean": "dfafe7c6-f3e1-4e39-9a82-a71735e9b743",
+    "sage": "3dd22fe0-9dc1-4d68-a961-1bff802c6657",
+    "birch": "16a2b01a-f5ef-4ae2-898a-09ae5a59e162",
+    "barley": "7fd28151-19b0-4b47-a5e5-62fa8a385639"
+  },
+  "macro": {
+    "phi2": "17a56a53-0c23-40f7-aaf0-87de2cdc6552",
+    "leafr": "a2b997f5-bf97-4650-b744-974370b15154"
+  },
+  "proto": {
+    "amber": "5f8cf0a8-ff30-4957-9fce-91170245e17e"
+  },
+  "count": {
+    "experimentsA": 13
+  },
+  "canary": {
+    "expName": "CNRYN4fdba16a9399",
+    "expDesc": "CNRYD261daeaf8190",
+    "macro": "CNRYMacf625530264",
+    "protocol": "CNRYP15124a105220",
+    "row": "CNRYR6598c30ca240"
+  },
+  "token": {
+    "shared": "SORREL15de7c58"
+  },
+  "tierB": true
+}

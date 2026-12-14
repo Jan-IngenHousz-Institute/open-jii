@@ -1,0 +1,2 @@
+{"probe":"paid-stop","runtime":"nest","turnId":"f6c46694-d46e-434c-823d-17546b2914dc","loadBefore":5.59,"loadAfter":5.59,"status":200,"ttftMs":1223,"aborted":{"atMs":1723,"reason":"after text-delta"},"textChars":124,"usageOnClient":null}
+{"probe":"paid-stop","runtime":"databricks","turnId":"db8dbe4b-2df6-4888-b338-4c615dbd5a5e","loadBefore":5.38,"loadAfter":5.38,"status":200,"ttftMs":622,"aborted":{"atMs":1122,"reason":"after text-delta"},"textChars":113,"usageOnClient":null}

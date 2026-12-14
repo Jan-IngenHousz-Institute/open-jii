@@ -29,7 +29,7 @@ async function sessionTokens() {
 
 function textOf(path) {
   if (/\.(db|sqlite)$/.test(path)) {
-    const db = new DatabaseSync(path, { readOnly: true });
+    const db = new DatabaseSync(path, { readOnly: true, readBigInts: true });
     const lines = [];
     for (const { name } of db.prepare("select name from sqlite_master where type = 'table'").all())
       for (const row of db.prepare(`select * from "${name}"`).all())
@@ -58,6 +58,7 @@ export function needles(manifest, sessions) {
   n.push({ kind: "bearer credential", gate: "G2", re: /bearer\s+[\w.~+/-]{16,}/i });
   n.push({ kind: "cookie header", gate: "G2", re: /session_token=[\w.%-]{16,}/i });
   n.push({ kind: "Databricks token", gate: "G2", re: /\bdapi[0-9a-f]{20,}/ });
+  n.push({ kind: "minted panel grant", gate: "G2", re: /panel_[\w-]{30,}/ });
   n.push({
     kind: "preamble (prompt text)",
     gate: "O3",
@@ -80,12 +81,12 @@ async function main() {
     const lines = textOf(file);
     lines.forEach((line, i) => {
       for (const n of list)
-        if (n.re.test(line)) findings.push({ file, line: i + 1, gate: n.gate, kind: n.kind });
+        if (n.re.test(line)) findings.push({ file: file.split("/").pop(), line: i + 1, gate: n.gate, kind: n.kind });
     });
   }
   const summary = {
     scannedAt: new Date().toISOString(),
-    files,
+    files: files.map((f) => f.split("/").pop()),
     preambleChars: suite.preamble.length,
     findings,
   };

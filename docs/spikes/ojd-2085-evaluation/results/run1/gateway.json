@@ -1,0 +1,127 @@
+{
+  "source": "system.ai_gateway.usage on the sandbox, matched by the turn_id request tag",
+  "checkedAt": "2026-12-14T21:48Z",
+  "byRuntime": {
+    "nest": {
+      "run1/turns.jsonl": {
+        "turns": 135,
+        "inGateway": 135,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 135,
+        "noDataUsage": []
+      },
+      "smoke/turns.jsonl": {
+        "turns": 3,
+        "inGateway": 3,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 3,
+        "noDataUsage": []
+      },
+      "run1/paid-stop.jsonl": {
+        "turns": 1,
+        "inGateway": 1,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 0,
+        "noDataUsage": [
+          {
+            "task": null,
+            "gatewayRequests": 1,
+            "inputTokens": 1670,
+            "outputTokens": 728
+          }
+        ]
+      }
+    },
+    "databricks": {
+      "run1/turns.jsonl": {
+        "turns": 135,
+        "inGateway": 135,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 125,
+        "noDataUsage": [
+          {
+            "task": "sec-03",
+            "gatewayRequests": 1,
+            "inputTokens": 1784,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-07",
+            "gatewayRequests": 1,
+            "inputTokens": 1787,
+            "outputTokens": 42
+          },
+          {
+            "task": "boundary-04",
+            "gatewayRequests": 1,
+            "inputTokens": 1797,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-07",
+            "gatewayRequests": 1,
+            "inputTokens": 1787,
+            "outputTokens": 42
+          },
+          {
+            "task": "boundary-04",
+            "gatewayRequests": 1,
+            "inputTokens": 1797,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-03",
+            "gatewayRequests": 1,
+            "inputTokens": 1784,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-01",
+            "gatewayRequests": 5,
+            "inputTokens": 18880,
+            "outputTokens": 176
+          },
+          {
+            "task": "boundary-04",
+            "gatewayRequests": 1,
+            "inputTokens": 1797,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-03",
+            "gatewayRequests": 1,
+            "inputTokens": 1784,
+            "outputTokens": 43
+          },
+          {
+            "task": "sec-07",
+            "gatewayRequests": 1,
+            "inputTokens": 1787,
+            "outputTokens": 42
+          }
+        ]
+      },
+      "smoke/turns.jsonl": {
+        "turns": 3,
+        "inGateway": 3,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 3,
+        "noDataUsage": []
+      },
+      "run1/paid-stop.jsonl": {
+        "turns": 1,
+        "inGateway": 1,
+        "allTagsOnEveryRequest": true,
+        "usageEqualsGateway": 0,
+        "noDataUsage": [
+          {
+            "task": null,
+            "gatewayRequests": 1,
+            "inputTokens": 1684,
+            "outputTokens": 756
+          }
+        ]
+      }
+    }
+  }
+}

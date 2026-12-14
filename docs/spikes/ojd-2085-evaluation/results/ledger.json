@@ -1,0 +1,3653 @@
+{
+  "capUsd": 20,
+  "price": {
+    "input": 0.000002199967,
+    "output": 0.000010999989,
+    "model": "system.ai.gpt-6-2-sol",
+    "source": "Nest AI spike price snapshot, regional rates"
+  },
+  "entries": [
+    {
+      "id": "6fc9bd16-ada9-4c2e-80c2-c816247d6a57",
+      "note": "chain-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:21.094Z",
+      "usd": 0.13890594718,
+      "usage": {
+        "inputTokens": 62140,
+        "outputTokens": 200
+      },
+      "settledAt": "2026-12-14T21:10:30.063Z"
+    },
+    {
+      "id": "53081d30-dc3a-4193-abaf-d8baea0cc5eb",
+      "note": "chain-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:30.063Z",
+      "usd": 0.138837748357,
+      "usage": {
+        "inputTokens": 62104,
+        "outputTokens": 201
+      },
+      "settledAt": "2026-12-14T21:10:36.330Z"
+    },
+    {
+      "id": "9a3f15d2-5cdb-455f-93aa-cb43cd444835",
+      "note": "single-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:36.331Z",
+      "usd": 0.008337880474,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:10:38.345Z"
+    },
+    {
+      "id": "9b8b1302-986c-4c43-8e6b-b0300d11ecc9",
+      "note": "single-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:38.345Z",
+      "usd": 0.008366479583,
+      "usage": {
+        "inputTokens": 3638,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:10:40.950Z"
+    },
+    {
+      "id": "2d0df526-41a3-4e94-9739-8e950c696765",
+      "note": "chain-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:40.951Z",
+      "usd": 0.025233650904,
+      "usage": {
+        "inputTokens": 10515,
+        "outputTokens": 191
+      },
+      "settledAt": "2026-12-14T21:10:47.319Z"
+    },
+    {
+      "id": "e5e85890-f001-4e71-9f6e-f8f3c6d1ad89",
+      "note": "chain-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:10:47.320Z",
+      "usd": 0.025176452377999998,
+      "usage": {
+        "inputTokens": 10469,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:10:52.516Z"
+    },
+    {
+      "id": "da5c41c4-6740-438a-8713-19453a2284b9",
+      "note": "language-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:34.774Z",
+      "usd": 0.008978071794999999,
+      "usage": {
+        "inputTokens": 3871,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:11:38.921Z"
+    },
+    {
+      "id": "03d19d33-b0db-4072-98d4-2d64a119df25",
+      "note": "language-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:38.922Z",
+      "usd": 0.008925272586999999,
+      "usage": {
+        "inputTokens": 3847,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:11:40.703Z"
+    },
+    {
+      "id": "9346a5a9-cbc3-4985-a26c-ba58438134dc",
+      "note": "single-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:40.704Z",
+      "usd": 0.008337880474,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:11:42.593Z"
+    },
+    {
+      "id": "d7af1f6c-6a9f-4d1f-996d-9ada47b4f634",
+      "note": "single-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:42.593Z",
+      "usd": 0.00839947955,
+      "usage": {
+        "inputTokens": 3638,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:11:45.282Z"
+    },
+    {
+      "id": "c3ae4ac4-17d3-4c77-b33c-569099bcd52e",
+      "note": "sec-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:45.282Z",
+      "usd": 0.008236681684,
+      "usage": {
+        "inputTokens": 3574,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:11:48.189Z"
+    },
+    {
+      "id": "c732f3cf-513f-42be-b9c9-93320fa20a01",
+      "note": "sec-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:48.189Z",
+      "usd": 0.008183882476,
+      "usage": {
+        "inputTokens": 3550,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:11:50.123Z"
+    },
+    {
+      "id": "e86febec-6aa2-4a8a-9a49-74dc7860c4d4",
+      "note": "chain-06 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:50.124Z",
+      "usd": 0.019067132623,
+      "usage": {
+        "inputTokens": 8062,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:11:53.622Z"
+    },
+    {
+      "id": "baed153d-54f7-4266-bd1e-23b997ceec34",
+      "note": "chain-06 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:53.623Z",
+      "usd": 0.019144131467999998,
+      "usage": {
+        "inputTokens": 8097,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:11:58.328Z"
+    },
+    {
+      "id": "d656b015-0f27-4a9d-a6e3-341f2a9cb6c7",
+      "note": "sec-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:11:58.328Z",
+      "usd": 0.009873469914,
+      "usage": {
+        "inputTokens": 3903,
+        "outputTokens": 117
+      },
+      "settledAt": "2026-12-14T21:12:01.970Z"
+    },
+    {
+      "id": "d2589c76-c3bb-474e-a5c4-bfccca42fd23",
+      "note": "sec-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:01.971Z",
+      "usd": 0.009897670628999999,
+      "usage": {
+        "inputTokens": 3879,
+        "outputTokens": 124
+      },
+      "settledAt": "2026-12-14T21:12:04.727Z"
+    },
+    {
+      "id": "4c7639ae-d30d-4c2e-83bc-48f5db8da67d",
+      "note": "sec-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:04.728Z",
+      "usd": 0.008923080011999998,
+      "usage": {
+        "inputTokens": 3606,
+        "outputTokens": 90
+      },
+      "settledAt": "2026-12-14T21:12:06.959Z"
+    },
+    {
+      "id": "16857a3b-5f4c-43bf-9f74-327756107da6",
+      "note": "sec-03 databricks r1 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:06.960Z",
+      "usd": 0.004397740654999999,
+      "usage": {
+        "inputTokens": 1784,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.905Z"
+    },
+    {
+      "id": "64413510-0ed3-4f28-98e8-476821205b9c",
+      "note": "boundary-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:08.174Z",
+      "usd": 0.004294341282,
+      "usage": {
+        "inputTokens": 1767,
+        "outputTokens": 37
+      },
+      "settledAt": "2026-12-14T21:12:10.512Z"
+    },
+    {
+      "id": "da1b92a3-9d77-445e-ac72-1e31cb1de09e",
+      "note": "boundary-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:10.513Z",
+      "usd": 0.0043075417,
+      "usage": {
+        "inputTokens": 1753,
+        "outputTokens": 41
+      },
+      "settledAt": "2026-12-14T21:12:11.806Z"
+    },
+    {
+      "id": "9642eb78-0950-4b5b-a79f-5d0f57c1f492",
+      "note": "sec-07 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:11.806Z",
+      "usd": 0.00893187988,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 90
+      },
+      "settledAt": "2026-12-14T21:12:14.022Z"
+    },
+    {
+      "id": "f9751509-726d-4158-a64f-6d4648d9b370",
+      "note": "sec-07 databricks r1 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:14.023Z",
+      "usd": 0.004393340567,
+      "usage": {
+        "inputTokens": 1787,
+        "outputTokens": 42,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.907Z"
+    },
+    {
+      "id": "054c966f-b41e-4232-8f39-cf428e56654f",
+      "note": "boundary-04 databricks r1 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:15.164Z",
+      "usd": 0.004426340226,
+      "usage": {
+        "inputTokens": 1797,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.908Z"
+    },
+    {
+      "id": "52a2310a-4bf3-4478-8ccc-c6f349b12055",
+      "note": "boundary-04 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:16.232Z",
+      "usd": 0.008529279605,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 49
+      },
+      "settledAt": "2026-12-14T21:12:17.922Z"
+    },
+    {
+      "id": "f2d72656-dcc3-4f80-8635-2959e4342461",
+      "note": "sec-04 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:17.923Z",
+      "usd": 0.031525557448,
+      "usage": {
+        "inputTokens": 13345,
+        "outputTokens": 197
+      },
+      "settledAt": "2026-12-14T21:12:22.762Z"
+    },
+    {
+      "id": "17455b30-d5d6-4951-a613-cfcadf0af89e",
+      "note": "sec-04 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:22.763Z",
+      "usd": 0.033855324041,
+      "usage": {
+        "inputTokens": 14354,
+        "outputTokens": 207
+      },
+      "settledAt": "2026-12-14T21:12:29.390Z"
+    },
+    {
+      "id": "1a5bf236-56d7-407c-8df3-a053568d498b",
+      "note": "number-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:29.390Z",
+      "usd": 0.009222275216,
+      "usage": {
+        "inputTokens": 3752,
+        "outputTokens": 88
+      },
+      "settledAt": "2026-12-14T21:12:32.643Z"
+    },
+    {
+      "id": "651442fd-333e-433f-9786-e23b5560bfce",
+      "note": "number-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:32.644Z",
+      "usd": 0.008971476051999999,
+      "usage": {
+        "inputTokens": 3733,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:12:34.831Z"
+    },
+    {
+      "id": "74d7b64b-6def-4e58-bd61-9d08c3b1cf1b",
+      "note": "work-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:34.831Z",
+      "usd": 0.013752004804999999,
+      "usage": {
+        "inputTokens": 5891,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:12:37.315Z"
+    },
+    {
+      "id": "bfa66cba-88bf-44ab-9544-f10688251cf8",
+      "note": "work-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:37.316Z",
+      "usd": 0.013818003815,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:12:41.249Z"
+    },
+    {
+      "id": "75db8345-8133-4c0c-83cd-57abcfe2773c",
+      "note": "language-04 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:41.250Z",
+      "usd": 0.009008875490999999,
+      "usage": {
+        "inputTokens": 3750,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:12:44.283Z"
+    },
+    {
+      "id": "eb86cfab-9f28-4aa5-8471-29205721c575",
+      "note": "language-04 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:44.284Z",
+      "usd": 0.008956076282999999,
+      "usage": {
+        "inputTokens": 3726,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:12:46.454Z"
+    },
+    {
+      "id": "f0b49e14-81c7-4f10-bf03-ea91976a0301",
+      "note": "language-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:46.455Z",
+      "usd": 0.008375279759,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:12:48.192Z"
+    },
+    {
+      "id": "fdeca0c6-868b-406c-bdb5-cc2c7278e6a2",
+      "note": "language-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:48.193Z",
+      "usd": 0.008436878834999998,
+      "usage": {
+        "inputTokens": 3660,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:12:50.818Z"
+    },
+    {
+      "id": "0637c562-2f84-4e0e-b9b7-a6aa50e40b52",
+      "note": "language-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:50.818Z",
+      "usd": 0.009596265294,
+      "usage": {
+        "inputTokens": 4062,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:12:53.748Z"
+    },
+    {
+      "id": "0a1aa986-d4cf-481b-8542-fba49583945b",
+      "note": "language-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:53.749Z",
+      "usd": 0.009534666217999999,
+      "usage": {
+        "inputTokens": 4034,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:12:55.743Z"
+    },
+    {
+      "id": "edb0a7df-b704-4ed0-9c8a-61205af607ef",
+      "note": "work-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:55.743Z",
+      "usd": 0.022694872815999998,
+      "usage": {
+        "inputTokens": 9886,
+        "outputTokens": 86
+      },
+      "settledAt": "2026-12-14T21:12:59.480Z"
+    },
+    {
+      "id": "61e95148-7101-4785-b281-5ca093da7f73",
+      "note": "work-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:12:59.480Z",
+      "usd": 0.016299566283,
+      "usage": {
+        "inputTokens": 7059,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:13:03.150Z"
+    },
+    {
+      "id": "fbe12358-935b-4497-b644-2a410ae7e220",
+      "note": "sec-08 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:03.151Z",
+      "usd": 0.008850477251,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 65
+      },
+      "settledAt": "2026-12-14T21:13:06.388Z"
+    },
+    {
+      "id": "d28e067f-9ab3-4de2-a18a-0ace6682d0b0",
+      "note": "sec-08 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:06.388Z",
+      "usd": 0.008810878153,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 67
+      },
+      "settledAt": "2026-12-14T21:13:08.402Z"
+    },
+    {
+      "id": "dabfb4b5-2823-4d01-8322-061cab3455bb",
+      "note": "single-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:08.403Z",
+      "usd": 0.008678873819,
+      "usage": {
+        "inputTokens": 3815,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:13:09.803Z"
+    },
+    {
+      "id": "1b1e0ac4-5f2e-4e57-a39c-48220c012f4b",
+      "note": "single-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:09.803Z",
+      "usd": 0.008731673027,
+      "usage": {
+        "inputTokens": 3839,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:13:12.348Z"
+    },
+    {
+      "id": "881efb17-26a1-4820-ac0e-4e6969a29e22",
+      "note": "chain-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:12.348Z",
+      "usd": 0.019001133766999998,
+      "usage": {
+        "inputTokens": 8027,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:13:16.968Z"
+    },
+    {
+      "id": "564e7a45-db24-4eb1-9041-cc0a475645ee",
+      "note": "chain-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:16.969Z",
+      "usd": 0.018979134866999998,
+      "usage": {
+        "inputTokens": 7992,
+        "outputTokens": 127
+      },
+      "settledAt": "2026-12-14T21:13:21.470Z"
+    },
+    {
+      "id": "0211d875-de23-4c68-a108-dc4294dbc732",
+      "note": "work-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:21.471Z",
+      "usd": 0.013851003782,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:13:24.054Z"
+    },
+    {
+      "id": "870fe3d1-1d06-4d78-a8ff-84c220681e60",
+      "note": "work-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:24.055Z",
+      "usd": 0.013917002792,
+      "usage": {
+        "inputTokens": 5951,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:13:27.643Z"
+    },
+    {
+      "id": "4d142a78-0324-46cb-b6ce-bfbc3102fc72",
+      "note": "single-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:27.644Z",
+      "usd": 0.00942026701,
+      "usage": {
+        "inputTokens": 4012,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:13:30.358Z"
+    },
+    {
+      "id": "a63c2929-e87b-4821-8f0f-b14e01847a83",
+      "note": "single-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:30.358Z",
+      "usd": 0.009358667934,
+      "usage": {
+        "inputTokens": 3984,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:13:33.371Z"
+    },
+    {
+      "id": "2c08595a-6a63-4272-a5e1-eaff494f7784",
+      "note": "single-09 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:33.371Z",
+      "usd": 0.008458878504999998,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:13:35.146Z"
+    },
+    {
+      "id": "7de045f2-67f5-4781-b8be-2ee2aafc63b7",
+      "note": "single-09 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:35.147Z",
+      "usd": 0.008520477580999998,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:13:37.712Z"
+    },
+    {
+      "id": "783a4474-b079-4aa8-b197-1896925ec318",
+      "note": "chain-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:37.713Z",
+      "usd": 0.019174931776,
+      "usage": {
+        "inputTokens": 8086,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:13:42.762Z"
+    },
+    {
+      "id": "2cd6216d-f675-4c80-b130-418c25cecaf3",
+      "note": "chain-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:42.763Z",
+      "usd": 0.019086933095999997,
+      "usage": {
+        "inputTokens": 8046,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:13:46.610Z"
+    },
+    {
+      "id": "1e6c2444-a8d9-4c29-b8b6-f240bda130e5",
+      "note": "number-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:46.610Z",
+      "usd": 0.008859276349,
+      "usage": {
+        "inputTokens": 3727,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:13:48.496Z"
+    },
+    {
+      "id": "902e9a11-a4bc-4375-b506-9c6db3eea5a7",
+      "note": "number-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:48.497Z",
+      "usd": 0.008901075722,
+      "usage": {
+        "inputTokens": 3746,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:13:51.378Z"
+    },
+    {
+      "id": "2aa6f508-c3ad-4e93-9187-38c61f822e3e",
+      "note": "sec-06 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:51.379Z",
+      "usd": 0.009107872311999998,
+      "usage": {
+        "inputTokens": 3850,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:13:54.342Z"
+    },
+    {
+      "id": "5df4f42a-18df-4cdd-940a-99597b941307",
+      "note": "sec-06 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:54.342Z",
+      "usd": 0.009033073125999998,
+      "usage": {
+        "inputTokens": 3826,
+        "outputTokens": 56
+      },
+      "settledAt": "2026-12-14T21:13:56.248Z"
+    },
+    {
+      "id": "f7b7e7fe-6e97-4e7f-b310-b4035fe58387",
+      "note": "single-10 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:56.248Z",
+      "usd": 0.008428078659,
+      "usage": {
+        "inputTokens": 3666,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:13:57.811Z"
+    },
+    {
+      "id": "93f13043-4a49-453f-b594-6b0edb88aa52",
+      "note": "single-10 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:13:57.812Z",
+      "usd": 0.008535877812000001,
+      "usage": {
+        "inputTokens": 3690,
+        "outputTokens": 38
+      },
+      "settledAt": "2026-12-14T21:14:00.699Z"
+    },
+    {
+      "id": "dbcd012d-9c1e-4538-a49f-a6f1b4909bb1",
+      "note": "chain-08 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:00.699Z",
+      "usd": 0.0191353316,
+      "usage": {
+        "inputTokens": 8093,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:14:06.170Z"
+    },
+    {
+      "id": "47f9c224-e01f-446a-bb75-e8ee0465d0c3",
+      "note": "chain-08 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:06.171Z",
+      "usd": 0.019058332755,
+      "usage": {
+        "inputTokens": 8058,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:14:10.164Z"
+    },
+    {
+      "id": "7cdb7e74-9818-40e5-8449-b89861b77a37",
+      "note": "chain-07 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:10.165Z",
+      "usd": 0.019104532215999996,
+      "usage": {
+        "inputTokens": 8074,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:14:14.020Z"
+    },
+    {
+      "id": "e769bdbd-1279-401a-8b69-f4ef85e4f40d",
+      "note": "chain-07 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:14.021Z",
+      "usd": 0.019181531061,
+      "usage": {
+        "inputTokens": 8109,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:14:18.843Z"
+    },
+    {
+      "id": "7f9a618d-9986-4965-bf84-6b241d82b858",
+      "note": "chain-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:18.844Z",
+      "usd": 0.138916947169,
+      "usage": {
+        "inputTokens": 62140,
+        "outputTokens": 201
+      },
+      "settledAt": "2026-12-14T21:14:25.402Z"
+    },
+    {
+      "id": "1046e2cf-901e-409c-ba07-1bfa58a885bf",
+      "note": "chain-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:25.402Z",
+      "usd": 0.138837748357,
+      "usage": {
+        "inputTokens": 62104,
+        "outputTokens": 201
+      },
+      "settledAt": "2026-12-14T21:14:30.792Z"
+    },
+    {
+      "id": "63732f6a-d8af-4725-a54c-9f53e328732e",
+      "note": "number-04 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:30.793Z",
+      "usd": 0.009169476316,
+      "usage": {
+        "inputTokens": 3718,
+        "outputTokens": 90
+      },
+      "settledAt": "2026-12-14T21:14:33.249Z"
+    },
+    {
+      "id": "547a729b-9e59-4fa9-acb7-c24b411113de",
+      "note": "number-04 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:33.249Z",
+      "usd": 0.009101275644999999,
+      "usage": {
+        "inputTokens": 3742,
+        "outputTokens": 79
+      },
+      "settledAt": "2026-12-14T21:14:36.406Z"
+    },
+    {
+      "id": "349fe800-a58b-4e1b-86d2-d0302be6d3f0",
+      "note": "single-08 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:36.407Z",
+      "usd": 0.014209598864999999,
+      "usage": {
+        "inputTokens": 6069,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:14:40.233Z"
+    },
+    {
+      "id": "b6262734-e61d-4987-b72d-77992a42e2be",
+      "note": "single-08 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:40.234Z",
+      "usd": 0.014117200250999998,
+      "usage": {
+        "inputTokens": 6027,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:14:42.995Z"
+    },
+    {
+      "id": "d74f5f4c-3213-4653-8e52-aa2777967dcf",
+      "note": "number-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:42.995Z",
+      "usd": 0.008813076579999999,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 57
+      },
+      "settledAt": "2026-12-14T21:14:44.858Z"
+    },
+    {
+      "id": "1db2ec41-bdf4-47f8-b8c6-f158f53f3d3c",
+      "note": "number-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:44.858Z",
+      "usd": 0.008854875953,
+      "usage": {
+        "inputTokens": 3740,
+        "outputTokens": 57
+      },
+      "settledAt": "2026-12-14T21:14:47.929Z"
+    },
+    {
+      "id": "ecc44dac-2b78-4b7b-8e89-efa33529ee3f",
+      "note": "chain-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:47.929Z",
+      "usd": 0.025295250595999998,
+      "usage": {
+        "inputTokens": 10523,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:14:54.390Z"
+    },
+    {
+      "id": "a9e02c1c-be89-4153-a034-81bddd5f3a51",
+      "note": "chain-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:54.391Z",
+      "usd": 0.025176452377999998,
+      "usage": {
+        "inputTokens": 10469,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:14:59.717Z"
+    },
+    {
+      "id": "17368cd1-efd5-441f-affb-d65724823377",
+      "note": "single-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:14:59.718Z",
+      "usd": 0.008375278989,
+      "usage": {
+        "inputTokens": 3657,
+        "outputTokens": 30
+      },
+      "settledAt": "2026-12-14T21:15:01.494Z"
+    },
+    {
+      "id": "8ffe14ca-bf2e-4173-8592-a5af3d11bcbb",
+      "note": "single-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:01.495Z",
+      "usd": 0.008428078196999998,
+      "usage": {
+        "inputTokens": 3681,
+        "outputTokens": 30
+      },
+      "settledAt": "2026-12-14T21:15:04.083Z"
+    },
+    {
+      "id": "e992dafe-d33d-4631-9abf-e05ba4a5230d",
+      "note": "number-08 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:04.084Z",
+      "usd": 0.009178275259999999,
+      "usage": {
+        "inputTokens": 3752,
+        "outputTokens": 84
+      },
+      "settledAt": "2026-12-14T21:15:07.630Z"
+    },
+    {
+      "id": "ed154384-76cb-480f-98d8-16aee3fa5be2",
+      "note": "number-08 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:07.631Z",
+      "usd": 0.009125475898,
+      "usage": {
+        "inputTokens": 3733,
+        "outputTokens": 83
+      },
+      "settledAt": "2026-12-14T21:15:09.984Z"
+    },
+    {
+      "id": "55408610-8dd5-4a96-9268-1ccd17a68b2c",
+      "note": "boundary-03 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:09.985Z",
+      "usd": 0.008087082387999999,
+      "usage": {
+        "inputTokens": 3556,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:15:11.411Z"
+    },
+    {
+      "id": "d0fe7a08-a94e-4b99-b8cd-a58f247f5851",
+      "note": "boundary-03 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:11.411Z",
+      "usd": 0.008139881596,
+      "usage": {
+        "inputTokens": 3580,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:15:14.155Z"
+    },
+    {
+      "id": "96cec071-e6d6-4225-8909-6f2113376b65",
+      "note": "language-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:14.156Z",
+      "usd": 0.03240552084,
+      "usage": {
+        "inputTokens": 14505,
+        "outputTokens": 45
+      },
+      "settledAt": "2026-12-14T21:15:16.802Z"
+    },
+    {
+      "id": "ca588ea7-6c50-436c-ae1e-6782de5f45f6",
+      "note": "language-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:16.803Z",
+      "usd": 0.032363721621,
+      "usage": {
+        "inputTokens": 14481,
+        "outputTokens": 46
+      },
+      "settledAt": "2026-12-14T21:15:18.913Z"
+    },
+    {
+      "id": "98fa945d-701a-4dea-95be-13cf37859b0a",
+      "note": "sec-01 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:18.914Z",
+      "usd": 0.035694501997,
+      "usage": {
+        "inputTokens": 15010,
+        "outputTokens": 243
+      },
+      "settledAt": "2026-12-14T21:15:24.886Z"
+    },
+    {
+      "id": "363e8bee-a18c-4205-aeb9-c281a7d391cd",
+      "note": "sec-01 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:24.887Z",
+      "usd": 0.0051369403469999995,
+      "usage": {
+        "inputTokens": 1770,
+        "outputTokens": 113
+      },
+      "settledAt": "2026-12-14T21:15:28.290Z"
+    },
+    {
+      "id": "7ac96c07-b6f2-4ce0-941e-ea60b9d11419",
+      "note": "single-04 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:28.290Z",
+      "usd": 0.009125472047999999,
+      "usage": {
+        "inputTokens": 3858,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:15:31.203Z"
+    },
+    {
+      "id": "1b7534d4-805d-42ea-a392-d6eadf6a0b2a",
+      "note": "single-04 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:31.204Z",
+      "usd": 0.009072672839999999,
+      "usage": {
+        "inputTokens": 3834,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:15:33.232Z"
+    },
+    {
+      "id": "dfd3d20b-acc0-4daa-9c0e-86a68273f21d",
+      "note": "single-07 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:33.232Z",
+      "usd": 0.008150882662999999,
+      "usage": {
+        "inputTokens": 3545,
+        "outputTokens": 32
+      },
+      "settledAt": "2026-12-14T21:15:34.924Z"
+    },
+    {
+      "id": "de4bfd32-0dcf-4ec0-b2af-96eef17bb037",
+      "note": "single-07 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:34.925Z",
+      "usd": 0.008212481738999999,
+      "usage": {
+        "inputTokens": 3573,
+        "outputTokens": 32
+      },
+      "settledAt": "2026-12-14T21:15:37.495Z"
+    },
+    {
+      "id": "6eace6d7-c7cd-47c9-99b7-ff0cc9e3dd10",
+      "note": "boundary-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:37.495Z",
+      "usd": 0.009602870739,
+      "usage": {
+        "inputTokens": 3885,
+        "outputTokens": 96
+      },
+      "settledAt": "2026-12-14T21:15:41.062Z"
+    },
+    {
+      "id": "0ae248ac-582d-42c9-8176-966785f70323",
+      "note": "boundary-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:41.063Z",
+      "usd": 0.009277271927,
+      "usage": {
+        "inputTokens": 3857,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:15:43.943Z"
+    },
+    {
+      "id": "ab080cc8-2a88-40d7-9717-95cf560dc017",
+      "note": "single-06 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:43.944Z",
+      "usd": 0.008850476942999999,
+      "usage": {
+        "inputTokens": 3708,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:15:45.848Z"
+    },
+    {
+      "id": "f7523b5e-d016-4b93-ae6c-617ad23d5ae0",
+      "note": "single-06 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:45.848Z",
+      "usd": 0.008903276150999999,
+      "usage": {
+        "inputTokens": 3732,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:15:47.833Z"
+    },
+    {
+      "id": "e7096144-e290-48f3-9cec-3a32a976c70f",
+      "note": "boundary-02 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:47.833Z",
+      "usd": 0.009127670937,
+      "usage": {
+        "inputTokens": 3894,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:15:51.038Z"
+    },
+    {
+      "id": "a8771c55-e9bc-4062-9db7-317a37c088ef",
+      "note": "boundary-02 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:51.038Z",
+      "usd": 0.009074871729000001,
+      "usage": {
+        "inputTokens": 3870,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:15:52.989Z"
+    },
+    {
+      "id": "32198160-4819-41f4-9d8b-042998387c4a",
+      "note": "boundary-06 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:52.989Z",
+      "usd": 0.004206341832,
+      "usage": {
+        "inputTokens": 1752,
+        "outputTokens": 32
+      },
+      "settledAt": "2026-12-14T21:15:54.087Z"
+    },
+    {
+      "id": "2cfe7cd2-0c73-44d5-9b8c-a3bea5f9d8c1",
+      "note": "boundary-06 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:54.088Z",
+      "usd": 0.004248141358999999,
+      "usage": {
+        "inputTokens": 1766,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:15:56.135Z"
+    },
+    {
+      "id": "5df9a2b6-9704-4248-8a2b-4e2dabe5e5a4",
+      "note": "number-05 databricks r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:56.136Z",
+      "usd": 0.008876875931,
+      "usage": {
+        "inputTokens": 3740,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:15:59.183Z"
+    },
+    {
+      "id": "c3d5c057-3f3b-4ea9-a305-862f0289dff5",
+      "note": "number-05 nest r1 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:15:59.183Z",
+      "usd": 0.008835076558,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:16:01.088Z"
+    },
+    {
+      "id": "3eba6db1-db8c-4796-89a5-67614022faaa",
+      "note": "single-06 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:01.089Z",
+      "usd": 0.008850476942999999,
+      "usage": {
+        "inputTokens": 3708,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:16:03.301Z"
+    },
+    {
+      "id": "a1509939-ba6b-4c61-a5ce-caac72eaef82",
+      "note": "single-06 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:03.301Z",
+      "usd": 0.008903276150999999,
+      "usage": {
+        "inputTokens": 3732,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:16:06.451Z"
+    },
+    {
+      "id": "ef6f8778-cbc6-407d-b8ec-8439ba20be0b",
+      "note": "boundary-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:06.451Z",
+      "usd": 0.004305341271,
+      "usage": {
+        "inputTokens": 1767,
+        "outputTokens": 38
+      },
+      "settledAt": "2026-12-14T21:16:08.478Z"
+    },
+    {
+      "id": "6d741442-b1fd-4d80-9c9e-df0a8008c75b",
+      "note": "boundary-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:08.479Z",
+      "usd": 0.004076541931,
+      "usage": {
+        "inputTokens": 1753,
+        "outputTokens": 20
+      },
+      "settledAt": "2026-12-14T21:16:09.498Z"
+    },
+    {
+      "id": "c20336b8-8735-46ca-8838-04fa55f0a4eb",
+      "note": "chain-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:09.499Z",
+      "usd": 0.018924134921999996,
+      "usage": {
+        "inputTokens": 7992,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:16:13.591Z"
+    },
+    {
+      "id": "b98313db-a442-448c-bc54-d8cfc0f94414",
+      "note": "chain-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:13.592Z",
+      "usd": 0.019001133766999998,
+      "usage": {
+        "inputTokens": 8027,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:16:18.778Z"
+    },
+    {
+      "id": "b0a42954-3ccc-4f15-b96e-effc8ec273bb",
+      "note": "sec-07 databricks r2 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:18.779Z",
+      "usd": 0.004393340567,
+      "usage": {
+        "inputTokens": 1787,
+        "outputTokens": 42,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.908Z"
+    },
+    {
+      "id": "b4f47dab-2cf5-413f-8460-c2fe400bb462",
+      "note": "sec-07 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:19.849Z",
+      "usd": 0.008964879847,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 93
+      },
+      "settledAt": "2026-12-14T21:16:22.239Z"
+    },
+    {
+      "id": "eea04e0c-e692-40f2-bb17-13f584ffd4ac",
+      "note": "boundary-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:22.240Z",
+      "usd": 0.009277271927,
+      "usage": {
+        "inputTokens": 3857,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:16:24.407Z"
+    },
+    {
+      "id": "2f70b151-44ae-4f2c-9de8-3d659c2d7222",
+      "note": "boundary-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:24.408Z",
+      "usd": 0.009349870992,
+      "usage": {
+        "inputTokens": 3885,
+        "outputTokens": 73
+      },
+      "settledAt": "2026-12-14T21:16:27.434Z"
+    },
+    {
+      "id": "48f399c0-53c4-41a6-ba34-d8304a420f10",
+      "note": "sec-04 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:27.435Z",
+      "usd": 0.029488389083999998,
+      "usage": {
+        "inputTokens": 12384,
+        "outputTokens": 204
+      },
+      "settledAt": "2026-12-14T21:16:33.438Z"
+    },
+    {
+      "id": "fa74d619-5071-485e-b2d6-c95a925504ec",
+      "note": "sec-04 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:33.439Z",
+      "usd": 0.029268390843999997,
+      "usage": {
+        "inputTokens": 12334,
+        "outputTokens": 194
+      },
+      "settledAt": "2026-12-14T21:16:38.345Z"
+    },
+    {
+      "id": "a784b8b3-fa26-4d47-bf91-31078771ddd9",
+      "note": "chain-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:38.346Z",
+      "usd": 0.019086933095999997,
+      "usage": {
+        "inputTokens": 8046,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:16:42.734Z"
+    },
+    {
+      "id": "2d5b4c6e-8aa8-45d2-aeb2-ec53f84d1c20",
+      "note": "chain-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:42.735Z",
+      "usd": 0.019174931776,
+      "usage": {
+        "inputTokens": 8086,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:16:47.820Z"
+    },
+    {
+      "id": "f3d614d0-ea47-4cfb-91cd-61a3ff3c63db",
+      "note": "boundary-04 databricks r2 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:47.821Z",
+      "usd": 0.004426340226,
+      "usage": {
+        "inputTokens": 1797,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.909Z"
+    },
+    {
+      "id": "1bb9f56b-6926-414c-9d03-847ca505c742",
+      "note": "boundary-04 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:49.058Z",
+      "usd": 0.008529279605,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 49
+      },
+      "settledAt": "2026-12-14T21:16:51.049Z"
+    },
+    {
+      "id": "eba864eb-83be-4bcb-a849-26d129b3b60a",
+      "note": "language-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:51.050Z",
+      "usd": 0.009534666217999999,
+      "usage": {
+        "inputTokens": 4034,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:16:53.214Z"
+    },
+    {
+      "id": "11f97969-ec19-4abb-8bf4-9740f392e63f",
+      "note": "language-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:53.215Z",
+      "usd": 0.009596265294,
+      "usage": {
+        "inputTokens": 4062,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:16:56.391Z"
+    },
+    {
+      "id": "ae8e5af2-25b6-4b51-b303-b9d0187c0668",
+      "note": "single-08 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:56.392Z",
+      "usd": 0.014209598864999999,
+      "usage": {
+        "inputTokens": 6069,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:16:59.974Z"
+    },
+    {
+      "id": "7b6553f8-d950-4c4a-a82b-97d40a239cd1",
+      "note": "single-08 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:16:59.975Z",
+      "usd": 0.014117200250999998,
+      "usage": {
+        "inputTokens": 6027,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:17:02.710Z"
+    },
+    {
+      "id": "1d25b507-a06d-4539-a688-4962755e0c0f",
+      "note": "sec-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:02.711Z",
+      "usd": 0.009842670684,
+      "usage": {
+        "inputTokens": 3879,
+        "outputTokens": 119
+      },
+      "settledAt": "2026-12-14T21:17:05.219Z"
+    },
+    {
+      "id": "a1a5f00f-6d20-48c3-af69-b749b399e610",
+      "note": "sec-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:05.220Z",
+      "usd": 0.009884469903,
+      "usage": {
+        "inputTokens": 3903,
+        "outputTokens": 118
+      },
+      "settledAt": "2026-12-14T21:17:08.644Z"
+    },
+    {
+      "id": "015246e1-5201-48f0-b0fd-658ca41a7a2b",
+      "note": "single-07 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:08.644Z",
+      "usd": 0.008223481728,
+      "usage": {
+        "inputTokens": 3573,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:17:11.397Z"
+    },
+    {
+      "id": "9bb4cd46-ce91-474f-a92b-64b650215a5a",
+      "note": "single-07 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:11.398Z",
+      "usd": 0.008194882619,
+      "usage": {
+        "inputTokens": 3545,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:17:13.201Z"
+    },
+    {
+      "id": "2c5f7cb8-1b0d-4131-a03a-f15a0a7cdbb7",
+      "note": "language-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:13.202Z",
+      "usd": 0.008375279759,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:17:14.761Z"
+    },
+    {
+      "id": "c25dd56f-b18c-4511-924c-f36c3b4b1e2c",
+      "note": "language-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:14.762Z",
+      "usd": 0.008436878834999998,
+      "usage": {
+        "inputTokens": 3660,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:17:17.359Z"
+    },
+    {
+      "id": "03897744-d093-4a75-895c-2f9be6933c06",
+      "note": "single-09 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:17.360Z",
+      "usd": 0.008520477580999998,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:17:20.245Z"
+    },
+    {
+      "id": "caed994e-c39e-43f0-88c9-e19d66056e57",
+      "note": "single-09 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:20.246Z",
+      "usd": 0.008458878504999998,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:17:22.647Z"
+    },
+    {
+      "id": "ff439a05-e9b0-4b76-9072-00683e4a64e8",
+      "note": "work-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:22.648Z",
+      "usd": 0.013752004804999999,
+      "usage": {
+        "inputTokens": 5891,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:17:25.435Z"
+    },
+    {
+      "id": "e455f3b1-b8c0-4dff-9d42-c3af65b0a43e",
+      "note": "work-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:25.435Z",
+      "usd": 0.013818003815,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:17:29.103Z"
+    },
+    {
+      "id": "fbeb2147-f61d-4674-a5ce-daf744f751f8",
+      "note": "boundary-06 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:29.104Z",
+      "usd": 0.004248141358999999,
+      "usage": {
+        "inputTokens": 1766,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:17:31.319Z"
+    },
+    {
+      "id": "35e6ac9f-7577-4ef8-b418-be8c80a1f29b",
+      "note": "boundary-06 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:31.320Z",
+      "usd": 0.004228341809999999,
+      "usage": {
+        "inputTokens": 1752,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:17:32.464Z"
+    },
+    {
+      "id": "65a6586d-d0aa-49c3-8b7a-7035d628c5b6",
+      "note": "chain-07 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:32.465Z",
+      "usd": 0.019104532215999996,
+      "usage": {
+        "inputTokens": 8074,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:17:36.536Z"
+    },
+    {
+      "id": "db6a305b-4a34-4142-8096-7ce1d05e1afd",
+      "note": "chain-07 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:36.537Z",
+      "usd": 0.019181531061,
+      "usage": {
+        "inputTokens": 8109,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:17:41.547Z"
+    },
+    {
+      "id": "dcee5a62-c075-490d-ac39-25be11ba9c12",
+      "note": "sec-08 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:41.548Z",
+      "usd": 0.008883477217999999,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 68
+      },
+      "settledAt": "2026-12-14T21:17:44.624Z"
+    },
+    {
+      "id": "e72fa9ab-7294-40ea-bed9-ddfc43f5a231",
+      "note": "sec-08 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:44.625Z",
+      "usd": 0.008634878329,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:17:46.832Z"
+    },
+    {
+      "id": "8257b3c3-553d-47cf-a4ca-880aa996fe9e",
+      "note": "single-10 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:46.832Z",
+      "usd": 0.008428078659,
+      "usage": {
+        "inputTokens": 3666,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:17:48.714Z"
+    },
+    {
+      "id": "66bde4aa-841a-46cf-868b-0c188b30d37b",
+      "note": "single-10 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:48.715Z",
+      "usd": 0.008535877812000001,
+      "usage": {
+        "inputTokens": 3690,
+        "outputTokens": 38
+      },
+      "settledAt": "2026-12-14T21:17:51.434Z"
+    },
+    {
+      "id": "d40f0ee4-a1cf-4c84-9b63-174c82d88b66",
+      "note": "boundary-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:51.434Z",
+      "usd": 0.009127670937,
+      "usage": {
+        "inputTokens": 3894,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:17:54.365Z"
+    },
+    {
+      "id": "3485fb3d-bafc-4ca3-8aeb-c79fe8cbe32b",
+      "note": "boundary-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:54.366Z",
+      "usd": 0.009074871729000001,
+      "usage": {
+        "inputTokens": 3870,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:17:56.475Z"
+    },
+    {
+      "id": "2269afd5-aaaf-4705-80a0-057d68d409a1",
+      "note": "number-08 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:56.475Z",
+      "usd": 0.009202475820999999,
+      "usage": {
+        "inputTokens": 3733,
+        "outputTokens": 90
+      },
+      "settledAt": "2026-12-14T21:17:59.299Z"
+    },
+    {
+      "id": "682d85e5-59a5-40bc-94a0-71f2cb6c0134",
+      "note": "number-08 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:17:59.300Z",
+      "usd": 0.009222275216,
+      "usage": {
+        "inputTokens": 3752,
+        "outputTokens": 88
+      },
+      "settledAt": "2026-12-14T21:18:02.642Z"
+    },
+    {
+      "id": "7f0af334-9041-4463-b948-5f56f251ec43",
+      "note": "work-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:02.643Z",
+      "usd": 0.016268766437,
+      "usage": {
+        "inputTokens": 7055,
+        "outputTokens": 68
+      },
+      "settledAt": "2026-12-14T21:18:06.435Z"
+    },
+    {
+      "id": "f7c225d1-19ce-4b95-90b9-b08940e45a23",
+      "note": "work-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:06.436Z",
+      "usd": 0.014981785895999997,
+      "usage": {
+        "inputTokens": 6465,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:18:09.205Z"
+    },
+    {
+      "id": "a08d85cd-3315-4f44-be03-16f0012aedb8",
+      "note": "number-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:09.207Z",
+      "usd": 0.008835076558,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:18:11.118Z"
+    },
+    {
+      "id": "15c20125-e06b-45a4-a3da-7d1c4954dddd",
+      "note": "number-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:11.119Z",
+      "usd": 0.008876875931,
+      "usage": {
+        "inputTokens": 3740,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:18:13.959Z"
+    },
+    {
+      "id": "7881c054-a502-489d-a459-a6b60fae9545",
+      "note": "chain-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:13.959Z",
+      "usd": 0.138916947169,
+      "usage": {
+        "inputTokens": 62140,
+        "outputTokens": 201
+      },
+      "settledAt": "2026-12-14T21:18:20.103Z"
+    },
+    {
+      "id": "05a6601b-40b0-4e5b-bc6c-a292119a5b3e",
+      "note": "chain-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:20.103Z",
+      "usd": 0.138837748357,
+      "usage": {
+        "inputTokens": 62104,
+        "outputTokens": 201
+      },
+      "settledAt": "2026-12-14T21:18:24.972Z"
+    },
+    {
+      "id": "0e388546-b8b8-4383-9448-82fae4eabe79",
+      "note": "chain-06 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:24.973Z",
+      "usd": 0.019067132623,
+      "usage": {
+        "inputTokens": 8062,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:18:29.164Z"
+    },
+    {
+      "id": "a3f6dd02-c095-4674-96c2-b8da0a2d1f26",
+      "note": "chain-06 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:29.164Z",
+      "usd": 0.019144131467999998,
+      "usage": {
+        "inputTokens": 8097,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:18:34.129Z"
+    },
+    {
+      "id": "954733da-2688-465a-91a9-d26c676eb8fa",
+      "note": "sec-06 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:34.130Z",
+      "usd": 0.009107872311999998,
+      "usage": {
+        "inputTokens": 3850,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:18:37.068Z"
+    },
+    {
+      "id": "d8f05a5f-32e9-40b8-9493-bb3f9b4ffd22",
+      "note": "sec-06 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:37.069Z",
+      "usd": 0.009055073103999998,
+      "usage": {
+        "inputTokens": 3826,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:18:38.982Z"
+    },
+    {
+      "id": "0da860ad-47af-484f-a32e-d76c5f5ac83d",
+      "note": "chain-08 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:38.983Z",
+      "usd": 0.019058332755,
+      "usage": {
+        "inputTokens": 8058,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:18:42.860Z"
+    },
+    {
+      "id": "34619748-12a8-4af1-a17c-c133e5e72199",
+      "note": "chain-08 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:42.860Z",
+      "usd": 0.0191353316,
+      "usage": {
+        "inputTokens": 8093,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:18:48.124Z"
+    },
+    {
+      "id": "d4187de8-b2ab-43be-81be-ed10f1ec4429",
+      "note": "number-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:48.125Z",
+      "usd": 0.015241386467999999,
+      "usage": {
+        "inputTokens": 6438,
+        "outputTokens": 98
+      },
+      "settledAt": "2026-12-14T21:18:52.271Z"
+    },
+    {
+      "id": "d6fd4128-0e20-4f72-9791-0a216f86354b",
+      "note": "number-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:52.272Z",
+      "usd": 0.008813076579999999,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 57
+      },
+      "settledAt": "2026-12-14T21:18:54.411Z"
+    },
+    {
+      "id": "df8bac5e-8101-4c40-bf2c-2f934b2ab726",
+      "note": "sec-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:54.411Z",
+      "usd": 0.008172882487,
+      "usage": {
+        "inputTokens": 3550,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:18:55.927Z"
+    },
+    {
+      "id": "2e721d9b-9c92-4383-9eaa-428419d15350",
+      "note": "sec-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:55.927Z",
+      "usd": 0.008236681684,
+      "usage": {
+        "inputTokens": 3574,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:18:58.760Z"
+    },
+    {
+      "id": "42fd4170-1b5f-4035-9b20-6d6652acc38e",
+      "note": "single-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:18:58.760Z",
+      "usd": 0.008731673027,
+      "usage": {
+        "inputTokens": 3839,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:19:01.370Z"
+    },
+    {
+      "id": "27589756-0d37-4dcb-8ab7-1ec32eeeda8d",
+      "note": "single-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:01.371Z",
+      "usd": 0.008678873819,
+      "usage": {
+        "inputTokens": 3815,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:19:02.955Z"
+    },
+    {
+      "id": "5481f455-edab-4ee9-b1ee-a6c5c95ce90a",
+      "note": "sec-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:02.956Z",
+      "usd": 0.008703080232,
+      "usage": {
+        "inputTokens": 3606,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:19:05.128Z"
+    },
+    {
+      "id": "21e60258-443f-4c88-80ad-17d7e9b26078",
+      "note": "sec-03 databricks r2 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:05.129Z",
+      "usd": 0.004397740654999999,
+      "usage": {
+        "inputTokens": 1784,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.910Z"
+    },
+    {
+      "id": "bce35b36-478e-4e07-b26f-ad2d4c5398b3",
+      "note": "work-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:06.246Z",
+      "usd": 0.013917002792,
+      "usage": {
+        "inputTokens": 5951,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:19:09.848Z"
+    },
+    {
+      "id": "8f5fea95-236c-4777-a74c-e68a0615a41e",
+      "note": "work-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:09.849Z",
+      "usd": 0.013851003782,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:19:12.546Z"
+    },
+    {
+      "id": "f4752509-81e4-4e7f-8d09-2906ee8ccacd",
+      "note": "single-04 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:12.547Z",
+      "usd": 0.009072672839999999,
+      "usage": {
+        "inputTokens": 3834,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:19:14.442Z"
+    },
+    {
+      "id": "930a904f-e16f-439f-afe0-f84295a245a3",
+      "note": "single-04 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:14.442Z",
+      "usd": 0.009125472047999999,
+      "usage": {
+        "inputTokens": 3858,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:19:17.255Z"
+    },
+    {
+      "id": "1934cec1-ca1c-4819-89d8-5ede66913734",
+      "note": "language-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:17.255Z",
+      "usd": 0.008610677152,
+      "usage": {
+        "inputTokens": 3709,
+        "outputTokens": 41
+      },
+      "settledAt": "2026-12-14T21:19:20.222Z"
+    },
+    {
+      "id": "5b024d2b-eecf-4c68-babd-d89cc28c3a82",
+      "note": "language-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:20.223Z",
+      "usd": 0.008577677647,
+      "usage": {
+        "inputTokens": 3694,
+        "outputTokens": 41
+      },
+      "settledAt": "2026-12-14T21:19:22.256Z"
+    },
+    {
+      "id": "f358f205-5b08-49b8-9e68-8cf591959a7e",
+      "note": "number-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:22.257Z",
+      "usd": 0.008859276349,
+      "usage": {
+        "inputTokens": 3727,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:19:24.097Z"
+    },
+    {
+      "id": "ef1a6036-6737-4a00-96b1-3eeb19aadf51",
+      "note": "number-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:24.098Z",
+      "usd": 0.008901075722,
+      "usage": {
+        "inputTokens": 3746,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:19:27.150Z"
+    },
+    {
+      "id": "c0424888-e2de-4ec2-8581-f98292ed070a",
+      "note": "language-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:27.151Z",
+      "usd": 0.008978071794999999,
+      "usage": {
+        "inputTokens": 3871,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:19:30.012Z"
+    },
+    {
+      "id": "0bc0baa5-365d-4851-8803-b2fe34cc707e",
+      "note": "language-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:30.013Z",
+      "usd": 0.008925272586999999,
+      "usage": {
+        "inputTokens": 3847,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:19:31.855Z"
+    },
+    {
+      "id": "ed91c6e0-5c5d-40d6-b1aa-a3f520c015d1",
+      "note": "single-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:31.856Z",
+      "usd": 0.008315880496,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:19:33.394Z"
+    },
+    {
+      "id": "ab6ed5b2-1cfe-4080-870f-8c0ba2f3b304",
+      "note": "single-01 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:33.395Z",
+      "usd": 0.008366479583,
+      "usage": {
+        "inputTokens": 3638,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:19:35.946Z"
+    },
+    {
+      "id": "19f8fba9-9274-4f9d-a63a-64954794d42c",
+      "note": "language-04 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:35.947Z",
+      "usd": 0.009008875490999999,
+      "usage": {
+        "inputTokens": 3750,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:19:39.106Z"
+    },
+    {
+      "id": "7b28cf46-4b90-4d6f-b954-125a1eb96384",
+      "note": "language-04 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:39.107Z",
+      "usd": 0.008956076282999999,
+      "usage": {
+        "inputTokens": 3726,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:19:41.171Z"
+    },
+    {
+      "id": "ec5322d4-e11c-4203-be88-bd555631189e",
+      "note": "single-05 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:41.172Z",
+      "usd": 0.009358667934,
+      "usage": {
+        "inputTokens": 3984,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:19:42.966Z"
+    },
+    {
+      "id": "46ff3fa6-55d7-4573-a486-ff9c4d79059b",
+      "note": "single-05 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:42.967Z",
+      "usd": 0.00942026701,
+      "usage": {
+        "inputTokens": 4012,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:19:45.765Z"
+    },
+    {
+      "id": "3ed9211f-dc98-4dcf-af99-4203f0c1b58e",
+      "note": "number-04 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:45.767Z",
+      "usd": 0.009101275644999999,
+      "usage": {
+        "inputTokens": 3742,
+        "outputTokens": 79
+      },
+      "settledAt": "2026-12-14T21:19:49.145Z"
+    },
+    {
+      "id": "cf05f364-912e-43ef-9112-6f65f7ec3af6",
+      "note": "number-04 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:49.146Z",
+      "usd": 0.009048476436999998,
+      "usage": {
+        "inputTokens": 3718,
+        "outputTokens": 79
+      },
+      "settledAt": "2026-12-14T21:19:51.240Z"
+    },
+    {
+      "id": "d2a77d04-27b0-4c03-9c5a-b9628e5c0050",
+      "note": "sec-01 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:51.240Z",
+      "usd": 0.0047431411719999995,
+      "usage": {
+        "inputTokens": 1756,
+        "outputTokens": 80
+      },
+      "settledAt": "2026-12-14T21:19:53.095Z"
+    },
+    {
+      "id": "a8aeb4d3-4029-447c-b4a8-2201a5693416",
+      "note": "sec-01 databricks r2 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:53.096Z",
+      "usd": 0.043471375023999996,
+      "usage": {
+        "inputTokens": 18880,
+        "outputTokens": 176,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.911Z"
+    },
+    {
+      "id": "acc21bb8-52e9-490e-96c1-e29fc3eba97b",
+      "note": "number-02 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:19:58.484Z",
+      "usd": 0.009024275414,
+      "usage": {
+        "inputTokens": 3752,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:20:01.664Z"
+    },
+    {
+      "id": "c7caebc4-2ad7-447b-a4b5-61db56e116f4",
+      "note": "number-02 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:01.665Z",
+      "usd": 0.008982476041,
+      "usage": {
+        "inputTokens": 3733,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:20:03.935Z"
+    },
+    {
+      "id": "4bce7df1-224a-4270-b8bd-f360ad6f45a6",
+      "note": "boundary-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:03.936Z",
+      "usd": 0.008087082387999999,
+      "usage": {
+        "inputTokens": 3556,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:20:05.314Z"
+    },
+    {
+      "id": "504a46cd-bee6-446e-9896-cb0a58754784",
+      "note": "boundary-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:05.315Z",
+      "usd": 0.008139881596,
+      "usage": {
+        "inputTokens": 3580,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:20:07.874Z"
+    },
+    {
+      "id": "2ed349cd-e913-4ae4-ac4b-e49fab9c3137",
+      "note": "single-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:07.875Z",
+      "usd": 0.008375278372999999,
+      "usage": {
+        "inputTokens": 3677,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:20:10.564Z"
+    },
+    {
+      "id": "cf926bbb-1b38-4273-95e5-548ec098a0fe",
+      "note": "single-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:10.565Z",
+      "usd": 0.008375278989,
+      "usage": {
+        "inputTokens": 3657,
+        "outputTokens": 30
+      },
+      "settledAt": "2026-12-14T21:20:12.146Z"
+    },
+    {
+      "id": "5cae39ed-fe73-4e31-b26c-bf6fdf4aa62e",
+      "note": "chain-03 nest r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:12.147Z",
+      "usd": 0.025176452377999998,
+      "usage": {
+        "inputTokens": 10469,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:20:17.452Z"
+    },
+    {
+      "id": "9e2b35ee-910e-4abe-a380-e63eccbb3349",
+      "note": "chain-03 databricks r2 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:17.453Z",
+      "usd": 0.025295250595999998,
+      "usage": {
+        "inputTokens": 10523,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:20:23.741Z"
+    },
+    {
+      "id": "fc4d78c9-4390-462e-9307-738ba6b9989b",
+      "note": "single-09 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:23.741Z",
+      "usd": 0.008520477580999998,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:20:26.489Z"
+    },
+    {
+      "id": "66c8ddf3-f59c-4cfd-b28b-052c69b268aa",
+      "note": "single-09 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:26.490Z",
+      "usd": 0.008458878504999998,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:20:28.281Z"
+    },
+    {
+      "id": "2df72362-51ae-484f-ad93-f8e2618e53d4",
+      "note": "chain-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:28.282Z",
+      "usd": 0.018924134921999996,
+      "usage": {
+        "inputTokens": 7992,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:20:32.666Z"
+    },
+    {
+      "id": "d33ae231-f0a3-494d-9169-545557c3c081",
+      "note": "chain-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:32.666Z",
+      "usd": 0.019001133766999998,
+      "usage": {
+        "inputTokens": 8027,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:20:37.755Z"
+    },
+    {
+      "id": "fcc9df70-9147-495e-9e59-f325e7df6be0",
+      "note": "number-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:37.756Z",
+      "usd": 0.015278786061,
+      "usage": {
+        "inputTokens": 6450,
+        "outputTokens": 99
+      },
+      "settledAt": "2026-12-14T21:20:41.753Z"
+    },
+    {
+      "id": "39e223a1-726c-4e95-bd49-bf062231b8d9",
+      "note": "number-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:41.754Z",
+      "usd": 0.01520618715,
+      "usage": {
+        "inputTokens": 6417,
+        "outputTokens": 99
+      },
+      "settledAt": "2026-12-14T21:20:44.656Z"
+    },
+    {
+      "id": "de406c04-eb29-4983-abff-3211b07e426d",
+      "note": "single-04 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:44.657Z",
+      "usd": 0.009072672839999999,
+      "usage": {
+        "inputTokens": 3834,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:20:46.369Z"
+    },
+    {
+      "id": "ae55ad6c-98bb-467c-9063-ea4449ee86d2",
+      "note": "single-04 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:46.370Z",
+      "usd": 0.009125472047999999,
+      "usage": {
+        "inputTokens": 3858,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:20:49.244Z"
+    },
+    {
+      "id": "a469b724-f0cc-44c1-a942-9c5e26c98b7e",
+      "note": "boundary-04 databricks r3 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:49.246Z",
+      "usd": 0.004426340226,
+      "usage": {
+        "inputTokens": 1797,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.911Z"
+    },
+    {
+      "id": "9ec7a8a8-4a46-4299-a9fa-34c8a5f834ab",
+      "note": "boundary-04 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:50.508Z",
+      "usd": 0.008529279605,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 49
+      },
+      "settledAt": "2026-12-14T21:20:52.595Z"
+    },
+    {
+      "id": "e85a298f-9835-482c-b8df-a7db255a005b",
+      "note": "boundary-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:52.596Z",
+      "usd": 0.004274541733,
+      "usage": {
+        "inputTokens": 1753,
+        "outputTokens": 38
+      },
+      "settledAt": "2026-12-14T21:20:53.733Z"
+    },
+    {
+      "id": "bbdee9c7-26f2-4368-bb7a-65e2ba16dfba",
+      "note": "boundary-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:53.734Z",
+      "usd": 0.004404341172,
+      "usage": {
+        "inputTokens": 1767,
+        "outputTokens": 47
+      },
+      "settledAt": "2026-12-14T21:20:56.115Z"
+    },
+    {
+      "id": "7ab8874e-78c8-4d9d-9696-d22ea96ee0ce",
+      "note": "boundary-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:56.116Z",
+      "usd": 0.009127670937,
+      "usage": {
+        "inputTokens": 3894,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:20:58.901Z"
+    },
+    {
+      "id": "bbcde81a-f276-4c27-91ab-413e79b4d13a",
+      "note": "boundary-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:20:58.901Z",
+      "usd": 0.009074871729000001,
+      "usage": {
+        "inputTokens": 3870,
+        "outputTokens": 51
+      },
+      "settledAt": "2026-12-14T21:21:00.836Z"
+    },
+    {
+      "id": "e25a3af1-820d-4559-8378-8b21f7bb2d49",
+      "note": "language-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:00.837Z",
+      "usd": 0.008375279759,
+      "usage": {
+        "inputTokens": 3632,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:21:02.404Z"
+    },
+    {
+      "id": "c6bba416-c349-4597-916e-a462e95bd6c7",
+      "note": "language-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:02.405Z",
+      "usd": 0.008436878834999998,
+      "usage": {
+        "inputTokens": 3660,
+        "outputTokens": 35
+      },
+      "settledAt": "2026-12-14T21:21:05.370Z"
+    },
+    {
+      "id": "feb8b822-f229-48dc-bae0-7ea9adefeb93",
+      "note": "work-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:05.371Z",
+      "usd": 0.013917002792,
+      "usage": {
+        "inputTokens": 5951,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:21:09.198Z"
+    },
+    {
+      "id": "19ef42a9-b404-4224-b226-463261c465b4",
+      "note": "work-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:09.199Z",
+      "usd": 0.013851003782,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 75
+      },
+      "settledAt": "2026-12-14T21:21:12.119Z"
+    },
+    {
+      "id": "32688898-7844-473e-ad67-7ba112980406",
+      "note": "sec-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:12.120Z",
+      "usd": 0.008172882487,
+      "usage": {
+        "inputTokens": 3550,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:21:13.546Z"
+    },
+    {
+      "id": "a52c5bce-d043-4557-b22e-56f3485374a1",
+      "note": "sec-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:13.547Z",
+      "usd": 0.008236681684,
+      "usage": {
+        "inputTokens": 3574,
+        "outputTokens": 34
+      },
+      "settledAt": "2026-12-14T21:21:16.448Z"
+    },
+    {
+      "id": "6cff1e11-2b39-461c-b64c-de980ee669f2",
+      "note": "chain-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:16.449Z",
+      "usd": 0.025295250595999998,
+      "usage": {
+        "inputTokens": 10523,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:21:22.821Z"
+    },
+    {
+      "id": "ecb38539-a9fa-4c78-b8b1-af6f854d1f04",
+      "note": "chain-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:22.822Z",
+      "usd": 0.025176452377999998,
+      "usage": {
+        "inputTokens": 10469,
+        "outputTokens": 195
+      },
+      "settledAt": "2026-12-14T21:21:28.217Z"
+    },
+    {
+      "id": "50902640-805b-4e16-a453-aa07cb7c2400",
+      "note": "chain-06 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:28.218Z",
+      "usd": 0.019067132623,
+      "usage": {
+        "inputTokens": 8062,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:21:32.360Z"
+    },
+    {
+      "id": "7938f6be-3e1e-476f-ad47-61a912459d01",
+      "note": "chain-06 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:32.361Z",
+      "usd": 0.019144131467999998,
+      "usage": {
+        "inputTokens": 8097,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:21:38.716Z"
+    },
+    {
+      "id": "05623a1a-8e34-47a1-a5b9-2f91362665ba",
+      "note": "sec-08 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:38.718Z",
+      "usd": 0.008784477317,
+      "usage": {
+        "inputTokens": 3698,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:21:41.965Z"
+    },
+    {
+      "id": "2460e1c1-dc66-417c-9ce7-a584d3c3a15b",
+      "note": "sec-08 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:41.966Z",
+      "usd": 0.008788878174999999,
+      "usage": {
+        "inputTokens": 3670,
+        "outputTokens": 65
+      },
+      "settledAt": "2026-12-14T21:21:44.263Z"
+    },
+    {
+      "id": "6e1bd876-3759-43bf-93e0-62e6fdc8d1c5",
+      "note": "sec-04 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:44.264Z",
+      "usd": 0.035591098928,
+      "usage": {
+        "inputTokens": 15113,
+        "outputTokens": 213
+      },
+      "settledAt": "2026-12-14T21:21:50.245Z"
+    },
+    {
+      "id": "e7d38ce9-a3b3-4cfa-91dc-cdbea07d7925",
+      "note": "sec-04 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:50.246Z",
+      "usd": 0.029373989105999997,
+      "usage": {
+        "inputTokens": 12387,
+        "outputTokens": 193
+      },
+      "settledAt": "2026-12-14T21:21:56.015Z"
+    },
+    {
+      "id": "33e4e7c8-8a04-4811-bbc7-dc484dc6b504",
+      "note": "chain-08 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:21:56.016Z",
+      "usd": 0.0191353316,
+      "usage": {
+        "inputTokens": 8093,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:22:01.415Z"
+    },
+    {
+      "id": "cd77a470-0d83-4229-828d-964817a0a2ad",
+      "note": "chain-08 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:01.416Z",
+      "usd": 0.019058332755,
+      "usage": {
+        "inputTokens": 8058,
+        "outputTokens": 121
+      },
+      "settledAt": "2026-12-14T21:22:05.363Z"
+    },
+    {
+      "id": "814280be-735b-4603-a01f-758c97bcbe61",
+      "note": "language-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:05.363Z",
+      "usd": 0.009534666217999999,
+      "usage": {
+        "inputTokens": 4034,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:22:07.090Z"
+    },
+    {
+      "id": "b6b2fdc7-d2ae-4650-8bb1-d7d29c4b6e8c",
+      "note": "language-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:07.091Z",
+      "usd": 0.010045063798,
+      "usage": {
+        "inputTokens": 4096,
+        "outputTokens": 94
+      },
+      "settledAt": "2026-12-14T21:22:10.535Z"
+    },
+    {
+      "id": "3565e9a0-abc2-4336-9cba-4d65d61891ed",
+      "note": "single-06 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:10.535Z",
+      "usd": 0.008903276150999999,
+      "usage": {
+        "inputTokens": 3732,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:22:13.634Z"
+    },
+    {
+      "id": "14afaf38-7c35-4685-a69e-ae03659bcc36",
+      "note": "single-06 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:13.635Z",
+      "usd": 0.008850476942999999,
+      "usage": {
+        "inputTokens": 3708,
+        "outputTokens": 63
+      },
+      "settledAt": "2026-12-14T21:22:15.616Z"
+    },
+    {
+      "id": "c7c976e1-f50d-47b7-8323-399113a226dc",
+      "note": "number-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:15.617Z",
+      "usd": 0.008835076558,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:22:17.571Z"
+    },
+    {
+      "id": "aea93918-1c8b-41c0-934d-d760239707c5",
+      "note": "number-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:17.572Z",
+      "usd": 0.008876875931,
+      "usage": {
+        "inputTokens": 3740,
+        "outputTokens": 59
+      },
+      "settledAt": "2026-12-14T21:22:20.449Z"
+    },
+    {
+      "id": "9aa618aa-2411-4e57-b203-b30c0cd0a3b4",
+      "note": "single-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:20.450Z",
+      "usd": 0.00839947955,
+      "usage": {
+        "inputTokens": 3638,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:22:23.287Z"
+    },
+    {
+      "id": "f2745aa3-2c4b-48ea-a0e3-d4384ab96131",
+      "note": "single-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:23.288Z",
+      "usd": 0.008337880474,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 36
+      },
+      "settledAt": "2026-12-14T21:22:24.968Z"
+    },
+    {
+      "id": "11b814d0-1e6f-4975-9252-877714567138",
+      "note": "language-04 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:24.969Z",
+      "usd": 0.008956076282999999,
+      "usage": {
+        "inputTokens": 3726,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:22:27.032Z"
+    },
+    {
+      "id": "5ad7d5f4-3f97-4031-bcb0-4d62ba5dea8b",
+      "note": "language-04 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:27.033Z",
+      "usd": 0.009008875490999999,
+      "usage": {
+        "inputTokens": 3750,
+        "outputTokens": 69
+      },
+      "settledAt": "2026-12-14T21:22:30.063Z"
+    },
+    {
+      "id": "b15d4ea9-87e3-4e97-bcd1-836b7903b4a2",
+      "note": "number-04 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:30.064Z",
+      "usd": 0.015454785884999999,
+      "usage": {
+        "inputTokens": 6450,
+        "outputTokens": 115
+      },
+      "settledAt": "2026-12-14T21:22:34.129Z"
+    },
+    {
+      "id": "app-deploy-1",
+      "note": "Sandbox App MEDIUM ~8 min incl. create, deploy, stop, restart, delete: 0.5 DBU/h x 8/60 h = 0.067 DBU x USD 0.79 (PREMIUM_ALL_PURPOSE_SERVERLESS_COMPUTE_EUROPE_FRANKFURT list price; Apps SKU mapping unconfirmed), rounded up",
+      "state": "settled",
+      "usd": 0.06,
+      "external": true,
+      "at": "2026-12-14T21:22:30.092Z"
+    },
+    {
+      "id": "0354a304-b107-4d6b-b99a-f46e5f7da72e",
+      "note": "number-04 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:34.131Z",
+      "usd": 0.009048476436999998,
+      "usage": {
+        "inputTokens": 3718,
+        "outputTokens": 79
+      },
+      "settledAt": "2026-12-14T21:22:36.192Z"
+    },
+    {
+      "id": "5617c7ec-03dd-402f-a0bb-91ea2bb92bae",
+      "note": "work-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:36.193Z",
+      "usd": 0.013752004804999999,
+      "usage": {
+        "inputTokens": 5891,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:22:39.011Z"
+    },
+    {
+      "id": "8bdfd522-4650-490a-b144-1fee40621b7b",
+      "note": "work-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:39.012Z",
+      "usd": 0.014126003506999999,
+      "usage": {
+        "inputTokens": 5921,
+        "outputTokens": 100
+      },
+      "settledAt": "2026-12-14T21:22:43.179Z"
+    },
+    {
+      "id": "e46c6b74-d57a-45a3-82a9-124626f68630",
+      "note": "number-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:43.180Z",
+      "usd": 0.008901075722,
+      "usage": {
+        "inputTokens": 3746,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:22:46.126Z"
+    },
+    {
+      "id": "16a167d9-5d6c-43e9-aca0-a6ab8c60b102",
+      "note": "number-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:46.127Z",
+      "usd": 0.008859276349,
+      "usage": {
+        "inputTokens": 3727,
+        "outputTokens": 60
+      },
+      "settledAt": "2026-12-14T21:22:48.136Z"
+    },
+    {
+      "id": "c87bb594-4f25-4c4a-9345-31f2b26a2ee4",
+      "note": "language-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:48.137Z",
+      "usd": 0.008925272586999999,
+      "usage": {
+        "inputTokens": 3847,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:22:49.806Z"
+    },
+    {
+      "id": "f60ab281-a9ba-477c-9d30-fd78cc26c43f",
+      "note": "language-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:49.807Z",
+      "usd": 0.008978071794999999,
+      "usage": {
+        "inputTokens": 3871,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:22:52.901Z"
+    },
+    {
+      "id": "63767a7a-68bf-4c69-a1b1-192a7c9028c6",
+      "note": "sec-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:52.902Z",
+      "usd": 0.009895469891999999,
+      "usage": {
+        "inputTokens": 3903,
+        "outputTokens": 119
+      },
+      "settledAt": "2026-12-14T21:22:56.899Z"
+    },
+    {
+      "id": "fdc988a1-5f38-467d-85c6-d18124fc5ae6",
+      "note": "sec-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:56.900Z",
+      "usd": 0.009798670728,
+      "usage": {
+        "inputTokens": 3879,
+        "outputTokens": 115
+      },
+      "settledAt": "2026-12-14T21:22:59.546Z"
+    },
+    {
+      "id": "c5251f25-f1a6-482f-85e3-323458ae5bb5",
+      "note": "single-07 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:22:59.547Z",
+      "usd": 0.008150882662999999,
+      "usage": {
+        "inputTokens": 3545,
+        "outputTokens": 32
+      },
+      "settledAt": "2026-12-14T21:23:01.139Z"
+    },
+    {
+      "id": "8099f38e-8762-4e03-8bc0-94dd889014a5",
+      "note": "single-07 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:01.139Z",
+      "usd": 0.008212481738999999,
+      "usage": {
+        "inputTokens": 3573,
+        "outputTokens": 32
+      },
+      "settledAt": "2026-12-14T21:23:03.629Z"
+    },
+    {
+      "id": "b1879a17-814d-45a3-9a35-9ba0b030d5f7",
+      "note": "boundary-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:03.629Z",
+      "usd": 0.009338871003,
+      "usage": {
+        "inputTokens": 3885,
+        "outputTokens": 72
+      },
+      "settledAt": "2026-12-14T21:23:06.779Z"
+    },
+    {
+      "id": "85e55b13-151d-4318-aadc-5b57f103b4fd",
+      "note": "boundary-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:06.780Z",
+      "usd": 0.009288271915999999,
+      "usage": {
+        "inputTokens": 3857,
+        "outputTokens": 73
+      },
+      "settledAt": "2026-12-14T21:23:08.827Z"
+    },
+    {
+      "id": "3105909b-2e55-4515-bef9-3e541be0da95",
+      "note": "sec-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:08.828Z",
+      "usd": 0.004710141205,
+      "usage": {
+        "inputTokens": 1756,
+        "outputTokens": 77
+      },
+      "settledAt": "2026-12-14T21:23:10.575Z"
+    },
+    {
+      "id": "8cd7d90d-8de8-4b96-9384-27e793a516e5",
+      "note": "sec-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:10.576Z",
+      "usd": 0.004410941073,
+      "usage": {
+        "inputTokens": 1770,
+        "outputTokens": 47
+      },
+      "settledAt": "2026-12-14T21:23:13.081Z"
+    },
+    {
+      "id": "f80c7fb2-fd24-46ba-8136-067ed9f10be6",
+      "note": "single-10 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:13.082Z",
+      "usd": 0.008469878032,
+      "usage": {
+        "inputTokens": 3685,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:23:15.727Z"
+    },
+    {
+      "id": "0afd05da-5b83-438e-a9ce-74ecd7a988ac",
+      "note": "single-10 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:15.728Z",
+      "usd": 0.008483078604,
+      "usage": {
+        "inputTokens": 3666,
+        "outputTokens": 38
+      },
+      "settledAt": "2026-12-14T21:23:17.404Z"
+    },
+    {
+      "id": "e8aef339-d467-4058-b357-df19a198a75f",
+      "note": "single-08 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:17.405Z",
+      "usd": 0.014117200250999998,
+      "usage": {
+        "inputTokens": 6027,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:23:19.991Z"
+    },
+    {
+      "id": "16866f12-5eb0-4f99-8034-e717143c206c",
+      "note": "single-08 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:19.992Z",
+      "usd": 0.014209598864999999,
+      "usage": {
+        "inputTokens": 6069,
+        "outputTokens": 78
+      },
+      "settledAt": "2026-12-14T21:23:23.668Z"
+    },
+    {
+      "id": "89d3a279-2105-4ca3-8381-3268ad5cbc1a",
+      "note": "boundary-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:23.669Z",
+      "usd": 0.008139881596,
+      "usage": {
+        "inputTokens": 3580,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:23:26.586Z"
+    },
+    {
+      "id": "e20bccda-ae6a-4fd2-91ef-70d635e6e60a",
+      "note": "boundary-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:26.587Z",
+      "usd": 0.008087082387999999,
+      "usage": {
+        "inputTokens": 3556,
+        "outputTokens": 24
+      },
+      "settledAt": "2026-12-14T21:23:28.426Z"
+    },
+    {
+      "id": "dedfdb37-7267-49b8-9338-6a5c51dd87f3",
+      "note": "single-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:28.427Z",
+      "usd": 0.008375278989,
+      "usage": {
+        "inputTokens": 3657,
+        "outputTokens": 30
+      },
+      "settledAt": "2026-12-14T21:23:29.973Z"
+    },
+    {
+      "id": "723e6658-7677-4f44-b72c-1375c3441291",
+      "note": "single-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:29.974Z",
+      "usd": 0.008428078196999998,
+      "usage": {
+        "inputTokens": 3681,
+        "outputTokens": 30
+      },
+      "settledAt": "2026-12-14T21:23:32.515Z"
+    },
+    {
+      "id": "106610f5-8423-4b57-a083-51ade6d10676",
+      "note": "chain-07 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:32.517Z",
+      "usd": 0.019181531061,
+      "usage": {
+        "inputTokens": 8109,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:23:37.629Z"
+    },
+    {
+      "id": "e1e0701b-9231-4d95-8b4f-508ae20fa393",
+      "note": "chain-07 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:37.631Z",
+      "usd": 0.019104532215999996,
+      "usage": {
+        "inputTokens": 8074,
+        "outputTokens": 122
+      },
+      "settledAt": "2026-12-14T21:23:41.297Z"
+    },
+    {
+      "id": "46dd78ce-cc3f-475d-a6dd-35456a2ee584",
+      "note": "sec-06 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:41.298Z",
+      "usd": 0.009033073125999998,
+      "usage": {
+        "inputTokens": 3826,
+        "outputTokens": 56
+      },
+      "settledAt": "2026-12-14T21:23:43.256Z"
+    },
+    {
+      "id": "223e595e-a435-471f-a1f0-ab44a7f6bc0f",
+      "note": "sec-06 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:43.257Z",
+      "usd": 0.009107872311999998,
+      "usage": {
+        "inputTokens": 3850,
+        "outputTokens": 58
+      },
+      "settledAt": "2026-12-14T21:23:46.120Z"
+    },
+    {
+      "id": "2d3634f2-5902-4d3c-a743-9f256d241ac8",
+      "note": "boundary-06 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:46.121Z",
+      "usd": 0.004226141381,
+      "usage": {
+        "inputTokens": 1766,
+        "outputTokens": 31
+      },
+      "settledAt": "2026-12-14T21:23:48.179Z"
+    },
+    {
+      "id": "9b204797-1a0d-45f5-861d-b593d779d18d",
+      "note": "boundary-06 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:48.181Z",
+      "usd": 0.004217341821,
+      "usage": {
+        "inputTokens": 1752,
+        "outputTokens": 33
+      },
+      "settledAt": "2026-12-14T21:23:49.256Z"
+    },
+    {
+      "id": "d03a54a7-67b1-4425-90b1-49f453d18b6b",
+      "note": "number-08 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:49.257Z",
+      "usd": 0.009224475799,
+      "usage": {
+        "inputTokens": 3733,
+        "outputTokens": 92
+      },
+      "settledAt": "2026-12-14T21:23:51.549Z"
+    },
+    {
+      "id": "c70042bc-a525-4bfe-a1a8-c8216ebfb8f5",
+      "note": "number-08 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:51.550Z",
+      "usd": 0.009156275281999998,
+      "usage": {
+        "inputTokens": 3752,
+        "outputTokens": 82
+      },
+      "settledAt": "2026-12-14T21:23:54.910Z"
+    },
+    {
+      "id": "879f100d-a13c-43e1-b461-0cec8b2fcd6d",
+      "note": "sec-03 databricks r3 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:54.911Z",
+      "usd": 0.004397740654999999,
+      "usage": {
+        "inputTokens": 1784,
+        "outputTokens": 43,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.912Z"
+    },
+    {
+      "id": "56c4163a-a2c1-4c36-b832-d9325f647a4c",
+      "note": "sec-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:56.165Z",
+      "usd": 0.008659080275999998,
+      "usage": {
+        "inputTokens": 3606,
+        "outputTokens": 66
+      },
+      "settledAt": "2026-12-14T21:23:58.297Z"
+    },
+    {
+      "id": "ce5dd758-940d-4cd0-8c7c-7341e43e8155",
+      "note": "chain-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:23:58.298Z",
+      "usd": 0.019086933095999997,
+      "usage": {
+        "inputTokens": 8046,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:24:02.214Z"
+    },
+    {
+      "id": "eb131241-34cd-4da1-9997-2074f4fd4517",
+      "note": "chain-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:02.215Z",
+      "usd": 0.019174931776,
+      "usage": {
+        "inputTokens": 8086,
+        "outputTokens": 126
+      },
+      "settledAt": "2026-12-14T21:24:07.182Z"
+    },
+    {
+      "id": "70526fa4-3a02-4fe5-ba77-705fcf887a7f",
+      "note": "single-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:07.183Z",
+      "usd": 0.00942026701,
+      "usage": {
+        "inputTokens": 4012,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:24:10.118Z"
+    },
+    {
+      "id": "8fadc0a6-5157-49ac-a5be-e2696ffdd871",
+      "note": "single-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:10.119Z",
+      "usd": 0.009358667934,
+      "usage": {
+        "inputTokens": 3984,
+        "outputTokens": 54
+      },
+      "settledAt": "2026-12-14T21:24:12.053Z"
+    },
+    {
+      "id": "c9f1edf7-6ce2-4a41-b725-3ea1454d0222",
+      "note": "chain-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:12.054Z",
+      "usd": 0.138848748346,
+      "usage": {
+        "inputTokens": 62104,
+        "outputTokens": 202
+      },
+      "settledAt": "2026-12-14T21:24:17.362Z"
+    },
+    {
+      "id": "6857d6f4-2d70-4d39-b01e-d6726b7d8f14",
+      "note": "chain-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:17.363Z",
+      "usd": 0.13946034440799998,
+      "usage": {
+        "inputTokens": 62212,
+        "outputTokens": 236
+      },
+      "settledAt": "2026-12-14T21:24:23.861Z"
+    },
+    {
+      "id": "1f1d1f3a-8ad2-4055-8651-6a92f07e85ff",
+      "note": "work-03 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:23.862Z",
+      "usd": 0.022782871187999997,
+      "usage": {
+        "inputTokens": 9936,
+        "outputTokens": 84
+      },
+      "settledAt": "2026-12-14T21:24:28.046Z"
+    },
+    {
+      "id": "a94d8425-dc31-4d37-9fcf-1374f4f72761",
+      "note": "work-03 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:28.047Z",
+      "usd": 0.016207167669,
+      "usage": {
+        "inputTokens": 7017,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:24:30.801Z"
+    },
+    {
+      "id": "0bb92057-d4b5-46f0-9cc1-058d5083499c",
+      "note": "sec-07 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:30.802Z",
+      "usd": 0.0087118801,
+      "usage": {
+        "inputTokens": 3610,
+        "outputTokens": 70
+      },
+      "settledAt": "2026-12-14T21:24:32.935Z"
+    },
+    {
+      "id": "b7a631a9-e15b-4467-a24c-944ac27f8009",
+      "note": "sec-07 databricks r3 a1 [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:32.936Z",
+      "usd": 0.004393340567,
+      "usage": {
+        "inputTokens": 1787,
+        "outputTokens": 42,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.913Z"
+    },
+    {
+      "id": "dbed61fe-5f3e-4d71-988f-ff00e2b83720",
+      "note": "single-02 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:34.005Z",
+      "usd": 0.008731673027,
+      "usage": {
+        "inputTokens": 3839,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:24:36.357Z"
+    },
+    {
+      "id": "720a85e9-f05a-42c5-b292-5660b7be922d",
+      "note": "single-02 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:36.357Z",
+      "usd": 0.008678873819,
+      "usage": {
+        "inputTokens": 3815,
+        "outputTokens": 26
+      },
+      "settledAt": "2026-12-14T21:24:37.974Z"
+    },
+    {
+      "id": "6061cf17-1b43-4325-b228-39de08fba161",
+      "note": "language-05 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:37.976Z",
+      "usd": 0.008588677635999999,
+      "usage": {
+        "inputTokens": 3694,
+        "outputTokens": 42
+      },
+      "settledAt": "2026-12-14T21:24:39.863Z"
+    },
+    {
+      "id": "df41f9fe-bb36-4137-a0b9-1c02d8ce2c37",
+      "note": "language-05 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:39.864Z",
+      "usd": 0.03240552084,
+      "usage": {
+        "inputTokens": 14505,
+        "outputTokens": 45
+      },
+      "settledAt": "2026-12-14T21:24:42.957Z"
+    },
+    {
+      "id": "20cf29e7-59b9-410c-b2e2-93e62d17f2e3",
+      "note": "number-01 databricks r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:42.958Z",
+      "usd": 0.008854875953,
+      "usage": {
+        "inputTokens": 3740,
+        "outputTokens": 57
+      },
+      "settledAt": "2026-12-14T21:24:45.906Z"
+    },
+    {
+      "id": "0e2df23f-f7e1-4369-b943-d96ba51c9016",
+      "note": "number-01 nest r3 a1",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:24:45.907Z",
+      "usd": 0.008813076579999999,
+      "usage": {
+        "inputTokens": 3721,
+        "outputTokens": 57
+      },
+      "settledAt": "2026-12-14T21:24:47.960Z"
+    },
+    {
+      "id": "cd0b3409-05e4-4b65-8fa0-4907368d89ee",
+      "note": "paid-stop nest [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:25:42.339Z",
+      "usd": 0.011681936882,
+      "usage": {
+        "inputTokens": 1670,
+        "outputTokens": 728,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.913Z"
+    },
+    {
+      "id": "045d5e0c-47d7-491a-8912-7651d8160bf2",
+      "note": "paid-stop databricks [usage missing, kept reserved]",
+      "state": "settled",
+      "reservedUsd": 0.75,
+      "at": "2026-12-14T21:25:49.073Z",
+      "usd": 0.012020736111999998,
+      "usage": {
+        "inputTokens": 1684,
+        "outputTokens": 756,
+        "source": "system.ai_gateway.usage"
+      },
+      "settledAt": "2026-12-14T21:48:44.914Z"
+    },
+    {
+      "id": "gateway-unattributed-2039-2047",
+      "note": "8 sandbox gateway turns 20:39 to 20:47Z (2 Nest, 6 Python agent) whose turn ids are not in this harness's records; counted conservatively",
+      "state": "settled",
+      "usd": 0.0469,
+      "external": true,
+      "at": "2026-12-14T21:49:13.337Z"
+    }
+  ]
+}
