@@ -79,7 +79,7 @@ export function MacroCellComponent({
   const macroName = macroData?.name;
   const rawCode = useSnapshot ? snapshot.code : (macroData?.code ?? null);
   const macroCode = useMemo(() => {
-    if (!rawCode) return null;
+    if (rawCode == null) return null;
     try {
       return decodeBase64Text(rawCode);
     } catch {
@@ -95,6 +95,7 @@ export function MacroCellComponent({
   // here exactly as they can on its own page.
   const canUpdateMacro = macroData?.capabilities.canUpdate ?? false;
   const isEditable = canUpdateMacro && !readOnly;
+  const unreadable = rawCode != null && macroCode == null;
   // Read-only purely because the viewer may not update this macro (not because
   // the cell is rendered from a pinned snapshot or in a read-only host).
   const isReadOnlyWithoutUpdate = !useSnapshot && !readOnly && !!macroData && !canUpdateMacro;
@@ -114,25 +115,9 @@ export function MacroCellComponent({
   const registerDraftMacro = useContext(DraftMacroContext);
   const displayedCode = localCode ?? macroCode;
   useLayoutEffect(() => {
-    if (
-      !registerDraftMacro ||
-      useSnapshot ||
-      macroLoading ||
-      macroCode == null ||
-      displayedCode == null
-    )
-      return;
+    if (!registerDraftMacro || useSnapshot || displayedCode == null) return;
     return registerDraftMacro(cell.id, { macroId, language: displayLanguage, code: displayedCode });
-  }, [
-    registerDraftMacro,
-    useSnapshot,
-    macroLoading,
-    macroCode,
-    cell.id,
-    macroId,
-    displayLanguage,
-    displayedCode,
-  ]);
+  }, [registerDraftMacro, useSnapshot, cell.id, macroId, displayLanguage, displayedCode]);
 
   // Mirror the protocol cell: persist via the shared `useAutosave` hook so a
   // failed save surfaces a toast and the indicator flips to "error" instead of
@@ -154,7 +139,7 @@ export function MacroCellComponent({
     value: localCode ?? "",
     toKey: (code) => code,
     save,
-    enabled: isEditable && localCode != null,
+    enabled: isEditable && (localCode != null || unreadable),
   });
 
   // Another cell can save this same macro. Only replace a clean editor, and
@@ -399,18 +384,25 @@ export function MacroCellComponent({
         <div className="flex items-center justify-center py-6">
           <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
         </div>
-      ) : displayedCode != null ? (
-        <WorkbookCodeEditor
-          value={displayedCode}
-          onChange={isEditable ? setLocalCode : undefined}
-          language={displayLanguage}
-          minHeight={isEditable ? "120px" : "80px"}
-          maxHeight={isEditable ? "500px" : "400px"}
-          readOnly={!isEditable}
-          syntaxLinting={isEditable}
-        />
       ) : (
-        <p className="text-muted-foreground px-3 py-4 text-xs">Could not load macro code</p>
+        <>
+          {macroCode == null && (
+            <p role="alert" className="text-muted-foreground px-3 py-4 text-xs">
+              Could not load macro code
+            </p>
+          )}
+          {(displayedCode != null || (isEditable && unreadable)) && (
+            <WorkbookCodeEditor
+              value={displayedCode ?? ""}
+              onChange={isEditable ? setLocalCode : undefined}
+              language={displayLanguage}
+              minHeight={isEditable ? "120px" : "80px"}
+              maxHeight={isEditable ? "500px" : "400px"}
+              readOnly={!isEditable}
+              syntaxLinting={isEditable}
+            />
+          )}
+        </>
       )}
     </CellWrapper>
   );

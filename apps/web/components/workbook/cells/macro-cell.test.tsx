@@ -102,16 +102,51 @@ describe("MacroCellComponent", () => {
     });
   });
 
-  it("does not register an error message as source if decoding fails", async () => {
+  it("lets an owner replace unreadable code and only registers their edit", async () => {
+    const user = userEvent.setup();
     server.mount(contract.macros.getMacro, { body: { ...baseMacro, code: "%%%" } });
-    const register = vi.fn();
+    const register = vi.fn(() => vi.fn());
+    const update = server.mount(contract.macros.updateMacro, { body: baseMacro });
     render(
       <DraftMacroContext.Provider value={register}>
         <MacroCellComponent cell={cell} onUpdate={vi.fn()} onDelete={vi.fn()} />
       </DraftMacroContext.Provider>,
     );
     expect(await screen.findByText("Could not load macro code")).toBeInTheDocument();
+    const editor = screen.getByRole("textbox");
+    expect(editor).toHaveValue("");
     expect(register).not.toHaveBeenCalled();
+    await user.type(editor, "x");
+    expect(register).toHaveBeenLastCalledWith(cell.id, expect.objectContaining({ code: "x" }));
+    await waitFor(() => expect(update.body).toEqual({ code: btoa("x") }), { timeout: 3000 });
+  });
+
+  it("keeps a displayed edit registered when the saved source becomes unreadable", async () => {
+    const queryClient = new QueryClient();
+    const user = userEvent.setup();
+    server.mount(contract.macros.getMacro, { body: baseMacro });
+    server.mount(contract.macros.updateMacro, { status: 400 });
+    const drafts = new Map<string, DraftMacro>();
+    render(
+      <DraftMacroContext.Provider
+        value={(id, draft) => {
+          drafts.set(id, draft);
+          return () => {
+            drafts.delete(id);
+          };
+        }}
+      >
+        <MacroCellComponent cell={cell} onUpdate={vi.fn()} onDelete={vi.fn()} />
+      </DraftMacroContext.Provider>,
+      { queryClient },
+    );
+    const editor = await screen.findByRole("textbox");
+    await user.type(editor, " # local");
+    server.mount(contract.macros.getMacro, { body: { ...baseMacro, code: "%%%" } });
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("Could not load macro code")).toBeInTheDocument();
+    expect(editor).toHaveValue("print('hello') # local");
+    expect(drafts.get(cell.id)?.code).toBe("print('hello') # local");
   });
 
   it("updates clean siblings after a save but keeps pending and failed edits", async () => {
