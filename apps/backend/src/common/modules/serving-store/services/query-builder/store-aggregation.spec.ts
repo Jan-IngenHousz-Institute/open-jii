@@ -535,7 +535,30 @@ describe("StoreAggregation", () => {
       storeRead("rowCumsumCapped"),
     ],
     ["rows read as they are", { aggregation: undefined, columns: ["id", "v"] }],
-  ])("counts no total in %s", (_case, read: Partial<StoreQueryParams>) => {
+    [
+      "an aggregate with an output under the total's name",
+      {
+        aggregation: {
+          groupBy: [{ column: "device_name" }],
+          functions: [{ column: "*", function: "count", alias: "__total_rows" }],
+        },
+        ordering: undefined,
+      },
+    ],
+    [
+      "an aggregate grouped by a payload field under the total's name",
+      {
+        variants: [
+          { columnName: "macro_output", schema: "OBJECT<__total_rows: STRING>", suffix: "output" },
+        ],
+        aggregation: {
+          groupBy: [{ column: "__total_rows" }],
+          functions: [{ column: "*", function: "count" }],
+        },
+        ordering: undefined,
+      },
+    ],
+  ] satisfies [string, Partial<StoreQueryParams>][])("counts no total in %s", (_case, read) => {
     const query = adapter.buildExperimentQuery({ ...storeRead("groupedStats"), ...read });
 
     assertSuccess(query);
@@ -2638,6 +2661,23 @@ describe("StoreAggregation against a store", () => {
       ]);
       expect(data.totalRows).toBe(4);
       expect(counted.value.rows).toEqual([["4"]]);
+    });
+
+    it("answers a chart whose own output takes the total's name, uncounted", async () => {
+      const data = await rowsOf({
+        ...read,
+        aggregation: {
+          groupBy: [{ column: "device_name" }],
+          functions: [{ column: "*", function: "count", alias: "__total_rows" }],
+        },
+      });
+
+      expect(data.rows).toEqual([
+        ["A", "1"],
+        ["B", "1"],
+        ["C", "1"],
+      ]);
+      expect(data.totalRows).toBe(3);
     });
   });
 

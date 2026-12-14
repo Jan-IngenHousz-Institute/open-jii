@@ -72,10 +72,7 @@ const DEVICE_CLIENT_IDS = "__device_client_ids";
 const DEVICE_SERIALS = "__device_serials";
 const FLAGGED_ROW_IDS = "__flagged_row_ids";
 
-/**
- * The name each row of a counted aggregate carries its total under, which no payload field may
- * take either.
- */
+/** The name each row of a counted aggregate carries its total under. */
 export const TOTAL_ROWS = "__total_rows";
 
 const CUSTOM_METADATA = "custom_metadata";
@@ -129,7 +126,6 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     DEVICE_CLIENT_IDS,
     DEVICE_SERIALS,
     FLAGGED_ROW_IDS,
-    TOTAL_ROWS,
   ];
 
   private experiment = "";

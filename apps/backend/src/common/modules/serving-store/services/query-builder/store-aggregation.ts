@@ -86,9 +86,12 @@ export class StoreAggregation {
       (output) => this.outputColumns(output, inner).find(({ name }) => name === output.name)?.type,
     );
     // An aggregate holds every group before it sorts and stops, so it counts them there at little
-    // cost. A read that keeps its rows may read only the first ones, which leaves its count to a
-    // read of its own.
-    const isCounted = page.limit !== undefined && !keepsEveryRow(this.aggregation);
+    // cost. A read that keeps its rows may read only the first ones, and one that already holds a
+    // column or an output under the total's name cannot carry it; both leave the count to a read
+    // of its own.
+    const aliases = (this.aggregation.functions ?? []).map(({ alias }) => alias);
+    const isNameFree = ![...names, ...aliases].includes(TOTAL_ROWS);
+    const isCounted = page.limit !== undefined && !keepsEveryRow(this.aggregation) && isNameFree;
     if (isCounted) {
       dialect.countAggregateRows();
     }

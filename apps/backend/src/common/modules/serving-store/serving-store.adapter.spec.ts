@@ -363,6 +363,19 @@ describe("ServingStoreAdapter", () => {
     expect(cut.value).toMatchObject({ rows: [], totalRows: 5, truncated: true });
   });
 
+  it("gives a counted read that returns no row a total of 0", async () => {
+    storeSends([]);
+
+    const empty = await adapter.executeQuery({
+      sql: "SELECT …",
+      columns: [{ name: "device_name", type: "STRING" }],
+      carriesTotal: true,
+    });
+
+    assertSuccess(empty);
+    expect(empty.value).toMatchObject({ rows: [], totalRows: 0, truncated: false });
+  });
+
   it.each([
     ["page", { columns: ["id"] }],
     [
