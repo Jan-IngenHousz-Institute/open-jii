@@ -38,8 +38,12 @@ describe("ListCalibrationDefinitions", () => {
     render(<ListCalibrationDefinitions />);
     await screen.findByText("PAR bench");
 
-    await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
 
     expect(screen.getByText("Factory bench")).toBeInTheDocument();
     expect(screen.queryByText("PAR bench")).toBeNull();
@@ -57,13 +61,63 @@ describe("ListCalibrationDefinitions", () => {
     await screen.findByText("PAR bench");
     expect(screen.queryByRole("button", { name: "common.clearFilters" })).toBeNull();
 
-    await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByText("PAR bench")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "common.clearFilters" }));
     expect(await screen.findByText("PAR bench")).toBeInTheDocument();
     expect(screen.getByText("Factory bench")).toBeInTheDocument();
+  });
+
+  it("sorts by name and resets to server order", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [
+        createCalibrationDefinitionSummary({ name: "Zebra" }),
+        createCalibrationDefinitionSummary({ name: "Alpha" }),
+      ],
+    });
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("Zebra");
+    const names = () =>
+      within(screen.getByRole("table"))
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    expect(names()).toEqual(["Zebra", "Alpha"]);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /iot.calibration.library.columns.name: common.sortUnsorted/,
+      }),
+    );
+    expect(names()).toEqual(["Alpha", "Zebra"]);
+    await userEvent.click(screen.getByRole("button", { name: "common.resetSorting" }));
+    expect(names()).toEqual(["Zebra", "Alpha"]);
+  });
+
+  it("shows the filter empty state and recovers when cleared", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [createCalibrationDefinitionSummary({ name: "PAR bench", family: "minipar" })],
+    });
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("PAR bench");
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("iot.calibration.library.noFilterMatches")).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", {
+        name: "common.filterChip:iot.calibration.library.columns.family:Ambit",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "common.clearFilters" })[0]);
+    expect(await screen.findByText("PAR bench")).toBeInTheDocument();
   });
 
   // The description is where a procedure says what it is for, so a search reads it too.

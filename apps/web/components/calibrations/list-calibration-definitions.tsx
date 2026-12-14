@@ -1,41 +1,35 @@
 "use client";
 
+import { ListFilterBar } from "@/components/list-filter-bar";
 import { OverviewTable } from "@/components/overview-table/overview-table";
-import { OverviewToolbar } from "@/components/overview-toolbar";
+import { ResetSortingButton } from "@/components/overview-table/reset-sorting-button";
+import { resourceListFilter } from "@/components/resource-list/resource-list-filter";
 import { useCreateRequest } from "@/components/shortcuts/create-request";
 import { useAllCalibrationDefinitions } from "@/hooks/iot/useAllCalibrationDefinitions/useAllCalibrationDefinitions";
+import { useCalibrationDefinitionListState } from "@/hooks/iot/useCalibrationDefinitionListState/useCalibrationDefinitionListState";
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
 import { useLocale } from "@/hooks/useLocale";
+import { Cpu, Eye } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
-import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { Visibility } from "@repo/api/domains/visibility/visibility.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { SearchInput } from "@repo/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/select";
 
 import { getCalibrationDefinitionColumns } from "./calibration-definition-columns";
-import { untitledCalibrationName } from "./starter-definition";
-import { starterDefinition } from "./starter-definition";
+import { filterAndSortCalibrationDefinitions } from "./filter-and-sort-calibration-definitions";
+import { starterDefinition, untitledCalibrationName } from "./starter-definition";
 
-const ALL_FAMILIES = "all";
-
-/** The bench procedures anyone can run. */
 export function ListCalibrationDefinitions() {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const router = useRouter();
-  const [family, setFamily] = useState<CalibrationFamily | typeof ALL_FAMILIES>(ALL_FAMILIES);
-  const [search, setSearch] = useState("");
+  const list = useCalibrationDefinitionListState();
+  const visibilityLabel = (value: Visibility) =>
+    t(`resourceVisibility.${value}Status`, { ns: "common" });
 
   const definitions = useAllCalibrationDefinitions();
   const { mutate: create, isPending: isCreating } = useCreateCalibrationDefinition({
@@ -56,78 +50,51 @@ export function ListCalibrationDefinitions() {
   // this list as a create request.
   useCreateRequest("calibrations", createDefinition);
 
-  const needle = search.trim().toLowerCase();
-  const hasSearch = needle !== "";
-
-  function matchesSearch(name: string, description: string | null) {
-    return (
-      !hasSearch ||
-      name.toLowerCase().includes(needle) ||
-      (description ?? "").toLowerCase().includes(needle)
-    );
-  }
-
-  // Left undefined while the list is unread, so a failure reaches the table as an error
-  // rather than as an empty library.
-  const visible = definitions.data?.filter(
-    (definition) =>
-      (family === ALL_FAMILIES || definition.family === family) &&
-      matchesSearch(definition.name, definition.description),
-  );
-
-  function renderFamilyOption(option: CalibrationFamily) {
-    return (
-      <SelectItem key={option} value={option}>
-        {getSensorFamilyLabel(option)}
-      </SelectItem>
-    );
-  }
-
-  function handleFamilyChange(value: string) {
-    // Parsed, not cast: the select lists the families a calibration can name, plus "all".
-    setFamily(value === ALL_FAMILIES ? ALL_FAMILIES : zCalibrationFamily.parse(value));
-  }
+  const visible =
+    definitions.data &&
+    filterAndSortCalibrationDefinitions(definitions.data, {
+      filters: list.filters,
+      search: list.search,
+      sort: list.sort,
+      familyLabel: getSensorFamilyLabel,
+      visibilityLabel,
+      locale,
+    });
+  const hasSearch = list.search.trim() !== "";
+  const filters = [
+    resourceListFilter(list, "family", {
+      label: t("iot.calibration.library.columns.family"),
+      icon: Cpu,
+      optionLabel: getSensorFamilyLabel,
+    }),
+    resourceListFilter(list, "visibility", {
+      label: t("iot.calibration.library.columns.visibility"),
+      icon: Eye,
+      optionLabel: visibilityLabel,
+    }),
+  ];
 
   return (
     <div className="space-y-4" data-shortcut-list="">
-      <OverviewToolbar
+      <ListFilterBar
         search={
           <SearchInput
-            value={search}
-            onChange={setSearch}
+            value={list.search}
+            onChange={list.setSearch}
             placeholder={t("iot.calibration.library.searchPlaceholder")}
             clearLabel={t("iot.calibration.library.clearSearch")}
           />
         }
-        filters={
-          <>
-            <Select value={family} onValueChange={handleFamilyChange}>
-              <SelectTrigger className="md:w-50 w-full" data-shortcut-filter="">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_FAMILIES}>
-                  {t("iot.calibration.library.allFamilies")}
-                </SelectItem>
-                {zCalibrationFamily.options.map(renderFamilyOption)}
-              </SelectContent>
-            </Select>
-            {family !== ALL_FAMILIES && (
-              <Button
-                variant="ghost"
-                size="sm"
-                data-shortcut-clear=""
-                onClick={() => setFamily(ALL_FAMILIES)}
-              >
-                {t("common.clearFilters", { ns: "common" })}
-              </Button>
-            )}
-          </>
+        filters={filters}
+        onClearFilters={list.clearFilters}
+        actions={
+          <ResetSortingButton active={list.sort.length > 0} onReset={() => list.setSort([])} />
         }
       />
 
       <OverviewTable
         columns={getCalibrationDefinitionColumns(t, locale)}
+        sorting={{ sort: list.sort, onToggle: list.toggleSort }}
         items={visible}
         isLoading={definitions.isLoading}
         error={definitions.error}
@@ -136,8 +103,19 @@ export function ListCalibrationDefinitions() {
         retryLabel={t("iot.calibration.library.retry")}
         getRowKey={(definition) => definition.id}
         getRowHref={(definition) => `/${locale}/platform/calibrations/${definition.id}`}
+        emptyAction={
+          list.hasActiveFilters && (
+            <Button variant="outline" size="sm" onClick={list.clearFilters}>
+              {t("common.clearFilters", { ns: "common" })}
+            </Button>
+          )
+        }
         emptyMessage={t(
-          hasSearch ? "iot.calibration.library.noMatches" : "iot.calibration.library.empty",
+          list.hasActiveFilters
+            ? "iot.calibration.library.noFilterMatches"
+            : hasSearch
+              ? "iot.calibration.library.noMatches"
+              : "iot.calibration.library.empty",
         )}
       />
     </div>
