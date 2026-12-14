@@ -1,9 +1,10 @@
 import { OpenAPIGenerator } from "@orpc/openapi";
-import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { JSON_SCHEMA_INPUT_REGISTRY, ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import fs from "fs";
 import path from "path";
 
 import { contract } from "./contract.ts";
+import { zValidateWorkbookDraft } from "./domains/agent-change/draft.schema.ts";
 import {
   zExperimentDataFilterValue,
   zExperimentRelativeTimeWindow,
@@ -20,6 +21,8 @@ import { zWorkbookList, zWorkbookListResponse } from "./domains/workbook/workboo
 
 // Add a procedure only when its public handler ships. Browser-only actions stay private.
 const publishedAgentProcedures = new Set<string>();
+
+JSON_SCHEMA_INPUT_REGISTRY.add(zValidateWorkbookDraft.shape.cells, { type: "array", items: {} });
 
 const generator = new OpenAPIGenerator({
   schemaConverters: [new ZodToJsonSchemaConverter()],

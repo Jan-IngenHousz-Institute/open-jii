@@ -130,3 +130,24 @@ it("leaves unimplemented REST preconditions out of the reference", async () => {
   ])
     expect(spec.includes(JSON.stringify(key)), key).toBe(false);
 });
+
+describe("OpenAPI draft validation", () => {
+  it("publishes the required draft fields and the diagnostic response", async () => {
+    const { paths } = await generateOpenApiDocument();
+    for (const [path, properties] of [
+      ["/api/v1/protocols/validate", { family: { type: "string" }, code: {} }],
+      ["/api/v1/workbooks/validate", { cells: { type: "array", items: {} } }],
+    ] as const) {
+      const operation = paths?.[path]?.post;
+      expect(operation?.requestBody).toMatchObject({
+        required: true,
+        content: {
+          "application/json": { schema: { required: Object.keys(properties), properties } },
+        },
+      });
+      expect(operation?.responses["200"]).toMatchObject({
+        content: { "application/json": { schema: { required: ["ok", "diagnostics"] } } },
+      });
+    }
+  });
+});

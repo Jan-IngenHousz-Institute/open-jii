@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import { zDraftValidation, zValidateProtocolJson } from "../agent-change/draft.schema.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleMacrosBody,
@@ -32,6 +33,16 @@ export const protocolContract = {
     .route({ method: "GET", path: "/api/v1/protocols/{id}", successStatus: 200 })
     .input(zProtocolIdPathParam)
     .output(zProtocolDetail),
+  validateProtocolJson: oc
+    .route({
+      method: "POST",
+      path: "/api/v1/protocols/validate",
+      successStatus: 200,
+      description:
+        "Check MultispeQ protocol JSON without saving or running it. Unknown firmware fields produce warnings.",
+    })
+    .input(zValidateProtocolJson)
+    .output(zDraftValidation),
   createProtocol: oc
     .route({ method: "POST", path: "/api/v1/protocols", successStatus: 201 })
     .input(withoutUnsupportedWriteOptions(zCreateProtocolRequestBody))

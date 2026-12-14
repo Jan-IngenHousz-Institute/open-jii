@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import { zDraftValidation, zValidateWorkbookDraft } from "../agent-change/draft.schema.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zWorkbookVersion,
@@ -34,6 +35,16 @@ export const workbookContract = {
     .route({ method: "GET", path: "/api/v1/workbooks/{id}", successStatus: 200 })
     .input(zWorkbookIdPathParam)
     .output(zWorkbookDetail),
+  validateWorkbookDraft: oc
+    .route({
+      method: "POST",
+      path: "/api/v1/workbooks/validate",
+      successStatus: 200,
+      description:
+        "Check workbook cells, branches and access to saved protocols and macros without saving or running the draft.",
+    })
+    .input(zValidateWorkbookDraft)
+    .output(zDraftValidation),
   createWorkbook: oc
     .route({ method: "POST", path: "/api/v1/workbooks", successStatus: 201 })
     .input(withoutUnsupportedWriteOptions(zCreateWorkbookRequestBody))

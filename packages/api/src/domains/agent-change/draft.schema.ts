@@ -6,7 +6,7 @@ import { zProtocolFamily } from "../protocol/protocol.schema.ts";
 import { zWorkbookCell } from "../workbook/workbook-cells.schema.ts";
 import type { WorkbookCell } from "../workbook/workbook-cells.schema.ts";
 
-// MCP already supplies JSON. Keep the envelopes shallow until the tool checks the work limits.
+// Keep the JSON envelopes shallow until the route checks the draft size and depth.
 export const zValidateProtocolJson = z.strictObject({
   family: zProtocolFamily,
   code: z.unknown().nonoptional(),
@@ -16,6 +16,7 @@ export const zValidateWorkbookDraft = z.strictObject({
   cells: z
     .unknown()
     .refine((value): value is unknown[] => Array.isArray(value), "Expected an array of cells")
+    .nonoptional()
     .meta({ type: "array", items: {} }),
 });
 
