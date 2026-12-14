@@ -436,7 +436,10 @@ def _run_item(row_id, scope, original_keys):
         raise
     except Exception as error:
         # Even a library exception's message can call user-defined formatting.
-        message = f"{type(error).__name__}: {error}"
+        detail = str(error)
+        message = type(error).__name__
+        if detail:
+            message += f": {detail}"
         failure = {"id": row_id, "success": False, "error": message, "errorKind": "runtime_error"}
         if isinstance(error, KeyError):
             key = _missing_input_key(error, row_data, original_keys)
@@ -521,10 +524,11 @@ for item in batch_items:
     
     try:
         try:
-            signal.alarm(1)
+            # A bare except can swallow the first deadline.
+            signal.setitimer(signal.ITIMER_REAL, 1, 0.05)
             result = _run_item(row_id, scope, original_keys)
         finally:
-            signal.alarm(0)
+            signal.setitimer(signal.ITIMER_REAL, 0)
     except _ItemDeadline:
         result = json.dumps({"id": row_id, "success": False, "errorKind": "timeout",
                              "error": "TimeoutError: Script execution timed out"})

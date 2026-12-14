@@ -608,6 +608,38 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
   });
 
   describe("python input errors", () => {
+    it("repeats the deadline after a bare except and disarms it for the next row", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64(`if json.get("slow"):
+    try:
+        while True: pass
+    except:
+        pass
+    while True: pass
+output["ok"] = True`),
+        items: [
+          { id: "caught", data: { slow: true } },
+          { id: "next", data: {} },
+        ],
+        timeout: 10,
+      });
+      expect(response.results).toMatchObject([
+        { id: "caught", errorKind: "timeout" },
+        { id: "next", success: true, output: { ok: true } },
+      ]);
+    });
+
+    it("omits the separator when a Python exception has no message", async () => {
+      const response = await invoke(PYTHON_PORT, {
+        script: b64("raise ValueError()"),
+        items: [{ id: "empty", data: {} }],
+      });
+      expect(response.results[0]).toMatchObject({
+        errorKind: "runtime_error",
+        error: "ValueError",
+      });
+    });
+
     it("distinguishes library timeouts and bounds error formatting and output serialization", () => {
       // Supply a test helper in a separate interpreter without extending the macro's builtins.
       const probe = `
@@ -643,14 +675,10 @@ data.write_text(json.dumps([{"id": case, "data": {"case": case}}
 sys.argv = ["/var/task/wrappers/wrapper.py", str(script), str(data)]
 runpy.run_path(sys.argv[0])
 `;
-      const run = spawnSync(
-        "docker",
-        ["exec", containerName("python"), "python3", "-c", probe],
-        {
-          encoding: "utf8",
-          timeout: 15000,
-        },
-      );
+      const run = spawnSync("docker", ["exec", containerName("python"), "python3", "-c", probe], {
+        encoding: "utf8",
+        timeout: 15000,
+      });
       expect(run.status).toBe(0);
       const envelope = JSON.parse(run.stdout) as Envelope;
       expect(envelope.results).toMatchObject([
