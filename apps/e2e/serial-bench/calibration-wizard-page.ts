@@ -27,10 +27,20 @@ export class CalibrationWizardPage {
     return devicePath.slice(devicePath.lastIndexOf("/") + 1);
   }
 
-  /** How many approved bench sessions of this procedure the open Calibration tab lists. */
+  /**
+   * How many approved bench sessions of this procedure the open Calibration tab lists. It
+   * counts once the list names a session of the procedure, which the seed guarantees, so a
+   * list still loading is never read as empty.
+   */
   async approvedSessions(procedure: RegExp): Promise<number> {
-    const sessions = this.page.getByRole("listitem").getByRole("button", { name: procedure });
-    await expect(this.page.getByRole("listitem").getByRole("button").first()).toBeVisible();
+    const card = this.page
+      .locator("div")
+      .filter({ has: this.page.getByText("Bench sessions", { exact: true }) })
+      .filter({ has: this.page.getByRole("list") })
+      .last();
+    const sessions = card.getByRole("listitem").getByRole("button", { name: procedure });
+    await expect(sessions.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
+
     return sessions.filter({ hasText: "Approved" }).count();
   }
 
