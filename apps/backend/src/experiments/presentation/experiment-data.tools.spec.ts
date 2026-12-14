@@ -1,7 +1,11 @@
+import { BadRequestException } from "@nestjs/common";
+
 import { zReadExperimentRowsToolInput } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 
+import { CanAccessGuard } from "../../authorization/can-access.guard";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import { privateRead } from "../../common/utils/private-read";
+import { OPERATION_CANCELLED_STATUS } from "../../mcp/internal-operation-dispatch";
 import { McpCaller } from "../../mcp/mcp-caller";
 import { TestHarness } from "../../test/test-harness";
 import { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
@@ -24,6 +28,7 @@ describe("ExperimentDataTools", () => {
   beforeEach(async () => {
     await app.beforeEach();
     vi.spyOn(app.module.get(McpCaller), "resolve").mockResolvedValue(user);
+    vi.spyOn(CanAccessGuard.prototype, "decide").mockResolvedValue(undefined);
     vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor").mockResolvedValue(
       "warehouse",
     );
@@ -109,6 +114,42 @@ describe("ExperimentDataTools", () => {
     expect(source).not.toHaveBeenCalled();
   });
 
+  it("does not restart the deadline between caller lookup and authorization", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(app.module.get(McpCaller), "resolve").mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(user), 15_000)),
+    );
+    const access = vi
+      .spyOn(CanAccessGuard.prototype, "decide")
+      .mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 16_000)));
+    const source = vi.spyOn(app.module.get(ExperimentDataSourceService), "sourceFor");
+    const promise = app.module.get(ExperimentDataTools).listExperimentTables({ id }, context);
+    const refusal = expect(promise).rejects.toMatchObject({ status: 504 });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await refusal;
+    expect(access).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(source).not.toHaveBeenCalled();
+  });
+
+  it.each(["MCP", "HTTP"])(
+    "cancels a stalled read when only the %s signal fires",
+    async (transport) => {
+      const mcp = new AbortController();
+      const http = new AbortController();
+      const requestInfo = new Request("http://localhost/mcp", { signal: http.signal });
+      const read = vi
+        .spyOn(app.module.get(GetExperimentDataUseCase), "execute")
+        .mockImplementation(() => new Promise(() => undefined));
+      const promise = app.module
+        .get(ExperimentDataTools)
+        .readExperimentRows(input, { signal: mcp.signal, requestInfo });
+      await vi.waitFor(() => expect(read).toHaveBeenCalled());
+      (transport === "MCP" ? mcp : http).abort();
+      await expect(promise).rejects.toMatchObject({ status: OPERATION_CANCELLED_STATUS });
+    },
+  );
+
   it("applies one 30-second budget to the listing and the read, aborting a stalled query", async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;
@@ -144,6 +185,7 @@ describe("ExperimentDataTools", () => {
     read
       .mockResolvedValueOnce(failure(AppError.internal("SELECT secret-filter")))
       .mockRejectedValueOnce(new SyntaxError("secret-cell"))
+      .mockRejectedValueOnce(new BadRequestException("secret-filter"))
       .mockResolvedValueOnce(
         success([
           {
@@ -158,7 +200,7 @@ describe("ExperimentDataTools", () => {
           },
         ]),
       );
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       await expect(tools.readExperimentRows(input, context)).rejects.toThrow(
         /^Could not read the experiment data. Try again later\.$/,
       );

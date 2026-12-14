@@ -11,11 +11,15 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { CanAccess } from "../../authorization/can-access.decorator";
 import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
 
-type CallerContext = Pick<McpContext, "authInfo" | "signal">;
+type CallerContext = Pick<McpContext, "authInfo" | "signal" | "requestInfo">;
+
+// A disconnect during 2025 server setup may only abort the HTTP request.
+function callerSignal({ signal, requestInfo }: CallerContext) {
+  return requestInfo ? AbortSignal.any([signal, requestInfo.signal]) : signal;
+}
 
 @Injectable()
 export class ExperimentDataTools {
@@ -24,7 +28,6 @@ export class ExperimentDataTools {
     private readonly data: ReadAgentExperimentDataUseCase,
   ) {}
 
-  @CanAccess({ resource: "experiment", action: "read" })
   @Tool({
     ...TOOL_REGISTRY.list_experiment_tables,
     inputSchema: zListExperimentTablesToolInput,
@@ -37,13 +40,12 @@ export class ExperimentDataTools {
     const result = await this.data.listTables(
       id,
       () => this.caller.resolve(context),
-      context.signal,
+      callerSignal(context),
     );
     if (result.isFailure()) throwMcpFailure(result);
     return result.value;
   }
 
-  @CanAccess({ resource: "experiment", action: "read" })
   @Tool({
     ...TOOL_REGISTRY.read_experiment_rows,
     inputSchema: zReadExperimentRowsToolInput,
@@ -56,7 +58,7 @@ export class ExperimentDataTools {
     const result = await this.data.readRows(
       input,
       () => this.caller.resolve(context),
-      context.signal,
+      callerSignal(context),
     );
     if (result.isFailure()) throwMcpFailure(result);
     return result.value;
