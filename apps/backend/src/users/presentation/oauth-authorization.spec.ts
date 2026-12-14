@@ -355,11 +355,6 @@ describe("OAuth authorization server", () => {
     const requested = [...scopes, MCP_SCOPES.write];
     const { clientId } = await seedClient({ scopes: requested });
     await db.insert(oauthClientResources).values({ clientId, resourceId: mcpResource });
-    const workbook = await testApp.createWorkbook({
-      createdBy: userId,
-      name: "Original",
-      visibility: "private",
-    });
     async function approveScopes(selected: string[]) {
       const { location, verifier } = await authorize(clientId, cookie, {
         scope: requested.join(" "),
@@ -382,20 +377,21 @@ describe("OAuth authorization server", () => {
     const token = await approveScopes(requested);
     const [{ id }] = await listConsents(cookie);
     const client = await connectMcpClient(testApp.application, { token });
-    const edit = () =>
+    const create = (idempotencyKey = randomUUID()) =>
       client.callTool({
         name: TOOL_REGISTRY.call_operation.name,
         arguments: {
-          name: "workbooks.updateWorkbook",
-          input: { id: workbook.id, name: "Updated", expectedRevision: "1" },
+          name: "workbooks.createWorkbook",
+          idempotencyKey,
+          input: { name: "Draft", visibility: "private" },
         },
       });
     const disconnect = () => post("/oauth2/delete-consent", { id }, cookie);
     return {
       clientId,
-      workbook,
+      userId,
       client,
-      edit,
+      create,
       disconnect,
       approveScopes,
       requested,
@@ -410,7 +406,7 @@ describe("OAuth authorization server", () => {
       try {
         await app.approveScopes(scopes);
         await app.approveScopes(app.requested);
-        expect((await app.edit()).isError).toBe(true);
+        expect((await app.create()).isError).toBe(true);
         expect(
           await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
         ).toHaveLength(0);
@@ -422,18 +418,13 @@ describe("OAuth authorization server", () => {
 
   it.runIf(agentWritesEnabled)("refuses a replay after disconnect", async () => {
     const app = await writableApp();
-    const input = { name: "Draft", visibility: "private", idempotencyKey: randomUUID() };
-    const create = () =>
-      app.client.callTool({
-        name: TOOL_REGISTRY.call_operation.name,
-        arguments: { name: "workbooks.createWorkbook", input },
-      });
+    const key = randomUUID();
     try {
-      const first = await create();
+      const first = await app.create(key);
       expect(first.isError).not.toBe(true);
-      expect((await create()).structuredContent).toEqual(first.structuredContent);
+      expect((await app.create(key)).structuredContent).toEqual(first.structuredContent);
       expect((await app.disconnect()).status).toBe(200);
-      expect((await create()).isError).toBe(true);
+      expect((await app.create(key)).isError).toBe(true);
       expect(
         await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
       ).toHaveLength(1);
@@ -455,7 +446,7 @@ describe("OAuth authorization server", () => {
         return store.begin(input);
       });
       try {
-        const editing = app.edit();
+        const editing = app.create();
         await paused.pending;
         expect((await app.disconnect()).status).toBe(200);
         resume.release();
@@ -464,8 +455,8 @@ describe("OAuth authorization server", () => {
           await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
         ).toMatchObject([{ outcome: "failed" }]);
         expect(
-          await db.select().from(workbooks).where(eq(workbooks.id, app.workbook.id)),
-        ).toMatchObject([{ name: "Original" }]);
+          await db.select().from(workbooks).where(eq(workbooks.createdBy, app.userId)),
+        ).toHaveLength(0);
       } finally {
         resume.release();
         spy.mockRestore();
@@ -487,7 +478,7 @@ describe("OAuth authorization server", () => {
         return dispatch.write(...args);
       });
       try {
-        const editing = app.edit();
+        const editing = app.create();
         await paused.pending;
         let returned = false;
         const removal = app.disconnect().finally(() => {
@@ -501,7 +492,7 @@ describe("OAuth authorization server", () => {
         expect(
           await db.select().from(agentWrites).where(eq(agentWrites.clientId, app.clientId)),
         ).toMatchObject([{ outcome: "succeeded" }]);
-        expect((await app.edit()).isError).toBe(true);
+        expect((await app.create()).isError).toBe(true);
       } finally {
         resume.release();
         spy.mockRestore();

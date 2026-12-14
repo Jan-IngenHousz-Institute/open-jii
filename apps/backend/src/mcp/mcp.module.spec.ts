@@ -400,11 +400,6 @@ describe("MCP HTTP endpoint", () => {
 describe("openJII tools", () => {
   it("checks consent on each write from the same signed MCP connection", async () => {
     const userId = await app.createTestUser();
-    const workbook = await app.createWorkbook({
-      name: "Original",
-      createdBy: userId,
-      visibility: "private",
-    });
     const clientId = crypto.randomUUID();
     const scopes = [MCP_SCOPES.read, MCP_SCOPES.write];
     await app.database
@@ -428,12 +423,13 @@ describe("openJII tools", () => {
       openjii_grant_version: consent.writeGrantVersion,
     });
     const client = await connectMcpClient(app.application, { token });
-    const edit = (name: string, expectedRevision: string) =>
+    const create = (name: string) =>
       client.callTool({
         name: TOOL_REGISTRY.call_operation.name,
         arguments: {
-          name: "workbooks.updateWorkbook",
-          input: { id: workbook.id, name, expectedRevision },
+          name: "workbooks.createWorkbook",
+          input: { name, visibility: "private" },
+          idempotencyKey: crypto.randomUUID(),
         },
       });
     try {
@@ -443,28 +439,33 @@ describe("openJII tools", () => {
       ).toMatchObject({ readOnlyHint: false, destructiveHint: true });
       const search = await client.callTool({
         name: TOOL_REGISTRY.find_operation.name,
-        arguments: { query: "updateWorkbook" },
+        arguments: { query: "createWorkbook" },
       });
-      expect(JSON.stringify(search.structuredContent).includes("workbooks.updateWorkbook")).toBe(
+      expect(JSON.stringify(search.structuredContent).includes("workbooks.createWorkbook")).toBe(
         agentWritesEnabled,
       );
-      const result = await edit("Updated", "1");
+      const result = await create("Draft");
       if (!agentWritesEnabled) {
         expect(result.isError).toBe(true);
         return;
       }
       expect(result.isError).not.toBe(true);
-      expect(result.structuredContent).toMatchObject({ result: { id: workbook.id } });
+      const { result: workbook } = z
+        .object({ result: z.object({ id: z.guid() }) })
+        .parse(result.structuredContent);
+      expect(result.structuredContent).toMatchObject({
+        result: { name: "Draft", visibility: "private" },
+      });
       await app.database
         .update(oauthConsents)
         .set({ scopes: [MCP_SCOPES.read] })
         .where(eq(oauthConsents.id, consent.id));
-      expect((await edit("No longer allowed", "2")).isError).toBe(true);
+      expect((await create("No longer allowed")).isError).toBe(true);
       await app.database.delete(oauthConsents).where(eq(oauthConsents.id, consent.id));
-      expect((await edit("Disconnected", "2")).isError).toBe(true);
+      expect((await create("Disconnected")).isError).toBe(true);
       expect(
-        await app.database.select().from(workbooks).where(eq(workbooks.id, workbook.id)),
-      ).toMatchObject([{ name: "Updated" }]);
+        await app.database.select().from(workbooks).where(eq(workbooks.createdBy, userId)),
+      ).toMatchObject([{ name: "Draft", id: workbook.id }]);
       const rows = await app.database
         .select()
         .from(agentWrites)
@@ -474,7 +475,7 @@ describe("openJII tools", () => {
           userId,
           clientName: "Notebook",
           targetId: workbook.id,
-          operation: "workbooks.updateWorkbook",
+          operation: "workbooks.createWorkbook",
           outcome: "succeeded",
         },
       ]);
