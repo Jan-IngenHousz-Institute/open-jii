@@ -1750,16 +1750,13 @@ export const agentWrites = pgTable(
     targetName: text("target_name"),
     beforeRevision: text("before_revision"),
     afterRevision: text("after_revision"),
-    requestId: uuid("request_id").notNull(),
+    requestId: text("request_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .default(sql`statement_timestamp()`)
       .notNull(),
   },
   (t) => [
-    check(
-      "agent_writes_outcome",
-      sql`${t.outcome} IN ('pending', 'failed') OR (${t.outcome} = 'succeeded' AND ${t.targetId} IS NOT NULL)`,
-    ),
+    check("agent_writes_outcome", sql`${t.outcome} IN ('pending', 'failed', 'succeeded')`),
     index("agent_writes_by_client").on(t.userId, t.clientId, t.createdAt, t.id),
     index("agent_writes_retention").on(t.createdAt),
   ],

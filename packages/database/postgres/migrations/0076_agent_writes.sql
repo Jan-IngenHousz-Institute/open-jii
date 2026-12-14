@@ -34,9 +34,9 @@ CREATE TABLE "agent_writes" (
 	"target_name" text,
 	"before_revision" text,
 	"after_revision" text,
-	"request_id" uuid NOT NULL,
+	"request_id" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
-	CONSTRAINT "agent_writes_outcome" CHECK ("agent_writes"."outcome" IN ('pending', 'failed') OR ("agent_writes"."outcome" = 'succeeded' AND "agent_writes"."target_id" IS NOT NULL))
+	CONSTRAINT "agent_writes_outcome" CHECK ("agent_writes"."outcome" IN ('pending', 'failed', 'succeeded'))
 );
 --> statement-breakpoint
 ALTER TABLE "macros" ADD COLUMN "revision" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint

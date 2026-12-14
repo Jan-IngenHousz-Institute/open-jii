@@ -415,7 +415,7 @@
         },
         "request_id": {
           "name": "request_id",
-          "type": "uuid",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -498,7 +498,7 @@
       "checkConstraints": {
         "agent_writes_outcome": {
           "name": "agent_writes_outcome",
-          "value": "\"agent_writes\".\"outcome\" IN ('pending', 'failed') OR (\"agent_writes\".\"outcome\" = 'succeeded' AND \"agent_writes\".\"target_id\" IS NOT NULL)"
+          "value": "\"agent_writes\".\"outcome\" IN ('pending', 'failed', 'succeeded')"
         }
       },
       "isRLSEnabled": false
