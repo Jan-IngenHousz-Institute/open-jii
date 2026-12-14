@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { ThrottlerStorage } from "@nestjs/throttler";
 import { StatusCodes } from "http-status-codes";
 import { createHash } from "node:crypto";
 
@@ -101,17 +102,22 @@ describe("executeMacroInline", () => {
     const { key } = await auth.api.createApiKey({ body: { name: "Inline run", userId: id } });
     app.sessionLookup.mockImplementation((options) => auth.api.getSession(options));
 
+    const storage = app.module.get<ThrottlerStorage>(ThrottlerStorage);
+    const increment = vi.spyOn(storage, "increment");
     await post().set("x-api-key", key).send(body).expect(StatusCodes.OK);
-    for (let i = 1; i < 30; i++) {
-      await post().set("Cookie", cookie).send(body).expect(StatusCodes.OK);
-    }
+    const bucket = increment.mock.lastCall;
+    if (!bucket) throw new Error("Missing inline throttle bucket");
+    expect(bucket.slice(1, 3)).toEqual([60_000, 600]);
+    for (let i = 1; i < 599; i++) await storage.increment(...bucket);
+    await post().set("Cookie", cookie).send(body).expect(StatusCodes.OK);
     await post().set("Cookie", cookie).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
     await post().set("x-api-key", key).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
-    expect(sandbox.invoke).toHaveBeenCalledTimes(30);
+    expect(sandbox.invoke).toHaveBeenCalledTimes(2);
     await post().withAuth(userId).send(body).expect(StatusCodes.OK);
   });
 
   it("limits simultaneous invocations by user and releases slots on failure", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const hold = async (): Promise<never> => {
@@ -126,6 +132,9 @@ describe("executeMacroInline", () => {
     try {
       await vi.waitFor(() => expect(sandbox.invoke).toHaveBeenCalledTimes(2));
       await post().withAuth(userId).send(body).expect(StatusCodes.TOO_MANY_REQUESTS);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ errorCode: "TOO_MANY_REQUESTS", details: { userId } }),
+      );
       expect(sandbox.invoke).toHaveBeenCalledTimes(2);
       await post()
         .withAuth(await app.createTestUser({}))
@@ -206,6 +215,32 @@ describe("executeMacroInline", () => {
         ...body,
         data: { trace: "x".repeat(3 * 1024 * 1024) },
         context: { baseline: { $macroInput: true } },
+      })
+      .expect(StatusCodes.REQUEST_TOO_LONG);
+    expect(response.body).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
+    expect(sandbox.invoke).not.toHaveBeenCalled();
+  });
+
+  it("keeps an empty measurement within the size limit as a local input failure", async () => {
+    const response = await post()
+      .withAuth(userId)
+      .send({ ...body, data: { sample: [] } })
+      .expect(StatusCodes.OK);
+    expect(response.body).toMatchObject({
+      success: false,
+      codeSource: "inline",
+      errorKind: "missing_input",
+    });
+    expect(sandbox.invoke).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized context even when the measurement envelope is empty", async () => {
+    const response = await post()
+      .withAuth(userId)
+      .send({
+        ...body,
+        data: { sample: [] },
+        context: { baseline: { trace: "x".repeat(6 * 1024 * 1024) } },
       })
       .expect(StatusCodes.REQUEST_TOO_LONG);
     expect(response.body).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });

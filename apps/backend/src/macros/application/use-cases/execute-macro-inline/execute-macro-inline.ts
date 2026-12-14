@@ -6,6 +6,7 @@ import type {
   InlineMacroExecutionRequestBody,
   MacroExecutionResponse,
 } from "@repo/api/domains/macro/macro.schema";
+import { normalizeMacroInput } from "@repo/api/transforms/normalize-macro-input";
 
 import type { Result } from "../../../../common/utils/fp-utils";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
@@ -26,7 +27,11 @@ export class ExecuteMacroInlineUseCase {
     const active = this.inFlight.get(userId) ?? 0;
     if (active >= ExecuteMacroInlineUseCase.MAX_CONCURRENT_PER_USER) {
       return failure(
-        AppError.tooManyRequests("Wait for an inline macro run to finish before starting another."),
+        AppError.tooManyRequests(
+          "Wait for an inline macro run to finish before starting another.",
+          "TOO_MANY_REQUESTS",
+          { userId },
+        ),
       );
     }
     this.inFlight.set(userId, active + 1);
@@ -43,23 +48,24 @@ export class ExecuteMacroInlineUseCase {
     userId: string,
     { language, code, data, context, timeout = 30 }: InlineMacroExecutionRequestBody,
   ): Promise<Result<MacroExecutionResponse>> {
+    const items = [{ id: "single", data, context }];
+    // An empty envelope returns locally, before the sandbox checks dispatch size.
+    // Its context stays unprojected, so measure the submitted item as-is.
+    if (
+      !normalizeMacroInput(data).ok &&
+      Buffer.byteLength(JSON.stringify({ script: code, timeout, items })) > 6 * 1024 * 1024
+    ) {
+      return this.payloadTooLarge();
+    }
     const id = randomUUID();
     const run = await this.sandbox.run(
       { id, name: "Inline macro", language, code },
       id,
-      [{ id: "single", data, context }],
+      items,
       timeout,
       "inline",
     );
-    if (run.payloadTooLarge) {
-      return failure(
-        new AppError(
-          "Macro payload exceeds the 6 MiB sandbox limit",
-          "PAYLOAD_TOO_LARGE",
-          StatusCodes.REQUEST_TOO_LONG,
-        ),
-      );
-    }
+    if (run.payloadTooLarge) return this.payloadTooLarge();
     const { id: _itemId, ...result } = run.results[0];
     this.logger.log({
       msg: "Inline macro executed",
@@ -70,5 +76,15 @@ export class ExecuteMacroInlineUseCase {
       decodedBytes: Buffer.byteLength(code, "base64"),
     });
     return success(result);
+  }
+
+  private payloadTooLarge(): Result<MacroExecutionResponse> {
+    return failure(
+      new AppError(
+        "Macro payload exceeds the 6 MiB sandbox limit",
+        "PAYLOAD_TOO_LARGE",
+        StatusCodes.REQUEST_TOO_LONG,
+      ),
+    );
   }
 }

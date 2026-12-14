@@ -112,9 +112,10 @@ export class MacroController {
     });
   }
 
+  // Both inline limits apply per backend task. Fleet ceilings scale with the task count.
   @Implement(macroContract.executeMacroInline)
   @UseGuards(SignedInUserThrottlerGuard)
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   executeMacroInline(@Session() session: UserSession) {
     return implement(macroContract.executeMacroInline).handler(async ({ input }) => {
       const result = await this.executeMacroInlineUseCase.execute(session.user.id, input);
