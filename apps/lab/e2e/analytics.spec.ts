@@ -22,7 +22,7 @@ const session = [
 const toolbar = "_postHogToolbarParams";
 const state = "#__posthog=" + encodeURIComponent(JSON.stringify({ token, action: "ph_authorize" }));
 
-async function setup(page: Page, service: string) {
+async function setup(page: Page, service: string, projectMask = false) {
   const host = service === "lab" ? "lab." + domain : domain;
   const origin = "https://" + host;
   const external: string[] = [];
@@ -54,7 +54,7 @@ async function setup(page: Page, service: string) {
     return route.abort();
   });
   const traffic = await interceptAnalytics(page);
-  await installRecorder(page);
+  await installRecorder(page, projectMask);
   return { origin, ...traffic, external };
 }
 
@@ -97,6 +97,29 @@ async function inventory(
 }
 
 for (const service of ["lab", "web"]) {
+  test(
+    service + " keeps project text masking and protects the whole Lab document",
+    async ({ page }) => {
+      const t = await setup(page, service, service === "web");
+      await page.goto(t.origin);
+      await page.evaluate(() => {
+        document.title = "FixtureTitle";
+        for (const root of [document.head, document.documentElement, document.body]) {
+          const node = document.createElement("span");
+          node.textContent = "FixtureContent";
+          root.append(node);
+        }
+      });
+      expect(await page.locator("span").allTextContents()).toEqual(Array(3).fill("FixtureContent"));
+      await choose(page, true);
+      await inventory(page, true);
+      await page.click("button");
+      const recording = () =>
+        JSON.stringify(t.bodies.filter((b) => b.path === "s/").map((b) => b.data));
+      await expect.poll(recording).toContain("childNodes");
+      expect(recording()).not.toMatch(/FixtureTitle|FixtureContent/);
+    },
+  );
   test(service + " storage, replay, withdrawal and expiry", async ({ page }) => {
     const t = await setup(page, service);
     await page.goto(t.origin);

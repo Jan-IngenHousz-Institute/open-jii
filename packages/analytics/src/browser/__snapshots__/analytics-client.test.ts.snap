@@ -49,7 +49,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
     "maskAllElementAttributes": true,
     "maskAllInputs": true,
     "maskCapturedNetworkRequestFn": [Function],
-    "maskTextSelector": ".ph-mask",
+    "maskTextSelector": "*",
     "recordBody": false,
     "recordHeaders": false,
   },

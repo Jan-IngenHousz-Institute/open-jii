@@ -44,9 +44,10 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     ip: false,
     disable_session_recording: !accepted || environment === "local",
     session_recording: {
-      maskAllInputs: true,
-      maskTextSelector: ".ph-mask",
-      ...(service === "lab" ? { maskAllElementAttributes: true } : {}),
+      // Each local masking option takes precedence over the web project's setting.
+      ...(service === "lab"
+        ? { maskAllInputs: true, maskTextSelector: "*", maskAllElementAttributes: true }
+        : {}),
       recordHeaders: false,
       recordBody: false,
       maskCapturedNetworkRequestFn: <T extends { name: string }>(request: T) => ({
