@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import type { zGetRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import { zSharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import { zIdempotencyKey } from "@repo/api/shared/revision";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -31,6 +32,7 @@ import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
 import {
   ENROLLED_OPERATIONS,
+  EXTENDED_WRITES,
   WRITE_OPERATIONS,
   enrolledOperation,
   findOperations,
@@ -59,7 +61,9 @@ const findOutput = z.object({
 const callInput = z.strictObject({
   idempotencyKey: zIdempotencyKey
     .optional()
-    .describe("Required for creates and publication. Reuse only on identical retries."),
+    .describe(
+      "Required for creates, additions, export requests and publication. Reuse only on identical retries.",
+    ),
   name: z.string().min(1).max(100).describe("The exact name find_operation returned"),
   input: z
     .record(z.string(), z.unknown())
@@ -119,6 +123,8 @@ export interface McpChangeStore {
 
 const writeFields = z.object({
   id: z.guid().optional(),
+  resourceId: z.guid().optional(),
+  resourceType: z.union([zSharingResourceType, z.literal("platform")]).optional(),
   expectedRevision: z.string().optional(),
   expectedVersionId: z.guid().optional(),
 });
@@ -289,9 +295,13 @@ export class OperationTools {
         clientId: grant.clientId,
         clientName: grant.clientName,
         operation: operation.name,
-        targetKind: operation.targetKind,
+        // The invitation route checks access against the experiment for both invitation types.
+        targetKind:
+          fields.resourceType === "platform"
+            ? "experiment"
+            : (fields.resourceType ?? operation.targetKind),
         replayAction: operation.replayAction,
-        targetId: fields.id,
+        targetId: fields.id ?? fields.resourceId,
         beforeRevision: fields.expectedRevision ?? fields.expectedVersionId,
         idempotencyKey,
         requestId,
@@ -335,7 +345,7 @@ export class OperationTools {
         throw error;
       }
     }
-    const saved = writeOutcome(operation.name, fields, result);
+    const saved = writeOutcome(operation, fields, result);
     const finish = async () => store.finish(attempt.writeId, saved);
     try {
       await finish().catch(finish);
@@ -376,10 +386,14 @@ function storeException(error: { code: unknown; status: number }) {
   return new HttpException(code + ": This operation is unavailable.", error.status);
 }
 
-function writeOutcome(operation: string, fields: z.infer<typeof writeFields>, value: unknown) {
+function writeOutcome(write: WriteOperation, fields: z.infer<typeof writeFields>, value: unknown) {
   const data = z.record(z.string(), z.unknown()).safeParse(value).data ?? {};
-  const targetId = fields.id ?? z.guid().safeParse(data.id).data ?? null;
-  let afterRevision = z.string().max(128).safeParse(data.revision).data ?? null;
+  const operation = write.name;
+  const returnedId = operation === "experiments.redeemJoinCode" ? data.experimentId : data.id;
+  const targetId = fields.id ?? fields.resourceId ?? z.guid().safeParse(returnedId).data ?? null;
+  let afterRevision = EXTENDED_WRITES.includes(write)
+    ? null
+    : (z.string().max(128).safeParse(data.revision).data ?? null);
   if (operation === "workbooks.publishWorkbookVersion")
     afterRevision = fields.expectedRevision ?? null;
   if (operation === "experiments.setWorkbookVersion")

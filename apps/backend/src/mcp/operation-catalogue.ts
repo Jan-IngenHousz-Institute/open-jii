@@ -318,7 +318,7 @@ export interface WriteRequest {
 export interface WriteOperation extends OperationDescription {
   method: WriteRequest["method"];
   keyed: boolean;
-  replayAction?: "read" | "update" | "share" | "manage";
+  replayAction?: "read" | "update" | "share" | "manage" | "contribute";
   targetKind: AgentWrite["targetKind"];
   request(input: unknown): Promise<{ request: WriteRequest; input: Record<string, unknown> }>;
 }
@@ -348,7 +348,9 @@ function write<D extends Domain>(
     throw new Error(`${name} lacks ${options.revision}.`);
   return {
     name,
-    description,
+    description: options.keyed
+      ? description + " Pass idempotencyKey beside input and reuse it for retries."
+      : description,
     targetKind,
     method,
     keyed: options.keyed ?? false,
@@ -388,23 +390,155 @@ export const DOCUMENT_WRITES: readonly WriteOperation[] = [
     "protocols",
     "createProtocol",
     "protocol",
-    "Create or copy a protocol. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    "Create or copy a protocol. Visibility defaults to public.",
     { keyed: true, replayAction: "read" },
   ),
   write(
     "macros",
     "createMacro",
     "macro",
-    "Create or copy a macro. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    "Create or copy a macro. Visibility defaults to public.",
     { keyed: true, replayAction: "read" },
   ),
   write(
     "workbooks",
     "createWorkbook",
     "workbook",
-    "Create or copy a workbook draft. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    "Create or copy a workbook draft. Visibility defaults to public.",
     { keyed: true, replayAction: "read" },
   ),
 ];
 
-export const WRITE_OPERATIONS = DOCUMENT_WRITES;
+function experimentWrite(
+  name: ProcedureName<"experiments">,
+  description: string,
+  options?: { keyed?: boolean; replayAction?: WriteOperation["replayAction"] },
+) {
+  return write("experiments", name, "experiment", description, options);
+}
+
+export const EXTENDED_WRITES: readonly WriteOperation[] = [
+  experimentWrite(
+    "createExperiment",
+    "Create an experiment. Visibility defaults to public. Review members and any workbook for field devices.",
+    { keyed: true, replayAction: "read" },
+  ),
+  experimentWrite(
+    "updateExperiment",
+    "Update experiment settings. Review visibility of contributor details and any embargo.",
+  ),
+  experimentWrite("addExperimentLocations", "Add locations to an experiment.", {
+    keyed: true,
+    replayAction: "manage",
+  }),
+  experimentWrite("updateExperimentLocations", "Replace the experiment's locations."),
+  experimentWrite("createExperimentMetadata", "Create a metadata table for an experiment.", {
+    keyed: true,
+    replayAction: "manage",
+  }),
+  experimentWrite("updateExperimentMetadata", "Edit an experiment metadata table."),
+  experimentWrite("createExperimentDashboard", "Create a dashboard for an experiment.", {
+    keyed: true,
+    replayAction: "manage",
+  }),
+  experimentWrite("updateExperimentDashboard", "Edit an experiment dashboard."),
+  experimentWrite("createExperimentVisualization", "Create a chart for an experiment.", {
+    keyed: true,
+    replayAction: "manage",
+  }),
+  experimentWrite("updateExperimentVisualization", "Update a chart for an experiment."),
+  experimentWrite("createFlow", "Create the experiment flow.", {
+    keyed: true,
+    replayAction: "manage",
+  }),
+  experimentWrite("updateFlow", "Update the experiment flow."),
+  experimentWrite("addAnnotation", "Annotate an experiment data row.", {
+    keyed: true,
+    replayAction: "contribute",
+  }),
+  experimentWrite("addAnnotationsBulk", "Annotate several experiment data rows.", {
+    keyed: true,
+    replayAction: "contribute",
+  }),
+  experimentWrite("updateAnnotation", "Edit an existing measurement annotation."),
+  experimentWrite("initiateExport", "Start an experiment data export.", {
+    keyed: true,
+    replayAction: "read",
+  }),
+  experimentWrite(
+    "attachWorkbook",
+    "Attach a workbook to an experiment. This can publish a version and change what field devices run.",
+  ),
+  experimentWrite(
+    "detachWorkbook",
+    "Detach the experiment workbook. This changes what field devices run.",
+  ),
+  write("macros", "addCompatibleProtocols", "macro", "Link compatible protocols to a macro.", {
+    keyed: true,
+    replayAction: "update",
+  }),
+  write("protocols", "addCompatibleMacros", "protocol", "Link compatible macros to a protocol.", {
+    keyed: true,
+    replayAction: "update",
+  }),
+  experimentWrite("setVisibility", "Publish an experiment. Public visibility cannot be reversed."),
+  write(
+    "macros",
+    "setVisibility",
+    "macro",
+    "Publish a macro. Public visibility cannot be reversed.",
+  ),
+  write(
+    "protocols",
+    "setVisibility",
+    "protocol",
+    "Publish a protocol. Public visibility cannot be reversed.",
+  ),
+  write(
+    "workbooks",
+    "setVisibility",
+    "workbook",
+    "Publish a workbook. Public visibility cannot be reversed.",
+  ),
+  write(
+    "sharing",
+    "createGrant",
+    "grant",
+    "Grant or change access for a user, team or organization. The grantee may be notified.",
+    { keyed: true, replayAction: "share" },
+  ),
+  write("sharing", "updateGrant", "grant", "Change the role on a direct grant."),
+  write(
+    "users",
+    "createInvitation",
+    "invitation",
+    "Email an experiment invitation. Confirm the recipient, experiment and access tier before sending.",
+    { keyed: true, replayAction: "manage" },
+  ),
+  experimentWrite(
+    "createJoinCode",
+    "Issue a join code for the experiment. A new code replaces the existing one.",
+    { keyed: true, replayAction: "share" },
+  ),
+  experimentWrite("redeemJoinCode", "Join an experiment with the provided join code."),
+  experimentWrite("createJoinRequest", "Request access to an experiment.", {
+    keyed: true,
+    replayAction: "read",
+  }),
+  experimentWrite("approveJoinRequest", "Approve a request to join the experiment."),
+  experimentWrite("rejectJoinRequest", "Reject a request to join the experiment."),
+  write(
+    "organizations",
+    "createOrganizationJoinRequest",
+    "organization",
+    "Request membership in this organization.",
+    { keyed: true, replayAction: "read" },
+  ),
+  write(
+    "organizations",
+    "decideOrganizationJoinRequest",
+    "organization",
+    "Approve or reject an organization membership request.",
+  ),
+];
+export const WRITE_OPERATIONS: readonly WriteOperation[] = [...DOCUMENT_WRITES, ...EXTENDED_WRITES];

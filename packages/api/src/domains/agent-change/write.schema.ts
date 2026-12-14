@@ -26,6 +26,7 @@ export const zAgentWrite = z.strictObject({
     "organization",
     "team",
     "device_group",
+    "calibration_definition",
     "device",
   ]),
   targetId: z.guid().nullable(),
