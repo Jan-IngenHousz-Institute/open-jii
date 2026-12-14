@@ -384,8 +384,11 @@ describe("OAuth authorization server", () => {
     const client = await connectMcpClient(testApp.application, { token });
     const edit = () =>
       client.callTool({
-        name: TOOL_REGISTRY.save_workbook.name,
-        arguments: { input: { id: workbook.id, name: "Updated", expectedRevision: "1" } },
+        name: TOOL_REGISTRY.call_operation.name,
+        arguments: {
+          name: "workbooks.updateWorkbook",
+          input: { id: workbook.id, name: "Updated", expectedRevision: "1" },
+        },
       });
     const disconnect = () => post("/oauth2/delete-consent", { id }, cookie);
     return {
@@ -422,8 +425,8 @@ describe("OAuth authorization server", () => {
     const input = { name: "Draft", visibility: "private", idempotencyKey: randomUUID() };
     const create = () =>
       app.client.callTool({
-        name: TOOL_REGISTRY.save_workbook.name,
-        arguments: { input },
+        name: TOOL_REGISTRY.call_operation.name,
+        arguments: { name: "workbooks.createWorkbook", input },
       });
     try {
       const first = await create();

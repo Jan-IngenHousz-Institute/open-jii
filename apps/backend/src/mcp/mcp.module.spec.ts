@@ -430,12 +430,17 @@ describe("openJII tools", () => {
     const client = await connectMcpClient(app.application, { token });
     const edit = (name: string, expectedRevision: string) =>
       client.callTool({
-        name: TOOL_REGISTRY.save_workbook.name,
-        arguments: { input: { id: workbook.id, name, expectedRevision } },
+        name: TOOL_REGISTRY.call_operation.name,
+        arguments: {
+          name: "workbooks.updateWorkbook",
+          input: { id: workbook.id, name, expectedRevision },
+        },
       });
     try {
-      const names = (await client.listTools()).tools.map(({ name }) => name);
-      expect(names.includes(TOOL_REGISTRY.save_workbook.name)).toBe(agentWritesEnabled);
+      const { tools } = await client.listTools();
+      expect(
+        tools.find(({ name }) => name === TOOL_REGISTRY.call_operation.name)?.annotations,
+      ).toMatchObject({ readOnlyHint: false, destructiveHint: true });
       const search = await client.callTool({
         name: TOOL_REGISTRY.find_operation.name,
         arguments: { query: "updateWorkbook" },
@@ -443,8 +448,15 @@ describe("openJII tools", () => {
       expect(JSON.stringify(search.structuredContent).includes("workbooks.updateWorkbook")).toBe(
         agentWritesEnabled,
       );
-      if (!agentWritesEnabled) return;
-      expect((await edit("Updated", "1")).isError).not.toBe(true);
+      const result = await edit("Updated", "1");
+      if (!agentWritesEnabled) {
+        expect(result.isError).toBe(true);
+        return;
+      }
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        result: { id: workbook.id, outcome: "succeeded" },
+      });
       await app.database
         .update(oauthConsents)
         .set({ scopes: [MCP_SCOPES.read] })
