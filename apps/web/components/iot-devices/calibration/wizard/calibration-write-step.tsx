@@ -1,5 +1,8 @@
 "use client";
 
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
+import type { ApiErrorText } from "@/util/apiError";
+
 import type {
   CalibrationRunPayload,
   CalibrationWriteResults,
@@ -19,7 +22,7 @@ interface CalibrationWriteStepProps {
   results: CalibrationWriteResults | null;
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
-  reportError: string | null;
+  reportError: ApiErrorText | null;
   isDisconnected: boolean;
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
@@ -108,7 +111,7 @@ export function CalibrationWriteStep({
         <Alert variant="destructive">
           <AlertDescription>
             {t("iot.calibration.write.reportFailed")}
-            <span className="mt-1 block font-mono text-xs">{reportError}</span>
+            <ApiErrorDetail error={reportError} />
           </AlertDescription>
         </Alert>
       )}

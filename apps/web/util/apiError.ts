@@ -1,6 +1,10 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
+import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { useTranslation } from "@repo/i18n";
+import type enCommon from "@repo/i18n/locales/en-US/common.json";
+
 const apiError = z.object({
   code: z.string().optional(),
   message: z.string(),
@@ -57,4 +61,33 @@ export function parseApiError(
   }
 
   return undefined;
+}
+
+// A code in REASON_CODES without an English sentence fails the type check here.
+type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
+
+/** A sentence the app wrote for a reason code, or the server's own message. */
+export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
+
+/**
+ * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
+ * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
+ * any page's `t` finds it. Anything else reads as the server's message.
+ */
+export function describeApiError(
+  error: unknown,
+  t: ReturnType<typeof useTranslation>["t"],
+): ApiErrorText {
+  const parsed = parseApiError(error);
+
+  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
+    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
+    if (values.success) {
+      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
+      return { kind: "reason", text: t(key, values.data) };
+    }
+  }
+
+  const fallback = error instanceof Error ? error.message : String(error);
+  return { kind: "message", text: parsed?.message ?? fallback };
 }
