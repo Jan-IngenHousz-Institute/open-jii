@@ -128,7 +128,13 @@ export const zRecordRunResult = z
         }),
       )
       .min(1),
-    stopReason: z.enum(["completed", "cell_failed", "cancelled", "device_disconnected"]),
+    stopReason: z.enum([
+      "completed",
+      "cell_failed",
+      "cell_stopped",
+      "cancelled",
+      "device_disconnected",
+    ]),
     steps: z.array(zRunStep).max(MAX_RUN_STEPS),
     stepsTruncated: z.boolean(),
   })
@@ -137,6 +143,17 @@ export const zRecordRunResult = z
       ctx.addIssue({ code: "custom", path: ["steps"], message: "Include the visited cells" });
     }
     const failed = run.steps.some((step) => step.status === "failed");
+    const stopped = run.steps.some((step) => step.status === "stopped");
+    if (
+      (run.stopReason === "cell_stopped" && !stopped) ||
+      (run.stopReason === "completed" && stopped)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stopReason"],
+        message: "A stopped cell cannot complete the run",
+      });
+    }
     if (failed !== (run.stopReason === "cell_failed")) {
       ctx.addIssue({
         code: "custom",

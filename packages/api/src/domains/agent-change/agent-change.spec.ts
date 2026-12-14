@@ -290,6 +290,12 @@ describe("connected workbook run", () => {
       error: { errorKind: "invocation_failed", message: "Macro not found" },
     };
     expect(zRunStep.parse(stopped)).toEqual(stopped);
+    const report = { ...failure, steps: [stopped], stopReason: "cell_stopped" };
+    expect(zRecordRunResult.parse(report)).toEqual(report);
+    expect(zRecordRunResult.safeParse({ ...report, stopReason: "completed" }).success).toBe(false);
+    expect(zRecordRunResult.safeParse({ ...success, stopReason: "cell_stopped" }).success).toBe(
+      false,
+    );
   });
 
   it("separates the browser report from server attribution and private result reads", () => {
