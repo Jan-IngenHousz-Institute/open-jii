@@ -6,8 +6,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { validateProtocolJson } from "@repo/api/domains/protocol/protocol-validator";
 import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
-import { zJsonValue } from "@repo/api/domains/protocol/protocol.schema";
-import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -18,6 +16,7 @@ import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
+import { parseProtocolCode } from "../application/parse-protocol-code";
 import { AddCompatibleMacrosUseCase } from "../application/use-cases/add-compatible-macros/add-compatible-macros";
 import { CreateProtocolUseCase } from "../application/use-cases/create-protocol/create-protocol";
 import { DeleteProtocolUseCase } from "../application/use-cases/delete-protocol/delete-protocol";
@@ -28,30 +27,6 @@ import { UpdateProtocolUseCase } from "../application/use-cases/update-protocol/
 import { CreateProtocolDto } from "../core/models/protocol.model";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
-
-export function parseProtocolCode(code: unknown, logger: Logger): JsonValue {
-  // Only an absent value falls back: 0, false, and "" are valid JSON
-  // documents under the widened contract and must pass through.
-  if (code === null || code === undefined) {
-    return [{}];
-  }
-
-  // oRPC walks this value again through zProtocol on output. The duplicate
-  // validation is deliberate: this boundary turns corrupt stored data into a
-  // safe fallback instead of allowing output validation to surface a 500.
-  const parsed = zJsonValue.safeParse(code);
-  if (!parsed.success) {
-    logger.error({
-      msg: "Failed to parse protocol code",
-      errorCode: ErrorCodes.BAD_REQUEST,
-      operation: "parseProtocolCode",
-      error: parsed.error,
-    });
-    return [{}];
-  }
-
-  return parsed.data;
-}
 
 function validateJsonStructure(code: unknown, logger: Logger) {
   if (code === null || code === undefined) {
