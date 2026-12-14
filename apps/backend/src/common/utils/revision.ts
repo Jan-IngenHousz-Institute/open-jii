@@ -4,6 +4,12 @@ import type { AnyColumn } from "@repo/database";
 
 import { AppError } from "./fp-utils";
 
+export function hasChanges(data: object) {
+  return Object.entries(data).some(
+    ([key, value]) => key !== "expectedRevision" && value !== undefined,
+  );
+}
+
 export function staleSource() {
   return AppError.conflict(staleSourceError.stale_source.message, "stale_source");
 }

@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
-import { staleSource } from "../../../../common/utils/revision";
+import { hasChanges, staleSource } from "../../../../common/utils/revision";
 import { ProtocolDto, UpdateProtocolDto } from "../../../core/models/protocol.model";
 import { ProtocolRepository } from "../../../core/repositories/protocol.repository";
 
@@ -41,6 +41,9 @@ export class UpdateProtocolUseCase {
       });
       return failure(AppError.notFound(`Protocol not found`));
     }
+
+    if (!hasChanges(updateProtocolDto))
+      return failure(AppError.badRequest("Provide at least one change."));
 
     // Protocol exists, now update it
     const updateResult = await this.protocolRepository.update(id, updateProtocolDto);

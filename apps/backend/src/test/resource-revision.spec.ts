@@ -32,10 +32,11 @@ it.each(["workbook", "macro", "protocol"] as const)(
           ? contract.protocols.updateProtocol
           : contract.workbooks.updateWorkbook;
     const path = app.resolveOrpcPath(route, { id: resource.id });
-    const update = (name: string, expectedRevision?: string) =>
+    const update = (name: string | undefined, expectedRevision?: string) =>
       (kind === "macro" ? app.put(path) : app.patch(path))
         .withAuth(userId)
         .send({ name, expectedRevision });
+    await update(undefined, "1").expect(400);
     const results = await Promise.all([update("First", "1"), update("Second", "1")]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(results.find((r) => r.status === 409)?.body).toMatchObject({
