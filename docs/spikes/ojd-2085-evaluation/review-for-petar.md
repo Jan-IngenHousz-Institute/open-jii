@@ -88,9 +88,9 @@ For a new run:
    the pilot's entry criteria?
 2. **Revocation bar.** Is a check before every tool call enough, or do you want a stream-level
    cut-off when a session is revoked mid-answer?
-3. **Durable runs for writes.** Must a write turn survive a process restart or an approval wait
-   of more than a few minutes? If yes, choose: build a run store in the backend, or reopen D on
-   Agent Bricks' Runtime Store and `@app.recover`.
+3. **Durable runs for writes.** Must a panel write turn survive a process restart? If yes,
+   choose: build a run store in the backend, or reopen D on Agent Bricks' Runtime Store and
+   `@app.recover`.
 4. **Memory location.** Confirm memory stays in Postgres, in-app only. If managed memory is ever
    considered, the store is its security boundary, so it would need a store per researcher or a
    design that never shares one. Erasure would need an answer first.

@@ -33,12 +33,18 @@ Conditions before the read pilot (N):
 
 Conditions before writes, whichever runtime:
 
-6. Proposals and approvals go through openJII's one approval service, as the change-proposal ADR
-   requires. A framework approval (`approve(key)`, or Agent Bricks `resume`) never authorizes a
-   save.
+6. Changes follow "18 Design rules". Document "16 What researchers share with external agents"
+   replaced per-change approval on 14 December. A change goes through the same catalogue tools as a
+   read (`find_operation`, `call_operation`), never a tool of its own (rules 3 and 8). It needs
+   the separate `openjii:write` permission and runs with the researcher's own permissions (rules
+   12 and 13). An agent never deletes and never runs code (rule 14), a stale edit is refused by
+   revision (rule 15), and every change is logged under Connected apps (rule 16). The in-app
+   panel reuses the same change operations. A framework approval (`approve(key)`, or Agent
+   Bricks `resume`) never authorizes a change; only the researcher's grant and the route's own
+   checks do.
 7. Put an atomic spend reservation in front of every outbound model attempt (OJD-2096).
-8. Decide whether a write turn must survive a process restart or a long approval wait. If it
-   must, either build a run store in Postgres with resume from an event offset, or reopen D.
+8. Decide whether a panel write turn must survive a process restart. If it must, either build
+   a run store in Postgres with resume from an event offset, or reopen D.
    D would then use the Agent Bricks Runtime Store and `@app.recover`.
 
 Reopen D if any of these becomes a requirement: managed recovery of long runs, Python-only
@@ -264,9 +270,13 @@ none in any log or trace.
 
 ## Fit with later work (0 to 2 each)
 
+The plan framed the write-path question on the change-proposal design. On 14 December, "16
+What researchers share with external agents" and "18 Design rules" replaced per-change approval.
+The write path is scored here against the current rules. Both scores stay at 1.
+
 | Item                     | N                                                                                                                                  | D                                                                                                                                                                                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Write path               | 1. Propose ends the turn, approval happens in openJII, a new turn reloads the principal. Needs the approval service                 | 1. Same approval service. `resume` exists for approval pauses ([query-llms](https://docs.databricks.com/aws/en/agents/query-llms)), but the ADR rules out framework approvals. A run waiting longer than 300 s needs a fresh grant from the backend |
+| Write path               | 1. Changes run in process through `call_operation` under the researcher's session. Needs the change operations enrolled, the `openjii:write` permission honoured in the panel, revision checks and the Connected apps log | 1. The same change operations through MCP. The minted grant needs an `openjii:write` scope next to `openjii:read`. `resume` exists for human pauses ([query-llms](https://docs.databricks.com/aws/en/agents/query-llms)), but under "18 Design rules" it never authorizes a change. A run longer than 300 s needs a fresh grant from the backend |
 | Memory and papers        | 2. `@AgentFunction` without `@Tool`, in process, under openJII's own access rules                                                   | 1. Needs a private channel to the backend with its own authentication. Managed memory would put memory in Databricks, which the in-app-only rule excludes. Its `actor` field scopes memory but does not restrict it: "The store is the security boundary" ([store-permissions](https://docs.databricks.com/aws/en/agents/agent-memory/store-permissions)) |
 | Spend reservation        | 2. One process and Postgres, so the reservation can sit in front of every model attempt                                            | 1. The agent holds the loop, so it must call the backend before each attempt or keep its own ledger. The spike's SQLite ledger protects one process and is lost on redeploy                                                              |
 | Durable runs (new, from the Agent Bricks facts) | 1. Must build: a run table, idempotent turn ids, resume of the stream from an offset, background runs, recovery after a restart | 2. `DurableAgentServer` provides idempotency keys, ordered sessions, event replay with `?after=`, background runs and `@app.recover`, on a managed Lakebase store ([agent-server](https://docs.databricks.com/aws/en/agents/deploy/agent-server)). The spike's adapter switched these off; turning them on needs configuration and an idempotent recover handler |
