@@ -4,7 +4,11 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-import { consentCookieName } from "../../../../packages/analytics/src/browser/consent.ts";
+import {
+  acceptanceName,
+  consentCookie,
+  consentCookieName,
+} from "../../../../packages/analytics/src/browser/consent.ts";
 
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const names = JSON.parse(read("consent.json"));
@@ -67,12 +71,15 @@ for (const stage of ["prod", "dev"]) {
     });
   }
   test(stage + " never treats the acceptance timestamp as a choice or forwards it", () => {
-    const timestamp = { [name + "_accepted_at"]: { value: "1" } };
-    assert.equal(handle(event("/s/", timestamp)).statusCode, 403);
-    assert.equal(handle(event("/s/", { ...timestamp, [name]: declined })).statusCode, 403);
-    const forwarded = handle(event("/s/", { ...timestamp, [name]: accepted }));
-    assert.equal(forwarded.uri, "/s/");
-    assert.deepEqual(Object.keys(forwarded.cookies), []);
+    const marker = acceptanceName(consentCookie(stage));
+    for (const value of [String(Date.UTC(2026, 0, 1)), "1"]) {
+      const timestamp = { [marker]: { value } };
+      assert.equal(handle(event("/s/", timestamp)).statusCode, 403);
+      assert.equal(handle(event("/s/", { ...timestamp, [name]: declined })).statusCode, 403);
+      const forwarded = handle(event("/s/", { ...timestamp, [name]: accepted }));
+      assert.equal(forwarded.uri, "/s/");
+      assert.deepEqual(Object.keys(forwarded.cookies), []);
+    }
   });
   test(stage + " keeps legacy clients working until enforcement", () => {
     assert.equal(viewer(stage, false)(event("/s/", {})).uri, "/s/");
