@@ -1,7 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { ORPCError } from "@orpc/nest";
-import { randomUUID } from "node:crypto";
 
 import { zRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RecordRunResult } from "@repo/api/domains/agent-change/run-result.schema";
@@ -36,15 +35,7 @@ import { digest } from "./digest";
 import { boundReport } from "./run-report";
 
 type StartWrite = Parameters<McpChangeStore["begin"]>[0];
-type FinishWrite =
-  | { outcome: "failed" }
-  | {
-      outcome: "succeeded";
-      targetId: string | null;
-      targetName?: string;
-      afterRevision: string | null;
-      response: unknown;
-    };
+type FinishWrite = Parameters<McpChangeStore["finish"]>[1];
 
 const retentionStart = sql`statement_timestamp() - interval '90 days'`;
 const now = sql`statement_timestamp()`;
@@ -89,14 +80,14 @@ export class AgentChangeStore implements McpChangeStore {
   ) {}
 
   async begin(request: StartWrite) {
-    const { userId, clientId, operation, idempotencyKey, input, ...details } = request;
+    const { userId, clientId, operation, idempotencyKey, requestHash, ...details } = request;
     return this.db.transaction(async (tx) => {
       const key = idempotencyKey && {
         userId,
         clientId,
         operation,
         idempotencyKey,
-        requestHash: digest(input),
+        requestHash,
       };
       if (key) {
         await lockRequest(tx, [userId, clientId, operation, idempotencyKey]);
@@ -127,7 +118,7 @@ export class AgentChangeStore implements McpChangeStore {
       }
       const [write] = await tx
         .insert(agentWrites)
-        .values({ userId, clientId, operation, ...details, requestId: randomUUID() })
+        .values({ userId, clientId, operation, ...details })
         .returning({ id: agentWrites.id });
       if (key) await tx.insert(agentCreateRequests).values({ ...key, writeId: write.id });
       return { replayed: false as const, writeId: write.id };

@@ -17,7 +17,9 @@ import {
 } from "@repo/database";
 
 import { AgentChangeStore } from "../agent-changes/agent-change-store.service";
+import { digest } from "../agent-changes/digest";
 import { boundReport } from "../agent-changes/run-report";
+import { MCP_CHANGE_STORE } from "../mcp/operation-tools";
 import { TestHarness } from "./test-harness";
 
 const app = TestHarness.App;
@@ -27,7 +29,7 @@ let workbookId: string;
 beforeAll(async () => {
   await app.setup({ useProductionBodyParser: true });
   store = app.module.get(AgentChangeStore);
-  expect(app.module.get("MCP_CHANGE_STORE")).toBe(store);
+  expect(app.module.get(MCP_CHANGE_STORE)).toBe(store);
 });
 beforeEach(async () => {
   await app.beforeEach();
@@ -47,7 +49,8 @@ function write() {
     operation: "workbooks.createWorkbook",
     targetKind: "workbook" as const,
     idempotencyKey: randomUUID(),
-    input: { name: "Light", visibility: "public" },
+    requestId: "test-request",
+    requestHash: digest({ name: "Light", visibility: "public" }),
   };
 }
 
@@ -68,8 +71,9 @@ it("reserves one pending write, replays a finished result and rejects changed in
     targetId: null,
     afterRevision: null,
     clientName: request.clientName,
+    requestId: request.requestId,
   });
-  const response = { id: workbookId, name: "Light", revision: "1" };
+  const response = { id: workbookId, name: "Light", revision: "1", outcome: "succeeded" };
   const result = {
     outcome: "succeeded" as const,
     targetId: workbookId,
@@ -83,9 +87,13 @@ it("reserves one pending write, replays a finished result and rejects changed in
     status: 409,
   });
   await expect(
-    store.begin({ ...request, input: { visibility: "public", name: "Light" } }),
+    store.begin({
+      ...request,
+      requestId: "retry",
+      requestHash: digest({ visibility: "public", name: "Light" }),
+    }),
   ).resolves.toEqual({ replayed: true, response });
-  await expect(store.begin({ ...request, input: {} })).rejects.toMatchObject({
+  await expect(store.begin({ ...request, requestHash: digest({}) })).rejects.toMatchObject({
     code: "idempotency_conflict",
   });
   await expect(store.finish(pending.id, { outcome: "failed" })).rejects.toMatchObject({
@@ -121,7 +129,7 @@ it.each(["experiments.createJoinCode", "sharing.createGrant", "users.createInvit
     const request = { ...write(), operation, targetKind: "experiment" as const, targetId };
     const started = await store.begin(request);
     if (started.replayed) throw new Error("Unexpected replay");
-    const response = { id: randomUUID() };
+    const response = { id: targetId, name: null, revision: null, outcome: "succeeded" };
     await store.finish(started.writeId, {
       outcome: "succeeded",
       targetId,
@@ -154,12 +162,27 @@ it("logs unversioned writes but denies replay without a resource access check", 
     outcome: "succeeded",
     targetId,
     afterRevision: null,
-    response: { id: targetId },
+    response: { id: targetId, name: null, revision: null, outcome: "succeeded" },
   });
   const page = await store.listForClient(userId, request.clientId);
   expect(page.items).toMatchObject([
     { targetKind: "team", targetId, beforeRevision: null, afterRevision: null },
   ]);
+  await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
+});
+
+it("records an unknown target without returning the receipt on a retry", async () => {
+  const request = write();
+  const started = await store.begin(request);
+  if (started.replayed) throw new Error("Unexpected replay");
+  await store.finish(started.writeId, {
+    outcome: "succeeded",
+    targetId: null,
+    afterRevision: null,
+    response: { id: null, name: null, revision: null, outcome: "succeeded" },
+  });
+  const page = await store.listForClient(userId, request.clientId);
+  expect(page.items).toMatchObject([{ outcome: "succeeded", targetId: null }]);
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
 
