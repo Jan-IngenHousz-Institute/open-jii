@@ -1,0 +1,308 @@
+import { createHash, randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+
+import { contract } from "../../contract.ts";
+import { agentChangeFixture } from "../../fixtures/agent-change.ts";
+import { evaluateBranch } from "../../transforms/evaluate-branch.ts";
+import { validateWorkbook } from "../../transforms/validate-workbook.ts";
+import { zMacro } from "../macro/macro.schema.ts";
+import { validateProtocolJson } from "../protocol/protocol-validator.ts";
+import { zProtocol } from "../protocol/protocol.schema.ts";
+import { zWorkbookCellArrayInput } from "../workbook/workbook-cells.schema.ts";
+import {
+  zAgentWorkbookDraft,
+  zValidateProtocolJson,
+  zValidateWorkbookDraft,
+  zDraftValidation,
+} from "./draft.schema.ts";
+import { zCreateProposal, zProposalStatus, zReviewProposal } from "./proposal.schema.ts";
+import {
+  MAX_RUN_STEPS,
+  MAX_STEP_OUTPUT_BYTES,
+  zRecordRunResult,
+  zRunResult,
+  zRunStep,
+} from "./run-result.schema.ts";
+
+const routes = contract.agentChanges;
+const ranBy = randomUUID();
+const { protocol, macro, correctedMacro, draft, reading, failure, success } =
+  agentChangeFixture(ranBy);
+const expected = { id: failure.workbookId, updatedAt: failure.draftRevision };
+const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
+
+describe("private change proposals", () => {
+  const request = {
+    organizationId: macro.organizationId,
+    visibility: "private",
+    idempotencyKey: randomUUID(),
+    change: { kind: "create_macro", name: macro.name, language: macro.language, code: macro.code },
+  };
+  const createWorkbook = { kind: "create_workbook", name: "Light", draft };
+  const updateMacro = {
+    kind: "update_macro",
+    expected: draft.macros[0],
+    code: correctedMacro.code,
+  };
+  const updateWorkbook = { kind: "update_workbook", expected, draft };
+
+  it("supports new work, versioned copy sources and conditional updates", () => {
+    const forkedFrom = { id: randomUUID(), updatedAt: macro.updatedAt };
+    for (const change of [
+      request.change,
+      createWorkbook,
+      updateMacro,
+      updateWorkbook,
+      { ...request.change, forkedFrom: draft.macros[0] },
+      { ...createWorkbook, forkedFrom },
+    ]) {
+      expect(zCreateProposal.parse({ ...request, change }).change).toEqual(change);
+    }
+    for (const change of [updateMacro, updateWorkbook]) {
+      expect(
+        zCreateProposal.safeParse({ ...request, change: { ...change, expected: undefined } })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("requires a key, destination and explicit private visibility, with no authority in the payload", () => {
+    for (const overrides of [
+      { organizationId: undefined },
+      { visibility: undefined },
+      { visibility: "public" },
+      { idempotencyKey: "" },
+      { approved: true },
+      { autoApply: true },
+      { grantId: randomUUID() },
+      { change: { ...request.change, kind: "create_protocol" } },
+      { change: { ...updateWorkbook, publish: true } },
+    ]) {
+      expect(zCreateProposal.safeParse({ ...request, ...overrides }).success).toBe(false);
+    }
+    const review = { proposalId: randomUUID(), payloadHash: "a".repeat(64) };
+    expect(zReviewProposal.parse(review)).toEqual(review);
+    expect(zReviewProposal.safeParse({ proposalId: review.proposalId }).success).toBe(false);
+    expect(zReviewProposal.safeParse({ ...review, change: updateMacro }).success).toBe(false);
+  });
+
+  it("returns review details only while pending and original links only after commit", () => {
+    const summary = {
+      proposalId: randomUUID(),
+      payloadHash: "a".repeat(64),
+      visibility: "private",
+      organizationId: macro.organizationId,
+      originatingClient: "Test client",
+      expiresAt: failure.finishedAt,
+    };
+    const base = `https://${randomUUID()}.invalid`;
+    const receipt = {
+      kind: "workbook",
+      receiptId: randomUUID(),
+      workbook: expected,
+      url: `${base}/workbooks/${expected.id}`,
+      macros: [{ macroId: macro.id, url: `${base}/macros/${macro.id}` }],
+    };
+    for (const state of [
+      { status: "pending", reviewUrl: `${base}/review`, change: createWorkbook },
+      { status: "declined" },
+      { status: "expired" },
+      { status: "replaced", replacedByProposalId: randomUUID() },
+      { status: "committed", receipt },
+      {
+        status: "committed",
+        receipt: {
+          kind: "macro",
+          receiptId: randomUUID(),
+          macro: draft.macros[0],
+          url: receipt.macros[0].url,
+        },
+      },
+    ]) {
+      expect(zProposalStatus.parse({ ...summary, ...state })).toEqual({ ...summary, ...state });
+    }
+    expect(zProposalStatus.safeParse({ ...summary, status: "committed" }).success).toBe(false);
+    expect(zProposalStatus.safeParse({ ...summary, status: "expired", receipt }).success).toBe(
+      false,
+    );
+  });
+
+  it("keeps answers, outputs and branch state out of drafts and pins each reference once", () => {
+    const [question, , , branch] = draft.cells;
+    for (const extra of [
+      { ...question, id: "another", name: "Other", answer: "1" },
+      { ...branch, id: "another", evaluatedPathId: "bright" },
+      { type: "output", id: "out", producedBy: "reading", data: reading },
+      branch,
+    ]) {
+      expect(
+        zAgentWorkbookDraft.safeParse({ ...draft, cells: [...draft.cells, extra] }).success,
+      ).toBe(false);
+    }
+    for (const refs of [
+      { protocols: [] },
+      { macros: [] },
+      { macros: [...draft.macros, ...draft.macros] },
+    ]) {
+      expect(zAgentWorkbookDraft.safeParse({ ...draft, ...refs }).success).toBe(false);
+    }
+  });
+});
+
+describe("connected workbook run", () => {
+  it("only exposes report recording and reading for runs", () => {
+    expect(
+      Object.keys(routes)
+        .filter((name) => /run|execute|replay/i.test(name))
+        .sort(),
+    ).toEqual(["getRunResult", "recordRunResult"]);
+    expect(routes.getRunResult["~orpc"].outputSchema).toBe(zRunResult);
+    expect(routes.recordRunResult["~orpc"].inputSchema).toBe(zRecordRunResult);
+  });
+
+  it("validates the saved protocol and current cells and locates a bad branch target", () => {
+    expect(zProtocol.parse(protocol)).toEqual(protocol);
+    const input = zValidateProtocolJson.parse({
+      family: protocol.family,
+      code: protocol.code,
+    });
+    expect(validateProtocolJson(input.code).success).toBe(true);
+    const cells = zWorkbookCellArrayInput.parse(draft.cells);
+    expect(validateWorkbook(cells, entities).ok).toBe(true);
+    const branch = cells[3];
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    branch.paths[0].gotoCellId = "missing";
+    expect(zValidateWorkbookDraft.parse({ cells })).toEqual({ cells });
+    const [issue] = validateWorkbook(cells, entities).issues;
+    expect(issue).toMatchObject({ cellId: "route", code: "dangling-branch-goto" });
+    expect(
+      zDraftValidation.parse({
+        ok: false,
+        diagnostics: [
+          {
+            level: issue.level,
+            code: issue.code,
+            cellId: issue.cellId,
+            field: "gotoCellId",
+            path: ["cells", 3, "paths", 0, "gotoCellId"],
+            message: "Choose an existing cell.",
+          },
+        ],
+      }).diagnostics[0].field,
+    ).toBe("gotoCellId");
+  });
+
+  it("keeps the macro ID across corrections and traces the actual code and branch", () => {
+    expect(macro.id).toBe(correctedMacro.id);
+    for (const [saved, report, key] of [
+      [macro, failure, "light_value"],
+      [correctedMacro, success, "light"],
+    ] as const) {
+      const code = Buffer.from(zMacro.parse(saved).code, "base64");
+      expect(code.toString()).toContain(`json["${key}"]`);
+      expect(zRecordRunResult.parse(report)).toEqual(report);
+      expect(report.steps[2]).toMatchObject({
+        macro: {
+          id: macro.id,
+          updatedAt: saved.updatedAt,
+          codeHash: createHash("sha256").update(code).digest("hex"),
+        },
+      });
+    }
+    expect(failure.steps[2].error).toMatchObject({
+      errorKind: "missing_input",
+      missingKey: "light_value",
+      availableInputKeys: Object.keys(reading),
+    });
+    const branch = draft.cells[3];
+    if (branch.type !== "branch") throw new Error("Missing branch");
+    const path = evaluateBranch(branch, [
+      ...draft.cells,
+      {
+        type: "output",
+        id: "result",
+        producedBy: "double",
+        data: success.steps[2].output,
+        isCollapsed: false,
+      },
+    ]);
+    expect(success.steps[3]).toMatchObject({
+      branch: { pathId: path?.id, nextCellId: path?.gotoCellId },
+    });
+    expect(success.steps.map((step) => step.cellId)).toEqual([
+      "replicate",
+      "reading",
+      "double",
+      "route",
+      "finish",
+    ]);
+  });
+
+  it("keeps the executed hash even for snapshots without a live timestamp", () => {
+    const step = failure.steps[2];
+    const { id, codeHash } = draft.macros[0];
+    const snapshot = { ...step, macro: { id, codeHash } };
+    expect(zRunStep.parse(snapshot)).toEqual(snapshot);
+    expect(zRunStep.safeParse({ ...snapshot, macro: { id } }).success).toBe(false);
+    expect(
+      zRunStep.safeParse({ ...snapshot, macro: { id, codeHash: codeHash.toUpperCase() } }).success,
+    ).toBe(false);
+    expect(
+      zRunStep.safeParse({ ...snapshot, error: { ...step.error, errorKind: "unknown" } }).success,
+    ).toBe(false);
+  });
+
+  it("records a missing script without inventing a revision", () => {
+    const stopped = {
+      kind: "macro",
+      cellId: "double",
+      status: "stopped",
+      error: { errorKind: "invocation_failed", message: "Macro not found" },
+    };
+    expect(zRunStep.parse(stopped)).toEqual(stopped);
+  });
+
+  it("separates the browser report from server attribution and private result reads", () => {
+    const result = {
+      report: success,
+      ranBy,
+      organizationId: macro.organizationId,
+      visibility: "private",
+      recordedAt: success.finishedAt,
+      expiresAt: "2026-01-08T10:01:20.000Z",
+    };
+    expect(zRunResult.parse(result)).toEqual(result);
+    expect(zRunResult.safeParse({ ...result, visibility: "public" }).success).toBe(false);
+    for (const patch of [
+      { ranBy },
+      { devices: [] },
+      { readings: { reading } },
+      { steps: [{ ...success.steps[1], deviceIndex: 1 }] },
+      { finishedAt: failure.finishedAt },
+    ]) {
+      expect(zRecordRunResult.safeParse({ ...success, ...patch }).success).toBe(false);
+    }
+    expect(zRunStep.safeParse({ ...failure.steps[2], error: undefined }).success).toBe(false);
+    expect(zRunStep.safeParse({ ...success.steps[2], macro: undefined }).success).toBe(false);
+    expect(zRunStep.safeParse({ ...success.steps[3], branch: undefined }).success).toBe(false);
+  });
+
+  it("bounds UTF-8 output, step count and total report size independently", () => {
+    const step = {
+      ...success.steps[1],
+      output: "é".repeat(MAX_STEP_OUTPUT_BYTES / 2 - 1),
+      outputTruncated: true,
+    };
+    expect(zRunStep.parse(step)).toEqual(step);
+    expect(zRunStep.safeParse({ ...step, output: step.output + "é" }).success).toBe(false);
+    expect(
+      zRecordRunResult.safeParse({
+        ...success,
+        steps: Array(MAX_RUN_STEPS + 1).fill(success.steps[1]),
+      }).success,
+    ).toBe(false);
+    expect(zRecordRunResult.safeParse({ ...success, steps: Array(64).fill(step) }).success).toBe(
+      false,
+    );
+  });
+});
