@@ -265,6 +265,8 @@ it("blocks Lab portals outside protected content", () => {
 });
 
 it.each([
+  ["upper ABCDEFGH%40example.org", "upper [email]"],
+  ["label caf%C3%A9", "label café"],
   ["Lookup failed for alice%40example.org", "Lookup failed for [email]"],
   ["encoded carol%2540example.org", "encoded [email]"],
   ["malformed %zz user%40example.test", "malformed %zz [email]"],

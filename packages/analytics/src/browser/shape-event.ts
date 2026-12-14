@@ -24,19 +24,21 @@ const campaigns = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_cont
 export function scrub(text: string) {
   // Decode individual runs so malformed escapes elsewhere cannot hide an address.
   for (let pass = 0; pass < 2 && text.includes("%"); pass++)
-    text = text.replace(/%([a-f\d]{2})/gi, (_, hex: string) =>
-      String.fromCharCode(parseInt(hex, 16)),
+    text = text.replace(/(?:%[a-f\d]{2})+/gi, (encoded) =>
+      new TextDecoder().decode(
+        Uint8Array.from(encoded.slice(1).split("%"), (hex) => parseInt(hex, 16)),
+      ),
     );
   return text
     .replace(/(\/join\/)[^\s/?#]+/gi, "$1:code")
     .replace(/[?#][^\s]*/g, "")
     .replace(/\blab:[\w-]+/gi, "[id]")
+    .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
+    .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")
     .replace(
       /\b[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-?[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}\b/g,
       "[code]",
     )
-    .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
-    .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")
     .replace(/\b(?:[A-Z][A-Z0-9]{0,15}-\d{3,}|S\d{8})\b/gi, "[tag]");
 }
 
