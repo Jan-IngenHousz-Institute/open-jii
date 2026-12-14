@@ -126,6 +126,8 @@ export interface ExceptionReport {
   properties?: Record<string, unknown>;
   // For code frozen once it responds, such as a Lambda, which cannot wait for a batched flush.
   immediate?: boolean;
+  // Called once the client accepts the capture, without waiting for a later batch flush.
+  onCaptured?: () => void;
 }
 
 /**
@@ -160,6 +162,7 @@ export async function reportException(
     } else {
       client.captureException(error, distinctId, properties);
     }
+    report.onCaptured?.();
   } catch (failure) {
     console.error("[PostHog] Could not report an error:", failure);
   }

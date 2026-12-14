@@ -38,7 +38,7 @@ import {
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { createDpopProofSigner } from "../../../scripts/dpop-proof.mts";
-import { MCP_PATH } from "../../mcp/mcp-availability.middleware";
+import { MCP_PATH } from "../../mcp/mcp-routes";
 import { NotificationDispatchService } from "../../notifications/application/services/notification-dispatch.service";
 import { NotificationOutboxWorker } from "../../notifications/application/services/notification-outbox.worker";
 import { queuedDeliveriesFor } from "../../test/notification-deliveries";

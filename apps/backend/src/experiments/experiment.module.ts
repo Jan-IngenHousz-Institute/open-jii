@@ -63,6 +63,7 @@ import { GetDistinctColumnValuesUseCase } from "./application/use-cases/experime
 import { GetExperimentDataUseCase } from "./application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GetExperimentTableColumnsUseCase } from "./application/use-cases/experiment-data/get-experiment-table-columns";
 import { GetExperimentTablesUseCase } from "./application/use-cases/experiment-data/get-experiment-tables";
+import { ReadAgentExperimentDataUseCase } from "./application/use-cases/experiment-data/read-agent-experiment-data";
 import { WatchExperimentTablesUseCase } from "./application/use-cases/experiment-data/watch-experiment-tables";
 import { CreateJoinCodeUseCase } from "./application/use-cases/experiment-join-codes/create-join-code";
 import { GetJoinCodeUseCase } from "./application/use-cases/experiment-join-codes/get-join-code";
@@ -138,6 +139,7 @@ import { ExperimentDataAnnotationsController } from "./presentation/experiment-d
 import { ExperimentDataExportsController } from "./presentation/experiment-data-exports.controller";
 import { ExperimentDataUploadsController } from "./presentation/experiment-data-uploads.controller";
 import { ExperimentDataController } from "./presentation/experiment-data.controller";
+import { ExperimentDataTools } from "./presentation/experiment-data.tools";
 import { ExperimentFlowsController } from "./presentation/experiment-flows.controller";
 import { ExperimentJoinCodeRedemptionController } from "./presentation/experiment-join-code-redemption.controller";
 import { ExperimentJoinCodesController } from "./presentation/experiment-join-codes.controller";
@@ -290,6 +292,8 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     DeleteExperimentUseCase,
 
     // Experiment data use cases
+    ExperimentDataTools,
+    ReadAgentExperimentDataUseCase,
     GetExperimentDataUseCase,
     GetExperimentTablesUseCase,
     WatchExperimentTablesUseCase,
@@ -371,6 +375,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
   exports: [
     ListExperimentsUseCase,
     ExperimentRepository,
+    GetExperimentAccessUseCase,
     ExperimentDashboardRepository,
     ExperimentVisualizationRepository,
     ExperimentAnnotationsRepository,

@@ -1,10 +1,13 @@
 import type { McpTokenVerifier } from "@nestjs/mcp";
 import { isAPIError } from "better-auth/api";
 import { verifyBearerToken } from "better-auth/oauth2";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import { auth } from "@repo/auth/server";
+
+import { clientIdDigestPrefix } from "../common/config/agent-requests";
 
 type AuthInfo = NonNullable<Awaited<ReturnType<McpTokenVerifier["verifyAccessToken"]>>>;
 
@@ -104,13 +107,24 @@ export class BetterAuthTokenVerifier implements McpTokenVerifier {
       return null;
     }
 
+    let logClientId: string | undefined;
+    const prefix = clientIdDigestPrefix(claims.azp);
+    if (prefix) {
+      const secret = auth.options.secret ?? (await auth.$context).secret;
+      const digest = createHmac("sha256", secret)
+        .update("openjii/mcp/log-client-id/v1\0")
+        .update(claims.azp)
+        .digest("hex");
+      logClientId = prefix + digest;
+    }
+
     return {
       token,
       clientId: claims.azp,
       scopes: typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [],
       expiresAt: claims.exp,
       resource: new URL(mcpResource),
-      extra: { userId: claims.sub },
+      extra: { userId: claims.sub, ...(logClientId && { logClientId }) },
     };
   }
 }
