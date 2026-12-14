@@ -160,7 +160,7 @@ export const TOOL_REGISTRY = {
     title: "Call an openJII API operation",
     description:
       "Call one operation as the researcher using the exact name and input schema from find_operation. " +
-      "Ask before each write. Writes require openjii:write and return a compact receipt in result. " +
+      "Ask before each write. Writes require openjii:write and return the API response in result. " +
       "For a large or slow read, narrow the request and retry.",
     scopes: [MCP_SCOPES.read],
     annotations: {

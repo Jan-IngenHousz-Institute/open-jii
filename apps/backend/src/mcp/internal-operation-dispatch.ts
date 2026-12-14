@@ -24,9 +24,9 @@ import type { ReadPost, WriteRequest } from "./operation-catalogue";
 import { bindOperationPrincipal } from "./operation-principal";
 import type { OperationPrincipal } from "./operation-principal";
 
-/** How long one read may run inside the backend, answer included. */
+/** How long one operation may run inside the backend, answer included. */
 export const OPERATION_TIMEOUT_MS = 10_000;
-/** The largest answer one read may return. */
+/** The largest answer one operation may return. */
 export const MAX_OPERATION_RESPONSE_BYTES = 1024 * 1024;
 
 export interface OperationLimits {
@@ -35,6 +35,17 @@ export interface OperationLimits {
 }
 export const OPERATION_LIMITS = Symbol("operation-limits");
 export const OPERATION_CANCELLED_STATUS = 499;
+
+export class ConfirmedWriteFailure extends HttpException {
+  constructor(tooLarge = false) {
+    super(
+      tooLarge
+        ? "Saved. The answer is larger than 1 MiB. Narrow the request when reading the result. Do not repeat this write."
+        : "Saved, but the answer is unavailable. Read the item again. Do not repeat this write.",
+      tooLarge ? 413 : 502,
+    );
+  }
+}
 
 export class OperationCancelledException extends HttpException {
   constructor(write = false) {
@@ -132,6 +143,17 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       timeoutMs: OPERATION_TIMEOUT_MS,
       maxResponseBytes: MAX_OPERATION_RESPONSE_BYTES,
     };
+  }
+
+  get timeoutMs() {
+    return this.limits.timeoutMs;
+  }
+
+  checkReplay(value: unknown) {
+    if (value === null || value === undefined) throw new ConfirmedWriteFailure();
+    if (Buffer.byteLength(JSON.stringify(value)) > this.limits.maxResponseBytes)
+      throw new ConfirmedWriteFailure(true);
+    return value;
   }
 
   async get(
@@ -299,26 +321,28 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     access: "read" | "write",
   ): Promise<unknown> {
     const status = response.statusCode ?? 500;
-    if (access === "write" && status >= 200 && status < 300) {
-      // Headers already confirm a committed write. A missing body must not turn it into a retry.
-      if (bridge?.request.url?.endsWith("/versions")) {
-        response.destroy();
-        return null;
-      }
-      try {
-        const chunks: Buffer[] = [];
-        for await (const chunk of response)
-          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-        return parseJson(Buffer.concat(chunks).toString("utf8"));
-      } catch {
-        return null;
-      }
+    const committed = access === "write" && status >= 200 && status < 300;
+    try {
+      return await this.boundedResponse(response, bridge, method, access);
+    } catch (error) {
+      // A 2xx already confirms the mutation, even when the response stream fails.
+      if (committed) throw new ConfirmedWriteFailure(error instanceof PayloadTooLargeException);
+      throw error;
     }
+  }
+
+  private async boundedResponse(
+    response: IncomingMessage,
+    bridge: BridgedRequest | undefined,
+    method: string,
+    access: "read" | "write",
+  ): Promise<unknown> {
+    const status = response.statusCode ?? 500;
     const tooLarge = () => {
       response.destroy();
-      if (access === "write")
+      if (access === "write" && status >= 400)
         return new BadGatewayException(
-          "Write response too large. Check Connected apps before retrying.",
+          "Write response too large. Narrow the request. Check Connected apps before retrying.",
         );
       return new PayloadTooLargeException(
         `The read's answer is larger than ${this.limits.maxResponseBytes / (1024 * 1024)} MiB. ` +

@@ -7,6 +7,7 @@ import {
   MAX_OPERATION_REQUEST_BYTES,
   enrol,
   enrolReadPost,
+  serializeDraft,
   enrolledOperation,
   findOperations,
 } from "./operation-catalogue";
@@ -49,6 +50,12 @@ describe("operation catalogue", () => {
     expect(() => enrol("workbooks", "updateWorkbook", "Change a workbook.")).toThrow(/GET/);
   });
 
+  it("preserves nested validation input without a recursive serializer", () => {
+    const contents = { array: [1, true, null, { 'a"b': "Δ\n" }] };
+    expect(serializeDraft(contents)).toBe(JSON.stringify(contents));
+    const input = '{"code":' + '{"item":'.repeat(20000) + "[]" + "}".repeat(20001);
+    expect(serializeDraft(JSON.parse(input))).toBe(input);
+  });
   it("rejects POST reads outside the explicitly approved validation procedures", () => {
     expect(() => enrolReadPost("protocols", "createProtocol", "Save")).toThrow(/read-only POST/);
     expect(() => enrolReadPost("macros", "executeMacro", "Run")).toThrow(/read-only POST/);

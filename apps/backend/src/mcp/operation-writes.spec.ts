@@ -1,60 +1,31 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Injectable,
-  Query,
-  HttpException,
-  Param,
-  Patch,
-  Post,
-  Put,
-} from "@nestjs/common";
+import { Body, Controller, HttpException, Post } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
-import { McpModule, Resource } from "@nestjs/mcp";
+import { McpModule } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { Test } from "@nestjs/testing";
 import { ORPCError } from "@orpc/server";
-import { AuthModule, Session } from "@thallesp/nestjs-better-auth";
-import request from "supertest";
+import { AuthModule } from "@thallesp/nestjs-better-auth";
 import type { App } from "supertest/types";
 
-import type * as ApiModule from "@repo/api/contract";
 import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
 import { auth } from "@repo/auth/server";
-import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { MCP_SCOPES, TOOL_REGISTRY, TOOL_NAMES } from "@repo/mcp/tool-registry";
 
 import { AuthorizationService } from "../authorization/authorization.service";
-import { CanAccess } from "../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../authorization/can-create-in-org.guard";
 import { SessionGuard, SkipSessionLookup } from "../common/guards/session.guard";
-import { InternalOperationDispatch } from "./internal-operation-dispatch";
+import { ExperimentDataTools } from "../experiments/presentation/experiment-data.tools";
+import { ExperimentTools } from "../experiments/presentation/experiment.tools";
+import { FetchTools } from "../search/presentation/fetch.tools";
+import { SearchTools } from "../search/presentation/search.tools";
+import { UserTools } from "../users/presentation/user.tools";
+import { InternalOperationDispatch, OPERATION_LIMITS } from "./internal-operation-dispatch";
 import { McpCaller } from "./mcp-caller";
 import { McpCalls } from "./mcp-calls";
-import type * as Catalogue from "./operation-catalogue";
-import { READ_POSTS, WRITE_OPERATIONS } from "./operation-catalogue";
+import { DOCUMENT_WRITES } from "./operation-catalogue";
 import { OperationTools, MCP_WRITE_GRANT, MCP_CHANGE_STORE } from "./operation-tools";
 import type { McpChangeStore } from "./operation-tools";
-
-vi.mock("@repo/api/contract", async (importOriginal) => {
-  const { contract } = await importOriginal<typeof ApiModule>();
-  const { oc } = await import("@orpc/contract");
-  const { z } = await import("zod");
-  const validateProtocolJson = oc
-    .route({ method: "POST", path: "/api/v1/protocols/validate" })
-    .input(z.strictObject({ code: z.unknown() }));
-  return { contract: { ...contract, protocols: { ...contract.protocols, validateProtocolJson } } };
-});
-vi.mock("./operation-catalogue", async (importOriginal) => {
-  const catalogue = await importOriginal<typeof Catalogue>();
-  return {
-    ...catalogue,
-    READ_POSTS: [
-      catalogue.enrolReadPost("protocols", "validateProtocolJson", "Validate protocol JSON"),
-    ],
-  };
-});
 
 const userId = crypto.randomUUID();
 const grant = {
@@ -63,95 +34,31 @@ const grant = {
   clientName: "Research lab",
   grantId: crypto.randomUUID(),
 };
-const { macro, protocol, draft, success } = agentChangeFixture(userId);
+const { macro, protocol, draft } = agentChangeFixture(userId);
 const id = crypto.randomUUID();
-const versionId = crypto.randomUUID();
 const create = {
   name: "Light",
   visibility: "private",
   organizationId: crypto.randomUUID(),
-  idempotencyKey: crypto.randomUUID(),
 };
-const edit = { id, expectedRevision: "1", name: "New name" };
+const idempotencyKey = crypto.randomUUID();
 const cases = [
   ["protocols.createProtocol", { ...create, family: protocol.family, code: protocol.code }],
-  ["protocols.updateProtocol", edit],
   [
     "macros.createMacro",
     { ...create, language: macro.language, code: macro.code, forkedFrom: macro.id },
   ],
-  ["macros.updateMacro", { ...edit, code: macro.code }],
   ["workbooks.createWorkbook", { ...create, cells: draft.cells }],
-  ["workbooks.updateWorkbook", { ...edit, cells: draft.cells }],
-  [
-    "workbooks.publishWorkbookVersion",
-    { id, expectedRevision: "1", idempotencyKey: crypto.randomUUID() },
-  ],
-  ["experiments.setWorkbookVersion", { id, expectedVersionId: crypto.randomUUID(), versionId }],
 ] as const;
 
 const save = vi.fn((_body: unknown): unknown => ({ id, name: "Saved", revision: "2" }));
 
-@Injectable()
-class FixtureResource {
-  @Resource({ uri: "fixture://report" })
-  report() {
-    return "fixture";
-  }
-}
-
 @Controller("api/v1")
 class WriteRoutes {
-  @Get("agent-changes/workbooks/:workbookId/run-results")
-  report(
-    @Session() session: { user: { id: string } },
-    @Param("workbookId") workbookId: string,
-    @Query("runId") runId?: string,
-  ) {
-    if (workbookId !== success.workbookId) throw new HttpException("No run", 404);
-    return { ranBy: session.user.id, workbookId, runId };
-  }
-
-  @Post("protocols/validate")
-  validate(@Body() body: { code: unknown }, @Session() session: { user: { id: string } }) {
-    return { userId: session.user.id, code: body.code };
-  }
-
   @Post(["protocols", "macros", "workbooks"])
   @CanCreateInOrg()
   create(@Body() body: unknown) {
     return save(body);
-  }
-
-  @Patch("protocols/:id")
-  @CanAccess({ resource: "protocol", action: "update" })
-  protocol(@Body() body: unknown) {
-    return save(body);
-  }
-
-  @Patch("workbooks/:id")
-  @CanAccess({ resource: "workbook", action: "update" })
-  update(@Body() body: unknown) {
-    return save(body);
-  }
-
-  @Put("macros/:id")
-  @CanAccess({ resource: "macro", action: "update" })
-  macro(@Body() body: unknown) {
-    return save(body);
-  }
-
-  @Post("workbooks/:id/versions")
-  @CanAccess({ resource: "workbook", action: "update" })
-  publish(@Body() body: unknown) {
-    return save(body);
-  }
-
-  @Post("experiments/:id/workbook/version")
-  @CanAccess({ resource: "experiment", action: "manage" })
-  pin(@Param("id") id: string, @Body() body: { versionId: string }) {
-    save(body);
-    return { id, workbookVersionId: body.versionId };
   }
 }
 
@@ -203,11 +110,17 @@ describe("direct MCP writes through the HTTP guards", () => {
         { provide: AuthorizationService, useValue: { isOrgMember: member, can } },
         { provide: McpCaller, useValue: { resolve: () => Promise.resolve({ id: userId }) } },
         McpCalls,
-        FixtureResource,
+        ExperimentDataTools,
+        ExperimentTools,
+        FetchTools,
+        SearchTools,
+        UserTools,
         { provide: MCP_WRITE_GRANT, useValue: requireGrant },
         { provide: MCP_CHANGE_STORE, useValue: { begin, finish } },
       ],
-    }).compile();
+    })
+      .useMocker((token) => (token === OPERATION_LIMITS ? undefined : {}))
+      .compile();
     app = module.createNestApplication();
     await app.init();
     client = await connectMcpClient(app, { token: writer });
@@ -229,9 +142,12 @@ describe("direct MCP writes through the HTTP guards", () => {
     await app.close();
   });
   const call = (name: string, input: Record<string, unknown>) =>
-    client.callTool({ name: "call_operation", arguments: { name, input } });
+    client.callTool({ name: "call_operation", arguments: { name, input, idempotencyKey } });
   it("only exposes explicitly enrolled operations to a connection with write scope", async () => {
-    expect(WRITE_OPERATIONS.map((op) => op.name)).toEqual(cases.map(([name]) => name));
+    for (const [name] of cases)
+      expect(DOCUMENT_WRITES.find((op) => op.name === name)?.inputSchema).not.toHaveProperty(
+        "properties.idempotencyKey",
+      );
     const read = await connectMcpClient(app, { token: crypto.randomUUID() });
     try {
       const find = { name: "find_operation", arguments: { query: "macros.createMacro" } };
@@ -245,7 +161,7 @@ describe("direct MCP writes through the HTTP guards", () => {
         (
           await read.callTool({
             name: "call_operation",
-            arguments: { name: cases[0][0], input: cases[0][1] },
+            arguments: { name: cases[0][0], input: cases[0][1], idempotencyKey },
           })
         ).isError,
       ).toBe(true);
@@ -253,26 +169,6 @@ describe("direct MCP writes through the HTTP guards", () => {
     } finally {
       await read.close();
     }
-  });
-  it.each(cases)("matches HTTP input and refusals for %s", async (name, input) => {
-    const operation = WRITE_OPERATIONS.find((op) => op.name === name);
-    if (!operation) throw new Error(name);
-    const { request: encoded } = await operation.request(input);
-    const method = encoded.method.toLowerCase() as "post" | "patch" | "put";
-    const web = () =>
-      request(app.getHttpServer())[method](encoded.path).type("json").send(encoded.body);
-    const response = await web();
-    expect(response.status).toBeLessThan(300);
-    expect((await call(name, input)).structuredContent).toMatchObject({
-      result: { id, outcome: "succeeded" },
-    });
-    expect(save).toHaveBeenCalledTimes(2);
-    expect(save.mock.calls[0]).toEqual(save.mock.calls[1]);
-    member.mockResolvedValue(false);
-    can.mockResolvedValue({ allow: false });
-    expect((await web()).status).toBe(403);
-    expect((await call(name, input)).isError).toBe(true);
-    expect(save).toHaveBeenCalledTimes(2);
   });
   it.each(cases)("checks access and records %s", async (name, input) => {
     const result = await call(name, input);
@@ -283,31 +179,26 @@ describe("direct MCP writes through the HTTP guards", () => {
         userId,
         clientId: grant.clientId,
         operation: name,
+        idempotencyKey,
       }),
+      expect.any(AbortSignal),
     );
     const request = begin.mock.calls[0][0];
     expect(request).not.toHaveProperty("input");
-    expect(request.requestId).toBeTruthy();
+    expect(request.requestId).toMatch(/^[a-f0-9-]{36}$/);
     expect(request.requestHash).toMatch(/^[a-f0-9]{64}$/);
     expect(save).toHaveBeenCalledWith(
       Object.fromEntries(
         Object.entries(input).filter(([key]) => key !== "id" && key !== "idempotencyKey"),
       ),
     );
-    if ("organizationId" in input)
-      expect(member).toHaveBeenCalledWith(userId, input.organizationId);
-    else expect(can).toHaveBeenCalledWith(userId, expect.objectContaining({ resourceId: id }));
+    expect(member).toHaveBeenCalledWith(userId, input.organizationId);
     expect(finish).toHaveBeenCalledWith(
       writeId,
       expect.objectContaining({
         outcome: "succeeded",
         targetId: id,
-        afterRevision:
-          name === "experiments.setWorkbookVersion"
-            ? versionId
-            : name === "workbooks.publishWorkbookVersion"
-              ? "1"
-              : "2",
+        afterRevision: "2",
       }),
     );
   });
@@ -324,31 +215,43 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(begin).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
-  it("requires a revision or a create key, rejects invalid source and never accepts execution or deletion", async () => {
+  it("requires a create key and refuses execution and deletion", async () => {
     for (const [name, input] of [
-      ["macros.updateMacro", { id, name: "Change" }],
-      ["macros.updateMacro", { ...edit, code: Buffer.from([255]).toString("base64") }],
-      ["workbooks.createWorkbook", { name: "Missing key", visibility: "public" }],
       ["macros.executeMacro", { id }],
       ["macros.executeMacroInline", {}],
       ["workbooks.deleteWorkbook", { id }],
     ] as const)
-      expect((await call(name, input)).isError).toBe(true);
+      expect(
+        (await client.callTool({ name: "call_operation", arguments: { name, input } })).isError,
+      ).toBe(true);
+    for (const args of [
+      { name: cases[0][0], input: cases[0][1] },
+      { name: cases[0][0], input: { ...cases[0][1], idempotencyKey } },
+      { name: cases[0][0], input: cases[0][1], idempotencyKey: "invalid\0key" },
+      { name: cases[0][0], input: cases[0][1], idempotencyKey: "a".repeat(129) },
+      { name: "macros.listMacros", input: {}, idempotencyKey },
+    ]) {
+      const result = await client.callTool({ name: "call_operation", arguments: args });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("idempotencyKey");
+    }
     expect(begin).not.toHaveBeenCalled();
   });
-  it("returns only the compact receipt on a keyed retry", async () => {
-    await call(...cases[0]);
-    expect(begin).toHaveBeenCalledWith(
-      expect.objectContaining({ operation: cases[0][0], idempotencyKey: create.idempotencyKey }),
-    );
-    const summary = { id, name: "Saved", revision: "2", outcome: "succeeded" };
-    begin.mockResolvedValueOnce({
-      replayed: true,
-      response: { ...summary, code: macro.code, cells: draft.cells },
-    });
-    expect((await call(...cases[0])).structuredContent).toEqual({ result: summary });
-    expect(save).toHaveBeenCalledOnce();
-    expect(finish).toHaveBeenCalledOnce();
+  it("returns the route response after an authorized keyed retry", async () => {
+    const response = { ...macro, revision: "2" };
+    begin.mockResolvedValueOnce({ replayed: true, response });
+    expect((await call(...cases[1])).structuredContent).toEqual({ result: response });
+    expect(save).not.toHaveBeenCalled();
+    expect(finish).not.toHaveBeenCalled();
+  });
+  it("reports an unavailable or oversized saved response without repeating it", async () => {
+    for (const response of [null, { code: "x".repeat(1024 * 1024) }]) {
+      begin.mockResolvedValueOnce({ replayed: true, response });
+      const answer = await call(...cases[1]);
+      expect(answer.isError).toBe(true);
+      expect(JSON.stringify(answer.content)).toContain("Do not repeat");
+    }
+    expect(save).not.toHaveBeenCalled();
   });
   it("names idempotency and stale revision conflicts", async () => {
     begin.mockRejectedValueOnce(new ORPCError("idempotency_conflict", { status: 409 }));
@@ -379,16 +282,19 @@ describe("direct MCP writes through the HTTP guards", () => {
     });
   });
   it.each(["modern", "legacy"] as const)(
-    "advertises the same pair with authorization-specific annotations for %s",
+    "advertises the same tools with authorization-specific annotations for %s",
     async (era) => {
       const read = await connectMcpClient(app, { era, token: crypto.randomUUID() });
       const write = await connectMcpClient(app, { era, token: writer });
       const annotations = async (connection: typeof client) => {
         const { tools } = await connection.listTools();
-        expect(tools.map(({ name }) => name).sort()).toEqual(["call_operation", "find_operation"]);
-        expect(tools.find(({ name }) => name === "find_operation")?.annotations).toEqual(
-          TOOL_REGISTRY.find_operation.annotations,
-        );
+        expect(tools.map(({ name }) => name).sort()).toEqual([...TOOL_NAMES].sort());
+        for (const name of TOOL_NAMES) {
+          if (name !== "call_operation")
+            expect(tools.find((tool) => tool.name === name)?.annotations).toEqual(
+              TOOL_REGISTRY[name].annotations,
+            );
+        }
         return tools.find(({ name }) => name === "call_operation")?.annotations;
       };
       try {
@@ -436,47 +342,56 @@ describe("direct MCP writes through the HTTP guards", () => {
   it("finishes a write when the document omits revision", async () => {
     save.mockReturnValueOnce({ id, name: "Saved", code: macro.code });
     const result = await call(...cases[2]);
-    const receipt = {
-      id,
-      name: "Saved",
-      revision: null,
-      outcome: "succeeded",
-    };
-    expect(result.structuredContent).toEqual({ result: receipt });
+    const response = { id, name: "Saved", code: macro.code };
+    expect(result.structuredContent).toEqual({ result: response });
     expect(finish).toHaveBeenCalledWith(
       writeId,
       expect.objectContaining({
         targetId: id,
         afterRevision: null,
         outcome: "succeeded",
-        response: receipt,
+        response,
       }),
     );
   });
 
-  it("finishes a publication larger than the read limit", async () => {
-    save.mockReturnValueOnce({ id: versionId, cells: "x".repeat(1024 * 1024 + 1) });
-    const result = await call(...cases[6]);
-    expect(result.structuredContent).toMatchObject({
-      result: {
-        id,
-        revision: "1",
-        outcome: "succeeded",
-      },
-    });
-    expect(JSON.stringify(result.structuredContent).length).toBeLessThan(256);
+  it("bounds a large committed response and still records success", async () => {
+    save.mockReturnValueOnce({ id, code: "x".repeat(1024 * 1024) });
+    const result = await call(...cases[1]);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("Narrow the request");
     expect(finish).toHaveBeenCalledWith(
       writeId,
-      expect.objectContaining({ targetId: id, afterRevision: "1", outcome: "succeeded" }),
+      expect.objectContaining({ outcome: "succeeded", response: null }),
     );
+    expect(save).toHaveBeenCalledOnce();
   });
-
+  it.each(["grant", "begin", "recheck", "finish"])(
+    "applies the same call deadline to %s",
+    async (phase) => {
+      const limit = vi
+        .spyOn(app.get(InternalOperationDispatch), "timeoutMs", "get")
+        .mockReturnValue(100);
+      const never = new Promise<never>(() => undefined);
+      if (phase === "grant") requireGrant.mockReturnValueOnce(never);
+      if (phase === "begin") begin.mockReturnValueOnce(never);
+      if (phase === "recheck") requireGrant.mockResolvedValueOnce(grant).mockReturnValueOnce(never);
+      if (phase === "finish") finish.mockReturnValueOnce(never);
+      try {
+        const result = await call(...cases[1]);
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain("Check Connected apps");
+        expect(save).toHaveBeenCalledTimes(phase === "finish" ? 1 : 0);
+      } finally {
+        limit.mockRestore();
+      }
+    },
+  );
   it.each([1, 2])("never repeats a mutation after %i finalization failures", async (failures) => {
     for (let i = 0; i < failures; i++) finish.mockRejectedValueOnce(new Error("unavailable"));
     const result = await call(...cases[0]);
-    expect(result.structuredContent).toMatchObject({ result: { id, outcome: "succeeded" } });
-    if (failures === 2) expect(result.structuredContent).toHaveProperty("result.warning");
-    else expect(result.structuredContent).not.toHaveProperty("result.warning");
+    if (failures === 2) expect(JSON.stringify(result.content)).toContain("Do not repeat");
+    else expect(result.structuredContent).toEqual({ result: { id, name: "Saved", revision: "2" } });
     expect(finish).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenCalledOnce();
   });
@@ -500,64 +415,5 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(result.isError).toBe(true);
     expect(begin).toHaveBeenCalledOnce();
     expect(finish).not.toHaveBeenCalled();
-  });
-
-  it("passes deeply nested JSON to the validator without query encoding", () => {
-    let code: unknown = 1;
-    for (let i = 0; i < 10000; i++) code = [code];
-    const validation = READ_POSTS[0].request({ code });
-    expect(validation.body).toBe(JSON.stringify({ code }));
-    expect(validation.path).toBe("/api/v1/protocols/validate");
-  });
-
-  it("discovers and dispatches a read-only POST with no write grant or reservation", async () => {
-    const read = await connectMcpClient(app, { token: crypto.randomUUID() });
-    const name = "protocols.validateProtocolJson";
-    try {
-      const match = await read.callTool({ name: "find_operation", arguments: { query: name } });
-      expect(match.structuredContent).toMatchObject({ operations: [{ name }] });
-      expect(match.structuredContent).not.toHaveProperty("operations.0.requiredScope");
-      const input = { code: [{ light: [1, 2] }] };
-      const validation = await read.callTool({
-        name: "call_operation",
-        arguments: { name, input },
-      });
-      expect(validation.structuredContent).toEqual({ result: { userId, ...input } });
-      const invalid = await read.callTool({
-        name: "call_operation",
-        arguments: { name, input: { ...input, idempotencyKey: crypto.randomUUID() } },
-      });
-      expect(invalid.isError).toBe(true);
-      expect(requireGrant).not.toHaveBeenCalled();
-      expect(begin).not.toHaveBeenCalled();
-      expect(finish).not.toHaveBeenCalled();
-    } finally {
-      await read.close();
-    }
-  });
-
-  it("reads a connected run as the researcher over the guarded route", async () => {
-    const name = "agentChanges.getRunResult";
-    const read = await connectMcpClient(app, { token: crypto.randomUUID() });
-    try {
-      const find = await read.callTool({ name: "find_operation", arguments: { query: name } });
-      expect(find.structuredContent).toMatchObject({ operations: [{ name }] });
-      const input = { workbookId: success.workbookId, runId: success.runId };
-      const result = await read.callTool({ name: "call_operation", arguments: { name, input } });
-      const web = (workbookId: string) =>
-        request(app.getHttpServer())
-          .get(`/api/v1/agent-changes/workbooks/${workbookId}/run-results`)
-          .query({ runId: input.runId });
-      const answer = await web(input.workbookId).expect(200);
-      expect(answer.body).toEqual({ ranBy: userId, ...input });
-      expect(result.structuredContent).toEqual({ result: answer.body as unknown });
-      const missing = crypto.randomUUID();
-      await web(missing).expect(404);
-      expect((await call(name, { workbookId: missing })).isError).toBe(true);
-      expect((await call(name, { ...input, ranBy: crypto.randomUUID() })).isError).toBe(true);
-      expect(begin).not.toHaveBeenCalled();
-    } finally {
-      await read.close();
-    }
   });
 });

@@ -9,9 +9,7 @@ import {
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
-import { zAgentMacroCode } from "@repo/api/domains/agent-change/write.schema";
 import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
-import { zIdempotencyKey, zRowRevision } from "@repo/api/shared/revision";
 import { MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 /** The most operations one find_operation call returns, so a broad search cannot pull in every schema. */
@@ -42,7 +40,7 @@ const serializer = new StandardOpenAPISerializer(
 );
 const codec = new StandardOpenapiLinkCodec(contract, serializer, { url: "http://127.0.0.1" });
 
-function publishedSchema(inputSchema: z.ZodObject) {
+function publishedSchema(inputSchema: z.ZodType) {
   return z.toJSONSchema(inputSchema, {
     io: "input",
     override({ zodSchema, jsonSchema }) {
@@ -147,9 +145,38 @@ export function enrolReadPost(
           `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
         );
       // These routes validate arbitrary nested JSON themselves. Keep it out of the query encoder.
-      return { method: "POST", path, body: JSON.stringify(parsed.data) };
+      return { method: "POST", path, body: serializeDraft(parsed.data) };
     },
   };
+}
+
+// A validator must see even deeply nested JSON to return its own depth diagnostic.
+export function serializeDraft(body: unknown): string {
+  const tokens: string[] = [];
+  const stack: (string | { value: unknown })[] = [{ value: body }];
+  while (stack.length) {
+    const next = stack.pop();
+    if (typeof next === "string") {
+      tokens.push(next);
+      continue;
+    }
+    const value = next?.value;
+    if (value === null || typeof value !== "object") {
+      tokens.push(JSON.stringify(value));
+      continue;
+    }
+    const array = Array.isArray(value);
+    const keys = Object.keys(value);
+    tokens.push(array ? "[" : "{");
+    stack.push(array ? "]" : "}");
+    for (let i = keys.length - 1; i >= 0; i--) {
+      const key = keys[i];
+      stack.push({ value: (value as Record<string, unknown>)[key] });
+      if (!array) stack.push(JSON.stringify(key) + ":");
+      if (i) stack.push(",");
+    }
+  }
+  return tokens.join("");
 }
 
 export const READ_POSTS: readonly ReadPost[] = [];
@@ -223,15 +250,6 @@ export const ENROLLED_OPERATIONS: readonly Operation[] = [
   ),
 ];
 
-export const READS_WITH_RUN_RESULTS = [
-  ...ENROLLED_OPERATIONS,
-  enrol(
-    "agentChanges",
-    "getRunResult",
-    "Read your private connected run report by workbookId and optional runId. Omit runId for the latest result. This never runs the workbook.",
-  ),
-];
-
 function words(value: string): string[] {
   return (
     value
@@ -292,20 +310,26 @@ export function enrolledOperation(
 export interface WriteRequest {
   method: "POST" | "PUT" | "PATCH";
   path: string;
-  body: string;
+  body?: string;
 }
 export interface WriteOperation extends OperationDescription {
   method: WriteRequest["method"];
+  keyed: boolean;
+  replayAction?: "read" | "update" | "share" | "manage";
   targetKind: AgentWrite["targetKind"];
   request(input: unknown): Promise<{ request: WriteRequest; input: Record<string, unknown> }>;
 }
 
-function write<D extends Domain, S extends z.ZodObject>(
+function write<D extends Domain>(
   domain: D,
   procedureName: ProcedureName<D>,
   targetKind: AgentWrite["targetKind"],
-  schema: S,
   description: string,
+  options: {
+    replayAction?: WriteOperation["replayAction"];
+    keyed?: boolean;
+    revision?: "expectedRevision" | "expectedVersionId";
+  } = {},
 ): WriteOperation {
   const name = `${domain}.${procedureName}`;
   const procedure = getContractRouter(contract, [domain, procedureName]);
@@ -313,118 +337,71 @@ function write<D extends Domain, S extends z.ZodObject>(
   const { method, path } = procedure["~orpc"].route;
   if (!path || (method !== "POST" && method !== "PATCH" && method !== "PUT"))
     throw new Error(`Invalid write method for ${name}.`);
+  const schema: unknown = procedure["~orpc"].inputSchema;
+  if (!(schema instanceof z.ZodType)) throw new Error(`Missing write input for ${name}.`);
+  const published = publishedSchema(schema);
+  if (!published.properties) throw new Error(`Missing input properties for ${name}.`);
+  if (options.revision && !(options.revision in published.properties))
+    throw new Error(`${name} lacks ${options.revision}.`);
   return {
     name,
     description,
     targetKind,
     method,
+    keyed: options.keyed ?? false,
+    replayAction: options.replayAction,
     requiredScope: MCP_SCOPES.write,
-    inputSchema: publishedSchema(schema),
+    inputSchema: published,
     async request(input) {
-      const parsed = schema.safeParse(input);
+      const fields = z.record(z.string(), z.unknown()).safeParse(input);
+      if (!fields.success) throw new BadRequestException(`Invalid input for ${name}.`);
+      if (options.revision && fields.data[options.revision] === undefined)
+        throw new BadRequestException(`Supply ${options.revision} for ${name}.`);
+      const parsed = schema.safeParse(fields.data);
       if (!parsed.success)
         throw new BadRequestException(
           `Invalid input for ${name}.\n${z.prettifyError(parsed.error)}`,
         );
-      const data: Record<string, unknown> = parsed.data;
-      const body = { ...data };
-      delete body.idempotencyKey;
-      const encoded = await codec.encode([domain, procedureName], body, { context: {} });
-      const target = path.replace("{id}", String(data.id));
+      const data = z.record(z.string(), z.unknown()).parse(parsed.data);
+      const encoded = await codec.encode([domain, procedureName], data, { context: {} });
+      const target = path.replace(/\{([^}]+)\}/g, (_match, field: string) => {
+        const value = data[field];
+        if (typeof value !== "string" || !/^[a-zA-Z0-9_-]+$/.test(value))
+          throw new BadRequestException(`Invalid ${field} for ${name}.`);
+        return value;
+      });
       if (encoded.url.pathname !== target || encoded.url.search || encoded.method !== method)
         throw new BadRequestException(`Invalid path for ${name}.`);
-      return { request: { method, path: target, body: JSON.stringify(encoded.body) }, input: data };
+      return {
+        request: { method, path: target, body: JSON.stringify(encoded.body) },
+        input: data,
+      };
     },
   };
 }
 
-function input<S extends z.ZodObject>(schema: S | undefined): S {
-  if (!schema) throw new Error("Missing operation input schema");
-  return schema;
-}
-
-const createProtocol = input(contract.protocols.createProtocol["~orpc"].inputSchema?.out)
-  .extend({ idempotencyKey: zIdempotencyKey })
-  .strict();
-const updateProtocol = input(contract.protocols.updateProtocol["~orpc"].inputSchema?.out)
-  .extend({ expectedRevision: zRowRevision })
-  .strict();
-const createMacro = input(contract.macros.createMacro["~orpc"].inputSchema?.out)
-  .extend({ idempotencyKey: zIdempotencyKey })
-  .extend({ code: zAgentMacroCode })
-  .strict();
-const updateMacro = input(contract.macros.updateMacro["~orpc"].inputSchema?.out)
-  .extend({ expectedRevision: zRowRevision })
-  .extend({ code: zAgentMacroCode.optional() })
-  .strict();
-const createWorkbook = input(contract.workbooks.createWorkbook["~orpc"].inputSchema?.out)
-  .extend({ idempotencyKey: zIdempotencyKey })
-  .strict();
-const updateWorkbook = input(contract.workbooks.updateWorkbook["~orpc"].inputSchema?.out)
-  .extend({ expectedRevision: zRowRevision })
-  .strict();
-const publishVersion = input(contract.workbooks.publishWorkbookVersion["~orpc"].inputSchema?.out)
-  .extend({ expectedRevision: zRowRevision, idempotencyKey: zIdempotencyKey })
-  .strict();
-const pinVersion = input(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.out)
-  .extend({ expectedVersionId: z.guid() })
-  .strict();
-
-export const WRITE_OPERATIONS: readonly WriteOperation[] = [
+export const DOCUMENT_WRITES: readonly WriteOperation[] = [
   write(
     "protocols",
     "createProtocol",
     "protocol",
-    createProtocol,
-    "Create or copy a protocol. Visibility defaults to public. Reuse the same idempotencyKey for retries.",
-  ),
-  write(
-    "protocols",
-    "updateProtocol",
-    "protocol",
-    updateProtocol,
-    "Edit a protocol at expectedRevision.",
+    "Create or copy a protocol. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    { keyed: true, replayAction: "read" },
   ),
   write(
     "macros",
     "createMacro",
     "macro",
-    createMacro,
-    "Create or copy a macro with base64-encoded UTF-8 code and a unique idempotencyKey. Visibility defaults to public.",
-  ),
-  write(
-    "macros",
-    "updateMacro",
-    "macro",
-    updateMacro,
-    "Edit a macro at expectedRevision. Send code as base64-encoded UTF-8.",
+    "Create or copy a macro. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    { keyed: true, replayAction: "read" },
   ),
   write(
     "workbooks",
     "createWorkbook",
     "workbook",
-    createWorkbook,
-    "Create or copy a workbook draft with an idempotencyKey. Visibility defaults to public.",
-  ),
-  write(
-    "workbooks",
-    "updateWorkbook",
-    "workbook",
-    updateWorkbook,
-    "Edit a workbook draft at expectedRevision. This leaves experiment pins unchanged.",
-  ),
-  write(
-    "workbooks",
-    "publishWorkbookVersion",
-    "workbook",
-    publishVersion,
-    "Publish an immutable version of this revision. Existing experiment pins stay unchanged.",
-  ),
-  write(
-    "experiments",
-    "setWorkbookVersion",
-    "experiment",
-    pinVersion,
-    "Change the experiment from expectedVersionId to versionId. This changes what field devices run.",
+    "Create or copy a workbook draft. Visibility defaults to public. Pass idempotencyKey beside input and reuse it for retries.",
+    { keyed: true, replayAction: "read" },
   ),
 ];
+
+export const WRITE_OPERATIONS = DOCUMENT_WRITES;

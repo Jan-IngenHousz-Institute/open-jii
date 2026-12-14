@@ -1,5 +1,14 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { ForbiddenException, HttpException, Inject, Injectable, Optional } from "@nestjs/common";
+import {
+  BadRequestException,
+  GatewayTimeoutException,
+  BadGatewayException,
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+  Optional,
+} from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
 import { ORPCError } from "@orpc/server";
@@ -8,11 +17,13 @@ import { z } from "zod";
 
 import type { zGetRunResult } from "@repo/api/domains/agent-change/run-result.schema";
 import type { RunResult } from "@repo/api/domains/agent-change/run-result.schema";
+import { zIdempotencyKey } from "@repo/api/shared/revision";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { digest } from "../agent-changes/digest";
 import {
   InternalOperationDispatch,
+  ConfirmedWriteFailure,
   WriteConflict,
   OperationCancelledException,
 } from "./internal-operation-dispatch";
@@ -23,7 +34,6 @@ import {
   WRITE_OPERATIONS,
   enrolledOperation,
   findOperations,
-  READS_WITH_RUN_RESULTS,
   READ_POSTS,
 } from "./operation-catalogue";
 import type { WriteOperation } from "./operation-catalogue";
@@ -47,6 +57,9 @@ const findOutput = z.object({
   ),
 });
 const callInput = z.strictObject({
+  idempotencyKey: zIdempotencyKey
+    .optional()
+    .describe("Required for creates and publication. Reuse only on identical retries."),
   name: z.string().min(1).max(100).describe("The exact name find_operation returned"),
   input: z
     .record(z.string(), z.unknown())
@@ -68,19 +81,21 @@ export const MCP_CHANGE_STORE = "MCP_CHANGE_STORE";
 /**
  * Atomically reserve (userId, clientId, operation, idempotencyKey). A pending reservation
  * or a different canonical payload hash conflicts. Recheck target access before replay.
- * Retrying finish for the same success must leave the original receipt intact.
+ * Retrying finish for the same success must leave the original response intact.
  */
 export interface McpChangeStore {
   begin(
     data: Omit<WriteGrant, "grantId"> & {
       operation: string;
       targetKind: WriteOperation["targetKind"];
+      replayAction?: WriteOperation["replayAction"];
       targetId?: string;
       beforeRevision?: string;
       idempotencyKey?: string;
       requestId: string;
       requestHash: string;
     },
+    signal?: AbortSignal,
   ): Promise<{ replayed: false; writeId: string } | { replayed: true; response: unknown }>;
   finish(
     writeId: string,
@@ -88,7 +103,6 @@ export interface McpChangeStore {
       | {
           outcome: "succeeded";
           targetId: string | null;
-          targetName?: string;
           afterRevision: string | null;
           response: unknown;
         }
@@ -101,14 +115,6 @@ const writeFields = z.object({
   id: z.guid().optional(),
   expectedRevision: z.string().optional(),
   expectedVersionId: z.guid().optional(),
-  idempotencyKey: z.string().optional(),
-});
-
-const receipt = z.object({
-  id: z.guid().nullable(),
-  name: z.string().max(512).nullable(),
-  revision: z.string().max(128).nullable(),
-  outcome: z.literal("succeeded"),
 });
 
 @Injectable()
@@ -119,13 +125,12 @@ export class OperationTools {
     private readonly calls: McpCalls,
     @Optional()
     @Inject(MCP_WRITE_GRANT)
-    private readonly requireWriteGrant?: (auth: AuthInfo) => Promise<WriteGrant>,
+    private readonly requireWriteGrant?: (
+      auth: AuthInfo,
+      signal?: AbortSignal,
+    ) => Promise<WriteGrant>,
     @Optional() @Inject(MCP_CHANGE_STORE) private readonly store?: McpChangeStore,
   ) {}
-
-  private reads() {
-    return this.store ? READS_WITH_RUN_RESULTS : ENROLLED_OPERATIONS;
-  }
 
   private writesEnabled() {
     return process.env.AGENT_WRITES_ENABLED === "true" && !!this.store && !!this.requireWriteGrant;
@@ -135,20 +140,56 @@ export class OperationTools {
   async find({ query }: z.infer<typeof findInput>, context: McpContext) {
     await this.caller.resolve(context);
     const writes = this.writesEnabled() && context.authInfo?.scopes.includes(MCP_SCOPES.write);
-    const reads = [...this.reads(), ...READ_POSTS];
+    const reads = [...ENROLLED_OPERATIONS, ...READ_POSTS];
     return {
       operations: findOperations(query, writes ? [...reads, ...WRITE_OPERATIONS] : reads),
     };
   }
 
   @Tool({ ...TOOL_REGISTRY.call_operation, inputSchema: callInput, outputSchema: callOutput })
-  async call({ name, input }: z.infer<typeof callInput>, context: McpContext) {
+  async call({ name, input, idempotencyKey }: z.infer<typeof callInput>, context: McpContext) {
     const write = WRITE_OPERATIONS.find((candidate) => candidate.name === name);
-    if (write) return this.write(write, input, context);
-    const signal = cancellationSignal(context);
-    checkReadCancellation(signal);
+    if (write?.keyed && !idempotencyKey)
+      throw new BadRequestException(`Supply idempotencyKey for ${name}.`);
+    if (!write?.keyed && idempotencyKey !== undefined)
+      throw new BadRequestException(`${name} does not accept idempotencyKey.`);
+    if ("idempotencyKey" in input)
+      throw new BadRequestException("Pass idempotencyKey beside input.");
+    const deadline = AbortSignal.timeout(this.dispatch.timeoutMs);
+    const signal = AbortSignal.any([cancellationSignal(context), deadline]);
+    const stopped = () => {
+      if (!deadline.aborted) return new OperationCancelledException(!!write);
+      return new GatewayTimeoutException(
+        write
+          ? "Write outcome unknown. Check Connected apps before retrying. Narrow the request."
+          : "The read timed out. Narrow the request and try again.",
+      );
+    };
+    if (signal.aborted) throw stopped();
+    let cancel!: () => void;
+    const aborted = new Promise<never>((_, reject) => {
+      cancel = () => reject(stopped());
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+    try {
+      const action = write
+        ? this.write(write, input, context, signal, idempotencyKey)
+        : this.read(name, input, context, signal);
+      return await Promise.race([action, aborted]);
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+
+  private async read(
+    name: string,
+    input: Record<string, unknown>,
+    context: McpContext,
+    signal: AbortSignal,
+  ) {
+    checkCancellation(signal);
     const principal = await this.caller.resolve(context);
-    checkReadCancellation(signal);
+    checkCancellation(signal);
     const caller = {
       requestId: requestIdOf(context.request),
       signal,
@@ -160,17 +201,23 @@ export class OperationTools {
       this.calls.nameOperation(post.name);
       return { result: await this.dispatch.readPost(post.request(input), principal, caller) };
     }
-    const operation = enrolledOperation(name, this.reads());
+    const operation = enrolledOperation(name);
     this.calls.nameOperation(operation.name);
     const path = await operation.requestPath(input);
-    checkReadCancellation(signal);
+    checkCancellation(signal);
     return { result: await this.dispatch.get(path, principal, caller) };
   }
 
-  private async write(operation: WriteOperation, input: unknown, context: McpContext) {
+  private async write(
+    operation: WriteOperation,
+    input: unknown,
+    context: McpContext,
+    signal: AbortSignal,
+    idempotencyKey?: string,
+  ) {
     this.calls.nameOperation(operation.name);
     try {
-      return { result: await this.save(operation, input, context) };
+      return { result: await this.save(operation, input, context, signal, idempotencyKey) };
     } catch (error) {
       if (error instanceof WriteConflict) return error.result();
       if (error instanceof ORPCError) {
@@ -183,51 +230,62 @@ export class OperationTools {
     }
   }
 
-  private async save(operation: WriteOperation, input: unknown, context: McpContext) {
-    const signal = cancellationSignal(context);
+  private async save(
+    operation: WriteOperation,
+    input: unknown,
+    context: McpContext,
+    signal: AbortSignal,
+    idempotencyKey?: string,
+  ) {
     const auth = context.authInfo;
     const store = this.store;
     const check = this.requireWriteGrant;
     if (!auth?.scopes.includes(MCP_SCOPES.write) || !this.writesEnabled() || !store || !check)
       throw new ForbiddenException("Connect with openjii:write to make changes.");
-    if (signal.aborted) throw new OperationCancelledException(true);
+    checkCancellation(signal, true);
     const principal = await this.caller.resolve(context);
     const encoded = await operation.request(input);
     const fields = writeFields.parse(encoded.input);
     const verify = async (grantId?: string) => {
-      const current = await check(auth);
+      checkCancellation(signal, true);
+      const current = await check(auth, signal);
       if (
         current.userId !== principal.id ||
         current.clientId !== auth.clientId ||
         (grantId !== undefined && current.grantId !== grantId)
       )
         throw new ForbiddenException("Write grant does not match this connection.");
-      if (signal.aborted) throw new OperationCancelledException(true);
+      checkCancellation(signal, true);
       return current;
     };
     const grant = await verify();
-    const requestId = requestIdOf(context.request) ?? randomUUID();
-    const attempt = await store.begin({
-      userId: principal.id,
-      clientId: grant.clientId,
-      clientName: grant.clientName,
-      operation: operation.name,
-      targetKind: operation.targetKind,
-      targetId: fields.id,
-      beforeRevision: fields.expectedRevision ?? fields.expectedVersionId,
-      idempotencyKey: fields.idempotencyKey,
-      requestId,
-      requestHash: digest(encoded.input),
-    });
+    const requestId = randomUUID();
+    const attempt = await store.begin(
+      {
+        userId: principal.id,
+        clientId: grant.clientId,
+        clientName: grant.clientName,
+        operation: operation.name,
+        targetKind: operation.targetKind,
+        replayAction: operation.replayAction,
+        targetId: fields.id,
+        beforeRevision: fields.expectedRevision ?? fields.expectedVersionId,
+        idempotencyKey,
+        requestId,
+        requestHash: digest(encoded.input),
+      },
+      signal,
+    );
     try {
       await verify(grant.grantId);
     } catch (error) {
       if (!attempt.replayed) await store.finish(attempt.writeId, { outcome: "failed" });
       throw error;
     }
-    if (attempt.replayed) return receipt.parse(attempt.response);
+    if (attempt.replayed) return this.dispatch.checkReplay(attempt.response);
 
-    let result: unknown;
+    let result: unknown = null;
+    let unavailable: ConfirmedWriteFailure | undefined;
     try {
       result = await this.dispatch.write(encoded.request, principal, {
         requestId,
@@ -236,32 +294,34 @@ export class OperationTools {
         agent: auth,
       });
     } catch (error) {
-      // A transport failure can follow a committed write. Leave that key pending.
-      if (
-        error instanceof HttpException &&
-        error.getStatus() < 500 &&
-        !(error instanceof OperationCancelledException)
-      )
-        await store.finish(attempt.writeId, { outcome: "failed" });
-      throw error;
+      if (error instanceof ConfirmedWriteFailure) unavailable = error;
+      else {
+        // A transport failure can follow a committed write. Leave that key pending.
+        if (
+          error instanceof HttpException &&
+          error.getStatus() < 500 &&
+          !(error instanceof OperationCancelledException)
+        )
+          await store.finish(attempt.writeId, { outcome: "failed" });
+        throw error;
+      }
     }
     const saved = writeOutcome(operation.name, fields, result);
     const finish = async () => store.finish(attempt.writeId, saved);
     try {
       await finish().catch(finish);
     } catch {
-      return {
-        ...saved.response,
-        warning:
-          "Saved, but activity could not be confirmed. Do not repeat this write. Read the target to verify.",
-      };
+      throw new BadGatewayException(
+        "Saved, but activity could not be confirmed. Do not repeat this write. Read the target to verify.",
+      );
     }
-    return saved.response;
+    if (unavailable) throw unavailable;
+    return result;
   }
 }
 
-function checkReadCancellation(signal: AbortSignal) {
-  if (signal.aborted) throw new OperationCancelledException();
+function checkCancellation(signal: AbortSignal, write = false) {
+  if (signal.aborted) throw new OperationCancelledException(write);
 }
 
 function cancellationSignal(context: McpContext) {
@@ -280,7 +340,6 @@ function storeException(error: { code: unknown; status: number }) {
 function writeOutcome(operation: string, fields: z.infer<typeof writeFields>, value: unknown) {
   const data = z.record(z.string(), z.unknown()).safeParse(value).data ?? {};
   const targetId = fields.id ?? z.guid().safeParse(data.id).data ?? null;
-  const targetName = z.string().max(512).safeParse(data.name).data;
   let afterRevision = z.string().max(128).safeParse(data.revision).data ?? null;
   if (operation === "workbooks.publishWorkbookVersion")
     afterRevision = fields.expectedRevision ?? null;
@@ -289,14 +348,8 @@ function writeOutcome(operation: string, fields: z.infer<typeof writeFields>, va
   return {
     outcome: "succeeded" as const,
     targetId,
-    targetName,
     afterRevision,
-    response: {
-      id: targetId,
-      name: targetName ?? null,
-      revision: afterRevision,
-      outcome: "succeeded" as const,
-    },
+    response: value,
   };
 }
 
