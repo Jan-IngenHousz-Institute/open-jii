@@ -12,6 +12,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { experimentDevices } from "@repo/database";
 
+import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { success } from "../../common/utils/fp-utils";
@@ -317,6 +318,31 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .send({ writeResults: { led: { verified: true } } })
         .expect(StatusCodes.BAD_REQUEST);
+    });
+  });
+
+  describe("authorization", () => {
+    // Nobody holds contribute on a device without manage, so only the action the guard
+    // asks for can show a run route slipping back to contribute.
+    it.each([
+      { name: "a run", route: contract.iot.createCalibrationRun },
+      { name: "an external run", route: contract.iot.createExternalCalibrationRun },
+    ])("requires manage access to record $name", async ({ route }) => {
+      const canSpy = vi
+        .spyOn(testApp.module.get(AuthorizationService), "can")
+        .mockResolvedValue({ allow: false, reason: "forbidden", organizationId: null });
+
+      await testApp
+        .post(testApp.resolveOrpcPath(route, { deviceId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.FORBIDDEN);
+
+      expect(canSpy).toHaveBeenCalledWith(userId, {
+        resourceType: "device",
+        resourceId: deviceId,
+        action: "manage",
+      });
     });
   });
 
