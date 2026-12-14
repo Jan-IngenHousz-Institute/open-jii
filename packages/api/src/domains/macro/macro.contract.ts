@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -42,6 +42,7 @@ export const macroContract = {
     .input(withoutUnsupportedWriteOptions(zCreateMacroRequestBody))
     .output(zMacro),
   updateMacro: oc
+    .errors(staleSourceError)
     .route({ method: "PUT", path: "/api/v1/macros/{id}", successStatus: 200 })
     .input(withoutUnsupportedWriteOptions(zMacroIdPathParam.merge(zUpdateMacroRequestBody)))
     .output(zMacro),

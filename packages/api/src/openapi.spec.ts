@@ -118,15 +118,10 @@ describe("agent change OpenAPI visibility", () => {
   });
 });
 
-it("leaves unimplemented REST preconditions out of the reference", async () => {
+it("documents conditional edits and keeps create keys exclusive to MCP", async () => {
   const spec = JSON.stringify(await generateOpenApiDocument());
-  for (const key of [
-    "idempotencyKey",
-    "expectedRevision",
-    "expectedVersionId",
-    "stale_source",
-    "idempotency_conflict",
-    "revision",
-  ])
+  for (const key of ["expectedRevision", "expectedVersionId", "stale_source", "revision"])
+    expect(spec.includes(JSON.stringify(key)), key).toBe(true);
+  for (const key of ["idempotencyKey", "idempotency_conflict"])
     expect(spec.includes(JSON.stringify(key)), key).toBe(false);
 });

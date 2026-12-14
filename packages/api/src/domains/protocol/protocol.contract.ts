@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleMacrosBody,
@@ -37,6 +37,7 @@ export const protocolContract = {
     .input(withoutUnsupportedWriteOptions(zCreateProtocolRequestBody))
     .output(zProtocol),
   updateProtocol: oc
+    .errors(staleSourceError)
     .route({ method: "PATCH", path: "/api/v1/protocols/{id}", successStatus: 200 })
     .input(withoutUnsupportedWriteOptions(zProtocolIdPathParam.merge(zUpdateProtocolRequestBody)))
     .output(zProtocol),

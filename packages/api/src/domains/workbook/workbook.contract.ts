@@ -1,7 +1,11 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import {
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+  zRowRevision,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zWorkbookVersion,
@@ -39,6 +43,7 @@ export const workbookContract = {
     .input(withoutUnsupportedWriteOptions(zCreateWorkbookRequestBody))
     .output(zWorkbook),
   updateWorkbook: oc
+    .errors(staleSourceError)
     .route({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 })
     .input(withoutUnsupportedWriteOptions(zWorkbookIdPathParam.merge(zUpdateWorkbookRequestBody)))
     .output(zWorkbook),
@@ -56,8 +61,13 @@ export const workbookContract = {
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
   publishWorkbookVersion: oc
+    .errors(staleSourceError)
     .route({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 })
-    .input(withoutUnsupportedWriteOptions(zWorkbookIdPathParam))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zWorkbookIdPathParam.extend({ expectedRevision: zRowRevision.optional() }),
+      ),
+    )
     .output(zWorkbookVersion),
   getWorkbookVersion: oc
     .route({

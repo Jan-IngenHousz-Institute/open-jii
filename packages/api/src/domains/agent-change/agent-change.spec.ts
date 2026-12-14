@@ -28,6 +28,28 @@ const expected = { id: failure.workbookId, revision: "1" };
 const entities = { protocols: { [protocol.id]: protocol }, macros: { [macro.id]: macro } };
 
 describe("direct agent writes", () => {
+  it("supports conditional edits without requiring a revision from older web clients", () => {
+    for (const route of [
+      contract.macros.updateMacro,
+      contract.protocols.updateProtocol,
+      contract.workbooks.updateWorkbook,
+      contract.workbooks.publishWorkbookVersion,
+    ]) {
+      const schema = route["~orpc"].inputSchema;
+      if (!schema) throw new Error("Missing update schema");
+      expect(schema.safeParse({ id: macro.id }).success).toBe(true);
+      expect(schema.safeParse({ id: macro.id, expectedRevision: "9007199254740993" }).success).toBe(
+        true,
+      );
+      for (const expectedRevision of ["0", "01", 1, macro.updatedAt]) {
+        expect(schema.safeParse({ id: macro.id, expectedRevision }).success).toBe(false);
+      }
+      expect(route["~orpc"].errorMap.stale_source.status).toBe(409);
+    }
+    const pin = { id: randomUUID(), versionId: randomUUID(), expectedVersionId: randomUUID() };
+    expect(contract.experiments.setWorkbookVersion["~orpc"].inputSchema?.parse(pin)).toEqual(pin);
+  });
+
   it("rejects unsupported REST preconditions before a write reaches the handler", () => {
     for (const [route, body] of [
       [
@@ -53,7 +75,8 @@ describe("direct agent writes", () => {
         { expectedVersionId: randomUUID() },
         { idempotencyKey: randomUUID() },
       ]) {
-        expect(schema.safeParse({ ...body, ...extra }).success).toBe(false);
+        const supported = Object.keys(extra).every((key) => key in schema.out.shape);
+        expect(schema.safeParse({ ...body, ...extra }).success).toBe(supported);
       }
     }
   });

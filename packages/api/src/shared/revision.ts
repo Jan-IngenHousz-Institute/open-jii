@@ -27,7 +27,7 @@ export function withoutUnsupportedWriteOptions<S extends z.ZodObject>(schema: S)
     const raw: unknown = value;
     if (raw !== null && typeof raw === "object") {
       for (const key of ["idempotencyKey", "expectedRevision", "expectedVersionId"]) {
-        if (key in raw) {
+        if (key in raw && !(key in schema.shape)) {
           ctx.addIssue({ code: "custom", path: [key], message: "Unsupported REST write option" });
         }
       }
