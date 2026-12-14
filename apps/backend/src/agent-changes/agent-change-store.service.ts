@@ -93,7 +93,11 @@ export class AgentChangeStore implements McpChangeStore {
       if (key) {
         await lockRequest(tx, [userId, clientId, operation, idempotencyKey]);
         const originals = await tx
-          .select({ request: agentCreateRequests, write: agentWrites })
+          .select({
+            request: agentCreateRequests,
+            write: agentWrites,
+            expired: sql<boolean>`${agentWrites.createdAt} <= ${retentionStart}`,
+          })
           .from(agentCreateRequests)
           .innerJoin(agentWrites, eq(agentWrites.id, agentCreateRequests.writeId))
           .where(
@@ -105,7 +109,9 @@ export class AgentChangeStore implements McpChangeStore {
             ),
           );
         const original = originals.at(0);
-        if (original) {
+        if (original?.expired) {
+          await tx.delete(agentWrites).where(eq(agentWrites.id, original.write.id));
+        } else if (original) {
           if (original.request.requestHash !== key.requestHash) conflict();
           const { outcome, targetId, targetKind } = original.write;
           if (outcome !== "succeeded")

@@ -267,6 +267,24 @@ it("records an unknown target without returning the answer on a retry", async ()
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
 });
 
+it("expires a key with its activity even between hourly purges", async () => {
+  const request = write();
+  const original = await store.begin(request);
+  if (original.replayed) throw new Error("Unexpected replay");
+  await store.finish(original.writeId, {
+    outcome: "succeeded",
+    targetId: workbookId,
+    afterRevision: "1",
+    response: { id: workbookId },
+  });
+  await app.database.update(agentWrites).set({ createdAt: sql`now() - interval '89 days'` });
+  expect((await store.begin(request)).replayed).toBe(true);
+  await app.database.update(agentWrites).set({ createdAt: sql`now() - interval '90 days'` });
+  expect((await store.begin(request)).replayed).toBe(false);
+  expect(await app.database.select().from(agentWrites)).toHaveLength(1);
+  expect(await app.database.select().from(agentCreateRequests)).toHaveLength(1);
+});
+
 it("allows retry after a confirmed failure and expires activity with its replay records", async () => {
   const request = write();
   const first = await store.begin(request);

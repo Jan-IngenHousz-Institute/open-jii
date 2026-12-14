@@ -150,6 +150,9 @@ digits, periods, underscores, colons or hyphens. Other operations refuse the
 key. It never reaches the route.
 
 Reserve the key atomically by account, client and operation for 90 days.
+The activity row sets the expiry for the key and its stored response.
+The hourly purge deletes them together. A call after expiry reserves a
+new key even if the purge has yet to run.
 Compare the SHA-256 hash of RFC 8785 canonical input on retry. A different
 request or a key still pending returns `idempotency_conflict`. Both conflicts
 have a structured `code` and include `currentRevision` when available.
