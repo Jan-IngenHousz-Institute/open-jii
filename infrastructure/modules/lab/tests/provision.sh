@@ -10,7 +10,13 @@ port=$("${compose[@]}" port postgres 5432 | cut -d: -f2)
 echo "Testing on 127.0.0.1:$port"
 for attempt in {1..60}; do
   if pg_isready -h 127.0.0.1 -p "$port" -U postgres >/dev/null; then
-    node provision.test.mjs "$port"
+    if [[ ${1:-} == contracts ]]; then
+      cd ../../../../apps/lab
+      TEST_DATABASE_URL="postgres://postgres:${LAB_TEST_PASSWORD}@127.0.0.1:$port/postgres" \
+        pnpm exec vitest run privacy-pipeline.test.ts scripts/reconcile-manifests.test.ts scripts/seeds-restore-rehearsal.test.ts
+    else
+      node provision.test.mjs "$port"
+    fi
     exit
   fi
   sleep 1

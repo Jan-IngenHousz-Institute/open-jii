@@ -494,6 +494,7 @@ jobs:
           done
           bash infrastructure/modules/lab/tests/roots.sh
           bash infrastructure/modules/lab/tests/provision.sh
+          bash infrastructure/modules/lab/tests/provision.sh contracts
 
   checks:
     name: ${{ matrix.label }}
