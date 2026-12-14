@@ -201,14 +201,13 @@ describe("connected workbook run", () => {
     ).toBe(false);
   });
 
-  it("allows inline runs without IDs and rejects conflicting provenance", () => {
+  it("keeps the saved macro ID for inline runs and rejects conflicting provenance", () => {
     const step = success.steps[2];
     const id = macro.id;
     const codeHash = createHash("sha256").update(macro.code, "base64").digest("hex");
     const inline = { codeSource: "inline", codeHash };
-    for (const macro of [inline, { ...inline, id }]) {
-      expect(zRunStep.parse({ ...step, macro })).toMatchObject({ macro });
-    }
+    expect(zRunStep.parse({ ...step, macro: { ...inline, id } })).toMatchObject({ macro: { id } });
+    expect(zRunStep.safeParse({ ...step, macro: inline }).success).toBe(false);
     const saved = { codeSource: "saved", id, codeHash, updatedAt: macro.updatedAt };
     for (const macro of [
       { ...inline, updatedAt: saved.updatedAt },
@@ -218,6 +217,33 @@ describe("connected workbook run", () => {
       { codeSource: "snapshot", codeHash },
     ]) {
       expect(zRunStep.safeParse({ ...step, macro }).success).toBe(false);
+    }
+  });
+
+  it("matches the editor when one device succeeds and a sibling fails", () => {
+    const failed = failure.steps[2];
+    const ok = { ...failed, status: "ok", error: undefined, deviceIndex: 1 };
+    const devices = [...failure.devices, ...failure.devices];
+    for (const steps of [
+      [ok, failed],
+      [failed, ok],
+    ]) {
+      const report = { ...success, devices, steps };
+      expect(zStoredRunReport.parse(report)).toMatchObject({ steps });
+      expect(zStoredRunReport.safeParse({ ...report, stopReason: "cell_failed" }).success).toBe(
+        false,
+      );
+    }
+    const allFailed = { ...failure, devices, steps: [failed, { ...failed, deviceIndex: 1 }] };
+    expect(zStoredRunReport.parse(allFailed)).toEqual(allFailed);
+    expect(zStoredRunReport.safeParse({ ...allFailed, stopReason: "completed" }).success).toBe(
+      false,
+    );
+    for (const steps of [
+      [ok, failed, failed],
+      [failed, success.steps[3], ok],
+    ]) {
+      expect(zStoredRunReport.safeParse({ ...success, devices, steps }).success).toBe(false);
     }
   });
 

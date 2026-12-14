@@ -38,7 +38,7 @@ const zExecutedMacro = z.discriminatedUnion("codeSource", [
     updatedAt: zMacroExecutionResponse.shape.updatedAt.unwrap(),
   }),
   zExecutedCode.extend({ codeSource: zCodeSource.extract(["snapshot"]) }),
-  zExecutedCode.partial({ id: true }).extend({ codeSource: zCodeSource.extract(["inline"]) }),
+  zExecutedCode.extend({ codeSource: zCodeSource.extract(["inline"]) }),
 ]);
 
 const zCellError = z.strictObject({
@@ -128,6 +128,36 @@ const zDraftRevision = z.discriminatedUnion("kind", [
   }),
 ]);
 
+// A cell succeeds when any device succeeds. A repeated device starts a new visit.
+function cellOutcomes(steps: RunStep[]) {
+  let failed = false;
+  let stopped = false;
+  for (let index = 0; index < steps.length; ) {
+    const first = steps[index++];
+    const visit = [first];
+    if (first.deviceIndex !== undefined && ["protocol", "macro", "command"].includes(first.kind)) {
+      const devices = new Set([first.deviceIndex]);
+      while (index < steps.length) {
+        const next = steps[index];
+        if (
+          next.cellId !== first.cellId ||
+          next.kind !== first.kind ||
+          next.deviceIndex === undefined ||
+          devices.has(next.deviceIndex)
+        )
+          break;
+        devices.add(next.deviceIndex);
+        visit.push(next);
+        index++;
+      }
+    }
+    if (visit.some((step) => step.status === "ok")) continue;
+    failed ||= visit.some((step) => step.status === "failed");
+    stopped ||= visit.some((step) => step.status === "stopped");
+  }
+  return { failed, stopped };
+}
+
 export const zRecordRunResult = z
   .strictObject({
     workbookId: z.guid(),
@@ -157,8 +187,7 @@ export const zRecordRunResult = z
     if (!run.steps.length && (run.stopReason === "completed" || run.stopReason === "cell_failed")) {
       ctx.addIssue({ code: "custom", path: ["steps"], message: "Include the visited cells" });
     }
-    const failed = run.steps.some((step) => step.status === "failed");
-    const stopped = run.steps.some((step) => step.status === "stopped");
+    const { failed, stopped } = cellOutcomes(run.steps);
     if (
       (run.stopReason === "cell_stopped" && !stopped) ||
       (run.stopReason === "completed" && stopped)
@@ -173,7 +202,7 @@ export const zRecordRunResult = z
       ctx.addIssue({
         code: "custom",
         path: ["stopReason"],
-        message: "A failed step stops the run with cell_failed",
+        message: "A failed cell stops the run with cell_failed",
       });
     }
     if (Date.parse(run.finishedAt) < Date.parse(run.startedAt)) {
