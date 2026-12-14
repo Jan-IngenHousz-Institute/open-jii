@@ -24,7 +24,7 @@ import { zListExperimentsToolOutput } from "@repo/api/domains/experiment/experim
 import { zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
-import { MCP_SCOPES, defaultOAuthScopes, mcpScopesSupported } from "@repo/auth/mcp";
+import { MCP_SCOPES, defaultOAuthScopes } from "@repo/auth/mcp";
 import { assertLocalDatabase, readLatestSignInOtp } from "@repo/devkit/otp";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -840,7 +840,13 @@ async function main() {
   );
   check(
     "Protected resource metadata advertises configured scopes",
-    resourceMetadata.scopes_supported?.join(" ") === mcpScopesSupported.join(" "),
+    resourceMetadata.scopes_supported?.join(" ") ===
+      [
+        MCP_SCOPES.read,
+        ...(authorizationServerMetadata?.scopes_supported?.includes(MCP_SCOPES.write)
+          ? [MCP_SCOPES.write]
+          : []),
+      ].join(" "),
   );
   check(
     "Root authorization server metadata offers offline access and CIMD",

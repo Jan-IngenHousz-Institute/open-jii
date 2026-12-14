@@ -10,14 +10,18 @@ export const getOAuthConsents = createAuthEndpoint(
   {
     method: "GET",
     use: [sessionMiddleware],
-    query: z.object({ after: z.uuid().optional() }),
+    query: z.object({ after: z.uuid().optional(), clientId: z.string().optional() }),
     metadata: {
       openapi: { description: "Lists the current user's approvals in ascending ID order." },
     },
   },
   async (ctx) => {
-    const { after } = ctx.query;
-    const { writeGrantVersion: _version, ...columns } = getTableColumns(oauthConsents);
+    const { after, clientId } = ctx.query;
+    const {
+      writeGrantVersion: _version,
+      writeDeclined: _declined,
+      ...columns
+    } = getTableColumns(oauthConsents);
     const approvals = await db
       .select({ ...columns, appName: oauthClients.name })
       .from(oauthConsents)
@@ -25,6 +29,7 @@ export const getOAuthConsents = createAuthEndpoint(
       .where(
         and(
           eq(oauthConsents.userId, ctx.context.session.user.id),
+          clientId ? eq(oauthConsents.clientId, clientId) : undefined,
           after ? gt(oauthConsents.id, after) : undefined,
         ),
       )
@@ -33,6 +38,8 @@ export const getOAuthConsents = createAuthEndpoint(
     return ctx.json(
       approvals.map((approval) => ({
         ...approval,
+        writesEnabled: agentWritesEnabled,
+        hasWriteGrant: approval.scopes.includes(MCP_SCOPES.write),
         scopes: agentWritesEnabled
           ? approval.scopes
           : approval.scopes.filter((scope) => scope !== MCP_SCOPES.write),

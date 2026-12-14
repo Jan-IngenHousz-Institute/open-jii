@@ -16,6 +16,7 @@ import {
   oauthClientResources,
   oauthClients,
   oauthConsents,
+  oauthRefreshTokens,
   profiles,
   sql,
   verifications,
@@ -325,12 +326,47 @@ describe("OAuth authorization server over HTTP", () => {
     const requested = [...scopes, MCP_SCOPES.write];
     const clientId = await seedClient({ scopes: requested });
     const writeOnly = await authorize(clientId, cookie, MCP_SCOPES.write);
-    expect(writeOnly.status).toBe(400);
-    expect(JSON.parse(writeOnly.text)).toMatchObject({ error: "invalid_scope" });
+    expect(writeOnly.status).toBe(302);
+    const target = new URL(writeOnly.location ?? "");
+    expect(target.origin).toBe(new URL(redirectUri).origin);
+    expect(target.searchParams.get("error")).toBe("invalid_scope");
+    expect(target.searchParams.has("code")).toBe(false);
     if (!agentWritesEnabled) {
-      const refused = await authorize(clientId, cookie, requested.join(" "));
-      expect(refused.status).toBe(400);
-      expect(JSON.parse(refused.text)).toMatchObject({ error: "invalid_scope" });
+      const initial = await consentPage(clientId, cookie, requested.join(" "));
+      expect(initial.searchParams.get("scope")).toBe(scopes.join(" "));
+      const grant = await exchangeParams(clientId, cookie, scopes);
+      const issued = await postToken(grant);
+      const { refresh_token } = z
+        .object({ refresh_token: z.string() })
+        .parse(JSON.parse(issued.text));
+      await db
+        .update(oauthConsents)
+        .set({ scopes: requested })
+        .where(eq(oauthConsents.clientId, clientId));
+      await db
+        .update(oauthRefreshTokens)
+        .set({ scopes: requested })
+        .where(eq(oauthRefreshTokens.clientId, clientId));
+      const renewed = await postToken({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token,
+      });
+      expect(renewed.status).toBe(200);
+      expect(JSON.parse(renewed.text)).toMatchObject({ scope: scopes.join(" ") });
+      const rotated = z.object({ refresh_token: z.string() }).parse(JSON.parse(renewed.text));
+      const explicit = await postToken({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: rotated.refresh_token,
+        scope: requested.join(" "),
+      });
+      expect(explicit.status).toBe(200);
+      expect(JSON.parse(explicit.text)).toMatchObject({ scope: scopes.join(" ") });
+      const reauthorization = await authorize(clientId, cookie, requested.join(" "), {
+        prompt: "none",
+      });
+      expect(new URL(reauthorization.location ?? "").searchParams.has("code")).toBe(true);
       return;
     }
     const page = await consentPage(clientId, cookie, requested.join(" "));
@@ -339,6 +375,24 @@ describe("OAuth authorization server over HTTP", () => {
     const readOnly = await consentPage(clientId, cookie, requested.join(" "));
     expect((await choose("consent", readOnly, cookie, "", scopes.join(" "))).status).toBe(200);
     expect((await approvals(userId))[0].scopes).toEqual(scopes);
+    for (const prompt of [undefined, "none"]) {
+      const verifier = randomBytes(32).toString("base64url");
+      const silent = await authorize(clientId, cookie, requested.join(" "), {
+        prompt,
+        code_challenge: hash(verifier),
+      });
+      const code = new URL(silent.location ?? "").searchParams.get("code");
+      if (!code) throw new Error("Expected a read-only authorization code");
+      const token = await postToken({
+        client_id: clientId,
+        grant_type: "authorization_code",
+        redirect_uri: redirectUri,
+        code,
+        code_verifier: verifier,
+      });
+      expect(token.status).toBe(200);
+      expect(JSON.parse(token.text)).toMatchObject({ scope: scopes.join(" ") });
+    }
     const first = await postToken(await exchangeParams(clientId, cookie, requested));
     const [approval] = await approvals(userId);
     expect(approval.scopes).toContain(MCP_SCOPES.write);

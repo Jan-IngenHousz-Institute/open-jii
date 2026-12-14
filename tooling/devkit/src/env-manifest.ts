@@ -40,6 +40,7 @@ export const envManifest: readonly EnvVar[] = [
   // The pair gives one address a fixed sign-in code; a dummy value would switch that on.
   env("AUTH_PLAY_REVIEW_EMAIL", unset, undefined, backend),
   env("AUTH_PLAY_REVIEW_OTP", unset, undefined, backend),
+  env("AGENT_WRITES_ENABLED", unset, undefined, backend),
   env("ENVIRONMENT_PREFIX", set, "dev", backend),
   env("NEXT_PUBLIC_BASE_URL", set, "http://localhost:3000", both),
   env("NEXT_PUBLIC_API_URL", set, "http://localhost:3020", both),

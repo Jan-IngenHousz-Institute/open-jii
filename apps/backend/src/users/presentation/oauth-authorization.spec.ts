@@ -885,8 +885,10 @@ describe("OAuth authorization server", () => {
       expect(prompt.searchParams.get("scope")?.split(" ")).toContain(MCP_SCOPES.write);
       expect(prompt.searchParams.has("code")).toBe(false);
     } else {
-      expect(writing.status).toBe(400);
-      expect(await writing.json()).toMatchObject({ error: "invalid_scope" });
+      expect(writing.status).toBe(302);
+      const target = new URL(writing.headers.get("location") ?? "");
+      expect(target.origin).toBe(new URL(redirectUri).origin);
+      expect(target.searchParams.has("code")).toBe(true);
     }
     expect(metadata.isDone()).toBe(true);
     const [client] = await db

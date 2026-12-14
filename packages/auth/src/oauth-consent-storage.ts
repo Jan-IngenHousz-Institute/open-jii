@@ -268,6 +268,16 @@ function storedCode({ model, data }: CreateInput<unknown>) {
   return parsed.success ? { ...parsed.data, raw } : null;
 }
 
+function writeRequested() {
+  const request = z
+    .object({ oauth_query: z.string() })
+    .safeParse(tryGetCurrentAuthEndpointContext()?.body).data;
+  return (
+    request &&
+    new URLSearchParams(request.oauth_query).get("scope")?.split(" ").includes(MCP_SCOPES.write)
+  );
+}
+
 async function updateApproval<T>(
   tx: Transaction,
   adapter: DBAdapter,
@@ -287,11 +297,13 @@ async function updateApproval<T>(
   const after = writtenApproval.parse(updated);
   const hadWrite = grantsWrites(before);
   const hasWrite = grantsWrites(after);
-  if (hadWrite !== hasWrite) {
+  if (hadWrite !== hasWrite || writeRequested()) {
     await tx
       .update(oauthConsents)
       .set({
-        writeGrantVersion: sql`${oauthConsents.writeGrantVersion} + 1`,
+        writeGrantVersion:
+          hadWrite !== hasWrite ? sql`${oauthConsents.writeGrantVersion} + 1` : undefined,
+        writeDeclined: !hasWrite,
       })
       .where(eq(oauthConsents.id, after.id));
   }
@@ -315,7 +327,22 @@ export function withOAuthConsentStorage(
     async findOne<T>(input: Parameters<DBAdapter["findOne"]>[0]): Promise<T | null> {
       const id = approvalTargetId(input);
       if (id !== undefined && !oauthConsentId.safeParse(id).success) return null;
-      return adapter.findOne<T>(input);
+      const row = await adapter.findOne<T>(input);
+      if (
+        !agentWritesEnabled &&
+        input.model === "oauthRefreshToken" &&
+        row &&
+        typeof row === "object" &&
+        "scopes" in row &&
+        Array.isArray(row.scopes)
+      ) {
+        return {
+          ...row,
+          scopes: row.scopes.filter((scope: unknown) => scope !== MCP_SCOPES.write),
+          referenceId: null,
+        };
+      }
+      return row;
     },
     async create<T extends Record<string, unknown>, R = T>(input: CreateInput<T>): Promise<R> {
       const userId = approvalUserId(input);
@@ -345,10 +372,17 @@ export function withOAuthConsentStorage(
             );
           }
           const created = await transactionAdapter.create<T, R>(input);
+          const approval = writtenApproval.parse(created);
+          if (writeRequested() && !grantsWrites(approval)) {
+            await tx
+              .update(oauthConsents)
+              .set({ writeDeclined: true })
+              .where(eq(oauthConsents.id, approval.id));
+          }
           return {
             row: created,
             revoked: false,
-            write: await committedWrite(tx, writtenApproval.parse(created)),
+            write: await committedWrite(tx, approval),
           };
         });
         if (write && revoked) await waitForPendingWrites(database, write.userId, write.clientId);
