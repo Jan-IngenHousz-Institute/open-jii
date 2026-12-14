@@ -1317,7 +1317,7 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     const runId = crypto.randomUUID();
     const run = agentChangeFixture(f.owner.id).success;
     run.steps[0].output = "private-reading-sentinel";
-    await app.module.get(AgentChangeStore).recordRunResult(f.owner.id, {
+    const recorded = await app.module.get(AgentChangeStore).recordRunResult(f.owner.id, {
       ...run,
       workbookId,
       runId,
@@ -1385,6 +1385,21 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
         }
       }
       const name = "agentChanges.getRunResult";
+      await app.addOrganizationMember(recorded.organizationId, f.other.id, "member");
+      await app.addResourceGrant({
+        resourceType: "workbook",
+        resourceId: workbookId,
+        granteeType: "user",
+        granteeId: f.other.id,
+        role: "viewer",
+      });
+      const notRunner = await expectSameAnswer(
+        otherMcp,
+        name,
+        { workbookId, runId },
+        f.other.cookie,
+      );
+      expect(notRunner.status).toBe(404);
       const missing = await expectSameAnswer(
         ownerMcp,
         name,
