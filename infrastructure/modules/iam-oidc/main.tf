@@ -240,6 +240,10 @@ locals {
         "cloudfront:UpdateOriginRequestPolicy",
         "cloudfront:DeleteOriginRequestPolicy",
         "cloudfront:GetOriginRequestPolicy",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy",
         # VPC origins for internal load balancers (Terraform); a distribution that uses one
         # also needs GetVpcOrigin to create or update.
         "cloudfront:CreateVpcOrigin",
