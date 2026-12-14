@@ -9,6 +9,8 @@ test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_C
 test.use({ video: "on" });
 test.setTimeout(120_000);
 
+const PROCEDURE = /MiniPAR PAR calibration, manual bench/;
+
 const TRUTH: MiniParTruth = {
   slope: 1.1,
   intercept: -4.2,
@@ -24,15 +26,24 @@ const LIGHT_AT = new Map([
   ["darkness", 0],
 ]);
 
+const CHECK_PAR = 600;
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual / expected - 1);
+}
+
 test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", async ({
   page,
   serialBench,
 }) => {
   const model = new BenchModel(2880);
-  serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
+  const unit = new MiniParConsole("minipar-01", model.miniParSensor(TRUTH));
+  serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
 
-  await wizard.open("[Seed] MiniPAR Sensor 01", /MiniPAR PAR calibration, manual bench/);
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  const sessionsBefore = await wizard.approvedSessions(PROCEDURE);
+  await wizard.start(PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
 
   await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
@@ -43,5 +54,17 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
     await wizard.recordReference(model.referencePar);
   }
 
-  await expect(page.getByText("par_sweep: 3 rows captured")).toBeVisible({ timeout: 30_000 });
+  await wizard.approveAndWrite(1);
+  await wizard.waitForPrompt("Keep both sensors in the same light for the check reading.");
+  model.setLight(CHECK_PAR);
+  await wizard.continue();
+  await wizard.recordReference(model.referencePar);
+  await wizard.finish();
+
+  expect(serialBench.written("minipar-01")).toContain("get_cal_par\n");
+  expect(relativeError(unit.stored.slope, TRUTH.slope)).toBeLessThan(0.01);
+  expect(relativeError(unit.stored.intercept, TRUTH.intercept)).toBeLessThan(0.01);
+
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  await expect.poll(() => wizard.approvedSessions(PROCEDURE)).toBe(sessionsBefore + 1);
 });

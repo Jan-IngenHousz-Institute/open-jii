@@ -11,8 +11,8 @@ const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
 export class CalibrationWizardPage {
   constructor(private readonly page: Page) {}
 
-  /** Opens the wizard from the device's Calibration tab and picks the procedure. */
-  async open(deviceName: string, procedure: RegExp): Promise<void> {
+  /** Opens the device's Calibration tab, where its bench sessions are listed. */
+  async openCalibrationTab(deviceName: string): Promise<void> {
     await this.page.goto(`/${locale}/platform/devices`);
     await this.dismissIfShown("Not now");
 
@@ -23,7 +23,17 @@ export class CalibrationWizardPage {
     }
     await this.page.goto(`${devicePath}/calibration`);
     await this.dismissIfShown("Reject all");
+  }
 
+  /** How many approved bench sessions of this procedure the open Calibration tab lists. */
+  async approvedSessions(procedure: RegExp): Promise<number> {
+    const sessions = this.page.getByRole("listitem").getByRole("button", { name: procedure });
+    await expect(this.page.getByRole("listitem").getByRole("button").first()).toBeVisible();
+    return sessions.filter({ hasText: "Approved" }).count();
+  }
+
+  /** Opens the wizard from the Calibration tab and picks the procedure. */
+  async start(procedure: RegExp): Promise<void> {
     await this.page.getByRole("button", { name: "Calibrate" }).click();
     await this.page.getByRole("radio", { name: procedure }).check();
     await this.continue();
@@ -59,6 +69,25 @@ export class CalibrationWizardPage {
     await this.waitForPrompt(REFERENCE_PROMPT);
     await this.page.getByLabel("Value").fill(String(value));
     await this.page.getByRole("button", { name: "Record", exact: true }).click();
+  }
+
+  /** Approves the computed run, writes it to the unit and waits for every block to read back. */
+  async approveAndWrite(blocks: number): Promise<void> {
+    await expect(this.page.getByText("Quality gates passed")).toHaveCount(blocks, {
+      timeout: 60_000,
+    });
+    await this.page.getByRole("button", { name: "Approve" }).click();
+    await this.page.getByRole("button", { name: "Write to device" }).click();
+    await expect(this.page.getByText("written and confirmed")).toHaveCount(blocks, {
+      timeout: 60_000,
+    });
+  }
+
+  async finish(): Promise<void> {
+    await this.page.getByRole("button", { name: "Close" }).click({ timeout: PROMPT_TIMEOUT_MS });
+    await expect(
+      this.page.getByText("The calibration is in force and confirmed on the device."),
+    ).toBeVisible();
   }
 
   async continue(): Promise<void> {

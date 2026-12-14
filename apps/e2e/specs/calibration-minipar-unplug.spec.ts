@@ -31,7 +31,8 @@ test("unplugging the MiniPAR in the middle of a run stops it and says why", asyn
   serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
   const wizard = new CalibrationWizardPage(page);
 
-  await wizard.open("[Seed] MiniPAR Sensor 01", /MiniPAR PAR calibration, manual bench/);
+  await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
+  await wizard.start(/MiniPAR PAR calibration, manual bench/);
   await wizard.connect(serialBench, "minipar-01");
   await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
   await wizard.waitForPrompt("Set up a first light level, then wait");
