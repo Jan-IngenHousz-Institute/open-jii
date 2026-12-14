@@ -263,21 +263,35 @@ for (const service of ["lab", "web"]) {
       },
     );
   }
-  test(service + " toolbar links require acceptance", async ({ page }) => {
-    const t = await setup(page, service);
-    await page.goto(t.origin + "/" + state);
-    await inventory(page, undefined);
-    await choose(page, false);
-    await page.reload();
-    await inventory(page, false, true);
-    expect(t.requests.some((path) => path.endsWith("toolbar.js"))).toBe(false);
-    await choose(page, true);
-    await inventory(page, true, true, true);
-    expect(t.requests).toContain("static/1.458.9/toolbar.js");
-    await choose(page, false);
-    await inventory(page, false, true);
-    expect(t.unexpected.concat(t.external)).toEqual([]);
-  });
+  test(
+    service + " crafted debug, experiment and toolbar links cannot enable storage",
+    async ({ page }) => {
+      const t = await setup(page, service);
+      const link =
+        t.origin +
+        "/?__posthog_debug=true&__experiment_id=1&__experiment_variant=test&utm_source=test";
+      await page.goto(link + state);
+      await inventory(page, undefined);
+      expect(await page.evaluate(() => Reflect.get(window, "sdk").config.debug)).toBe(false);
+      await page.goto(link + state.replace("__posthog", "state"));
+      await inventory(page, undefined);
+      await choose(page, false);
+      await page.reload();
+      await inventory(page, false, true);
+      expect(t.requests.some((path) => path.endsWith("toolbar.js"))).toBe(false);
+      await choose(page, true);
+      await inventory(page, true, true, true);
+      expect(t.requests).toContain("static/1.458.9/toolbar.js");
+      await page.evaluate(() => {
+        localStorage.setItem("ph_debug", "true");
+        sessionStorage.setItem('ph_replay_pending_buffer_["posthog","phc_fixture"]', "parked");
+        sessionStorage.setItem("ph_phc_fixture_posthog_cookie_identity_change_pending", "true");
+      });
+      await choose(page, false);
+      await inventory(page, false, true);
+      expect(t.unexpected.concat(t.external)).toEqual([]);
+    },
+  );
 }
 
 test("a choice reaches the other host without reload", async ({ page, context }) => {

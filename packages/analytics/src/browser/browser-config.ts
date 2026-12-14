@@ -8,6 +8,7 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
   const shape = shapeEvent(options, accepted, () => store?.sessionPersistence);
   return {
     api_host: "/ingest",
+    debug: false,
     ui_host: "https://eu.posthog.com",
     person_profiles: "identified_only" as const,
     persistence: accepted ? ("localStorage+cookie" as const) : ("memory" as const),

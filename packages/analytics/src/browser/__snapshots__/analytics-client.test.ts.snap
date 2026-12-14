@@ -21,6 +21,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "custom_personal_data_properties": [
     "token",
   ],
+  "debug": false,
   "disable_capture_url_hashes": true,
   "disable_conversations": true,
   "disable_external_dependency_loading": false,

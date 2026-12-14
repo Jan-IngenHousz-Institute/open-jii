@@ -1,6 +1,8 @@
 import { storeCookie, values, writeConsent } from "./consent.ts";
 import type { ConsentCookie } from "./consent.ts";
 
+// Keep migration for at least 365 days after the shared banner reaches production.
+// An unvisited browser can still carry a host-only decline for that entire period.
 export function migrateLegacyConsent(cookie: ConsentCookie, key: string) {
   const header = document.cookie;
   const legacy = ["equipment_analytics_consent", "jii_cookie_consent"];
@@ -36,7 +38,13 @@ export function clearAnalyticsStorage(cookie: ConsentCookie, key: string, enviro
     try {
       const storage = window[kind];
       for (const name of Object.keys(storage)) {
-        if (name === identity || name.startsWith(prefix + "_") || name === "_postHogToolbarParams")
+        if (
+          name === identity ||
+          name.startsWith(prefix + "_") ||
+          name === "_postHogToolbarParams" ||
+          name === "ph_debug" ||
+          name.startsWith("ph_replay_pending_buffer_")
+        )
           storage.removeItem(name);
       }
     } catch {
