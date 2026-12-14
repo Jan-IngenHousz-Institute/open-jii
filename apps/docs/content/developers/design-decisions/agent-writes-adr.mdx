@@ -47,7 +47,8 @@ define a pair of tools for the remaining API operations. Enrol each route
 by name after checking its guards. `find_operation` returns the name,
 description and input schema. Writes also declare `requiredScope` as
 `openjii:write`. Pass the exact name and input to `call_operation`.
-It returns the read response or a compact write receipt in `result`.
+It returns the route's own response in `result`. The bridge adds no checks
+on source code beyond those on the route.
 
 The [MCP tools specification for 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 says “The set MAY vary by the authorization presented on the request”.
@@ -65,7 +66,16 @@ a write. Read-only clients keep the same tools and see only reads.
 Check the account, originating client, token scope and live grant before
 reserving a write. Recheck that same grant after reservation, immediately
 before dispatch or replay. Disconnect or scope removal stops new writes
-immediately. Existing bearer credentials can still read for up to 15 minutes.
+immediately. A change already dispatched when the researcher disconnects
+can still finish within the ten-second limit. It appears in Connected apps.
+Existing bearer credentials can still read for up to 15 minutes.
+
+Allow ten seconds for the entire call, including grant checks, reservation
+and finalization. Limit the response to 1 MiB while reading it. If either
+limit is exceeded, tell the client to narrow the request. If the route
+has already sent success headers, record the change as applied even if
+the answer is too large or lost. Tell the agent to read the item again
+and avoid repeating the write.
 
 Enrol operations explicitly. The bridge takes the HTTP method and path from
 the contract and sends only the parsed input through the ordinary session,
@@ -83,7 +93,9 @@ no extra roles. The same rules apply to the in-app assistant.
 | `workbooks.publishWorkbookVersion`                     | Save an immutable snapshot. Existing experiment pins stay put. |
 | `experiments.setWorkbookVersion`                       | **Changes what field devices run** for that experiment.        |
 
-A create can make a copy with `forkedFrom`. Choose visibility explicitly on
+Start with the three creates. Enrol updates, publication and pin changes
+only when the route checks its revision and passes the same tests through
+the web API and MCP. A create can make a copy with `forkedFrom`. Choose visibility explicitly on
 MCP creates because omitted visibility on the web API defaults to public.
 An omitted organization means the researcher's personal workspace. The same
 permissions cover editing existing private or shared work.
@@ -92,13 +104,15 @@ The second part of wave one adds experiment creation and edits, metadata,
 locations, dashboards, visualizations, flows, annotations (including bulk),
 exports and compatibility links between macros and protocols. It also adds
 visibility changes, grant creation and editing, invitations, join codes and
-requests. These operations can change who sees research. **Attaching and
+requests. Researchers can share experiments, macros, protocols, workbooks,
+devices, device groups and calibration definitions through the same grant
+routes they use on the web. **Attaching and
 detaching a workbook also change what field devices run**, alongside
 moving an experiment's pin. All HTTP DELETE routes stay out, including
 access revocations and cancellations.
 
 The consent wording for OJD-2907 does not cover ownership transfers,
-calibration approvals or device changes. Transfer requests, admin and
+calibration approvals or device administration. Transfer requests, admin and
 organization transfers, publishing calibration definitions, calibration
 decisions, device registration, retirement, reinstatement and device group
 changes need their own ticket and consent wording before enrolment.
@@ -124,25 +138,29 @@ fetch its next chunk.
 MCP requires `expectedRevision` on document updates and publication. Check
 it under lock in the write transaction. A pin change compares the current
 `expectedVersionId` with the experiment's actual pin before switching to
-`versionId`. Older web clients can omit these fields. On HTTP 409
+`versionId`. Web clients can omit these fields.
+MCP requires them because each conditional write must name the revision
+the agent read. On HTTP 409
 `stale_source`, fetch the current resource, reconcile the edits and retry
 against the fresh revision. Other operations rely on the route's own checks.
 
-For creates, copies and publication require an `idempotencyKey` of 1 to 128
-characters. Reserve it atomically by account, client and operation. Compare
-the SHA-256 hash of RFC 8785 canonical input on retry. A different request
-or a key still pending returns `idempotency_conflict`. Both conflicts have
-a structured `code` and include `currentRevision` when available.
+For creates, copies and publication, pass `idempotencyKey` beside `name`
+and `input` in the arguments to `call_operation`. Use 1 to 128 ASCII letters,
+digits, periods, underscores, colons or hyphens. Other operations refuse the
+key. It never reaches the route.
 
-Return a small receipt with `id`, `name`, `revision` and `outcome`. An
-identical retry after a lost reply checks current target access and returns
-the same receipt. Read documents and snapshots through their own guarded
-read paths. Do not retry an uncertain create with a new key. Check
-Connected apps first.
+Reserve the key atomically by account, client and operation for 90 days.
+Compare the SHA-256 hash of RFC 8785 canonical input on retry. A different
+request or a key still pending returns `idempotency_conflict`. Both conflicts
+have a structured `code` and include `currentRevision` when available.
+
+An identical retry after a lost reply checks current target access and
+returns the original route response if available. Do not retry an uncertain
+create with a new key. Check Connected apps first.
 
 Open a pending activity entry before dispatch. Record the client name, signed-in
-researcher, operation, request ID, target and before and after revision when
-available. A create has no previous revision. Publication leaves the draft
+researcher, operation, server-generated request ID, target and revisions
+before and after the write when available. A create has no previous revision. Publication leaves the draft
 revision unchanged. For a pin change record the old and new version IDs.
 Every HTTP success confirms the write, even if the response omits a
 revision. Record null for missing revisions. Retry a failed activity update
@@ -163,8 +181,7 @@ limits and require no write grant, activity entry or idempotency key.
 Diagnostics include `level`, `code`, `path`, `message` and, where relevant,
 `cellId` and `field`. A dangling jump names the branch and its `gotoCellId`.
 Use the MultispeQ validator only for that family. The API still enforces its
-own checks. Reject invalid base64, invalid UTF-8, bidirectional controls and
-invisible formatting in macro source. Identify command cells as device actions
+own checks. Identify command cells as device actions
 and show their raw commands before asking to save.
 
 Standalone `PATCH /api/v1/workbooks/{id}` edits the live draft without
