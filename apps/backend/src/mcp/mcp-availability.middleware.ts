@@ -17,9 +17,8 @@ import { runAsAgent } from "../common/config/agent-requests";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
+import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
 
-export const MCP_PATH = "/mcp";
-export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
 export const MCP_READ_SCOPES = [MCP_SCOPES.read];
 
 const resource = new URL(mcpResource);

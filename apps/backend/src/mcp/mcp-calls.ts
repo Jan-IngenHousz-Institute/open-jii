@@ -13,7 +13,11 @@ import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+
 import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
+import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
+import { ENROLLED_OPERATIONS } from "./operation-catalogue";
 
 export const MCP_CALL_MESSAGE = "MCP call";
 
@@ -51,6 +55,7 @@ const REFUSALS: Partial<Record<number, McpCallReason>> = {
   404: "not_found",
   409: "conflict",
   422: "invalid_argument",
+  [OPERATION_CANCELLED_STATUS]: "cancelled",
 };
 
 function statusOf(error: unknown): number {
@@ -134,6 +139,8 @@ function assertSdkHooks(server: unknown): asserts server is ToolChecks & { serve
 interface Call {
   /** What the server learned about the call before its answer, which settles it ahead of the answer. */
   settled?: Settled;
+  /** The enrolled read a call_operation call ran, the one part of an input the line keeps. */
+  operation?: string;
 }
 
 /**
@@ -229,6 +236,12 @@ export class McpCalls implements OnApplicationBootstrap {
     };
   }
 
+  /** Names the enrolled read the running call_operation call runs, for its line. */
+  nameOperation(operation: string): void {
+    const call = this.calls.getStore();
+    if (call) call.operation ??= operation;
+  }
+
   private note(settled: Settled): void {
     const call = this.calls.getStore();
     if (call) call.settled ??= settled;
@@ -315,12 +328,19 @@ export class McpCalls implements OnApplicationBootstrap {
       if (done) return;
       done = true;
       for (const signal of signals) signal.removeEventListener("abort", cancel);
-      this.write(target, caller, started, settled);
+      this.write(target, caller, started, settled, call.operation);
     };
-    const cancel = () => inRequest(() => finish({ outcome: "refused", reason: "cancelled" }));
+    const cancel = () =>
+      inRequest(() => {
+        call.operation ??= cancelledOperation(target, request);
+        finish({ outcome: "refused", reason: "cancelled" });
+      });
     for (const signal of signals) {
-      if (signal.aborted) cancel();
-      else signal.addEventListener("abort", cancel, { once: true });
+      if (signal.aborted) {
+        cancel();
+        break;
+      }
+      signal.addEventListener("abort", cancel, { once: true });
     }
 
     return this.calls.run(call, async () => {
@@ -360,6 +380,7 @@ export class McpCalls implements OnApplicationBootstrap {
     caller: AuthInfo | undefined,
     started: number,
     settled: Settled,
+    operation?: string,
   ): void {
     // The record must never change the answer, so a failing log sink loses the line, not the call.
     try {
@@ -367,6 +388,7 @@ export class McpCalls implements OnApplicationBootstrap {
       this.logger.log({
         msg: MCP_CALL_MESSAGE,
         ...target,
+        operation,
         clientId: agentLogClientId(caller),
         userId: typeof userId === "string" ? userId : undefined,
         ...settled,
@@ -380,6 +402,14 @@ export class McpCalls implements OnApplicationBootstrap {
 
 const SUCCEEDED: Settled = { outcome: "succeeded" };
 const FAILED: Settled = { outcome: "failed", reason: "error" };
+
+// A disconnect can precede the handler. Keep only a name found in the catalogue.
+function cancelledOperation(target: McpCallTarget, request: DispatchRequest): string | undefined {
+  if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
+  const args = request.params?.arguments;
+  if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
+  return ENROLLED_OPERATIONS.find((read) => read.name === args.name)?.name;
+}
 
 function isErrorResult(answer: unknown): boolean {
   return (
