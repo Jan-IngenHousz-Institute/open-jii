@@ -6,6 +6,25 @@ export interface ConsentCookie {
   secure: boolean;
 }
 
+export interface IdentityScope {
+  environment: Environment;
+  service: "web" | "lab";
+}
+
+// Only the choice is shared. Two independent SDKs can overwrite each other's
+// anonymous and signed-in identities if they write the same parent cookie.
+export function identityScope({ environment, service }: IdentityScope) {
+  const name =
+    service === "lab" ? "lab_" + environment : environment === "prod" ? undefined : environment;
+  return { name, shared: service === "web" && environment !== "local" };
+}
+
+export function identityStorage(options: IdentityScope, key: string) {
+  const { name, shared } = identityScope(options);
+  const prefix = "ph_" + (name ?? key);
+  return { prefix, shared, cookieName: name ? prefix : prefix + "_posthog" };
+}
+
 export function consentCookieName(environment: Environment) {
   return "openjii_analytics_consent" + (environment === "prod" ? "" : "_" + environment);
 }

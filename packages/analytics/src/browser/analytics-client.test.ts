@@ -176,8 +176,8 @@ it("reconciles focus, page restoration, expiry, sign-out and flags", async () =>
   });
   client.setUser(null);
   expect(client.active).toBe(true);
-  sessionStorage.setItem("ph_" + key + "_window_id", "old");
-  localStorage.setItem("ph_" + key + "_posthog", "old");
+  sessionStorage.setItem("ph_lab_prod_window_id", "old");
+  localStorage.setItem("ph_lab_prod", "old");
   storeCookie(cookie, "");
   window.dispatchEvent(new Event("pageshow"));
   expect(client.consent).toBe("pending");

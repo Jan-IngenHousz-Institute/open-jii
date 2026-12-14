@@ -3,7 +3,7 @@ import type { input } from "zod";
 import { flagPersonProperties } from "../feature-flags.ts";
 import { browserConfig } from "./browser-config.ts";
 import { clearAnalyticsStorage, migrateLegacyConsent } from "./consent-migration.ts";
-import { consentCookie, readConsent, writeConsent, values } from "./consent.ts";
+import { identityStorage, consentCookie, readConsent, writeConsent, values } from "./consent.ts";
 import type { AnalyticsConsent } from "./consent.ts";
 import { publicAnalyticsKey } from "./public-key.ts";
 import type { BrowserOptions, Registry } from "./shape-event.ts";
@@ -138,7 +138,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.stop();
     if (state !== "accepted" || (!force && withdrawal !== this.previousWithdrawal)) {
       this.pendingExceptions = [];
-      clearAnalyticsStorage(cookie, this.key, this.options.environment);
+      clearAnalyticsStorage(cookie, this.key, this.options);
       if (this.state === "accepted") this.notifyFlags();
     }
     this.state = state;
@@ -207,9 +207,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
       return true;
     if (!this.active || !user) return false;
     // A sibling tab may have identified the anonymous device that this instance still holds.
-    const environment = this.options.environment;
-    const name = environment === "prod" ? "ph_" + this.key + "_posthog" : "ph_" + environment;
-    const stored = values(document.cookie, name);
+    const stored = values(document.cookie, identityStorage(this.options, this.key).cookieName);
     if (!stored.length) return false;
     try {
       const current = JSON.parse(decodeURIComponent(stored[0])) as {
@@ -225,11 +223,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     // SDK reset removes consent. Recreate it anonymously without extending the choice.
     this.stop();
     this.notifyFlags();
-    clearAnalyticsStorage(
-      consentCookie(this.options.environment),
-      this.key,
-      this.options.environment,
-    );
+    clearAnalyticsStorage(consentCookie(this.options.environment), this.key, this.options);
     this.reconcile(true, true);
   }
   setUser(user: User | null) {

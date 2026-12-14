@@ -27,7 +27,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "consent_persistence_name": "openjii_analytics_consent",
   "cookie_expiration": 365,
   "cookieless_mode": "on_reject",
-  "cross_subdomain_cookie": true,
+  "cross_subdomain_cookie": false,
   "custom_personal_data_properties": [
     "token",
   ],
@@ -52,6 +52,7 @@ exports[`pins the shared recorder and transport configuration 1`] = `
   "opt_out_capturing_by_default": true,
   "opt_out_capturing_persistence_type": "cookie",
   "persistence": "localStorage+cookie",
+  "persistence_name": "lab_prod",
   "person_profiles": "identified_only",
   "save_campaign_params": false,
   "save_referrer": false,

@@ -1,5 +1,5 @@
-import { storeCookie, values, writeConsent } from "./consent.ts";
-import type { ConsentCookie } from "./consent.ts";
+import { identityStorage, storeCookie, values, writeConsent } from "./consent.ts";
+import type { ConsentCookie, IdentityScope } from "./consent.ts";
 
 // Keep migration for at least 365 days after the shared banner reaches production.
 // An unvisited browser can still carry a host-only decline for that entire period.
@@ -30,10 +30,12 @@ export function migrateLegacyConsent(cookie: ConsentCookie, key: string) {
   }
 }
 
-export function clearAnalyticsStorage(cookie: ConsentCookie, key: string, environment: string) {
-  const prefix = "ph_" + (environment === "prod" ? key : environment);
-  const identity = environment === "prod" ? prefix + "_posthog" : prefix;
-  storeCookie({ ...cookie, name: identity }, "");
+export function clearAnalyticsStorage(cookie: ConsentCookie, key: string, options: IdentityScope) {
+  const { prefix, cookieName: identity, shared } = identityStorage(options, key);
+  storeCookie(
+    { name: identity, secure: cookie.secure, domain: shared ? cookie.domain : undefined },
+    "",
+  );
   for (const kind of ["sessionStorage", "localStorage"] as const) {
     try {
       const storage = window[kind];

@@ -39,7 +39,7 @@ Signing out of Lab ends only the Lab session. Signing out of openJII ends its La
 
 Lab loads PostHog only when the service owner configures it. You can borrow equipment and use Lab whether you accept or decline. Before you choose and after you decline, PostHog receives cookieless events with no persistent visitor ID. Our project discards those events. Feature checks can still run. Lab sends no organisation list for these checks.
 
-If you accept, PostHog can link visits across openJII and Lab. When you sign in, we send your email and openJII account ID, or your Lab ID prefixed with `lab:` if you use GitHub alone. Lab records page visits and departures, clicks without their text, scrolling, page performance and errors. Lab actions include request IDs and quantities, checkout, return and fault counts, scan method and search result counts.
+If you accept, Lab and openJII keep separate visitor identifiers. PostHog can link your signed-in visits when you use the same openJII account. When you sign in, we send your email and openJII account ID, or your Lab ID prefixed with `lab:` if you use GitHub alone. Lab records page visits and departures, clicks without their text, scrolling, page performance and errors. Lab actions include request IDs and quantities, checkout, return and fault counts, scan method and search result counts.
 
 PostHog can replay the layout of Lab pages and your interactions. Lab masks page text, form inputs and attributes such as labels and image descriptions. It keeps class and style information for layout. Lab blocks the contents of administration and account pages, proposals, dialogs, dropdowns and tooltips. It excludes canvas images, console output, request and response bodies and headers. The openJII website has its own recording settings.
 
@@ -51,14 +51,15 @@ Your browser sends requests to the site you are visiting. The service owner must
 | --- | --- | --- | --- |
 | `openjii_analytics_consent` | Cookie | Your shared choice, 1 for accept or 0 for decline | 365 days |
 | `openjii_analytics_consent_out_at` | Cookie | Time of the last decline or withdrawal, so other tabs can clear old identifiers | 365 days, including if you accept again |
-| `ph_<project>_posthog` | Cookie and local storage | Analytics identity and preferences after acceptance | Cookie for 365 days. Local storage until cleared. |
-| `ph_<project>_posthog`, `ph_<project>_window_id`, `ph_<project>_primary_window_exists`, `ph_<project>_session_registered_properties` | Session storage | Tab and session details after acceptance | Until the tab closes or storage is cleared |
-| `ph_<project>_posthog_cookie_identity_change_pending` | Session storage | Signals that another tab changed the shared identity | Until processed, cleared or the tab closes |
+| `ph_lab_prod` | Cookie and local storage | Lab analytics identity and preferences after acceptance | Cookie for 365 days. Local storage until cleared. |
+| `ph_<project>_posthog` | Cookie | The openJII website sets this analytics identifier after acceptance. Your browser also sends it to Lab, which ignores it. | 365 days |
+| `ph_lab_prod`, `ph_lab_prod_window_id`, `ph_lab_prod_primary_window_exists`, `ph_lab_prod_session_registered_properties` | Session storage | Tab and session details after acceptance | Until the tab closes or storage is cleared |
+| `ph_lab_prod_cookie_identity_change_pending` | Session storage | Signals that another Lab tab changed the visitor identifier | Until processed, cleared or the tab closes |
 | `ph_replay_pending_buffer_<instance and project>` | Session storage | Temporary recording data while waiting for a recording trigger after acceptance | Until processed, cleared or the tab closes |
 | `ph_debug` | Local storage | Old debugging preference. Lab disables debugging and clears this key during cleanup. | Until cleared |
 | `_postHogToolbarParams` | Local storage | Staff toolbar settings for a toolbar link after acceptance | Until cleared |
 
-These cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them to openjii.org and its subdomains. Local and session storage belong to each site separately. We carry forward previous declines. If we find no previous decline, we ask again for the shared choice even if you accepted on both sites.
+The choice and withdrawal cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them and the openJII website’s analytics cookie to openjii.org and its subdomains. Lab’s own analytics cookie is host-only. Your browser sends it only to lab.openjii.org. Local and session storage belong to each site separately. We carry forward previous declines. If we find no previous decline, we ask again for the shared choice even if you accepted on both sites.
 
 ## Cookie settings
 

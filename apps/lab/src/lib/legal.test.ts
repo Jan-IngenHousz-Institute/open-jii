@@ -79,6 +79,10 @@ it("describes the limits of Lab recording, migration and storage", () => {
     "must configure",
     "ph_replay_pending_buffer_",
     "_cookie_identity_change_pending",
+    "ph_lab_prod",
+    "ph_lab_prod_window_id",
+    "host-only",
+    "separate visitor identifiers",
     "ph_debug",
     "even if you accepted on both sites",
   ])

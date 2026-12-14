@@ -1,4 +1,4 @@
-import { readConsent, consentCookieName } from "./consent.ts";
+import { readConsent, consentCookieName, identityScope } from "./consent.ts";
 import { shapeEvent, templateUrl, storeAttribution } from "./shape-event.ts";
 import type { BrowserOptions, CapturedEvent } from "./shape-event.ts";
 
@@ -17,6 +17,7 @@ const layoutAttributes = new Set([
 
 export function browserConfig(options: BrowserOptions, accepted: boolean, signal: AbortSignal) {
   const { environment, routeTemplate, service } = options;
+  const identity = identityScope(options);
   let store: Parameters<typeof storeAttribution>[0] | undefined;
   const shape = shapeEvent(options, accepted, () => store?.sessionPersistence);
   return {
@@ -25,8 +26,8 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     ui_host: "https://eu.posthog.com",
     person_profiles: "identified_only" as const,
     persistence: accepted ? ("localStorage+cookie" as const) : ("memory" as const),
-    cross_subdomain_cookie: environment !== "local",
-    ...(environment === "prod" ? {} : { persistence_name: environment }),
+    cross_subdomain_cookie: identity.shared,
+    ...(identity.name ? { persistence_name: identity.name } : {}),
     consent_persistence_name: consentCookieName(environment),
     opt_out_capturing_persistence_type: "cookie" as const,
     opt_out_capturing_by_default: true,

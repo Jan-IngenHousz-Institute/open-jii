@@ -11,14 +11,9 @@ import {
 } from "./analytics-browser.ts";
 
 const domain = "openjii.org";
-const identity = "ph_" + token + "_posthog";
+const webIdentity = "ph_" + token + "_posthog";
+const labIdentity = "ph_lab_prod";
 const outstanding = consent + "_out_at";
-const session = [
-  "ph_" + token + "_primary_window_exists",
-  "ph_" + token + "_session_registered_properties",
-  "ph_" + token + "_window_id",
-  identity,
-].sort();
 const toolbar = "_postHogToolbarParams";
 const state = "#__posthog=" + encodeURIComponent(JSON.stringify({ token, action: "ph_authorize" }));
 
@@ -65,12 +60,23 @@ async function inventory(
   accepted: boolean | undefined,
   withdrawn = false,
   staff = false,
+  webCookiePresent = false,
 ) {
+  const lab = new URL(page.url()).hostname === "lab." + domain;
+  const identity = lab ? labIdentity : webIdentity;
+  const prefix = lab ? labIdentity : "ph_" + token;
+  const session = [
+    identity,
+    prefix + "_primary_window_exists",
+    prefix + "_session_registered_properties",
+    prefix + "_window_id",
+  ].sort();
   const expected = {
     cookies: [
       ...(accepted === undefined ? [] : [consent + "=" + Number(accepted)]),
       ...(withdrawn ? [outstanding] : []),
       ...(accepted ? [identity] : []),
+      ...(webCookiePresent ? [webIdentity] : []),
     ].sort(),
     local: [...(accepted ? [identity] : []), ...(staff ? [toolbar] : [])].sort(),
     session: accepted ? session : [],
@@ -376,11 +382,14 @@ for (const service of ["lab", "web"]) {
       await choose(page, true);
       await inventory(page, true, true, true);
       expect(t.requests).toContain("static/1.458.9/toolbar.js");
-      await page.evaluate(() => {
-        localStorage.setItem("ph_debug", "true");
-        sessionStorage.setItem('ph_replay_pending_buffer_["posthog","phc_fixture"]', "parked");
-        sessionStorage.setItem("ph_phc_fixture_posthog_cookie_identity_change_pending", "true");
-      });
+      await page.evaluate(
+        (identity) => {
+          localStorage.setItem("ph_debug", "true");
+          sessionStorage.setItem('ph_replay_pending_buffer_["posthog","phc_fixture"]', "parked");
+          sessionStorage.setItem(identity + "_cookie_identity_change_pending", "true");
+        },
+        service === "lab" ? labIdentity : webIdentity,
+      );
       await choose(page, false);
       await inventory(page, false, true);
       expect(t.unexpected.concat(t.external)).toEqual([]);
@@ -395,9 +404,17 @@ test("a choice reaches the other host without reload", async ({ page, context })
   await page.goto(web.origin);
   await sibling.goto(lab.origin);
   await choose(page, true);
-  await inventory(sibling, true);
+  await inventory(page, true);
+  await inventory(sibling, true, false, false, true);
   await choose(sibling, false);
   await inventory(page, false, true);
+  await inventory(sibling, false, true);
+  await choose(sibling, true);
+  await inventory(page, true, true);
+  await inventory(sibling, true, true, false, true);
+  await choose(page, false);
+  await inventory(page, false, true);
+  await inventory(sibling, false, true);
   expect(web.unexpected.concat(lab.unexpected)).toEqual([]);
 });
 
@@ -486,52 +503,116 @@ test("web autocapture preserves the platform selector without link or label attr
   );
 });
 
-test("linked devices survive matching accounts but reset before a different identity", async ({
-  page,
-  context,
-}) => {
-  const sibling = await context.newPage();
-  const web = await setup(page, "web");
-  const lab = await setup(sibling, "lab");
-  await context.addCookies([
-    { name: consent, value: "1", domain: "." + domain, path: "/", secure: true },
-  ]);
-  const device = (tab: Page) =>
-    tab.evaluate(() => Reflect.get(window, "sdk").get_property("$device_id") as string);
-  const setUser = async (tab: Page, id: string | null) => {
-    await tab.evaluate((id) => Reflect.get(window, "client").setUser(id ? { id } : null), id);
-    await inventory(tab, true);
-    const distinct = () =>
-      tab.evaluate(() => Reflect.get(window, "sdk").get_distinct_id() as string);
-    if (id) await expect.poll(distinct).toBe(id);
-    else expect(await distinct()).toBe(await device(tab));
-  };
-  await page.goto(web.origin);
-  await inventory(page, true);
-  await sibling.goto(lab.origin);
-  await inventory(sibling, true);
-  const original = await device(page);
-  expect(await device(sibling)).toBe(original);
-  await setUser(page, "accountA");
-  await setUser(sibling, "lab:accountB");
-  expect(await device(sibling)).not.toBe(original);
-  for (const tab of [page, sibling]) {
-    const prior = await device(tab);
-    await setUser(tab, "accountC");
-    const next = await device(tab);
-    expect(next).not.toBe(prior);
-    await setUser(tab, null);
-    expect(await device(tab)).not.toBe(next);
-  }
-  await setUser(page, "linked");
-
-  const linked = await context.newPage();
-  await setup(linked, "lab");
-  await linked.goto(lab.origin);
-  await inventory(linked, true);
-  await setUser(linked, "linked");
-  const same = await device(linked);
-  await setUser(linked, "linked");
-  expect(await device(linked)).toBe(same);
-  expect(await page.evaluate(() => Reflect.get(window, "sdk").get_distinct_id())).toBe("linked");
-});
+for (const linked of [true, false]) {
+  test(
+    "separate identity cookies for " + (linked ? "a linked account" : "different accounts"),
+    async ({ page, context }) => {
+      const sibling = await context.newPage();
+      const web = await setup(page, "web");
+      const lab = await setup(sibling, "lab");
+      const device = (tab: Page) =>
+        tab.evaluate(() => Reflect.get(window, "sdk").get_property("$device_id") as string);
+      const distinct = (tab: Page) =>
+        tab.evaluate(() => Reflect.get(window, "sdk").get_distinct_id() as string);
+      const checkInventory = (tab: Page) => inventory(tab, true, false, false, tab === sibling);
+      const setUser = async (tab: Page, id: string | null) => {
+        await tab.evaluate(
+          (id) =>
+            Reflect.get(window, "client").setUser(
+              id ? { id, email: id.replace(":", "-") + "@example.invalid" } : null,
+            ),
+          id,
+        );
+        await checkInventory(tab);
+        if (id) await expect.poll(() => distinct(tab)).toBe(id);
+        else expect(await distinct(tab)).toBe(await device(tab));
+      };
+      await page.goto(web.origin);
+      await choose(page, true);
+      await checkInventory(page);
+      const webDevice = await device(page);
+      const anonymous = (await context.cookies()).find((c) => c.name === webIdentity);
+      expect(anonymous?.domain).toBe("." + domain);
+      const account = "accountA";
+      if (linked) await setUser(page, account);
+      await sibling.goto(lab.origin);
+      await checkInventory(sibling);
+      const labDevice = await device(sibling);
+      expect(labDevice).not.toBe(webDevice);
+      expect(await distinct(sibling)).toBe(labDevice);
+      expect((await context.cookies()).find((c) => c.name === labIdentity)?.domain).toBe(
+        "lab." + domain,
+      );
+      expect((await context.cookies(web.origin)).some((c) => c.name === labIdentity)).toBe(false);
+      if (!linked) await setUser(page, account);
+      const identified = (await context.cookies()).find((c) => c.name === webIdentity);
+      if (!identified || !anonymous) throw new Error("Missing web identity");
+      // A stale anonymous cookie and a later identified write must both be irrelevant to Lab.
+      if (!linked) await context.addCookies([anonymous]);
+      const labAccount = linked ? account : "lab:accountB";
+      await setUser(sibling, labAccount);
+      await context.addCookies([identified]);
+      expect(await device(sibling)).toBe(labDevice);
+      expect(await distinct(page)).toBe(account);
+      for (const [tab, traffic, id, anon] of [
+        [page, web, account, webDevice],
+        [sibling, lab, labAccount, labDevice],
+      ] as const) {
+        await setUser(tab, id);
+        const updatedEmail = id.replace(":", "-") + "-changed" + "@example.invalid";
+        await tab.evaluate(
+          ({ id, email }) => {
+            Reflect.get(window, "client").setUser({ id, email });
+            window.dispatchEvent(new PageTransitionEvent("pagehide"));
+          },
+          { id, email: updatedEmail },
+        );
+        const events = () =>
+          traffic.bodies
+            .filter((b) => b.path === "e/")
+            .flatMap(
+              (b) =>
+                (
+                  b.data as {
+                    batch: {
+                      event: string;
+                      properties: Record<string, unknown>;
+                      $set?: Record<string, unknown>;
+                    }[];
+                  }
+                ).batch,
+            );
+        const identifies = () => events().filter((e) => e.event === "$identify");
+        await expect.poll(() => events().some((e) => e.event === "$set")).toBe(true);
+        await expect.poll(() => identifies().length).toBe(1);
+        expect(identifies()[0].properties).toMatchObject({
+          distinct_id: id,
+          $anon_distinct_id: anon,
+        });
+        expect(identifies()[0].$set).toMatchObject({
+          email: id.replace(":", "-") + "@example.invalid",
+        });
+        expect(events().some((e) => e.event === "$create_alias")).toBe(false);
+        const changes = events().filter((e) => e.event === "$set");
+        expect(changes.map((e) => e.properties.$set)).toContainEqual(
+          expect.objectContaining({ email: updatedEmail }),
+        );
+        for (const event of changes) expect(event.properties.distinct_id).toBe(id);
+      }
+      for (const tab of [page, sibling]) {
+        const other = tab === page ? sibling : page;
+        const before = await distinct(other);
+        const prior = await device(tab);
+        await setUser(tab, "accountC");
+        const next = await device(tab);
+        expect(next).not.toBe(prior);
+        await setUser(tab, null);
+        expect(await device(tab)).not.toBe(next);
+        expect(await distinct(other)).toBe(before);
+      }
+      await context.clearCookies({ name: consent });
+      await inventory(page, undefined);
+      await inventory(sibling, undefined);
+    },
+  );
+}
