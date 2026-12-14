@@ -1,9 +1,13 @@
-import { createHash } from "crypto";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { zRowRevision } from "@repo/api/shared/revision";
 import { macros } from "@repo/database";
+
+export function macroCodeHash(base64Code: string): string {
+  return createHash("sha256").update(base64Code, "base64").digest("hex");
+}
 
 /**
  * Generate a hashed filename based on the macro ID

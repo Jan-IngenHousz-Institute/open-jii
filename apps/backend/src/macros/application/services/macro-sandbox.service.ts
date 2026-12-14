@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { createHash } from "node:crypto";
 
 import type {
   MacroBatchExecutionItem,
@@ -18,6 +17,7 @@ import {
   emptyEnvelopeError,
   LambdaExecutionResponseSchema,
 } from "../../core/models/macro-execution.model";
+import { macroCodeHash } from "../../core/models/macro.model";
 import type { MacroScript } from "../../core/models/macro.model";
 import { LAMBDA_PORT, LambdaPort } from "../../core/ports/lambda.port";
 
@@ -144,7 +144,7 @@ export class MacroSandboxService {
   ): MacroBatchExecutionResultItem[] {
     const revision = {
       codeSource,
-      codeHash: createHash("sha256").update(macro.code, "base64").digest("hex"),
+      codeHash: macroCodeHash(macro.code),
       ...(macro.updatedAt && { updatedAt: macro.updatedAt.toISOString() }),
     };
     let validIndex = 0;

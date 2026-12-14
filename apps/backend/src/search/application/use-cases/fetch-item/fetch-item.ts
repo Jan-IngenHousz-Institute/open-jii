@@ -20,6 +20,7 @@ import { CanAccessGuard } from "../../../../authorization/can-access.guard";
 import { AppError, failure, Result, success } from "../../../../common/utils/fp-utils";
 import { GetExperimentAccessUseCase } from "../../../../experiments/application/use-cases/get-experiment-access/get-experiment-access";
 import { GetMacroUseCase } from "../../../../macros/application/use-cases/get-macro/get-macro";
+import { macroCodeHash } from "../../../../macros/core/models/macro.model";
 import { parseProtocolCode } from "../../../../protocols/application/parse-protocol-code";
 import { GetProtocolUseCase } from "../../../../protocols/application/use-cases/get-protocol/get-protocol";
 import { GetWorkbookUseCase } from "../../../../workbooks/application/use-cases/get-workbook/get-workbook";
@@ -214,7 +215,7 @@ export class FetchItemUseCase {
             createdAt: macro.createdAt,
             updatedAt: macro.updatedAt,
             revision: macro.revision,
-            codeHash: createHash("sha256").update(macro.code, "base64").digest("hex"),
+            codeHash: macroCodeHash(macro.code),
             code: bytesToText(Buffer.from(macro.code, "base64")),
           },
         });
