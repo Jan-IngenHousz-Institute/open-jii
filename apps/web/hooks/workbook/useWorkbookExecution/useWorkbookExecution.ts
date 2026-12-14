@@ -11,9 +11,8 @@ import {
   executeCommandWithDriver,
   executeProtocolWithDriver,
 } from "~/hooks/iot/useIotProtocolExecution/useIotProtocolExecution";
-import { orpcClient } from "~/lib/orpc";
+import { getOrpcError, orpcClient } from "~/lib/orpc";
 import { getLiveProtocolCode } from "~/lib/protocol-code-registry";
-import { parseApiError } from "~/util/apiError";
 import { encodeBase64 } from "~/util/base64";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
@@ -51,6 +50,14 @@ type MacroRun = Omit<MacroExecutionResponse, "macro_id" | "output"> & {
   executionOrder: number;
   deviceId?: string;
 };
+
+function macroRequestError(error: unknown): string {
+  const status = getOrpcError(error)?.status;
+  if (status === 413) return "The macro code or its data is too large";
+  if (status === 429) return "Too many macro runs. Wait a minute and run again.";
+  if (status == null || status >= 500) return "Could not reach the macro runner";
+  return "Macro execution failed";
+}
 
 interface CellExecutionState {
   macroRuns?: MacroRun[];
@@ -222,12 +229,11 @@ export function useWorkbookExecution({
       setExecutionStates((prev) => {
         const existing = prev[cellId] as CellExecutionState | undefined;
         const next = { ...state, executionOrder: existing?.executionOrder };
-        if (existing?.macroRuns) {
-          const firstOrder = existing.executionOrder?.at(-MACRO_RUN_HISTORY_LIMIT) ?? 0;
-          next.macroRuns = [
-            ...existing.macroRuns.filter((run) => run.executionOrder >= firstOrder),
-            ...(state.macroRuns ?? []),
-          ];
+        if (existing?.macroRuns || state.macroRuns) {
+          const firstOrder = existing?.executionOrder?.at(-MACRO_RUN_HISTORY_LIMIT) ?? 0;
+          next.macroRuns = [...(existing?.macroRuns ?? []), ...(state.macroRuns ?? [])].filter(
+            (run) => run.executionOrder >= firstOrder,
+          );
         }
         return { ...prev, [cellId]: next };
       });
@@ -450,7 +456,7 @@ export function useWorkbookExecution({
             ? await orpcClient.macros.executeMacroInline({ ...inline, data, context })
             : await orpcClient.macros.executeMacro({ id: cell.payload.macroId, data, context });
         } catch (err) {
-          const error = parseApiError(err)?.message ?? "Macro execution failed";
+          const error = macroRequestError(err);
           macroRuns.push({
             success: false,
             codeSource: inline ? "inline" : "saved",

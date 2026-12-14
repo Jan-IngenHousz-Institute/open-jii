@@ -10,7 +10,7 @@ import {
 } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { renderHook, act } from "@/test/test-utils";
+import { renderHook, act, waitFor } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
@@ -681,6 +681,68 @@ describe("useWorkbookExecution", () => {
       expect(state.macroRuns).toEqual([
         { executionOrder: 1, codeSource: "inline", success: false, error: state.error },
       ]);
+    });
+
+    it.each([
+      [413, { message: "private input" }, "The macro code or its data is too large"],
+      [
+        429,
+        { statusCode: 429, message: "ThrottlerException" },
+        "Too many macro runs. Wait a minute and run again.",
+      ],
+      [
+        429,
+        { defined: false, code: "TOO_MANY_REQUESTS", status: 429, message: "Concurrent limit" },
+        "Too many macro runs. Wait a minute and run again.",
+      ],
+      [503, { message: "private upstream failure" }, "Could not reach the macro runner"],
+      [0, null, "Could not reach the macro runner"],
+    ] as const)(
+      "keeps only safe text for a request failure (%i, %j)",
+      async (status, body, message) => {
+        const macro = createMacroCell();
+        const { result, onCellsChange } = renderExecution([
+          createOutputCell({ data: { value: 1 } }),
+          macro,
+        ]);
+        result.current.registerDraftMacro(macro.id, { ...macro.payload, code: "draft" });
+        if (status) server.mount(contract.macros.executeMacroInline, { status, body });
+        else
+          server.use(
+            http.post(`${API_URL}/api/v1/macros/execute-inline`, () => HttpResponse.error()),
+          );
+        await act(() => result.current.runCell(macro.id));
+        expect(result.current.executionStates[macro.id]).toMatchObject({
+          error: message,
+          macroRuns: [{ success: false, codeSource: "inline", error: message }],
+        });
+        const cells = onCellsChange.mock.calls[0][0] as WorkbookCell[];
+        expect(findOutput(cells, macro.id)?.messages).toEqual([message]);
+      },
+    );
+
+    it("drops a completion that arrives after twenty newer execution orders", async () => {
+      const macro = createMacroCell();
+      const { result } = renderExecution([createOutputCell({ data: { value: 1 } }), macro]);
+      let release!: () => void;
+      const unblock = new Promise<void>((resolve) => (release = resolve));
+      const first = server.mount(contract.macros.executeMacro, { status: 413, unblock });
+      let delayed!: Promise<void>;
+      act(() => {
+        delayed = result.current.runCell(macro.id);
+      });
+      try {
+        await waitFor(() => expect(first.called).toBe(true));
+        server.mount(contract.macros.executeMacro, { status: 429 });
+        for (let i = 0; i < 20; i++) await act(() => result.current.runCell(macro.id));
+      } finally {
+        release();
+        await act(() => delayed);
+      }
+      const runs = result.current.executionStates[macro.id].macroRuns;
+      expect(runs?.map((run) => run.executionOrder)).toEqual(
+        Array.from({ length: 20 }, (_, i) => i + 2),
+      );
     });
 
     it("keeps all device failures from only the last twenty execution orders", async () => {
