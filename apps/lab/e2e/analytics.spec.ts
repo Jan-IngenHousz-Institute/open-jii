@@ -1,0 +1,187 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { resolve } from "node:path";
+
+import {
+  consent,
+  installRecorder,
+  interceptAnalytics,
+  sdkPath,
+  token,
+} from "./analytics-browser.ts";
+
+const domain = "openjii.org";
+const identity = "ph_" + token + "_posthog";
+const outstanding = consent + "_out_at";
+const session = [
+  "ph_" + token + "_primary_window_exists",
+  "ph_" + token + "_session_registered_properties",
+  "ph_" + token + "_window_id",
+  identity,
+].sort();
+const toolbar = "_postHogToolbarParams";
+const state = "#__posthog=" + encodeURIComponent(JSON.stringify({ token, action: "ph_authorize" }));
+
+async function setup(page: Page, service: string) {
+  const host = service === "lab" ? "lab." + domain : domain;
+  const origin = "https://" + host;
+  const external: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) {
+      external.push(url.origin);
+      return route.abort();
+    }
+    if (url.pathname === "/")
+      return route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><button>Check</button><script type=module>
+ import { AnalyticsClient } from '/browser/analytics-client.js';
+ window.client=new AnalyticsClient({key:"${token}",service:"${service}",environment:"prod",events:{},routeTemplate:()=>"/",
+ load:async()=>{await window.hold; const {PostHog}=await import("/sdk.js");const sdk=new PostHog();
+ const init=sdk.init.bind(sdk);sdk.init=(key,config)=>{window.sdk=sdk;return init(key,{...config,opt_out_useragent_filter:true})};return sdk;}});
+ client.connect();
+ </script>`,
+      });
+    if (url.pathname === "/sdk.js")
+      return route.fulfill({ contentType: "text/javascript", path: sdkPath });
+    if (/^\/(browser\/)?[a-z-]+\.js$/.test(url.pathname))
+      return route.fulfill({
+        contentType: "text/javascript",
+        path: resolve("../../packages/analytics/dist", url.pathname.slice(1)),
+      });
+    external.push(url.pathname);
+    return route.abort();
+  });
+  const traffic = await interceptAnalytics(page);
+  await installRecorder(page);
+  return { origin, ...traffic, external };
+}
+
+const choose = (page: Page, choice: boolean) =>
+  page.evaluate((value) => Reflect.get(window, "client").choose(value), choice);
+async function inventory(
+  page: Page,
+  accepted: boolean | undefined,
+  withdrawn = false,
+  staff = false,
+) {
+  const expected = {
+    cookies: [
+      ...(accepted === undefined ? [] : [consent + "=" + Number(accepted)]),
+      ...(withdrawn ? [outstanding] : []),
+      ...(accepted ? [identity] : []),
+    ].sort(),
+    local: [...(accepted ? [identity] : []), ...(staff ? [toolbar] : [])].sort(),
+    session: accepted ? session : [],
+    recording: !!accepted,
+  };
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (name) => ({
+          cookies: document.cookie
+            ? document.cookie
+                .split("; ")
+                .map((c) => (c.startsWith(name + "=") ? c : c.split("=")[0]))
+                .sort()
+            : [],
+          local: Object.keys(localStorage).sort(),
+          session: Object.keys(sessionStorage).sort(),
+          recording: Reflect.get(window, "sdk")?.sessionRecordingStarted(),
+        }),
+        consent,
+      ),
+    )
+    .toEqual(expected);
+}
+
+for (const service of ["lab", "web"]) {
+  test(service + " storage, replay, withdrawal and expiry", async ({ page }) => {
+    const t = await setup(page, service);
+    await page.goto(t.origin);
+    await inventory(page, undefined);
+    await expect.poll(() => t.bodies.some(({ path }) => path === "flags/")).toBe(true);
+    await expect.poll(() => t.bodies.some(({ path }) => path === "e/")).toBe(true);
+    expect(
+      t.bodies
+        .filter(({ path }) => path === "e/")
+        .every(({ data }) => JSON.stringify(data).includes('"$cookieless_mode":true')),
+    ).toBe(true);
+    await page.reload();
+    await inventory(page, undefined);
+    await choose(page, true);
+    await inventory(page, true);
+    await page.reload();
+    await inventory(page, true);
+    await page.click("button");
+    await expect.poll(() => t.requests.includes("s/")).toBe(true);
+    await page.evaluate(() => Reflect.get(window, "client").setUser({ id: "member" }));
+    await page.evaluate(() => Reflect.get(window, "client").setUser(null));
+    await inventory(page, true);
+    await page.reload();
+    await inventory(page, true);
+    await page.context().clearCookies({ name: consent });
+    await inventory(page, undefined);
+    await page.reload();
+    await inventory(page, undefined);
+    await choose(page, false);
+    await inventory(page, false, true);
+    await page.reload();
+    await inventory(page, false, true);
+    await choose(page, true);
+    await inventory(page, true, true);
+    await page.reload();
+    await inventory(page, true, true);
+    await page.evaluate(() =>
+      Reflect.get(window, "sdk").capture("$pageview", { test_withdrawal: "queued" }),
+    );
+    const sent = t.bodies.length;
+    await choose(page, false);
+    await inventory(page, false, true);
+    await page.reload();
+    await inventory(page, false, true);
+    expect(JSON.stringify(t.bodies.slice(sent))).not.toContain("test_withdrawal");
+    expect(t.unexpected.concat(t.external)).toEqual([]);
+  });
+  test(service + " consent before the lazy import resolves", async ({ page }) => {
+    const t = await setup(page, service);
+    await page.addInitScript(() =>
+      Object.assign(window, {
+        hold: new Promise<void>((resolve) => Reflect.set(window, "resumeSDK", resolve)),
+      }),
+    );
+    await page.goto(t.origin);
+    await choose(page, true);
+    await page.evaluate(() => Reflect.get(window, "resumeSDK")());
+    await inventory(page, true);
+  });
+  test(service + " toolbar links require acceptance", async ({ page }) => {
+    const t = await setup(page, service);
+    await page.goto(t.origin + "/" + state);
+    await inventory(page, undefined);
+    await choose(page, false);
+    await page.reload();
+    await inventory(page, false, true);
+    expect(t.requests.some((path) => path.endsWith("toolbar.js"))).toBe(false);
+    await choose(page, true);
+    await inventory(page, true, true, true);
+    expect(t.requests).toContain("static/1.458.9/toolbar.js");
+    await choose(page, false);
+    await inventory(page, false, true);
+    expect(t.unexpected.concat(t.external)).toEqual([]);
+  });
+}
+
+test("a choice reaches the other host without reload", async ({ page, context }) => {
+  const sibling = await context.newPage();
+  const web = await setup(page, "web");
+  const lab = await setup(sibling, "lab");
+  await page.goto(web.origin);
+  await sibling.goto(lab.origin);
+  await choose(page, true);
+  await inventory(sibling, true);
+  await choose(sibling, false);
+  await inventory(page, false, true);
+  expect(web.unexpected.concat(lab.unexpected)).toEqual([]);
+});
