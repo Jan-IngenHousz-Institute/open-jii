@@ -343,7 +343,17 @@ for (const job of [
   assert.ok(labJobs?.includes(job), `Lab image does not package ${job}`);
   await readFile(path.join(labRoot, "scripts", `${job}.ts`));
 }
+const { verifyConditions } = await import("../../lab/scripts/release-baseline.mjs");
+const baseline = (...tags) =>
+  verifyConditions({}, { branch: { tags: tags.map((gitTag) => ({ gitTag })) } });
+assert.throws(() => baseline(), /lab-v1.38.0/);
+assert.throws(
+  () => baseline("lab-v1.37.99", "lab-v1.38.0-rc.1", "lab-v0.99.0", "web-v2.0.0"),
+  /refused/,
+);
+for (const tag of ["lab-v1.38.0", "lab-v1.39.0", "lab-v2.0.0"]) baseline(tag);
 const labRelease = await readFile(path.join(labRoot, ".releaserc.js"), "utf8");
+assert.ok(labRelease.includes("{ verifyConditions }"));
 assert.ok(labRelease.includes('tagFormat: "lab-v${version}"'));
 const stampLab = stepByName(workflowSteps(releaseBuild, "image"), "Stamp the pinned Lab commit");
 const productionChecks = load(
@@ -390,21 +400,22 @@ for (const target of ["dev", "prod"]) {
       await mkdir(path.dirname(path.join(temp, file)), { recursive: true });
       await writeFile(path.join(temp, file), await readFile(path.join(repoRoot, file)));
     }
-    const fixture = runBash(
-      `
-      git init -q
-      git -c user.name=fixture -c user.email=user@example.test -c commit.gpgsign=false commit --allow-empty -qm release
-      for tag in web-v9.0.0 v9.9.9 lab-v1.2.3-beta; do git -c tag.gpgsign=false tag "$tag"; done
-      if [[ "$STAGE" == prod ]]; then git -c tag.gpgsign=false tag lab-v1.2.3; fi
-      git rev-parse HEAD
-    `,
-      { cwd: temp, env: { STAGE: target } },
+    const sha = "a".repeat(40);
+    await writeFile(
+      path.join(temp, "git"),
+      [
+        "#!/usr/bin/env bash",
+        'if [[ "$*" == "rev-parse HEAD" ]]; then echo "$SHA"; exit; fi',
+        '[[ "$*" == "tag --points-at HEAD --sort=-version:refname" ]] || exit 1',
+        "echo web-v9.0.0; echo v9.9.9; echo lab-v1.2.3-beta",
+        'if [[ "$STAGE" == prod ]]; then echo lab-v1.2.3; fi',
+      ].join("\n"),
+      { mode: 0o700 },
     );
-    assert.equal(fixture.status, 0, fixture.stderr);
-    const sha = fixture.stdout.trim();
     const stamp = runBash(stampLab.run, {
       cwd: temp,
       env: {
+        PATH: `${temp}:${process.env.PATH}`,
         STAGE: target,
         SHA: sha,
         GITHUB_OUTPUT: output,

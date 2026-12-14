@@ -9,6 +9,13 @@ public repository, including its workflow logs and artifacts.
 A real login, privacy action, notification or telemetry sync can cross that line.
 Keep public traffic closed and workers paused until the owner accepts the copy.
 
+**One owner step before the first Lab release.** After verifying the import on
+`main`, the owner publishes the stable continuation tag `lab-v1.38.0` on the
+commit that brought in the app, or the later verified source version in the
+same format. Verify it is reachable from the release commit. Until then the
+workflow skips Lab with a warning and semantic-release refuses a standalone
+Lab release. Other applications can still release.
+
 ## What merging does, before anyone enables anything
 
 This inventory comes from source and mocked providers. There was no live plan or

@@ -28,6 +28,13 @@ The per-app deploy workflows (backend, web, docs, status, migrations and the two
 
 ## Release Lab
 
+**One owner step before the first Lab release.** After verifying the import on
+`main`, the owner publishes the stable continuation tag `lab-v1.38.0` on the
+commit that brought in the app, or the later verified source version in the
+same format. Verify it is reachable from the release commit. Until then the
+workflow skips Lab with a warning and semantic-release refuses a standalone
+Lab release. Other applications can still release.
+
 Use the DEV or PROD Release Workflow with `deploy_app=lab`. Lab has no direct deploy button.
 The release reads `lab_stage` from the pinned commit's
 `infrastructure/env/<environment>/lab.auto.tfvars.json`, the file OpenTofu also loads.

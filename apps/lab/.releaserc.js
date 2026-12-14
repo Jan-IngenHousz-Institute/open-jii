@@ -10,6 +10,7 @@ import {
 } from "@open-jii/release-tools/monorepo-deps.js";
 
 import baseConfig from "../../.releaserc.js";
+import { verifyConditions } from "./scripts/release-baseline.mjs";
 
 export default {
   ...baseConfig,
@@ -19,6 +20,7 @@ export default {
   success,
   fail,
   plugins: [
+    { verifyConditions },
     ...baseConfig.plugins,
     [
       "@semantic-release/exec",

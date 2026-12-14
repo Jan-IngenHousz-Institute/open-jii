@@ -76,6 +76,11 @@ runs:
             continue
           fi
           
+          if [[ "$APP" == lab ]] && ! node "$APP_PATH/scripts/release-baseline.mjs"; then
+            echo "::warning::Skipping Lab until the owner confirms the reachable release baseline."
+            continue
+          fi
+
           # Run semantic-release for this app
           cd "$APP_PATH"
           
