@@ -697,11 +697,13 @@ describe.skipIf(!ENABLED)("handler container data contract", () => {
 
   describe("python input errors", () => {
     it("preserves completed rows when a loop catches every deadline", async () => {
+      // On Python 3.12 a one-line pass loop can deliver the alarm outside the try block.
       const response = await invoke(PYTHON_PORT, {
         script: b64(`if json.get("slow"):
     while True:
         try:
-            while True: pass
+            while True:
+                pass
         except:
             pass
 output["ok"] = True`),
@@ -724,7 +726,8 @@ output["ok"] = True`),
       const response = await invoke(PYTHON_PORT, {
         script: b64(`if json.get("slow"):
     try:
-        while True: pass
+        while True:
+            pass
     except:
         pass
 output["ok"] = True`),
@@ -744,7 +747,8 @@ output["ok"] = True`),
       const response = await invoke(PYTHON_PORT, {
         script: b64(`if json.get("slow"):
     try:
-        while True: pass
+        while True:
+            pass
     except:
         pass
     while True: pass
