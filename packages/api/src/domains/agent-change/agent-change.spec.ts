@@ -247,6 +247,26 @@ describe("connected workbook run", () => {
     }
   });
 
+  it("rejects a second visit after a terminal cell", () => {
+    const failed = failure.steps[2];
+    for (const next of [
+      failed,
+      success.steps[3],
+      { ...success.steps[1], cellId: failed.cellId, deviceIndex: 1 },
+    ]) {
+      const report = {
+        ...failure,
+        devices: [...failure.devices, ...failure.devices],
+        steps: [failed, next],
+      };
+      expect(zRecordRunResult.safeParse(report).success).toBe(false);
+    }
+    expect(
+      zRecordRunResult.safeParse({ ...stopped, steps: [...stopped.steps, success.steps[3]] })
+        .success,
+    ).toBe(false);
+  });
+
   it("allows stopping before a device receives the command or protocol", () => {
     expect(zStoredRunReport.parse(stopped)).toEqual(stopped);
     for (const kind of ["command", "protocol"]) {

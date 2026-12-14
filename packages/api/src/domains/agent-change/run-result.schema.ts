@@ -129,9 +129,8 @@ const zDraftRevision = z.discriminatedUnion("kind", [
 ]);
 
 // A cell succeeds when any device succeeds. A repeated device starts a new visit.
-function cellOutcomes(steps: RunStep[]) {
-  let failed = false;
-  let stopped = false;
+export function runVisits(steps: RunStep[]): RunStep[][] {
+  const visits: RunStep[][] = [];
   for (let index = 0; index < steps.length; ) {
     const first = steps[index++];
     const visit = [first];
@@ -151,11 +150,9 @@ function cellOutcomes(steps: RunStep[]) {
         index++;
       }
     }
-    if (visit.some((step) => step.status === "ok")) continue;
-    failed ||= visit.some((step) => step.status === "failed");
-    stopped ||= visit.some((step) => step.status === "stopped");
+    visits.push(visit);
   }
-  return { failed, stopped };
+  return visits;
 }
 
 export const zRecordRunResult = z
@@ -187,22 +184,30 @@ export const zRecordRunResult = z
     if (!run.steps.length && (run.stopReason === "completed" || run.stopReason === "cell_failed")) {
       ctx.addIssue({ code: "custom", path: ["steps"], message: "Include the visited cells" });
     }
-    const { failed, stopped } = cellOutcomes(run.steps);
+    const visits = runVisits(run.steps);
+    let terminal: "cell_failed" | "cell_stopped" | undefined;
+    for (const visit of visits) {
+      if (terminal) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["steps"],
+          message: "Only sibling devices may finish a terminal cell",
+        });
+        break;
+      }
+      if (visit.some((step) => step.status === "ok")) continue;
+      if (visit.some((step) => step.status === "failed")) terminal = "cell_failed";
+      else if (visit.some((step) => step.status === "stopped")) terminal = "cell_stopped";
+    }
     if (
-      (run.stopReason === "cell_stopped" && !stopped) ||
-      (run.stopReason === "completed" && stopped)
+      terminal
+        ? run.stopReason !== terminal
+        : run.stopReason === "cell_failed" || run.stopReason === "cell_stopped"
     ) {
       ctx.addIssue({
         code: "custom",
         path: ["stopReason"],
-        message: "A stopped cell cannot complete the run",
-      });
-    }
-    if (failed !== (run.stopReason === "cell_failed")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["stopReason"],
-        message: "A failed cell stops the run with cell_failed",
+        message: "The stop reason must match the final cell",
       });
     }
     if (Date.parse(run.finishedAt) < Date.parse(run.startedAt)) {
