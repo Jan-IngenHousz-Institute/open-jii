@@ -36092,31 +36092,6 @@
             "allowReserved": true
           },
           {
-            "name": "filter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "member"
-                  ],
-                  "type": "string",
-                  "description": "Deprecated alias for scope=related"
-                },
-                {
-                  "enum": [
-                    "my"
-                  ],
-                  "type": "string",
-                  "description": "Deprecated alias for scope=related"
-                }
-              ]
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          },
-          {
             "name": "scope",
             "in": "query",
             "required": false,

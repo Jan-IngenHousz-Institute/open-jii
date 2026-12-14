@@ -167,7 +167,7 @@ describe("SearchController", () => {
     });
     const result = await search()
       .query(
-        "view=experiment&filter=member&status[0]=active&status[1]=stale&visibility[0]=private&visibility[1]=public&sort[0][field]=name&sort[0][direction]=asc",
+        "view=experiment&scope=related&status[0]=active&status[1]=stale&visibility[0]=private&visibility[1]=public&sort[0][field]=name&sort[0][direction]=asc",
       )
       .expect(StatusCodes.OK);
     expect(result.body).toMatchObject({ data: [{ name: "active" }, { name: "stale" }] });
@@ -263,19 +263,19 @@ describe("SearchController", () => {
     );
   });
 
-  it("honours explicit workbook scope over the alias and retains totals past the end", async () => {
+  it("honours workbook scope and retains totals past the end", async () => {
     await testApp.createWorkbook({
       name: "open",
       visibility: "public",
       createdBy: await testApp.createTestUser(),
     });
     const mine = await search()
-      .query({ view: "workbook", filter: "my", visibility: "public" })
+      .query({ view: "workbook", scope: "related", visibility: "public" })
       .expect(StatusCodes.OK);
     expect(mine.body).toEqual({ view: "workbook", data: [] });
     const page = await search()
       .query(
-        "view=workbook&filter=my&scope=all&visibility[0]=private&visibility[1]=public&page=5&pageSize=10&sort[0][field]=usedBy&sort[0][direction]=desc",
+        "view=workbook&scope=all&visibility[0]=private&visibility[1]=public&page=5&pageSize=10&sort[0][field]=usedBy&sort[0][direction]=desc",
       )
       .expect(StatusCodes.OK);
     expect(page.body).toMatchObject({
@@ -294,6 +294,34 @@ describe("SearchController", () => {
         .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     },
   );
+
+  it("uses explicit related scope and rejects retired aliases", async () => {
+    const other = await testApp.createTestUser();
+    for (const [createdBy, name] of [
+      [userId, "Related"],
+      [other, "Unrelated"],
+    ] as const) {
+      await testApp.createExperiment({
+        name,
+        userId: createdBy,
+        visibility: "public",
+        status: "active",
+      });
+      await testApp.createProtocol({ name, createdBy, visibility: "public" });
+      await testApp.createMacro({ name, createdBy, visibility: "public" });
+      await testApp.createWorkbook({ name, createdBy, visibility: "public" });
+    }
+    for (const [view, filter] of [
+      ["experiment", "member"],
+      ["protocol", "my"],
+      ["macro", "my"],
+      ["workbook", "my"],
+    ] as const) {
+      const current = await search().query({ view, scope: "related" }).expect(StatusCodes.OK);
+      expect(current.body).toMatchObject({ view, data: [{ name: "Related" }] });
+      await search().query({ view, filter }).expect(StatusCodes.BAD_REQUEST);
+    }
+  });
 
   it.each([
     "view=workbook&page=0",

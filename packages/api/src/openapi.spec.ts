@@ -87,7 +87,10 @@ describe("OpenAPI resource search", () => {
       expect(paths?.["/api/v1/" + view]?.get).toBeUndefined();
       if (view !== "organizations") expect(paths?.["/api/v1/" + view]?.post).toBeDefined();
     }
-    expect(paths?.["/api/v1/search"]?.get?.parameters).toEqual(
+
+    const parameters = paths?.["/api/v1/search"]?.get?.parameters;
+    expect(parameters).not.toContainEqual(expect.objectContaining({ name: "filter" }));
+    expect(parameters).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: "query", required: false }),
         expect.objectContaining({ name: "view", required: false }),
