@@ -20,20 +20,21 @@ Lab release. Other applications can still release.
 
 The owner records every decision privately. A workflow check covers only the condition listed here.
 
-| Gate                      | What the code checks                                                                                                  | What the owner checks                                                                   |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 1. Foundation             | Separate foundation plan and approval workflow.                                                                       | Policy scope, environment rules and human evidence writer.                              |
-| 2. Dev preparation        | The stage defaults to off. A reviewed stage change enables resources.                                                 | Idle cost, plan contents and timing.                                                    |
-| 3. Runner access          | The module limits the added read to the Lab owner secret.                                                             | Accept that grant on the existing role in each account. No separate automated approval. |
-| 4. Access and rehearsal   | Hosted settings and bootstrap credentials must validate.                                                              | Secret custody, membership, sign-in and rehearsal results.                              |
-| 5. Platform access        | SQL checks the database and exact loss list. Production provisioning refuses public CONNECT.                          | Authorize the ACL change and test every platform client.                                |
-| 6. Production capacity    | Both ceilings default to 1. No check orders the increase before preparation.                                          | Approve cost and confirm the increase before gate 7.                                    |
-| 7. Production preparation | The workflow checks the stage order and presents the plan for review.                                                 | Certificates, delegation, runner access and a successful rehearsal.                     |
-| 8. Freeze and transfer    | No automated freeze or approval. The offline verifier checks only the supplied inventory.                             | Stop writes, verify the recovery point, inventory, copy and deadline.                   |
-| 9. Candidate              | Deployment checks the writer, version, expiry, SHA and digest. A successful rollout writes the receipt.               | Verify the actual data and approve the candidate.                                       |
-| 10. Address and writes    | Forward DNS requires an unexpired matching import, candidate receipt, running revision and compatible parent records. | Check propagation and approve the first write. The workflow cannot keep users out.      |
-| 11. Delivery and sync     | Both switches default off and require live production.                                                                | Approve each channel and check for duplicate deliveries.                                |
-| 12. Dormancy              | No automated check.                                                                                                   | Confirm old compute is at zero and the old account stays frozen.                        |
+| Gate                      | What the code checks                                                                                                  | What the owner checks                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation             | Separate foundation plan and approval workflow.                                                                       | Policy scope, environment rules and human evidence writer.                                                              |
+| 2. Dev preparation        | The stage defaults to off. A reviewed stage change enables resources.                                                 | Idle cost, plan contents and timing.                                                                                    |
+| 3. Runner access          | The module limits the added read to the Lab owner secret.                                                             | Accept that grant on the existing role in each account. No separate automated approval.                                 |
+| 4. Access and rehearsal   | Hosted settings and bootstrap credentials must validate.                                                              | Secret custody, membership, sign-in and rehearsal results.                                                              |
+| 5. Platform access        | SQL checks the database and exact loss list. Production provisioning refuses public CONNECT.                          | Authorize the ACL change and test every platform client.                                                                |
+| 6. Production capacity    | Both ceilings default to 1. No check orders the increase before preparation.                                          | Approve cost and confirm the increase before gate 7.                                                                    |
+| 7. Production preparation | The workflow checks the stage order and presents the plan for review.                                                 | Certificates, delegation, runner access and a successful rehearsal.                                                     |
+| 8. Freeze and transfer    | No automated freeze or approval. The offline verifier checks only the supplied inventory.                             | Stop writes, verify the recovery point, inventory, copy and deadline.                                                   |
+| 9. Candidate              | Deployment checks the writer, version, expiry, SHA and digest. A successful rollout writes the receipt.               | Verify the actual data and approve the candidate.                                                                       |
+| 10. Address and writes    | Forward DNS requires an unexpired matching import, candidate receipt, running revision and compatible parent records. | Check propagation and approve the first write. The workflow cannot keep users out.                                      |
+| 11. Delivery and sync     | Both switches default off and require live production.                                                                | Approve each channel and check for duplicate deliveries.                                                                |
+| 12. Dormancy              | No automated check.                                                                                                   | Confirm old compute is at zero and the old account stays frozen.                                                        |
+| 13. Lab analytics         | Dev refuses activation. Production requires live hosting and the recording gate.                                      | Confirm the permissions, masking proof, approved notices, edge behaviour and project settings before releasing the key. |
 
 ## What merging does, before anyone enables anything
 
@@ -53,13 +54,19 @@ explicit `lab` request while off. No Lab ECR lookup or push is needed.
 | `env/dev`                              | Zero Lab resources. The replication list and Aurora limits stay unchanged.                                                                                              |
 | `env/prod`                             | Zero Lab resources. Move `module.lab_subdomain_delegation` to index `[0]` in state. Keep the four existing NS values and the 3,600 second TTL.                          |
 | `foundation/dev` and `foundation/prod` | One new `lab-operations` inline policy per account on `GithubActionsDeployAccess`. No role replacement, trust change, loss of platform access or change to other roles. |
-| DR                                     | No change.                                                                                                                                                              |
+| DR                                     | The shared IAM module also changes here. Confirm ownership in the recovery plan.                                                                                        |
+
+In dev, prod and DR, the web CloudFront module moves the existing PostHog
+function and request policy under its `module.analytics_edge`. Expect state
+moves only for those resources. The web distribution keeps the original
+rewrite. Both analytics switches start off. The dev root also updates the
+18 shared project insights to exclude Lab events. The deploy role gains the
+four CloudFront actions listed under gate 13.
 
 **Gate 1. Approve the foundation policy.** Merging can start the DEV Release Workflow
 on main. The change to `modules/iam-oidc` selects the foundation job. The PROD
 Release Workflow runs when dispatched from main or a reviewed release branch with
-infrastructure enabled. The pipeline plans first. A reviewer of `foundation-dev`
-or `foundation-prod` approves before `foundation-apply.yml` applies the saved
+infrastructure enabled. After approval, `foundation-apply.yml` applies the saved
 plan with the foundation identity. Merge alone does not grant access. Apply the
 foundation changes in advance of enabling Lab, since the environment plan can run
 before the foundation apply.
@@ -711,7 +718,7 @@ never executes an erasure. Export the resulting ledger and repeat the offline
 check. Rehearse privacy previews and approved replay in isolation before
 opening any restored copy. Do not copy drill events into the recovery target.
 
-## What to review in this layer
+## Original hosting inventory
 
 Counts cover the hosting branch before the app layers join it.
 
@@ -741,7 +748,8 @@ The `deploy_workflow_guard` job in `.github/workflows/pr.yml` runs the docs guar
 22 redirect and cookie checks (`node --test infrastructure/modules/lab/tests/canonical.test.mjs`),
 Ruff 0.17.6 lint and format checks and `python3 -B -m unittest discover -s .github/lab`.
 The docs guard runs on every pull request. Hosting changes run the Lab,
-IAM and root provider mocks, the edge and dispatch contracts and two private
+IAM, analytics edge, OpenNext CloudFront, PostHog and root provider mocks,
+the edge and dispatch contracts and two private
 PostgreSQL 16 projects for provisioning and recovery contracts. The full Lab
 application and browser suites run separately for application changes.
 Local actionlint 1.7.12 reports `queue: max` in the four Lab workflows and
@@ -751,8 +759,9 @@ diagnostic left all changed workflows clean. ShellCheck and Pyflakes were disabl
 for that check.
 
 For local review use the pinned OpenTofu version, backend-free initialization and
-mock providers. Run `tofu test` inside `infrastructure/modules/lab` and
-`infrastructure/modules/iam-oidc` and run
+mock providers. From `infrastructure/modules`, run `tofu test` inside each of
+`lab`, `iam-oidc`, `analytics-edge`, `opennext/opennext-cloudfront` and `posthog`.
+Run `node --test infrastructure/modules/analytics-edge/tests/viewer.test.mjs` and
 `bash infrastructure/modules/lab/tests/roots.sh` from the repository root.
 No cloud credentials are needed. From the root with Node 26, Docker Compose,
 OpenSSL, `pg_isready`, `psql` and Lab dependencies installed, run
@@ -782,3 +791,59 @@ the old writer's zero floor and auto-pause after checking engine support. Stop
 all connection sources and verify zero idle compute after the pause interval.
 If it cannot pause, record the remaining cost and escalate before declaring
 dormancy. Leave the account frozen at zero idle compute for the owner's review.
+
+## Approve analytics separately
+
+**Gate 13. The owner approves Lab analytics only after the masking check
+passes and the deploy permission and recording gate are in place.** Record
+the decision privately. Keeping Lab live without analytics is supported.
+
+1. **Apply the permission first.** In an earlier release with both switches
+   off, complete the dev and prod foundation changes. The pipeline uses
+   `GithubActionsFoundationAccess` to grant `GithubActionsDeployAccess`
+   `cloudfront:CreateResponseHeadersPolicy`, `cloudfront:GetResponseHeadersPolicy`,
+   `cloudfront:UpdateResponseHeadersPolicy` and `cloudfront:DeleteResponseHeadersPolicy`
+   on `*` alongside the existing CloudFront actions. The environment plan
+   can run before the foundation apply. Verify the grant before enabling
+   the policy. For DR, confirm the recovery caller has these permissions
+   in the primary account before recovery. The recovery root also declares
+   the deploy role. Resolve any overlap with foundation state and existing
+   global CloudFront resources before applying it.
+2. **Deploy web first.** Infrastructure runs before the frontend in
+   `deploy.yml`. Leave `analytics_recording_gate` false until the new web
+   client is live in each environment. Verify that accepted sessions use
+   `openjii_analytics_consent_dev` in dev and `openjii_analytics_consent` in
+   production. Check that older clients have refreshed. An old cookie alone
+   cannot authorize a recording once the gate is on.
+3. **Enable and verify the edge.** Test the switch in dev first. Change it in
+   `env/prod/lab.auto.tfvars.json` and `env/dr/analytics.auto.tfvars.json`
+   together under `infrastructure/`. Update the reviewed default assertions
+   with the approved change. The recovery configuration follows production
+   when applied separately. For production use `deploy_app=none` with
+   infrastructure enabled. Wait for distribution propagation. On both hosts
+   verify that only a single accepted choice forwards a recording POST.
+   Check that responses, including errors and static assets, contain no
+   upstream `Set-Cookie`. Keep the Lab key off if either check fails.
+4. **Review masking and notices.** Require the built Lab replay test in
+   `apps/lab/e2e/accessibility.spec.ts` from `pnpm --filter lab test:a11y`
+   on isolated synthetic data. Check every page and role, including titles,
+   inputs and network URLs. Require the positive controls. Record the
+   project's masking, retention and deletion settings. Approve the notices,
+   feature checks and handling of client addresses. Leave cookieless hashing
+   off. The tests cannot approve these decisions.
+5. **Release the key.** Only after gate 13, set `lab_analytics` true in the
+   production stage file at `live`. Do not override it at apply time.
+   Confirm the dev root has applied the shared project's URL list and
+   insight filters from the same commit. Check that the only new application
+   URL is `https://lab.openjii.org`. Apply production infrastructure with
+   `deploy_app=none`, then roll `deploy_app=lab` at that revision. Only
+   Lab's web task gets the existing public project key as `POSTHOG_KEY`.
+   Confirm acceptance, withdrawal and a Lab event tagged `service=lab`.
+   Confirm the web dashboards exclude it.
+
+To withdraw approval, set `lab_analytics` false, apply the project and
+production changes and roll Lab again. Verify the new task has no key.
+Keep the edge checks on. If an edge rollback is necessary, first withdraw
+the key, then revert the production and DR switches together. That rollback
+also removes the explicit response cookie protection. Already loaded clients
+may need a refresh, and withdrawing a key cannot recall delivered data.

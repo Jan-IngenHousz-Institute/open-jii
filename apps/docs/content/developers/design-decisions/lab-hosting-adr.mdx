@@ -26,6 +26,29 @@ would put those in logs. CloudFront uses a private VPC origin. Lab disables requ
 sampling and access logs. Its firewall logs only counted and blocked requests for
 14 days and redacts the query, cookies, authorization and referrer.
 
+## Same-origin analytics
+
+Web and Lab share one CloudFront viewer function in each environment.
+CloudFront routes `/ingest/static/*` to the EU PostHog asset host and other
+`/ingest/*` traffic to EU ingest. Lab's server has no proxy and its content
+security policy stays same-origin. Dev's cookie filter drops production
+session cookies and leaves the shared preference alone. Lab's server does
+not need that preference.
+
+The recording switch starts off. Once enabled, the viewer checks the
+environment's cookie before stripping cookies, authorization and referrer.
+Recording POSTs under `/ingest/s/` require exactly one value of `1`. All
+other choices receive 403. This checks a preference. It cannot authenticate
+a caller, validate a body or prevent a sibling host from changing a shared
+cookie. A response policy strips upstream `Set-Cookie` on both routes.
+CloudFront keeps web's existing handling of client addresses.
+
+Release the shared web client before enabling the switch. Enable production
+and recovery together. Lab needs separate owner approval after the masking
+check, and only the live production web task can receive a project key.
+Development stays disabled. Web insights omit events marked `service=lab`
+and keep older events without a service property.
+
 ## Limits of the deployment safeguards
 
 The explicit parameter write denial guards against workflow mistakes.

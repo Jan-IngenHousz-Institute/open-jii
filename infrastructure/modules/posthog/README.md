@@ -10,6 +10,20 @@ every merge to main, so a change here goes live when its pull request merges rat
 next prod promotion. Prod's root does not touch PostHog. On a paid plan, each root would own a
 project of its own (`posthog_project`) instead.
 
+## Lab in the shared project
+
+The dev root reads production's reviewed `lab.auto.tfvars.json` for the
+application URL list. Only live production with both analytics switches on
+adds `https://lab.openjii.org`. The list controls the toolbar and heatmaps.
+It does not authorize ingestion. Lab dev never receives a project key.
+
+The module adds an event filter to each Landing pages and My App insight.
+It excludes `service=lab` and retains events with no service property, so
+older web traffic stays visible. Existing feature flag conditions still
+apply. When exporting a query from the UI, remove the generated service
+condition before saving the JSON. Analysts can still see Lab events in
+the shared project outside these insights.
+
 ## Layout
 
 `main.tf` holds openJII's configuration and wires it into one generic submodule per kind of object,
