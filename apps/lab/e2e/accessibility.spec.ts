@@ -2058,6 +2058,10 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
           expect(new URL(page.url()).pathname).toBe(new URL(path, lab.origin).pathname);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForLoadState("networkidle");
+          if (path === "/assets/AMB-0001")
+            await expect(page.locator("body")).toContainText("AMB-0001");
+          if (path === "/admin/users" && role === "admin")
+            await expect(page.locator("body")).toContainText("Accessibility member");
           await page.locator("body").dispatchEvent("click");
           const snapshots = () =>
             traffic.bodies
@@ -2082,6 +2086,10 @@ test("Lab replay masks fixture data on every accessibility route", async ({ page
         });
       }
     }
+    const recordings = JSON.stringify(
+      traffic.bodies.filter((entry) => entry.path === "s/").map((entry) => entry.data),
+    );
+    for (const fixture of fixtures) expect(recordings.includes(fixture), fixture).toBe(false);
     expect(traffic.unexpected).toEqual([]);
   } finally {
     await stopLab(lab.server);
