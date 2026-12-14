@@ -10,11 +10,10 @@ import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
-import { Dialog, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 import { Kbd } from "@repo/ui/components/kbd";
 
 import { assetFilters } from "../modules/equipment/core/models/workflow.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 
 function Bindings({ show }: { show: () => void }) {
   const navigate = useNavigate();
@@ -61,7 +60,7 @@ export function ShortcutShell({ children }: { children: ReactNode }) {
       </div>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <LabDialogContent>
+        <DialogContent>
           <HotkeysProvider scope={scope} exclusive>
             <DialogHeader>
               <DialogTitle>Keyboard shortcuts</DialogTitle>
@@ -86,7 +85,7 @@ export function ShortcutShell({ children }: { children: ReactNode }) {
               Enable keyboard shortcuts
             </label>
           </HotkeysProvider>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </HotkeysProvider>
   );

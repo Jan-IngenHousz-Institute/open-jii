@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -57,5 +57,59 @@ describe("Dialog", () => {
     const body = screen.getByTestId("body");
     expect(body).toHaveClass("m-0", "px-6", "py-5");
     expect(body).not.toHaveClass("-m-1", "p-1");
+  });
+});
+
+describe("focus after closing a triggerless dialog", () => {
+  function open(onCloseAutoFocus?: (event: Event) => void) {
+    const previous = render(<button>Previous</button>);
+    const content = render(<main data-dialog-fallback tabIndex={-1} />);
+    const opener = screen.getByRole("button");
+    const fallback = screen.getByRole("main");
+    opener.focus();
+    const { unmount } = render(
+      <Dialog open>
+        <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Preferences</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(opener).not.toHaveFocus();
+    return { opener, fallback, previous, content, close: unmount };
+  }
+
+  it("returns to the connected opener", async () => {
+    const { opener, close } = open();
+    close();
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("returns to the page when the opener was removed", async () => {
+    const { previous, fallback, close } = open();
+    previous.unmount();
+    close();
+    await waitFor(() => expect(fallback).toHaveFocus());
+  });
+
+  it("leaves focus to Radix if both targets are gone", async () => {
+    let closed: Event | undefined;
+    const { previous, content, close } = open((event) => {
+      closed = event;
+    });
+    previous.unmount();
+    content.unmount();
+    close();
+    await waitFor(() => expect(closed).toBeDefined());
+    expect(document.body).toHaveFocus();
+  });
+
+  it("respects a caller's explicit focus choice", async () => {
+    const { fallback, close } = open((event) => {
+      event.preventDefault();
+      fallback.focus();
+    });
+    close();
+    await waitFor(() => expect(fallback).toHaveFocus());
   });
 });

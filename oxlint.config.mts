@@ -198,20 +198,6 @@ export default defineConfig({
     },
     {
       files: ["apps/lab/**/*.{ts,tsx}"],
-      excludeFiles: ["apps/lab/src/components/dialog-focus.tsx"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            name: "@repo/ui/components/dialog",
-            importNames: ["DialogContent"],
-            message: "Use LabDialogContent from dialog-focus.tsx to restore keyboard focus.",
-          },
-        ],
-      },
-    },
-    {
-      files: ["apps/lab/**/*.{ts,tsx}"],
       rules: {
         // Keep guards on empty queries and indexed reads. noUncheckedIndexedAccess found 2,209 errors.
         "typescript/no-unnecessary-condition": "off",

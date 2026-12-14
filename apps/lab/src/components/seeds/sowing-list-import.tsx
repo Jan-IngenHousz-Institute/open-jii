@@ -3,7 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
@@ -18,7 +24,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-sowing-list.functions.ts";
 import { DataTable } from "../data-table.tsx";
 import type { DataColumn } from "../data-table.tsx";
-import { LabDialogContent } from "../dialog-focus.tsx";
 
 const columns: DataColumn<SowingListPreviewRow>[] = [
   { id: "row", label: "CSV row", value: (r) => r.row },
@@ -112,7 +117,7 @@ export function SeedSowingListImport({
       <Button variant="outline" onClick={() => setOpen(true)}>
         Import sowing list
       </Button>
-      <LabDialogContent
+      <DialogContent
         className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
@@ -245,7 +250,7 @@ export function SeedSowingListImport({
             </>
           )}
         </div>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }

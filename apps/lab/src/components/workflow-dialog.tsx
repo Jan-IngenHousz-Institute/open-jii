@@ -9,6 +9,7 @@ import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -26,7 +27,6 @@ import { validateTypeFields } from "../modules/equipment/core/rules/type-fields.
 import type { FieldValues, TypeFields } from "../modules/equipment/core/rules/type-fields.ts";
 import { canonicalSerial } from "../modules/equipment/core/rules/unit-identity.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 import { PanelPolarityFields } from "./panel-polarity-fields.tsx";
 import type { PanelChecks } from "./panel-polarity-fields.tsx";
 import { Choice } from "./ui/choice.tsx";
@@ -535,7 +535,7 @@ export function WorkflowDialog({
           if (!open && !busy) close();
         }}
       >
-        <LabDialogContent showCloseButton={!busy}>
+        <DialogContent showCloseButton={!busy}>
           <DialogHeader>
             <DialogTitle>{actionLabels[action]}</DialogTitle>
             <DialogDescription>
@@ -845,7 +845,7 @@ export function WorkflowDialog({
               </Button>
             </DialogFooter>
           </form>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </HotkeysProvider>
   );

@@ -3,7 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 
 import {
   seedLotGenealogyQuery,
@@ -11,7 +17,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import type { SeedTrialHarvest } from "../../modules/seeds/presentation/seeds-harvest-query.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { LabDialogContent } from "../dialog-focus.tsx";
 import { SeedHarvestForm } from "./harvest-form.tsx";
 import type { SeedCreationResult } from "./harvest-form.tsx";
 import { SeedQueueLabelsButton } from "./label-queue.tsx";
@@ -67,7 +72,7 @@ export function SeedSowingHarvests({
           if (!busy) setOpen(next);
         }}
       >
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Record harvest</DialogTitle>
             <DialogDescription>
@@ -86,7 +91,7 @@ export function SeedSowingHarvests({
               }}
             />
           )}
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </div>
   );
@@ -214,7 +219,7 @@ export function SeedLotGenealogy({
           if (!busy) setOpen(next);
         }}
       >
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Record cross</DialogTitle>
             <DialogDescription>
@@ -241,7 +246,7 @@ export function SeedLotGenealogy({
               />
             )
           )}
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </section>
   );

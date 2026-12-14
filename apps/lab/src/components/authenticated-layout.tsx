@@ -48,13 +48,23 @@ export function AuthenticatedLayout({
         )}
         {equipmentEnabled ? (
           <ShortcutShell>
-            <div id="equipment-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
+            <div
+              id="equipment-content"
+              data-dialog-fallback
+              tabIndex={-1}
+              className="flex min-w-0 flex-1 flex-col"
+            >
               {children}
             </div>
             <CommandPalette userId={session.user.id} role={session.user.role} />
           </ShortcutShell>
         ) : (
-          <div id="equipment-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
+          <div
+            id="equipment-content"
+            data-dialog-fallback
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 flex-col"
+          >
             {children}
           </div>
         )}

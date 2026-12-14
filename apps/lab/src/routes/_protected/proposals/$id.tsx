@@ -8,6 +8,7 @@ import { Button } from "@repo/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -16,7 +17,6 @@ import {
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
 
-import { LabDialogContent } from "../../../components/dialog-focus.tsx";
 import { ProposalConversation } from "../../../components/proposal-conversation.tsx";
 import { invalidateProposalReads, ProposalReview } from "../../../components/proposal-review.tsx";
 import { ProposalUnits } from "../../../components/proposal-units.tsx";
@@ -278,7 +278,7 @@ function ProposalPage() {
       {!open && admin && proposal.status !== "draft" && <ProposalReview data={data} />}
       <ProposalConversation data={data} own={own} />
       <Dialog open={cancelling} onOpenChange={setCancelling}>
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {hasCustody ? "Cancel the rest of" : "Cancel"} {proposal.reference}?
@@ -320,7 +320,7 @@ function ProposalPage() {
               Cancel proposal
             </Button>
           </DialogFooter>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </main>
   );

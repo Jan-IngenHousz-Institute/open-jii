@@ -7,6 +7,7 @@ import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -30,7 +31,6 @@ import { kitRoleLabels, mappingKitRole } from "../modules/equipment/core/rules/k
 import { fixedContinuousGuard } from "../modules/equipment/core/rules/kit-rule-conditions.ts";
 import type { KitAdministration } from "../modules/equipment/presentation/kit-rules-query.ts";
 import { updateKitAdministration } from "../modules/equipment/presentation/kit-rules.functions.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 
 const selectClass =
   "h-9 w-full rounded-md border border-muted-foreground bg-background px-3 text-sm";
@@ -128,7 +128,7 @@ export function KitRuleEditor({
         if (!open && !busy) close();
       }}
     >
-      <LabDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {rule ? `Edit ${rule.key.replace("rule_", "rule ")}` : "Add rule"}
@@ -367,7 +367,7 @@ export function KitRuleEditor({
           </fieldset>
           <Actions busy={busy} error={error} close={close} />
         </form>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -391,7 +391,7 @@ export function KitParametersEditor({
         if (!open && !busy) close();
       }}
     >
-      <LabDialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit kit parameters</DialogTitle>
           <DialogDescription>
@@ -444,7 +444,7 @@ export function KitParametersEditor({
           </fieldset>
           <Actions busy={busy} error={error} close={close} />
         </form>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -470,7 +470,7 @@ export function ConsumableEditor({
         if (!open && !busy) close();
       }}
     >
-      <LabDialogContent>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{item ? "Edit consumable" : "Add consumable"}</DialogTitle>
           <DialogDescription>
@@ -534,7 +534,7 @@ export function ConsumableEditor({
           </fieldset>
           <Actions busy={busy} error={error} close={close} />
         </form>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }

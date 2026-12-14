@@ -3,11 +3,16 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 
 import type { AnalyticsConsent } from "../modules/analytics/core/models/analytics-consent.ts";
 import { getAnalytics } from "../modules/analytics/presentation/analytics-client.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 
 const ConsentContext = createContext<{ open: () => void } | null>(null);
 
@@ -80,7 +85,7 @@ export function AnalyticsProvider({
         </section>
       )}
       <Dialog open={settings} onOpenChange={setSettings}>
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Cookie settings</DialogTitle>
             <DialogDescription>{explanation}</DialogDescription>
@@ -93,7 +98,7 @@ export function AnalyticsProvider({
           <a href="/legal/cookies" className="text-sm underline underline-offset-4">
             Read about cookies
           </a>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </ConsentContext.Provider>
   );

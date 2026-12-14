@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
-import { Dialog, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
 import {
   Table,
   TableBody,
@@ -27,8 +27,6 @@ import {
   TableHeader,
   TableRow,
 } from "@repo/ui/components/table";
-
-import { LabDialogContent } from "./dialog-focus.tsx";
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -224,7 +222,7 @@ export function DataTable<T extends { id: string }>({
         </Table>
       </div>
       <Dialog open={showColumns} onOpenChange={setShowColumns}>
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Visible columns</DialogTitle>
           </DialogHeader>
@@ -242,7 +240,7 @@ export function DataTable<T extends { id: string }>({
               {definitions.find((def) => def.id === column.id)?.label}
             </label>
           ))}
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </div>
   );

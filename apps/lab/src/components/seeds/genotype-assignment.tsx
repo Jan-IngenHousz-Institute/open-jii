@@ -5,7 +5,13 @@ import { useEffect, useId, useState } from "react";
 import type { z } from "zod";
 
 import { Button } from "@repo/ui/components/button";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Textarea } from "@repo/ui/components/textarea";
@@ -17,7 +23,6 @@ import {
 } from "../../modules/seeds/presentation/seeds-genotype-assignment.functions.ts";
 import { seedPageRead } from "../../modules/seeds/presentation/seeds-query.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { LabDialogContent } from "../dialog-focus.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 
 export function SeedGenotypeAssignment({
@@ -50,7 +55,7 @@ export function SeedGenotypeAssignment({
           if (!busy) setOpen(next);
         }}
       >
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Assign genotype</DialogTitle>
             <DialogDescription>
@@ -84,7 +89,7 @@ export function SeedGenotypeAssignment({
                 }}
               />
             ))}
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </>
   );

@@ -4,13 +4,18 @@ import { useId, useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 
 import type { RequestBoard as BoardData } from "../modules/equipment/application/use-cases/read-request-board/read-request-board.server.ts";
 import type { RequestCommand } from "../modules/equipment/core/models/request.ts";
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 import { utcTime } from "./request-dialog.tsx";
 
 export type RequestRow = BoardData["requests"][number];
@@ -223,7 +228,7 @@ export function RequestFlowHelp() {
         How requests work
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <LabDialogContent>
+        <DialogContent>
           <HotkeysProvider scope={scope} exclusive>
             <DialogHeader>
               <DialogTitle>From request to checkout</DialogTitle>
@@ -265,7 +270,7 @@ export function RequestFlowHelp() {
               has no conflict.
             </p>
           </HotkeysProvider>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </>
   );

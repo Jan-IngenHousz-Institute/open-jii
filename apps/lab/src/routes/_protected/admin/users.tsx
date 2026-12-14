@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -25,7 +26,6 @@ import {
 } from "@repo/ui/components/table";
 import { Textarea } from "@repo/ui/components/textarea";
 
-import { LabDialogContent } from "../../../components/dialog-focus.tsx";
 import { Choice } from "../../../components/ui/choice.tsx";
 import { reviewAccess } from "../../../modules/identity/presentation/access.functions.ts";
 import { ensureAdmin } from "../../../modules/identity/presentation/auth.functions.ts";
@@ -197,7 +197,7 @@ function UserForm({ user, close }: { user: ManagedUser; close: () => void }) {
         if (!open) close();
       }}
     >
-      <LabDialogContent>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Manage {user.name}</DialogTitle>
           <DialogDescription>
@@ -314,7 +314,7 @@ function UserForm({ user, close }: { user: ManagedUser; close: () => void }) {
             </form.Subscribe>
           </DialogFooter>
         </form>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }

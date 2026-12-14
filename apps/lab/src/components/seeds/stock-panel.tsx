@@ -6,6 +6,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -23,7 +24,6 @@ import {
   getSeedStock,
   recordSeedStock,
 } from "../../modules/seeds/presentation/seeds-stock.functions.ts";
-import { LabDialogContent } from "../dialog-focus.tsx";
 
 type Stock = Awaited<ReturnType<typeof getSeedStock>>;
 interface FormValues {
@@ -271,7 +271,7 @@ function StockDialog({
           {uncertain ? "Retry stock record" : "Record stock"}
         </Button>
       </DialogTrigger>
-      <LabDialogContent>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Record stock</DialogTitle>
           <DialogDescription>
@@ -551,7 +551,7 @@ function StockDialog({
             </Button>
           </div>
         </form>
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }

@@ -3,7 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@repo/ui/components/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
@@ -13,7 +19,6 @@ import {
   confirmSeedSowings,
   removeSeedSowingDraft,
 } from "../../modules/seeds/presentation/seeds-trials.functions.ts";
-import { LabDialogContent } from "../dialog-focus.tsx";
 import { SeedTrialError, useSeedTrialAction } from "./use-seed-trial-action.tsx";
 export type SowingDraftRow = SeedTrialDetail["drafts"][number] & {
   identifier: string;
@@ -53,7 +58,7 @@ export function ConfirmSeedSowings({
           if (!open && !mutation.isPending) setReview(null);
         }}
       >
-        <LabDialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Confirm {review?.length} sowings</DialogTitle>
             <DialogDescription>
@@ -89,7 +94,7 @@ export function ConfirmSeedSowings({
           >
             Confirm and withdraw seed
           </Button>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </>
   );
@@ -143,7 +148,7 @@ export function CancelSeedSowing({
         Cancel sowing
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <LabDialogContent>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Cancel sowing</DialogTitle>
             <DialogDescription>
@@ -159,7 +164,7 @@ export function CancelSeedSowing({
               setOpen(false);
             }}
           />
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </>
   );

@@ -6,6 +6,7 @@ import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -28,7 +29,6 @@ import {
   prepareSeedMetadata,
 } from "../../modules/seeds/presentation/seeds-metadata.functions.ts";
 import type { SeedQueryScope } from "../../modules/seeds/presentation/seeds-query.ts";
-import { LabDialogContent } from "../dialog-focus.tsx";
 
 interface Props {
   trialId: string;
@@ -48,7 +48,7 @@ export function SeedMetadataDownload({ trialId, queryScope }: Props) {
       <DialogTrigger asChild>
         <Button variant="outline">Download metadata</Button>
       </DialogTrigger>
-      <LabDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Download trial metadata</DialogTitle>
           <DialogDescription>
@@ -64,7 +64,7 @@ export function SeedMetadataDownload({ trialId, queryScope }: Props) {
             }}
           />
         )}
-      </LabDialogContent>
+      </DialogContent>
     </Dialog>
   );
 }

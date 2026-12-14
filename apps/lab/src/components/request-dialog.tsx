@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -21,7 +22,6 @@ import { capacityQuery, requestCommand } from "../modules/equipment/core/models/
 import { locationLabel } from "../modules/equipment/core/rules/locations.ts";
 import type { Register } from "../modules/equipment/presentation/register-query.ts";
 import { getCapacity } from "../modules/equipment/presentation/requests.functions.ts";
-import { LabDialogContent } from "./dialog-focus.tsx";
 import { Choice } from "./ui/choice.tsx";
 import { FieldError, fieldAccessibility, submitAccessibleForm } from "./ui/field-error.tsx";
 
@@ -224,7 +224,7 @@ export function RequestDialog({
           if (!open && !busy) close();
         }}
       >
-        <LabDialogContent showCloseButton={!busy}>
+        <DialogContent showCloseButton={!busy}>
           <DialogHeader>
             <DialogTitle>
               {mode === "request" ? "Request instruments" : "Reserve a unit"}
@@ -335,7 +335,7 @@ export function RequestDialog({
               </Button>
             </DialogFooter>
           </form>
-        </LabDialogContent>
+        </DialogContent>
       </Dialog>
     </HotkeysProvider>
   );

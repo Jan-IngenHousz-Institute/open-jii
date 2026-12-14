@@ -99,16 +99,6 @@ try {
     "declare const quantity: number | undefined; export const count = quantity || 1;",
     ["prefer-nullish-coalescing"],
   );
-  const directDialogContent =
-    'import { DialogContent } from "@repo/ui/components/dialog"; export { DialogContent };';
-  fixture("apps/lab/src/components/direct.tsx", directDialogContent, ["no-restricted-imports"]);
-  fixture("apps/lab/src/components/dialog-focus.tsx", directDialogContent);
-  fixture("apps/web/direct.tsx", directDialogContent);
-  fixture(
-    "apps/lab/src/components/workflow.tsx",
-    'import { Dialog } from "@repo/ui/components/dialog"; import { LabDialogContent } from "./dialog-focus.tsx"; export { Dialog, LabDialogContent };',
-  );
-
   const labGuards = `
     import { redirect, notFound } from "@tanstack/react-router";
     declare const option: string | undefined;
