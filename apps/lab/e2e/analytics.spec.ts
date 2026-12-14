@@ -181,6 +181,40 @@ for (const service of ["lab", "web"]) {
     },
   );
 
+  test(
+    service + " drops queued identity and replay at withdrawal before page hide",
+    async ({ page }) => {
+      const t = await setup(page, service);
+      await page.goto(t.origin);
+      await choose(page, true);
+      await inventory(page, true);
+      await page.click("button");
+      const start = t.bodies.length;
+      await page.evaluate((name) => {
+        const sdk = Reflect.get(window, "sdk");
+        sdk.capture("$pageview", { test_queue: "identified" });
+        document.cookie = name + "=0; Domain=openjii.org; Secure; Path=/";
+        sdk.capture("$pageview", { test_queue: "stale" });
+        window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      }, consent);
+      await inventory(page, false);
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+      await expect
+        .poll(() =>
+          t.bodies.slice(start).some((b) => b.path === "e/" && b.cookie.includes(consent + "=0")),
+        )
+        .toBe(true);
+      const later = t.bodies.slice(start);
+      expect(JSON.stringify(later)).not.toContain("test_queue");
+      expect(later.some((b) => b.path === "s/")).toBe(false);
+      expect(
+        later
+          .filter((b) => b.path === "e/")
+          .every((b) => JSON.stringify(b.data).includes('"$cookieless_mode":true')),
+      ).toBe(true);
+    },
+  );
+
   test(service + " consent before the lazy import resolves", async ({ page }) => {
     const t = await setup(page, service);
     await page.addInitScript(() =>

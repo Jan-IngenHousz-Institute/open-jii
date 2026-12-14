@@ -98,6 +98,8 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if ("cookieStore" in window) window.cookieStore.addEventListener("change", this.refresh);
     window.addEventListener("focus", this.refresh);
     window.addEventListener("pageshow", this.refresh);
+    // Reconcile before the SDK flushes a queued batch on navigation.
+    window.addEventListener("pagehide", this.refresh, true);
     document.addEventListener("visibilitychange", this.refresh);
     document.addEventListener("click", this.click);
     // Cookie expiry and changes on a sibling host do not fire a storage event.
@@ -109,6 +111,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
       if ("cookieStore" in window) window.cookieStore.removeEventListener("change", this.refresh);
       window.removeEventListener("focus", this.refresh);
       window.removeEventListener("pageshow", this.refresh);
+      window.removeEventListener("pagehide", this.refresh, true);
       document.removeEventListener("visibilitychange", this.refresh);
       document.removeEventListener("click", this.click);
       this.channel?.close();
