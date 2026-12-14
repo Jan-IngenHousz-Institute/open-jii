@@ -330,3 +330,18 @@ it("keeps a resolved flag stable while an acceptance reloads flag results", asyn
   sdk.onFeatureFlags.mock.calls.at(-1)?.[0]();
   expect(results.at(-1)).toBe(false);
 });
+it("keeps only the newest five exceptions through a pending import and discards them on withdrawal", async () => {
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  disconnect = client.connect();
+  for (let n = 0; n < 6; n++) client.captureException(n);
+  client.choose(true);
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalled());
+  expect(sdk.captureException.mock.calls.map(([n]) => n)).toEqual([1, 2, 3, 4, 5]);
+  disconnect();
+  disconnect = client.connect();
+  client.captureException("old user");
+  client.choose(false);
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(2));
+  expect(sdk.captureException).toHaveBeenCalledTimes(5);
+});

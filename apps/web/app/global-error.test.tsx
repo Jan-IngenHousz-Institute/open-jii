@@ -1,10 +1,12 @@
-import { posthog, setupAnalytics } from "@/test/analytics";
+import { posthog } from "@/test/analytics";
 import { render, screen, waitFor } from "@/test/test-utils";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import GlobalError from "./global-error";
 
-setupAnalytics();
+vi.mock("~/env", () => ({
+  env: { NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture", NEXT_PUBLIC_ENVIRONMENT: "local" },
+}));
 
 describe("GlobalError", () => {
   it("renders the maintenance page", () => {
@@ -15,7 +17,7 @@ describe("GlobalError", () => {
   it("reports the error it caught to PostHog, since nothing else would", async () => {
     const error = Object.assign(new Error("boom"), { digest: "abc123" });
 
-    render(<GlobalError error={error} />);
+    const { unmount } = render(<GlobalError error={error} />);
 
     await waitFor(() =>
       expect(posthog.captureException).toHaveBeenCalledWith(error, {
@@ -23,5 +25,8 @@ describe("GlobalError", () => {
         digest: "abc123",
       }),
     );
+    expect(posthog.init).toHaveBeenCalledWith("phc_fixture", expect.anything());
+    unmount();
+    expect(posthog.shutdown).toHaveBeenCalledOnce();
   });
 });

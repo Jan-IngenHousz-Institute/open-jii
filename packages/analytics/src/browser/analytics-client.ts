@@ -40,7 +40,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
   private sdk?: BrowserSdk;
   private viewedPath?: string;
   private viewedWithConsent = false;
-  private pendingException?: { error: unknown; properties?: Record<string, string> };
+  private pendingExceptions: { error: unknown; properties?: Record<string, string> }[] = [];
   private controller?: AbortController;
   private channel?: BroadcastChannel;
   private listeners = new Set<Listener>();
@@ -109,6 +109,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.reconcile(true);
     return () => {
       this.connected = false;
+      this.pendingExceptions = [];
       window.clearInterval(timer);
       if ("cookieStore" in window) window.cookieStore.removeEventListener("change", this.refresh);
       window.removeEventListener("focus", this.refresh);
@@ -136,6 +137,7 @@ export class AnalyticsClient<R extends Registry = Registry> {
     if (!force && state === this.state && withdrawal === this.previousWithdrawal) return;
     this.stop();
     if (state !== "accepted" || (!force && withdrawal !== this.previousWithdrawal)) {
+      this.pendingExceptions = [];
       clearAnalyticsStorage(cookie, this.key, this.options.environment);
       if (this.state === "accepted") this.notifyFlags();
     }
@@ -174,11 +176,8 @@ export class AnalyticsClient<R extends Registry = Registry> {
       }
       this.viewedPath = location.pathname;
       this.viewedWithConsent = this.active;
-      if (this.pendingException) {
-        const { error, properties } = this.pendingException;
-        this.pendingException = undefined;
+      for (const { error, properties } of this.pendingExceptions.splice(0))
         sdk.captureException(error, properties);
-      }
       this.identify();
       this.applyFlags();
       // onFeatureFlags publishes the next resolved values. An empty SDK would hide gated UI.
@@ -192,7 +191,6 @@ export class AnalyticsClient<R extends Registry = Registry> {
     this.sdk.capture("$pageview");
   }
   private stop() {
-    if (this.controller) this.pendingException = undefined;
     this.controller?.abort();
     this.unsubscribeFlags?.();
     this.unsubscribeFlags = undefined;
@@ -237,7 +235,10 @@ export class AnalyticsClient<R extends Registry = Registry> {
   setUser(user: User | null) {
     if (user && !/^(?:lab:)?[a-zA-Z0-9_-]{1,256}$/.test(user.id)) user = null;
     const changed = this.user?.id !== user?.id;
-    if (changed) this.flags = undefined;
+    if (changed) {
+      this.flags = undefined;
+      if (this.user) this.pendingExceptions = [];
+    }
     this.user = user;
     if (!this.sdk) return;
     if ((!user && changed) || this.identityConflict(this.sdk, user)) {
@@ -280,6 +281,9 @@ export class AnalyticsClient<R extends Registry = Registry> {
   }
   captureException(error: unknown, properties?: Record<string, string>) {
     if (this.sdk) this.sdk.captureException(error, properties);
-    else this.pendingException = { error, properties };
+    else if (this.connected) {
+      this.pendingExceptions.push({ error, properties });
+      if (this.pendingExceptions.length > 5) this.pendingExceptions.shift();
+    }
   }
 }
