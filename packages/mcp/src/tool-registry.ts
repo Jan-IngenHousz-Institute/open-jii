@@ -218,7 +218,8 @@ export const TOOL_REGISTRY = {
     title: "Check protocol JSON",
     description:
       "Pass family and code as JSON to check a MultispeQ protocol without saving or running it. " +
-      "Other families report unsupported validation. Fix the fields named in diagnostics and retry.",
+      "Other supported families return unsupported-family. " +
+      "Check unknown fields against the firmware reference before removing them. Fix errors and retry.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,

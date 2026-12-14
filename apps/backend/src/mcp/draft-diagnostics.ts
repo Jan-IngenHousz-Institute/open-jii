@@ -24,7 +24,7 @@ export function validationResult(
         level: "warning",
         code: "diagnostics-truncated",
         path: [root],
-        message: "More issues remain. Fix the listed issues and validate again.",
+        message: "More issues remain. Review these diagnostics and validate again.",
       };
       break;
     }

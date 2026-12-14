@@ -16,7 +16,20 @@ import { checkDraftLimits } from "./draft-limits";
 import { McpCaller } from "./mcp-caller";
 
 function* protocolDiagnostics(issues: z.ZodIssue[]): Generator<DraftDiagnostic> {
-  for (const issue of issues) yield* schemaDiagnostics(issue, ["code"]);
+  for (const issue of issues) {
+    if (issue.code !== "unrecognized_keys") yield* schemaDiagnostics(issue, ["code"]);
+  }
+  for (const issue of issues) {
+    if (issue.code !== "unrecognized_keys") continue;
+    for (const diagnostic of schemaDiagnostics(issue, ["code"])) {
+      yield {
+        ...diagnostic,
+        level: "warning",
+        message:
+          "openJII does not know this field. Check it against the firmware reference before removing it.",
+      };
+    }
+  }
 }
 
 @Injectable()
@@ -38,12 +51,12 @@ export class ValidateProtocolJsonTool {
           level: "error",
           code: "unsupported-family",
           path: ["family"],
-          message:
-            "Only MultispeQ protocols can be checked here. Review the code against the selected device family's specification.",
+          message: "openJII checks only MultispeQ protocols here; this protocol was not checked.",
         },
       ]);
     }
-    const result = validateProtocolJson(code);
-    return validationResult("code", protocolDiagnostics(result.error ?? []), result.success);
+    const issues = validateProtocolJson(code).error ?? [];
+    const ok = issues.every((issue) => issue.code === "unrecognized_keys");
+    return validationResult("code", protocolDiagnostics(issues), ok);
   }
 }

@@ -635,7 +635,14 @@ describe.each(protocolEras)("draft validation over %s", (era) => {
     expect(await protocol(code)).toEqual({ ok: true, diagnostics: [] });
     expect(await protocol(code, "ambit")).toMatchObject({
       ok: false,
-      diagnostics: [{ level: "error", code: "unsupported-family", path: ["family"] }],
+      diagnostics: [
+        {
+          level: "error",
+          code: "unsupported-family",
+          path: ["family"],
+          message: "openJII checks only MultispeQ protocols here; this protocol was not checked.",
+        },
+      ],
     });
     expect(await protocol([{ _protocol_set_: [{ averages: 0, typo: true }] }])).toMatchObject({
       ok: false,
@@ -648,11 +655,47 @@ describe.each(protocolEras)("draft validation over %s", (era) => {
         },
         {
           code: "unrecognized_keys",
+          level: "warning",
           field: "typo",
           path: ["code", 0, "_protocol_set_", 0, "typo"],
         },
       ],
     });
+  });
+
+  it("distinguishes invalid arguments from an unsupported family", async () => {
+    for (const args of [
+      { family: "mobile", code: [] },
+      { family: "unknown", code: [] },
+      { family: "multispeq" },
+    ]) {
+      const result = await client.callTool({ name: "validate_protocol_json", arguments: args });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+    }
+  });
+
+  it("warns about firmware fields and keeps later errors visible", async () => {
+    const extra = { firmware_option: 1 };
+    expect(await protocol([extra])).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: "unrecognized_keys",
+          level: "warning",
+          path: ["code", 0, "firmware_option"],
+          message:
+            "openJII does not know this field. Check it against the firmware reference before removing it.",
+        },
+      ],
+    });
+    const combined = await protocol([...Array.from({ length: 25 }, () => extra), { averages: 0 }]);
+    expect(combined.ok).toBe(false);
+    expect(combined.diagnostics[0]).toMatchObject({
+      level: "error",
+      path: ["code", 25, "averages"],
+    });
+    expect(combined.diagnostics.at(-1)?.code).toBe("diagnostics-truncated");
   });
 
   it("locates a broken branch, accepts the repair and saves nothing", async () => {
@@ -872,7 +915,7 @@ describe.each(protocolEras)("draft validation over %s", (era) => {
   it("bounds diagnostics even for large field names and cell IDs", async () => {
     const long = "x".repeat(10_000);
     const result = await protocol(Array.from({ length: 30 }, () => ({ [long]: 1 })));
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
     expect(result.diagnostics).toHaveLength(MAX_DRAFT_DIAGNOSTICS);
     expect(result.diagnostics.at(-1)?.code).toBe("diagnostics-truncated");
     expect(JSON.stringify(result)).not.toContain(long);
