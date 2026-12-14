@@ -160,7 +160,7 @@ class LabTests(unittest.TestCase):
             "Type": "SecureString",
             "Version": 1,
             "LastModifiedDate": 1,
-            "Value": '{"verified":true}',
+            "Value": '{"verified":true,"expires":"2099-01-01T00:00:00Z"}',
         }
 
         def read(**changes):
@@ -175,6 +175,14 @@ class LabTests(unittest.TestCase):
             self.assertTrue(read()["verified"])
             self.assertEqual(read()["importVersion"], 1)
             self.assertTrue(read(LastModifiedUser=role)["verified"])
+            for expires in ("2000-01-01T00:00:00Z", "2099-01-01T00:00:00", "", None):
+                with (
+                    patch.dict(
+                        value, Value=json.dumps({"verified": True, "expires": expires})
+                    ),
+                    self.assertRaises(ValueError),
+                ):
+                    read()
             for changes in (
                 {"Version": 2},
                 {"LastModifiedDate": 2},

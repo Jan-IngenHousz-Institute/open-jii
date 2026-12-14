@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -43,7 +44,20 @@ def import_evidence(lab):
             and re.fullmatch(r"[\w+=,.@-]+", writer[len(prefix) :])
         )
     )
-    return {**json.loads(item["Value"]), "importVersion": item["Version"]}
+    evidence = json.loads(item["Value"])
+    expires = evidence.get("expires", "")
+    require(
+        isinstance(expires, str)
+        and re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+            expires,
+        )
+    )
+    require(
+        datetime.fromisoformat(expires.replace("Z", "+00:00"))
+        > datetime.now(timezone.utc)
+    )
+    return {**evidence, "importVersion": item["Version"]}
 
 
 def image_version(image, sha):
@@ -150,6 +164,8 @@ def deploy(lab):
         probe = Path(".github/lab/probe.cjs").read_text()
         lab.run(web, "lab", ["node", "-e", probe, version, sha])
 
+    if binding:
+        require(import_evidence(lab) == evidence)
     print("Updating Lab service", flush=True)
     try:
         update(lab, web, max(1, old["desiredCount"]))

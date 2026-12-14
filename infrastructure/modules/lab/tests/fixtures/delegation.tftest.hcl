@@ -20,7 +20,7 @@ run "first_live_keeps_workers_paused" {
   variables { lab_stage = "live" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_route53_records.lab_parent
@@ -73,7 +73,7 @@ run "reject_stale_release_at_handoff" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
@@ -91,7 +91,7 @@ run "reject_stopped_candidate_at_handoff" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ecs_service.lab_candidate
@@ -113,7 +113,7 @@ run "verified_handoff_keeps_the_candidate" {
   }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   assert {
     condition     = length(module.lab_subdomain_delegation) == 0 && !local.lab_aliases && length(module.lab) == 1
@@ -126,7 +126,7 @@ run "reject_skip_to_live" {
   variables { lab_stage = "live" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_route53_records.lab_parent
@@ -170,7 +170,7 @@ run "reject_forward_handoff_with_live_receipt" {
   variables { lab_stage = "handoff" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
@@ -184,11 +184,31 @@ run "reject_forward_handoff_with_stale_version" {
   variables { lab_stage = "handoff" }
   override_data {
     target = data.aws_ssm_parameter.lab_import
-    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"sha\":\"release\", \"image\":\"digest\" }" }
+    values = { version = 4, type = "SecureString", value = "{ \"verified\":true, \"expires\":\"2099-01-01T00:00:00Z\", \"sha\":\"release\", \"image\":\"digest\" }" }
   }
   override_data {
     target = data.aws_ssm_parameter.lab_release
     values = { value = "{ \"stage\":\"imported\", \"sha\":\"release\", \"image\":\"digest\", \"web\":\"candidate\", \"importVersion\":3 }" }
   }
   expect_failures = [data.aws_ssm_parameter.lab_release]
+}
+
+run "reject_expired_live" {
+  command = plan
+  variables { lab_stage = "live" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{\"verified\": true, \"expires\": \"2000-01-01T00:00:00Z\", \"sha\": \"release\", \"image\": \"digest\"}" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_import]
+}
+
+run "reject_expired_handoff" {
+  command = plan
+  variables { lab_stage = "handoff" }
+  override_data {
+    target = data.aws_ssm_parameter.lab_import
+    values = { version = 4, type = "SecureString", value = "{\"verified\": true, \"expires\": \"2000-01-01T00:00:00Z\", \"sha\": \"release\", \"image\": \"digest\"}" }
+  }
+  expect_failures = [data.aws_ssm_parameter.lab_import]
 }

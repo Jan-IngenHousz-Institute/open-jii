@@ -21,8 +21,11 @@ data "aws_ssm_parameter" "lab_import" {
   with_decryption = true
   lifecycle {
     postcondition {
-      condition     = self.type == "SecureString" && try(jsondecode(self.value).verified == true, false)
-      error_message = "Both DNS changes require verified private import evidence."
+      condition = self.type == "SecureString" && try(
+        jsondecode(self.value).verified == true &&
+        (local.lab_published || timecmp(plantimestamp(), jsondecode(self.value).expires) < 0), false
+      )
+      error_message = "Forward DNS changes require verified, unexpired import evidence."
     }
   }
 }
