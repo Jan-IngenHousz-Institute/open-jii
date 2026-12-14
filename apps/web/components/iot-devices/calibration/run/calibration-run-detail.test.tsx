@@ -223,6 +223,31 @@ describe("CalibrationRunDetail", () => {
       });
     });
 
+    it.each([
+      { mayApprove: true, mayReject: false, shown: "approve", hidden: "reject" },
+      { mayApprove: false, mayReject: true, shown: "reject", hidden: "approve" },
+    ])(
+      "offers only $shown when only its row allows it",
+      async ({ mayApprove, mayReject, shown, hidden }) => {
+        render(
+          <CalibrationRunDetail
+            runId={RUN_ID}
+            deviceId={DEVICE_ID}
+            mayApprove={mayApprove}
+            mayReject={mayReject}
+            onBack={vi.fn()}
+          />,
+        );
+
+        expect(
+          await screen.findByRole("button", { name: `iot.calibration.review.${shown}` }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: `iot.calibration.review.${hidden}` }),
+        ).toBeNull();
+      },
+    );
+
     it("offers no decision without device manage rights", async () => {
       renderDetail();
 
