@@ -205,7 +205,7 @@ describe("IotCalibrationController", () => {
       });
 
       it("returns 403 to someone who cannot manage it", async () => {
-        const created = await createDefinition();
+        const created = await createDefinition({ ...DEFINITION_BODY, visibility: "public" });
         const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
 
         await testApp
@@ -347,7 +347,7 @@ describe("IotCalibrationController", () => {
     });
 
     it("returns 403 when deleting another user's definition", async () => {
-      const created = await createDefinition();
+      const created = await createDefinition({ ...DEFINITION_BODY, visibility: "public" });
       const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
 
       await testApp
