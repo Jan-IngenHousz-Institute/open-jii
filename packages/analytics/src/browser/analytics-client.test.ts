@@ -347,3 +347,27 @@ it("keeps only the newest five exceptions through a pending import and discards 
   await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(2));
   expect(sdk.captureException).toHaveBeenCalledTimes(5);
 });
+
+it("reports an accepted child error captured before connect", async () => {
+  writeConsent("accepted", cookie);
+  const sdk = fakeSdk();
+  const client = new AnalyticsClient({ ...options, load: () => Promise.resolve(sdk) });
+  const error = new Error("fixture%40example.invalid");
+  client.captureException(error, { boundary: "locale" });
+  disconnect = client.connect();
+  await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledOnce());
+  expect(sdk.captureException).toHaveBeenCalledExactlyOnceWith(error, { boundary: "locale" });
+});
+
+it.each(["pending", "declined", "no key"])("discards pre-connect errors with %s", async (state) => {
+  const sdk = fakeSdk();
+  const load = vi.fn(() => Promise.resolve(sdk));
+  const client = new AnalyticsClient({ ...options, key: state === "no key" ? "" : key, load });
+  client.captureException(new Error("not accepted"));
+  if (state === "declined") client.choose(false);
+  disconnect = client.connect();
+  client.choose(true);
+  if (state === "no key") expect(load).not.toHaveBeenCalled();
+  else await vi.waitFor(() => expect(sdk.init).toHaveBeenCalled());
+  expect(sdk.captureException).not.toHaveBeenCalled();
+});

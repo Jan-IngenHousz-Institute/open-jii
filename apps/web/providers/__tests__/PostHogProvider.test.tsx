@@ -134,3 +134,25 @@ it("captures a committed Next route only once", async () => {
   view.rerender(<AuthPage />);
   expect(posthog.capture).toHaveBeenCalledExactlyOnceWith("$pageview");
 });
+
+it("reports a locale failure mounted in the same commit as the provider", async () => {
+  navigate("/en-US/about");
+  const { default: LocaleError } = await import("~/app/[locale]/error");
+  const error = Object.assign(new Error("first render"), { digest: "hydration" });
+  document.cookie = "openjii_analytics_consent_local=1; Path=/";
+  try {
+    render(
+      <PostHogProvider>
+        <LocaleError error={error} />
+      </PostHogProvider>,
+    );
+    await act(() => vi.dynamicImportSettled());
+    expect(posthog.init).toHaveBeenCalledOnce();
+    expect(posthog.captureException).toHaveBeenCalledExactlyOnceWith(error, {
+      boundary: "locale",
+      digest: "hydration",
+    });
+  } finally {
+    document.cookie = "openjii_analytics_consent_local=; Max-Age=0; Path=/";
+  }
+});

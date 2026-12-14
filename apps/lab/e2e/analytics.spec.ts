@@ -40,6 +40,7 @@ async function setup(
  window.client=new AnalyticsClient({key:"${token}",service:"${service}",environment:"prod",events:{},routeTemplate:path=>path,
  load:async()=>{await window.hold; const {PostHog}=await import("/sdk.js");const sdk=new PostHog();
  const init=sdk.init.bind(sdk);sdk.init=(key,config)=>{window.sdk=sdk;return init(key,{...config,opt_out_useragent_filter:true,...window.configOverrides})};return sdk;}});
+ if(window.firstError) client.captureException(new Error(window.firstError));
  client.connect();
  </script>`,
       });
@@ -643,3 +644,25 @@ for (const linked of [true, false]) {
     },
   );
 }
+
+test("web scrubs both a pre-connect boundary failure and a live exception", async ({ page }) => {
+  const t = await setup(page, "web");
+  await page.context().addCookies([{ name: consent, value: "1", url: t.origin }]);
+  await page.addInitScript(() =>
+    Object.assign(window, { firstError: "early fixture%40example.invalid" }),
+  );
+  await page.goto(t.origin);
+  await page.waitForFunction(() => Reflect.get(window, "sdk")?.__loaded);
+  await page.evaluate(() => {
+    Reflect.get(window, "client").captureException(new Error("live fixture%40example.invalid"));
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  });
+  const emitted = () =>
+    JSON.stringify(
+      t.bodies.filter((b) => b.path === "e/" || b.path === "i/v0/e/").map((b) => b.data),
+    );
+  await expect.poll(emitted).toContain("live [email]");
+  await expect.poll(emitted).toContain("early [email]");
+  expect(emitted()).not.toContain("example.invalid");
+  expect(t.unexpected.concat(t.external)).toEqual([]);
+});
