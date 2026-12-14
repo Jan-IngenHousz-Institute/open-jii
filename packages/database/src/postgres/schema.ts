@@ -1067,10 +1067,19 @@ export const notificationDeliveries = pgTable(
   ],
 );
 
+// The database advances these on every UPDATE, including writes outside Drizzle.
+const rowRevision = customType<{ data: string; driverData: string }>({
+  dataType: () => "bigint",
+  fromDriver: String,
+});
+
 // Protocols Table
 export const protocols = pgTable(
   "protocols",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull().unique(),
     description: text("description"),
@@ -1107,6 +1116,9 @@ export const macroLanguageEnum = pgEnum("macro_language", ["python", "r", "javas
 export const macros = pgTable(
   "macros",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull().unique(),
     filename: varchar("filename", { length: 255 }).notNull().unique(),
@@ -1337,6 +1349,9 @@ export const experimentVisualizations = pgTable(
 export const workbooks = pgTable(
   "workbooks",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
@@ -1714,5 +1729,89 @@ export const deviceCalibrations = pgTable(
       .on(t.deviceId)
       .where(sql`${t.supersededAt} IS NULL`),
     index("device_calibrations_run_id_idx").on(t.runId),
+  ],
+);
+
+export const agentWrites = pgTable(
+  "agent_writes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name").notNull(),
+    operation: text("operation").notNull(),
+    targetKind: text("target_kind", {
+      enum: ["workbook", "macro", "protocol", "experiment"],
+    }).notNull(),
+    outcome: text("outcome", { enum: ["pending", "succeeded", "failed"] })
+      .default("pending")
+      .notNull(),
+    targetId: uuid("target_id"),
+    targetName: text("target_name"),
+    beforeRevision: text("before_revision"),
+    afterRevision: text("after_revision"),
+    requestId: uuid("request_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .default(sql`statement_timestamp()`)
+      .notNull(),
+  },
+  (t) => [
+    check(
+      "agent_writes_outcome",
+      sql`${t.outcome} IN ('pending', 'failed') OR (${t.outcome} = 'succeeded' AND ${t.targetId} IS NOT NULL AND ${t.afterRevision} IS NOT NULL)`,
+    ),
+    index("agent_writes_by_client").on(t.userId, t.clientId, t.createdAt, t.id),
+    index("agent_writes_retention").on(t.createdAt),
+  ],
+);
+
+export const agentCreateRequests = pgTable(
+  "agent_create_requests",
+  {
+    userId: uuid("user_id").notNull(),
+    clientId: text("client_id").notNull(),
+    operation: text("operation").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    writeId: uuid("write_id")
+      .notNull()
+      .references(() => agentWrites.id, { onDelete: "cascade" }),
+    requestHash: text("request_hash").notNull(),
+    result: jsonb("result"),
+  },
+  (t) => [
+    primaryKey({
+      name: "agent_create_request_key",
+      columns: [t.userId, t.clientId, t.operation, t.idempotencyKey],
+    }),
+    unique("agent_create_requests_write").on(t.writeId),
+  ],
+);
+
+export const agentRunResults = pgTable(
+  "agent_run_results",
+  {
+    ranBy: uuid("ran_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id").notNull(),
+    workbookId: uuid("workbook_id")
+      .notNull()
+      .references(() => workbooks.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").notNull(),
+    requestHash: text("request_hash").notNull(),
+    report: jsonb("report").notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true })
+      .default(sql`statement_timestamp()`)
+      .notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true })
+      .default(sql`statement_timestamp() + interval '168 hours'`)
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ranBy, t.workbookId, t.runId] }),
+    index("agent_run_latest").on(t.ranBy, t.workbookId, t.recordedAt),
+    index("agent_run_expiry").on(t.expiresAt),
   ],
 );
