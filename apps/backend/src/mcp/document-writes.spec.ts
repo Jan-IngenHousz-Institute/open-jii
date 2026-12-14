@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { McpModule } from "@nestjs/mcp";
 import { Test } from "@nestjs/testing";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { ORPCError, ORPCModule } from "@orpc/nest";
 import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
@@ -72,6 +73,7 @@ describe("web and MCP creates through the document controllers", () => {
     const verifier = new BetterAuthTokenVerifier();
     const module = await Test.createTestingModule({
       imports: [
+        ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         AuthModule.forRoot({ auth, disableGlobalAuthGuard: true, disableControllers: true }),
         ORPCModule.forRoot({
           plugins: [new RethrowHandlerPlugin({ filter: (error) => !(error instanceof ORPCError) })],
@@ -109,18 +111,20 @@ describe("web and MCP creates through the document controllers", () => {
       .compile();
     app = module.createNestApplication();
     await app.init();
-    connection = await connectWriteClient(app, user.id);
   });
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    connection = await connectWriteClient(app, user.id);
     member.mockResolvedValue(true);
     vi.mocked(auth.api.getSession).mockResolvedValue({ user } as Awaited<
       ReturnType<typeof auth.api.getSession>
     >);
   });
+  afterEach(async () => {
+    await connection.close();
+  });
   afterAll(async () => {
     vi.mocked(auth.api.getSession).mockResolvedValue(null);
-    await connection.close();
     await app.close();
   });
   const call = (name: string, input: Record<string, unknown>) =>
