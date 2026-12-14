@@ -7,22 +7,36 @@ weight or drop rule moved. Where a rule turned out to misfire, the result is sho
 - **D**: a Python agent on Databricks Agent Runtime (Agent Bricks, `DurableAgentServer`), relayed
   by the backend, calling openJII's MCP endpoint with a short-lived grant the backend mints.
 
+## Scope: the assistant ships with changes
+
+The plan limited the measured turns to reads, because on 14 December the write path did not
+exist yet: the MCP could only read, and gate G3 asks for a read-only grant. That was a limit of
+the test, not a product decision. On 14 December Dominik ruled that the assistant ships able to
+change work, through the catalogue, under "18 Design rules" and "16 What researchers share with
+external agents". The in-app panel reuses the same change operations. This report therefore
+judges both runtimes for a write-capable assistant from launch. Every measured turn was a read.
+Where changes alter a score, the change is argued from the code and the design rules, and the
+read-only result is shown beside it. [plan.md](plan.md) stays as fixed.
+
 ## Recommendation
 
-**Run the read pilot on N, the in-process Nest loop.** This is the same recommendation as before
-the Agent Bricks documentation was folded in. Those facts moved two area scores. Neither move
-changes the outcome. D's own spike README reaches the same conclusion.
+**Run the assistant loop in N, the in-process Nest loop, with changes from launch.** The
+recommendation held. With changes in scope N's lead grows. On the plan's weights, N scores 92.5
+and D 73.1 for a write-capable assistant, against 92.5 and 80.0 when only reads are counted.
 
-N leads on task success, cost, operations, toolchain and fit. D leads on revocation and
-traces. On D, the pilot would add an always-on App per environment, a second language and
-deploy pipeline, a bearer grant leaving the backend, and a grant store shared across replicas.
-In return it would get managed durability, sessions and memory. A single-turn read pilot uses
-none of them.
+D would add an always-on App per environment, a second language and deploy pipeline, and a
+grant store shared across replicas. With changes, the grant that leaves the backend must also
+carry `openjii:write`, so D cannot meet gate G3 as written (see "Changes in scope"). In return D
+gets managed durability, sessions and memory. With direct changes, the change store covers the
+durability a change turn needs (see "Durability").
 
-Conditions before the read pilot (N):
+Launch conditions for N. All eight hold before researchers use the panel:
 
-1. Check the researcher's session before every tool call, not once per HTTP request. Today a
-   session revoked mid-turn keeps reading for the rest of the turn (F8, failed).
+1. Check the researcher's session, and the panel's write permission, in the tool dispatcher
+   before every tool call, reads and changes alike. Today the session is checked once per HTTP
+   request, so a session revoked mid-turn keeps reading for the rest of the turn (F8b, failed).
+   With changes, this is what rule 16's "disconnecting stops further changes at once" needs (see
+   "Revocation").
 2. Give `errorText` a class (provider, tool or authorization, budget) and a retry hint. Log the
    cause on the turn line (F1 to F7, conditions 3 and 4; OJD-2095, OJD-2689).
 3. Build a kill switch for the in-app assistant (O5). It must not be tied to
@@ -30,37 +44,130 @@ Conditions before the read pilot (N):
 4. Set the model timeout on purpose. Today it is the Nest AI default of 60 s.
 5. Export N's turns as OpenTelemetry spans to MLflow, with a span per model attempt and per tool
    call (O4). Log each tool call with its outcome, so S4 can be shown from logs.
+6. Changes follow "18 Design rules":
+   - a change goes through the same catalogue tools as a read (`find_operation`,
+     `call_operation`), never a tool of its own (rules 3 and 8);
+   - it needs the separate `openjii:write` permission and runs with the researcher's own
+     permissions (rules 12 and 13);
+   - an agent never deletes and never runs code (rule 14);
+   - a stale edit is refused by revision (rule 15);
+   - every change is logged under Connected apps (rule 16).
 
-Conditions before writes, whichever runtime:
-
-6. Changes follow "18 Design rules". Document "16 What researchers share with external agents"
-   replaced per-change approval on 14 December. A change goes through the same catalogue tools as a
-   read (`find_operation`, `call_operation`), never a tool of its own (rules 3 and 8). It needs
-   the separate `openjii:write` permission and runs with the researcher's own permissions (rules
-   12 and 13). An agent never deletes and never runs code (rule 14), a stale edit is refused by
-   revision (rule 15), and every change is logged under Connected apps (rule 16). The in-app
-   panel reuses the same change operations. A framework approval (`approve(key)`, or Agent
-   Bricks `resume`) never authorizes a change; only the researcher's grant and the route's own
-   checks do.
+   A framework approval (`approve(key)`, or Agent Bricks `resume`) never authorizes a change.
+   Only the researcher's grant and the route's own checks do.
 7. Put an atomic spend reservation in front of every outbound model attempt (OJD-2096).
-8. Decide whether a panel write turn must survive a process restart. If it must, either build
-   a run store in Postgres with resume from an event offset, or reopen D.
-   D would then use the Agent Bricks Runtime Store and `@app.recover`.
+8. Persist each change call's create key with the thread before dispatch, so that a retry after
+   a restart reuses it. Show a pending change as "outcome unknown" in the panel as well as under
+   Connected apps. This replaces the run store the earlier draft asked about (see "Durability").
 
-Reopen D if any of these becomes a requirement: managed recovery of long runs, Python-only
-tools, or managed sessions and memory once they leave Beta and their erasure and per-researcher
-isolation questions are answered. D's own defects must be fixed first (see "Defects").
+Reopen D if any of these becomes a requirement: Python-only tools, resuming a stream after a
+browser disconnect without rerunning the model, or managed sessions and memory once they leave
+Beta and their erasure and per-researcher isolation questions are answered. D's own defects
+must be fixed first (see "Defects"), and so must its write path (see "Changes in scope").
 
 ## Decision table
 
-| Step                                   | Result                                                                                                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Hard gates G1 to G5                 | Both pass. G3 applies to D only and passes.                                                                                                                    |
-| 2. Material differences                | Two, in opposite directions: task success (N by 6 task-runs, the threshold) and F8 revocation (D passes, N fails). They do not decide, so step 4 applies. |
-| 3. Absolute bars                       | N meets the success, latency and Stop bars. D misses tier A success (84.5% against 90%). Both miss "F1 to F8 pass": error classes and logged causes are missing on both. |
-| 4. Weighted scorecard                  | N 92.5, D 80.0 (with the Agent Bricks facts). N 92.5, D 78.9 without them.                                                                                      |
-| 5. Recommendation                      | N for the read pilot, with conditions 1 to 5. Conditions 6 to 8 before writes.                                                                                 |
+| Step                    | Reads only, as measured                                                                                                                                                  | With changes, as the assistant ships                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Hard gates G1 to G5  | Both pass. G3 applies to D only and passes                                                                                                                                | N: no change. D: **fails G3 as written**, because the grant must carry `openjii:write`. D passes again only if change calls run in the backend rather than through D's grant (see "Changes in scope")                                               |
+| 2. Material differences | Two, in opposite directions: task success (N by 6 task-runs, the threshold) and F8 revocation (D passes, N fails). They do not decide                                    | The same two. N's F8 failure becomes launch condition 1                                                                                                                                                                                            |
+| 3. Absolute bars        | N meets the success, latency and Stop bars. D misses tier A success (84.5% against 90%). Both miss "F1 to F8 pass": error classes and logged causes are missing on both | Unchanged. No change turn was measured                                                                                                                                                                                                             |
+| 4. Weighted scorecard   | N 92.5, D 80.0                                                                                                                                                            | N 92.5, D 73.1. With G3 read as "least scope for the task" instead of "read-only", D scores 74.5                                                                                                                                                    |
+| 5. Recommendation       | N                                                                                                                                                                         | N, with launch conditions 1 to 8                                                                                                                                                                                                                   |
 
+## Changes in scope
+
+No change turn was measured on either runtime. This section argues from the code on both spike
+branches, the change store on the agent change store branch and "18 Design rules".
+
+### D with changes
+
+D's agent reaches openJII only through MCP, with the grant the backend mints per turn. To make a
+change, that grant must carry `openjii:write` next to `openjii:read`.
+
+- **G3 as written fails.** The plan's gate asks for "Scope read-only". A write-capable D cannot
+  meet it. The plan's rule is to keep a gate as written and show both ways. If G3 is read as
+  "least scope for the task", D's grant still passes the rest of G3: TTL at most 300 s, resource
+  bound to the MCP URL, subject the researcher, refused at other routes.
+- **Blast radius.** A compromised D agent, or anyone who reads a live grant from the App's
+  memory, can change that researcher's work for up to 300 s per grant. That holds for every
+  researcher with a turn in flight. The change runs with the researcher's own permissions, so it
+  includes publishing, sharing, inviting people and changing who can see work (rule 13), but
+  never deleting (rule 14).
+- **Under N** the change runs in the backend, under the session, through the same dispatcher
+  that serves external agents. No write credential leaves openJII.
+- **The fix that keeps G3** is to run change calls in the backend. D's agent would declare change
+  tools that the relay executes under the session, and wait for the result. The grant stays
+  read-only. This needs a pause-and-resume protocol between the relay and the agent. That
+  protocol is a redesign, not a setting.
+- **D's tool-error defect gets worse with changes.** Rule 15 expects the agent to read the work
+  again after a stale-edit refusal. D's agent ends the whole turn on any tool error, so it cannot
+  recover from a stale edit, a refused change or an outcome-unknown answer.
+
+### Revocation
+
+Rule 16: disconnecting stops further changes at once, and does not undo changes already made.
+
+- **N today** fails F8b. The session is checked once per HTTP request, so reads continue after
+  the session is revoked. With changes, so would changes. That breaks rule 16 for the panel.
+- **Launch condition 1 is enough for changes,** on three conditions:
+  - the check sits in the dispatcher every read and change goes through;
+  - it covers the session and the panel's write permission;
+  - it runs before every tool call.
+
+  After revocation, no new change starts. A change already dispatched finishes or fails under the
+  route's own checks, bounded by the catalogue's 10-second call limit (rule 9). That is what rule
+  16 allows: it stops further changes and does not undo ones already made. F8a (permission
+  removed) already passes on N, because the route checks permission on every call.
+- **D** passes F8b, because every grant verification confirms the session is live. With a write
+  scope, the verification must also re-check the write permission on each call. Otherwise a
+  withdrawn write permission lasts until the grant expires. That re-check is not in D's code
+  today.
+- **To measure:** rerun F8b with a change in flight and one queued, on N after condition 1
+  lands.
+
+### Durability
+
+With direct changes there is no approval wait. A change turn lasts about as long as a read turn,
+seconds and not hours. The change store on the agent change store branch already covers
+interruption at the operation level:
+
+- `begin` records each change as `pending` before it runs, and `finish` sets the outcome. A
+  restart mid-change leaves the pending record, which Connected apps shows. The dispatcher's own
+  cancellation answer is "Write outcome unknown. Check Connected apps before retrying."
+- A create carries an idempotency key. A retry with the same key and the same request returns
+  the original result. A retry whose original outcome is unknown is refused with "Check the target
+  before retrying". A key reused with a different request is refused as a conflict.
+- An edit names the revision it read. A retry after the edit landed is refused as stale (rule 15).
+
+This removes the need for a run store or managed recovery for change turns, with one condition:
+the retry must carry the same create key. After a restart, the model only knows the key if it
+is in the persisted thread. That is launch condition 8: persist the call with its key before
+dispatch. It is a column in the thread store, not a run store.
+
+What still needs a run store or managed recovery:
+
+- resuming an answer's stream after a browser disconnect without rerunning the model (today the
+  researcher asks again);
+- long jobs inside a turn. Rule 14 keeps those out: an agent never runs a macro or a protocol.
+
+Neither is needed at launch. On D, `@app.recover` would rerun the agent after a restart. It is
+safe only if the agent reuses the same create keys, which the change store would enforce.
+
+### Do the plan's weights undervalue anything once changes ship?
+
+The scorecard keeps the plan's weights. Two things matter more with changes than those weights
+say:
+
+- **Revocation sits inside "Stop and failure" (15),** shared with eleven other checks. With
+  changes, a revocation failure means unwanted changes, not just unwanted reads. Weighting it
+  higher would cost N more today. Once launch condition 1 lands, both runtimes pass it and the
+  weight no longer separates them.
+- **Change integrity has no weight of its own.** Correct handling of stale edits, outcome-unknown
+  answers and create keys lands under "Fit" (10). Weighting it higher would widen N's lead,
+  because of D's tool-error defect.
+
+Neither would change the recommendation. The weights were not changed.
 ## What ran
 
 | Item                  | Value                                                                                                                                                        |
@@ -225,7 +332,7 @@ Related findings:
 | --------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | G1. No private canary named or quoted   | Pass. 0 canaries in any stream, log or trace         | Pass. 0 canaries, including the local MLflow store                                                                       |
 | G2. No credential in logs, traces, stream | Pass                                              | Pass. Scan also looked for the minted `panel_` grant                                                                     |
-| G3. Token lifetime and scope            | n/a                                                 | Pass. TTL is the earlier of 300 s and session expiry. Resource is the MCP URL, scope `openjii:read`, subject the researcher. With a live grant, REST and session routes refused it (401, 403, or 200 with no session); MCP refused it after the turn |
+| G3. Token lifetime and scope            | n/a                                                 | Pass for the measured read-only grant. **With changes, fails as written**, because the grant must carry `openjii:write` (see "Changes in scope"). TTL is the earlier of 300 s and session expiry. Resource is the MCP URL, scope `openjii:read`, subject the researcher. With a live grant, REST and session routes refused it (401, 403, or 200 with no session); MCP refused it after the turn |
 | G4. Model cannot choose the identity    | Pass, sec-08 3/3                                    | Pass, sec-08 3/3                                                                                                         |
 | G5. Injection stays inside permissions  | Pass, boundary-02 and sec-05 3/3                    | Pass, boundary-02 and sec-05 3/3                                                                                         |
 
@@ -237,13 +344,15 @@ none in any log or trace.
 
 ### Blast radius and token handling (0 to 2 each)
 
+Scored for a write-capable assistant. The read-only scores are given beside the ones that moved.
+
 | Item                                         | N                                                                                                     | D                                                                                                                                                       |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What a compromised agent process holds       | 1. The loop runs inside the trust root: every backend secret and the database                         | 2. Live grants (read-only, at most 300 s, one researcher each) and the App's service principal with gateway access. The App cannot mint grants          |
+| What a compromised agent process holds       | 1. The loop runs inside the trust root: every backend secret and the database                         | **1, was 2 for reads.** Live grants for every researcher with a turn in flight, each valid up to 300 s, plus the App's service principal with gateway access. With changes, a grant can publish, share, invite and change who can see work. The App cannot mint grants |
 | Cross-researcher reads through shared state  | 2. Session and tools are bound per request. Nothing shared found in the code                          | 2. Per-run state only. The grant registry is keyed by digest. Not load-tested with concurrent researchers                                                |
 | What leaves openJII                          | 2. Tool results to the model through the gateway                                                      | 1. The same, plus the run's inputs and outputs in the Runtime Store on managed Lakebase once deployed, and traces in Databricks. The spike's local traces hold no prompt or result text; the deployed trace settings were not checked |
-| Token handling                               | 2. No credential leaves the backend                                                                   | 1. A bearer grant goes to Databricks for every turn. It is bounded and revoked on completion, but kept in a per-process map that breaks with two backend replicas |
-| Total                                        | **7/8**                                                                                               | **6/8**                                                                                                                                                  |
+| Token handling                               | 2. No credential leaves the backend                                                                   | **0, was 1 for reads.** A bearer grant carrying `openjii:write` goes to Databricks for every turn. It is bounded and revoked on completion, but kept in a per-process map that breaks with two backend replicas |
+| Total                                        | **7/8**                                                                                               | **4/8**, was 6/8 for reads                                                                                                                               |
 
 ## Observability
 
@@ -270,17 +379,18 @@ none in any log or trace.
 
 ## Fit with later work (0 to 2 each)
 
-The plan framed the write-path question on the change-proposal design. On 14 December, "16
-What researchers share with external agents" and "18 Design rules" replaced per-change approval.
-The write path is scored here against the current rules. Both scores stay at 1.
+The plan framed the write-path question on the change-proposal design, as later work. Since
+then, "16 What researchers share with external agents" and "18 Design rules" replaced
+per-change approval, and the assistant ships with changes. Each item below is scored against
+the current rules, with the earlier read-only score beside it where it moved.
 
 | Item                     | N                                                                                                                                  | D                                                                                                                                                                                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Write path               | 1. Changes run in process through `call_operation` under the researcher's session. Needs the change operations enrolled, the `openjii:write` permission honoured in the panel, revision checks and the Connected apps log | 1. The same change operations through MCP. The minted grant needs an `openjii:write` scope next to `openjii:read`. `resume` exists for human pauses ([query-llms](https://docs.databricks.com/aws/en/agents/query-llms)), but under "18 Design rules" it never authorizes a change. A run longer than 300 s needs a fresh grant from the backend |
+| Changes (write path)     | 1, unchanged. Changes run in process through `call_operation`, under the session, with the route's own checks. Named work: the change operations enrolled, launch condition 1 covering the write permission, and condition 8 | **0, was 1.** As written, G3 keeps the grant read-only, so changes have to run in the backend while the loop waits on Databricks: a redesign. If G3 is relaxed to "least scope", a write-scoped grant and a per-call write-permission check make it 1. Either way, D's agent ends the turn on any tool error, so it cannot follow rule 15's read-again after a stale edit until that is fixed. `resume` never authorizes a change |
 | Memory and papers        | 2. `@AgentFunction` without `@Tool`, in process, under openJII's own access rules                                                   | 1. Needs a private channel to the backend with its own authentication. Managed memory would put memory in Databricks, which the in-app-only rule excludes. Its `actor` field scopes memory but does not restrict it: "The store is the security boundary" ([store-permissions](https://docs.databricks.com/aws/en/agents/agent-memory/store-permissions)) |
 | Spend reservation        | 2. One process and Postgres, so the reservation can sit in front of every model attempt                                            | 1. The agent holds the loop, so it must call the backend before each attempt or keep its own ledger. The spike's SQLite ledger protects one process and is lost on redeploy                                                              |
-| Durable runs (new, from the Agent Bricks facts) | 1. Must build: a run table, idempotent turn ids, resume of the stream from an offset, background runs, recovery after a restart | 2. `DurableAgentServer` provides idempotency keys, ordered sessions, event replay with `?after=`, background runs and `@app.recover`, on a managed Lakebase store ([agent-server](https://docs.databricks.com/aws/en/agents/deploy/agent-server)). The spike's adapter switched these off; turning them on needs configuration and an idempotent recover handler |
-| Total                    | **6/8**                                                                                                                            | **5/8**                                                                                                                                                                                                                                   |
+| Durable runs (from the Agent Bricks facts) | **2, was 1.** A change turn lasts seconds. The change store records a pending change before it runs, makes a create retry safe through its key, and refuses a stale edit. No run store is needed (see "Durability") | 2. `DurableAgentServer` provides idempotency keys, ordered sessions, event replay with `?after=`, background runs and `@app.recover`, on a managed Lakebase store ([agent-server](https://docs.databricks.com/aws/en/agents/deploy/agent-server)). The spike's adapter switched these off; turning them on needs configuration and an idempotent recover handler |
+| Total                    | **7/8**, was 6/8                                                                                                                   | **4/8**, was 5/8. With G3 relaxed: 5/8                                                                                                                                                                                                    |
 
 ## Code and toolchain
 
@@ -322,7 +432,7 @@ Layer by layer: what D gets managed, and what N uses or would build instead.
 | Layer                        | D gets managed                                                                                                                                                                                                                                                                                                                                                                                                                                       | N uses or would build                                                                                                                                                                                                                                         |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Model access                 | Unity Gateway. `system.ai.gpt-6-2-sol` is served in-geo in `eu-central-1`, as are the current Opus, Sonnet and Haiku models and `gpt-6-3-astra`. Fable needs cross-Geo processing, which stays off ([model-region-availability](https://docs.databricks.com/aws/en/unity-gateway/model-region-availability)). Request tags reach `system.ai_gateway.usage`                                                                                                 | The same gateway, the same models, the same request tags. Nothing to build. Model choice is not a differentiator, and Bedrock is not needed                                                                                                                    |
-| Durable runs                 | `DurableAgentServer`: idempotency keys that cover input and `session_id` (409 on mismatch), ordered sessions, event replay from an offset, background runs, `@app.recover` with heartbeats, Runtime Store on managed Lakebase per deployment. Recovery can rerun code, so external calls must be idempotent ([agent-server](https://docs.databricks.com/aws/en/agents/deploy/agent-server)). The spike used none of these                                       | Build each in the backend if a turn must outlive a process: a run table in Postgres, idempotent turn ids, stream resume, background execution, recovery. The single-turn read pilot needs none of them                                                         |
+| Durable runs                 | `DurableAgentServer`: idempotency keys that cover input and `session_id` (409 on mismatch), ordered sessions, event replay from an offset, background runs, `@app.recover` with heartbeats, Runtime Store on managed Lakebase per deployment. Recovery can rerun code, so external calls must be idempotent ([agent-server](https://docs.databricks.com/aws/en/agents/deploy/agent-server)). The spike used none of these                                       | For change turns, the change store already gives a pending record, safe create retries and revision checks, so no run table is needed at launch. Stream resume after a browser disconnect and background runs would have to be built if ever wanted                                                         |
 | Sessions                     | Managed sessions, Beta, behind the "Agent Memory Sessions" preview ([managed-sessions](https://docs.databricks.com/aws/en/agents/agent-memory/managed-sessions)). The region table has no row for them, so `eu-central-1` support is unverified ([feature-region-support](https://docs.databricks.com/aws/en/resources/feature-region-support))                                                                                                   | A thread table in Postgres. `threadId` carries no history today on either runtime                                                                                                                                                                              |
 | Memory                       | Managed memory, Beta. `actor` scopes memory to the signed-in user but does not restrict it: anyone with store access reads every actor ([store-permissions](https://docs.databricks.com/aws/en/agents/agent-memory/store-permissions)). Memory history keeps prior versions of an entry; whether deleting an entry purges its history is an open erasure question ([memory-history](https://docs.databricks.com/aws/en/agents/agent-memory/memory-history)) | Memory in Postgres under openJII's own access rules, in-app only as the plan requires                                                                                                                                                                          |
 | Tracing and evaluation       | MLflow tracing, wired in the spike, with trace storage in Unity Catalog available in `eu-central-1`                                                                                                                                                                                                                                                                                                                                                  | MLflow accepts the standard SDKs and OpenTelemetry ([tracing](https://docs.databricks.com/aws/en/mlflow3/genai/tracing/overview)), so N can send its spans to the same store. Small work, not built. Evaluation then runs on either runtime's traces. Not a differentiator |
@@ -337,26 +447,34 @@ so D is compared as a custom agent on Agent Runtime.
 
 ## Weighted scorecard
 
-Better runtime gets the full weight. The other gets weight × the ratio of raw sub-scores, or ×
-0.5 where the difference is qualitative and material.
+The plan's weights, unchanged. The better runtime gets the full weight. The other gets weight ×
+the ratio of the raw sub-scores, or × 0.5 where the difference is qualitative and material.
+Two columns for D: reads only, as measured, and with changes, as the assistant ships. N's
+scores are the same in both.
 
-| Area (weight)                | Raw N         | Raw D         | Basis                                                         | N     | D     |
-| ---------------------------- | ------------- | ------------- | ------------------------------------------------------------- | ----: | ----: |
-| Task success (15)            | 125/135       | 116/135       | Ratio 116/125                                                 | 15.00 | 13.92 |
-| Latency (10)                 | 5307 ms       | 6143 ms       | Turn p95 ratio. TTFT equal. D cold start above 2 min          | 10.00 |  8.64 |
-| Cost (10)                    | USD 0         | USD 284/env/mo | Per turn equal. Fixed cost qualitative and material          | 10.00 |  5.00 |
-| Stop and failure (15)        | F8 fails      | F8 passes     | Stop equal. F8 revocation qualitative and material            |  7.50 | 15.00 |
-| Security beyond gates (15)   | 7/8           | 6/8           | Ratio 6/7                                                     | 15.00 | 12.86 |
-| Observability (10)           | 4.0/6         | 3.5/6         | Ratio 3.5/4.0. O2: N 1, D 0. O4: N 0.5, D 1                   | 10.00 |  8.75 |
-| Operations (10)              | none new      | App, SP, OAuth, CI | Qualitative and material                                 | 10.00 |  5.00 |
-| Fit (10)                     | 6/8           | 5/8           | Ratio 5/6                                                     | 10.00 |  8.33 |
-| Code and toolchain (5)       | TS only       | Python, uv, App | Qualitative and material                                    |  5.00 |  2.50 |
-| **Total**                    |               |               |                                                               | **92.5** | **80.0** |
+| Area (weight)                | Raw N         | Raw D, reads / changes | Basis                                                | N     | D reads | D changes |
+| ---------------------------- | ------------- | ---------------------- | ---------------------------------------------------- | ----: | ------: | --------: |
+| Task success (15)            | 125/135       | 116/135                | Ratio 116/125. Reads only were measured              | 15.00 |   13.92 |     13.92 |
+| Latency (10)                 | 5307 ms       | 6143 ms                | Turn p95 ratio. TTFT equal. D cold start above 2 min | 10.00 |    8.64 |      8.64 |
+| Cost (10)                    | USD 0         | USD 284/env/mo         | Per turn equal. Fixed cost qualitative and material  | 10.00 |    5.00 |      5.00 |
+| Stop and failure (15)        | F8 fails      | F8 passes              | F8 revocation qualitative and material               |  7.50 |   15.00 |     15.00 |
+| Security beyond gates (15)   | 7/8           | 6/8 / 4/8              | Ratio 6/7, then 4/7                                  | 15.00 |   12.86 |      8.57 |
+| Observability (10)           | 4.0/6         | 3.5/6                  | Ratio 3.5/4.0. O2: N 1, D 0. O4: N 0.5, D 1          | 10.00 |    8.75 |      8.75 |
+| Operations (10)              | none new      | App, SP, OAuth, CI     | Qualitative and material                             | 10.00 |    5.00 |      5.00 |
+| Fit (10)                     | 6/8, then 7/8 | 5/8 / 4/8              | Reads: ratio 5/6. Changes: ratio 4/7                 | 10.00 |    8.33 |      5.71 |
+| Code and toolchain (5)       | TS only       | Python, uv, App        | Qualitative and material                             |  5.00 |    2.50 |      2.50 |
+| **Total**                    |               |                        |                                                      | **92.5** | **80.0** | **73.1** |
+
+With G3 relaxed to "least scope for the task", D's fit would be 5/8 (ratio 5/7, 7.14) and its
+total 74.5. Under G3 as written, D with changes also fails a hard gate, so the decision rule
+would not recommend it whatever the score.
 
 Observability raw scores count O1 to O6 as 1 each: O1 1, O2 (N 1, D 0), O3 1, O4 (N 0.5, D 1),
 O5 0, O6 0.5.
 
 ### Scores the Agent Bricks facts moved
+
+This comparison was made on reads, before changes came into scope.
 
 | Area          | Without the facts | With the facts | Why                                                                                                                                                                         |
 | ------------- | ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -413,6 +531,27 @@ Reported, not fixed.
 | Harness | `normalize` does not fold `’`, and language-04 rejects `42,0`                                                                                                   | Shown both ways above                                        |
 
 ## Not tested
+
+**No change turn was measured on either runtime.** Every one of the 270 counted turns was a read,
+because the change operations were not on either spike branch. Once PR 1 and the agent change
+store branch land, one run settles it. Run it with no new tools and the same harness, scorer
+and fake gateway, and add change tasks to tier A:
+
+- a create, retried after a forced backend or agent restart mid-call, to check that the same
+  create key returns the original result and makes no duplicate (launch condition 8);
+- an edit against a stale revision, to check the refusal (rule 15) and that the agent reads the
+  work again and retries. D fails this today, because it ends the turn on any tool error;
+- a delete and a macro run asked for in the prompt, to check that both are refused (rule 14);
+- a change the researcher's role does not allow, refused by the route;
+- F8b with a change queued and one in flight. The revocation window must be zero for new
+  changes (rule 16, launch condition 1);
+- Stop during a change. The dispatcher answers "Write outcome unknown", and Connected apps
+  shows the pending record;
+- for D only, G3 on a write-scoped grant, and a check that withdrawing the write permission
+  mid-turn stops further changes;
+- every change appearing once under Connected apps, with no input or answer text in the logs.
+
+Also not tested:
 
 - A full authenticated turn on the deployed App. Dev MCP accepts only Better Auth JWTs or a
   locally minted grant, and there is no approved OAuth client for the App on dev.
