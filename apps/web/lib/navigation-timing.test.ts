@@ -2,6 +2,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { shapeEvent } from "@repo/analytics/browser/shape-event";
+
 import { navigationTiming, routeShape } from "./navigation-timing";
 
 describe("navigationTiming", () => {
@@ -33,6 +35,10 @@ it("templates every dynamic page in the Next route tree except supported locale 
     encoding: "utf8",
   }).filter((path) => path.endsWith("page.tsx") && path.includes("["));
   expect(paths).toContain("[locale]/join/[code]/page.tsx");
+  const shape = shapeEvent(
+    { service: "web", environment: "prod", events: {}, routeTemplate: routeShape },
+    true,
+  );
   for (const path of paths) {
     const url =
       "/" +
@@ -45,8 +51,50 @@ it("templates every dynamic page in the Next route tree except supported locale 
         .replace("[...notFound]", "FixtureA/FixtureB")
         .replaceAll(/\[[^\]]+\]/g, "FixtureA");
     expect(routeShape(url), path).not.toContain("Fixture");
+    const raw = url.replaceAll("Fixture", "Fixture%2FTail") + "?q=secret%20suffix";
+    const result = shape({
+      event: "$exception",
+      properties: {
+        $exception_list: [
+          {
+            value: "GET " + raw + " failed",
+            stacktrace: { frames: [{ filename: raw, abs_path: location.origin + raw }] },
+          },
+        ],
+        $current_url: location.origin + raw,
+        $pathname: raw,
+      },
+    });
+    expect(result?.properties.$pathname, path).toBe(routeShape(url));
+    expect(result?.properties.$current_url, path).toBe(location.origin + routeShape(url));
+    expect(JSON.stringify(result), path).not.toMatch(/Fixture|Tail|secret|suffix/);
   }
+  expect(routeShape("/en-US%2Fjoin%2FABC%2FDEF")).toBe("/en-US/join/:code");
   expect(routeShape("/en-US/join/ABCD2345")).toBe("/en-US/join/:code");
   expect(routeShape("/de-DE/platform/experiments/new")).toBe("/de-DE/platform/experiments/new");
   expect(routeShape("/en-US/platform/devices/groups")).toBe("/en-US/platform/devices/groups");
 });
+
+it.each(["%3F", "%23", "%253F"])(
+  "strips encoded query and fragment separators %s on web",
+  (separator) => {
+    const path = "/en-US/search" + separator + "name=secret%20suffix";
+    expect(routeShape(path)).toBe("/en-US/search");
+    const shape = shapeEvent(
+      { service: "web", environment: "prod", events: {}, routeTemplate: routeShape },
+      true,
+    );
+    const event = shape({
+      event: "$exception",
+      properties: {
+        $current_url: location.origin + path,
+        $pathname: path,
+        $exception_list: [
+          { value: path, stacktrace: { frames: [{ filename: path, abs_path: path }] } },
+        ],
+      },
+    });
+    expect(event?.properties.$current_url).toBe(location.origin + "/en-US/search");
+    expect(JSON.stringify(event)).not.toMatch(/secret|suffix/);
+  },
+);

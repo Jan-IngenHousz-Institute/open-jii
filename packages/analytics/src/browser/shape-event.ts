@@ -21,19 +21,41 @@ export interface CapturedEvent {
 }
 
 const campaigns = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]);
-export function scrub(text: string) {
+
+// Strip before decoding: an escaped space or slash belongs to the private value,
+// even though it would end a query or a route segment after decoding.
+export function stripUrlDetails(text: string) {
+  return text
+    .replace(/(?:[?#]|%(?:25)*(?:3f|23))\S+/gi, "")
+    .replace(/(?:\/|%(?:25)*2f)join(?:\/|%(?:25)*2f)[^\s/?#]+/gi, "/join/:code");
+}
+
+function templatePaths(text: string, route?: BrowserOptions["routeTemplate"]) {
+  const stripped = stripUrlDetails(text);
+  if (!route) return stripped;
+  return stripped.replace(
+    /(https?:\/\/[^\s/]+)?(\/\S+)/gi,
+    (match: string, origin: string | undefined, path: string) => {
+      const template = route(path);
+      return template.includes("/:") ? (origin ?? "") + template : match;
+    },
+  );
+}
+
+export function scrub(text: string, route?: BrowserOptions["routeTemplate"]) {
+  text = templatePaths(text, route);
   // Decode individual runs so malformed escapes elsewhere cannot hide an address.
-  for (let pass = 0; pass < 8 && /%[a-f\d]{2}/i.test(text); pass++)
+  for (let pass = 0; pass < 8 && /%[a-f\d]{2}/i.test(text); pass++) {
     text = text.replace(/(?:%[a-f\d]{2})+/gi, (encoded) =>
       new TextDecoder().decode(
         Uint8Array.from(encoded.slice(1).split("%"), (hex) => parseInt(hex, 16)),
       ),
     );
+    text = templatePaths(text, route);
+  }
   // Never send an only partially decoded value when the nesting limit is reached.
   if (/%[a-f\d]{2}/i.test(text)) return "[redacted]";
   return text
-    .replace(/(\/join\/)[^\s/?#]+/gi, "$1:code")
-    .replace(/[?#]\S+/g, "")
     .replace(/\blab:[\w-]+/gi, "[id]")
     .replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi, "[email]")
     .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, "[id]")
@@ -125,7 +147,7 @@ function clean(
     }
     if (/pathname$/i.test(key)) return route(value.split(/[?#]/)[0]);
     if (/url$|href$/i.test(key)) return templateUrl(value, route, true);
-    return exception ? scrub(value) : value;
+    return exception ? scrub(value, route) : value;
   }
   if (!value || typeof value !== "object" || value instanceof Date) return value;
   const result: Record<string, unknown> = {};
