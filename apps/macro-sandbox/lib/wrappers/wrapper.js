@@ -61,7 +61,8 @@ ${userCode}
 // Top-level var preserves this.json, this.input_data and this.ctx in non-strict macros.
 var json, input_data, ctx, output;
 (() => {
-  const { getOwnPropertyDescriptor, freeze, values } = Object;
+  const { getOwnPropertyDescriptor, freeze, values, setPrototypeOf } = Object;
+  const { isArray } = Array;
   const { parse, stringify } = JSON;
   const isError = Error.isError;
   const asString = String;
@@ -105,7 +106,7 @@ var json, input_data, ctx, output;
 
   function freezeContext(value) {
     if (value !== null && typeof value === "object") {
-      if (!Array.isArray(value)) Object.setPrototypeOf(value, null);
+      if (!isArray(value)) setPrototypeOf(value, null);
       for (const entry of values(value)) freezeContext(entry);
       freeze(value);
     }
