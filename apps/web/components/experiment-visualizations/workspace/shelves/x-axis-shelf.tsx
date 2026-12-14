@@ -131,7 +131,8 @@ export function XAxisShelf({
 
   // The time-bucket dropdown only renders for temporal columns, and chart
   // types can suppress it via `hideTimeBucket`.
-  const showTimeBucket = isTemporal && !hideTimeBucket;
+  const showTimeBucket =
+    isTemporal && !hideTimeBucket && !sources.some((source) => source.timedList);
 
   // When axis-type is hidden and there's no time bucket, the column and
   // axis-title are the only two controls. Pair them side-by-side instead
