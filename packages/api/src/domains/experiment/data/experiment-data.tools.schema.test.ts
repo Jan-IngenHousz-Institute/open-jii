@@ -13,6 +13,11 @@ it("always supplies both pagination fields, including for filtered and projected
   }
 });
 
+it("keeps spaces and commas in individual column names", () => {
+  const columns = [" plot ", "plot", "plot,id"];
+  expect(zReadExperimentRowsToolInput.parse({ ...table, columns }).columns).toEqual(columns);
+});
+
 it.each([
   { page: "1" },
   { page: 0 },
@@ -23,7 +28,9 @@ it.each([
   { aggregation: {} },
   { join: {} },
   { userId: crypto.randomUUID() },
-  { columns: ["plot,other"] },
+  { columns: [] },
+  { columns: [""] },
+  { columns: "plot,other" },
   { filters: JSON.stringify(filters) },
 ])("rejects invalid or unsupported arguments %j", (args) => {
   expect(zReadExperimentRowsToolInput.safeParse({ ...table, ...args }).success).toBe(false);

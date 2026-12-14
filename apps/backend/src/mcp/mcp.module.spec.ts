@@ -605,7 +605,7 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
   const tableName = "raw_data";
   const contributor = { name: "Synthetic Contributor", image: "https://example.com/avatar.png" };
 
-  async function seed(visibility: "public" | "private") {
+  async function seed(visibility: "public" | "private", questions: Record<string, string> = {}) {
     const owner = await app.createTestUser(contributor);
     const {
       experiment: { id },
@@ -625,7 +625,7 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
         timestamp: `2026-10-19 13:00:00.${String(index).padStart(6, "0")}`,
         processed_timestamp: "2026-10-19 13:00:03",
         device_name: index === 0 ? "other" : "measurement-marker",
-        questions_data: {},
+        questions_data: questions,
         annotations: [],
         _commit_version: 1,
         _commit_timestamp: "2026-10-19 13:00:04",
@@ -633,6 +633,50 @@ describe.each(protocolEras)("experiment data over %s", (era) => {
     });
     return { id, owner };
   }
+
+  it("reads exact listed names without splitting commas or trimming spaces", async () => {
+    const fields = { plot: "plain", " plot ": "padded", "plot,id": "combined" };
+    const { id, owner } = await seed("private", fields);
+    await app.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: id,
+          table_type: "static",
+          identifier: tableName,
+          payload: "questions_data",
+          schema: "OBJECT<plot: STRING, ` plot `: STRING, `plot,id`: STRING>",
+          _commit_version: 1,
+        },
+      ],
+    });
+    const client = await connectMcpClient(app.application, { token: await tokenFor(owner), era });
+    try {
+      const tables = await client.callTool({ name: list, arguments: { id } });
+      const [raw] = zListExperimentTablesToolOutput.parse(tables.structuredContent).tables;
+      const names = raw.columns.map(({ name }) => name);
+      expect(names).toEqual(expect.arrayContaining(Object.keys(fields)));
+
+      const select = (columns: string[]) =>
+        client.callTool({ name: read, arguments: { id, tableName, columns, pageSize: 1 } });
+      const selected = await select([" plot ", "plot,id"]);
+      const page = zReadExperimentRowsToolOutput.parse(selected.structuredContent);
+      expect(page.columns.map(({ name }) => name).sort()).toEqual([" plot ", "plot,id"]);
+      expect(page.rows).toEqual([{ " plot ": "padded", "plot,id": "combined" }]);
+      expect((await select(["plot"])).structuredContent).toMatchObject({
+        rows: [{ plot: "plain" }],
+      });
+
+      const execute = vi.spyOn(app.module.get(GetExperimentDataUseCase), "execute");
+      for (const name of [" plot", "plot,device_name"]) {
+        expect((await select([name])).isError).toBe(true);
+      }
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+    }
+  });
 
   it("lists and pages a private table for a collaborator and matches Data tab refusals for another account", async () => {
     const { id } = await seed("private");

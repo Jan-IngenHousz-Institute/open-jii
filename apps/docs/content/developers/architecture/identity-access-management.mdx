@@ -156,6 +156,8 @@ cannot recall copies they already hold.
 2. Call `read_experiment_rows` with the same `id` and the table's `identifier` as
    `tableName`. The app receives the newest rows first. To request less data, pass
    a list of column names in `columns` or narrow the results with `filters`.
+   Copy each column name exactly as listed, including spaces and commas.
+   For example, `["plot,id"]` selects one column and `["plot", "id"]` selects two.
 3. Check `totalRows` for the number of matching rows. If `nextPage` is a number,
    repeat the request with `page` set to that number. Keep the same `pageSize`
    and filters. A null `nextPage` means there are no more pages.

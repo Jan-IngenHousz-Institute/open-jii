@@ -180,7 +180,23 @@ describe("GetExperimentDataUseCase", () => {
     });
   });
 
-  it("should return specific columns when columns parameter is provided", async () => {
+  it("passes exact column names through to the repository", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Trial", userId: testUserId });
+    const read = vi.spyOn(experimentDataRepository, "getTableData").mockResolvedValue(success([]));
+    const columns = [" plot ", "plot,id"];
+
+    const result = await useCase.execute(
+      experiment.id,
+      testUserId,
+      { tableName: "raw_data", columns },
+      "warehouse",
+    );
+
+    assertSuccess(result);
+    expect(read.mock.calls[0][0].columns).toEqual([" plot ", "plot,id"]);
+  });
+
+  it("splits and trims the comma-separated HTTP columns parameter", async () => {
     const { experiment } = await testApp.createExperiment({
       name: "Test Experiment",
       userId: testUserId,
@@ -213,7 +229,7 @@ describe("GetExperimentDataUseCase", () => {
       testUserId,
       {
         tableName: "bronze_data",
-        columns: "timestamp,temperature",
+        columns: " timestamp, temperature ",
         page: 1,
         pageSize: 5,
       },

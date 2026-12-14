@@ -36,16 +36,10 @@ export const zReadExperimentRowsToolInput = zListExperimentTablesToolInput.exten
     .describe("Page number, starting at 1"),
   pageSize: pageSize.default(MAX_ROWS).describe("Rows per page, at most 100"),
   columns: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .regex(/^[^,]+$/),
-    )
+    .array(z.string().min(1))
     .min(1)
     .optional()
-    .describe("Return only these listed columns"),
+    .describe("Use one array entry per exact listed column name, including any spaces or commas"),
   filters: zExperimentDataReadBody.shape.filters,
 });
 

@@ -88,7 +88,7 @@ export class ReadAgentExperimentDataUseCase {
             tableName,
             page,
             pageSize,
-            columns: columns?.join(","),
+            columns,
             filters,
             orderBy: table.defaultSortColumn,
             orderDirection: "DESC",
