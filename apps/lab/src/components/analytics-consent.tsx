@@ -38,7 +38,7 @@ export function AnalyticsProvider({
   useEffect(() => connectLab(client), [client]);
   useEffect(() => client.pageChanged(), [client, pathname]);
   const explanation =
-    "With your permission, PostHog records page visits, clicks, Lab actions, errors and masked session recordings on openJII and Lab. We link signed-in activity to your account ID and email. Without permission, we send cookieless events that PostHog discards. Your choice applies to both sites.";
+    "With your permission, PostHog records page visits, clicks, Lab actions, errors and sessions. Lab masks page text and inputs in recordings. The openJII website has its own recording settings. We link signed-in activity to your account ID and email. Without permission, we send cookieless events that PostHog discards. Your choice applies to both sites.";
   const choices = (
     <div className="flex flex-wrap gap-3">
       <Button variant="outline" onClick={() => choose(false)}>

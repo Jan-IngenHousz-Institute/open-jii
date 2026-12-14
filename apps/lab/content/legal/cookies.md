@@ -41,9 +41,11 @@ Lab loads PostHog only when the service owner configures it. You can borrow equi
 
 If you accept, PostHog can link visits across openJII and Lab. When you sign in, we send your email and openJII account ID, or your Lab ID prefixed with `lab:` if you use GitHub alone. Lab records page visits and departures, clicks without their text, scrolling, page performance and errors. Lab actions include request IDs and quantities, checkout, return and fault counts, scan method and search result counts.
 
-PostHog can replay the layout of Lab pages and your interactions. We mask page text, form inputs and element attributes. We block administration, privacy management, account settings and proposal content. We exclude request and response bodies and headers. Page addresses use route templates in place of record identifiers. We keep the referring site's origin and campaign source, medium, campaign, content and term. We remove query strings from recorded network addresses. We keep error messages and stack traces after filtering email addresses, record IDs and equipment tags.
+PostHog can replay the layout of Lab pages and your interactions. Lab masks page text, form inputs and attributes such as labels and image descriptions. It keeps class and style information for layout. Lab blocks the contents of administration and account pages, proposals, dialogs, dropdowns and tooltips. It excludes canvas images, console output, request and response bodies and headers. The openJII website has its own recording settings.
 
-Your browser sends requests to the site you are visiting. The hosting service routes analytics and scripts to PostHog's EU cloud. Network requests can disclose your IP address and browser type. PostHog Inc. is a US company. JII applies openJII's processor and international transfer safeguards. The service owner must record the project's masking, retention and deletion settings before activation. See the [supplier list](/legal/subprocessors).
+Lab substitutes route patterns for page and network addresses and removes query strings from recorded network addresses. It keeps the referring site's origin and campaign source, medium, campaign, content and term. Lab filters recognised patterns such as email addresses, equipment tags and some record identifiers from errors. Other details in free text, including names, may remain in error messages and stack traces.
+
+Your browser sends requests to the site you are visiting. The service owner must configure Lab's hosting to route analytics and scripts to PostHog's EU cloud before enabling analytics. Requests can disclose your IP address and browser type. PostHog can estimate your approximate location from the address, including city and coordinates. PostHog Inc. is a US company. JII applies openJII's processor and international transfer safeguards. The service owner must record the project's masking, retention and deletion settings before activation. See the [supplier list](/legal/subprocessors).
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
@@ -51,13 +53,16 @@ Your browser sends requests to the site you are visiting. The hosting service ro
 | `openjii_analytics_consent_out_at` | Cookie | Time of the last decline or withdrawal, so other tabs can clear old identifiers | 365 days, including if you accept again |
 | `ph_<project>_posthog` | Cookie and local storage | Analytics identity and preferences after acceptance | Cookie for 365 days. Local storage until cleared. |
 | `ph_<project>_posthog`, `ph_<project>_window_id`, `ph_<project>_primary_window_exists`, `ph_<project>_session_registered_properties` | Session storage | Tab and session details after acceptance | Until the tab closes or storage is cleared |
+| `ph_<project>_posthog_cookie_identity_change_pending` | Session storage | Signals that another tab changed the shared identity | Until processed, cleared or the tab closes |
+| `ph_replay_pending_buffer_<instance and project>` | Session storage | Temporary recording data while waiting for a recording trigger after acceptance | Until processed, cleared or the tab closes |
+| `ph_debug` | Local storage | Old debugging preference. Lab disables debugging and clears this key during cleanup. | Until cleared |
 | `_postHogToolbarParams` | Local storage | Staff toolbar settings for a toolbar link after acceptance | Until cleared |
 
-These cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them to openjii.org and its subdomains. Local and session storage belong to each site separately. We carry forward previous declines. If you previously accepted on just one site, we ask again for the shared choice.
+These cookies use Domain=openjii.org, Path=/, SameSite=Lax and Secure. The browser sends them to openjii.org and its subdomains. Local and session storage belong to each site separately. We carry forward previous declines. If we find no previous decline, we ask again for the shared choice even if you accepted on both sites.
 
 ## Cookie settings
 
-Open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. A closed site clears its own remaining storage when you next open it. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
+When Lab offers analytics, open **Cookie settings** on this page, in the footer or in the register sidebar to change your choice. Withdrawal stops recording and identified analytics. It cancels pending requests and removes analytics identifiers as each open tab sees your choice. A closed site clears its own remaining storage when you next open it. The choice and withdrawal time remain. Withdrawal cannot recall data already sent.
 
 You can also delete cookies and local storage through your browser's site-data settings. Clearing the choice cookie makes the service ask again when analytics is configured. Clearing the session cookie signs you out. Blocking sign-in cookies can prevent login; blocking preference storage can reset the interface to its defaults.
 

@@ -65,7 +65,6 @@ export function browserConfig(options: BrowserOptions, accepted: boolean, signal
     },
     save_referrer: false,
     save_campaign_params: false,
-    ip: false,
     disable_session_recording: !accepted || environment === "local",
     session_recording: {
       // Each local masking option takes precedence over the web project's setting.

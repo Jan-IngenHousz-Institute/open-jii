@@ -69,3 +69,19 @@ it.each([{}, { BETTER_AUTH_URL: "http://localhost:3100" }])(
     expect(body).not.toContain("equipment.openjii.org");
   },
 );
+
+it("describes the limits of Lab recording, migration and storage", () => {
+  const notice = readFileSync("content/legal/cookies.md", "utf8");
+  for (const term of [
+    "approximate location",
+    "class and style",
+    "free text",
+    "must configure",
+    "ph_replay_pending_buffer_",
+    "_cookie_identity_change_pending",
+    "ph_debug",
+    "even if you accepted on both sites",
+  ])
+    expect(notice).toContain(term);
+  expect(notice).not.toContain("accepted on just one site");
+});

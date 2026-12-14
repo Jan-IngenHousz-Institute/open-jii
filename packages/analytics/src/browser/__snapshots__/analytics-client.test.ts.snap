@@ -45,7 +45,6 @@ exports[`pins the shared recorder and transport configuration 1`] = `
     "credentials": "same-origin",
     "signal": undefined,
   },
-  "ip": false,
   "loaded": [Function],
   "mask_all_element_attributes": true,
   "mask_all_text": true,
