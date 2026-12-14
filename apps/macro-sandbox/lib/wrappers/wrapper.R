@@ -231,6 +231,7 @@ for (item in batch_items) {
     list(
       id = item$id,
       success = FALSE,
+      # R reports both time limits as simpleError with no distinct timeout class.
       errorKind = if (e$message %in% c("reached elapsed time limit", "reached CPU time limit")) "timeout" else error_kind,
       error = as.character(e$message)
     )
