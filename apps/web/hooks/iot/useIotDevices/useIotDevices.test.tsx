@@ -3,13 +3,11 @@ import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { describe, it, expect } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { useIotDevices } from "./useIotDevices";
 
 describe("useIotDevices", () => {
   it("fetches the owner's devices", async () => {
-    server.mount(contract.iot.listIotDevices, {
+    server.mount("device", {
       body: [createIotDevice(), createIotDevice()],
     });
 
@@ -21,7 +19,7 @@ describe("useIotDevices", () => {
   });
 
   it("surfaces an error response", async () => {
-    server.mount(contract.iot.listIotDevices, { status: 401 });
+    server.mount("device", { status: 401 });
 
     const { result } = renderHook(() => useIotDevices());
 

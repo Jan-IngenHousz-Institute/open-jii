@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ describe("useExperimentDelete", () => {
       queryKey: orpc.experiments.getExperiment.queryKey({ input: { id: EXPERIMENT_ID } }),
     });
     expect(invalidate).toHaveBeenCalledWith({
-      queryKey: orpc.experiments.listExperiments.key(),
+      queryKey: lists.experiments.listExperiments.key(),
     });
     // Deleting an experiment cascades its device bindings away.
     expect(invalidate).toHaveBeenCalledWith({

@@ -70,7 +70,7 @@ export class OperationTools {
       operation: operation.name,
       agent: context.authInfo,
     });
-    return { result };
+    return { result: operation.unwrapResult ? operation.unwrapResult(result) : result };
   }
 }
 

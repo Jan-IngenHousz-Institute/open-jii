@@ -3,14 +3,13 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type { ProtocolMacroList } from "@repo/api/domains/protocol/protocol.schema";
-import { eq, protocols, macros, protocolMacros } from "@repo/database";
+import { macros } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
-import { AppError, failure, success } from "../../common/utils/fp-utils";
+import { AppError, failure } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { CreateProtocolUseCase } from "../application/use-cases/create-protocol/create-protocol";
-import { ListProtocolsUseCase } from "../application/use-cases/list-protocols/list-protocols";
 import { ProtocolMacroRepository } from "../core/repositories/protocol-macro.repository";
 
 describe("ProtocolController - createProtocol", () => {
@@ -127,164 +126,6 @@ describe("ProtocolController - read and update endpoints", () => {
     });
 
     await testApp.get(path).withAuth(testUserId).expect(StatusCodes.NOT_FOUND);
-  });
-
-  it("keeps the default array order without counts and includes counts only for pages", async () => {
-    const alpha = await testApp.createProtocol({ name: "Alpha", createdBy: testUserId });
-    const zulu = await testApp.createProtocol({ name: "Zulu", createdBy: testUserId });
-    await testApp.database.update(protocols).set({ sortOrder: 1 }).where(eq(protocols.id, zulu.id));
-    const compatible = await testApp.createMacro({ name: "Compatible", createdBy: testUserId });
-    await testApp.database.insert(protocolMacros).values({
-      protocolId: zulu.id,
-      macroId: compatible.id,
-    });
-    const path = testApp.resolveOrpcPath(contract.protocols.listProtocols);
-
-    const array: SuperTestResponse<{ id: string }[]> = await testApp
-      .get(path)
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    expect(array.body.map((item) => item.id)).toEqual([zulu.id, alpha.id]);
-    for (const item of array.body) {
-      expect(item).not.toHaveProperty("compatibleMacroCount");
-    }
-
-    const page: SuperTestResponse<{ items: { id: string; compatibleMacroCount: number }[] }> =
-      await testApp.get(path).query({ page: 1 }).withAuth(testUserId).expect(StatusCodes.OK);
-
-    expect(page.body.items.map((item) => [item.id, item.compatibleMacroCount])).toEqual([
-      [zulu.id, 1],
-      [alpha.id, 0],
-    ]);
-  });
-
-  it("listProtocols returns 200 including the created protocol", async () => {
-    const protocol = await testApp.createProtocol({
-      name: "Listed Protocol",
-      createdBy: testUserId,
-    });
-
-    const path = testApp.resolveOrpcPath(contract.protocols.listProtocols);
-    const response: SuperTestResponse<{ id: string }[]> = await testApp
-      .get(path)
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    expect(response.body.some((p) => p.id === protocol.id)).toBe(true);
-  });
-
-  it("listProtocols returns the page envelope when a page is requested", async () => {
-    const protocol = await testApp.createProtocol({
-      name: "Paged Protocol",
-      createdBy: testUserId,
-    });
-
-    const path = testApp.resolveOrpcPath(contract.protocols.listProtocols);
-    const response: SuperTestResponse<{ items: { id: string }[]; totalCount: number }> =
-      await testApp
-        .get(path)
-        .query({ page: 1, pageSize: 10 })
-        .withAuth(testUserId)
-        .expect(StatusCodes.OK);
-
-    expect(response.body.items.some((p) => p.id === protocol.id)).toBe(true);
-    expect(response.body.totalCount).toBeGreaterThan(0);
-  });
-
-  it("listProtocols applies an explicit sort from the query string", async () => {
-    await testApp.createProtocol({ name: "Alpha sorted", createdBy: testUserId });
-    await testApp.createProtocol({ name: "Zulu sorted", createdBy: testUserId });
-
-    const response: SuperTestResponse<{ items: { name: string }[] }> = await testApp
-      .get(testApp.resolveOrpcPath(contract.protocols.listProtocols))
-      .query({ page: 1, "sort[0][field]": "name", "sort[0][direction]": "desc" })
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    expect(response.body.items.map((protocol) => protocol.name)).toEqual([
-      "Zulu sorted",
-      "Alpha sorted",
-    ]);
-  });
-
-  it("listProtocols rejects a sort field outside the allowlist", async () => {
-    await testApp
-      .get(testApp.resolveOrpcPath(contract.protocols.listProtocols))
-      .query({ page: 1, "sort[0][field]": "invalid", "sort[0][direction]": "asc" })
-      .withAuth(testUserId)
-      .expect(StatusCodes.BAD_REQUEST);
-  });
-
-  it("listProtocols passes the indexed family and visibility arrays the web client sends", async () => {
-    const executeSpy = vi
-      .spyOn(testApp.module.get(ListProtocolsUseCase), "executePaginated")
-      .mockResolvedValue(success({ items: [], totalCount: 0, activityAvailable: false }));
-
-    await testApp
-      .get(testApp.resolveOrpcPath(contract.protocols.listProtocols))
-      .query("family[0]=ambyte&family[1]=multispeq&visibility[0]=private&page=1")
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    expect(executeSpy).toHaveBeenCalledWith(1, expect.any(Number), {
-      userId: testUserId,
-      scope: "all",
-      families: ["ambyte", "multispeq"],
-      visibilities: ["private"],
-    });
-  });
-
-  it("listProtocols filters the unpaged list by a single family and visibility", async () => {
-    const ambyte = await testApp.createProtocol({
-      name: "Filtered ambyte",
-      family: "ambyte",
-      createdBy: testUserId,
-      visibility: "private",
-    });
-    const multispeq = await testApp.createProtocol({
-      name: "Filtered multispeq",
-      family: "multispeq",
-      createdBy: testUserId,
-      visibility: "private",
-    });
-
-    const response: SuperTestResponse<{ id: string }[]> = await testApp
-      .get(testApp.resolveOrpcPath(contract.protocols.listProtocols))
-      .query({ family: "ambyte", visibility: "private" })
-      .withAuth(testUserId)
-      .expect(StatusCodes.OK);
-
-    const ids = response.body.map((protocol) => protocol.id);
-    expect(ids).toContain(ambyte.id);
-    expect(ids).not.toContain(multispeq.id);
-  });
-
-  it("listProtocols rejects the mobile family and an unknown visibility", async () => {
-    const path = testApp.resolveOrpcPath(contract.protocols.listProtocols);
-
-    await testApp
-      .get(path)
-      .query({ family: "mobile" })
-      .withAuth(testUserId)
-      .expect(StatusCodes.BAD_REQUEST);
-    await testApp
-      .get(path)
-      .query({ visibility: "hidden" })
-      .withAuth(testUserId)
-      .expect(StatusCodes.BAD_REQUEST);
-  });
-
-  it("listProtocols paginated returns 500 when the paginated use case fails", async () => {
-    vi.spyOn(testApp.module.get(ListProtocolsUseCase), "executePaginated").mockResolvedValue(
-      failure(AppError.internal("Database error")),
-    );
-
-    await testApp
-      .get(testApp.resolveOrpcPath(contract.protocols.listProtocols))
-      .query({ page: 1 })
-      .withAuth(testUserId)
-      .expect(StatusCodes.INTERNAL_SERVER_ERROR);
   });
 
   it("updateProtocol returns 403 when a non-creator tries to update", async () => {

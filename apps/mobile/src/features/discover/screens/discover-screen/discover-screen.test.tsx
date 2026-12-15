@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import React from "react";
 import { ActivityIndicator, FlatList } from "react-native";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { orpc } from "~/shared/api/orpc";
+import { lists } from "~/shared/api/list-queries";
 import { initI18n } from "~/shared/i18n";
 import common from "~/shared/i18n/locales/en-US/common.json";
 import discover from "~/shared/i18n/locales/en-US/discover.json";
@@ -31,8 +31,6 @@ vi.mock("~/shared/api/orpc", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
     orpc: createTanstackQueryUtils({
-      experiments: { listExperiments: vi.fn<() => Promise<unknown>>() },
-      organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
       search: {
         globalSearch: async ({ view, ...input }: { view: string; query?: string }) => {
           const load = view === "experiment" ? listExperiments : listOrganizations;
@@ -231,7 +229,7 @@ describe("DiscoverScreen", () => {
       procedure: listExperiments,
       row: experiment,
       empty: { ...firstPage, items: [], totalCount: 0, totalPages: 0 },
-      key: orpc.experiments.listExperiments.key(),
+      key: lists.experiments.listExperiments.key(),
     },
     {
       tab: "organizations",
@@ -239,7 +237,7 @@ describe("DiscoverScreen", () => {
       procedure: listOrganizations,
       row: lab,
       empty: { organizations: [] },
-      key: orpc.organizations.listOrganizations.key(),
+      key: lists.organizations.listOrganizations.key(),
     },
   ])("$tab", ({ tab, labels, procedure, row, empty, key }) => {
     it("hides private rows immediately when the account changes without a manual logout", async () => {

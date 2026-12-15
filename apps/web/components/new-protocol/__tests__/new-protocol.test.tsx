@@ -72,7 +72,7 @@ describe("NewProtocolForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    server.mount(contract.macros.listMacros, {
+    server.mount("macro", {
       body: [
         createMacro({ id: "macro-1", name: "SPAD Macro", language: "python" }),
         createMacro({ id: "macro-2", name: "Fluorescence Macro", language: "python" }),

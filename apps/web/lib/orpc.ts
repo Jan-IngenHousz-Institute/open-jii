@@ -6,6 +6,7 @@ import { env } from "~/env";
 
 import type { contract } from "@repo/api/contract";
 import { contractRoutes } from "@repo/api/contract-routes";
+import { resourceLists } from "@repo/api/domains/search/resource-search";
 
 // Routes only: the full contract would ship zod and every schema to every page.
 const link = new OpenAPILink(contractRoutes, {
@@ -20,6 +21,7 @@ export const orpcClient: ContractRouterClient<typeof contract> = createORPCClien
 
 /** TanStack Query utilities (`orpc.<domain>.<endpoint>.queryOptions/mutationOptions(...)`). */
 export const orpc = createTanstackQueryUtils(orpcClient);
+export const lists = createTanstackQueryUtils(resourceLists(orpcClient.search.globalSearch));
 
 /** The query utilities' shape, the same whichever client they wrap, so a query is built once. */
 export type QueryUtils = typeof orpc;

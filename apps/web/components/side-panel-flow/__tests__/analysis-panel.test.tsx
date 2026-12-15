@@ -26,7 +26,7 @@ function mountCompatible(indices: number[]) {
 
 describe("AnalysisPanel protocol-macro compatibility", () => {
   beforeEach(() => {
-    server.mount(contract.macros.listMacros, { body: macros });
+    server.mount("macro", { body: macros });
     server.mount(contract.protocols.getProtocol, {
       body: createProtocol({ id: "proto-1", name: "Upstream Protocol" }),
     });

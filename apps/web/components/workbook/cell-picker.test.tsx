@@ -29,7 +29,7 @@ describe.each([
   {
     kind: "macro",
     Picker: MacroPicker,
-    list: contract.macros.listMacros,
+    list: "macro",
     create: contract.macros.createMacro,
     rows: [
       createMacro({
@@ -48,7 +48,7 @@ describe.each([
   {
     kind: "protocol",
     Picker: ProtocolPicker,
-    list: contract.protocols.listProtocols,
+    list: "protocol",
     create: contract.protocols.createProtocol,
     rows: [
       createProtocol({

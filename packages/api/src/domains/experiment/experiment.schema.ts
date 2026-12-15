@@ -479,8 +479,6 @@ export type ExperimentSort = z.infer<typeof zExperimentSort>;
 
 export const zExperimentFilterQuery = z
   .object({
-    /** @deprecated Alias for `scope: "related"`, removed once web and mobile have migrated. */
-    filter: z.enum(["member"]).optional().describe("Deprecated alias for scope=related"),
     scope: zResourceScope.optional().describe("Which slice of the accessible set to return"),
     status: zListFilter(zExperimentStatus)
       .optional()
@@ -513,7 +511,6 @@ export const zCreateExperimentResponse = z.object({ id: z.string().guid() });
 export type CreateExperimentBody = z.infer<typeof zCreateExperimentBody>;
 export type UpdateExperimentBody = z.infer<typeof zUpdateExperimentBody>;
 export type ExperimentFilterQuery = z.infer<typeof zExperimentFilterQuery>;
-export type ExperimentFilter = ExperimentFilterQuery["filter"];
 export type ExperimentPaginatedList = z.infer<typeof zExperimentPaginatedList>;
 export type ExperimentListResponse = z.infer<typeof zExperimentListResponse>;
 export type ExperimentAccess = z.infer<typeof zExperimentAccess>;

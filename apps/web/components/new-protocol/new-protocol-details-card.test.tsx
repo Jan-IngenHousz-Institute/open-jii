@@ -3,7 +3,6 @@ import { render, screen } from "@/test/test-utils";
 import { useForm } from "react-hook-form";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { contract } from "@repo/api/contract";
 import { Form } from "@repo/ui/components/form";
 
 import { NewProtocolDetailsCard } from "./new-protocol-details-card";
@@ -58,7 +57,7 @@ const TestWrapper = ({ defaultValues }: { defaultValues?: Partial<NewProtocolFor
 
 describe("NewProtocolDetailsCard", () => {
   beforeEach(() => {
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("macro", { body: [] });
   });
 
   it("should render name input with label", () => {

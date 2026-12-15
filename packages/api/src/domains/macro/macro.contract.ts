@@ -11,26 +11,13 @@ import {
   zMacroBatchExecutionResponse,
   zMacroExecutionRequestBody,
   zMacroExecutionResponse,
-  zMacroFilterQuery,
   zMacroIdPathParam,
   zMacroProtocolList,
   zMacroProtocolPathParams,
-  zMacroListResponse,
   zUpdateMacroRequestBody,
 } from "./macro.schema.ts";
 
 export const macroContract = {
-  listMacros: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/macros",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=macro. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
-    })
-    .input(zMacroFilterQuery)
-    .output(zMacroListResponse),
   getMacro: oc
     .route({ method: "GET", path: "/api/v1/macros/{id}", successStatus: 200 })
     .input(zMacroIdPathParam)

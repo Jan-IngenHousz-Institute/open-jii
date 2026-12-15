@@ -12,23 +12,10 @@ import {
   zUpdateWorkbookRequestBody,
   zWorkbook,
   zWorkbookDetail,
-  zWorkbookFilterQuery,
   zWorkbookIdPathParam,
-  zWorkbookListResponse,
 } from "./workbook.schema.ts";
 
 export const workbookContract = {
-  listWorkbooks: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/workbooks",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=workbook. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
-    })
-    .input(zWorkbookFilterQuery)
-    .output(zWorkbookListResponse),
   getWorkbook: oc
     .route({ method: "GET", path: "/api/v1/workbooks/{id}", successStatus: 200 })
     .input(zWorkbookIdPathParam)

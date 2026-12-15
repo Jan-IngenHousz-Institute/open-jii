@@ -26,7 +26,7 @@ describe("useIotDeviceList", () => {
       "/platform/devices",
       `q=field&status=registered,onboarded&family=ambyte,mobile&sort=${sort}`,
     );
-    const spy = server.mount(contract.iot.listIotDevices, { body: page });
+    const spy = server.mount("device", { body: page });
     const { result } = renderHook(() => useIotDeviceList());
 
     await waitFor(() => expect(result.current.data?.items[0]?.name).toBe("Alpha"));
@@ -40,7 +40,7 @@ describe("useIotDeviceList", () => {
   });
 
   it("always sends page and omits blank search and empty filters and sort", async () => {
-    const spy = server.mount(contract.iot.listIotDevices, { body: page });
+    const spy = server.mount("device", { body: page });
     renderHook(() => useIotDeviceList());
     await waitFor(() => expect(spy.called).toBe(true));
     expect(spy.calls[0]?.query).toEqual({ page: "1" });
@@ -49,7 +49,7 @@ describe("useIotDeviceList", () => {
   it.each(["search", "status", "family", "sort"] as const)(
     "returns to page 1 when %s changes",
     async (change) => {
-      const spy = server.mount(contract.iot.listIotDevices, { body: page });
+      const spy = server.mount("device", { body: page });
       const { result } = renderHook(() => useIotDeviceList());
       await waitFor(() => expect(result.current.data).toBeDefined());
       act(() => result.current.setPage(2));
@@ -68,7 +68,7 @@ describe("useIotDeviceList", () => {
   );
 
   it("keeps server counts while selecting a status and cycles sort back to the default", async () => {
-    const spy = server.mount(contract.iot.listIotDevices, { body: page });
+    const spy = server.mount("device", { body: page });
     const { result } = renderHook(() => useIotDeviceList());
     await waitFor(() => expect(result.current.statusCounts).toEqual(statusCounts));
     act(() => result.current.setFilter("status", ["onboarded"]));
@@ -83,7 +83,7 @@ describe("useIotDeviceList", () => {
   });
 
   it("refreshes the paged list after registering and retiring a device", async () => {
-    const spy = server.mount(contract.iot.listIotDevices, { body: page });
+    const spy = server.mount("device", { body: page });
     const device = createIotDevice();
     server.mount(contract.iot.registerIotDevice, { body: device });
     server.mount(contract.iot.retireIotDevice, { body: { ...device, status: "retired" } });

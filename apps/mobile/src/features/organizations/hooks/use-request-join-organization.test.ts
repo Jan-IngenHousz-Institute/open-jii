@@ -13,8 +13,8 @@ const { mockCreateJoinRequest, mockToastError, mockToastSuccess } = vi.hoisted((
 
 vi.mock("~/shared/api/orpc", () => ({
   orpc: {
+    search: { globalSearch: { call: vi.fn() } },
     organizations: {
-      listOrganizations: { key: () => ["organizations", "list"] },
       getOrganization: { key: () => ["organizations", "detail"] },
       createOrganizationJoinRequest: {
         mutationOptions: (opts: Record<string, unknown>) => ({
@@ -125,7 +125,7 @@ describe("useRequestJoinOrganization", () => {
 
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(2));
     expect(invalidatedKeys()).toEqual([
-      ["organizations", "list"],
+      [["organizations", "listOrganizations"], {}],
       ["organizations", "detail"],
     ]);
   });
@@ -141,7 +141,7 @@ describe("useRequestJoinOrganization", () => {
 
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(2));
     expect(invalidatedKeys()).toEqual([
-      ["organizations", "list"],
+      [["organizations", "listOrganizations"], {}],
       ["organizations", "detail"],
     ]);
   });

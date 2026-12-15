@@ -7,8 +7,8 @@ import type { OrganizationDirectoryQuery } from "@repo/api/domains/organization/
 import type { ProtocolFilterQuery } from "@repo/api/domains/protocol/protocol.schema";
 import type { Visibility } from "@repo/api/domains/visibility/visibility.schema";
 import type { WorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
-import type { PaginationQuery } from "@repo/api/shared/listing";
+import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
+import type { PaginationQuery, ResourceScope } from "@repo/api/shared/listing";
 
 import { formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
@@ -84,14 +84,15 @@ export class ResourceListService {
 
   private filters<Sort>(
     userId: string,
-    input: Parameters<typeof resolveListScope>[0] & {
+    input: {
       search?: string;
+      scope?: ResourceScope;
       sort?: Sort;
       visibility?: Visibility[];
     },
   ) {
-    const { search, sort, visibility } = input;
-    return { userId, search, sort, scope: resolveListScope(input), visibilities: visibility };
+    const { search, scope = "all", sort, visibility } = input;
+    return { userId, search, sort, scope, visibilities: visibility };
   }
 
   /** Unpaged pickers get rows. Overview pages also need totals and activity availability. */

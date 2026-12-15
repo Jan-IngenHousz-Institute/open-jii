@@ -33,7 +33,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("ListWorkbooks", () => {
   it("opens create from the contextual header event instead of a collection-toolbar button", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     renderWorkbooks();
 
     expect(screen.getByPlaceholderText("workbooks.searchPlaceholder")).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe("ListWorkbooks", () => {
 
   it("renders workbooks as table rows linking to their detail pages", async () => {
     const workbooks = [createWorkbook({ id: "wb-1", name: "Test WB" })];
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope(workbooks) });
+    server.mount("workbook", { body: envelope(workbooks) });
 
     renderWorkbooks();
 
@@ -54,7 +54,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("closes the create dialog via the Cancel button", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
 
     const user = userEvent.setup();
     renderWorkbooks();
@@ -69,7 +69,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("resets the name field when the dialog is cancelled", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
 
     const user = userEvent.setup();
     renderWorkbooks();
@@ -86,7 +86,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("resets the name field when the dialog is dismissed", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
 
     const user = userEvent.setup();
     renderWorkbooks();
@@ -100,7 +100,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("creates a workbook with the entered name from the dialog", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     const spy = server.mount(contract.workbooks.createWorkbook, {
       status: 201,
       body: createWorkbook({ id: "wb-new", name: "My New WB" }),
@@ -118,7 +118,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("closes and resets the dialog once the workbook is created", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     server.mount(contract.workbooks.createWorkbook, {
       status: 201,
       body: createWorkbook({ id: "wb-new", name: "My New WB" }),
@@ -139,7 +139,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("keeps the dialog and its values when the create fails", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     const spy = server.mount(contract.workbooks.createWorkbook, { status: 500 });
 
     const user = userEvent.setup();
@@ -157,7 +157,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("gives the visibility select an accessible name", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
 
     renderWorkbooks();
 
@@ -171,7 +171,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("creates a private workbook when private is picked", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     const spy = server.mount(contract.workbooks.createWorkbook, {
       status: 201,
       body: createWorkbook({ id: "wb-new", name: "Private WB", visibility: "private" }),
@@ -192,7 +192,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("does not create a workbook when the name is blank", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     const spy = server.mount(contract.workbooks.createWorkbook, {
       status: 201,
       body: createWorkbook({ id: "x" }),
@@ -209,7 +209,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("shows the collection empty state with the workbooks help link", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     renderWorkbooks();
 
     expect(await screen.findByText("workbooks.noWorkbooks")).toBeInTheDocument();
@@ -217,7 +217,7 @@ describe("ListWorkbooks", () => {
   });
 
   it("uses the workbook message for a search with no matches", async () => {
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     const user = userEvent.setup();
     renderWorkbooks();
     await user.type(screen.getByPlaceholderText("workbooks.searchPlaceholder"), "missing");
@@ -227,7 +227,7 @@ describe("ListWorkbooks", () => {
 
   it("uses the workbook message for a filter with no matches", async () => {
     openOnUrl("/platform/workbooks", "visibility=private");
-    server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    server.mount("workbook", { body: envelope([]) });
     renderWorkbooks();
 
     expect(await screen.findByText("workbooks.noFilterMatches")).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("ListWorkbooks", () => {
     const replace = vi.spyOn(window.history, "replaceState");
     replace.mockClear();
     replace.mockClear();
-    const spy = server.mount(contract.workbooks.listWorkbooks, { body: envelope([]) });
+    const spy = server.mount("workbook", { body: envelope([]) });
     renderWorkbooks();
 
     await user.click(screen.getByRole("button", { name: /^common\.filter/ }));

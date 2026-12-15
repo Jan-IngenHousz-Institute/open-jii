@@ -47,7 +47,7 @@ const monitoring: IotFleetMonitoring = {
 };
 
 function mountAll(monitoringOverrides: Partial<IotFleetMonitoring> = {}) {
-  server.mount(contract.iot.listIotDevices, { body: devices });
+  server.mount("device", { body: devices });
   return server.mount(contract.iot.getIotFleetMonitoring, {
     body: { ...monitoring, ...monitoringOverrides },
   });
@@ -74,7 +74,7 @@ describe("FleetOverviewDashboard", () => {
   });
 
   it("renders nothing over an empty registry, whose empty state owns the page", async () => {
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
     const spy = server.mount(contract.iot.getIotFleetMonitoring, { body: monitoring });
 
     const { container } = render(<FleetOverviewDashboard />);
@@ -95,7 +95,7 @@ describe("FleetOverviewDashboard", () => {
   });
 
   it("recovers the warehouse panels through the retry affordance", async () => {
-    server.mount(contract.iot.listIotDevices, { body: devices });
+    server.mount("device", { body: devices });
     server.mount(contract.iot.getIotFleetMonitoring, { status: 500 });
 
     render(<FleetOverviewDashboard />);

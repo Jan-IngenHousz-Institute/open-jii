@@ -4,7 +4,6 @@ import { render, screen, userEvent } from "@/test/test-utils";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contract } from "@repo/api/contract";
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 
 import { WorkbookEditor } from "./workbook-editor";
@@ -40,8 +39,8 @@ function Host({ initial }: { initial: WorkbookCell[] }) {
 describe("WorkbookEditor renders", () => {
   beforeEach(() => {
     renders.clear();
-    server.mount(contract.protocols.listProtocols, { body: [] });
-    server.mount(contract.macros.listMacros, { body: [] });
+    server.mount("protocol", { body: [] });
+    server.mount("macro", { body: [] });
   });
 
   it("re-renders only the cell an edit touched", async () => {

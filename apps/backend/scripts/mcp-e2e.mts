@@ -446,6 +446,11 @@ async function checkExperimentTools(
 
 type Researcher = { cookie: string; token: string };
 type CatalogueCase = { name: string; input: Record<string, unknown>; refusesOther?: true };
+const listViews = new Map([
+  ["protocols.listProtocols", "protocol"],
+  ["macros.listMacros", "macro"],
+  ["workbooks.listWorkbooks", "workbook"],
+]);
 
 /** The path the web client's own oRPC link requests for a read. */
 async function webPath(name: string, input: Record<string, unknown>) {
@@ -461,8 +466,19 @@ async function webPath(name: string, input: Record<string, unknown>) {
       },
     }),
   );
-  const [domain, procedure] = name.split(".");
-  await web[domain][procedure](input);
+  const view = listViews.get(name);
+  if (view) {
+    const { search, scope, filter, ...fields } = input;
+    await web.search.globalSearch({
+      ...fields,
+      view,
+      query: search,
+      scope: scope ?? (filter === "my" ? "related" : undefined),
+    });
+  } else {
+    const [domain, procedure] = name.split(".");
+    await web[domain][procedure](input);
+  }
   if (!requested) throw new CheckFailure(`Encode ${name}`);
   return `${requested.pathname}${requested.search}`;
 }
@@ -475,11 +491,20 @@ async function checkOperationCatalogue(
 ) {
   const api = new URL("/", resource);
   const rest = async (path: string, cookie: string, init: RequestInit = {}) => {
-    const response = await send(new URL(path, api), {
+    const url = new URL(path, api);
+    const response = await send(url, {
       ...init,
       headers: { Cookie: cookie, "Content-Type": "application/json" },
     });
-    return { status: response.status, body: (await response.json()) as unknown };
+    const body: unknown = await response.json();
+    const view = url.searchParams.get("view");
+    if (response.ok && url.pathname === "/api/v1/search" && view) {
+      return {
+        status: response.status,
+        body: z.object({ view: z.literal(view), data: z.unknown() }).parse(body).data,
+      };
+    }
+    return { status: response.status, body };
   };
   const ids = z.array(z.object({ id: z.string() }));
   const found = z.object({ operations: z.array(z.object({ name: z.string() })) });

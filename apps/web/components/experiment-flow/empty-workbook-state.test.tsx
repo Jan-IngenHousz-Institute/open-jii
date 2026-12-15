@@ -16,7 +16,7 @@ const workbooks = [
 describe("EmptyWorkbookState", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    server.mount(contract.workbooks.listWorkbooks, { body: workbooks });
+    server.mount("workbook", { body: workbooks });
   });
 
   it("renders title and description", () => {

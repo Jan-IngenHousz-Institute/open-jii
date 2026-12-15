@@ -57,44 +57,13 @@ export async function generateOpenApiDocument() {
   // oRPC represents nested query objects as deepObject parameters, while the
   // HTTP adapter accepts the indexed bracket form used by the clients. Keep
   // that wire format explicit in the published document for generated clients.
-  for (const [path, example] of [
-    ["/api/v1/search", "sort[0][field]=name&sort[0][direction]=asc"],
-    [
-      "/api/v1/devices",
-      "sort[0][field]=registered&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
-    ],
-    [
-      "/api/v1/experiments",
-      "sort[0][field]=updated&sort[0][direction]=desc&sort[1][field]=owner&sort[1][direction]=asc",
-    ],
-    [
-      "/api/v1/organizations",
-      "sort[0][field]=members&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
-    ],
-    [
-      "/api/v1/protocols",
-      "sort[0][field]=macros&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
-    ],
-    [
-      "/api/v1/macros",
-      "sort[0][field]=protocols&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
-    ],
-    [
-      "/api/v1/workbooks",
-      "sort[0][field]=usedBy&sort[0][direction]=desc&sort[1][field]=name&sort[1][direction]=asc",
-    ],
-  ] as const) {
-    const list = openApiDocument.paths?.[path] as
-      | { get?: { parameters?: Record<string, unknown>[] } }
-      | undefined;
-    const sortParameter = list?.get?.parameters?.find((parameter) => parameter.name === "sort");
-    if (sortParameter) {
-      sortParameter.description =
-        path === "/api/v1/search"
-          ? "Global results default to relevance. To order by display name, send sort[0][field]=name&sort[0][direction]=asc or desc. A list view accepts up to two sort fields from its own listing."
-          : "Up to two ordered sort criteria. Encode as sort[0][field]=name&sort[0][direction]=asc (and sort[1] for a secondary criterion).";
-      sortParameter.example = example;
-    }
+  const sortParameter = openApiDocument.paths?.["/api/v1/search"]?.get?.parameters?.find(
+    (parameter) => "name" in parameter && parameter.name === "sort",
+  );
+  if (sortParameter && "name" in sortParameter) {
+    sortParameter.description =
+      "Global results default to relevance. To order by display name, send sort[0][field]=name&sort[0][direction]=asc or desc. A list view accepts up to two sort fields from its own listing.";
+    sortParameter.example = "sort[0][field]=name&sort[0][direction]=asc";
   }
 
   return openApiDocument;

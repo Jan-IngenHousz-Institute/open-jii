@@ -86,13 +86,5 @@ export function listItems<T>(response: ListResponse<T> | undefined): T[] {
   return isPaginatedList(response) ? response.items : response;
 }
 
-/** `scope` wins over the deprecated `filter` alias; a bare legacy `filter` still means "mine". */
-export function resolveListScope(input: {
-  scope?: ResourceScope;
-  filter?: "member" | "my";
-}): ResourceScope {
-  return input.scope ?? (input.filter ? "related" : "all");
-}
-
 export type ResourceScope = z.infer<typeof zResourceScope>;
 export type PaginationQuery = z.infer<typeof zPaginationQuery>;

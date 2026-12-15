@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { IssueIotCredentialsResponse } from "@repo/api/domains/iot/iot.schema";
@@ -13,7 +13,7 @@ export const useRotateIotCredentials = (props: RotateIotCredentialsProps = {}) =
   return useMutation(
     orpc.iot.rotateIotCredentials.mutationOptions({
       onSettled: async () => {
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
+        await queryClient.invalidateQueries({ queryKey: lists.iot.listIotDevices.key() });
         await queryClient.invalidateQueries({ queryKey: orpc.iot.getIotDevice.key() });
       },
       onSuccess: (data) => {

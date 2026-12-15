@@ -1,5 +1,6 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, NotFoundException } from "@nestjs/common";
 import { getContractRouter, isContractProcedure } from "@orpc/contract";
+import type { Route } from "@orpc/contract";
 import {
   StandardBracketNotationSerializer,
   StandardOpenAPIJsonSerializer,
@@ -9,6 +10,9 @@ import {
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
+import { zMacroFilterQuery } from "@repo/api/domains/macro/macro.schema";
+import { zProtocolFilterQuery } from "@repo/api/domains/protocol/protocol.schema";
+import { zWorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
 
 /** The most reads one find_operation call returns, so a broad search cannot pull in every schema. */
 export const MAX_OPERATION_MATCHES = 10;
@@ -21,6 +25,7 @@ export interface Operation {
   inputSchema: Record<string, unknown>;
   /** The request path, query included, that the web client sends for this input. */
   requestPath(input: unknown): Promise<string>;
+  unwrapResult?: (body: unknown) => unknown;
 }
 
 type Domain = keyof typeof contract;
@@ -44,9 +49,28 @@ export function enrol<D extends Domain>(
   if (!isContractProcedure(procedure)) {
     throw new Error(`${name} is not a contract procedure.`);
   }
-  const { route } = procedure["~orpc"];
   const inputSchema: unknown = procedure["~orpc"].inputSchema;
-  if (route.method !== "GET" || !route.path || !(inputSchema instanceof z.ZodObject)) {
+  if (!(inputSchema instanceof z.ZodObject)) {
+    throw new Error(`${name}: only a GET route with an object input can be enrolled.`);
+  }
+  return readOperation(name, description, inputSchema, procedure["~orpc"].route, [
+    domain,
+    procedureName,
+  ]);
+}
+
+function readOperation<S extends z.ZodObject>(
+  name: string,
+  description: string,
+  inputSchema: S,
+  route: Route,
+  contractPath: string[],
+  adapter?: {
+    routeInput(input: z.output<S>): unknown;
+    inputField(field: string): string;
+  },
+): Operation {
+  if (route.method !== "GET" || !route.path) {
     throw new Error(`${name}: only a GET route with an object input can be enrolled.`);
   }
   const template = route.path;
@@ -80,19 +104,63 @@ export function enrol<D extends Domain>(
       const parsed = inputSchema.safeParse(input);
       if (!parsed.success) throw invalid(parsed.error);
       // Only the parsed value is sent, so a field the contract does not name never reaches the route.
-      const { url } = await codec.encode([domain, procedureName], parsed.data, { context: {} });
+      const routeInput = adapter ? adapter.routeInput(parsed.data) : parsed.data;
+      const { url } = await codec.encode(contractPath, routeInput, { context: {} });
       if (!pathPattern.test(url.pathname)) {
         throw new BadRequestException(`Invalid input for ${name}.`);
       }
       const target = `${url.pathname}${url.search}`;
       if (Buffer.byteLength(target) > MAX_OPERATION_REQUEST_BYTES) {
-        const field = longestField(url.search);
+        const queryField = longestField(url.search);
+        const field = adapter ? adapter.inputField(queryField) : queryField;
         throw new BadRequestException(
           `Invalid input for ${name}: the request would be longer than ` +
             `${MAX_OPERATION_REQUEST_BYTES} bytes, most of it \`${field}\`. Shorten \`${field}\`.`,
         );
       }
       return target;
+    },
+  };
+}
+
+const listOperations = {
+  protocol: { name: "protocols.listProtocols", schema: zProtocolFilterQuery },
+  macro: { name: "macros.listMacros", schema: zMacroFilterQuery },
+  workbook: { name: "workbooks.listWorkbooks", schema: zWorkbookFilterQuery },
+};
+
+function enrolList(view: keyof typeof listOperations, description: string): Operation {
+  const { name, schema } = listOperations[view];
+  // The tool keeps the input its callers discovered before the collection GET was retired.
+  const input = schema.extend({
+    filter: z.enum(["my"]).optional().describe("Deprecated alias for scope=related"),
+  });
+  const operation = readOperation(
+    name,
+    description,
+    input,
+    contract.search.globalSearch["~orpc"].route,
+    ["search", "globalSearch"],
+    {
+      routeInput({ search, filter, scope, ...fields }) {
+        return { ...fields, view, query: search, scope: scope ?? (filter ? "related" : undefined) };
+      },
+      inputField: (field) => (field === "query" ? "search" : field),
+    },
+  );
+  return {
+    ...operation,
+    unwrapResult(body) {
+      if (
+        body &&
+        typeof body === "object" &&
+        "view" in body &&
+        body.view === view &&
+        "data" in body
+      ) {
+        return body.data;
+      }
+      throw new BadGatewayException("The read did not return the expected list.");
     },
   };
 }
@@ -116,9 +184,8 @@ function longestField(search: string): string {
  * handling.
  */
 export const ENROLLED_OPERATIONS: readonly Operation[] = [
-  enrol(
-    "protocols",
-    "listProtocols",
+  enrolList(
+    "protocol",
     "List the protocols you can open: your own, your organizations' and public ones. Filter by " +
       "search text, sensor family or visibility; scope `related` keeps only the ones tied to you. " +
       "Send `page` to get one page of `pageSize` rows (default 20, at most 100) with totals; " +
@@ -130,9 +197,8 @@ export const ENROLLED_OPERATIONS: readonly Operation[] = [
     "List the macros marked as compatible with a protocol, by the protocol's id. Use it to find " +
       "which macros analyse that protocol's measurements.",
   ),
-  enrol(
-    "macros",
-    "listMacros",
+  enrolList(
+    "macro",
     "List the macros you can open: your own, your organizations' and public ones. Filter by " +
       "search text, language or visibility; scope `related` keeps only the ones tied to you. " +
       "`fields: summary` leaves each macro's code out. Send `page` to get one page of `pageSize` " +
@@ -144,9 +210,8 @@ export const ENROLLED_OPERATIONS: readonly Operation[] = [
     "List the protocols marked as compatible with a macro, by the macro's id. Use it to find " +
       "which protocols produce measurements that macro can analyse.",
   ),
-  enrol(
-    "workbooks",
-    "listWorkbooks",
+  enrolList(
+    "workbook",
     "List the workbooks you can open: your own, your organizations' and public ones. Filter by " +
       "search text or visibility; scope `related` keeps only the ones tied to you. Send `page` to " +
       "get one page of `pageSize` rows (default 20, at most 100) with totals; without `page` the " +

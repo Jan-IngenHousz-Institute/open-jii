@@ -12,27 +12,20 @@ import type { AnyContractProcedure } from "@orpc/contract";
 import { http, HttpResponse, delay as mswDelay } from "msw";
 import type { SetupServer } from "msw/node";
 
-export const API_URL = "http://localhost:3020";
+import type { ListView } from "@repo/api/domains/search/resource-search";
 
-const listViews = new Map([
-  ["/api/v1/experiments", "experiment"],
-  ["/api/v1/protocols", "protocol"],
-  ["/api/v1/macros", "macro"],
-  ["/api/v1/workbooks", "workbook"],
-  ["/api/v1/organizations", "organization"],
-  ["/api/v1/devices", "device"],
-]);
+export const API_URL = "http://localhost:3020";
 
 // ── Types ───────────────────────────────────────────────────────
 
 /**
- * Mount function keyed off an oRPC contract procedure (method/path/status come
+ * Mount a search view by name or an oRPC contract procedure (method/path/status come
  * from `procedure["~orpc"].route`). `body` is intentionally `unknown`: many
  * tests respond with error envelopes or partial fixtures that don't match the
  * procedure's success output schema, so the contract output type isn't a useful
  * constraint here.
  */
-export type MountFn = <T extends AnyContractProcedure>(
+export type MountFn = <T extends AnyContractProcedure | ListView>(
   endpoint: T,
   options?: {
     /** HTTP status. Defaults to the procedure's `successStatus`. */
@@ -117,7 +110,7 @@ function statusForMethod(method: HttpMethod): number {
  */
 export function createMount(server: SetupServer): MountFn {
   function mount(
-    endpoint: RouteCarrier,
+    endpoint: RouteCarrier | ListView,
     options: {
       body?: unknown;
       headers?: Record<string, string>;
@@ -126,7 +119,9 @@ export function createMount(server: SetupServer): MountFn {
       unblock?: Promise<unknown>;
     } = {},
   ): RequestSpy {
-    const route = endpoint["~orpc"].route;
+    const searchPath = "/api/v1/search";
+    const view = typeof endpoint === "string" ? endpoint : undefined;
+    const route = typeof endpoint === "string" ? { path: searchPath } : endpoint["~orpc"].route;
     const method = (route.method ?? "GET").toLowerCase() as HttpMethod;
     // oRPC paths use `{param}`; MSW expects `:param`.
     const path = (route.path ?? "").replace(/\{(\w+)\}/g, ":$1");
@@ -143,15 +138,8 @@ export function createMount(server: SetupServer): MountFn {
       url: "",
     };
 
-    // List fixtures must match their exact search view. Keep the
-    // raw URL on the spy for tests that assert which request crossed the wire.
-    const view = method === "get" ? listViews.get(path) : undefined;
-    const searchPath = "/api/v1/search";
-    const pattern = view ? `${API_URL}${searchPath}` : url;
-    const handler = http[method](pattern, async ({ request, params }) => {
-      // ── Parse query params ──────────────────────────────────
+    const handler = http[method](url, async ({ request, params }) => {
       const parsed = new URL(request.url);
-      const scoped = parsed.pathname === searchPath && view;
       if (
         parsed.pathname === searchPath &&
         (parsed.searchParams.get("view") ?? "global") !== (view ?? "global")
@@ -162,7 +150,7 @@ export function createMount(server: SetupServer): MountFn {
         query[k] = v;
       });
 
-      if (scoped) {
+      if (view) {
         if (query.query) query.search = query.query;
         delete query.query;
         delete query.view;
@@ -224,7 +212,7 @@ export function createMount(server: SetupServer): MountFn {
         }
         return new HttpResponse(responseBody, { status, headers: streamHeaders });
       }
-      return HttpResponse.json(scoped ? { view, data: responseBody } : (responseBody ?? null), {
+      return HttpResponse.json(view ? { view, data: responseBody } : (responseBody ?? null), {
         status,
         headers,
       });

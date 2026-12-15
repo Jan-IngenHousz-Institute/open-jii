@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { contract } from "@repo/api/contract";
 
 import {
@@ -21,16 +23,44 @@ const FIRST_READS = [
 ];
 
 describe("operation catalogue", () => {
-  it("enrols the seven first reads, each a GET route of the contract", () => {
+  it("keeps all seven enrolled reads and their GET targets", () => {
     expect(ENROLLED_OPERATIONS.map(({ name }) => name)).toEqual(FIRST_READS);
-    for (const { name } of ENROLLED_OPERATIONS) {
-      const [domain, procedure] = name.split(".");
+    for (const { name, unwrapResult } of ENROLLED_OPERATIONS) {
+      const [domain, procedure] = unwrapResult ? ["search", "globalSearch"] : name.split(".");
       const routes = contract[domain as keyof typeof contract] as Record<
         string,
         { "~orpc": { route: { method?: string } } }
       >;
       expect(routes[procedure]["~orpc"].route.method, name).toBe("GET");
     }
+  });
+
+  it.each([
+    ["protocols.listProtocols", "protocol"],
+    ["macros.listMacros", "macro"],
+    ["workbooks.listWorkbooks", "workbook"],
+  ])("keeps the input and answer of %s through its fixed view", async (name, view) => {
+    const operation = enrolledOperation(name);
+    const input = z.fromJSONSchema(operation.inputSchema);
+    expect(input.safeParse({ filter: "my", search: "leaf", page: 1 }).success).toBe(true);
+    await expect(operation.requestPath({ filter: "unknown" })).rejects.toThrow(/filter/);
+
+    const url = new URL(
+      await operation.requestPath({ filter: "my", view: "global", query: "discarded" }),
+      "http://localhost",
+    );
+    expect(url.pathname).toBe("/api/v1/search");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ view, scope: "related" });
+
+    const explicit = await operation.requestPath({ filter: "my", scope: "all" });
+    expect(new URL(explicit, url).searchParams.get("scope")).toBe("all");
+
+    const rows: unknown[] = [];
+    const page = { items: rows, page: 1, totalCount: 0 };
+    expect(operation.unwrapResult?.({ view, data: rows })).toBe(rows);
+    expect(operation.unwrapResult?.({ view, data: page })).toBe(page);
+    expect(() => operation.unwrapResult?.({ results: [] })).toThrow(/expected list/);
+    expect(() => operation.unwrapResult?.({ view: "global", data: rows })).toThrow(/expected list/);
   });
 
   it.each(["missingProcedure", "toString"])("refuses to enrol protocols.%s", (key) => {
@@ -90,18 +120,27 @@ describe("operation catalogue", () => {
 
   it("encodes query input the way the web client does and names the field it refuses", async () => {
     const list = enrolledOperation("protocols.listProtocols");
-    await expect(
-      list.requestPath({
+    const url = new URL(
+      await list.requestPath({
         search: "a&b=c d",
         page: 2,
         family: ["multispeq", "ambit"],
         sort: [{ field: "name", direction: "asc" }],
         unknownField: "dropped",
       }),
-    ).resolves.toBe(
-      "/api/v1/protocols?search=a%26b%3Dc+d&sort%5B0%5D%5Bfield%5D=name" +
-        "&sort%5B0%5D%5Bdirection%5D=asc&family%5B0%5D=multispeq&family%5B1%5D=ambit&page=2",
+      "http://localhost",
     );
+    expect(url.pathname).toBe("/api/v1/search");
+    expect(url.search).toContain("query=a%26b%3Dc+d");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      view: "protocol",
+      query: "a&b=c d",
+      "sort[0][field]": "name",
+      "sort[0][direction]": "asc",
+      "family[0]": "multispeq",
+      "family[1]": "ambit",
+      page: "2",
+    });
 
     const version = enrolledOperation("workbooks.getWorkbookVersion");
     const id = crypto.randomUUID();
@@ -120,11 +159,14 @@ describe("operation catalogue", () => {
       sort: [{ field: "name", direction: "asc", injected: "x" }],
       visibility: "public",
     });
-    expect(path).toBe(
-      "/api/v1/protocols?sort%5B0%5D%5Bfield%5D=name&sort%5B0%5D%5Bdirection%5D=asc" +
-        "&visibility%5B0%5D=public",
-    );
-    expect(path).not.toContain("injected");
+    const url = new URL(path, "http://localhost");
+    expect(url.pathname).toBe("/api/v1/search");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      view: "protocol",
+      "sort[0][field]": "name",
+      "sort[0][direction]": "asc",
+      "visibility[0]": "public",
+    });
     for (const page of [true, "2", null]) {
       await expect(list.requestPath({ page })).rejects.toThrow(/→ at page/);
     }

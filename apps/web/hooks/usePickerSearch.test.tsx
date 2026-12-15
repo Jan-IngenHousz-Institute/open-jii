@@ -3,27 +3,25 @@ import { server } from "@/test/msw/server";
 import { act, createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { useMacroPicker, useProtocolPicker, useWorkbookPicker } from "./usePickerSearch";
 
 describe.each([
   {
     name: "protocol",
     usePicker: useProtocolPicker,
-    endpoint: contract.protocols.listProtocols,
+    endpoint: "protocol" as const,
     row: createProtocol(),
   },
   {
     name: "macro",
     usePicker: () => useMacroPicker({ language: "r" }),
-    endpoint: contract.macros.listMacros,
+    endpoint: "macro" as const,
     row: createMacro({ language: "r" }),
   },
   {
     name: "workbook",
     usePicker: useWorkbookPicker,
-    endpoint: contract.workbooks.listWorkbooks,
+    endpoint: "workbook" as const,
     row: createWorkbook(),
   },
 ])("$name picker", ({ name, usePicker, endpoint, row }) => {
@@ -71,14 +69,14 @@ describe.each([
 
 it("keeps the previous workbook list during both debounce and fetch", async () => {
   const workbooks = [createWorkbook({ name: "First" }), createWorkbook({ name: "Second" })];
-  server.mount(contract.workbooks.listWorkbooks, { body: workbooks });
+  server.mount("workbook", { body: workbooks });
   const { result } = renderHook(() => useWorkbookPicker(workbooks[0].id));
   await waitFor(() => expect(result.current.data).toEqual(workbooks));
   let finish!: () => void;
   const unblock = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  const request = server.mount(contract.workbooks.listWorkbooks, { body: [], unblock });
+  const request = server.mount("workbook", { body: [], unblock });
   act(() => result.current.setSearch("chlorophyll"));
   expect(result.current.isSearching).toBe(true);
   expect(result.current.data).toEqual(workbooks);

@@ -1,30 +1,36 @@
-import type { ContractRouterClient } from "@orpc/contract";
+import type { ContractProcedureClient, ContractRouterClient, Schema } from "@orpc/contract";
 
 import type { contract } from "../../contract.ts";
-import { listTerm, resolveListScope } from "../../shared/listing.ts";
+import { listTerm } from "../../shared/listing.ts";
 
-type Client = ContractRouterClient<typeof contract>;
-type Search = Client["search"]["globalSearch"];
+type Search = ContractRouterClient<typeof contract>["search"]["globalSearch"];
+type Request = Extract<Parameters<Search>[0], { view: string }>;
+export type ListView = Request["view"];
+type Reply = Awaited<ReturnType<Search>>;
+type ListInput<V extends ListView> = Omit<Extract<Request, { view: V }>, "query" | "view"> & {
+  search?: string;
+};
+type ListOutput<V extends ListView> = Extract<Reply, { view: V }>["data"];
+type ListClient<V extends ListView> = ContractProcedureClient<
+  Record<never, never>,
+  Schema<ListInput<V>, unknown>,
+  Schema<unknown, ListOutput<V>>,
+  Record<never, never>
+>;
 
-function listQuery<T extends Parameters<typeof resolveListScope>[0] & { search?: string }>(
-  input: T,
-) {
-  const { search, filter, ...fields } = input;
-  return {
-    ...fields,
-    ...(filter ? { scope: resolveListScope(input) } : {}),
-    query: listTerm(search),
-  };
+function listQuery<T extends { search?: string }>(input: T | undefined) {
+  const { search, ...fields } = input ?? {};
+  return { ...fields, query: listTerm(search) };
 }
 
-/** Keep list procedure names and inputs as cache keys. Only the unwrapped list goes into the cache. */
+/** These local names preserve offline cache keys. All six views use the same search procedure. */
 export function resourceLists(call: Search): {
-  experiments: Pick<Client["experiments"], "listExperiments">;
-  protocols: Pick<Client["protocols"], "listProtocols">;
-  macros: Pick<Client["macros"], "listMacros">;
-  workbooks: Pick<Client["workbooks"], "listWorkbooks">;
-  organizations: Pick<Client["organizations"], "listOrganizations">;
-  iot: Pick<Client["iot"], "listIotDevices">;
+  experiments: { listExperiments: ListClient<"experiment"> };
+  protocols: { listProtocols: ListClient<"protocol"> };
+  macros: { listMacros: ListClient<"macro"> };
+  workbooks: { listWorkbooks: ListClient<"workbook"> };
+  organizations: { listOrganizations: ListClient<"organization"> };
+  iot: { listIotDevices: ListClient<"device"> };
 } {
   return {
     experiments: {

@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 /**
@@ -16,7 +16,7 @@ export const useRevokeIotDeviceGroupCredentials = () => {
         // roster and every device surface that renders it.
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroupMembers.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() }),
+          queryClient.invalidateQueries({ queryKey: lists.iot.listIotDevices.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.getIotDevice.key() }),
         ]);
       },

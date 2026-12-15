@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,7 @@ function seed(queryClient: QueryClient) {
     { label: "grantee teams", queryKey: orpc.organizations.listGranteeTeams.key() },
     { label: "organization teams", queryKey: orpc.organizations.listOrganizationTeams.key() },
     { label: "my organizations", queryKey: orpc.organizations.listMyOrganizations.key() },
-    { label: "directory", queryKey: orpc.organizations.listOrganizations.key() },
+    { label: "directory", queryKey: lists.organizations.listOrganizations.key() },
     {
       label: "deletion blockers",
       queryKey: orpc.organizations.getOrganizationDeletionBlockers.key(),

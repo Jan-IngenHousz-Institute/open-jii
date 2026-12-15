@@ -76,19 +76,20 @@ describe("OrganizationController", () => {
     return organizationId;
   }
 
-  describe("listOrganizations (directory)", () => {
-    const path = () => testApp.resolveOrpcPath(contract.organizations.listOrganizations);
+  const directoryPath = () =>
+    testApp.resolveOrpcPath(contract.search.globalSearch) + "?view=organization";
 
+  describe("organization search view", () => {
     it("lists public organizations with per-caller membership status", async () => {
       const publicOrg = await seedPublicOrg();
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(memberId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toHaveLength(1);
-      expect(response.body.organizations[0]).toMatchObject({
+      expect(response.body.data.organizations).toHaveLength(1);
+      expect(response.body.data.organizations[0]).toMatchObject({
         id: publicOrg,
         name: "Photosynthesis Lab",
         memberCount: 2,
@@ -106,12 +107,12 @@ describe("OrganizationController", () => {
       await testApp.addOrganizationMember(joined, ownerId, "member");
       await testApp.createOrganization("Alpha Public Lab", { visibility: "public" });
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations.map((organization) => organization.name)).toEqual([
+      expect(response.body.data.organizations.map((organization) => organization.name)).toEqual([
         "Zulu Owned Lab",
         "Yankee Joined Lab",
         "Alpha Public Lab",
@@ -123,13 +124,13 @@ describe("OrganizationController", () => {
       await testApp.addOrganizationMember(owned, ownerId, "owner");
       await testApp.createOrganization("Alpha Public Lab", { visibility: "public" });
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .query({ "sort[0][field]": "name", "sort[0][direction]": "asc" })
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations.map((organization) => organization.name)).toEqual([
+      expect(response.body.data.organizations.map((organization) => organization.name)).toEqual([
         "Alpha Public Lab",
         "Zulu Owned Lab",
       ]);
@@ -251,8 +252,8 @@ describe("OrganizationController", () => {
         type: "government_agency",
       });
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .query({
           "sort[0][field]": "type",
           "sort[0][direction]": "asc",
@@ -262,7 +263,7 @@ describe("OrganizationController", () => {
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations.map((organization) => organization.id)).toEqual([
+      expect(response.body.data.organizations.map((organization) => organization.id)).toEqual([
         agency,
         zuluUniversity,
         alphaUniversity,
@@ -289,12 +290,12 @@ describe("OrganizationController", () => {
       const publicOrg = await seedPublicOrg();
       await testApp.addOrganizationJoinRequest(publicOrg, outsiderId);
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations[0].membershipStatus).toBe("pending_request");
+      expect(response.body.data.organizations[0].membershipStatus).toBe("pending_request");
     });
 
     it("includes a private organization the caller belongs to, flagged private", async () => {
@@ -303,13 +304,13 @@ describe("OrganizationController", () => {
       // or the card renders it as public.
       const privateOrg = await seedPrivateOrg();
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toHaveLength(1);
-      expect(response.body.organizations[0]).toMatchObject({
+      expect(response.body.data.organizations).toHaveLength(1);
+      expect(response.body.data.organizations[0]).toMatchObject({
         id: privateOrg,
         visibility: "private",
         membershipStatus: "member",
@@ -321,12 +322,12 @@ describe("OrganizationController", () => {
       // directory to a member's own private organizations must not widen it further.
       await seedPrivateOrg();
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toHaveLength(0);
+      expect(response.body.data.organizations).toHaveLength(0);
     });
 
     it("omits personal workspaces even when they are somehow public", async () => {
@@ -335,12 +336,12 @@ describe("OrganizationController", () => {
         `UPDATE organizations SET visibility = 'public' WHERE id = '${personalOrgId}'`,
       );
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toHaveLength(0);
+      expect(response.body.data.organizations).toHaveLength(0);
     });
 
     it("scope=related narrows to the caller's memberships without changing what matches", async () => {
@@ -358,32 +359,34 @@ describe("OrganizationController", () => {
         location: "Wageningen, Netherlands",
       });
 
-      const all: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(`${path()}?search=wageningen`)
+      const all: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(`${directoryPath()}&query=wageningen`)
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
-      expect(all.body.organizations.map((o) => o.name).sort()).toEqual([
+      expect(all.body.data.organizations.map((o) => o.name).sort()).toEqual([
         "Delta Phenotyping Centre",
         "Someone Else Lab",
       ]);
 
-      const related: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(`${path()}?search=wageningen&scope=related`)
+      const related: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(`${directoryPath()}&query=wageningen&scope=related`)
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
-      expect(related.body.organizations.map((o) => o.name)).toEqual(["Delta Phenotyping Centre"]);
+      expect(related.body.data.organizations.map((o) => o.name)).toEqual([
+        "Delta Phenotyping Centre",
+      ]);
     });
 
     it("scope=related never widens past the visibility boundary", async () => {
       // The narrowing rides on top of the boundary, never instead of it.
       await seedPrivateOrg();
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(`${path()}?scope=related`)
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(`${directoryPath()}&scope=related`)
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toHaveLength(0);
+      expect(response.body.data.organizations).toHaveLength(0);
     });
 
     it("filters by name and description", async () => {
@@ -394,17 +397,17 @@ describe("OrganizationController", () => {
       });
       await testApp.addOrganizationMember(other, ownerId, "owner");
 
-      const byName: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(`${path()}?search=photo`)
+      const byName: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(`${directoryPath()}&query=photo`)
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
-      expect(byName.body.organizations.map((o) => o.name)).toEqual(["Photosynthesis Lab"]);
+      expect(byName.body.data.organizations.map((o) => o.name)).toEqual(["Photosynthesis Lab"]);
 
-      const byDescription: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(`${path()}?search=drought`)
+      const byDescription: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(`${directoryPath()}&query=drought`)
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
-      expect(byDescription.body.organizations.map((o) => o.name)).toEqual(["Soil Institute"]);
+      expect(byDescription.body.data.organizations.map((o) => o.name)).toEqual(["Soil Institute"]);
     });
 
     it("returns every matching organization, unpaged", async () => {
@@ -413,12 +416,12 @@ describe("OrganizationController", () => {
         await testApp.createOrganization(name, { visibility: "public" });
       }
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(path())
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations.map((o) => o.name)).toEqual([
+      expect(response.body.data.organizations.map((o) => o.name)).toEqual([
         "Alpha Org",
         "Beta Org",
         "Gamma Org",
@@ -537,12 +540,12 @@ describe("OrganizationController", () => {
       it("reads the indexed array form the web client sends", async () => {
         await seedTypedOrgs();
 
-        const response: SuperTestResponse<OrganizationDirectory> = await testApp
-          .get(`${path()}?type[0]=university&type[1]=non_profit`)
+        const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+          .get(`${directoryPath()}&type[0]=university&type[1]=non_profit`)
           .withAuth(outsiderId)
           .expect(StatusCodes.OK);
 
-        expect(response.body.organizations.map((o) => o.name)).toEqual([
+        expect(response.body.data.organizations.map((o) => o.name)).toEqual([
           "Alpha University",
           "Bravo Foundation",
         ]);
@@ -551,17 +554,17 @@ describe("OrganizationController", () => {
       it("reads a single type value", async () => {
         await seedTypedOrgs();
 
-        const response: SuperTestResponse<OrganizationDirectory> = await testApp
-          .get(`${path()}?type=university`)
+        const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+          .get(`${directoryPath()}&type=university`)
           .withAuth(outsiderId)
           .expect(StatusCodes.OK);
 
-        expect(response.body.organizations.map((o) => o.name)).toEqual(["Alpha University"]);
+        expect(response.body.data.organizations.map((o) => o.name)).toEqual(["Alpha University"]);
       });
 
       it("rejects an unknown type", async () => {
         await testApp
-          .get(`${path()}?type=lab`)
+          .get(`${directoryPath()}&type=lab`)
           .withAuth(outsiderId)
           .expect(StatusCodes.BAD_REQUEST);
       });
@@ -1000,12 +1003,13 @@ describe("OrganizationController", () => {
         `UPDATE experiments SET status = 'archived' WHERE id = '${archived.id}'`,
       );
 
-      const listing: SuperTestResponse<{ id: string }[]> = await testApp
-        .get(testApp.resolveOrpcPath(contract.experiments.listExperiments))
+      const listing: SuperTestResponse<{ data: { id: string }[] }> = await testApp
+        .get(testApp.resolveOrpcPath(contract.search.globalSearch))
+        .query({ view: "experiment" })
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
-      const ids = listing.body.map((row) => row.id);
+      const ids = listing.body.data.map((row) => row.id);
       // The live row proves the listing reaches these experiments at all, so the
       // exclusion below cannot pass by the listing being empty for another reason.
       expect(ids).toContain(live.id);
@@ -1221,7 +1225,6 @@ describe("OrganizationController", () => {
       testApp.resolveOrpcPath(contract.organizations.getOrganization, { id });
     const resourcesPath = (id: string) =>
       testApp.resolveOrpcPath(contract.organizations.listOrganizationResources, { id });
-    const directoryPath = () => testApp.resolveOrpcPath(contract.organizations.listOrganizations);
 
     /**
      * One public organization holding four things: a public experiment anyone may read,
@@ -1318,11 +1321,11 @@ describe("OrganizationController", () => {
       const publicOrg = await seedPublicOrg();
       await seedMixedEstate(publicOrg);
 
-      const directory: SuperTestResponse<OrganizationDirectory> = await testApp
+      const directory: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
         .get(directoryPath())
         .withAuth(outsiderId)
         .expect(StatusCodes.OK);
-      const card = directory.body.organizations.find((row) => row.id === publicOrg);
+      const card = directory.body.data.organizations.find((row) => row.id === publicOrg);
 
       const { resourceCount } = await countsFor(publicOrg, outsiderId);
       // The card is what a visitor reads before clicking, so it is the surface the old
@@ -1752,12 +1755,12 @@ describe("OrganizationController", () => {
     it("counts an organization's resources across every owned type in the directory", async () => {
       const organizationId = await seedOrgOwningTwoResources();
 
-      const response: SuperTestResponse<OrganizationDirectory> = await testApp
-        .get(testApp.resolveOrpcPath(contract.organizations.listOrganizations))
+      const response: SuperTestResponse<{ data: OrganizationDirectory }> = await testApp
+        .get(directoryPath())
         .withAuth(memberId)
         .expect(StatusCodes.OK);
 
-      expect(response.body.organizations).toContainEqual(
+      expect(response.body.data.organizations).toContainEqual(
         expect.objectContaining({ id: organizationId, resourceCount: 2 }),
       );
     });

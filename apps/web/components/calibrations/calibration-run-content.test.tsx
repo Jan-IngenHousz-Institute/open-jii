@@ -19,7 +19,7 @@ describe("CalibrationRunContent", () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ locale: "en-US", definitionId: definition.id });
     server.mount(contract.iot.getCalibrationDefinition, { body: definition });
-    server.mount(contract.iot.listIotDevices, { body: devices });
+    server.mount("device", { body: devices });
   });
 
   // The unit announces itself when the port opens. Being asked to name it first was both a

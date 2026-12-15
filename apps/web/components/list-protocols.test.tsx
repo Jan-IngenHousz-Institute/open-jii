@@ -6,7 +6,6 @@ import * as nav from "next/navigation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
-import { contract } from "@repo/api/contract";
 import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 import { ListProtocols } from "./list-protocols";
@@ -26,7 +25,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("ListProtocols", () => {
   it("has no my/all toggle and no route-wide create action in the toolbar", async () => {
-    server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    server.mount("protocol", { body: listEnvelope([]) });
     render(<ListProtocols />);
 
     expect(screen.getByPlaceholderText("protocols.searchProtocols")).toBeInTheDocument();
@@ -36,7 +35,7 @@ describe("ListProtocols", () => {
   });
 
   it("links each row to the protocol detail page", async () => {
-    server.mount(contract.protocols.listProtocols, {
+    server.mount("protocol", {
       body: listEnvelope([createProtocol({ id: "1", name: "P1" })]),
     });
     render(<ListProtocols />);
@@ -46,7 +45,7 @@ describe("ListProtocols", () => {
   });
 
   it("shows the protocol message when a search matches nothing", async () => {
-    server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    server.mount("protocol", { body: listEnvelope([]) });
     const user = userEvent.setup();
     render(<ListProtocols />);
 
@@ -56,14 +55,14 @@ describe("ListProtocols", () => {
 
   it("shows the protocol message when filters match nothing", async () => {
     openOnUrl("/platform/protocols", "family=ambyte");
-    server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    server.mount("protocol", { body: listEnvelope([]) });
     render(<ListProtocols />);
 
     expect(await screen.findByText("protocols.noFilterMatches")).toBeInTheDocument();
   });
 
   it("offers family and visibility filters", async () => {
-    server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    server.mount("protocol", { body: listEnvelope([]) });
     const user = userEvent.setup();
     render(<ListProtocols />);
 
@@ -80,7 +79,7 @@ describe("ListProtocols", () => {
     const native = vi.spyOn(window.history, "replaceState");
     native.mockClear();
     replace.mockClear();
-    const spy = server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    const spy = server.mount("protocol", { body: listEnvelope([]) });
     const user = userEvent.setup();
     render(<ListProtocols />);
 
@@ -113,7 +112,7 @@ describe("ListProtocols", () => {
     const native = vi.spyOn(window.history, "replaceState");
     native.mockClear();
     replace.mockClear();
-    const spy = server.mount(contract.protocols.listProtocols, { body: listEnvelope([]) });
+    const spy = server.mount("protocol", { body: listEnvelope([]) });
     const user = userEvent.setup();
     render(<ListProtocols />);
 

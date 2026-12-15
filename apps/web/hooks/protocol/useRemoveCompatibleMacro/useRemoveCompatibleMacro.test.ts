@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
@@ -79,10 +79,10 @@ describe("useRemoveCompatibleMacro", () => {
         defaultOptions: { queries: { gcTime: Infinity }, mutations: { retry: false } },
       });
       const listKeys = [
-        orpc.protocols.listProtocols.queryKey({ input: {} }),
-        orpc.protocols.listProtocols.queryKey({ input: { page: 2, search: "leaf" } }),
-        orpc.macros.listMacros.queryKey({ input: {} }),
-        orpc.macros.listMacros.queryKey({ input: { page: 2, language: ["python"] } }),
+        lists.protocols.listProtocols.queryKey({ input: {} }),
+        lists.protocols.listProtocols.queryKey({ input: { page: 2, search: "leaf" } }),
+        lists.macros.listMacros.queryKey({ input: {} }),
+        lists.macros.listMacros.queryKey({ input: { page: 2, language: ["python"] } }),
       ];
       for (const key of listKeys) queryClient.setQueryData(key, []);
       const { result } = renderHook(() => useRemoveCompatibleMacro("protocol-1"), { queryClient });

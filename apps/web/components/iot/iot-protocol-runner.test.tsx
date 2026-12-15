@@ -4,8 +4,6 @@ import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import type React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { contract } from "@repo/api/contract";
-
 import { IotProtocolRunner } from "./iot-protocol-runner";
 
 // Mock hooks
@@ -620,7 +618,7 @@ describe("IotProtocolRunner", () => {
       const user = userEvent.setup();
       mockIsConnected = true;
       mockDeviceInfo = { device_id: "SN-IN-HAND" };
-      server.mount(contract.iot.listIotDevices, { body: [] });
+      server.mount("device", { body: [] });
 
       render(<IotProtocolRunner {...defaultProps} />);
 
@@ -638,7 +636,7 @@ describe("IotProtocolRunner", () => {
     it("stays quiet when the serial is already registered", async () => {
       mockIsConnected = true;
       mockDeviceInfo = { device_id: "SN-KNOWN" };
-      const spy = server.mount(contract.iot.listIotDevices, {
+      const spy = server.mount("device", {
         body: [createIotDevice({ serialNumber: "SN-KNOWN" })],
       });
 

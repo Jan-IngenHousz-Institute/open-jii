@@ -22,6 +22,7 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { experimentContract } from "@repo/api/domains/experiment/experiment.contract";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
+import { zWorkbookFilterQuery } from "@repo/api/domains/workbook/workbook.schema";
 import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
@@ -1208,6 +1209,12 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
     return { id, email, cookie, token: await tokenFor(id) };
   }
 
+  const listViews = new Map([
+    ["protocols.listProtocols", "protocol"],
+    ["macros.listMacros", "macro"],
+    ["workbooks.listWorkbooks", "workbook"],
+  ]);
+
   /** The path the web client's own oRPC link requests for this read and input. */
   async function webPath(name: string, input: Record<string, unknown>) {
     let requested: URL | undefined;
@@ -1222,8 +1229,19 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
         },
       }),
     );
-    const [domain, procedure] = name.split(".");
-    await web[domain][procedure](input);
+    const view = listViews.get(name);
+    if (view) {
+      const { search, scope, filter, ...fields } = input;
+      await web.search.globalSearch({
+        ...fields,
+        view,
+        query: search,
+        scope: scope ?? (filter === "my" ? "related" : undefined),
+      });
+    } else {
+      const [domain, procedure] = name.split(".");
+      await web[domain][procedure](input);
+    }
     if (!requested) throw new Error(`The web client sent no request for ${name}`);
     return `${requested.pathname}${requested.search}`;
   }
@@ -1231,7 +1249,12 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
   /** The web API's answer to a researcher's browser session. */
   async function rest(name: string, input: Record<string, unknown>, cookie: string) {
     const response = await app.get(await webPath(name, input)).set("Cookie", cookie);
-    return { status: response.status, body: response.body as unknown };
+    const view = listViews.get(name);
+    const body: unknown =
+      view && response.status === 200
+        ? z.object({ view: z.literal(view), data: z.unknown() }).parse(response.body).data
+        : response.body;
+    return { status: response.status, body };
   }
 
   function call(client: Mcp, name: string, input: Record<string, unknown>) {
@@ -1325,17 +1348,19 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
             sort: [{ field: "name", direction: "asc" }],
           },
           { search: searchTerm, page: 2 },
+          { filter: "my" },
+          { filter: "my", scope: "all" },
         ],
         hidden: f.protocol.id,
       },
       "protocols.listCompatibleMacros": { inputs: [{ id: f.protocol.id }], private: true },
       "macros.listMacros": {
-        inputs: [{}, { search: "chlorophyll", page: 1, fields: "summary" }],
+        inputs: [{}, { search: "chlorophyll", page: 1, fields: "summary", filter: "my" }],
         hidden: f.macro.id,
       },
       "macros.listCompatibleProtocols": { inputs: [{ id: f.macro.id }], private: true },
       "workbooks.listWorkbooks": {
-        inputs: [{}, { search: "chlorophyll", page: 1, pageSize: 1 }],
+        inputs: [{}, { search: "chlorophyll", page: 1, pageSize: 1, filter: "my" }],
         hidden: f.workbook.id,
       },
       "workbooks.listWorkbookVersions": { inputs: [{ id: f.workbook.id }], private: true },
@@ -1467,11 +1492,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
         f.other.cookie,
       );
       expect(listed.status).toBe(200);
-      // OJD-2884: the web API can count an experiment the reader cannot open. Assert parity
-      // above and the field's presence here so the eventual count correction can pass.
       const rows = z.array(z.object({ id: z.string(), experimentCount: z.number().optional() }));
       const row = rows.parse(listed.body).find(({ id }) => id === workbook.id);
-      expect(row?.experimentCount).toEqual(expect.any(Number));
+      expect(row?.experimentCount).toBe(0);
       const page = await expectSameAnswer(
         otherMcp,
         "workbooks.listWorkbooks",
@@ -1657,8 +1680,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       const find = (query: string) =>
         client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
       const exact = await find("workbooks.listWorkbooks");
-      const { inputSchema } = contract.workbooks.listWorkbooks["~orpc"];
-      if (!inputSchema) throw new Error("Missing workbook list input schema");
+      const inputSchema = zWorkbookFilterQuery.extend({
+        filter: z.enum(["my"]).optional().describe("Deprecated alias for scope=related"),
+      });
       expect(exact.isError).not.toBe(true);
       expect(exact.structuredContent).toEqual({
         operations: [
@@ -1707,6 +1731,8 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
 });
 
 describe("internal operation dispatch", () => {
+  const workbookSearch = "/api/v1/search?view=workbook";
+
   async function principal() {
     const id = await app.createTestUser({
       name: "Dispatch Researcher",
@@ -1727,18 +1753,19 @@ describe("internal operation dispatch", () => {
   it("listens on the loopback address only and closes on shutdown", async () => {
     const user = await principal();
     const served = app.module.get(InternalOperationDispatch);
-    await served.get("/api/v1/workbooks", user);
+    await served.get(workbookSearch, user);
     expect(served.address()?.address).toBe("127.0.0.1");
 
     const dispatch = dispatchWith();
-    await expect(dispatch.get("/api/v1/workbooks", user)).resolves.toMatchObject([
-      { name: "Dispatch workbook" },
-    ]);
+    await expect(dispatch.get(workbookSearch, user)).resolves.toMatchObject({
+      view: "workbook",
+      data: [{ name: "Dispatch workbook" }],
+    });
     const port = dispatch.address()?.port;
     expect(dispatch.address()?.address).toBe("127.0.0.1");
     dispatch.onApplicationShutdown();
     expect(dispatch.address()).toBeNull();
-    await expect(fetch(`http://127.0.0.1:${port}/api/v1/workbooks`)).rejects.toThrow();
+    await expect(fetch(`http://127.0.0.1:${port}${workbookSearch}`)).rejects.toThrow();
   });
 
   it("accepts each dispatch value once, for its own path and method only", async () => {
@@ -1751,9 +1778,9 @@ describe("internal operation dispatch", () => {
           response.resume();
           return response.statusCode ?? 0;
         };
-        if (sent.path.endsWith("?mode=other-path")) {
-          statuses.push(await status({ path: "/api/v1/macros" }));
-        } else if (sent.path.endsWith("?mode=post")) {
+        if (sent.path.endsWith("&query=other-path")) {
+          statuses.push(await status({ path: "/api/v1/search?view=macro" }));
+        } else if (sent.path.endsWith("&query=post")) {
           statuses.push(await status({ method: "POST" }));
         } else {
           statuses.push(await status({}), await status({}));
@@ -1764,7 +1791,7 @@ describe("internal operation dispatch", () => {
     const dispatch = new Replaying(app.module.get(HttpAdapterHost));
     try {
       for (const mode of ["other-path", "post", "replay"]) {
-        await expect(dispatch.get(`/api/v1/workbooks?mode=${mode}`, user)).rejects.toThrow(
+        await expect(dispatch.get(`${workbookSearch}&query=${mode}`, user)).rejects.toThrow(
           "The read did not return an answer this tool can pass on.",
         );
       }
@@ -1778,15 +1805,15 @@ describe("internal operation dispatch", () => {
     const user = await principal();
     const dispatch = dispatchWith({ timeoutMs: 1 });
     try {
-      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toMatchObject({
+      await expect(dispatch.get(workbookSearch, user)).rejects.toMatchObject({
         status: 504,
         message:
           "The read took longer than 0.001 seconds. Narrow the request, for example with a search " +
           "term or a page, and try again.",
       });
       await expect(
-        app.module.get(InternalOperationDispatch).get("/api/v1/workbooks", user),
-      ).resolves.toHaveLength(1);
+        app.module.get(InternalOperationDispatch).get(workbookSearch, user),
+      ).resolves.toMatchObject({ view: "workbook", data: [{ name: "Dispatch workbook" }] });
     } finally {
       dispatch.onApplicationShutdown();
     }
@@ -1804,7 +1831,7 @@ describe("internal operation dispatch", () => {
     }
     const dispatch = new BrokenDispatch(app.module.get(HttpAdapterHost));
     try {
-      await expect(dispatch.get("/api/v1/workbooks", user, { signal: caller.signal })).rejects.toBe(
+      await expect(dispatch.get(workbookSearch, user, { signal: caller.signal })).rejects.toBe(
         failure,
       );
     } finally {
@@ -1830,7 +1857,7 @@ describe("internal operation dispatch", () => {
     } as unknown as HttpAdapterHost);
     try {
       await expect(
-        dispatch.get("/api/v1/workbooks", user, { signal: caller.signal }),
+        dispatch.get(workbookSearch, user, { signal: caller.signal }),
       ).rejects.toMatchObject({ status: OPERATION_CANCELLED_STATUS });
     } finally {
       dispatch.onApplicationShutdown();
@@ -1849,7 +1876,7 @@ describe("internal operation dispatch", () => {
     const caller = new AbortController();
     let inner: ServerResponse | undefined;
     const arrived = (request: IncomingMessage, response: ServerResponse) => {
-      if (request.url !== "/api/v1/workbooks") return;
+      if (request.url !== workbookSearch) return;
       inner = response;
       caller.abort();
     };
@@ -1867,7 +1894,7 @@ describe("internal operation dispatch", () => {
     server.on("request", arrived);
     try {
       await expect(
-        dispatch.get("/api/v1/workbooks", user, { signal: caller.signal }),
+        dispatch.get(workbookSearch, user, { signal: caller.signal }),
       ).rejects.toMatchObject({
         message: "The read was cancelled.",
         status: OPERATION_CANCELLED_STATUS,
@@ -1888,7 +1915,7 @@ describe("internal operation dispatch", () => {
     const user = await principal();
     const dispatch = dispatchWith({ maxResponseBytes: 64 });
     try {
-      await expect(dispatch.get("/api/v1/workbooks", user)).rejects.toThrow(
+      await expect(dispatch.get(workbookSearch, user)).rejects.toThrow(
         /larger than .* MiB\. Narrow the request, for example with a search term, a page or a smaller pageSize/,
       );
     } finally {
@@ -1921,7 +1948,7 @@ describe("internal operation dispatch", () => {
       httpAdapter: { getHttpServer: () => failing },
     } as unknown as HttpAdapterHost);
     try {
-      const failed = await dispatch.get("/api/v1/workbooks", user).catch((error: unknown) => error);
+      const failed = await dispatch.get(workbookSearch, user).catch((error: unknown) => error);
       expect(failed).toMatchObject({ status: 502, message: NO_ANSWER });
       expect(JSON.stringify((failed as HttpException).getResponse())).not.toContain("sentinel");
     } finally {

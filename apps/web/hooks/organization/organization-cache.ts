@@ -1,6 +1,6 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
 import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 // Better Auth writes must invalidate the affected oRPC reads as well.
@@ -59,7 +59,7 @@ export function organizationAuthFamilies(): QueryKey[] {
 export function organizationProfileFamilies(): QueryKey[] {
   return [
     orpc.organizations.listMyOrganizations.key(),
-    orpc.organizations.listOrganizations.key(),
+    lists.organizations.listOrganizations.key(),
     orpc.organizations.getOrganization.key(),
     orpc.search.globalSearch.key(),
   ];
@@ -95,7 +95,7 @@ export function organizationTeamGranteeFamilies(): QueryKey[] {
 export function organizationTeamFamilies(): QueryKey[] {
   return [
     // The directory also matches organizations by team name.
-    orpc.organizations.listOrganizations.key(),
+    lists.organizations.listOrganizations.key(),
     orpc.organizations.listOrganizationTeams.key(),
     orpc.search.globalSearch.key(),
     ...organizationTeamGranteeFamilies(),

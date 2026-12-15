@@ -13,7 +13,6 @@ import { GlobalSearchUseCase } from "./application/use-cases/global-search/globa
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { GlobalSearchRepository } from "./core/repositories/global-search.repository";
 import { FetchTools } from "./presentation/fetch.tools";
-import { LegacyListController } from "./presentation/legacy-list.controller";
 import { ResourceListService } from "./presentation/resource-list.service";
 import { SearchController } from "./presentation/search.controller";
 import { SearchTools } from "./presentation/search.tools";
@@ -29,7 +28,7 @@ import { SearchTools } from "./presentation/search.tools";
     IotModule,
     OrganizationModule,
   ],
-  controllers: [SearchController, LegacyListController],
+  controllers: [SearchController],
   providers: [
     GlobalSearchRepository,
     ResourceListService,

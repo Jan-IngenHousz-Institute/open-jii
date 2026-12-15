@@ -64,8 +64,8 @@ function findDeleteButtonForCellWith(text: string) {
 
 beforeEach(() => {
   // Pickers query these on mount.
-  server.mount(contract.protocols.listProtocols, { body: [] });
-  server.mount(contract.macros.listMacros, { body: [] });
+  server.mount("protocol", { body: [] });
+  server.mount("macro", { body: [] });
 });
 
 describe("createDefaultCell", () => {

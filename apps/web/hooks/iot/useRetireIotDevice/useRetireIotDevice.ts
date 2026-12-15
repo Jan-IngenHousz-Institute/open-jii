@@ -1,4 +1,4 @@
-import { orpc } from "@/lib/orpc";
+import { lists, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface RetireIotDeviceProps {
@@ -11,7 +11,7 @@ export const useRetireIotDevice = (props: RetireIotDeviceProps = {}) => {
   return useMutation(
     orpc.iot.retireIotDevice.mutationOptions({
       onSettled: async () => {
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
+        await queryClient.invalidateQueries({ queryKey: lists.iot.listIotDevices.key() });
         await queryClient.invalidateQueries({ queryKey: orpc.iot.getIotDevice.key() });
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroupMembers.key() });
         await queryClient.invalidateQueries({

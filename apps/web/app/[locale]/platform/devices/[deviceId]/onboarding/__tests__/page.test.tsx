@@ -41,7 +41,7 @@ describe("DeviceOnboardingPage", () => {
       body: createIotDeviceDetail({ id: DEVICE_ID, status: "active" }),
     });
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
 
     renderPage();
 
@@ -53,7 +53,7 @@ describe("DeviceOnboardingPage", () => {
       body: createIotDeviceDetail({ id: DEVICE_ID, deviceType: "mobile", status: "active" }),
     });
     server.mount(contract.iot.listDeviceExperiments, { body: [] });
-    server.mount(contract.experiments.listExperiments, { body: [] });
+    server.mount("experiment", { body: [] });
 
     const { container, router } = renderPage();
 

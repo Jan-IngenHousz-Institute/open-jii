@@ -117,7 +117,7 @@ import { server } from "@/test/msw/server";
 import { contract } from "@repo/api";
 
 // Return data
-server.mount(contract.experiments.listExperiments, {
+server.mount("experiment", {
   body: [createExperiment(), createExperiment()],
 });
 

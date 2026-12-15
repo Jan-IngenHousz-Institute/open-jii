@@ -14,7 +14,7 @@ function successRow(serialNumber: string) {
 
 function mountBase(existing: ReturnType<typeof createIotDevice>[] = []) {
   server.mount(contract.iot.listIotDeviceGroups, { body: [] });
-  server.mount(contract.iot.listIotDevices, { body: existing });
+  server.mount("device", { body: existing });
 }
 
 async function pickFamily(user: ReturnType<typeof userEvent.setup>) {
@@ -129,7 +129,7 @@ describe("BulkRegisterIotDevicesDialog", () => {
   it("blocks submission while the registry cannot vouch for the paste", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
-    const registry = server.mount(contract.iot.listIotDevices, { status: 500 });
+    const registry = server.mount("device", { status: 500 });
 
     render(<BulkRegisterIotDevicesDialog open onOpenChange={vi.fn()} />);
 
@@ -168,7 +168,7 @@ describe("BulkRegisterIotDevicesDialog", () => {
     const user = userEvent.setup();
     const group = createIotDeviceGroup({ name: "Greenhouse A" });
     server.mount(contract.iot.listIotDeviceGroups, { body: [group] });
-    server.mount(contract.iot.listIotDevices, { body: [] });
+    server.mount("device", { body: [] });
     const bulk = server.mount(contract.iot.bulkRegisterIotDevices, {
       body: {
         devices: [

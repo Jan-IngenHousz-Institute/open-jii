@@ -39,7 +39,7 @@ function mountGroup(members: ReturnType<typeof createDeviceGroupMember>[]) {
     body: createDeviceGroupDetail({ id: GROUP_ID, name: "Greenhouse A" }),
   });
   server.mount(contract.iot.listIotDeviceGroupMembers, { body: members });
-  server.mount(contract.experiments.listExperiments, {
+  server.mount("experiment", {
     body: [createExperiment({ name: "Field trial" })],
   });
 }

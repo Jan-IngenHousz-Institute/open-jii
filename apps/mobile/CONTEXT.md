@@ -120,8 +120,6 @@ Constructor takes a `transportFactory` so tests inject a fake instead of mocking
 
 `GET /api/v1/search?view=organization&scope=all` returns every public organization and the private ones the caller belongs to. Personal workspaces never appear. The server searches and orders the directory without pagination.
 
-For older servers, the app retries `GET /api/v1/organizations` if a request without a keyword returns 400 or if search returns global results instead of the directory.
-
 ### Membership status
 
 `none | pending_request | member`, carried on every organization read. The only source of the caller's join state; there is no local pending flag and no "my requests" list.
