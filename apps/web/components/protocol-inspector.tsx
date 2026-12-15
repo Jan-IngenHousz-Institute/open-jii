@@ -168,5 +168,3 @@ export function useInspector(
   );
   return { editorProps, inspector };
 }
-
-export { Timeline };

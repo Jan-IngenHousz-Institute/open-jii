@@ -10,7 +10,8 @@ import { createPortal } from "react-dom";
 import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
 import { schedule } from "@repo/multispeq-protocol/schedule";
 
-import { InspectorSlot, Timeline } from "../protocol-inspector";
+import { InspectorSlot } from "../protocol-inspector";
+import { Timeline } from "../protocol-timeline";
 
 // `string` covers the editor's mid-keystroke raw text; otherwise any JSON
 // document, since a protocol's shape is device-defined.

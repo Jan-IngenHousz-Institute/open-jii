@@ -5,7 +5,8 @@ import { readDraft } from "~/lib/protocol-draft";
 
 import { schedule } from "@repo/multispeq-protocol/schedule";
 
-import { Timeline, useInspector } from "./protocol-inspector";
+import { useInspector } from "./protocol-inspector";
+import { Timeline } from "./protocol-timeline";
 
 function Inspector({ text }: { text: string }) {
   const { inspector } = useInspector(readDraft(text, "multispeq"), "multispeq");

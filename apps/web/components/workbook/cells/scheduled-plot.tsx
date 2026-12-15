@@ -14,7 +14,7 @@ import {
   readThemeColor,
 } from "@repo/ui/components/charts/utils";
 
-import { Timeline } from "../../protocol-inspector";
+import { Timeline } from "../../protocol-timeline";
 
 export function ScheduledPlot({
   data,
