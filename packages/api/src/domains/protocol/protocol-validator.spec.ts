@@ -3,6 +3,13 @@ import { describe, it, expect } from "vitest";
 import { checkProtocol } from "./protocol-validator.ts";
 
 describe("checkProtocol", () => {
+  it("recognizes clock resets and zero-valued elapsed time markers", () => {
+    const code = [{ _protocol_set_: [{ s_time: 0 }, { e_time: 0 }, { reset_start_time: 1 }] }];
+    const result = checkProtocol(code, "multispeq", true);
+    expect(result.valid).toBe(true);
+    expect(result.issues).toEqual([]);
+  });
+
   it.each([5, "@s0"])("accepts protocol_until %s while leaving the duration open", (value) => {
     const code = [{ v_arrays: [[5]], set_repeats: 1, _protocol_set_: [{ protocol_until: value }] }];
     const check = checkProtocol(code, "multispeq", true);

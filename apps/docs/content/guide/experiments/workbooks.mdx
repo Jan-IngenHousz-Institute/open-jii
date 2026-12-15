@@ -80,6 +80,17 @@ without connecting a device. Select a repeat to highlight the field it uses.
 For a reference such as `@s0`, select the `v_arrays` path to see the value
 for that repeat.
 
+For long protocols, choose a repeat and block from the list or use the
+arrows to move between blocks. Select a block heading to expand or collapse
+its steps. Each pulse train has a cycle number. Selecting a cycle highlights
+the interval it uses in the code.
+
+Use **Block** to zoom in on a short block. Choose **Cycle** to inspect up
+to eight pulse intervals at once. The numbers in the strip identify the
+LEDs. Move the slider to inspect later pulses, then select **Full run** to
+return to the overview. A plus sign marks a relative duration when an
+earlier wait makes the exact start time uncertain.
+
 Select a finding to jump to the line. **Review suggestion** shows a proposed
 rename before you apply it. You can undo the rename. If the JSON is incomplete,
 **Run all** stops at that cell and keeps the previous result. Fix the draft
@@ -127,6 +138,28 @@ and steps is uncertain. **JSON** keeps the original
 values. Older results retain their original timing calculation. A pinned
 workbook uses its saved protocol definition. Inline JSON or YAML command
 outputs use the command stored in the cell.
+
+### Compare calculated and measured time
+
+The device returns clock markers only when the protocol requests them.
+For a comparison, put a separate `{"label":"Start","e_time":0}` block
+before the steps of interest and a separate `{"label":"End","e_time":0}`
+block after them. Use one pair per repeat. Changing the protocol cannot
+add markers to an earlier result.
+
+**First to last marker** includes gaps between repeats. Each row in the
+table covers just the steps between that repeat's two markers. A **Known
+subtotal** can be shorter than the measured time because sensor work and
+interactions can take additional time. **Elapsed incl. transfer** measures
+how long the workbook waited for the response.
+
+The comparison requires the saved run's protocol, matching device and
+matching result rows. Older results with compatible markers can still show
+the measured span. If the device clock resets, openJII keeps the markers
+and omits the span. Markers do not establish timestamps for individual
+detector readings.
+
+### Ambit traces
 
 Ambit `ambit.trace/3` results supply their own timestamps or sampling intervals.
 The main plot shows **Fluorescence / reference**, dividing the 630 nm signal by

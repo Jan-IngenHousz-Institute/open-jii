@@ -1307,7 +1307,6 @@
       "cancel": "Abbrechen",
       "undo": "Schlüsseländerung rückgängig machen",
       "line": "Zeile",
-      "more": "Mehr anzeigen",
       "passed": "Entwurf geprüft",
       "paused": "Ausführung pausiert. Entwurf prüfen.",
       "mismatch": "Andere Gerätefamilie. Übersprungen.",
@@ -1335,7 +1334,27 @@
       "inferred": "Geplante Zeit · Intervallmitten",
       "indexOnly": "Der Zeitplan ordnet diese Messwerte zeitlich nicht zuverlässig zu.",
       "unmatched": "Nicht zugeordnete Datensätze",
-      "markers": "Gerätezeitmarken"
+      "markers": "Gerätezeitmarken",
+      "all": "Gesamter Ablauf",
+      "block": "Block",
+      "average": "Mittelung",
+      "zoom": "Zoom",
+      "intervals": "Pulsintervalle",
+      "detectors": "Detektoren",
+      "previousBlock": "Vorheriger Block",
+      "nextBlock": "Nächster Block",
+      "goToBlock": "Zum Block springen",
+      "deviceSpan": "Erste bis letzte Zeitmarke",
+      "measured": "Gemessen",
+      "host": "Dauer inkl. Übertragung",
+      "spanHelp": "Die Gerätemessung enthält die Pausen zwischen den Wiederholungen.",
+      "brackets": "Jede Zeile vergleicht die Zeit zwischen zwei Marken dieser Wiederholung. Die Auflösung beträgt 1 ms.",
+      "partialHelp": "Die Zwischensumme schließt Schritte mit unbekannter Dauer aus.",
+      "noSpan": "Zur Zeitmessung auf dem Gerät sind zwei kompatible e_time-Zeitmarken nötig.",
+      "set": "Satz",
+      "deviceWaits": "Wartezeiten am Gerät · Schritte ansehen",
+      "range": "Bereich",
+      "timeline": "Schritt auf der Zeitachse auswählen"
     }
   }
 }

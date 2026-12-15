@@ -105,6 +105,7 @@ function DataTabs({
   protocolCode,
   protocolLoading,
   timing,
+  hostMs,
   verified,
 }: {
   data: unknown;
@@ -116,6 +117,7 @@ function DataTabs({
   protocolCode?: unknown;
   protocolLoading?: boolean;
   timing?: OutputCellType["timing"];
+  hostMs?: number;
   verified?: boolean;
 }) {
   const { t } = useTranslation("workbook");
@@ -123,7 +125,7 @@ function DataTabs({
   // Measurement payloads are mostly long sample arrays, so the layout matters
   // here as much as it does for protocol code. Copy takes what is on screen.
   const jsonText = useMemo(() => formatJson(data, { style }), [data, style]);
-  const hasMultispeq = useMemo(() => isMultispeqOutput(data), [data]);
+  const hasMultispeq = useMemo(() => !!timing || isMultispeqOutput(data), [data, timing]);
   const ambitTraces = useMemo(() => findAmbitTraces(data), [data]);
   const showTimeseries = hasMultispeq || ambitTraces.length > 0;
   return (
@@ -158,6 +160,7 @@ function DataTabs({
           <OutputCellTimeseries
             data={data}
             hasMultispeq={hasMultispeq}
+            hostMs={hostMs}
             ambitTraces={ambitTraces}
             protocolCode={protocolCode}
             timing={timing}
@@ -473,6 +476,7 @@ export function OutputCellComponent({
                 <>
                   <DataTabs
                     data={cell.data}
+                    hostMs={cell.executionTime}
                     copy={copy}
                     copied={copied}
                     onChartClick={handleChartClick}

@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 
-import { schedule } from "./schedule.ts";
+import { matchesProfile, schedule } from "./schedule.ts";
+
+it("requires both device revisions for the offline profile", () => {
+  const device = { firmwareVersion: "3.211", raw: { device_version: 2 } };
+  expect(matchesProfile(device)).toBe(true);
+  expect(matchesProfile({ ...device, raw: { device_version: "2" } })).toBe(true);
+  expect(matchesProfile({ ...device, raw: { device_version: 1 } })).toBe(false);
+  expect(matchesProfile({ ...device, firmwareVersion: "2.345" })).toBe(false);
+  expect(matchesProfile()).toBe(false);
+});
 
 const probe = {
   label: "Probe",
@@ -28,6 +37,29 @@ it("bounds work and preserves downstream uncertainty", () => {
   const plan = schedule(fixture({ par_led_start_on_open: 1 }));
   expect(plan).toMatchObject({ partial: true, totalUs: 60000 });
   expect(plan.steps[plan.steps.length - 1]?.startUs).toBeNull();
+});
+it("retains explicit clock boundaries by repeat even when absolute start times are unknown", () => {
+  const { records } = schedule([
+    {
+      set_repeats: 2,
+      v_arrays: [[1000, 2000]],
+      _protocol_set_: [
+        { e_time: 0 },
+        { ...probe, environmental: [["thp"]], protocols_delay: 30 },
+        { e_time: 0, measurements_delay: 5 },
+      ],
+    },
+  ]);
+  expect(records.map((r) => [r.repeat, r.markerKnownUs])).toEqual([
+    [0, 0],
+    [0, undefined],
+    [0, 40000],
+    [1, 45000],
+    [1, undefined],
+    [1, 95000],
+  ]);
+  expect(records[3].path).toBe("/0/_protocol_set_/0");
+  expect(schedule([{ e_time: 0 }]).records[0].path).toBe("/0");
 });
 it("warns without changing negative drive or LED 0", () => {
   const p = schedule(
@@ -210,4 +242,44 @@ it("recognizes thp aliases and flags missing analog arguments", () => {
   expect(p.issues.filter((i) => i.rule === "multispeq.sensor").map((i) => i.path)).toEqual([
     "/0/environmental/2",
   ]);
+});
+
+it("counts #l references and each programmed pre-illumination duration", () => {
+  const plan = schedule([
+    {
+      v_arrays: [[1000, 2000]],
+      set_repeats: "#l0",
+      _protocol_set_: [{ ...probe, pre_illumination: [[3, 80, [10, 20]]] }],
+    },
+  ]);
+  expect(plan).toMatchObject({
+    totalUs: 90000,
+    illuminationUs: 60000,
+    pulseUs: 30000,
+    partial: false,
+  });
+});
+
+it("marks malformed blocks, missing pulses and runtime waits without losing known work", () => {
+  const plan = schedule([
+    {
+      _protocol_set_: [
+        null,
+        { pulses: [], protocols_pre_delay: -1 },
+        { pre_illumination: [3, 80, "dynamic"] },
+        { ...probe, pulse_distance: [1000] },
+      ],
+    },
+    {},
+  ]);
+  expect(plan.partial).toBe(true);
+  expect(plan.totalUs).toBe(10000);
+  expect(plan.issues.map((i) => i.rule)).toEqual(
+    expect.arrayContaining([
+      "multispeq.layout",
+      "multispeq.field.missing",
+      "multispeq.runtime",
+      "multispeq.serial",
+    ]),
+  );
 });

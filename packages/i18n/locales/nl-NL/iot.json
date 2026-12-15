@@ -1307,7 +1307,6 @@
       "cancel": "Annuleren",
       "undo": "Sleutelwijziging ongedaan maken",
       "line": "Regel",
-      "more": "Meer tonen",
       "passed": "Concept gecontroleerd",
       "paused": "Uitvoering gepauzeerd. Controleer het concept.",
       "mismatch": "Overgeslagen wegens afwijkende apparaatfamilie.",
@@ -1335,7 +1334,27 @@
       "inferred": "Geplande tijd · midden van elk interval",
       "indexOnly": "Het tijdschema geeft geen betrouwbare tijdstippen voor deze metingen.",
       "unmatched": "Niet-gekoppelde meetreeksen",
-      "markers": "Tijdmarkeringen van het apparaat"
+      "markers": "Tijdmarkeringen van het apparaat",
+      "all": "Hele meting",
+      "block": "Blok",
+      "average": "Middeling",
+      "zoom": "Zoom",
+      "intervals": "Pulsintervallen",
+      "detectors": "Detectoren",
+      "previousBlock": "Vorig blok",
+      "nextBlock": "Volgend blok",
+      "goToBlock": "Ga naar blok",
+      "deviceSpan": "Eerste tot laatste tijdmarkering",
+      "measured": "Gemeten",
+      "host": "Duur incl. overdracht",
+      "spanHelp": "De apparaattijd omvat de pauzes tussen herhalingen.",
+      "brackets": "Elke rij vergelijkt de tijd tussen twee markeringen in die herhaling. De resolutie is 1 ms.",
+      "partialHelp": "Het subtotaal sluit stappen met onbekende duur uit.",
+      "noSpan": "Voor de apparaattijd zijn twee compatibele e_time-markeringen nodig.",
+      "set": "Set",
+      "deviceWaits": "Wachttijd van apparaat · Stappen bekijken",
+      "range": "Bereik",
+      "timeline": "Kies een stap op de tijdlijn"
     }
   }
 }

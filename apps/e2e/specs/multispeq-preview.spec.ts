@@ -106,3 +106,44 @@ test("a broken edit immediately disables Next and Run on an identified board", a
   await next.click();
   await expect(editor).not.toBeVisible();
 });
+
+test("the timing picker keeps focus across block pages and zooms to a late cycle", async ({
+  page,
+}) => {
+  await openWizard(page);
+  const probe = {
+    label: "Late probe",
+    pulses: [2, 20],
+    pulse_distance: [1000, 2000],
+    pulsed_lights: [[3], [3]],
+    nonpulsed_lights_brightness: [[0], [0]],
+    pulse_length: [[30], [30]],
+    pulsed_lights_brightness: [[80], [80]],
+    detectors: [[1], [1]],
+  };
+  await enterPulseExample(
+    page,
+    JSON.stringify(
+      [{ set_repeats: 101, _protocol_set_: [probe, { label: "End", do_once: -1, e_time: 0 }] }],
+      null,
+      2,
+    ),
+  );
+  const next = page.getByRole("button", { name: "Next block" });
+  const picker = page.getByRole("combobox", { name: "Go to block" });
+  await picker.selectOption("99");
+  await next.click();
+  await expect(next).toBeFocused();
+  await expect(picker).toHaveValue("100");
+  await expect(page.locator(".cm-activeLine")).toContainText("Late probe");
+  await page.getByRole("button", { name: /Cycle 2 · Pulse train/ }).click();
+  await expect(page.locator(".cm-activeLine")).toContainText("2000");
+  await page.getByRole("button", { name: "Cycle", exact: true }).click();
+  await page.getByRole("slider", { name: "Pulse intervals" }).press("End");
+  await expect(page.getByText("LED · Pulse intervals 13–20 / 20")).toBeVisible();
+  await next.click();
+  await expect(page.getByRole("button", { name: "Full run" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});

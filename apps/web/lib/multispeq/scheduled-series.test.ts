@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { zOutputCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
-import { scheduledSeries } from "./scheduled-series";
+import { deviceTiming, scheduledSeries } from "./scheduled-series";
 
 const code = [
   {
@@ -69,4 +69,157 @@ it("falls back to order for omitted repeats, uncertain profiles or wrong counts"
     scheduledSeries({ set: [...set.slice(0, 3), { label: "Probe", data_raw: [1] }] }, timing, true)
       .matched,
   ).toBe(false);
+});
+
+const bracketed = {
+  ...timing,
+  code: [
+    {
+      set_repeats: 2,
+      v_arrays: [[5052, 17296]],
+      _protocol_set_: [
+        { label: "start_time", protocols_delay: 100 },
+        { label: "start_time", e_time: 0 },
+        { autogain: [[1, 1, 1, 10, 50000]], do_once: 1 },
+        {
+          ...code[0]._protocol_set_[0],
+          pulse_distance: [1000],
+          protocols_delay: 0,
+          pre_illumination: [2, 50, "@s0"],
+          environmental: [["thp"]],
+        },
+        { label: "SPAD", spad: [1], do_once: -1 },
+        { label: "end_time", e_time: 0 },
+        { label: "end_time", measurements_delay: 50 },
+      ],
+    },
+  ],
+};
+const measured = [
+  [1000, 10378],
+  [10385, 29497],
+].flatMap(([start, end], s) => [
+  { s, label: "start_time", data_raw: [] },
+  { s, label: "start_time", e_time: [0, start] },
+  s === 0 ? { s, data_raw: [] } : { s },
+  { s, label: "Probe", data_raw: set[0].data_raw },
+  s === 1 ? { s, label: "SPAD", data_raw: [] } : { s },
+  { s, label: "end_time", e_time: [0, end] },
+  { s, label: "end_time", data_raw: [] },
+]);
+
+it("compares only explicit brackets of partial repeats while preserving device gaps and index order", () => {
+  const series = scheduledSeries({ sample: [{ set: measured }] }, bracketed, true);
+  expect(series.matched).toBe(false);
+  expect(series.unmatched).toBe(0);
+  expect(series.values).toHaveLength(20);
+  expect(series.positions).toEqual([]);
+  expect(series.clock).toEqual({
+    markers: [null, 1000, null, null, 10378, null, null, 10385, null, null, 29497, null],
+    spanMs: 28497,
+    intervals: [
+      { repeat: 0, measuredMs: 9378, knownMs: 5062 },
+      { repeat: 1, measuredMs: 19112, knownMs: 17306 },
+    ],
+  });
+});
+it("keeps measured spans independent of unverified schedules and legacy scalar markers", () => {
+  const data = { sample_raw: JSON.stringify([{ set: measured }]) };
+  expect(deviceTiming(data)).toMatchObject({ spanMs: 28497, intervals: [] });
+  expect(scheduledSeries(data, bracketed, false).clock).toMatchObject({
+    spanMs: 28497,
+    intervals: [],
+  });
+  expect(scheduledSeries(data, { ...bracketed, profile: "other" }, true).clock.intervals).toEqual(
+    [],
+  );
+  expect(deviceTiming([{ e_time: 0 }, { data_raw: [1] }, { e_time: 95 }])).toEqual({
+    markers: [0, null, 95],
+    spanMs: 95,
+    intervals: [],
+  });
+  expect(deviceTiming({ set })).toEqual({ markers: [12, 15, 0, 9], intervals: [] });
+});
+
+it.each([
+  null,
+  [0],
+  [0, 11, 0],
+  [0, "11"],
+  [0, -1],
+  [0, Infinity],
+  [0, 1.5],
+  [-1, 11],
+  [1, 11],
+  [0, 9],
+  11,
+])("does not bridge a malformed, incompatible or reset device clock (%j)", (invalid) => {
+  const rows = [{ e_time: [0, 10] }, { e_time: invalid }, { e_time: [0, 20] }];
+  expect(deviceTiming({ set: rows }).spanMs).toBeUndefined();
+});
+it("does not span separate sets, rollover, absent markers or ambiguous repeated rows", () => {
+  expect(deviceTiming({ sample_raw: "[" })).toEqual({ markers: [], intervals: [] });
+  expect(deviceTiming([{ set: [{ e_time: 1 }] }, { set: [{ e_time: 3 }] }]).spanMs).toBeUndefined();
+  expect(deviceTiming([{ e_time: [0, 4294967295] }, { e_time: [0, 0] }]).spanMs).toBeUndefined();
+  expect(deviceTiming({ set: [{ label: "start_time" }, { label: "end_time" }] })).toEqual({
+    markers: [null, null],
+    intervals: [],
+  });
+  const mismatch = (i: number, replacement: object) =>
+    scheduledSeries(
+      { set: measured.map((row, j) => (j === i ? replacement : row)) },
+      bracketed,
+      true,
+    ).clock;
+  expect(mismatch(1, { s: 0, label: "start_time" }).spanMs).toBeUndefined();
+  expect(mismatch(0, { ...measured[0], e_time: [0, 10] }).intervals).toEqual([]);
+  expect(mismatch(3, { ...measured[3], data_raw: [1] }).intervals).toEqual([]);
+  expect(mismatch(3, { ...measured[3], label: "other" }).intervals).toEqual([]);
+  expect(mismatch(8, { ...measured[8], s: 0 }).intervals).toEqual([]);
+  expect(scheduledSeries({ set: measured.slice(0, 7) }, bracketed, true).clock.intervals).toEqual(
+    [],
+  );
+});
+
+it("does not compare clock readings across repeats or within a repeated marker block", () => {
+  const ticks = [{ e_time: [25, 100] }, { e_time: [25, 120] }];
+  for (const header of [
+    { set_repeats: 2, _protocol_set_: [{ e_time: 0 }] },
+    { _protocol_set_: [{ e_time: 0, protocol_repeats: 2 }] },
+    { _protocol_set_: [{ e_time: 0, protocols_pre_delay: 12 }, { e_time: 0 }] },
+  ]) {
+    expect(scheduledSeries(ticks, { ...timing, code: [header] }, true).clock).toEqual({
+      markers: [100, 120],
+      spanMs: 20,
+      intervals: [],
+    });
+  }
+});
+
+it("keeps all readings on index for a complete but unverified schedule", () => {
+  const series = scheduledSeries({ set }, timing, false);
+  expect(series.positions).toEqual([]);
+  expect(series.values).toHaveLength(40);
+});
+
+it("treats a flat sequence as one set and preserves independent clock evidence on mismatches", () => {
+  const run = {
+    ...timing,
+    code: [
+      { e_time: 0 },
+      { ...code[0]._protocol_set_[0], pulse_distance: [1000], protocols_delay: 0 },
+      { e_time: 0 },
+    ],
+  };
+  const rows = [
+    { e_time: [0, 12] },
+    { label: "Probe", data_raw: set[0].data_raw },
+    { e_time: [0, 32] },
+  ];
+  const result = scheduledSeries({ set: rows }, run, true);
+  expect(result.matched).toBe(true);
+  expect(result.clock.intervals).toEqual([{ repeat: 0, knownMs: 10, measuredMs: 20 }]);
+  const extra = scheduledSeries({ set: [{}, ...rows] }, run, true);
+  expect(extra.clock).toMatchObject({ spanMs: 20, intervals: [] });
+  expect(extra.matched).toBe(false);
 });

@@ -1307,7 +1307,6 @@
       "cancel": "Cancel",
       "undo": "Undo key change",
       "line": "Line",
-      "more": "Show more",
       "passed": "Draft checks passed",
       "paused": "Run paused. Check the draft.",
       "mismatch": "Skipped because the device family differs.",
@@ -1335,7 +1334,27 @@
       "inferred": "Scheduled time · interval midpoints",
       "indexOnly": "The schedule can’t reliably place these readings in time.",
       "unmatched": "Unmatched records",
-      "markers": "Device clock markers"
+      "markers": "Device clock markers",
+      "all": "Full run",
+      "block": "Block",
+      "average": "Average",
+      "zoom": "Zoom",
+      "intervals": "Pulse intervals",
+      "detectors": "Detectors",
+      "previousBlock": "Previous block",
+      "nextBlock": "Next block",
+      "goToBlock": "Go to block",
+      "deviceSpan": "First to last marker",
+      "measured": "Measured",
+      "host": "Elapsed incl. transfer",
+      "spanHelp": "The device span includes gaps between repeats.",
+      "brackets": "Each row compares the work between two markers in that repeat. Device resolution is 1 ms.",
+      "partialHelp": "The subtotal excludes steps with unknown durations.",
+      "noSpan": "Two compatible e_time markers are needed to measure device time.",
+      "set": "Set",
+      "deviceWaits": "Device waits · View steps",
+      "range": "Range",
+      "timeline": "Select a step on the timeline"
     }
   }
 }

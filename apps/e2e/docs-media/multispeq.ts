@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 // Keep the interval reference and the waits visible together in the editor.
 export const pulseExample = `[
@@ -26,7 +27,9 @@ export async function enterPulseExample(page: Page, code = pulseExample) {
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Pulse interval test");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   const editor = page.locator('.cm-content[contenteditable="true"]');
-  await editor.click();
+  // Wait for CodeMirror's starter text, then replace it without a pending mouse selection.
+  await expect(editor).toHaveText(/\[\s*\{\s*\}\s*\]/);
+  await editor.focus();
   await editor.press("ControlOrMeta+a");
   await page.keyboard.insertText(code);
   return editor;

@@ -1,9 +1,13 @@
 import { render } from "@/test/test-utils";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { describe, expect, it, vi } from "vitest";
 
+import type { CodeEditorProps } from "../code-editor-view";
 import { CodeEditorView } from "../code-editor-view";
 
 interface CodeMirrorProps {
+  onCreateEditor: (view: EditorView) => void;
   onChange: (value: string) => void;
   basicSetup: object;
   extensions: unknown[];
@@ -52,4 +56,32 @@ describe("CodeEditorView", () => {
     expect(secondChange).toHaveBeenCalledWith("[]");
     expect(firstChange).not.toHaveBeenCalled();
   });
+});
+
+it("replays pending selections without focus and refuses writes to stale or read-only text", () => {
+  const value = '[{"label":"Probe"}]';
+  const range = { from: 11, to: 16 };
+  const action: NonNullable<CodeEditorProps["action"]> = {
+    current: null,
+    pending: { text: value, range, focus: false },
+  };
+  render(<CodeEditorView language="json" value={value} action={action} />);
+  const view = new EditorView({ doc: value, parent: document.body });
+  try {
+    codeMirror.props.at(-1)?.onCreateEditor(view);
+    expect(action.pending).toBeUndefined();
+    expect(view.hasFocus).toBe(false);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(
+      "Probe",
+    );
+    expect(action.current?.("[]", range, "other")).toBe(false);
+    expect(action.current?.(value, range, "Test")).toBe(true);
+    expect(view.state.doc.toString()).toBe('[{"label":"Test"}]');
+    view.setState(EditorState.create({ doc: value, extensions: [EditorState.readOnly.of(true)] }));
+    expect(action.current?.(value, range, "other")).toBe(false);
+    expect(action.current?.(value, range)).toBe(true);
+  } finally {
+    view.destroy();
+  }
+  expect(action.current?.(value, range)).toBe(false);
 });

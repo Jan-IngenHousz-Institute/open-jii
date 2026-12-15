@@ -18,7 +18,7 @@ export const headerFields = [
   "protocol_id",
 ];
 export const blockFields =
-  `label averages averages_delay protocols protocols_delay measurements measurements_delay pulses pulsesize pulsedistance pulse_distance pulse_length act_background_light act1_lights act2_lights pulsed_lights nonpulsed_lights meas_lights act_intensities cal_intensities meas_intensities pulsed_lights_brightness nonpulsed_lights_brightness detectors environmental spad get_blank_cal get_ir_baseline get_offset autogain pre_illumination tcs_to_act par_led_start_on_open par_led_start_on_close energy_save_timeout energy_min_wake_time do_once do_when number_samples dw protocol_repeats recall indicator gs_air protocols_pre_delay set_light_intensity pulses_delay set_air_flow bleed_correction protocol_averages check_battery led_persist open_close_start indicate_red indicate_green set_led_delay message e_time hello inc_ri mlx protocol_until`.split(
+  `label averages averages_delay protocols protocols_delay measurements measurements_delay pulses pulsesize pulsedistance pulse_distance pulse_length act_background_light act1_lights act2_lights pulsed_lights nonpulsed_lights meas_lights act_intensities cal_intensities meas_intensities pulsed_lights_brightness nonpulsed_lights_brightness detectors environmental spad get_blank_cal get_ir_baseline get_offset autogain pre_illumination tcs_to_act par_led_start_on_open par_led_start_on_close energy_save_timeout energy_min_wake_time do_once do_when number_samples dw protocol_repeats recall indicator gs_air protocols_pre_delay set_light_intensity pulses_delay set_air_flow bleed_correction protocol_averages check_battery led_persist open_close_start indicate_red indicate_green set_led_delay message e_time s_time reset_start_time hello inc_ri mlx protocol_until`.split(
     " ",
   );
 const integerFields = new Set([
@@ -80,6 +80,10 @@ export interface Span {
 }
 export interface Occurrence {
   label: string;
+  path: string;
+  repeat: number;
+  // Cumulative known work is still available after a device-dependent step.
+  markerKnownUs?: number;
   first: number;
   end: number;
   samples: number;
@@ -359,7 +363,15 @@ export function schedule(input: unknown) {
         for (inner = 0; inner < repeats; inner++) {
           work();
           average = cycle = 0;
-          const record = { first: steps.length, end: steps.length, label, samples: 0 };
+          const record: Occurrence = {
+            first: steps.length,
+            end: steps.length,
+            label,
+            path,
+            repeat,
+            samples: 0,
+          };
+          if ("e_time" in b) record.markerKnownUs = totalUs;
           records.push(record);
           for (const key of [
             "par_led_start_on_close",

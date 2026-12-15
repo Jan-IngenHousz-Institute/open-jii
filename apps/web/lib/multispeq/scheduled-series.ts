@@ -1,7 +1,12 @@
 import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
+import type { Occurrence, Schedule } from "@repo/multispeq-protocol/schedule";
 import { MODEL, PROFILE, schedule } from "@repo/multispeq-protocol/schedule";
 
-import { extractMeasurement } from "./detect";
+interface DeviceTiming {
+  markers: (number | null)[];
+  spanMs?: number;
+  intervals: { repeat: number; measuredMs: number; knownMs?: number }[];
+}
 
 function record(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v)
@@ -9,9 +14,22 @@ function record(v: unknown): Record<string, unknown> {
     : {};
 }
 
-export function scheduledSeries(data: unknown, timing: RunTiming, verified: boolean) {
-  const plan = schedule(timing.code);
-  const raw = extractMeasurement(data)?.sample_raw;
+// A marker-only measurement need not contain any data_raw arrays.
+function measurement(data: unknown) {
+  const wrapper = record(data);
+  let raw: unknown =
+    wrapper.sample_raw ?? wrapper.sample ?? (Array.isArray(wrapper.set) ? [wrapper] : data);
+  if (typeof wrapper.sample_raw === "string") {
+    try {
+      raw = JSON.parse(wrapper.sample_raw);
+    } catch {
+      raw = [];
+    }
+  }
+  const multipleSets =
+    Array.isArray(raw) &&
+    raw.length > 1 &&
+    raw.some((item: unknown) => Array.isArray(record(item).set));
   const rows = (Array.isArray(raw) ? raw : [])
     .flatMap((v: unknown) => {
       const row = record(v);
@@ -22,19 +40,102 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
       (row) =>
         !(Object.keys(row).length === 1 && Number.isSafeInteger(row.s) && Number(row.s) >= 0),
     );
+  return { rows, multipleSets };
+}
+
+function counter(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function marker(value: unknown) {
+  if (counter(value)) return { base: null, ms: value };
+  if (Array.isArray(value) && value.length === 2 && counter(value[0]) && counter(value[1])) {
+    return { base: value[0], ms: value[1] };
+  }
+}
+
+function clockFor(
+  { rows, multipleSets }: ReturnType<typeof measurement>,
+  plan?: Schedule,
+): DeviceTiming {
+  const ticks = rows.map((row) => marker(row.e_time));
+  const clock: DeviceTiming = { markers: ticks.map((t) => t?.ms ?? null), intervals: [] };
+  if (multipleSets || (plan && rows.length !== plan.records.length)) return clock;
+  const groups = new Map<number, { ms: number; record: Occurrence }[]>();
+  let first: number | undefined;
+  let previous: ReturnType<typeof marker>;
+  for (const [i, tick] of ticks.entries()) {
+    const expected = plan?.records[i];
+    if (expected && (expected.markerKnownUs !== undefined) !== !!tick) return clock;
+    if (!tick) {
+      if ("e_time" in rows[i]) return clock;
+      continue;
+    }
+    if (previous && (previous.base !== tick.base || tick.ms < previous.ms)) return clock;
+    if (previous && first === undefined) first = previous.ms;
+    previous = tick;
+    if (expected) {
+      const group = groups.get(expected.repeat) ?? [];
+      group.push({ ms: tick.ms, record: expected });
+      groups.set(expected.repeat, group);
+    }
+  }
+  if (first === undefined || !previous) return clock;
+  clock.spanMs = previous.ms - first;
+
+  // Only standalone markers delimit an unambiguous slice of scheduled work.
+  for (const [repeat, group] of groups) {
+    if (group.length !== 2) continue;
+    const [{ ms: start, record: a }, { ms: end, record: b }] = group;
+    if (
+      a.path === b.path ||
+      a.first !== a.end ||
+      b.first !== b.end ||
+      a.markerKnownUs === undefined ||
+      b.markerKnownUs === undefined
+    )
+      continue;
+    clock.intervals.push({
+      repeat,
+      measuredMs: end - start,
+      knownMs: (b.markerKnownUs - a.markerKnownUs) / 1000,
+    });
+  }
+  return clock;
+}
+
+export function deviceTiming(data: unknown): DeviceTiming {
+  return clockFor(measurement(data));
+}
+
+export function scheduledSeries(data: unknown, timing: RunTiming, verified: boolean) {
+  const plan = schedule(timing.code);
+  const input = measurement(data);
+  const { rows } = input;
+  const comparable =
+    verified &&
+    timing.model === MODEL &&
+    timing.profile === PROFILE &&
+    Array.isArray(timing.code) &&
+    (timing.code.length === 1 ||
+      timing.code.every((item: unknown) => !("_protocol_set_" in record(item)))) &&
+    !input.multipleSets &&
+    !plan.issues.some(
+      (issue) => issue.rule === "multispeq.limit" || issue.rule === "multispeq.layout",
+    );
+  const timed = comparable && !plan.partial && plan.issues.length === 0;
   const values: number[] = [],
     positions: number[] = [],
-    markers: (number | null)[] = [],
     channels: string[] = [];
   let unmatched = Math.abs(rows.length - plan.records.length);
   rows.forEach((row, i) => {
     const readings: unknown[] = Array.isArray(row.data_raw) ? row.data_raw : [];
     const expected = plan.records[i];
-    markers.push(typeof row.e_time === "number" ? row.e_time : null);
     for (const v of readings) if (typeof v === "number" && Number.isFinite(v)) values.push(v);
     if (i >= plan.records.length) return;
     if (
       (row.label ?? "") !== expected.label ||
+      ("s" in row && row.s !== expected.repeat) ||
       readings.length !== expected.samples ||
       !readings.every(Number.isFinite) ||
       (!Array.isArray(row.data_raw) && row.data_raw !== undefined)
@@ -42,6 +143,7 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
       unmatched++;
       return;
     }
+    if (!timed) return;
     for (const step of plan.steps.slice(expected.first, expected.end)) {
       if (
         step.kind !== "pulse" ||
@@ -62,15 +164,18 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
         });
     }
   });
-  const matched =
-    verified &&
-    timing.model === MODEL &&
-    timing.profile === PROFILE &&
-    Array.isArray(timing.code) &&
-    timing.code.length === 1 &&
-    !plan.partial &&
-    plan.issues.length === 0 &&
-    unmatched === 0 &&
-    values.length === positions.length;
-  return { matched, values, positions, markers, channels, unmatched, plan };
+  const aligned = comparable && unmatched === 0;
+  const clock = clockFor(input, aligned ? plan : undefined);
+  const matched = timed && unmatched === 0 && values.length === positions.length;
+  return {
+    matched,
+    comparable: aligned,
+    values,
+    positions,
+    markers: clock.markers,
+    clock,
+    channels,
+    unmatched,
+    plan,
+  };
 }

@@ -94,6 +94,8 @@ const block = z
     set_led_delay: z.array(z.array(integer)),
     message: z.array(z.array(z.string())),
     e_time: integer,
+    s_time: integer,
+    reset_start_time: integer,
     hello: z.array(integer),
     inc_ri: integer,
     mlx: integer,

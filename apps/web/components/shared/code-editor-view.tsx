@@ -166,10 +166,11 @@ export type EditorAction = (
   text: string,
   range: { from: number; to: number },
   insert?: string,
+  focus?: boolean,
 ) => boolean;
 export interface CodeEditorProps {
   action?: React.RefObject<EditorAction | null> & {
-    pending?: { text: string; range: { from: number; to: number } };
+    pending?: { text: string; range: { from: number; to: number }; focus?: boolean };
   };
   extraExtensions?: Extension[];
   value: string;
@@ -285,7 +286,7 @@ export function CodeEditorView({
   const handleCreateEditor = useCallback(
     (view: EditorView) => {
       if (action)
-        action.current = (text, { from, to }, insert) => {
+        action.current = (text, { from, to }, insert, focus = true) => {
           if (
             !view.dom.isConnected ||
             view.state.doc.toString() !== text ||
@@ -295,16 +296,19 @@ export function CodeEditorView({
           view.dispatch({
             changes: insert === undefined ? undefined : { from, to, insert },
             selection: { anchor: from, head: insert === undefined ? to : from + insert.length },
-            scrollIntoView: true,
+            scrollIntoView: focus,
             userEvent: insert === undefined ? "select" : "input.complete",
           });
-          view.focus();
+          if (focus) view.focus();
+          // Preview navigation must keep both keyboard focus and the page in place.
+          else
+            view.scrollDOM.scrollTop = view.lineBlockAt(from).top - view.scrollDOM.clientHeight / 2;
           return true;
         };
       if (action?.pending) {
-        const { text, range } = action.pending;
+        const { text, range, focus } = action.pending;
         action.pending = undefined;
-        action.current?.(text, range);
+        action.current?.(text, range, undefined, focus);
       }
       if (hasLinting) {
         setTimeout(() => forceLinting(view), 100);
