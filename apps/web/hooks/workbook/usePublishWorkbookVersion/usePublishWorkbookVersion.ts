@@ -1,5 +1,6 @@
 import { getOrpcError, orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { flushProtocols, UnsavedProtocolEdits } from "~/lib/protocol-code-registry";
 
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -19,6 +20,9 @@ export function usePublishWorkbookVersion(options: UsePublishWorkbookVersionOpti
 
   return useMutation(
     orpc.workbooks.publishWorkbookVersion.mutationOptions({
+      onMutate: async ({ id }) => {
+        await flushProtocols(id);
+      },
       onSuccess: (...args) => {
         const [published] = args;
         toast({ description: t("workbooks.versionPublished", { version: published.version }) });
@@ -27,9 +31,12 @@ export function usePublishWorkbookVersion(options: UsePublishWorkbookVersionOpti
       onError: (...args) => {
         const [error] = args;
         toast({
-          description: getOrpcError(error)
-            ? t("workbooks.publishVersionFailed")
-            : t("common.errors.serverError"),
+          description:
+            error instanceof UnsavedProtocolEdits
+              ? t("workbooks.unsavedProtocols")
+              : getOrpcError(error)
+                ? t("workbooks.publishVersionFailed")
+                : t("common.errors.serverError"),
           variant: "destructive",
         });
         options.onError?.(...args);

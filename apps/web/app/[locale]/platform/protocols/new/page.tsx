@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: NewProtocolPageProps): Promis
 
 export default function NewProtocolPage() {
   return (
-    <PageContainer width="reading" className="space-y-6">
+    <PageContainer width="wide" className="space-y-6">
       <NewProtocolForm />
     </PageContainer>
   );

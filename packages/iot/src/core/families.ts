@@ -4,8 +4,8 @@
  * and the `sensor_family` pg enum in @repo/database; @repo/iot stays
  * dependency-free, so the list is duplicated rather than imported. "ambyte" is
  * absent because @repo/iot has no Ambyte identification handshake or driver
- * (it does have a DEVICE_TRANSPORT_SUPPORT entry); the web host routes the
- * API `ambyte` family through `GenericDeviceDriver`. "mobile" is absent for
+ * (it does have a DEVICE_TRANSPORT_SUPPORT entry). Ambyte uses YAML commands
+ * through the generic connector. "mobile" is absent for
  * the same reason: phones self-register over the network and are never
  * identified over a local transport.
  * This documents ownership, not driver enablement.
@@ -20,6 +20,8 @@ export function isSensorFamily(value: unknown): value is SensorFamily {
 
 export interface DeviceIdentity {
   family: SensorFamily;
+  /** A generic transport may be limited to Command cells by the device type. */
+  commandsOnly?: boolean;
   name?: string;
   deviceId?: string;
   firmwareVersion?: string;

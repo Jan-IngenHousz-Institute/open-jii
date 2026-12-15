@@ -115,6 +115,10 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
 
         const id = crypto.randomUUID();
         const label = info.name ?? `Device #${index}`;
+        const identity =
+          family === "generic" && sensorFamily === "ambyte"
+            ? { ...info, commandsOnly: true }
+            : info;
 
         // Unplug/power-off: drop exactly this device; the others keep running.
         adapter.onStatusChanged((connected) => {
@@ -124,7 +128,7 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
         connectCounterRef.current = index;
         setConnections((prev) => [
           ...prev,
-          { id, label, ordinal: index, family, identity: info, driver: connector },
+          { id, label, ordinal: index, family, identity, driver: connector },
         ]);
       } catch (err) {
         // eslint-disable-next-line @typescript-eslint/no-empty-function

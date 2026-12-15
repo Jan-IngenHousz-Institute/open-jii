@@ -56,6 +56,7 @@
     "@repo/auth": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/mcp": "workspace:*",
+    "@repo/multispeq-protocol": "workspace:*",
     "@repo/transactional": "workspace:*",
     "@thallesp/nestjs-better-auth": "^2.8.0",
     "@types/busboy": "^1.5.4",

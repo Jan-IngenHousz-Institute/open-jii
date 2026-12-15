@@ -7,6 +7,7 @@ const apiError = z.object({
 });
 
 const orpcData = z.object({
+  issues: z.array(z.object({ rule: z.string(), path: z.string() })).optional(),
   code: z.string().optional(),
 });
 
@@ -34,7 +35,11 @@ export function parseApiError(error: unknown): { code?: string; message: string 
       return wrapped.success ? wrapped.data : undefined;
     }
     const data = orpcData.safeParse(error.data);
-    return { message: error.message, code: data.success ? data.data.code : undefined };
+    const issue = data.data?.issues?.find((i) => i.rule.startsWith("multispeq."));
+    return {
+      message: issue?.path ? error.message + " · " + issue.path : error.message,
+      code: data.data?.code,
+    };
   }
 
   if (typeof error === "object" && error !== null && "body" in error) {

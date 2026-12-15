@@ -3,8 +3,6 @@ title: "Writing protocols"
 description: "Create, validate, and test a device measurement recipe before field use."
 ---
 
-{/* verified: code@147e5cf48 2026-07-22 */}
-
 A protocol is the JSON measurement recipe that openJII sends to connected
 hardware. For MultispeQ, it is a JSON array in the MultispeQ protocol format.
 The protocol controls the device; the surrounding workbook controls the
@@ -34,46 +32,73 @@ You can also create or select a protocol while adding a **Protocol** cell to a
 workbook. A protocol created from the cell starts empty; open its editor and add
 the code before trying to run it.
 
-The editor checks JSON syntax and the MultispeQ-oriented protocol schema. It
-marks fields such as invalid pins, intensities, and malformed pulse arrays. A
-deployment can show schema findings as warnings rather than blocking the save,
-so a clean editor is not proof that the method is scientifically or physically
-safe.
+## Check a MultispeQ draft offline
 
-## Read the JSON shape
+Choose **MultispeQ** as the sensor family. In **Code & Test**, select a
+finding to jump to the field that triggered it. For a misspelled field,
+choose **Review suggestion** to compare the two names, then **Apply change**.
+You can undo the rename. Check the value separately.
 
-This small example shows the structure the openJII validator and MultispeQ
-driver recognize. It is an orientation example, not a field-ready measurement:
+If you leave a bracket open, finish the edit before moving on. The editor
+keeps your text and pauses the preview. A warning about a field can remain
+even when the JSON parses.
+
+Use **Strict validation** to treat unsupported fields as errors. You can
+turn it off unless the server requires it. MultispeQ still checks the
+protocol structure, pulse intervals, references and LED numbers before
+running. You can close an unchanged older protocol with **Done** even if
+it fails the stricter checks.
+
+## Read the timing preview
+
+Try this example in the editor without connecting an instrument. It uses
+one light and one detector. Each repeat contains ten pulses.
 
 ```json
 [
   {
-    "v_arrays": [],
-    "set_repeats": 1,
+    "v_arrays": [[1000, 2000]],
+    "set_repeats": 4,
     "_protocol_set_": [
       {
-        "label": "Example pulse block",
+        "label": "Probe",
         "pulses": [10],
-        "pulse_distance": [1000]
+        "pulse_distance": ["@s0"],
+        "pulse_length": [[30]],
+        "pulsed_lights": [[3]],
+        "pulsed_lights_brightness": [[80]],
+        "detectors": [[1]],
+        "protocols_delay": 250
       }
     ]
   }
 ]
 ```
 
-- The outer array contains one or more protocol entries.
-- `_protocol_set_` groups the measurement blocks executed within an entry.
-- `pulses` gives the pulse count for each block; `pulse_distance` supplies the
-  corresponding interval in microseconds.
-- `set_repeats` repeats the whole set. A block can also use
-  `protocol_repeats` to repeat its own pulse train.
-- `v_arrays` holds reusable value sequences. References such as `#l0` and
-  `@s0` let a set repeat over the length or successive values of an array.
+The preview uses the MultispeQ v2 profile for firmware 3.211.
+`set_repeats` runs the blocks in `_protocol_set_` four times. The reference
+`@s0` reads successive entries in `v_arrays[0]` and returns to the first
+value on repeat 3. Each `pulse_distance` is in microseconds.
 
-These fields interact with light pins, detector pins, intensities, averaging,
-pre-illumination, and clamp prompts. Treat an established protocol for the same
-hardware as the deeper reference: fork it, change one controlled parameter at a
-time, and compare its output and run time with the original.
+| Repeat | Interval | Pulse train | Wait after the train |
+| ------ | -------- | ----------- | -------------------- |
+| 1      | 1,000 µs | 0–10 ms     | 250 ms               |
+| 2      | 2,000 µs | 260–280 ms  | 250 ms               |
+| 3      | 1,000 µs | 530–540 ms  | 250 ms               |
+| 4      | 2,000 µs | 790–810 ms  | None                 |
+
+The four pulse trains take **60 ms**. Here `protocols_delay` adds three
+250 ms waits, bringing the scheduled time to **810 ms**. Change the delay
+to zero to see the pulse trains without the gaps.
+
+Scheduled time starts at the first programmed step. This firmware also
+waits 10 ms at startup. Sensor work, clamp interaction and data transfer
+can extend the scan. A **Known subtotal** counts the parts the editor can
+calculate. Allow additional time for steps with unknown duration.
+
+For a short pulse train, select its row and choose **Cycle** to see
+individual intervals. The workbook can also [compare the scheduled work
+with device clock markers](/guide/experiments/workbooks#compare-calculated-and-measured-time).
 
 <Callout type="warn">
   Pulse timing, light intensity, detector choice, repeats, and pre-illumination can change both the

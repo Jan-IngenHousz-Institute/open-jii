@@ -216,6 +216,19 @@ describe("identifyDevice", () => {
     expect(transport.sent).toContain(INFO);
   });
 
+  it("restricts Ambyte to commands whether declared in hello or INFO, independent of display name", async () => {
+    const hello = createMockTransport((payload, reply) => {
+      if (payload === HELLO) reply('{"device":"AmByte","name":"Bench"}\n');
+    });
+    const info = createMockTransport(infoReply({ ...GENERIC_INFO, device_type: "Ambyte" }));
+    for (const transport of [hello, info]) {
+      const { info } = await identifyDevice(transport, { probeTimeoutMs: 30 });
+      expect(info).toMatchObject({ family: "generic", commandsOnly: true });
+    }
+    const renamed = createMockTransport(infoReply({ ...GENERIC_INFO, device_name: "Ambyte" }));
+    expect((await identifyDevice(renamed, { probeTimeoutMs: 30 })).info.commandsOnly).toBeFalsy();
+  });
+
   it("falls through to the INFO probe and picks the generic driver", async () => {
     const transport = createMockTransport(infoReply(GENERIC_INFO));
 

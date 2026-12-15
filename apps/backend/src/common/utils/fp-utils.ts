@@ -440,3 +440,9 @@ export function validate<T>(schema: z.ZodType<T>, data: unknown): Result<T> {
     return failure(AppError.badRequest("Invalid input"));
   }
 }
+
+export class ProtocolValidationError extends AppError {
+  constructor(readonly issues: { rule: string; path: string }[]) {
+    super("Protocol validation failed", "BAD_REQUEST", 400);
+  }
+}

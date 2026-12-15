@@ -1,5 +1,6 @@
 import { listQueryKeys } from "@/hooks/list-query-keys";
 import { getOrpcError, orpc } from "@/lib/orpc";
+import { parseApiError } from "@/util/apiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useTranslation } from "@repo/i18n";
@@ -29,6 +30,12 @@ export const useProtocolCreate = (options: UseProtocolCreateOptions = {}) => {
         }
 
         switch (contractError.status) {
+          case 400:
+            toast({
+              description: parseApiError(error)?.message ?? t("protocols.createError"),
+              variant: "destructive",
+            });
+            break;
           case 409:
             toast({ description: t("protocols.nameAlreadyExists"), variant: "destructive" });
             break;

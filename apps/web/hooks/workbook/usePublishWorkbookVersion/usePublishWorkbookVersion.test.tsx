@@ -1,4 +1,5 @@
 import { orpc } from "@/lib/orpc";
+import { useProtocolText, pruneProtocolDrafts } from "@/lib/protocol-code-registry";
 import { createWorkbookVersionSummary } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act, createTestQueryClient } from "@/test/test-utils";
@@ -16,6 +17,22 @@ const publishedVersion = {
 };
 
 describe("usePublishWorkbookVersion", () => {
+  it("explains unsaved protocol edits before sending a publish request", async () => {
+    const spy = server.mount(contract.workbooks.publishWorkbookVersion, { body: publishedVersion });
+    const editor = renderHook(() => useProtocolText("unpublished/p1"));
+    act(() => editor.result.current.change("{"));
+    const { result } = renderHook(() => usePublishWorkbookVersion());
+    act(() => result.current.mutate({ id: "unpublished" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        description: "workbooks.unsavedProtocols",
+        variant: "destructive",
+      }),
+    );
+    expect(spy.called).toBe(false);
+    editor.unmount();
+    pruneProtocolDrafts("unpublished", []);
+  });
   it("publishes the workbook, toasts the new version and invokes onSuccess", async () => {
     const spy = server.mount(contract.workbooks.publishWorkbookVersion, { body: publishedVersion });
     const onSuccess = vi.fn();

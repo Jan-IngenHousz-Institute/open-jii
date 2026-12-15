@@ -6,6 +6,8 @@ export type AutosaveStatus = "idle" | "dirty" | "saving" | "error";
 
 interface UseAutosaveOptions<T> {
   value: T;
+  /** Persisted key when mounting with a recovered local edit. */
+  initialSavedKey?: string;
   toKey: (v: T) => string;
   save: (v: T) => Promise<void>;
   isValid?: (v: T) => boolean;
@@ -21,6 +23,7 @@ interface UseAutosaveReturn {
   isSaving: boolean;
   hasError: boolean;
   error: unknown;
+  flushVerified: () => Promise<boolean>;
   flush: (options?: { retryFailed?: boolean }) => Promise<void>;
   flushIfPending: () => Promise<void> | undefined;
   /**
@@ -38,6 +41,7 @@ interface UseAutosaveReturn {
  */
 export function useAutosave<T>({
   value,
+  initialSavedKey,
   toKey,
   save,
   isValid,
@@ -50,7 +54,7 @@ export function useAutosave<T>({
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const [error, setError] = useState<unknown>(null);
 
-  const lastSavedKeyRef = useRef(key);
+  const lastSavedKeyRef = useRef(initialSavedKey ?? key);
   const wasEnabledRef = useRef(enabled);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -150,12 +154,17 @@ export function useAutosave<T>({
   }, []);
 
   useEffect(() => {
-    if (enabled && !wasEnabledRef.current) rebase();
+    if (enabled && !wasEnabledRef.current) {
+      rebase();
+      if (initialSavedKey !== undefined) lastSavedKeyRef.current = initialSavedKey;
+    }
     wasEnabledRef.current = enabled;
-  }, [enabled, rebase]);
+  }, [enabled, rebase, initialSavedKey]);
 
+  // Repairing duplicate JSON keys can change validity without changing the parsed key.
+  const canSave = enabled && isValid?.(value) !== false;
   useEffect(() => {
-    if (enabled && isValidRef.current?.(valueRef.current) !== false) {
+    if (canSave) {
       const isSaved = key === lastSavedKeyRef.current;
       const nextStatus = isSaved ? "idle" : "dirty";
       setStatus((prev) => (prev === "saving" ? prev : nextStatus));
@@ -171,12 +180,12 @@ export function useAutosave<T>({
         timerRef.current = null;
       }
     };
-  }, [key, enabled, delayMs, runSave, scheduleSave]);
+  }, [key, canSave, delayMs, runSave, scheduleSave]);
 
-  const flush = useCallback(
-    async (options?: { retryFailed?: boolean }): Promise<void> => {
+  const flushVerified = useCallback(
+    async (options?: { retryFailed?: boolean }): Promise<boolean> => {
       let shouldRetry = options?.retryFailed ?? false;
-      if (shouldRetry && !enabledRef.current) return;
+      if (shouldRetry && !enabledRef.current) return false;
 
       while (inFlightRef.current || pendingFlushRef.current || shouldRetry) {
         if (timerRef.current) {
@@ -192,10 +201,20 @@ export function useAutosave<T>({
           await runSave();
         }
       }
+      return (
+        keyRef.current === lastSavedKeyRef.current &&
+        isValidRef.current?.(valueRef.current) !== false
+      );
     },
     [runSave],
   );
 
+  const flush = useCallback(
+    async (options?: { retryFailed?: boolean }) => {
+      await flushVerified(options);
+    },
+    [flushVerified],
+  );
   const flushIfPending = useCallback(() => {
     if (inFlightRef.current || pendingFlushRef.current) return flush();
   }, [flush]);
@@ -215,6 +234,7 @@ export function useAutosave<T>({
     hasError: status === "error",
     error,
     flush,
+    flushVerified: () => flushVerified({ retryFailed: true }),
     flushIfPending,
     savedKey: lastSavedKeyRef.current,
     rebase,

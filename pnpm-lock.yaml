@@ -495,6 +495,9 @@ importers:
       '@repo/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
+      '@repo/multispeq-protocol':
+        specifier: workspace:*
+        version: link:../../packages/multispeq-protocol
       '@repo/transactional':
         specifier: workspace:*
         version: link:../../packages/transactional
@@ -836,6 +839,9 @@ importers:
       '@repo/iot':
         specifier: workspace:*
         version: link:../../packages/iot
+      '@repo/multispeq-protocol':
+        specifier: workspace:*
+        version: link:../../packages/multispeq-protocol
       '@shopify/flash-list':
         specifier: 2.0.2
         version: 2.0.2(@babel/runtime@7.29.7)(react-native@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
@@ -1335,6 +1341,9 @@ importers:
       '@repo/iot':
         specifier: workspace:*
         version: link:../../packages/iot
+      '@repo/multispeq-protocol':
+        specifier: workspace:*
+        version: link:../../packages/multispeq-protocol
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1604,6 +1613,9 @@ importers:
       '@orpc/zod':
         specifier: catalog:orpc
         version: 1.15.1(@opentelemetry/api@1.9.1)(@orpc/contract@1.15.1(@opentelemetry/api@1.9.1))(@orpc/server@1.15.1(@opentelemetry/api@1.9.1)(ws@8.23.1))(ws@8.23.1)(zod@4.6.7)
+      '@repo/multispeq-protocol':
+        specifier: workspace:*
+        version: link:../multispeq-protocol
       yaml:
         specifier: 2.8.3
         version: 2.8.3
@@ -1843,6 +1855,9 @@ importers:
 
   packages/iot:
     dependencies:
+      '@repo/multispeq-protocol':
+        specifier: workspace:*
+        version: link:../multispeq-protocol
       react-native-ble-plx:
         specifier: ^3.5.0
         version: 3.5.1(react-native@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
@@ -1926,6 +1941,33 @@ importers:
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.10
+      '@vitest/coverage-v8':
+        specifier: catalog:testing
+        version: 4.1.12(@vitest/ui@4.1.12)(vite@7.3.7(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))(vitest@4.1.12)
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.4(jiti@2.7.0)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: catalog:testing
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.10)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.14.6(@types/node@26.6.10)(typescript@6.0.3))(vite@7.3.7(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))
+
+  packages/multispeq-protocol:
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../../tooling/vitest-config
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.10

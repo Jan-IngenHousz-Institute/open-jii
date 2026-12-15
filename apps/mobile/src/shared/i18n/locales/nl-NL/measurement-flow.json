@@ -155,7 +155,15 @@
       "elapsedOfEstimate": "{{elapsed}} van ~{{estimate}}",
       "expected": "~{{estimate}} verwacht",
       "interactionTitle": "Volg het apparaat",
-      "interactionHint": "Dit protocol pauzeert zodat u de clip kunt openen en sluiten. Let op het apparaat en handel wanneer de lampjes daarom vragen."
+      "interactionHint": "Dit protocol pauzeert zodat u de clip kunt openen en sluiten. Let op het apparaat en handel wanneer de lampjes daarom vragen.",
+      "subtotal": "Bekend subtotaal · {{ms}} ms",
+      "scheduled": "Geplande tijd · {{ms}} ms",
+      "breakdown": "Pulsen {{pulse}} ms · wachten {{wait}} ms · voorbelichting {{illumination}} ms · opstarten +10 ms",
+      "partial": "Extra meet- of wachttijd is onbekend.",
+      "unavailable": "Het protocol is leeg of niet beschikbaar.",
+      "mismatch": "Dit protocol vereist een andere sensorfamilie.",
+      "commandsOnly": "Gebruik voor Ambyte een opdrachtcel met YAML.",
+      "unverified": "Referentie v2 / 3.211 · apparaatversie niet bevestigd"
     },
     "toast": {
       "notConnected": "Geen apparaat verbonden",

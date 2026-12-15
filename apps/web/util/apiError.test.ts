@@ -72,3 +72,10 @@ describe("parseApiError", () => {
     expect(parseApiError({ body: null })).toBeUndefined();
   });
 });
+it("surfaces public protocol paths without relying on development details", () => {
+  const err = new ORPCError("BAD_REQUEST", {
+    message: "Invalid protocol",
+    data: { code: "PROTOCOL_INVALID", issues: [{ path: "/0/pulses", rule: "multispeq.schema" }] },
+  });
+  expect(parseApiError(err)?.message).toBe("Invalid protocol · /0/pulses");
+});

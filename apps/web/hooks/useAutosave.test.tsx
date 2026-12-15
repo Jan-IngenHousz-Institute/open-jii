@@ -20,6 +20,23 @@ describe("useAutosave", () => {
     vi.useRealTimers();
   });
 
+  it("won’t confirm a recovered edit until a retry really succeeds", async () => {
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() =>
+      useAutosave({ value: "edited", initialSavedKey: "saved", toKey: (v) => v, save }),
+    );
+    await act(async () => {
+      expect(await result.current.flushVerified()).toBe(false);
+    });
+    expect(result.current.hasError).toBe(true);
+    await act(async () => {
+      expect(await result.current.flushVerified()).toBe(true);
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
   it("does not fire on mount with the initial value", async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>

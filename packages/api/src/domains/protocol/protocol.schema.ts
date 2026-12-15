@@ -158,6 +158,7 @@ export const zUpdateProtocolRequestBody = z.object({
 
 // Error response
 export const zProtocolErrorResponse = z.object({
+  issues: z.array(z.object({ rule: z.string(), path: z.string() })).optional(),
   message: z.string(),
   statusCode: z.number(),
 });

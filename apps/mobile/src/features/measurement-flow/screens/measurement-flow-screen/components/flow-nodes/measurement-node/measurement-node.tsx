@@ -39,7 +39,6 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
     navigateToQuestionFromOverview,
     scanProgress,
     scanStartedAt,
-    estimatedMs,
   } = useMeasurementCapture(content, nodeId);
 
   const renderState = () => {
@@ -112,7 +111,6 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
               deviceStates={deviceStates}
               progress={scanProgress}
               scanStartedAt={scanStartedAt}
-              estimatedMs={estimatedMs}
               requiresInteraction={
                 protocol?.code ? protocolRequiresInteraction(protocol.code) : false
               }

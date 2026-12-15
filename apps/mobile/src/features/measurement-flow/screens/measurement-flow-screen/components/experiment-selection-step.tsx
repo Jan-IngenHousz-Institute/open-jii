@@ -51,8 +51,7 @@ export function ExperimentSelectionStep() {
   // Re-entry guard: a second tap while the location request is pending would
   // start the flow twice.
   const isStartingRef = React.useRef(false);
-  const ids = useMemo(() => experiments.map((e) => e.value), [experiments]);
-  const flowMeta = useExperimentsFlowMeta(ids);
+  const flowMeta = useExperimentsFlowMeta(rows ?? []);
 
   // Surface experiments with measurements in the last 7 days first. Array sort
   // is stable, so experiments with no recent activity keep their original order

@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeasurementContent } from "~/shared/measurements/flow-node";
 import { trackProductEvent } from "~/shared/observability/product-events";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
 
 import { useMeasurementCapture } from "./use-measurement-capture";
@@ -36,7 +37,6 @@ const mocks = vi.hoisted(() => {
     >(),
     progress: 0,
     scanStartedAt: 0,
-    estimatedMs: 0,
   };
   const useScannerCommandExecutorStore = vi.fn(
     (selector: (state: typeof executorState) => unknown) => selector(executorState),
@@ -338,6 +338,46 @@ describe("useMeasurementCapture", () => {
     expect(mocks.toastError).toHaveBeenCalledWith(
       "measurementFlow:measurementNode.toast.scanError",
     );
+  });
+
+  it("does not start a scan after cancellation during the liveness check", async () => {
+    const probe = deferred<{ data: Device[] }>();
+    mocks.refetchConnectedDevices.mockReturnValueOnce(probe.promise);
+    const { result } = renderHook(() => useMeasurementCapture(CONTENT));
+    await act(async () => {
+      const pending = result.current.startScan();
+      result.current.cancelScan();
+      probe.resolve({ data: [DEVICE_A] });
+      await pending;
+    });
+    expect(mocks.executeScanAll).not.toHaveBeenCalled();
+    expect(mocks.flowState.nextStep).not.toHaveBeenCalled();
+  });
+
+  it("ignores an older scan and its pending cancel after the next round starts", async () => {
+    const old = deferred<unknown>();
+    const cancel = deferred<void>();
+    mocks.cancelAll.mockReturnValueOnce(cancel.promise);
+    mocks.executeScanAll.mockReturnValueOnce(old.promise).mockResolvedValueOnce({
+      successes: [{ device: DEVICE_B, result: { answer: 5 } }],
+      failures: [{ device: DEVICE_A, error: new Error("failed") }],
+    });
+    const { result } = renderHook(() => useMeasurementCapture(CONTENT));
+    const first = result.current.startScan();
+    await waitFor(() => expect(mocks.executeScanAll).toHaveBeenCalledOnce());
+    await act(async () => {
+      result.current.cancelScan();
+      await result.current.startScan();
+      cancel.resolve();
+      old.resolve({ successes: [{ device: DEVICE_A, result: { old: true } }], failures: [] });
+      await first;
+    });
+    expect(mocks.resetScan).not.toHaveBeenCalled();
+    expect(mocks.flowState.nextStep).not.toHaveBeenCalled();
+    act(() => result.current.completeWithSuccesses());
+    expect(mocks.flowState.setScanResults.mock.calls[0][0]).toMatchObject([
+      { result: { answer: 5 } },
+    ]);
   });
 
   it("cancels before resetting when all devices disconnect during a scan", async () => {

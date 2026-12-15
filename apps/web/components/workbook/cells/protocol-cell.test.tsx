@@ -1,10 +1,16 @@
-import { __resetProtocolCodeRegistry, getLiveProtocolCode } from "@/lib/protocol-code-registry";
+import {
+  __resetProtocolCodeRegistry,
+  getLiveProtocolCode,
+  WorkbookScope,
+  flushProtocols,
+} from "@/lib/protocol-code-registry";
 import { createProtocol, createProtocolDetail, readOnlyCapabilities } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
 import { contract } from "@repo/api/contract";
 import type { ProtocolCell } from "@repo/api/domains/workbook/workbook-cells.schema";
@@ -31,6 +37,15 @@ vi.mock("../workbook-code-editor", () => ({
             onClick={() => onChange('[{"measurement":"new","duration":10}]')}
           >
             change
+          </button>
+          <button
+            data-testid="simulate-duplicate"
+            onClick={() => onChange('[{"label":"A","label":"Fixed"}]')}
+          >
+            Duplicate
+          </button>
+          <button data-testid="simulate-repair" onClick={() => onChange('[{"label":"Fixed"}]')}>
+            Repair
           </button>
           <button data-testid="simulate-invalid" onClick={() => onChange("not json")}>
             invalid
@@ -73,6 +88,7 @@ const protocol = createProtocolDetail({
 describe("ProtocolCellComponent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useFeatureFlagEnabled).mockReturnValue(true);
     __resetProtocolCodeRegistry();
     server.mount(contract.protocols.getProtocol, { body: protocol });
   });
@@ -83,6 +99,83 @@ describe("ProtocolCellComponent", () => {
     vi.useRealTimers();
   });
 
+  it("toggles strict checks across linked cells while basic MultispeQ checks stay active", async () => {
+    const user = userEvent.setup();
+    render(
+      <WorkbookScope.Provider value="book">
+        {["a", "b"].map((id) => (
+          <ProtocolCellComponent
+            key={id}
+            cell={makeProtocolCell({ id })}
+            onUpdate={vi.fn()}
+            onDelete={vi.fn()}
+            onRun={vi.fn()}
+          />
+        ))}
+      </WorkbookScope.Provider>,
+    );
+    const toggles = await screen.findAllByRole("checkbox", { name: "iot.preview.strict" });
+    await user.click(toggles[0]);
+    expect(toggles[1]).toBeChecked();
+    expect(getLiveProtocolCode("book/p1")).toBeNull();
+    await user.click(toggles[1]);
+    expect(toggles[0]).not.toBeChecked();
+    expect(getLiveProtocolCode("book/p1")).toEqual(protocol.code);
+    await user.click(screen.getAllByTestId("simulate-duplicate")[0]);
+    for (const run of screen.getAllByRole("button", { name: "Run Light Sensor" }))
+      expect(run).toBeDisabled();
+  });
+
+  it("shows repeat timing in the cell and clears it as soon as the draft breaks", async () => {
+    const user = userEvent.setup();
+    const block = {
+      label: "Probe",
+      pulses: [10],
+      pulse_distance: ["@s0"],
+      pulsed_lights: [[3]],
+      protocols_delay: 250,
+    };
+    const code = [{ set_repeats: 4, v_arrays: [[1000, 2000]], _protocol_set_: [block] }];
+    server.mount(contract.protocols.getProtocol, { body: { ...protocol, code } });
+    render(
+      <ProtocolCellComponent cell={makeProtocolCell()} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+    const third = await screen.findByRole("button", { name: /Probe.*530.*540 ms/ });
+    await user.click(third);
+    expect(third).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("/0/v_arrays/0/0")).toBeVisible();
+    await user.click(screen.getByTestId("simulate-invalid"));
+    expect(third).not.toBeInTheDocument();
+  });
+
+  it("shares broken edits across cells, prevents publication, and restores them on remount", async () => {
+    const user = userEvent.setup();
+    const view = (id: string) => (
+      <WorkbookScope.Provider value="book">
+        <ProtocolCellComponent
+          cell={makeProtocolCell({ id })}
+          onRun={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </WorkbookScope.Provider>
+    );
+    const first = render(view("a"));
+    const second = render(view("b"));
+    await waitFor(() => expect(screen.getAllByTestId("simulate-invalid")).toHaveLength(2));
+    await user.click(screen.getAllByTestId("simulate-invalid")[0]);
+    expect(screen.getAllByText("not json")).toHaveLength(2);
+    for (const button of screen.getAllByRole("button", { name: "Run Light Sensor" }))
+      expect(button).toBeDisabled();
+    expect(getLiveProtocolCode("book/p1")).toBeNull();
+    await expect(flushProtocols("book")).rejects.toThrow();
+    await expect(flushProtocols("other")).resolves.toBeUndefined();
+    first.unmount();
+    second.unmount();
+    await expect(flushProtocols("book")).rejects.toThrow();
+    render(view("c"));
+    expect(await screen.findByText("not json")).toBeInTheDocument();
+  });
   it("shows the protocol name and its code once loaded", async () => {
     render(
       <ProtocolCellComponent cell={makeProtocolCell()} onUpdate={vi.fn()} onDelete={vi.fn()} />,
@@ -219,6 +312,33 @@ describe("ProtocolCellComponent", () => {
 
     await waitFor(() => expect(updateSpy.called).toBe(true), { timeout: 3000 });
     expect(updateSpy.body).toEqual({ code: [{ measurement: "new", duration: 10 }] });
+  });
+
+  it("saves a duplicate-key repair once after debounce and reloads the repaired code", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const saved = { ...protocol, code: [{ label: "Fixed" }] };
+    server.mount(contract.protocols.getProtocol, { body: { ...protocol, code: [{ label: "A" }] } });
+    const update = server.mount(contract.protocols.updateProtocol, { body: saved });
+    const cell = (
+      <ProtocolCellComponent cell={makeProtocolCell()} onUpdate={vi.fn()} onDelete={vi.fn()} />
+    );
+    const first = render(cell);
+    await user.click(await screen.findByTestId("simulate-duplicate"));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    expect(update.called).toBe(false);
+    expect(getLiveProtocolCode("p1")).toBeNull();
+    await user.click(screen.getByTestId("simulate-repair"));
+    expect(update.called).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(update.body).toEqual({ code: saved.code }));
+    first.unmount();
+    __resetProtocolCodeRegistry();
+    server.mount(contract.protocols.getProtocol, { body: saved });
+    render(cell);
+    expect(await screen.findByTestId("code-editor")).toHaveTextContent("Fixed");
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    expect(update.callCount).toBe(1);
   });
 
   it("notifies the host after a successful save so the experiment can re-pin", async () => {
@@ -603,6 +723,57 @@ describe("ProtocolCellComponent", () => {
       );
     });
 
+    it("isolates a proposed repair from siblings, execution and publishing until forked", async () => {
+      vi.mocked(useFeatureFlagEnabled).mockReturnValue(false);
+      server.mount(contract.protocols.getProtocol, {
+        body: createProtocolDetail({
+          id: "p1",
+          family: "multispeq",
+          code: [{ misspelling: 1 }],
+          capabilities: readOnlyCapabilities,
+        }),
+      });
+      const create = server.mount(contract.protocols.createProtocol, {
+        status: 201,
+        body: createProtocol({ id: "copy", forkedFrom: "p1" }),
+      });
+      const update = server.mount(contract.protocols.updateProtocol, { body: protocol });
+      const user = userEvent.setup();
+      const onUpdate = vi.fn();
+      render(
+        <WorkbookScope.Provider value="book">
+          {["a", "b"].map((id) => (
+            <ProtocolCellComponent
+              key={id}
+              cell={makeProtocolCell({ id })}
+              onRun={vi.fn()}
+              onUpdate={onUpdate}
+              onDelete={vi.fn()}
+            />
+          ))}
+        </WorkbookScope.Provider>,
+      );
+      const forks = await screen.findAllByRole("button", { name: "cells.fork" });
+      await user.click(forks[1]);
+      expect(forks[1]).toBeDisabled();
+      await user.click(screen.getByTestId("simulate-repair"));
+      expect(forks[1]).toBeEnabled();
+      expect(screen.getAllByTestId("code-editor")[0]).toHaveTextContent("misspelling");
+      expect(screen.getAllByTestId("code-editor")[1]).toHaveTextContent("Fixed");
+      expect(screen.getAllByRole("button", { name: "Run Light Sensor" })[1]).toBeDisabled();
+      expect(getLiveProtocolCode("book/p1")).toBeNull();
+      await expect(flushProtocols("book")).resolves.toBeUndefined();
+      await user.click(screen.getByRole("button", { name: "cells.cancelRepair" }));
+      expect(screen.getAllByTestId("code-editor")[1]).toHaveTextContent("misspelling");
+      expect(create.called).toBe(false);
+      await user.click(forks[1]);
+      await user.click(screen.getByTestId("simulate-repair"));
+      await user.click(forks[1]);
+      await waitFor(() => expect(onUpdate).toHaveBeenCalledOnce());
+      expect(create.body).toMatchObject({ code: [{ label: "Fixed" }], forkedFrom: "p1" });
+      expect(update.called).toBe(false);
+      expect(getLiveProtocolCode("book/p1")).toBeNull();
+    });
     it("forks a protocol the viewer cannot edit and points the cell at the editable copy", async () => {
       server.mount(contract.protocols.getProtocol, {
         body: createProtocolDetail({

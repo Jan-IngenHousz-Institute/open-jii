@@ -1,60 +1,28 @@
-import { render, screen } from "@/test/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { describe, it, expect, vi } from "vitest";
 
 import ProtocolCodeEditor from "../protocol-code-editor";
 
-// Mock useDebounce to return value immediately for testing
-vi.mock("~/hooks/useDebounce", () => ({
-  useDebounce: (value: string) => [value, false],
-}));
-
 describe("ProtocolCodeEditor", () => {
-  const mockOnChange = vi.fn();
-  const mockOnValidationChange = vi.fn();
-  const defaultProps = {
-    value: [{ averages: 1, environmental: [["light_intensity", 0]] }],
-    onChange: mockOnChange,
-    onValidationChange: mockOnValidationChange,
-    label: "Protocol Code",
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("should render the editor with label", () => {
-    render(<ProtocolCodeEditor {...defaultProps} />);
-
+  it("uses the current text for stats and copy, including invalid edits", async () => {
+    const user = userEvent.setup();
+    render(<ProtocolCodeEditor value={[{}]} label="Protocol Code" onChange={vi.fn()} />);
     expect(screen.getByText("Protocol Code")).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("code-editor-textarea"), { target: { value: "[\n{" } });
+    expect(screen.getByText("2 common.lines - 3 B")).toBeInTheDocument();
+    expect(screen.getByTestId("json-format-toggle")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "common.copy" }));
+    await expect(navigator.clipboard.readText()).resolves.toBe("[\n{");
   });
 
-  it("should display JSON stats", () => {
-    render(<ProtocolCodeEditor {...defaultProps} />);
-
-    // Stats should be displayed somewhere (lines and size)
-    expect(screen.getByText(/lines/i)).toBeTruthy();
-  });
-
-  it("should display error message when provided", () => {
-    render(<ProtocolCodeEditor {...defaultProps} error="Something went wrong" />);
-
-    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
-  });
-
-  it.skip("should handle Monaco editor interactions", () => {
-    // Skipped: Monaco Editor is a complex third-party component that requires
-    // sophisticated mocking or integration testing. Testing editor interactions
-    // (typing, validation, clipboard operations) would require either:
-    // 1. Complex mocks that duplicate component logic
-    // 2. Full integration tests with Monaco loaded
-    // 3. E2E tests with a real browser environment
-    //
-    // Current coverage focuses on:
-    // - Component rendering and props handling
-    // - Display of labels, stats, and error messages
-    // - Overall component structure
-    //
-    // Editor-specific functionality (JSON parsing, validation, syntax highlighting)
-    // is better suited for integration or E2E tests.
+  it("reformats the recovered edit without reverting to the saved value", async () => {
+    localStorage.clear();
+    const raw = { current: '[{"averages":2}]' };
+    const onChange = vi.fn();
+    render(<ProtocolCodeEditor value={[{ averages: 1 }]} label="" raw={raw} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId("json-format-toggle"));
+    expect(raw.current).toBe(JSON.stringify([{ averages: 2 }], null, 2));
+    expect(screen.getByTestId("code-editor-textarea")).toHaveValue(raw.current);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ averages: 2 }]));
   });
 });

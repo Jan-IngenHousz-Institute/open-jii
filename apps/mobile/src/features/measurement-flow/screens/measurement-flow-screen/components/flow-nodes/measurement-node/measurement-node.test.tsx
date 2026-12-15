@@ -25,7 +25,6 @@ const {
     executors: new Map(),
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
   };
   const useScannerCommandExecutorStore = vi.fn((selector: (s: object) => unknown) =>
     selector(executorState),

@@ -91,6 +91,7 @@ function createProbeSession(transport: ITransportAdapter) {
 
 interface JsonHello {
   family: SensorFamily | null;
+  device: string;
   name?: string;
   firmwareVersion?: string;
 }
@@ -116,6 +117,7 @@ function parseJsonHello(text: string): JsonHello | null {
     if (typeof record.device !== "string") continue;
     const device = record.device.toLowerCase();
     const hello: JsonHello = {
+      device,
       family: SENSOR_FAMILIES.find((candidate) => device.includes(candidate)) ?? null,
       name:
         typeof record.name === "string" && record.name.trim() !== ""
@@ -333,5 +335,13 @@ export async function identifyDevice(
   await connector.initialize(transport);
 
   const info = await enrichIdentity(connector, probeIdentity);
+  // Only use the declared type. Device names are editable, including on generic devices.
+  if (
+    info.family === "generic" &&
+    [probeIdentity.raw.device_type, info.raw.device_type, parseJsonHello(helloReply)?.device].some(
+      (type) => typeof type === "string" && type.trim().toLowerCase() === "ambyte",
+    )
+  )
+    info.commandsOnly = true;
   return { family: info.family, info, connector };
 }
