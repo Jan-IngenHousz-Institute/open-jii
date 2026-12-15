@@ -56,6 +56,7 @@
     "@repo/auth": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/mcp": "workspace:*",
+    "@repo/multispeq-protocol": "workspace:*",
     "@repo/transactional": "workspace:*",
     "@thallesp/nestjs-better-auth": "^2.8.0",
     "@types/busboy": "^1.5.4",
@@ -74,8 +75,7 @@
     "quick-lru": "^5.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "zod": "catalog:",
-    "@repo/multispeq-protocol": "workspace:*"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

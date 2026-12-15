@@ -49,6 +49,7 @@
     "@repo/cms": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/iot": "workspace:*",
+    "@repo/multispeq-protocol": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-hotkeys": "0.10.0",
     "@tanstack/react-query": "catalog:react-query",
@@ -73,8 +74,7 @@
     "tailwind-merge": "^3.5.0",
     "uuid": "^14.0.3",
     "yaml": "2.8.3",
-    "zod": "catalog:",
-    "@repo/multispeq-protocol": "workspace:*"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@open-jii/release-tools": "workspace:*",

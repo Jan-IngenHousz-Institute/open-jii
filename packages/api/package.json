@@ -43,9 +43,9 @@
     "@orpc/contract": "catalog:orpc",
     "@orpc/openapi": "catalog:orpc",
     "@orpc/zod": "catalog:orpc",
+    "@repo/multispeq-protocol": "workspace:*",
     "yaml": "2.8.3",
-    "zod": "catalog:",
-    "@repo/multispeq-protocol": "workspace:*"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
