@@ -38,20 +38,18 @@ jobs:
     steps:
       # The apply prints each import's ID, and an account object's ID starts with the account ID,
       # which reaches this job only inside the saved plan. GitHub masks only the secrets a job reads,
-      # so this reads it here, for the mask alone. In dev an unset secret stops the apply instead of
+      # so this reads it here, for the mask alone. An unset secret stops the apply instead of
       # skipping the mask.
       - name: Mask the Databricks account ID
         env:
           TARGET_ENV: ${{ inputs.environment }}
           DATABRICKS_ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
         run: |
-          if [[ "$TARGET_ENV" == dev && -z "$DATABRICKS_ACCOUNT_ID" ]]; then
-            echo "::error::The foundation-dev environment has no DATABRICKS_ACCOUNT_ID secret, so the apply would print it unmasked."
+          if [[ -z "$DATABRICKS_ACCOUNT_ID" ]]; then
+            echo "::error::The foundation-$TARGET_ENV environment has no DATABRICKS_ACCOUNT_ID secret, so the apply would print it unmasked."
             exit 1
           fi
-          if [[ -n "$DATABRICKS_ACCOUNT_ID" ]]; then
-            echo "::add-mask::$DATABRICKS_ACCOUNT_ID"
-          fi
+          echo "::add-mask::$DATABRICKS_ACCOUNT_ID"
 
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

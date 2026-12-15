@@ -224,7 +224,7 @@ jobs:
       web: ${{ needs.detect.outputs.frontend_needed == 'true' }}
     secrets: inherit
 
-  # CI's roles, the GitHub trust, the state backend and dev's Databricks workspace, applied before
+  # CI's roles, the GitHub trust, the state backend and the Databricks workspaces, applied before
   # the infrastructure that depends on them. It applies only when its plan changes something, after
   # the reviewers of foundation-<env> approve.
   plan-foundation:
