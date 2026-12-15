@@ -340,6 +340,93 @@ for (const file of [
   );
 }
 
+// The dev environment checks only the branch a run started from, while these workflows take a ref
+// that can name any commit. Each refuses, before it signs in anywhere, a dev commit that is neither
+// the one the run started from nor an earlier commit of it.
+async function probeBranchCommitCheck(file, script) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "openjii-branch-commit-"));
+  try {
+    const binDirectory = path.join(root, "bin");
+    const ghLog = path.join(root, "gh.log");
+    await mkdir(binDirectory);
+    await writeFile(
+      path.join(binDirectory, "gh"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'%s\\n\' "$*" >> "$FAKE_GH_LOG"',
+        '[[ "$FAKE_GH_STATUS" == error ]] && exit 1',
+        "printf '%s\\n' \"$FAKE_GH_STATUS\"",
+        "",
+      ].join("\n"),
+    );
+    await writeFile(
+      path.join(binDirectory, "git"),
+      ["#!/usr/bin/env bash", "printf '%s\\n' \"$SHA\"", ""].join("\n"),
+    );
+    await chmod(path.join(binDirectory, "gh"), 0o755);
+    await chmod(path.join(binDirectory, "git"), 0o755);
+
+    for (const [sha, status, passes] of [
+      ["started-sha", "unused", true],
+      ["older-sha", "ahead", true],
+      ["older-sha", "identical", true],
+      ["other-sha", "diverged", false],
+      ["newer-sha", "behind", false],
+      ["older-sha", "error", false],
+    ]) {
+      await writeFile(ghLog, "");
+      const result = runBash(script, {
+        cwd: root,
+        env: {
+          FAKE_GH_LOG: ghLog,
+          FAKE_GH_STATUS: status,
+          GITHUB_REPOSITORY: "owner/repo",
+          GITHUB_SHA: "started-sha",
+          PATH: `${binDirectory}:${process.env.PATH}`,
+          SHA: sha,
+        },
+      });
+      const label = `${file}: ${sha} with compare ${status}`;
+      assert.equal(result.status === 0, passes, `${label} ${passes ? "was refused" : "passed"}`);
+      const calls = (await readFile(ghLog, "utf8")).trim();
+      if (sha === "started-sha") {
+        assert.equal(calls, "", `${label} asked GitHub`);
+      } else {
+        assert.ok(calls.includes(`repos/owner/repo/compare/${sha}...started-sha`), label);
+      }
+    }
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+}
+
+for (const file of [
+  "database-migrations.yml",
+  "deploy-backend.yml",
+  "deploy-calibration-sandbox.yml",
+  "deploy-docs.yml",
+  "deploy-macro-sandbox.yml",
+  "deploy-nextjs-opennext.yml",
+  "deploy-status.yml",
+  "tofu-plan.yml",
+]) {
+  const workflow = load(await readFile(path.join(repoRoot, ".github/workflows", file), "utf8"));
+  const jobs = Object.values(workflow.jobs).filter((job) =>
+    (job.steps ?? []).some((step) => step.name === "Refuse a commit outside the run's branch"),
+  );
+  assert.equal(jobs.length, 1, `${file} has no dev commit check`);
+  const steps = jobs[0].steps;
+  const check = stepByName(steps, "Refuse a commit outside the run's branch");
+  assert.equal(check.if, "inputs.environment == 'dev'", `${file} skips the dev commit check`);
+  for (const earlier of steps.slice(0, steps.indexOf(check))) {
+    assert.ok(
+      !earlier.uses?.startsWith("./") && !earlier.uses?.startsWith("aws-actions/"),
+      `${file} runs ${earlier.uses} before the dev commit check`,
+    );
+  }
+  await probeBranchCommitCheck(file, check.run);
+}
+
 const prWorkflow = load(await readFile(prWorkflowPath, "utf8"));
 const driftSteps = workflowSteps(prWorkflow, "docs_spec_drift");
 const driftStep = stepByName(driftSteps, "Detect docs-relevant spec changes");
@@ -384,7 +471,8 @@ assert.ok(
 // check waits for that job.
 const guardSteps = workflowSteps(prWorkflow, "deploy_workflow_guard");
 assert.ok(
-  prWorkflow.jobs.deploy_workflow_guard.if === undefined && guardSteps.every((step) => step.if === undefined),
+  prWorkflow.jobs.deploy_workflow_guard.if === undefined &&
+    guardSteps.every((step) => step.if === undefined),
   "the deploy workflow guard can be skipped",
 );
 assert.match(
@@ -422,5 +510,5 @@ for (const [index, shellBlock] of shellBlocks.entries()) {
 }
 
 console.log(
-  "Deployment workflow checks passed: macro rollout order, builds before changes, rollback safety, cache classes, drift inputs, and rollback runbook are valid.",
+  "Deployment workflow checks passed: macro rollout order, builds before changes, rollback safety, dev commit checks, cache classes, drift inputs, and rollback runbook are valid.",
 );

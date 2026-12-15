@@ -96,18 +96,20 @@ jobs:
           echo "Checked out SHA: $ACTUAL_SHA"
 
       # The dev environment accepts runs from main and from test/ branches, which only the
-      # maintainers can push to. The ref input can name any commit, so a dev deploy from main
-      # refuses one that main does not contain.
-      - name: Refuse a commit outside main
-        if: inputs.environment == 'dev' && !startsWith(github.ref, 'refs/heads/test/')
+      # maintainers can push to. The ref input can name any commit, so a dev deploy refuses one
+      # that is neither the commit the run started from nor an earlier commit of it.
+      - name: Refuse a commit outside the run's branch
+        if: inputs.environment == 'dev'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.get-sha.outputs.sha }}
         run: |
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...main" --jq .status)
-          if [[ "$status" != "identical" && "$status" != "ahead" ]]; then
-            echo "::error::Dev deploys only commits on main, and ${SHA:0:7} is not on it. To try a branch on dev, start the run from a test/ branch."
-            exit 1
+          if [[ "$SHA" != "$GITHUB_SHA" ]]; then
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...${GITHUB_SHA}" --jq .status)
+            if [[ "$status" != "identical" && "$status" != "ahead" ]]; then
+              echo "::error::Dev deploys only the commit this run started from or an earlier commit of its branch, and ${SHA:0:7} is neither."
+              exit 1
+            fi
           fi
 
       - name: Capture Deployment Start Time
