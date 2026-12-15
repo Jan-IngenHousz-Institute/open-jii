@@ -9,7 +9,7 @@ import { useProtocolCreate } from "@/hooks/protocol/useProtocolCreate/useProtoco
 import { useProtocolUpdate } from "@/hooks/protocol/useProtocolUpdate/useProtocolUpdate";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useJsonFormatStyle } from "@/hooks/useJsonFormatStyle";
-import { useStrictProtocolValidation } from "@/hooks/useProtocolDraft";
+import { useStrictValidationRequired } from "@/hooks/useProtocolDraft";
 import type { JsonFormatStyle } from "@/lib/json-format";
 import { formatJson, jsonDocKey, reformatJsonString } from "@/lib/json-format";
 import {
@@ -116,12 +116,13 @@ export function ProtocolCellComponent({
 
   const scope = useContext(WorkbookScope);
   const key = draftKey(useSnapshot ? "snapshot/" + scope : scope, protocolId);
-  const { text, change } = useProtocolText(key);
+  const { text, change, strict: extraChecks, setStrict } = useProtocolText(key);
   const sharedCode = useSnapshot ? protocolCode : (text ?? protocolCode);
   const [repair, setRepair] = useState<{ key: string; text: string }>();
   const repairing = isReadOnlyWithoutUpdate && repair?.key === key;
   const localCode = repairing ? repair.text : sharedCode;
-  const strict = useStrictProtocolValidation();
+  const required = useStrictValidationRequired();
+  const strict = required || extraChecks;
   const family = protocolFamily ?? "generic";
   const sharedDraft = useMemo(
     () => (sharedCode == null ? undefined : readDraft(sharedCode, family, strict)),
@@ -136,6 +137,7 @@ export function ProtocolCellComponent({
     draft,
     family,
     !isEditable && (!repairing || isForking),
+    isEditable ? { strict, setStrict: required ? undefined : setStrict } : undefined,
   );
   useEffect(() => {
     if (repairing || !isHydrated || !sharedDraft?.index || appliedStyleRef.current === style)
@@ -276,6 +278,9 @@ export function ProtocolCellComponent({
   );
 
   const displayName = cell.payload.name ?? protocolName ?? "Protocol";
+  const canRun =
+    sharedDraft?.value !== undefined &&
+    (sharedDraft.plan?.canRun ?? runnable(sharedDraft.value, family));
 
   return (
     <CellWrapper
@@ -299,9 +304,7 @@ export function ProtocolCellComponent({
       onToggleCollapse={(collapsed) => onUpdate({ ...cell, isCollapsed: collapsed })}
       onDelete={onDelete}
       onRun={onRun}
-      runDisabledReason={
-        !repairing && runnable(sharedDraft?.value, family) ? undefined : t("iot.preview.paused")
-      }
+      runDisabledReason={!repairing && canRun ? undefined : t("iot.preview.paused")}
       executionStatus={executionStatus}
       executionError={executionError}
       readOnly={readOnly}

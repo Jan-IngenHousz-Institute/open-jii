@@ -35,6 +35,7 @@ export interface DeviceExecutorEntry {
     totalMs: number;
     pulseMs: number;
     waitMs: number;
+    illuminationMs: number;
     partial: boolean;
     verified: boolean;
     clamp: boolean;
@@ -61,6 +62,11 @@ interface ScannerCommandExecutorStore {
   error: Error | undefined;
   progress: DeviceCommandProgress | undefined;
   scanStartedAt: number | undefined;
+
+  // Covers identification and device execution, even across a reset on the same connection.
+  roundId: number;
+  beginRound: (targets: { device: Device; error?: Error }[]) => number;
+  failPreflight: (deviceId: string, error: Error) => void;
 
   // Multi-device API
   addDevice: (device: Device) => Promise<void>;
@@ -93,11 +99,15 @@ function toError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-function freshEntry(device: Device, executor: DeviceCommandExecutor): DeviceExecutorEntry {
+function freshEntry(
+  device: Device,
+  executor: DeviceCommandExecutor,
+  identity?: DeviceIdentity,
+): DeviceExecutorEntry {
   return {
     device,
     executor,
-    identity: undefined,
+    identity,
     isExecuting: false,
     isCancelled: false,
     error: undefined,
@@ -160,6 +170,28 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
   };
 
   return {
+    roundId: 0,
+    beginRound: (targets) => {
+      const roundId = get().roundId + 1;
+      const assigned = new Map(targets.map(({ device, error }) => [device.id, error]));
+      const executors = new Map(get().executors);
+      for (const [id, entry] of executors) {
+        // A previous success survives retry, but its clock belongs to the old round.
+        if (!assigned.has(id) && !entry.isExecuting) {
+          executors.set(id, { ...entry, scanStartedAt: undefined });
+          continue;
+        }
+        const error = assigned.get(id);
+        executors.set(id, {
+          ...freshEntry(entry.device, entry.executor, entry.identity),
+          isExecuting: assigned.has(id) && !error,
+          error,
+        });
+      }
+      set({ roundId, executors, ...syncLegacyFields(executors) });
+      return roundId;
+    },
+    failPreflight: (deviceId, error) => patchEntry(deviceId, { isExecuting: false, error }),
     executors: new Map(),
     isInitializing: false,
     commandExecutor: undefined,
@@ -234,13 +266,15 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
             totalMs: plan.totalUs / 1000,
             pulseMs: plan.pulseUs / 1000,
             waitMs: plan.waitUs / 1000,
+            illuminationMs: plan.illuminationUs / 1000,
             partial: plan.partial,
             verified: matchesProfile(entry.identity),
             clamp: plan.issues.some((i) => i.rule === "multispeq.clamp"),
           }
         : undefined;
+      const { roundId } = get();
       const patch = (updates: Partial<DeviceExecutorEntry>) => {
-        if (get().executors.get(deviceId)?.executor === entry.executor)
+        if (get().roundId === roundId && get().executors.get(deviceId)?.executor === entry.executor)
           patchEntry(deviceId, updates);
       };
       patch({
@@ -259,7 +293,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         const result = await entry.executor.execute(command, options);
         if (get().executors.get(deviceId)?.executor !== entry.executor)
           throw new Error("Device disconnected");
-        if (get().executors.get(deviceId)?.isCancelled) {
+        if (get().roundId !== roundId || get().executors.get(deviceId)?.isCancelled) {
           throw new Error("Measurement cancelled");
         }
         patch({ commandResponse: result, isExecuting: false, error: undefined });
@@ -268,13 +302,14 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         // If cancelCommandOn preempted this execute() the underlying executor
         // rejects with a "superseded" error; surface the user-facing reason
         // instead so callers see a coherent cancellation message.
-        const error = get().executors.get(deviceId)?.isCancelled
-          ? new Error("Measurement cancelled")
-          : toError(err);
+        const error =
+          get().roundId !== roundId || get().executors.get(deviceId)?.isCancelled
+            ? new Error("Measurement cancelled")
+            : toError(err);
         patch({ error, isExecuting: false });
         throw error;
       } finally {
-        // Keep the round start for the elapsed clock until reset.
+        // Keep this start until the next round, even if a peer is still scanning.
         unsubscribe();
         patch({ progress: undefined });
       }
@@ -294,6 +329,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     },
 
     cancelCommandOn: async (deviceId: string) => {
+      const { roundId } = get();
       patchEntry(deviceId, { isCancelled: true, isExecuting: false });
       const entry = get().executors.get(deviceId);
       if (!entry) {
@@ -307,12 +343,14 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
       } catch (err) {
         const error = toError(err);
         log.error("Failed to send cancel command", { err: error.message });
-        patchEntry(deviceId, { error });
+        if (get().roundId === roundId && get().executors.get(deviceId)?.executor === entry.executor)
+          patchEntry(deviceId, { error });
         throw error;
       }
     },
 
     cancelAll: async () => {
+      set({ roundId: get().roundId + 1 });
       const ids = Array.from(get().executors.keys());
       await Promise.allSettled(ids.map((deviceId) => get().cancelCommandOn(deviceId)));
     },
@@ -383,19 +421,9 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     reset: () => {
       const next = new Map<string, DeviceExecutorEntry>();
       get().executors.forEach((entry, deviceId) => {
-        next.set(deviceId, {
-          ...entry,
-          commandResponse: undefined,
-          error: undefined,
-          isExecuting: false,
-          isCancelled: false,
-          progress: undefined,
-          scanStartedAt: undefined,
-          timing: undefined,
-        });
+        next.set(deviceId, freshEntry(entry.device, entry.executor, entry.identity));
       });
-      setEntries(next);
-      set({ error: undefined });
+      set({ roundId: get().roundId + 1, executors: next, ...syncLegacyFields(next) });
     },
 
     destroy: async () => {

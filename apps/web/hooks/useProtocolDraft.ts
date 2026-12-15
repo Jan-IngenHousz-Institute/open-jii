@@ -14,14 +14,15 @@ import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 // The detail layout stays mounted when switching between Overview and Run.
-export const ProtocolDraftContext = createContext<React.RefObject<string | undefined> | null>(null);
+export type ProtocolDraftRef = React.RefObject<string | undefined> & { strict?: boolean };
+export const ProtocolDraftContext = createContext<ProtocolDraftRef | null>(null);
 
 // The server can return object keys in JSONB order. Array order still matters.
 function codeKey(value: JsonValue | undefined) {
   return value === undefined ? "" : hashKey([value]);
 }
 
-export function useStrictProtocolValidation() {
+export function useStrictValidationRequired() {
   return !(
     useFeatureFlagEnabled(FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING) ??
     FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING]
@@ -30,7 +31,7 @@ export function useStrictProtocolValidation() {
 
 export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefined) {
   const local = useRef<string | undefined>(undefined);
-  const raw = useContext(ProtocolDraftContext) ?? local;
+  const raw: ProtocolDraftRef = useContext(ProtocolDraftContext) ?? local;
   // A raw revision can arrive before the query has loaded the protocol family.
   const [edit, setEdit] = useState<string | { value: JsonValue | undefined } | undefined>(
     () => raw.current,
@@ -39,7 +40,7 @@ export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefine
   const { mutateAsync: updateProtocol, isPending: isUpdating } = useProtocolUpdate(id);
   const { t } = useTranslation("common");
   const { t: tIot } = useTranslation("iot");
-  const strict = useStrictProtocolValidation();
+  const strict = useStrictValidationRequired() || raw.strict;
   const family = protocol?.family;
   const editedCode = useMemo(() => {
     if (typeof edit !== "string") return edit?.value;
@@ -68,10 +69,20 @@ export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefine
   const closeEditing = async () => {
     const revision = raw.current;
     if (editedCode === undefined) {
-      const problem =
-        revision !== undefined && family
-          ? readDraft(revision, family, strict).issues.find((i) => i.severity === "error")
-          : undefined;
+      // Older records may predate strict validation. Never discard an actual edit,
+      // including duplicate keys that JSON.parse alone would silently collapse.
+      const draft =
+        revision !== undefined && family ? readDraft(revision, family, strict) : undefined;
+      if (
+        protocol &&
+        (revision === undefined ||
+          (draft?.index && codeKey(JSON.parse(draft.text) as JsonValue) === codeKey(protocol.code)))
+      ) {
+        raw.current = undefined;
+        setEdit(undefined);
+        return;
+      }
+      const problem = draft?.issues.find((i) => i.severity === "error");
       toast({
         description: problem?.message ?? tIot("iot.preview." + (problem?.key ?? "checking")),
         variant: "destructive",

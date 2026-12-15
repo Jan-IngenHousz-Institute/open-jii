@@ -1288,6 +1288,9 @@
       "runAll": "Alle ausführen"
     },
     "preview": {
+      "strict": "Strenge Prüfung",
+      "strictRequired": "Strenge Prüfung vom Server vorgeschrieben",
+      "base": "Zum Starten ist ein gültiges MultispeQ-Protokoll erforderlich. Prüfe die markierten Felder.",
       "title": "Zeitvorschau",
       "offline": "Offline berechnet · MultispeQ v2 · Firmware 3.211",
       "checking": "Prüfung läuft…",

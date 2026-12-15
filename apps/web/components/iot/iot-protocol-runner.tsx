@@ -1,7 +1,7 @@
 "use client";
 
 import { Hand, Loader2, Play, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RegisterIotDeviceDialog } from "~/components/iot-devices/register-iot-device-dialog";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useAutoConnectionType } from "~/hooks/iot/useAutoConnectionType";
@@ -45,7 +45,10 @@ export function IotProtocolRunner({
   const isRunningRef = useRef(false);
   const [connectionType, setConnectionType] = useState<"bluetooth" | "serial">("bluetooth");
   const browserSupport = useIotBrowserSupport(sensorFamily);
-  const runnableProtocolCode = runnable(protocolCode, sensorFamily) ? protocolCode : undefined;
+  const runnableProtocolCode = useMemo(
+    () => (runnable(protocolCode, sensorFamily) ? protocolCode : undefined),
+    [protocolCode, sensorFamily],
+  );
   const [tested, setTested] = useState<string>();
 
   // The register stitch: hardware just tested here can enter the registry

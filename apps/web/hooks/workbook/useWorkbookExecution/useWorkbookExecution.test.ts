@@ -238,6 +238,16 @@ describe("useWorkbookExecution", () => {
         expect(output?.deviceResults?.[0].error).toBe("iot.calibration.capture.disconnected");
       },
     );
+    it("checks MultispeQ pulse fields on run all even for a draft that parses as JSON", async () => {
+      const proto = createProtocolCell();
+      registerProtocolCodeSource(proto.payload.protocolId, () => [{ pulses: "bad" }], "multispeq");
+      setMockConnected(true);
+      const { result, onCellsChange } = renderExecution([proto]);
+      await act(() => result.current.runAll());
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
+      expect(onCellsChange).not.toHaveBeenCalled();
+    });
+
     it("rejects the wrong family before dispatch while retaining the matching run snapshot", async () => {
       const proto = createProtocolCell();
       const code = [{ label: "Probe" }];
@@ -543,6 +553,25 @@ describe("useWorkbookExecution", () => {
   });
 
   describe("runCell - inline command", () => {
+    it("sends Ambyte YAML as a command on the generic connection without starting a protocol", async () => {
+      const cell = createCommandCell({
+        payload: { format: "yaml", content: "device: ambyte\ninterval: 60" },
+      });
+      mockConnections = [
+        {
+          ...mockConnection("a", "Ambyte"),
+          family: "generic",
+          identity: { family: "generic", raw: {} },
+        },
+      ];
+      mockExecuteCommand.mockResolvedValue({ ok: true });
+      const { result, onCellsChange } = renderExecution([cell]);
+      await act(() => result.current.runAll());
+      expect(mockExecuteCommand).toHaveBeenCalledWith({ device: "ambyte", interval: 60 });
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
+      expect(findOutput(onCellsChange.mock.calls[0][0] as WorkbookCell[])?.timing).toBeUndefined();
+    });
+
     it("sends a raw string command and wraps a scalar response", async () => {
       const cmd = createCommandCell({ payload: { format: "string", content: "battery" } });
       setMockConnected(true);

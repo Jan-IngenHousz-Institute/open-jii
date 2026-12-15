@@ -24,6 +24,21 @@ const code = [
   },
 ];
 const timing = { model: MODEL, profile: PROFILE, code, revision: "2" };
+it("bounds the total LED slots across trains even without detector samples", () => {
+  const block = {
+    ...code[0]._protocol_set_[0],
+    pulses: [60000],
+    detectors: [[0]],
+    pulse_distance: [10],
+  };
+  const plan = scheduledSeries(
+    { set: [{ label: "Probe" }, { label: "Probe" }] },
+    { ...timing, code: [block, block] },
+    true,
+  );
+  expect(plan.matched).toBe(false);
+  expect(plan.ledTrace.x).toEqual([]);
+});
 const set = [12, 15, 0, 9].map((e_time) => ({
   label: "Probe",
   data_raw: Array.from({ length: 10 }, (_, i) => i),

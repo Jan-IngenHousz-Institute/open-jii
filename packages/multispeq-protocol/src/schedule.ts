@@ -36,6 +36,7 @@ const sensors = new Set(
   ),
 );
 export type Rule =
+  | "base"
   | "layout"
   | "field.unknown"
   | "field.missing"
@@ -98,21 +99,26 @@ function array(v: unknown): unknown[] {
 export function pointer(base: string, key: string | number) {
   return base + "/" + String(key).replace(/~/g, "~0").replace(/\//g, "~1");
 }
-export function runnable(value: unknown, family: unknown = "multispeq"): value is Obj[] {
+function blocks(value: unknown): value is Obj[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every(
-      (b: unknown) =>
-        object(b) &&
-        Object.keys(b).length > 0 &&
-        (family !== "multispeq" ||
-          !("_protocol_set_" in b) ||
-          (array(b._protocol_set_).length > 0 &&
-            array(b._protocol_set_).every((item) => object(item) && Object.keys(item).length > 0))),
-    )
+    value.every((item: unknown) => object(item) && Object.keys(item).length > 0)
   );
 }
+
+// All dispatch paths, including saved snapshots, must check the actual payload.
+// The optional strict editor schema can reject additional fields and expressions.
+export function runnable(value: unknown, family: unknown = "multispeq"): value is Obj[] {
+  return blocks(value) && (family !== "multispeq" || schedule(value).canRun);
+}
+
+function positiveOrExpression(v: unknown) {
+  return typeof v === "string"
+    ? v.trim().length > 0
+    : typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+}
+
 function typo(key: string, fields: string[]) {
   if (key.length > 48 || key.length < 5) return;
   return fields.find((field) => {
@@ -280,6 +286,24 @@ export function schedule(input: unknown) {
       if (!object(b)) {
         warn("layout", path);
         return;
+      }
+      if ("_protocol_set_" in b || Object.keys(b).length === 0) warn("layout", path);
+      for (const key of ["pulses", "pulse_distance"]) {
+        if (key in b && (!array(b[key]).length || !array(b[key]).every(positiveOrExpression)))
+          warn("base", path + "/" + key);
+      }
+      for (const key of ["pulsed_lights", "nonpulsed_lights"]) {
+        const rows = b[key];
+        if (
+          key in b &&
+          (!Array.isArray(rows) ||
+            !rows.every(
+              (row: unknown) =>
+                Array.isArray(row) &&
+                row.every((led: unknown) => led === 0 || positiveOrExpression(led)),
+            ))
+        )
+          warn("base", path + "/" + key);
       }
       checkFields(b, path, blockFields);
       for (const [k, v] of Object.entries(b))
@@ -452,8 +476,14 @@ export function schedule(input: unknown) {
               }
               if (!lights.length) unknown(path + "/pulsed_lights/" + cycle, "field.missing");
               if (!interval?.value || interval.value < 0)
-                unknown(source, distances[distance] === undefined ? "field.missing" : "runtime");
-              if (!n || n < 0) unknown(path + "/pulses/" + cycle);
+                unknown(
+                  source,
+                  interval?.value !== undefined || distances[distance] === undefined
+                    ? "field.missing"
+                    : "runtime",
+                );
+              if (!n || n < 0)
+                unknown(path + "/pulses/" + cycle, n === undefined ? "runtime" : "field.missing");
               if (!lights.length || !interval?.value || interval.value < 0 || !n || n < 0) continue;
               add("pulse", source, n * lights.length * interval.value, {
                 lights,
@@ -485,7 +515,7 @@ export function schedule(input: unknown) {
   }
   try {
     const sets = Array.isArray(input) ? (input as unknown[]) : [input];
-    if (!runnable(sets)) {
+    if (!blocks(input)) {
       warn("layout", "");
       partial = true;
     }
@@ -498,8 +528,13 @@ export function schedule(input: unknown) {
         const header = sets[set];
         if (!object(header)) continue;
         const path = Array.isArray(input) ? "/" + set : "";
-        if ("_protocol_set_" in header) run(header, path);
-        else {
+        if ("_protocol_set_" in header) {
+          if (!blocks(header._protocol_set_)) {
+            warn("layout", path + "/_protocol_set_");
+            partial = true;
+          }
+          run(header, path);
+        } else {
           warn("layout", path);
           partial = true;
         }
@@ -511,6 +546,15 @@ export function schedule(input: unknown) {
     warn("limit", "");
   }
   return {
+    canRun: !issues.some(
+      ({ rule }) =>
+        rule === "multispeq.layout" ||
+        rule === "multispeq.base" ||
+        rule === "multispeq.light.range" ||
+        rule === "multispeq.field.missing" ||
+        rule === "multispeq.reference" ||
+        rule === "multispeq.limit",
+    ),
     model: MODEL,
     profile: PROFILE,
     setupUs: 10000,

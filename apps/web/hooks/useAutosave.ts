@@ -161,8 +161,10 @@ export function useAutosave<T>({
     wasEnabledRef.current = enabled;
   }, [enabled, rebase, initialSavedKey]);
 
+  // Repairing duplicate JSON keys can change validity without changing the parsed key.
+  const canSave = enabled && isValid?.(value) !== false;
   useEffect(() => {
-    if (enabled && isValidRef.current?.(valueRef.current) !== false) {
+    if (canSave) {
       const isSaved = key === lastSavedKeyRef.current;
       const nextStatus = isSaved ? "idle" : "dirty";
       setStatus((prev) => (prev === "saving" ? prev : nextStatus));
@@ -178,7 +180,7 @@ export function useAutosave<T>({
         timerRef.current = null;
       }
     };
-  }, [key, enabled, delayMs, runSave, scheduleSave]);
+  }, [key, canSave, delayMs, runSave, scheduleSave]);
 
   const flushVerified = useCallback(
     async (options?: { retryFailed?: boolean }): Promise<boolean> => {

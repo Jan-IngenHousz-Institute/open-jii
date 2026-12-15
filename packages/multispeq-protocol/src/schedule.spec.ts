@@ -1,6 +1,37 @@
 import { expect, it } from "vitest";
 
-import { matchesProfile, schedule } from "./schedule.ts";
+import { matchesProfile, runnable, schedule } from "./schedule.ts";
+
+it("always applies the device baseline even without the optional strict schema", () => {
+  const pulse = { pulses: [1], pulse_distance: [1000], pulsed_lights: [[1]] };
+  for (const invalid of [
+    [],
+    [{}],
+    [null],
+    [{ _protocol_set_: [] }],
+    [{ _protocol_set_: [{}] }],
+    [{ _protocol_set_: [{ _protocol_set_: [pulse] }] }],
+    [pulse, { _protocol_set_: [pulse] }],
+    [{ pulses: "bad" }],
+    [{ ...pulse, pulse_distance: [0] }],
+    [{ ...pulse, pulses: [0] }],
+    [{ ...pulse, pulsed_lights: [1] }],
+    [{ ...pulse, pulsed_lights: [[11]] }],
+    [{ ...pulse, pulse_distance: ["@s0"] }],
+    [{ pulses: [1], pulsed_lights: [[1]] }],
+    [
+      {
+        set_repeats: 2,
+        v_arrays: [[1, 11]],
+        _protocol_set_: [{ ...pulse, pulsed_lights: [["@s0"]] }],
+      },
+    ],
+  ])
+    expect(runnable(invalid, "multispeq")).toBe(false);
+  expect(runnable([{ ...pulse, custom: 1 }], "multispeq")).toBe(true);
+  expect(runnable([{ label: "Start", e_time: 0 }, pulse])).toBe(true);
+  expect(runnable([{ pulses: "custom" }], "generic")).toBe(true);
+});
 
 it("requires both device revisions for the offline profile", () => {
   const device = { firmwareVersion: "3.211", raw: { device_version: 2 } };

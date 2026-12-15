@@ -38,6 +38,12 @@ vi.mock("../workbook-code-editor", () => ({
           >
             change
           </button>
+          <button
+            data-testid="simulate-duplicate"
+            onClick={() => onChange('[{"label":"A","label":"Fixed"}]')}
+          >
+            Duplicate
+          </button>
           <button data-testid="simulate-repair" onClick={() => onChange('[{"label":"Fixed"}]')}>
             Repair
           </button>
@@ -91,6 +97,33 @@ describe("ProtocolCellComponent", () => {
   // before a test's own vi.useRealTimers() runs.
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("toggles strict checks across linked cells while basic MultispeQ checks stay active", async () => {
+    const user = userEvent.setup();
+    render(
+      <WorkbookScope.Provider value="book">
+        {["a", "b"].map((id) => (
+          <ProtocolCellComponent
+            key={id}
+            cell={makeProtocolCell({ id })}
+            onUpdate={vi.fn()}
+            onDelete={vi.fn()}
+            onRun={vi.fn()}
+          />
+        ))}
+      </WorkbookScope.Provider>,
+    );
+    const toggles = await screen.findAllByRole("checkbox", { name: "iot.preview.strict" });
+    await user.click(toggles[0]);
+    expect(toggles[1]).toBeChecked();
+    expect(getLiveProtocolCode("book/p1")).toBeNull();
+    await user.click(toggles[1]);
+    expect(toggles[0]).not.toBeChecked();
+    expect(getLiveProtocolCode("book/p1")).toEqual(protocol.code);
+    await user.click(screen.getAllByTestId("simulate-duplicate")[0]);
+    for (const run of screen.getAllByRole("button", { name: "Run Light Sensor" }))
+      expect(run).toBeDisabled();
   });
 
   it("shows repeat timing in the cell and clears it as soon as the draft breaks", async () => {
@@ -279,6 +312,33 @@ describe("ProtocolCellComponent", () => {
 
     await waitFor(() => expect(updateSpy.called).toBe(true), { timeout: 3000 });
     expect(updateSpy.body).toEqual({ code: [{ measurement: "new", duration: 10 }] });
+  });
+
+  it("saves a duplicate-key repair once after debounce and reloads the repaired code", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const saved = { ...protocol, code: [{ label: "Fixed" }] };
+    server.mount(contract.protocols.getProtocol, { body: { ...protocol, code: [{ label: "A" }] } });
+    const update = server.mount(contract.protocols.updateProtocol, { body: saved });
+    const cell = (
+      <ProtocolCellComponent cell={makeProtocolCell()} onUpdate={vi.fn()} onDelete={vi.fn()} />
+    );
+    const first = render(cell);
+    await user.click(await screen.findByTestId("simulate-duplicate"));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    expect(update.called).toBe(false);
+    expect(getLiveProtocolCode("p1")).toBeNull();
+    await user.click(screen.getByTestId("simulate-repair"));
+    expect(update.called).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(update.body).toEqual({ code: saved.code }));
+    first.unmount();
+    __resetProtocolCodeRegistry();
+    server.mount(contract.protocols.getProtocol, { body: saved });
+    render(cell);
+    expect(await screen.findByTestId("code-editor")).toHaveTextContent("Fixed");
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    expect(update.callCount).toBe(1);
   });
 
   it("notifies the host after a successful save so the experiment can re-pin", async () => {

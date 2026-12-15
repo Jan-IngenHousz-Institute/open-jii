@@ -158,7 +158,7 @@
       "interactionHint": "Dit protocol pauzeert zodat u de clip kunt openen en sluiten. Let op het apparaat en handel wanneer de lampjes daarom vragen.",
       "subtotal": "Bekend subtotaal · {{ms}} ms",
       "scheduled": "Geplande tijd · {{ms}} ms",
-      "breakdown": "Pulsen {{pulse}} ms · wachten {{wait}} ms · opstarten +10 ms",
+      "breakdown": "Pulsen {{pulse}} ms · wachten {{wait}} ms · voorbelichting {{illumination}} ms · opstarten +10 ms",
       "partial": "Extra meet- of wachttijd is onbekend.",
       "unavailable": "Het protocol is leeg of niet beschikbaar.",
       "mismatch": "Dit protocol vereist een andere sensorfamilie.",

@@ -113,24 +113,21 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const cancelAllRef = useRef(cancelAll);
   cancelAllRef.current = cancelAll;
 
-  // Re-entry guard: the liveness probe is awaited before executeScanAll flips
-  // isScanning, so without this a double-tap could launch two scans.
-  const isStartingRef = useRef(false);
+  // Cover the liveness probe as well as the mutation. A cancelled attempt can
+  // finish after the next one has started, including the driver's cancel call.
+  const active = useRef({ pending: false });
+  const cancelScan = () => {
+    const cancelled = { pending: false };
+    active.current = cancelled;
+    successesRef.current = [];
+    assignmentMetaRef.current = {};
+    void cancelAllRef.current().finally(() => {
+      if (active.current === cancelled) resetScanRef.current();
+    });
+  };
 
-  // When every device unexpectedly disconnects mid-scan, abort the in-flight
-  // commands before resetting (resetting first surfaces a raw transport error
-  // instead of the coherent cancelled path), then reset for a clean retry.
   useEffect(() => {
-    if (devices.length === 0 && isScanning) {
-      successesRef.current = [];
-      void (async () => {
-        try {
-          await cancelAllRef.current();
-        } finally {
-          resetScanRef.current();
-        }
-      })();
-    }
+    if (devices.length === 0 && isScanning) cancelScan();
   }, [devices.length, isScanning]);
 
   const completeWithSuccesses = () => {
@@ -208,8 +205,9 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   };
 
   const startScan = async () => {
-    if (isScanning || isStartingRef.current) return;
-    isStartingRef.current = true;
+    if (isScanning || active.current.pending) return;
+    const attempt = { pending: true };
+    active.current = attempt;
     try {
       if (devices.length === 0) {
         trackProductEvent("measurement:scan_block", { reason: "no_device" });
@@ -234,6 +232,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
       // The cached device list is polled (~3s) and lags a real drop; probe the
       // live connections first so we fail with a reconnect prompt, not a long hang.
       const { data: liveDevices } = await refetchConnectedDevices();
+      if (active.current !== attempt) return;
       if (!liveDevices || liveDevices.length === 0) {
         log.warn("scan blocked: no device connected");
         trackProductEvent("measurement:scan_block", { reason: "device_disconnected" });
@@ -262,6 +261,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         } else {
           return; // unreachable: guarded above
         }
+        if (active.current !== attempt) return;
         successesRef.current = [
           ...successesRef.current.filter(
             (s) => !round.successes.some((r) => r.device.id === s.device.id),
@@ -304,6 +304,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         // Mixed round: the partial-failure state in MeasurementNode offers
         // continue-with-successful / retry-failed.
       } catch (error) {
+        if (active.current !== attempt) return;
         log.error("scan error", { err: (error as Error)?.message });
         trackProductEvent("measurement:scan_fail", {
           reason: "scan_error",
@@ -313,22 +314,8 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         toast.error(t("measurementFlow:measurementNode.toast.scanError"));
       }
     } finally {
-      isStartingRef.current = false;
+      attempt.pending = false;
     }
-  };
-
-  const cancelScan = () => {
-    successesRef.current = [];
-    assignmentMetaRef.current = {};
-    // Await the cancel before resetting so the commands settle as
-    // "Measurement cancelled", not a raw error the scan catch would misread.
-    void (async () => {
-      try {
-        await cancelAllRef.current();
-      } finally {
-        resetScanRef.current();
-      }
-    })();
   };
 
   return {

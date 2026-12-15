@@ -1288,6 +1288,9 @@
       "runAll": "Run all"
     },
     "preview": {
+      "strict": "Strict validation",
+      "strictRequired": "Strict validation required by server",
+      "base": "Run requires a valid MultispeQ protocol. Check the highlighted fields.",
       "title": "Timing preview",
       "offline": "Calculated offline · MultispeQ v2 · Firmware 3.211",
       "checking": "Checking…",

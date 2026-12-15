@@ -159,6 +159,37 @@ describe("useScannerCommandExecutorStore", () => {
         await pending;
       },
     );
+    it("accounts for repeated pre-illumination in the known subtotal", async () => {
+      const exec = await attachExecutor();
+      const pending = useScannerCommandExecutorStore.getState().executeCommand([
+        {
+          set_repeats: 7,
+          _protocol_set_: [
+            { autogain: [[1, 1, 3, 10, 50000]], do_once: 1 },
+            {
+              protocol_repeats: 4,
+              pre_illumination: [2, 50, 5000],
+              pulses: [750],
+              pulse_distance: [1000],
+              pulsed_lights: [[3]],
+              detectors: [[1]],
+            },
+          ],
+        },
+      ]);
+      expect(
+        useScannerCommandExecutorStore.getState().executors.get(FAKE_DEVICE.id)?.timing,
+      ).toMatchObject({
+        totalMs: 161000,
+        pulseMs: 21000,
+        waitMs: 0,
+        illuminationMs: 140000,
+        partial: true,
+      });
+      exec.calls[0].resolve({ ok: true });
+      await pending;
+    });
+
     it("tracks scan timing and mirrors executor progress, clearing it on settle", async () => {
       const exec = await attachExecutor();
       const protocol = [
@@ -338,6 +369,38 @@ describe("useScannerCommandExecutorStore", () => {
       const state = useScannerCommandExecutorStore.getState();
       expect(state.commandExecutor).toBe(execA);
       expect(state.commandResponse).toEqual({ from: "a" });
+    });
+
+    it("retains the earliest scan start until a failed peer starts a retry", async () => {
+      const a = await addExecutorFor(USB_DEVICE_A);
+      const b = await addExecutorFor(USB_DEVICE_B);
+      const state = useScannerCommandExecutorStore.getState;
+      const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+      try {
+        state().beginRound([{ device: USB_DEVICE_A }, { device: USB_DEVICE_B }]);
+        const first = state().executeCommandOn(USB_DEVICE_A.id, "protocol");
+        now.mockReturnValue(2000);
+        const second = state().executeCommandOn(USB_DEVICE_B.id, "protocol");
+        a.calls[0].resolve({ ok: true });
+        await first;
+        expect(state().executors.get(USB_DEVICE_A.id)?.scanStartedAt).toBe(1000);
+        b.calls[0].reject(new Error("busy"));
+        await expect(second).rejects.toThrow("busy");
+
+        now.mockReturnValue(31000);
+        state().beginRound([{ device: USB_DEVICE_B }]);
+        const retry = state().executeCommandOn(USB_DEVICE_B.id, "protocol");
+        expect(state().executors.get(USB_DEVICE_A.id)).toMatchObject({
+          commandResponse: { ok: true },
+          scanStartedAt: undefined,
+        });
+        expect(state().scanStartedAt).toBeUndefined();
+        expect(state().executors.get(USB_DEVICE_B.id)?.scanStartedAt).toBe(31000);
+        b.calls[1].resolve({ ok: true });
+        await retry;
+      } finally {
+        now.mockRestore();
+      }
     });
 
     it("executeOnAll settles devices independently (one rejects, one resolves)", async () => {

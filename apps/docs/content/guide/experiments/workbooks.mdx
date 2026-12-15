@@ -97,6 +97,13 @@ rename before you apply it. You can undo the rename. If the JSON is incomplete,
 before publishing. Cells that use the same protocol share edits. To change
 a read-only protocol, fork it first.
 
+Turn **Strict validation** on to catch fields outside the supported schema.
+Turn it off to keep those findings as warnings. Linked cells share this
+setting. If the server requires strict checks, the setting stays on.
+MultispeQ always checks the protocol before a run. For example, a pulse
+train needs a positive interval and a light row for each cycle. Empty
+drafts, duplicate keys and invalid light numbers also pause **Run**.
+
 ## Use connected-device context
 
 Branch cells include a pinned **Connected device** source. It exposes the
@@ -130,7 +137,9 @@ For a new MultispeQ result, the device supplies the readings and the
 [protocol schedule](/guide/devices-protocols/writing-protocols#read-the-timing-preview)
 places them along the time axis. **Scheduled time** places each point in the
 middle of its calculated pulse interval. The strip below the readings shows
-the programmed LED activity. A gap between pulse trains can represent a wait.
+the programmed LED intervals. When two LEDs alternate, each occupies its own
+slot. An LED can have a slot without a detector reading. Dark slots and
+waits appear as gaps.
 
 Choose **Sample index** to see the readings in order. The chart uses this
 view automatically when the device version or the match between readings

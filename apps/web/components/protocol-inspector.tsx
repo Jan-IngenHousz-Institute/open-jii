@@ -13,7 +13,12 @@ import { protocolFields } from "./shared/protocol-fields";
 
 export const InspectorSlot = createContext<HTMLDivElement | null>(null);
 
-export function useInspector(draft: Draft | undefined, family: string, readOnly = false) {
+export function useInspector(
+  draft: Draft | undefined,
+  family: string,
+  readOnly = false,
+  checks?: { strict: boolean; setStrict?: (enabled: boolean) => void },
+) {
   const { t } = useTranslation("iot");
   const tr = (key: string) => t("iot.preview." + key);
   const action = useMemo<NonNullable<CodeEditorProps["action"]>>(() => ({ current: null }), []);
@@ -119,6 +124,18 @@ export function useInspector(draft: Draft | undefined, family: string, readOnly 
         aria-live="polite"
         className="bg-card max-h-48 shrink-0 space-y-1 overflow-y-auto px-3 py-2 text-xs"
       >
+        {family === "multispeq" && checks && (
+          <label className="inline-flex items-center gap-1.5 font-medium">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={checks.strict}
+              disabled={!checks.setStrict}
+              onChange={(e) => checks.setStrict?.(e.target.checked)}
+            />
+            {tr(checks.setStrict ? "strict" : "strictRequired")}
+          </label>
+        )}
         {draft &&
         draft.issues.length > 2 &&
         draft.issues.every((i) => i.key === "clamp" || i.key === "device") ? (

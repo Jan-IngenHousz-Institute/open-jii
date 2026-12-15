@@ -226,15 +226,12 @@ name the MiniPAR reports, with **Measurement device** underneath.
 
 ## Ambyte support by surface
 
-Ambyte behaves differently in three separate contexts; keep them distinct:
+For Ambyte YAML in a web workbook, add a **Command** cell, select **YAML**
+and enter the command. The workbook parses it and sends the result to the
+connected driver. A **Protocol** cell checks the device family, so an
+Ambyte protocol cannot run on a connection identified as generic.
 
-- **Web protocol testing** routes the `ambyte` family through the generic device
-  driver over USB/serial only. This is a compatibility path for exercising a
-  protocol, not a dedicated Ambyte integration.
-- **Mobile local connection and execution** has no Ambyte path. The mobile app
-  cannot connect to an Ambyte for measurement.
-- A **product-specific Ambyte BLE integration** is planned but not yet built. Do
-  not read the generic web route above as that dedicated support.
+The mobile app has no dedicated Ambyte connection for measurements.
 
 ## Current limits
 

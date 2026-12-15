@@ -6,8 +6,8 @@ import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 import { ScheduledPlot } from "./scheduled-plot";
 
 vi.mock("~/components/charts/plotly-chart", () => ({
-  PlotlyChart: ({ layout }: { layout: Record<string, unknown> }) => (
-    <div data-testid="axes">
+  PlotlyChart: ({ layout, data }: { layout: Record<string, unknown>; data: unknown[] }) => (
+    <div data-testid="axes" data-traces={JSON.stringify(data)}>
       {Object.keys(layout)
         .filter((key) => key.startsWith("yaxis"))
         .join(",")}
@@ -31,6 +31,30 @@ const timing = {
   ],
 };
 const data = { set: [{ data_raw: [5, 6] }] };
+
+it("draws alternating LED slots including detector-free light and dark gaps after pre-illumination", () => {
+  const code = [
+    {
+      ...timing.code[0],
+      pre_illumination: [2, 50, 5],
+      pulsed_lights: [[3, 0, 4]],
+      detectors: [[1, 0, 0]],
+      pulse_length: [[30, 0, 30]],
+      pulsed_lights_brightness: [[80, 0, 80]],
+    },
+  ];
+  render(<ScheduledPlot data={data} timing={{ ...timing, code }} verified />);
+  const traces: unknown = JSON.parse(screen.getByTestId("axes").dataset.traces ?? "[]");
+  expect(traces).toMatchObject([
+    { x: [5.5, 8.5] },
+    {
+      name: "LED",
+      connectgaps: false,
+      x: [0, 5, null, 5, 6, null, 7, 8, null, 8, 9, null, 10, 11, null],
+      y: [2, 2, null, 3, 3, null, 4, 4, null, 3, 3, null, 4, 4, null],
+    },
+  ]);
+});
 
 it("omits the LED axis key on an unverified device and when switching to sample order", async () => {
   const user = userEvent.setup();

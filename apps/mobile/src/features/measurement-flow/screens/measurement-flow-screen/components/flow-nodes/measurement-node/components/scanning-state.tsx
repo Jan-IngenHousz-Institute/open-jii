@@ -113,6 +113,7 @@ function ScanningStateView({
             {t("measurementFlow:measurementNode.scanning.breakdown", {
               pulse: longest.pulseMs,
               wait: longest.waitMs,
+              illumination: longest.illuminationMs,
             })}
           </Text>
           {plans.some((p) => p.partial) && (

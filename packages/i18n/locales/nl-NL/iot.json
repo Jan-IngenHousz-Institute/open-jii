@@ -1288,6 +1288,9 @@
       "runAll": "Alles uitvoeren"
     },
     "preview": {
+      "strict": "Strikte validatie",
+      "strictRequired": "Strikte validatie vereist door de server",
+      "base": "Voor de uitvoering is een geldig MultispeQ-protocol nodig. Controleer de gemarkeerde velden.",
       "title": "Tijdsvoorbeeld",
       "offline": "Offline berekend · MultispeQ v2 · Firmware 3.211",
       "checking": "Controleren…",

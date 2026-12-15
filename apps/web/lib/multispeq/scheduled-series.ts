@@ -123,7 +123,15 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
     !plan.issues.some(
       (issue) => issue.rule === "multispeq.limit" || issue.rule === "multispeq.layout",
     );
-  const timed = comparable && !plan.partial && plan.issues.length === 0;
+  // Bound the entire plot, including dark slots and LEDs without a detector.
+  const slots = plan.steps.reduce((n, step) => n + step.pulses * step.lights.length, 0);
+  const timed = comparable && !plan.partial && plan.issues.length === 0 && slots <= 100_000;
+  const ledTrace = { x: [] as number[], y: [] as number[] };
+  function light(led: number, startUs: number, durationUs: number) {
+    if (led <= 0) return;
+    ledTrace.x.push(startUs / 1000, (startUs + durationUs) / 1000, NaN);
+    ledTrace.y.push(led, led, NaN);
+  }
   const values: number[] = [],
     positions: number[] = [],
     channels: string[] = [];
@@ -145,21 +153,18 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
     }
     if (!timed) return;
     for (const step of plan.steps.slice(expected.first, expected.end)) {
-      if (
-        step.kind !== "pulse" ||
-        step.startUs === null ||
-        step.pulses * step.lights.length > 100000 ||
-        positions.length > 100000
-      ) {
-        if (step.kind === "pulse") unmatched++;
-        continue;
-      }
+      const start = step.startUs;
+      if (start === null) continue;
+      if (step.kind === "illumination")
+        for (const led of step.lights) light(led, start, step.durationUs);
+      if (step.kind !== "pulse") continue;
+      if (step.lights.length === 1) light(step.lights[0], start, step.durationUs);
       for (let p = 0; p < step.pulses; p++)
         step.lights.forEach((led, k) => {
+          const slot = start + (p * step.lights.length + k) * step.intervalUs;
+          if (step.lights.length > 1) light(led, slot, step.intervalUs);
           if (led <= 0 || step.detectors[k] <= 0) return;
-          positions.push(
-            ((step.startUs ?? 0) + (p * step.lights.length + k + 0.5) * step.intervalUs) / 1000,
-          );
+          positions.push((slot + step.intervalUs / 2) / 1000);
           channels.push("LED " + led + " · D" + step.detectors[k]);
         });
     }
@@ -172,6 +177,7 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
     comparable: aligned,
     values,
     positions,
+    ledTrace,
     markers: clock.markers,
     clock,
     channels,

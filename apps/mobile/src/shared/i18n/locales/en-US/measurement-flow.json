@@ -158,7 +158,7 @@
       "interactionHint": "This protocol pauses for you to open and close the clamp. Watch the device and act when its lights prompt you.",
       "subtotal": "Known subtotal · {{ms}} ms",
       "scheduled": "Scheduled time · {{ms}} ms",
-      "breakdown": "Pulses {{pulse}} ms · waits {{wait}} ms · startup +10 ms",
+      "breakdown": "Pulses {{pulse}} ms · waits {{wait}} ms · pre-illumination {{illumination}} ms · startup +10 ms",
       "partial": "Additional device or waiting time is unknown.",
       "unavailable": "The protocol is empty or unavailable.",
       "mismatch": "This protocol requires a different sensor family.",

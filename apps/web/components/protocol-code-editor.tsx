@@ -6,7 +6,8 @@ import { CodeViewerFrame } from "~/components/shared/code-viewer-frame";
 import { JsonFormatToggle } from "~/components/shared/json-format-toggle";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useJsonFormatStyle } from "~/hooks/useJsonFormatStyle";
-import { useStrictProtocolValidation } from "~/hooks/useProtocolDraft";
+import type { ProtocolDraftRef } from "~/hooks/useProtocolDraft";
+import { useStrictValidationRequired } from "~/hooks/useProtocolDraft";
 import { formatJson, reformatJsonString } from "~/lib/json-format";
 import { readDraft } from "~/lib/protocol-draft";
 import { formatFileSize } from "~/util/format-file-size";
@@ -20,7 +21,7 @@ import { useInspector } from "./protocol-inspector";
 
 interface ProtocolCodeEditorProps {
   family?: string;
-  raw?: React.RefObject<string | undefined>;
+  raw?: ProtocolDraftRef;
   value: unknown;
   onChange: (value: JsonValue | undefined) => void;
   onValidationChange?: (isValid: boolean) => void;
@@ -48,7 +49,9 @@ export default function ProtocolCodeEditor({
   const { t } = useTranslation("common");
   const { t: tIot } = useTranslation("iot");
   const { style, setStyle } = useJsonFormatStyle();
-  const strict = useStrictProtocolValidation();
+  const required = useStrictValidationRequired();
+  const [extraChecks, setExtraChecks] = useState(raw?.strict ?? false);
+  const strict = required || extraChecks;
 
   // The parent feeds parsed edits back as value, including undefined while typing.
   // Only format the original document until the user supplies their own text.
@@ -60,7 +63,15 @@ export default function ProtocolCodeEditor({
     () => (text === debounced ? readDraft(text, family, strict) : undefined),
     [debounced, text, family, strict],
   );
-  const { editorProps, inspector } = useInspector(draft, family);
+  const { editorProps, inspector } = useInspector(draft, family, false, {
+    strict,
+    setStrict: required
+      ? undefined
+      : (next) => {
+          if (raw) raw.strict = next;
+          setExtraChecks(next);
+        },
+  });
   const report = useEffectEvent((code: JsonValue | undefined) => {
     onValidationChange?.(code !== undefined);
     onChange(code);

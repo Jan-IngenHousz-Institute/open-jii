@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionKeys } from "~/features/connection/services/connection-keys";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import type { DeviceExecutorEntry } from "~/features/connection/stores/use-scanner-command-executor-store";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
+
+import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
 
 import { useMultiScanner } from "./use-multi-scanner";
 
@@ -16,7 +19,7 @@ vi.mock("~/features/connection/services/device-connection-manager/device-connect
 
 const DEVICE_A: Device = { id: "usb-a", type: "usb", name: "MultispeQ #1" };
 const DEVICE_B: Device = { id: "usb-b", type: "usb", name: "MultispeQ #2" };
-const PROTOCOL = { code: [{ _protocol_set_: [] }] };
+const PROTOCOL = { family: "multispeq", code: [{ environmental: [["light_intensity"]] }] };
 
 interface Round {
   successes: { device: Device; result: object }[];
@@ -111,21 +114,179 @@ describe("useMultiScanner", () => {
     expect(client.getQueryData(connectionKeys.battery(DEVICE_B.id))).toBeUndefined();
   });
 
-  it("skips a mismatched family in the same round", async () => {
-    setEntries([entry(DEVICE_A), entry(DEVICE_B, { identity: { family: "ambit", raw: {} } })]);
-    const executeCommandOn = vi.fn().mockResolvedValue({ ok: 1 });
-    useScannerCommandExecutorStore.setState({ executeCommandOn });
+  it("shows a preflight failure while the matching device is still scanning", async () => {
+    const a = entry(DEVICE_A);
+    const b = entry(DEVICE_B, {
+      identity: { family: "ambit", raw: {} },
+      commandResponse: { old: true },
+    });
+    const command = deferred<object>();
+    vi.mocked(a.executor.execute).mockReturnValue(command.promise);
+    setEntries([a, b]);
     const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    let pending: Promise<Round>;
+    act(() => {
+      pending = result.current.executeScanAll(PROTOCOL, [DEVICE_A, DEVICE_B]);
+    });
+    await waitFor(() =>
+      expect(result.current.deviceStates.map((s) => s.status)).toEqual(["scanning", "error"]),
+    );
+    expect(b.executor.execute).not.toHaveBeenCalled();
     await act(async () => {
-      const round = await result.current.executeScanAll(
-        { family: "multispeq", code: [{ label: "probe" }] },
-        [DEVICE_A, DEVICE_B],
-      );
+      command.resolve({ ok: 1 });
+      const round = await pending;
       expect(round.successes.map((s) => s.device.id)).toEqual([DEVICE_A.id]);
       expect(round.failures.map((s) => s.device.id)).toEqual([DEVICE_B.id]);
     });
-    expect(executeCommandOn).toHaveBeenCalledTimes(1);
+    expect(result.current.deviceStates.map((s) => s.status)).toEqual(["done", "error"]);
+    expect(result.current.deviceStates[1].error).toBeInstanceOf(Error);
   });
+
+  it.each(["cancel", "cancel and reset", "reset"])(
+    "stops a pending identification on %s",
+    async (action) => {
+      const a = entry(DEVICE_A);
+      const identity = deferred<{ family: "multispeq"; raw: Record<string, unknown> }>();
+      vi.mocked(a.executor.getIdentity).mockReturnValue(identity.promise);
+      setEntries([a]);
+      const { result } = renderHook(() => useMultiScanner(), { wrapper });
+      let pending: Promise<Round>;
+      act(() => {
+        pending = result.current.executeScanAll(PROTOCOL, [DEVICE_A]);
+      });
+      await waitFor(() => expect(a.executor.getIdentity).toHaveBeenCalled());
+      await act(async () => {
+        const cancelled = action.startsWith("cancel") ? result.current.cancelAll() : undefined;
+        if (action.endsWith("reset")) result.current.reset();
+        identity.resolve({ family: "multispeq", raw: {} });
+        await cancelled;
+        const round = await pending;
+        expect(round.successes).toEqual([]);
+        expect(round.failures[0].error.message).toBe("Measurement cancelled");
+      });
+      expect(a.executor.execute).not.toHaveBeenCalled();
+      expect(result.current.lastRound).toBeUndefined();
+      expect(result.current.deviceStates[0].status).toBe("idle");
+    },
+  );
+
+  it("invalidates even a scan cancelled before the mutation starts", async () => {
+    const a = entry(DEVICE_A);
+    setEntries([a]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    await act(async () => {
+      const pending = result.current.executeScanAll(PROTOCOL, [DEVICE_A]);
+      result.current.reset();
+      expect((await pending).successes).toEqual([]);
+    });
+    expect(a.executor.getIdentity).not.toHaveBeenCalled();
+    expect(a.executor.execute).not.toHaveBeenCalled();
+  });
+
+  it("ignores old results and battery updates after a retry on the same connection", async () => {
+    const a = entry(DEVICE_A);
+    const b = entry(DEVICE_B);
+    const late = deferred<object>();
+    vi.mocked(a.executor.execute)
+      .mockResolvedValueOnce({ device_battery: 10 })
+      .mockResolvedValueOnce({ device_battery: 80 });
+    vi.mocked(b.executor.execute)
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce({ device_battery: 90 });
+    setEntries([a, b]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    let old: Promise<Round>;
+    act(() => {
+      old = result.current.executeScanAll(PROTOCOL, [DEVICE_A, DEVICE_B]);
+    });
+    await waitFor(() => expect(result.current.deviceStates[0].status).toBe("done"));
+    await act(async () => {
+      await result.current.cancelAll();
+      result.current.reset();
+      const next = await result.current.executeScanAll(PROTOCOL, [DEVICE_A, DEVICE_B]);
+      expect(next.successes).toHaveLength(2);
+      late.resolve({ device_battery: 20 });
+      expect((await old).successes).toEqual([]);
+    });
+    await waitFor(() => expect(result.current.lastRound?.successes).toHaveLength(2));
+    expect(result.current.deviceStates.map((s) => s.status)).toEqual(["done", "done"]);
+    expect(
+      useScannerCommandExecutorStore.getState().executors.get(DEVICE_B.id)?.commandResponse,
+    ).toEqual({ device_battery: 90 });
+    expect(client.getQueryData(connectionKeys.battery(DEVICE_A.id))).toBe(80);
+    expect(client.getQueryData(connectionKeys.battery(DEVICE_B.id))).toBe(90);
+  });
+
+  it("rejects malformed MultispeQ code and Ambyte over a generic connection but permits inline commands", async () => {
+    const a = entry(DEVICE_A);
+    const b = entry(DEVICE_B, { identity: { family: "generic", raw: {} } });
+    setEntries([a, b]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    await act(async () => {
+      const round = await result.current.executeScanAssignments([
+        { device: DEVICE_A, family: "multispeq", command: [{ pulses: "bad" }] },
+        { device: DEVICE_B, family: "ambyte", command: [{ mode: "sample" }] },
+      ]);
+      expect(round.failures).toHaveLength(2);
+    });
+    expect(result.current.deviceStates.map((s) => s.status)).toEqual(["error", "error"]);
+    expect(a.executor.execute).not.toHaveBeenCalled();
+    expect(b.executor.execute).not.toHaveBeenCalled();
+    vi.mocked(b.executor.execute).mockResolvedValue({ ok: true });
+    await act(async () => {
+      const round = await result.current.executeScanAssignments([
+        {
+          device: DEVICE_B,
+          command: resolveInlineCommand({ format: "yaml", content: "mode: sample" }),
+        },
+      ]);
+      expect(round.successes).toHaveLength(1);
+    });
+    expect(b.executor.execute).toHaveBeenCalledWith({ mode: "sample" }, undefined);
+  });
+
+  it("checks broadcast protocol shape without a family and skips MultispeQ rules for generic protocols", async () => {
+    const device = entry(DEVICE_A, { identity: { family: "generic", raw: {} } });
+    vi.mocked(device.executor.execute).mockResolvedValue({ ok: true });
+    setEntries([device]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    await act(async () => {
+      const bad = await result.current.executeScanAll({ code: [] }, [DEVICE_A]);
+      expect(bad.failures).toHaveLength(1);
+      const generic = await result.current.executeScanAll(
+        { family: "generic", code: [{ pulses: "custom" }] },
+        [DEVICE_A],
+      );
+      expect(generic.successes).toHaveLength(1);
+    });
+    expect(device.executor.execute).toHaveBeenCalledOnce();
+  });
+
+  it("discards a late identification failure when the retry has already completed", async () => {
+    const a = entry(DEVICE_A);
+    const gate = deferred<void>();
+    vi.mocked(a.executor.getIdentity).mockImplementationOnce(async () => {
+      await gate.promise;
+      throw new Error("old identity");
+    });
+    vi.mocked(a.executor.execute).mockResolvedValue({ ok: true });
+    setEntries([a]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    let old: Promise<Round>;
+    act(() => {
+      old = result.current.executeScanAll(PROTOCOL, [DEVICE_A]);
+    });
+    await waitFor(() => expect(a.executor.getIdentity).toHaveBeenCalledOnce());
+    await act(async () => {
+      result.current.reset();
+      await result.current.executeScanAll(PROTOCOL, [DEVICE_A]);
+      gate.resolve();
+      expect((await old).successes).toEqual([]);
+    });
+    expect(result.current.deviceStates[0].status).toBe("done");
+    expect(a.executor.execute).toHaveBeenCalledOnce();
+  });
+
   it("runs each assignment's own command; devices without one sit the round out", async () => {
     setEntries([entry(DEVICE_A), entry(DEVICE_B)]);
     const executeCommandOn = vi.fn().mockResolvedValue({ ok: 1 });
@@ -167,6 +328,7 @@ describe("useMultiScanner", () => {
     expect(round?.failures).toEqual([
       { device: DEVICE_B, error: new Error("Protocol code is unavailable") },
     ]);
+    expect(result.current.deviceStates[1].status).toBe("error");
     // Battery patching applies to assignment rounds too.
     expect(client.getQueryData(connectionKeys.battery(DEVICE_A.id))).toBe(55);
   });

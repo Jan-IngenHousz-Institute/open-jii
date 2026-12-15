@@ -33,10 +33,8 @@ export function ScheduledPlot({
   const background = readThemeColor("--card");
   const axis = { gridcolor: chartGridColor(), zeroline: false };
   const [byIndex, setByIndex] = useState(false);
-  const { matched, positions, values, clock, unmatched, channels, plan, comparable } = useMemo(
-    () => scheduledSeries(data, timing, verified),
-    [data, timing, verified],
-  );
+  const { matched, positions, ledTrace, values, clock, unmatched, channels, plan, comparable } =
+    useMemo(() => scheduledSeries(data, timing, verified), [data, timing, verified]);
   const summary = (
     <MeasuredTiming
       clock={clock}
@@ -66,22 +64,11 @@ export function ScheduledPlot({
     },
   ];
   if (timed) {
-    const x: number[] = [],
-      y: number[] = [];
-    for (const s of plan.steps) {
-      if (s.startUs === null || !s.lights.length) continue;
-      for (const led of s.lights) {
-        if (led <= 0) continue;
-        x.push(s.startUs / 1000, (s.startUs + s.durationUs) / 1000, NaN);
-        y.push(led, led, NaN);
-      }
-    }
     traces.push({
       type: "scatter",
       mode: "lines",
       name: "LED",
-      x,
-      y,
+      ...ledTrace,
       yaxis: "y2",
       connectgaps: false,
       line: { width: 8, color: platformChartColor(2) },

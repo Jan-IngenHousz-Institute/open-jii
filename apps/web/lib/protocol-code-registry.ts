@@ -13,6 +13,7 @@ interface Entry {
   owners: Set<Owner>;
   listeners: Set<() => void>;
   text?: string;
+  strict?: boolean;
   dirty: boolean;
   revision: number;
   saving?: { key: string; promise: Promise<void> };
@@ -49,6 +50,17 @@ export function useProtocolText(key: string) {
     () => drafts.get(key)?.text,
     () => undefined,
   );
+  const strict = useSyncExternalStore(
+    subscribe,
+    () => drafts.get(key)?.strict ?? false,
+    () => false,
+  );
+  function setStrict(next: boolean) {
+    const d = entry(key);
+    d.strict = next;
+    d.revision++;
+    d.listeners.forEach((fn) => fn());
+  }
   const change = useCallback(
     (value: string, dirty = true) => {
       const d = entry(key);
@@ -60,7 +72,7 @@ export function useProtocolText(key: string) {
     },
     [key],
   );
-  return { text, change };
+  return { text, change, strict, setStrict };
 }
 export async function persistDraft(key: string, raw: string, write: () => Promise<void>) {
   const d = drafts.get(key);

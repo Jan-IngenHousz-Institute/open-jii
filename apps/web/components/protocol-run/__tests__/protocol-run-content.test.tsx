@@ -4,6 +4,7 @@ import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import type React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
@@ -121,6 +122,26 @@ describe("<ProtocolRunContent />", () => {
     };
     mockSession = null;
     vi.mocked(useSession).mockImplementation(() => ({ data: mockSession }) as never);
+  });
+
+  it("closes an unchanged strict-invalid legacy draft without saving or reporting a pending edit", async () => {
+    vi.mocked(useFeatureFlagEnabled).mockReturnValue(false);
+    const legacy = { ...mockProtocol, code: [{ legacy: 1 }] };
+    server.mount(contract.protocols.getProtocol, { body: legacy });
+    const update = server.mount(contract.protocols.updateProtocol, { body: legacy });
+    const raw = { current: '[ { "legacy": 1 } ]' };
+    const user = userEvent.setup();
+    render(
+      <ProtocolDraftContext.Provider value={raw}>
+        <ProtocolRunContent protocolId="proto-1" />
+      </ProtocolDraftContext.Provider>,
+    );
+    expect(await screen.findByTestId("iot-runner")).toHaveAttribute("data-ready", "false");
+    await user.click(screen.getByTestId("editor-header-actions"));
+    expect(screen.getByTestId("json-viewer")).toBeVisible();
+    expect(raw.current).toBeUndefined();
+    expect(update.called).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("releases the recovered text after autosave so navigation does not replay the write", async () => {

@@ -43,6 +43,12 @@ If you leave a bracket open, finish the edit before moving on. The editor
 keeps your text and pauses the preview. A warning about a field can remain
 even when the JSON parses.
 
+Use **Strict validation** to treat unsupported fields as errors. You can
+turn it off unless the server requires it. MultispeQ still checks the
+protocol structure, pulse intervals, references and LED numbers before
+running. You can close an unchanged older protocol with **Done** even if
+it fails the stricter checks.
+
 ## Read the timing preview
 
 Try this example in the editor without connecting an instrument. It uses
