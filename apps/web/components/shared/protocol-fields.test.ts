@@ -9,7 +9,7 @@ const state = (doc: string) => EditorState.create({ doc, extensions: [json()] })
 function fields(text: string) {
   const pos = text.indexOf("|");
   const completion = protocolCompletion(
-    new CompletionContext(state(text.replace("|", "")), pos, true),
+    new CompletionContext(state(text.replaceAll("|", "")), pos, true),
   );
   return completion?.options.map((option) => option.label);
 }

@@ -44,6 +44,18 @@ describe("estimateFlowDuration", () => {
     expect(total).toBe(2);
   });
 
+  it("uses the complete MultispeQ schedule including startup and falls back for unknown waits", () => {
+    const scan = (family: string, block: object) => ({
+      ...node("measurement"),
+      content: { protocol: { family, code: [block] } },
+    });
+    const delay = { protocols_pre_delay: 149_990 };
+    // The 10 ms startup brings this to exactly 2.5 minutes.
+    expect(estimateFlowDuration([scan("multispeq", delay)])).toBe(3);
+    expect(estimateFlowDuration([scan("multispeq", { ...delay, open_close_start: 1 })])).toBe(2);
+    expect(estimateFlowDuration([scan("generic", delay)])).toBe(2);
+  });
+
   it("treats an inline command as near-instant, not a 1.5 min scan", () => {
     // protocol measurement (1.5) + command measurement (0) = 1.5 → 2
     expect(estimateFlowDuration([node("measurement"), commandNode()])).toBe(2);

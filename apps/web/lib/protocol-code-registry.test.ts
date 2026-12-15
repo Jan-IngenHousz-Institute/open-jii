@@ -1,9 +1,13 @@
+import { act, renderHook } from "@/test/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   __resetProtocolCodeRegistry,
+  flushProtocols,
   getLiveProtocolCode,
+  persistDraft,
   registerProtocolCodeSource,
+  useProtocolText,
 } from "./protocol-code-registry";
 
 describe("protocol-code-registry", () => {
@@ -13,6 +17,26 @@ describe("protocol-code-registry", () => {
 
   it("returns null for an unregistered protocol", () => {
     expect(getLiveProtocolCode("missing")).toBeNull();
+  });
+
+  it("shares one failed save between linked cells and then saves the newer edit", async () => {
+    const key = "book/probe";
+    const { result } = renderHook(() => useProtocolText(key));
+    const first = vi.fn().mockRejectedValue(new Error("offline"));
+    const next = vi.fn().mockResolvedValue(undefined);
+    act(() => result.current.change("[{}]"));
+    const a = persistDraft(key, "[{}]", first);
+    const b = persistDraft(key, "[{}]", first);
+    const updated = '[{"label":"Probe"}]';
+    act(() => result.current.change(updated));
+    const retry = persistDraft(key, updated, next);
+    expect(next).not.toHaveBeenCalled();
+    await expect(a).rejects.toThrow("offline");
+    await expect(b).rejects.toThrow("offline");
+    await retry;
+    expect(first).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledOnce();
+    await expect(flushProtocols("book")).resolves.toBeUndefined();
   });
 
   it("returns the live code from the registered source", () => {

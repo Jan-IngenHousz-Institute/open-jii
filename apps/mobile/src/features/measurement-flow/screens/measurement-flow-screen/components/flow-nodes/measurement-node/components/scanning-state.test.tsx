@@ -54,23 +54,44 @@ describe("ScanningState", () => {
     ).toBeTruthy();
   });
   it("keeps the original round start when the first scanner finishes", () => {
+    const timing = {
+      totalMs: 810,
+      pulseMs: 60,
+      waitMs: 750,
+      partial: false,
+      clamp: false,
+      verified: true,
+    };
     const first = {
       device: { id: "a", name: "A", type: "usb" as const },
       status: "scanning" as const,
       startedAt: Date.now() - 4000,
+      timing,
+      receiving: true,
     };
     const second = {
       ...first,
       device: { ...first.device, id: "b", name: "B" },
       startedAt: Date.now() - 1000,
+      timing: { ...timing, partial: true, verified: false, totalMs: 60, waitMs: 0 },
+      receiving: false,
     };
     const { rerender } = render(<ScanningState deviceStates={[first, second]} />);
     expect(screen.getByText("4s")).toBeTruthy();
+    const status = (key: string) =>
+      screen.queryAllByText("measurementFlow:measurementNode.scanning." + key);
+    expect(status("scheduled")).toHaveLength(2);
+    expect(status("subtotal")).toHaveLength(1);
+    expect(status("receiving")).toHaveLength(2);
+    expect(status("unverified")).toHaveLength(1);
     rerender(<ScanningState deviceStates={[{ ...first, status: "done" }, second]} />);
     act(() => {
       vi.advanceTimersByTime(2000);
     });
     expect(screen.getByText("6s")).toBeTruthy();
+    expect(status("scheduled")).toHaveLength(0);
+    expect(status("subtotal")).toHaveLength(2);
+    expect(status("receiving")).toHaveLength(0);
   });
   it("ticks the elapsed clock once a second from the scan start", () => {
     render(<ScanningState scanStartedAt={Date.now() - 5_000} />);

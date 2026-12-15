@@ -33,6 +33,21 @@ it("shows the full timing bar across collapsed repeats", () => {
   expect(bar.style.backgroundImage.match(/--chart-3/g)).toHaveLength(7);
 });
 
+it("follows a bad reference back to the array that defines it", () => {
+  const text =
+    '[{"v_arrays":[[314]],"_protocol_set_":[{"pulses":[1],"pulse_distance":["@n0:2"],"pulsed_lights":[[3]]}]}]';
+  const jump = vi.fn().mockReturnValue(true);
+  function Linked() {
+    const { inspector, editorProps } = useInspector(readDraft(text, "multispeq"), "multispeq");
+    editorProps.action.current = jump;
+    return inspector;
+  }
+  render(<Linked />);
+  fireEvent.click(screen.getByRole("button", { name: "/0/v_arrays/0" }));
+  const from = text.indexOf("[314]");
+  expect(jump).toHaveBeenCalledWith(text, { from, to: from + 5 }, undefined, true);
+});
+
 it("navigates marker-only blocks, identical cycles and the last pulse window of a long draft", async () => {
   const block = {
     label: "Probe",
