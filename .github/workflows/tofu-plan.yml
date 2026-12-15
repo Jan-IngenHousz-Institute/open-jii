@@ -74,6 +74,22 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/planned-commit/sha"
           echo "TF_VAR_release_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
+      # The dev environment accepts runs from main and from test/ branches, which only the
+      # maintainers can push to. A dispatch's ref input can name any commit, so a dev plan from
+      # main refuses one that main does not contain. It runs before the setup below, which
+      # already runs an action from the checked-out commit.
+      - name: Refuse a commit outside main
+        if: inputs.environment == 'dev' && !startsWith(github.ref, 'refs/heads/test/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(git rev-parse HEAD)
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...main" --jq .status)
+          if [[ "$status" != "identical" && "$status" != "ahead" ]]; then
+            echo "::error::Dev plans only commits on main, and ${SHA:0:7} is not on it. To try a branch on dev, start the run from a test/ branch."
+            exit 1
+          fi
+
       - name: Upload the planned commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
