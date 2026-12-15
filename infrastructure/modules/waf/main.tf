@@ -120,6 +120,16 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
+        dynamic "rule_action_override" {
+          for_each = var.count_generic_rfi_query_and_body ? ["GenericRFI_QUERYARGUMENTS", "GenericRFI_BODY"] : []
+          content {
+            action_to_use {
+              count {}
+            }
+            name = rule_action_override.value
+          }
+        }
+
         # BlockNoUserAgentRule decides on this rule's label instead
         dynamic "rule_action_override" {
           for_each = var.allow_page_regeneration ? [1] : []

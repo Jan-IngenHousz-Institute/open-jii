@@ -135,6 +135,12 @@ variable "large_body_bypass_routes" {
   }
 }
 
+variable "count_generic_rfi_query_and_body" {
+  description = "On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252)."
+  type        = bool
+  default     = false
+}
+
 variable "allow_page_regeneration" {
   description = "Let OpenNext's page regeneration requests through NoUserAgent_HEADER: HEAD requests with Next's x-prerender-revalidate header. Every other request without a User-Agent is still blocked."
   type        = bool

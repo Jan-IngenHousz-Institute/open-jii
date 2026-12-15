@@ -623,6 +623,8 @@ module "backend_ecs" {
 module "opennext_waf" {
   source = "../../modules/waf"
 
+  count_generic_rfi_query_and_body = true
+
   service_name       = "opennext"
   environment        = var.environment
   rate_limit         = 2500
@@ -642,6 +644,8 @@ module "opennext_waf" {
 
 module "backend_waf" {
   source = "../../modules/waf"
+
+  count_generic_rfi_query_and_body = true
 
   service_name       = "backend"
   environment        = var.environment
