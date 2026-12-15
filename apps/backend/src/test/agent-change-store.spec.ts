@@ -431,7 +431,7 @@ it("keeps the failure and recent branch decisions under both budgets", () => {
     },
   ]);
   failure.steps.push(success.steps[0]);
-  expect(() => boundReport(failure)).toThrow(/in-flight/);
+  expect(() => boundReport(failure)).toThrow(/Bad Request/);
 });
 
 it("retains complete outputs up to 4 KiB, then removes only enough to fit", () => {
@@ -452,7 +452,18 @@ it("rejects a second visit after failure but accepts a second device already in 
   failure.steps.push({ ...failure.steps[2], deviceIndex: 1 });
   expect(boundReport(failure)).toEqual(failure);
   failure.steps.push(failure.steps[2]);
-  expect(() => boundReport(failure)).toThrow(/in-flight/);
+  expect(() => boundReport(failure)).toThrow(/Bad Request/);
+});
+
+it("retains a successful sibling with a failed device when trimming a mixed visit", () => {
+  const { success, failure } = agentChangeFixture(userId);
+  success.devices.push(success.devices[0]);
+  const siblings = [failure.steps[2], { ...success.steps[2], deviceIndex: 1 }];
+  success.steps = [...siblings, ...Array.from({ length: 255 }, () => success.steps[3])];
+  const bounded = boundReport(success);
+  expect(bounded.stepsTruncated).toBe(true);
+  expect(bounded.steps).toHaveLength(256);
+  expect(bounded.steps.slice(0, 2)).toEqual(siblings);
 });
 
 it("refuses reports whose mandatory fields alone exceed the storage budget", () => {

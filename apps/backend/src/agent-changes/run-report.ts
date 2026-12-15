@@ -4,6 +4,7 @@ import {
   MAX_RUN_RESULT_BYTES,
   MAX_RUN_STEPS,
   MAX_STEP_OUTPUT_BYTES,
+  runVisits,
   zRecordRunResult,
   zStoredRunReport,
 } from "@repo/api/domains/agent-change/run-result.schema";
@@ -37,39 +38,10 @@ function shortenError(step: RunStep) {
   if (shortened) error.message += marker;
 }
 
-function checkOutcome(report: RecordRunResult) {
-  const index = report.steps.findIndex(
-    (step) => step.status === "failed" || step.status === "stopped",
-  );
-  if (index < 0) return;
-  const terminal = report.steps[index];
-  if (report.stopReason !== (terminal.status === "failed" ? "cell_failed" : "cell_stopped")) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "The stop reason does not match the final cell.",
-    });
-  }
-  const finishedDevices = new Set([terminal.deviceIndex]);
-  for (const step of report.steps.slice(index + 1)) {
-    if (
-      step.cellId !== terminal.cellId ||
-      step.kind !== terminal.kind ||
-      terminal.deviceIndex === undefined ||
-      step.deviceIndex === undefined ||
-      finishedDevices.has(step.deviceIndex)
-    ) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: "Only in-flight devices in the same cell may finish after a failure.",
-      });
-    }
-    finishedDevices.add(step.deviceIndex);
-  }
-}
-
 export function boundReport(input: RecordRunResult) {
   const parsed = zRecordRunResult.safeParse(input);
   if (!parsed.success) throw new ORPCError("BAD_REQUEST");
   const report = parsed.data;
-  checkOutcome(report);
   for (const step of report.steps) {
     if (step.output !== undefined && bytes(step.output) > MAX_STEP_OUTPUT_BYTES) omitOutput(step);
   }
@@ -85,23 +57,30 @@ export function boundReport(input: RecordRunResult) {
   if (size > MAX_RUN_RESULT_BYTES) report.steps.forEach(shortenError);
   if (report.steps.length > MAX_RUN_STEPS || bytes(report) > MAX_RUN_RESULT_BYTES) {
     report.stepsTruncated = true;
-    const steps = report.steps;
+    const visits = runVisits(report.steps);
     report.steps = [];
     let remaining = MAX_RUN_RESULT_BYTES - bytes(report);
-    const priority = (step: RunStep) =>
-      step.status === "failed" || step.status === "stopped" ? 2 : step.kind === "branch" ? 1 : 0;
+    let kept = 0;
+    const priority = (visit: RunStep[]) =>
+      visit.some((step) => step.status === "failed" || step.status === "stopped")
+        ? 2
+        : visit[0].kind === "branch"
+          ? 1
+          : 0;
     const keep = new Set<number>();
-    for (const index of steps
+    for (const index of visits
       .map((_, i) => i)
-      .sort((a, b) => priority(steps[b]) - priority(steps[a]) || b - a)) {
-      if (keep.size === MAX_RUN_STEPS) break;
-      const cost = bytes(steps[index]) + (keep.size ? 1 : 0);
-      if (cost <= remaining) {
+      .sort((a, b) => priority(visits[b]) - priority(visits[a]) || b - a)) {
+      if (kept === MAX_RUN_STEPS) break;
+      const visit = visits[index];
+      const cost = bytes(visit) - 2 + (kept ? 1 : 0);
+      if (cost <= remaining && kept + visit.length <= MAX_RUN_STEPS) {
         keep.add(index);
+        kept += visit.length;
         remaining -= cost;
       }
     }
-    report.steps = steps.filter((_, index) => keep.has(index));
+    report.steps = visits.filter((_, index) => keep.has(index)).flat();
   }
   const bounded = zStoredRunReport.safeParse(report);
   if (!bounded.success)
