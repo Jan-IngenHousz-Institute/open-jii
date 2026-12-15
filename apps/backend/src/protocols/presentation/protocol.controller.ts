@@ -6,9 +6,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { validateProtocolJson } from "@repo/api/domains/protocol/protocol-validator";
 import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
-import { zJsonValue } from "@repo/api/domains/protocol/protocol.schema";
-import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
-import { DEFAULT_PAGE_SIZE, resolveListScope } from "@repo/api/shared/listing";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -18,43 +15,18 @@ import { formatDates, formatDatesList } from "../../common/utils/date-formatter"
 import { ErrorCodes } from "../../common/utils/error-codes";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
-import { toPage } from "../../common/utils/pagination";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
+import { parseProtocolCode } from "../application/parse-protocol-code";
 import { AddCompatibleMacrosUseCase } from "../application/use-cases/add-compatible-macros/add-compatible-macros";
 import { CreateProtocolUseCase } from "../application/use-cases/create-protocol/create-protocol";
 import { DeleteProtocolUseCase } from "../application/use-cases/delete-protocol/delete-protocol";
 import { GetProtocolUseCase } from "../application/use-cases/get-protocol/get-protocol";
 import { ListCompatibleMacrosUseCase } from "../application/use-cases/list-compatible-macros/list-compatible-macros";
-import { ListProtocolsUseCase } from "../application/use-cases/list-protocols/list-protocols";
 import { RemoveCompatibleMacroUseCase } from "../application/use-cases/remove-compatible-macro/remove-compatible-macro";
 import { UpdateProtocolUseCase } from "../application/use-cases/update-protocol/update-protocol";
 import { CreateProtocolDto } from "../core/models/protocol.model";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
-
-export function parseProtocolCode(code: unknown, logger: Logger): JsonValue {
-  // Only an absent value falls back: 0, false, and "" are valid JSON
-  // documents under the widened contract and must pass through.
-  if (code === null || code === undefined) {
-    return [{}];
-  }
-
-  // oRPC walks this value again through zProtocol on output. The duplicate
-  // validation is deliberate: this boundary turns corrupt stored data into a
-  // safe fallback instead of allowing output validation to surface a 500.
-  const parsed = zJsonValue.safeParse(code);
-  if (!parsed.success) {
-    logger.error({
-      msg: "Failed to parse protocol code",
-      errorCode: ErrorCodes.BAD_REQUEST,
-      operation: "parseProtocolCode",
-      error: parsed.error,
-    });
-    return [{}];
-  }
-
-  return parsed.data;
-}
 
 function validateJsonStructure(code: unknown, logger: Logger) {
   if (code === null || code === undefined) {
@@ -113,7 +85,6 @@ export class ProtocolController {
     private readonly analyticsPort: AnalyticsPort,
     private readonly createProtocolUseCase: CreateProtocolUseCase,
     private readonly getProtocolUseCase: GetProtocolUseCase,
-    private readonly listProtocolsUseCase: ListProtocolsUseCase,
     private readonly updateProtocolUseCase: UpdateProtocolUseCase,
     private readonly deleteProtocolUseCase: DeleteProtocolUseCase,
     private readonly listCompatibleMacrosUseCase: ListCompatibleMacrosUseCase,
@@ -122,52 +93,6 @@ export class ProtocolController {
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
     private readonly authz: AuthorizationService,
   ) {}
-
-  // One listing, two shapes: `page` presence is the only thing that switches it from a
-  // bare array to the paged envelope, so a caller that sends no page is untouched.
-  @Implement(protocolContract.listProtocols)
-  listProtocols(@Session() session: UserSession) {
-    return implement(protocolContract.listProtocols).handler(async ({ input }) => {
-      const scope = resolveListScope(input);
-      const filter = { families: input.family, visibilities: input.visibility };
-
-      if (input.page !== undefined) {
-        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-        const paged = await this.listProtocolsUseCase.executePaginated(
-          input.page,
-          pageSize,
-          input.search,
-          scope,
-          session.user.id,
-          input.sort,
-          filter,
-        );
-        if (paged.isSuccess()) {
-          return {
-            ...toPage(paged.value, input.page, pageSize, formatDatesList),
-            activityAvailable: paged.value.activityAvailable,
-          };
-        }
-        return throwOrpcFailure(paged, this.logger);
-      }
-
-      const result = await this.listProtocolsUseCase.execute(
-        input.search,
-        scope,
-        session.user.id,
-        input.sort,
-        filter,
-      );
-
-      if (result.isSuccess()) {
-        // The list contract deliberately treats code as unknown so large protocol
-        // documents are not recursively validated on the synchronous request path.
-        return formatDatesList(result.value);
-      }
-
-      return throwOrpcFailure(result, this.logger);
-    });
-  }
 
   @CanAccess({ resource: "protocol", action: "read" })
   @Implement(protocolContract.getProtocol)

@@ -1,14 +1,12 @@
 import { createMacro } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { AnalysisPanel } from "../analysis-panel";
+import { contract } from "@repo/api/contract";
 
-vi.mock("@/hooks/useDebounce", () => ({
-  useDebounce: (value: string, _delay: number) => [value, true],
-}));
+import { AnalysisPanel } from "../analysis-panel";
 
 const mockMacros = [
   createMacro({
@@ -33,16 +31,13 @@ const mockMacros = [
 
 describe("<AnalysisPanel />", () => {
   beforeEach(() => {
-    server.use(
-      http.get("http://localhost:3020/api/v1/macros", ({ request }) => {
-        const url = new URL(request.url);
-        const search = url.searchParams.get("search");
-        const filtered = search
-          ? mockMacros.filter((m) => m.name.toLowerCase().includes(search.toLowerCase()))
+    server.mount(contract.macros.listMacros, {
+      body: ({ query }: SpyCall) => {
+        return query.search
+          ? mockMacros.filter((m) => m.name.toLowerCase().includes(query.search.toLowerCase()))
           : mockMacros;
-        return HttpResponse.json(filtered);
-      }),
-    );
+      },
+    });
   });
 
   const openDropdown = async (): Promise<HTMLButtonElement> => {

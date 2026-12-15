@@ -977,9 +977,9 @@
       "library": {
         "title": "Calibrations",
         "create": "New calibration",
-        "allFamilies": "All device families",
         "searchPlaceholder": "Search calibrations...",
         "clearSearch": "Clear search",
+        "noFilterMatches": "No calibrations found. Try changing your search or filters.",
         "noMatches": "No calibration matches that search.",
         "empty": "No calibration procedure has been written yet.",
         "columns": {

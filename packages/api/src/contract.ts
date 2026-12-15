@@ -27,6 +27,7 @@ import { notificationContract } from "./domains/notification/notification.contra
 import { organizationJoinRequestsContract } from "./domains/organization/join-requests/organization-join-requests.contract.ts";
 import { organizationContract } from "./domains/organization/organization.contract.ts";
 import { protocolContract } from "./domains/protocol/protocol.contract.ts";
+import { rorContract } from "./domains/ror/ror.contract.ts";
 import { searchContract } from "./domains/search/search.contract.ts";
 import { sharingContract } from "./domains/sharing/sharing.contract.ts";
 import { sharingTransferAdminContract } from "./domains/sharing/transfer-admin/sharing-transfer-admin.contract.ts";
@@ -72,6 +73,7 @@ export const contract = {
   notifications: notificationContract,
   organizations: { ...organizationContract, ...organizationJoinRequestsContract },
   protocols: protocolContract,
+  ror: rorContract,
   search: searchContract,
   sharing: { ...sharingContract, ...sharingTransferAdminContract, ...sharingTransferOrgContract },
   users: userContract,

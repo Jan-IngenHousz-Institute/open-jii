@@ -53,9 +53,6 @@ vi.mock("@/hooks/workbook/useWorkbookVersions/useWorkbookVersions", () => ({
   useWorkbookVersions: (...args: unknown[]): unknown => mockUseWorkbookVersions(...args),
 }));
 
-vi.mock("@/hooks/workbook/useWorkbookList/useWorkbookList", () => ({
-  useWorkbookList: () => ({ data: [] }),
-}));
 vi.mock("@/hooks/experiment/useAttachWorkbook/useAttachWorkbook", () => ({
   useAttachWorkbook: () => ({ mutate: vi.fn(), isPending: false }),
 }));

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { orpc } from "~/shared/api/orpc";
+import { lists } from "~/shared/api/list-queries";
 import { ellipsize } from "~/shared/utils/ellipsize";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
@@ -7,7 +7,7 @@ import { listItems } from "@repo/api/shared/listing";
 
 export function useProtocols() {
   const { data, isLoading, error } = useQuery(
-    orpc.protocols.listProtocols.queryOptions({
+    lists.protocols.listProtocols.queryOptions({
       input: {},
       networkMode: "offlineFirst",
     }),

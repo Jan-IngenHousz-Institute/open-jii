@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, Mail, Search, Users, X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useRef, useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
@@ -42,6 +42,10 @@ interface PeoplePickerProps<V> {
   /** Sits before the search box, inside the row the list anchors to. */
   leading?: ReactNode;
   className?: string;
+  /** Replaces the stock failed-search line, for a caller that knows why it failed. */
+  errorMessage?: string;
+  /** The search box, for a caller that moves focus to it. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 export function PeoplePicker<V>({
@@ -61,6 +65,8 @@ export function PeoplePicker<V>({
   emailInvite,
   leading,
   className,
+  errorMessage,
+  inputRef,
 }: PeoplePickerProps<V>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -107,7 +113,9 @@ export function PeoplePicker<V>({
     if (status.isError) {
       return (
         <div className="flex flex-col items-center gap-2 p-4 text-center">
-          <p className="text-destructive break-words text-sm">{t("common.searchFailed")}</p>
+          <p className="text-destructive break-words text-sm">
+            {errorMessage ?? t("common.searchFailed")}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -135,7 +143,7 @@ export function PeoplePicker<V>({
             key={row.key}
             type="button"
             variant="ghost"
-            disabled={row.unavailableReason !== null}
+            disabled={disabled || row.unavailableReason !== null}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               onPick(row.value);
@@ -167,6 +175,7 @@ export function PeoplePicker<V>({
           <div ref={searchRef} className="relative min-w-0 flex-1">
             <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
             <Input
+              ref={inputRef}
               type="text"
               data-inline-search=""
               value={selectionLabel ?? term}

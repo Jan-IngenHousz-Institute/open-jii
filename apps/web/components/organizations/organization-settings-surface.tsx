@@ -13,6 +13,7 @@ import { organizationSlugRejection } from "~/util/organization-slug";
 
 import type {
   OrganizationProfile,
+  OrganizationRorFillField,
   OrganizationType,
   OrganizationVisibility,
 } from "@repo/api/domains/organization/organization.schema";
@@ -34,6 +35,7 @@ import { cn } from "@repo/ui/lib/utils";
 
 import { OrganizationDangerZone } from "./organization-danger-zone";
 import { ORGANIZATION_TYPES, organizationTypeLabelKey } from "./organization-labels";
+import { OrganizationRorCard } from "./organization-ror-card";
 import { organizationPath } from "./organization-routes";
 
 /** Sentinel for "no type chosen": a Radix select item cannot carry an empty value. */
@@ -104,6 +106,14 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
     setDescription(organization.description ?? "");
     setWebsite(organization.website ?? "");
     setLocation(organization.location ?? "");
+  };
+
+  // A ROR fill has saved these fields; the form takes the saved values so it does not read
+  // as edited, while unsaved edits to other fields stay.
+  const applyRorFill = (profile: OrganizationProfile, fill: OrganizationRorFillField[]) => {
+    if (fill.includes("type")) setType(profile.type ?? NO_TYPE);
+    if (fill.includes("location")) setLocation(profile.location ?? "");
+    if (fill.includes("website")) setWebsite(profile.website ?? "");
   };
 
   const saveProfile = async () => {
@@ -265,6 +275,13 @@ function OwnerSettingsForm({ organization }: { organization: OrganizationProfile
           </div>
         </form>
       </Card>
+
+      <OrganizationRorCard
+        organization={organization}
+        onLinked={applyRorFill}
+        disabled={isSaving}
+        hasUnsavedChanges={isDirty}
+      />
 
       <Card padding="none" className="p-5">
         <div className="space-y-0.5">

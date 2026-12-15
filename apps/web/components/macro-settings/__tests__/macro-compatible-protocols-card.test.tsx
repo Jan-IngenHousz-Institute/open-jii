@@ -8,30 +8,6 @@ import { contract } from "@repo/api/contract";
 
 import { MacroCompatibleProtocolsCard } from "../macro-compatible-protocols-card";
 
-vi.mock("@/hooks/useDebounce", () => ({
-  useDebounce: (value: string, _delay: number) => [value, true],
-}));
-
-// Capture props passed to ProtocolSearchWithDropdown
-interface DropdownPropsCaptured {
-  availableProtocols: { id: string; name: string }[];
-  value: string;
-  placeholder: string;
-  loading: boolean;
-  searchValue: string;
-  onSearchChange: (v: string) => void;
-  onAddProtocol: (id: string) => void | Promise<void>;
-  isAddingProtocol: boolean;
-}
-let lastDropdownProps: DropdownPropsCaptured | null = null;
-
-vi.mock("../../protocol-search-with-dropdown", () => ({
-  ProtocolSearchWithDropdown: (props: DropdownPropsCaptured) => {
-    lastDropdownProps = props;
-    return <div data-testid="protocol-dropdown" />;
-  },
-}));
-
 const MACRO_ID = "macro-1";
 const PROTO_1_ID = "00000000-0000-0000-0000-000000000010";
 const PROTO_2_ID = "00000000-0000-0000-0000-000000000020";
@@ -70,7 +46,6 @@ const mockAllProtocols = [
 describe("<MacroCompatibleProtocolsCard />", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    lastDropdownProps = null;
 
     server.mount(contract.macros.listCompatibleProtocols, {
       body: mockCompatibleProtocols,
@@ -212,19 +187,12 @@ describe("<MacroCompatibleProtocolsCard />", () => {
     expect(spy.params).toEqual({ id: MACRO_ID, protocolId: PROTO_2_ID });
   });
 
-  it("should pass correct props to ProtocolSearchWithDropdown (filters out already-linked protocols)", async () => {
+  it("offers only unlinked protocols", async () => {
     render(<MacroCompatibleProtocolsCard macroId={MACRO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-      expect(lastDropdownProps?.availableProtocols.length).toBeGreaterThan(0);
-    });
-
-    // proto-1 and proto-2 are already linked, so only proto-3 should be available
-    const availableIds = lastDropdownProps?.availableProtocols.map((p) => p.id);
-    expect(availableIds).toContain(PROTO_3_ID);
-    expect(availableIds).not.toContain(PROTO_1_ID);
-    expect(availableIds).not.toContain(PROTO_2_ID);
+    await screen.findByText("Temperature Protocol");
+    await userEvent.click(screen.getByRole("combobox"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((item) => item.dataset.value)).toEqual([PROTO_3_ID]);
   });
 
   it("should render card title and description", () => {
@@ -234,41 +202,25 @@ describe("<MacroCompatibleProtocolsCard />", () => {
     expect(screen.getByText("macroSettings.compatibleProtocolsDescription")).toBeInTheDocument();
   });
 
-  it("should call add mutation when a protocol is added via the dropdown", async () => {
-    const spy = server.mount(contract.macros.addCompatibleProtocols, { body: [] });
+  it("adds the chosen protocol once and disables options until it finishes", async () => {
+    let finish!: () => void;
+    const unblock = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const spy = server.mount(contract.macros.addCompatibleProtocols, { body: [], unblock });
 
     render(<MacroCompatibleProtocolsCard macroId={MACRO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-    });
-
-    // Simulate adding a protocol via the dropdown callback
-    await lastDropdownProps?.onAddProtocol(PROTO_3_ID);
-
-    await waitFor(() => {
-      expect(spy.callCount).toBe(1);
-    });
+    await screen.findByText("Temperature Protocol");
+    await userEvent.click(screen.getByRole("combobox"));
+    const option = await screen.findByRole("option", { name: /Light Protocol/ });
+    await userEvent.click(option);
+    await waitFor(() => expect(option).toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(option);
+    expect(spy.callCount).toBe(1);
     expect(spy.params).toEqual({ id: MACRO_ID });
     expect(spy.body).toEqual({ protocolIds: [PROTO_3_ID] });
-  });
-
-  it("should pass isAdding state to ProtocolSearchWithDropdown", async () => {
-    server.mount(contract.macros.addCompatibleProtocols, { body: [], delay: 999_999 });
-
-    render(<MacroCompatibleProtocolsCard macroId={MACRO_ID} />);
-
-    await waitFor(() => {
-      expect(lastDropdownProps).not.toBeNull();
-      expect(lastDropdownProps?.availableProtocols.length).toBeGreaterThan(0);
-    });
-
-    // Trigger the add (it will hang due to delay) -- don't await the promise
-    void lastDropdownProps?.onAddProtocol(PROTO_3_ID);
-
-    await waitFor(() => {
-      expect(lastDropdownProps?.isAddingProtocol).toBe(true);
-    });
+    finish();
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   });
 
   it("should disable remove buttons while removal is pending", async () => {
@@ -329,7 +281,9 @@ describe("<MacroCompatibleProtocolsCard />", () => {
     it("should render the protocol search dropdown in embedded mode", () => {
       render(<MacroCompatibleProtocolsCard macroId={MACRO_ID} embedded />);
 
-      expect(screen.getByTestId("protocol-dropdown")).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: "macroSettings.addCompatibleProtocol" }),
+      ).toBeInTheDocument();
     });
   });
 });

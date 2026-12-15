@@ -1,10 +1,14 @@
+import {
+  ListDepartureProvider,
+  useListDeparture,
+} from "@/components/navigation/list-departure/list-departure";
 import { requestCreate } from "@/components/shortcuts/create-request";
 import { createCalibrationDefinition, createCalibrationDefinitionSummary } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -38,8 +42,12 @@ describe("ListCalibrationDefinitions", () => {
     render(<ListCalibrationDefinitions />);
     await screen.findByText("PAR bench");
 
-    await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
 
     expect(screen.getByText("Factory bench")).toBeInTheDocument();
     expect(screen.queryByText("PAR bench")).toBeNull();
@@ -57,13 +65,63 @@ describe("ListCalibrationDefinitions", () => {
     await screen.findByText("PAR bench");
     expect(screen.queryByRole("button", { name: "common.clearFilters" })).toBeNull();
 
-    await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "Ambit" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByText("PAR bench")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "common.clearFilters" }));
     expect(await screen.findByText("PAR bench")).toBeInTheDocument();
     expect(screen.getByText("Factory bench")).toBeInTheDocument();
+  });
+
+  it("sorts by name and resets to server order", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [
+        createCalibrationDefinitionSummary({ name: "Zebra" }),
+        createCalibrationDefinitionSummary({ name: "Alpha" }),
+      ],
+    });
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("Zebra");
+    const names = () =>
+      within(screen.getByRole("table"))
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    expect(names()).toEqual(["Zebra", "Alpha"]);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /iot.calibration.library.columns.name: common.sortUnsorted/,
+      }),
+    );
+    expect(names()).toEqual(["Alpha", "Zebra"]);
+    await userEvent.click(screen.getByRole("button", { name: "common.resetSorting" }));
+    expect(names()).toEqual(["Zebra", "Alpha"]);
+  });
+
+  it("shows the filter empty state and recovers when cleared", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [createCalibrationDefinitionSummary({ name: "PAR bench", family: "minipar" })],
+    });
+    render(<ListCalibrationDefinitions />);
+    await screen.findByText("PAR bench");
+    await userEvent.click(screen.getByRole("button", { name: "common.filter" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "iot.calibration.library.columns.family" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Ambit" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("iot.calibration.library.noFilterMatches")).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", {
+        name: "common.filterChip:iot.calibration.library.columns.family:Ambit",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "common.clearFilters" })[0]);
+    expect(await screen.findByText("PAR bench")).toBeInTheDocument();
   });
 
   // The description is where a procedure says what it is for, so a search reads it too.
@@ -102,7 +160,7 @@ describe("ListCalibrationDefinitions", () => {
   // Creating one opens it: nothing stands between the author and the page they write it
   // on, and a definition cannot exist without a procedure, script and schema anyway. The
   // action itself sits in the page header and arrives here as an event.
-  it("creates a calibration on the header's event and opens it", async () => {
+  it("flushes pending list state before opening the newly created calibration", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
     const created = createCalibrationDefinition({ name: "Untitled calibration" });
     const spy = server.mount(contract.iot.createCalibrationDefinition, {
@@ -110,7 +168,18 @@ describe("ListCalibrationDefinitions", () => {
       body: created,
     });
 
-    render(<ListCalibrationDefinitions />);
+    const flush = vi.fn();
+    function RegisterPendingListState() {
+      const departure = useListDeparture();
+      useEffect(() => departure?.register(flush), [departure]);
+      return null;
+    }
+    const { router } = render(
+      <ListDepartureProvider>
+        <RegisterPendingListState />
+        <ListCalibrationDefinitions />
+      </ListDepartureProvider>,
+    );
     expect(await screen.findByText("iot.calibration.library.empty")).toBeInTheDocument();
 
     act(() => {
@@ -127,10 +196,11 @@ describe("ListCalibrationDefinitions", () => {
     // The starter has to satisfy the contract's required artefacts on its own.
     expect(spy.body).toHaveProperty("captureProcedure");
     expect(spy.body).toHaveProperty("outputSchema");
-    const router = useRouter();
     await waitFor(() => {
       expect(router.push).toHaveBeenCalledWith(`/en-US/platform/calibrations/${created.id}`);
     });
+    expect(flush).toHaveBeenCalledExactlyOnceWith();
+    expect(flush).toHaveBeenCalledBefore(vi.mocked(router.push));
   });
 
   it("says so when the list could not be read", async () => {

@@ -8,7 +8,7 @@ import { createSecondaryDatabase, jwks, sql } from "@repo/database";
 import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
 import { TestHarness } from "../test/test-harness";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
-import { MCP_PATH } from "./mcp-availability.middleware";
+import { MCP_PATH } from "./mcp-routes";
 
 describe("MCP signing keys", () => {
   const app = TestHarness.App;

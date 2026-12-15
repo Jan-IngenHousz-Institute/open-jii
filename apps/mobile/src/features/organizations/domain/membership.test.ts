@@ -12,6 +12,7 @@ function entry(overrides: Partial<OrganizationDirectoryEntry> = {}): Organizatio
     type: "research_institute",
     description: null,
     location: "Utrecht",
+    rorId: null,
     memberCount: 12,
     resourceCount: 9,
     visibility: "public",

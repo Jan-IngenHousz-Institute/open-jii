@@ -25,6 +25,7 @@ import {
   DELIVERY_OUTAGE_LATENCY_MINUTES,
   DELIVERY_STALL_IDLE_MINUTES,
   INGEST_OUTAGE_FAILURES,
+  INGEST_OUTAGE_FAILURE_SHARE,
   SIGN_IN_EMAILS_FAILED_MIN,
   EXPORTS_FAILED_MIN,
   ITERATOR_AGE_DEGRADED_MINUTES,
@@ -77,6 +78,8 @@ const HEALTHY_READINGS: StatusReadings = {
   albRequests: 500,
   emailUp: 1,
   ingestForwardingFailures: 0,
+  streamForwardFailures: 0,
+  streamForwards: 600,
   ingestRefusedPublishes: 0,
   ingestThrottled: 0,
   iotUp: 1,
@@ -92,6 +95,15 @@ const HEALTHY_READINGS: StatusReadings = {
   signInEmailsFailed: 0,
   exportsFailed: 0,
 };
+
+/** Measurement forwards to the ingest stream that failed, which also count among all rule failures. */
+function streamFailing(failures: number, forwards: number): StatusReadings {
+  return {
+    ingestForwardingFailures: failures,
+    streamForwardFailures: failures,
+    streamForwards: forwards,
+  };
+}
 
 interface Change {
   readings?: StatusReadings;
@@ -291,15 +303,57 @@ const thresholdCases: Case[] = [
   },
   {
     id: "data-intake",
-    name: "forwarding failures at the outage limit",
-    change: { readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES } },
+    name: "stream forwarding failures at the outage limit with nothing forwarded",
+    change: { readings: streamFailing(INGEST_OUTAGE_FAILURES, 0) },
     state: "degraded",
   },
   {
     id: "data-intake",
-    name: "forwarding failures just over the outage limit",
-    change: { readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 } },
+    name: "stream forwarding failures just over the outage limit with nothing forwarded",
+    change: { readings: streamFailing(INGEST_OUTAGE_FAILURES + 1, 0) },
     state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "a burst of stream forwarding failures beside many forwards",
+    change: { readings: streamFailing(15, 3900) },
+    state: "degraded",
+  },
+  {
+    id: "data-intake",
+    name: "stream forwarding failures at half of all attempts",
+    change: { readings: streamFailing(10, 10) },
+    state: "degraded",
+  },
+  {
+    id: "data-intake",
+    name: "stream forwarding failures just over half of all attempts",
+    change: { readings: streamFailing(11, 10) },
+    state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "stream forwarding failures before their forward count arrives, so a total failure is never hidden",
+    change: {
+      readings: { ...streamFailing(INGEST_OUTAGE_FAILURES + 1, 0), streamForwards: undefined },
+    },
+    state: "outage",
+  },
+  {
+    id: "data-intake",
+    name: "a stream failure the all-action count has not caught",
+    change: {
+      readings: { ingestForwardingFailures: 0, streamForwardFailures: 1, streamForwards: 600 },
+    },
+    state: "degraded",
+  },
+  {
+    id: "data-intake",
+    name: "many failures on rules that do not forward to the stream",
+    change: {
+      readings: { ingestForwardingFailures: 100, streamForwardFailures: 0, streamForwards: 0 },
+    },
+    state: "degraded",
   },
   {
     id: "data-intake",
@@ -617,6 +671,7 @@ describe("the thresholds and windows", () => {
       PLATFORM_OUTAGE_ERROR_SHARE,
       PLATFORM_MIN_ERRORS,
       INGEST_OUTAGE_FAILURES,
+      INGEST_OUTAGE_FAILURE_SHARE,
       SIGN_IN_EMAILS_FAILED_MIN,
       EXPORTS_FAILED_MIN,
       DELIVERY_DEGRADED_LATENCY_MINUTES,
@@ -641,6 +696,7 @@ describe("the thresholds and windows", () => {
       PLATFORM_OUTAGE_ERROR_SHARE: 0.5,
       PLATFORM_MIN_ERRORS: 10,
       INGEST_OUTAGE_FAILURES: 5,
+      INGEST_OUTAGE_FAILURE_SHARE: 0.5,
       SIGN_IN_EMAILS_FAILED_MIN: 3,
       EXPORTS_FAILED_MIN: 3,
       DELIVERY_DEGRADED_LATENCY_MINUTES: 15,
@@ -729,7 +785,9 @@ describe("the worst of several rules", () => {
     [
       "data-intake",
       "an outage rule beside degraded ones",
-      { readings: { ingestForwardingFailures: 9, ingestThrottled: 3, iotUp: 0 } },
+      {
+        readings: { ...streamFailing(9, 0), ingestThrottled: 3, iotUp: 0 },
+      },
       "outage",
     ],
   ] satisfies [StatusComponentId, string, Change, ComponentState][])(
@@ -919,7 +977,7 @@ describe("recording measured outcomes", () => {
   it("records each component's own minute as operational, degraded or down", () => {
     const result = runHeld("2026-11-03T12:02:00.000Z", {
       probes: { website: { ok: true, durationMs: WEBSITE_SLOW_PROBE_MS + 1 } },
-      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 },
+      readings: streamFailing(INGEST_OUTAGE_FAILURES + 1, 0),
     });
 
     expect(componentOf(result, "platform")).toMatchObject({
@@ -1276,7 +1334,7 @@ describe("the two probes", () => {
 
 describe("recording a minute only once", () => {
   it("leaves the history alone when the same minute runs again", () => {
-    const failing = { readings: { ingestForwardingFailures: 9 } };
+    const failing = { readings: streamFailing(9, 0) };
     const held = runHeld("2026-11-03T12:02:05.000Z", failing);
     const again = run(held.state, "2026-11-03T12:02:50.000Z", failing);
 
@@ -1314,7 +1372,7 @@ describe("recording a minute only once", () => {
   it("shows the state its minute was judged with on a repeat", () => {
     const first = run(undefined, "2026-11-03T12:00:05.000Z");
     const again = run(first.state, "2026-11-03T12:00:50.000Z", {
-      readings: { ingestForwardingFailures: 9 },
+      readings: streamFailing(9, 0),
     });
 
     expect(componentOf(again, "data-intake").state).toBe("operational");
@@ -1583,7 +1641,7 @@ describe("maintenance", () => {
 
   it("leaves other components measured as usual", () => {
     const result = runHeld(now, {
-      readings: { ingestForwardingFailures: INGEST_OUTAGE_FAILURES + 1 },
+      readings: streamFailing(INGEST_OUTAGE_FAILURES + 1, 0),
       incidents: [maintenance],
     });
 

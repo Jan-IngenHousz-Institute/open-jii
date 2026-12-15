@@ -414,8 +414,8 @@
   },
   "resourceVisibility": {
     "statusLabel": null,
-    "privateStatus": null,
-    "publicStatus": null,
+    "privateStatus": "Privat",
+    "publicStatus": "Öffentlich",
     "privateDescription": null,
     "publishedDescription": null,
     "publishAction": null,
@@ -915,6 +915,42 @@
     },
     "overview": {
       "visitorNotice": "Du siehst ein öffentliches Profil. Mitglieder sehen alles, worauf sie Zugriff haben; stelle eine Anfrage, und ein Inhaber entscheidet."
+    },
+    "ror": {
+      "title": "Research Organization Registry",
+      "description": "Verknüpfen Sie diese Organisation mit ihrem Eintrag im Research Organization Registry (ROR), damit Forschende erkennen, um welche Einrichtung es sich handelt.",
+      "searchLabel": "ROR nach Namen durchsuchen",
+      "saveFirst": "Speichern oder verwerfen Sie Ihre Änderungen am Profil, bevor Sie verknüpfen.",
+      "noMatch": "Kein ROR-Eintrag gefunden. ROR verzeichnet Einrichtungen, nicht die Gruppen darin. Versuchen Sie es mit dem Namen der Einrichtung.",
+      "unreachable": "ROR ist nicht erreichbar, daher kann gerade nicht gesucht werden.",
+      "nameUnavailable": "ROR ist nicht erreichbar, daher wird der Name des Eintrags nicht angezeigt.",
+      "removeLink": "Verknüpfung entfernen",
+      "chip": "ROR",
+      "chipLabel": "ROR-Eintrag von {{organization}}, öffnet in einem neuen Tab",
+      "linked": "Mit {{name}} verknüpft.",
+      "unlinked": "ROR-Verknüpfung entfernt.",
+      "linkUnreachable": "ROR ist nicht erreichbar, daher wurde die Verknüpfung nicht gespeichert.",
+      "linkFailed": "Die Verknüpfung konnte nicht gespeichert werden.",
+      "unlinkFailed": "Die Verknüpfung konnte nicht entfernt werden.",
+      "dialog": {
+        "title": "Mit {{name}} verknüpfen?",
+        "description": "Wählen Sie, welche Angaben aus ROR übernommen werden. Eine angehakte Zeile ersetzt, was die Organisation jetzt hat.",
+        "field": "Feld",
+        "current": "Jetzt in openJII",
+        "fromRor": "Aus ROR",
+        "fillField": "{{field}} übernehmen",
+        "notSpecified": "Nicht angegeben",
+        "loading": "Der Eintrag wird aus ROR gelesen...",
+        "recordUnreachable": "ROR ist nicht erreichbar, daher können die Angaben des Eintrags nicht angezeigt werden.",
+        "recordFailed": "Die Angaben des Eintrags konnten nicht geladen werden.",
+        "changed": "Die Angaben dieses Eintrags in ROR haben sich geändert. Prüfen Sie sie, bevor Sie verknüpfen.",
+        "alreadyMatches": "Stimmt bereits überein",
+        "rorHasNone": "ROR hat keinen Wert",
+        "noMatchingType": "Kein passender Typ",
+        "linkOnly": "Nur verknüpfen",
+        "linkAndFill_one": "Verknüpfen und {{count}} Feld übernehmen",
+        "linkAndFill_other": "Verknüpfen und {{count}} Felder übernehmen"
+      }
     }
   },
   "dashboard": {

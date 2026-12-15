@@ -9,5 +9,6 @@ export {
   type PostHogServerConfig,
   type PostHogService,
 } from "./posthog-config.ts";
-export { logger, pinoConfig } from "./logger.ts";
+export { logger, pinoConfig, setLogPolicy } from "./logger.ts";
+export type { LogPolicy } from "./logger.ts";
 export { redactRequestUrl } from "./redact-url.ts";

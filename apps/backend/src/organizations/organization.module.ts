@@ -1,7 +1,10 @@
 import { Module } from "@nestjs/common";
 
+import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-throttler.guard";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
+import { RorAdapter } from "../common/modules/ror/ror.adapter";
+import { RorAdapterModule } from "../common/modules/ror/ror.module";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { IotModule } from "../iot/iot.module";
 import { MacroModule } from "../macros/macro.module";
@@ -16,6 +19,7 @@ import { CancelMyOrganizationJoinRequestUseCase } from "./application/use-cases/
 import { DecideOrganizationJoinRequestUseCase } from "./application/use-cases/join-requests/decide-organization-join-request";
 import { ListOrganizationJoinRequestsUseCase } from "./application/use-cases/join-requests/list-organization-join-requests";
 import { RequestJoinOrganizationUseCase } from "./application/use-cases/join-requests/request-join-organization";
+import { LinkOrganizationRorUseCase } from "./application/use-cases/link-organization-ror/link-organization-ror";
 import { ListGranteeTeamsUseCase } from "./application/use-cases/list-grantee-teams/list-grantee-teams";
 import { ListMyOrganizationsUseCase } from "./application/use-cases/list-my-organizations/list-my-organizations";
 import { ListOrganizationMembersUseCase } from "./application/use-cases/list-organization-members/list-organization-members";
@@ -28,7 +32,9 @@ import { NotifyOrganizationInviteeUseCase } from "./application/use-cases/notify
 import { NotifyOrganizationMemberRemovedUseCase } from "./application/use-cases/notify-organization-member-removed/notify-organization-member-removed";
 import { NotifyOrganizationRoleChangedUseCase } from "./application/use-cases/notify-organization-role-changed/notify-organization-role-changed";
 import { SetOrganizationProfileDisplayUseCase } from "./application/use-cases/set-organization-profile-display/set-organization-profile-display";
+import { UnlinkOrganizationRorUseCase } from "./application/use-cases/unlink-organization-ror/unlink-organization-ror";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
+import { ROR_PORT } from "./core/ports/ror.port";
 import { OrganizationJoinRequestRepository } from "./core/repositories/organization-join-request.repository";
 import { OrganizationRepository } from "./core/repositories/organization.repository";
 import { OrganizationAuthHook } from "./presentation/hooks/organization-auth.hook";
@@ -36,9 +42,9 @@ import { OrganizationJoinRequestsController } from "./presentation/organization-
 import { OrganizationController } from "./presentation/organization.controller";
 
 /**
- * Reads over the Better Auth organization models plus the join-request domain, and
- * the two writes on the member model that Better Auth has no path for: approving a
- * join request and admitting a registered user outright. Everything else — the
+ * Reads over the Better Auth organization models plus the join-request domain, the
+ * two writes on the member model that Better Auth has no path for (approving a join
+ * request and admitting a registered user outright), and the ROR link. Everything else — the
  * invitation lifecycle above all — is reached from the web through
  * `authClient.organization.*`; the hook class holds the shields that Better Auth's
  * own organization hooks do not fire for.
@@ -57,6 +63,7 @@ import { OrganizationController } from "./presentation/organization.controller";
     IotModule,
     SharingModule,
     UserModule,
+    RorAdapterModule,
   ],
   controllers: [OrganizationController, OrganizationJoinRequestsController],
   providers: [
@@ -66,11 +73,17 @@ import { OrganizationController } from "./presentation/organization.controller";
       provide: ANALYTICS_PORT,
       useExisting: AnalyticsAdapter,
     },
+    {
+      provide: ROR_PORT,
+      useExisting: RorAdapter,
+    },
     ListOrganizationsUseCase,
     ListMyOrganizationsUseCase,
     SetOrganizationProfileDisplayUseCase,
     GetOrganizationUseCase,
     GetOrganizationDeletionBlockersUseCase,
+    LinkOrganizationRorUseCase,
+    UnlinkOrganizationRorUseCase,
     ListOrganizationResourcesUseCase,
     ListOrganizationMembersUseCase,
     ListOrganizationTeamsUseCase,
@@ -85,9 +98,10 @@ import { OrganizationController } from "./presentation/organization.controller";
     NotifyOrganizationRoleChangedUseCase,
     NotifyOrganizationMemberRemovedUseCase,
     OrganizationAuthHook,
+    SignedInUserThrottlerGuard,
   ],
   // Global search composes the directory read, on the same visibility boundary the
   // listing uses.
-  exports: [OrganizationRepository, ListMyOrganizationsUseCase],
+  exports: [ListOrganizationsUseCase, OrganizationRepository, ListMyOrganizationsUseCase],
 })
 export class OrganizationModule {}

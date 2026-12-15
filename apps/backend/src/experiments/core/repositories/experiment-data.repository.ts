@@ -28,6 +28,7 @@ import { VariantSchema } from "../../../common/modules/databricks/services/query
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import { Result, success, failure, AppError, tryCatch } from "../../../common/utils/fp-utils";
+import { privateRead } from "../../../common/utils/private-read";
 import { AnnotationMergerService } from "../../application/services/annotation-merger.service";
 import { ContributorAnonymizerService } from "../../application/services/contributor-anonymizer.service";
 import { ExperimentDataSourceService } from "../../application/services/experiment-data-source.service";
@@ -1299,6 +1300,8 @@ export class ExperimentDataRepository {
   }
 
   private executeQuery(shape: TableShape, query: TableQuery): Promise<Result<SchemaData>> {
+    // A caller's deadline must not cancel an identical read for another caller.
+    if (privateRead.getStore()) return this.runQuery(shape, query);
     const key = `${shape.source}:${JSON.stringify(query)}`;
     const running = this.readsInFlight.get(key);
     if (running !== undefined) {
@@ -1329,8 +1332,9 @@ export class ExperimentDataRepository {
 
   /**
    * One page of every matching row, up to `ceiling`. The query asks for one row more than the
-   * ceiling, so an extra row means the read stopped short, as does a result the warehouse cut at
-   * its byte limit. Only then is the full count built and read.
+   * ceiling, so an extra row means the read stopped short, as does a result cut at its byte limit.
+   * Only then is the full count needed: a read that carries its total holds it already, and for any
+   * other a count is built and read.
    */
   private async getFullTableData(params: {
     tableName: string;
@@ -1352,9 +1356,10 @@ export class ExperimentDataRepository {
     const rows = dataResult.value.rows.slice(0, ceiling);
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
-    const totalResult = truncated
-      ? await this.countRows(shape, countQuery, read)
-      : success(rows.length);
+    const carriesTotal = query.carriesTotal === true;
+    const total = carriesTotal ? dataResult.value.totalRows : rows.length;
+    const totalResult =
+      truncated && !carriesTotal ? await this.countRows(shape, countQuery, read) : success(total);
     if (totalResult.isFailure()) {
       return totalResult;
     }
@@ -1448,7 +1453,7 @@ export class ExperimentDataRepository {
         experimentId: read.experimentId,
         tableName: read.tableName,
         source: shape.source,
-        error: result.error.message,
+        errorCode: result.error.code,
       });
       return null;
     }

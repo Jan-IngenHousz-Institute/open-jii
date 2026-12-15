@@ -9,7 +9,8 @@ import {
   workbookSearchNames,
 } from "../workbook-fixtures.ts";
 
-const workbookListUrl = /\/api\/v1\/workbooks(?:\?|$)/;
+const workbookSearch = (url: URL) =>
+  url.pathname === "/api/v1/search" && url.searchParams.get("view") === "workbook";
 let fixtures: WorkbookSearchFixtures;
 
 test.setTimeout(90_000);
@@ -39,9 +40,9 @@ async function optionLabels(page: Page): Promise<string[]> {
 async function search(page: Page, term: string): Promise<string[]> {
   const response = page.waitForResponse(
     (candidate) =>
-      workbookListUrl.test(candidate.url()) &&
+      workbookSearch(new URL(candidate.url())) &&
       candidate.request().method() === "GET" &&
-      new URL(candidate.url()).searchParams.get("search") === term,
+      new URL(candidate.url()).searchParams.get("query") === term,
   );
   await page.getByPlaceholder(/Search workbook/i).fill(term);
   await response;
@@ -71,14 +72,8 @@ test.afterAll(async () => {
 });
 
 test("searches fixture workbooks through every supported field", async ({ page }) => {
-  const searchUrls: string[] = [];
-  page.on("request", (request) => {
-    if (workbookListUrl.test(request.url())) searchUrls.push(request.url());
-  });
-
   await openFixturePicker(page);
   await expectTaggedMatches(page, "chloro", [workbookSearchNames.chlorophyll]);
-  expect(searchUrls.some((url) => new URL(url).searchParams.get("search") === "chloro")).toBe(true);
   await expectTaggedMatches(page, "2", [workbookSearchNames.drought]);
   await expectTaggedMatches(page, "area", [workbookSearchNames.leafArea]);
   await expectTaggedMatches(page, fixtures.creatorName.toLowerCase(), [workbookSearchNames.zephyr]);
@@ -99,14 +94,14 @@ test("keeps previous results visible while a new search is pending", async ({ pa
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.continue();
   };
-  await page.route(workbookListUrl, delayed);
-  const staleResponse = page.waitForResponse(workbookListUrl);
+  await page.route(workbookSearch, delayed);
+  const staleResponse = page.waitForResponse((response) => workbookSearch(new URL(response.url())));
   await page.getByPlaceholder(/Search workbook/i).fill("notebook!");
   await expect(page.locator("[cmdk-group]")).toHaveClass(/opacity-60/);
   await expect(page.getByRole("option", { name: workbookSearchNames.quokka })).toBeVisible();
   await expect(page.getByRole("option", { name: workbookSearchNames.zephyr })).toBeVisible();
   await staleResponse;
-  await page.unroute(workbookListUrl, delayed);
+  await page.unroute(workbookSearch, delayed);
   await page.waitForLoadState("networkidle");
 });
 
@@ -115,8 +110,9 @@ test("shows a loading state when no previous results exist", async ({ page }) =>
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.continue();
   };
+  const workbookListUrl = (url: URL) => workbookSearch(url) && !url.searchParams.has("query");
   await page.route(workbookListUrl, coldDelay);
-  const coldResponse = page.waitForResponse(workbookListUrl);
+  const coldResponse = page.waitForResponse((response) => workbookListUrl(new URL(response.url())));
   await page.goto(designUrl(fixtures.experimentId), { waitUntil: "domcontentloaded" });
   await dismissCookieBanner(page);
   await openPicker(page);

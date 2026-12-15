@@ -76,6 +76,7 @@ import type {
   ProtocolDetail,
   ProtocolMacroEntry,
 } from "@repo/api/domains/protocol/protocol.schema";
+import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
 import type {
   GranteeUserDto,
@@ -268,6 +269,30 @@ export function createSession(
 type LinkedAccount = NonNullable<ReturnType<typeof useLinkedAccounts>["data"]>[number];
 type AccountInfo = NonNullable<ReturnType<typeof useAccountInfo>["data"]>;
 type Passkey = NonNullable<ReturnType<typeof usePasskeys>["data"]>[number];
+
+interface OAuthApproval {
+  id: string;
+  clientId: string;
+  userId: string;
+  scopes: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+let oauthApprovalSeq = 0;
+
+export function createOAuthApproval(overrides: Partial<OAuthApproval> = {}): OAuthApproval {
+  const sequence = ++oauthApprovalSeq;
+  return {
+    id: `approval-${sequence}`,
+    clientId: `app-${sequence}`,
+    userId: "user-1",
+    scopes: ["openid", "openjii:read"],
+    createdAt: new Date(2026, 6, 1, 12),
+    updatedAt: new Date(2026, 6, 2, 12),
+    ...overrides,
+  };
+}
 
 let linkedAccountSeq = 0;
 
@@ -577,12 +602,28 @@ export function createOrganizationProfile(
     description: null,
     website: null,
     location: null,
+    rorId: null,
     visibility: "private",
     memberCount: 3,
     resourceCount: 7,
     createdAt: "2024-03-04T09:00:00.000Z",
     role: "owner",
     membershipStatus: "member",
+    ...overrides,
+  };
+}
+
+/** A ROR record as the ROR routes return it; defaults to a university that fills all three fields. */
+export function createRorOrganization(overrides: Partial<RorOrganization> = {}): RorOrganization {
+  return {
+    rorId: "04qw24q55",
+    name: "Wageningen University & Research",
+    location: "Wageningen, The Netherlands",
+    fill: {
+      type: "university",
+      location: "Wageningen, The Netherlands",
+      website: "https://www.wur.nl/",
+    },
     ...overrides,
   };
 }
@@ -600,6 +641,7 @@ export function createOrganizationDirectoryEntry(
     type: "university",
     description: null,
     location: null,
+    rorId: null,
     memberCount: 4,
     resourceCount: 0,
     visibility: "public",

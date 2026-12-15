@@ -10,12 +10,13 @@ import { OrganizationAvatar } from "./organization-avatar";
 import { OrganizationInviteAction } from "./organization-invite-action";
 import { OrganizationJoinCta } from "./organization-join-cta";
 import { organizationRoleLabelKey, organizationTypeLabelKey } from "./organization-labels";
+import { OrganizationRorChip } from "./organization-ror-chip";
 import { canManageRoster } from "./organization-roster-rules";
 
 /**
  * The organization's identity, shown above every one of its routes: mark, name, the
- * two badges that say what it is to the caller, then a single meta line and the one
- * action the caller has here.
+ * two badges that say what it is to the caller and its ROR chip when linked, then a
+ * single meta line and the one action the caller has here.
  *
  * The description is deliberately absent — it belongs to the About card on the
  * overview, where it has room to be read rather than clipped under the title. The
@@ -49,6 +50,9 @@ export function OrganizationHeader({ organization }: { organization: Organizatio
               {t("organizations.visibility.privateLabel")}
             </Badge>
           )}
+          {organization.rorId ? (
+            <OrganizationRorChip rorId={organization.rorId} organizationName={organization.name} />
+          ) : null}
         </div>
 
         <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">

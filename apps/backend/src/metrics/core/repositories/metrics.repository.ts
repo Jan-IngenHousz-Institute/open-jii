@@ -14,6 +14,7 @@ import {
   ne,
   or,
   organizationMembers,
+  organizations,
   protocols,
   resourceGrants,
   workbookVersions,
@@ -37,6 +38,8 @@ export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 export interface ExperimentOrganizationRow {
   experimentId: string;
   organizationId: string | null;
+  /** The owning organization's ROR identifier, when it is linked. */
+  rorId: string | null;
 }
 
 @Injectable()
@@ -56,8 +59,13 @@ export class MetricsRepository {
       }
 
       const rows = await this.database
-        .select({ experimentId: experiments.id, organizationId: experiments.organizationId })
+        .select({
+          experimentId: experiments.id,
+          organizationId: experiments.organizationId,
+          rorId: organizations.rorId,
+        })
         .from(experiments)
+        .leftJoin(organizations, eq(organizations.id, experiments.organizationId))
         .where(inArray(experiments.id, experimentIds));
 
       return rows;

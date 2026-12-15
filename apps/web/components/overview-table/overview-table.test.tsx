@@ -1,6 +1,6 @@
-import type { OrganizationListItem } from "@/hooks/organization/useOrganizationsList/useOrganizationsList";
 import {
   createExperiment,
+  createOrganizationDirectoryEntry,
   createMacro,
   createProtocol,
   createProtocolMacroEntry,
@@ -11,7 +11,10 @@ import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/te
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { OrganizationSort } from "@repo/api/domains/organization/organization.schema";
+import type {
+  OrganizationDirectoryEntry,
+  OrganizationSort,
+} from "@repo/api/domains/organization/organization.schema";
 import type { Workbook } from "@repo/api/domains/workbook/workbook.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -248,22 +251,8 @@ describe("experiment overview columns", () => {
 });
 
 describe("organization overview columns", () => {
-  function organizationRow(overrides: Partial<OrganizationListItem> = {}): OrganizationListItem {
-    return {
-      id: "org-1",
-      name: "JII",
-      description: null,
-      type: "university",
-      memberCount: 4,
-      resourceCount: 7,
-      visibility: "public",
-      isMember: true,
-      ...overrides,
-    };
-  }
-
   function renderOrganizations(
-    items: OrganizationListItem[],
+    items: OrganizationDirectoryEntry[],
     sort: OrganizationSort = [],
     toggleSort = vi.fn(),
   ) {
@@ -280,7 +269,7 @@ describe("organization overview columns", () => {
   }
 
   it("keeps the organization name as the primary phone column", () => {
-    renderOrganizations([organizationRow()]);
+    renderOrganizations([createOrganizationDirectoryEntry()]);
 
     expectColumnHiddenBelowItsBreakpoint("organizations.fields.type");
     expect(screen.getByRole("columnheader", { name: "organizations.fields.type" })).toHaveClass(
@@ -293,22 +282,72 @@ describe("organization overview columns", () => {
     );
   });
 
-  it("shows each organization's type and leaves the cell empty without one", () => {
+  it("shows types and labels the visible resource count for a pending request", () => {
     renderOrganizations([
-      organizationRow({ id: "typed", name: "Typed Org", type: "university" }),
-      organizationRow({ id: "untyped", name: "Untyped Org", type: null }),
+      createOrganizationDirectoryEntry({
+        id: "typed",
+        name: "Typed Org",
+        type: "university",
+        membershipStatus: "member",
+      }),
+      createOrganizationDirectoryEntry({
+        id: "untyped",
+        name: "Untyped Org",
+        type: null,
+        membershipStatus: "pending_request",
+      }),
     ]);
 
+    expect(screen.getByText("organizations.resourceCount").closest("tr")).toHaveTextContent(
+      "Typed Org",
+    );
+    expect(screen.getByText("organizations.visibleResourceCount").closest("tr")).toHaveTextContent(
+      "Untyped Org",
+    );
     const typedRow = screen.getByText("Typed Org").closest("tr");
     const untypedRow = screen.getByText("Untyped Org").closest("tr");
     expect(typedRow).toHaveTextContent("organizations.types.university");
     expect(untypedRow).not.toHaveTextContent("organizations.types.");
   });
 
+  it("shows the ROR chip beside a linked organization's name and none for an unlinked one", () => {
+    const { container } = renderOrganizations([
+      createOrganizationDirectoryEntry({ id: "linked", name: "Linked Org", rorId: "04qw24q55" }),
+      createOrganizationDirectoryEntry({ id: "unlinked", name: "Unlinked Org", rorId: null }),
+    ]);
+
+    const table = within(container);
+    expect(
+      table.getByRole("link", { name: "organizations.ror.chipLabel:Linked Org" }),
+    ).toHaveAttribute("href", "https://ror.org/04qw24q55");
+    expect(
+      table.queryByRole("link", { name: "organizations.ror.chipLabel:Unlinked Org" }),
+    ).toBeNull();
+  });
+
+  it("opens ROR from the chip without opening the organization", async () => {
+    const user = userEvent.setup();
+    const { container, router } = renderOrganizations([
+      createOrganizationDirectoryEntry({ id: "linked", name: "Linked Org", rorId: "04qw24q55" }),
+    ]);
+    const table = within(container);
+
+    await user.click(table.getByRole("link", { name: "organizations.ror.chipLabel:Linked Org" }));
+    expect(router.push).not.toHaveBeenCalled();
+
+    // The row itself still opens the organization, so the check above means something.
+    await user.click(table.getByText("organizations.memberCount"));
+    expect(router.push).toHaveBeenCalledWith("/platform/organizations/linked");
+  });
+
   it("sorts by type, and Shift-click adds type as the second sort", async () => {
     const toggleSort = vi.fn();
     const user = userEvent.setup();
-    renderOrganizations([organizationRow()], [{ field: "name", direction: "asc" }], toggleSort);
+    renderOrganizations(
+      [createOrganizationDirectoryEntry()],
+      [{ field: "name", direction: "asc" }],
+      toggleSort,
+    );
 
     const typeHeader = screen.getByRole("columnheader", { name: /organizations\.fields\.type/ });
     const typeButton = within(typeHeader).getByRole("button", {
@@ -326,7 +365,7 @@ describe("organization overview columns", () => {
 
   it("marks type as the secondary sort", () => {
     renderOrganizations(
-      [organizationRow()],
+      [createOrganizationDirectoryEntry()],
       [
         { field: "name", direction: "asc" },
         { field: "type", direction: "desc" },

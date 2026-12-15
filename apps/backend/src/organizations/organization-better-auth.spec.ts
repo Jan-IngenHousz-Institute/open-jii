@@ -386,6 +386,33 @@ describe("organization plugin configuration and protection hooks", () => {
     });
   });
 
+  describe("the ROR link", () => {
+    it("cannot be written through the organization update", async () => {
+      const owner = await signIn("owner");
+      const org = await createOrganization(owner);
+      await testApp.database
+        .update(organizations)
+        .set({ rorId: "04qw24q55" })
+        .where(eq(organizations.id, org.id));
+
+      // Not an additionalField, so the plugin's body drops it: only the link route, which
+      // reads the record from ROR first, may store an identifier.
+      await auth.api.updateOrganization({
+        body: {
+          organizationId: org.id,
+          data: { name: "Renamed Lab", rorId: "05xvt9f17" } as { name: string },
+        },
+        headers: owner.headers,
+      });
+
+      const [stored] = await testApp.database
+        .select({ name: organizations.name, rorId: organizations.rorId })
+        .from(organizations)
+        .where(eq(organizations.id, org.id));
+      expect(stored).toEqual({ name: "Renamed Lab", rorId: "04qw24q55" });
+    });
+  });
+
   describe("organization settings are owner-only", () => {
     it("refuses an admin renaming the organization", async () => {
       const { admin, org } = await orgWithAdmin();

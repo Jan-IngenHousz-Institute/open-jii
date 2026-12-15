@@ -32,6 +32,11 @@ export function canViewOrganization(access: OrganizationAccessRow): boolean {
   return access.visibility === "public" || isOrganizationMember(access);
 }
 
+/** Settings that only an owner may change, such as the ROR link. */
+export function isOrganizationOwner(access: OrganizationAccessRow): boolean {
+  return normalizeOrgRole(access.memberRole) === "owner";
+}
+
 export function canManageMembership(access: OrganizationAccessRow): boolean {
   return isMembershipManagerRole(access.memberRole);
 }

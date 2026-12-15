@@ -1,0 +1,11 @@
+import { parseApiError } from "@/util/apiError";
+
+/** The backend's answer when ROR itself could not be reached; any other failure is a plain one. */
+export function isRorUnavailable(error: unknown): boolean {
+  return parseApiError(error)?.code === "ROR_UNAVAILABLE";
+}
+
+/** The link's refusal when ROR now holds a value other than the one the dialog showed. */
+export function isRorRecordChanged(error: unknown): boolean {
+  return parseApiError(error)?.code === "ROR_RECORD_CHANGED";
+}
