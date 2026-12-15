@@ -1,5 +1,5 @@
 # Foundation Plan
-# Plans infrastructure/foundation: CI's roles, the GitHub trust, the state backend and, in dev, the
+# Plans infrastructure/foundation: CI's roles, the GitHub trust, the state backend and the
 # Databricks workspace and its service principals. It runs with the environment's deploy
 # identities, which can read all of it. foundation-apply.yml applies the saved plan later in the
 # same run, only when it changes something.
@@ -83,8 +83,8 @@ jobs:
       # An import or a change to the workspace prints its URL and deployment name, and an import of a
       # service principal prints its application ID, a client ID. This public log must show none of
       # them. They are secrets, but only the ones a job reads are masked, so this reads them here.
-      # An unset secret reads as empty and would skip its mask, so dev, whose foundation holds the
-      # workspace, stops here instead. Prod's foundation holds no Databricks object yet.
+      # An unset secret reads as empty and would skip its mask, so a plan without all three stops
+      # here instead. Both environments' foundations hold their workspace.
       - name: Mask the workspace's address and the principals' IDs
         env:
           TARGET_ENV: ${{ inputs.environment }}
@@ -92,23 +92,16 @@ jobs:
           DATABRICKS_NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
           DATABRICKS_GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
         run: |
-          if [[ "$TARGET_ENV" == dev ]]; then
-            for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
-              if [[ -z "${!name}" ]]; then
-                echo "::error::The dev environment has no $name secret, so the plan would print it unmasked."
-                exit 1
-              fi
-            done
-          fi
-          if [[ -n "$DATABRICKS_HOST" ]]; then
-            deployment="${DATABRICKS_HOST#https://}"
-            echo "::add-mask::${deployment%%.*}"
-          fi
-          for id in "$DATABRICKS_NODE_CLIENT_ID" "$DATABRICKS_GHA_CLIENT_ID"; do
-            if [[ -n "$id" ]]; then
-              echo "::add-mask::$id"
+          for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::The $TARGET_ENV environment has no $name secret, so the plan would print it unmasked."
+              exit 1
             fi
           done
+          deployment="${DATABRICKS_HOST#https://}"
+          echo "::add-mask::${deployment%%.*}"
+          echo "::add-mask::$DATABRICKS_NODE_CLIENT_ID"
+          echo "::add-mask::$DATABRICKS_GHA_CLIENT_ID"
 
       - name: OpenTofu Plan
         uses: ./.github/actions/tofu/tofu-plan
