@@ -73,7 +73,8 @@
     "tailwind-merge": "^3.5.0",
     "uuid": "^14.0.3",
     "yaml": "2.8.3",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@repo/multispeq-protocol": "workspace:*"
   },
   "devDependencies": {
     "@open-jii/release-tools": "workspace:*",

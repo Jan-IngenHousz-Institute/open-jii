@@ -4,6 +4,7 @@ import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
 import { CreateProtocolDto, ProtocolDto } from "../../../core/models/protocol.model";
 import { ProtocolRepository } from "../../../core/repositories/protocol.repository";
+import { validateWrite } from "../../check-protocol";
 
 @Injectable()
 export class CreateProtocolUseCase {
@@ -15,6 +16,7 @@ export class CreateProtocolUseCase {
     data: CreateProtocolDto,
     userId: string,
     targetOrganizationId?: string | null,
+    strict = false,
   ): Promise<Result<ProtocolDto>> {
     this.logger.log({
       msg: "Creating protocol",
@@ -22,6 +24,8 @@ export class CreateProtocolUseCase {
       userId,
     });
 
+    const invalid = validateWrite(data.code, data.family, strict, this.logger);
+    if (invalid) return failure(invalid);
     const protocolResult = await this.protocolRepository.create(data, userId, targetOrganizationId);
 
     if (protocolResult.isSuccess()) {

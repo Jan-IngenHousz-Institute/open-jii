@@ -2,6 +2,7 @@ import type { CDPSession, Locator, Page } from "@playwright/test";
 
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import type { FrameName } from "./frames.ts";
+import { enterPulseExample, pulseExample } from "./multispeq.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
 import { experimentId, organizationId, protocolWorkbookId, workbookId } from "./seed-entities.ts";
 
@@ -285,6 +286,29 @@ export const SHOTS: readonly Shot[] = [
     route: "/platform/protocols",
     prepare: sortNameAscending,
     scope: "Protocols overview with the Name column sorted ascending",
+  },
+  {
+    slug: "multispeq-schedule",
+    publish: "img/guide/web/multispeq-schedule.webp",
+    frame: "desktop",
+    route: "/platform/protocols/new",
+    prepare: async (page) => {
+      await enterPulseExample(page);
+      await page.getByText("Draft checks passed", { exact: true }).waitFor();
+    },
+    scope: "A MultispeQ protocol with alternating pulse intervals and three scheduled waits",
+  },
+  {
+    slug: "multispeq-interval-typo",
+    publish: "img/guide/web/multispeq-interval-typo.webp",
+    frame: "desktop",
+    route: "/platform/protocols/new",
+    prepare: async (page) => {
+      await enterPulseExample(page, pulseExample.replace("pulse_distance", "pulse_distnace"));
+      await page.getByRole("button", { name: /Review suggestion/ }).click();
+      await page.getByRole("button", { name: "Apply change" }).waitFor();
+    },
+    scope: "A misspelled pulse interval in a MultispeQ draft",
   },
   {
     slug: "macros-list",

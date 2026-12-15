@@ -8,6 +8,7 @@ import { LED_COLORS, LED_NAMES, measurementToTimeseries } from "@/lib/multispeq/
 import { useMemo } from "react";
 import { useIsDarkTheme } from "~/hooks/useIsDarkTheme";
 
+import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useTranslation } from "@repo/i18n";
 import { Card } from "@repo/ui/components/card";
 // Plotly's own types are a workspace dep of @repo/ui, not of apps/web —
@@ -17,8 +18,11 @@ import type { Layout, PlotData, Shape } from "@repo/ui/components/charts/types";
 import { readThemeColor } from "@repo/ui/components/charts/utils";
 
 import { OutputCellAmbitTimeseries } from "./output-cell-ambit-timeseries";
+import { ScheduledPlot } from "./scheduled-plot";
 
 interface OutputCellTimeseriesProps {
+  timing?: RunTiming;
+  verified?: boolean;
   data: unknown;
   protocolCode: unknown;
   loading?: boolean;
@@ -431,9 +435,18 @@ export function OutputCellTimeseries(
     ambitTraces: Record<string, unknown>[];
   },
 ) {
+  const { t } = useTranslation("iot");
   return (
     <div className="space-y-4">
-      {props.hasMultispeq && <MultispeqTimeseries {...props} />}
+      {props.hasMultispeq &&
+        (props.timing ? (
+          <ScheduledPlot timing={props.timing} data={props.data} verified={!!props.verified} />
+        ) : (
+          <>
+            <p className="text-muted-foreground text-xs">{t("iot.preview.legacy")}</p>
+            <MultispeqTimeseries {...props} />
+          </>
+        ))}
       {props.ambitTraces.length > 0 && <OutputCellAmbitTimeseries data={props.ambitTraces} />}
     </div>
   );

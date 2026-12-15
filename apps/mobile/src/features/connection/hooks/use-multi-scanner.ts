@@ -8,15 +8,20 @@ import type {
 } from "~/features/connection/services/scan-manager/utils/partition-scan-outcomes";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import type { DeviceCommandOutcome } from "~/features/connection/stores/use-scanner-command-executor-store";
+import { i18n } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 
 import type { DeviceIdentity } from "@repo/iot";
+import { runnable } from "@repo/multispeq-protocol/schedule";
 
 export type DeviceScanStatus = "idle" | "scanning" | "done" | "error";
 
 export interface DeviceScanState {
   device: Device;
   identity?: DeviceIdentity;
+  timing?: import("~/features/connection/stores/use-scanner-command-executor-store").DeviceExecutorEntry["timing"];
+  receiving?: boolean;
+  startedAt?: number;
   status: DeviceScanStatus;
   error?: Error;
 }
@@ -30,6 +35,7 @@ export interface MultiScanRound {
 export interface ScanAssignment {
   device: Device;
   command: string | object;
+  family?: unknown;
   /** Provenance of the payload (dispatch rounds), threaded to the upload. */
   protocolId?: string;
   protocolName?: string;
@@ -63,7 +69,21 @@ export function useMultiScanner() {
 
       const { executeCommandOn } = useScannerCommandExecutorStore.getState();
       const settled = await Promise.allSettled(
-        assignments.map(({ device, command }) => executeCommandOn(device.id, command)),
+        assignments.map(async ({ device, command, family, protocolId }) => {
+          if ((family || protocolId) && !runnable(command, family))
+            throw new Error(i18n.t("measurementFlow:measurementNode.scanning.unavailable"));
+          if (family) {
+            const current = () =>
+              useScannerCommandExecutorStore.getState().executors.get(device.id);
+            const entry = current();
+            if (!entry) throw new Error("Device disconnected");
+            const identity = entry.identity ?? (await entry.executor.getIdentity());
+            if (current()?.executor !== entry.executor) throw new Error("Device disconnected");
+            if (identity.family !== family)
+              throw new Error(i18n.t("measurementFlow:measurementNode.scanning.mismatch"));
+          }
+          return executeCommandOn(device.id, command);
+        }),
       );
       const outcomes = assignments.map(({ device }, i): DeviceCommandOutcome => {
         const result = settled[i];
@@ -98,6 +118,9 @@ export function useMultiScanner() {
       Array.from(executors.values(), (entry) => ({
         device: entry.device,
         identity: entry.identity,
+        timing: entry.timing,
+        startedAt: entry.scanStartedAt,
+        receiving: entry.progress?.phase === "receiving",
         status: entry.isExecuting
           ? "scanning"
           : entry.error
@@ -111,10 +134,13 @@ export function useMultiScanner() {
   );
 
   return {
-    executeScanAll: (protocol: { code: Record<string, unknown>[] }, devices: Device[]) =>
+    executeScanAll: (
+      protocol: { code: Record<string, unknown>[]; family?: unknown },
+      devices: Device[],
+    ) =>
       mutation.mutateAsync({
         assignments: protocol.code
-          ? devices.map((device) => ({ device, command: protocol.code }))
+          ? devices.map((device) => ({ device, command: protocol.code, family: protocol.family }))
           : [],
       }),
     // Dispatch rounds: each device runs its own payload; pre-resolved

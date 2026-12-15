@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { ZodIssue } from "zod";
 
+import type { Schedule, Finding } from "@repo/multispeq-protocol/schedule";
+import { schedule, pointer } from "@repo/multispeq-protocol/schedule";
+import { indexSource } from "@repo/multispeq-protocol/source";
+
 // Hardware pin numbers for MultispeQ devices (expanded based on real data)
 const VALID_PINS = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
@@ -25,42 +29,18 @@ const VariableReferenceSchema = z
     /^(a_[a-z0-9_]+|light_intensity|auto_bright[0-9]*|auto_duration[0-9]*|@s[0-9]+|p_light|@[a-z][0-9]+|@[a-z][0-9]+:[0-9]+)$/,
   );
 
-// Environmental sensor types - more flexible approach
-const KNOWN_SENSORS = [
-  "light_intensity",
-  "light_intensity_raw",
-  "previous_light_intensity",
-  "temperature",
-  "relative_humidity",
-  "co2",
-  "temperature_humidity_pressure",
-  "temperature_humidity_pressure2",
-  "contactless_temp",
-  "compass_and_angle",
-  "thickness",
-  "analog_read",
-] as const;
-
-const EnvironmentalSensorSchema = z
-  .array(
-    z.union([
-      z
-        .string()
-        .refine(
-          (s) => KNOWN_SENSORS.includes(s as (typeof KNOWN_SENSORS)[number]),
-          "Unknown sensor type",
-        ),
-      z.string(),
-      z.number().int(),
-    ]),
-  )
-  .min(1); // At least sensor name, optional parameters
+// The firmware profile checks sensor names and arity without rejecting newer devices.
+const EnvironmentalSensorSchema = z.array(z.union([z.string(), z.number().int()])).min(1);
 
 // Core protocol schema with all possible fields
 export const ProtocolSetSchema = z
   .object({
     // Label field (required only for multi-protocol sets, optional for single protocols)
     label: z.string().optional(),
+    do_when: z.array(z.number().int()).optional(),
+    number_samples: z.array(z.number().int()).optional(),
+    require_firmware: z.union([z.number(), z.string()]).optional(),
+    protocol_id: z.union([z.number(), z.string()]).optional(),
 
     // Basic control fields
     averages: z.number().int().positive().optional(),
@@ -75,7 +55,9 @@ export const ProtocolSetSchema = z
     pulses: z.array(z.union([z.number().int().positive(), VariableReferenceSchema])).optional(),
     pulsesize: z.number().int().positive().optional(),
     pulsedistance: z.number().int().positive().optional(),
-    pulse_distance: z.array(z.number().int().positive()).optional(),
+    pulse_distance: z
+      .array(z.union([z.number().int().positive(), VariableReferenceSchema]))
+      .optional(),
     pulse_length: z
       .array(z.array(z.union([z.number().int().nonnegative(), VariableReferenceSchema])))
       .optional(), // Allow 0
@@ -115,11 +97,11 @@ export const ProtocolSetSchema = z
     autogain: z
       .array(
         z.tuple([
-          PinNumberSchema, // light_pin
-          PinNumberSchema, // detector_pin
-          z.number().int().min(1).max(4), // gain_level
-          z.number().int().positive(), // intensity
-          z.number().int().positive(), // timeout
+          PinNumberSchema, // gain slot
+          PinNumberSchema, // light
+          z.number().int().min(1).max(4), // detector
+          z.number().int().positive(), // pulse size
+          z.number().int().positive(), // target
         ]),
       )
       .optional(),
@@ -147,11 +129,12 @@ export const ProtocolSetSchema = z
 
     // Additional fields discovered from CSV data
     protocol_repeats: z.union([z.number().int(), z.string()]).optional(), // Can be number or string like "@n0:0"
+    protocol_until: z.union([z.number().int(), z.string()]).optional(),
     recall: z.array(z.string()).optional(), // Array of calibration strings
     indicator: z.array(z.number().int()).optional(), // LED indicator values
     gs_air: z.number().int().optional(), // Gas sensor air
     v_arrays: z.array(z.array(z.union([z.number(), z.string()]))).optional(), // Complex mixed arrays
-    protocols_pre_delay: z.string().optional(), // String references like "@n5:1"
+    protocols_pre_delay: z.union([z.string(), z.number().int()]).optional(), // String references like "@n5:1"
     set_light_intensity: z.union([z.number().int(), z.string()]).optional(), // Can be number or string like "@s2"
     pulses_delay: z.array(z.number().int()).optional(), // Delay between pulses
     set_air_flow: z.number().int().optional(), // Air flow control
@@ -311,49 +294,38 @@ export function getErrorMessage(e: ZodIssue) {
 }
 
 export function findProtocolErrorLine(text: string, e: ZodIssue) {
-  // Try to find the line number of the error path in the JSON
-  // This is a best-effort guess, as Zod does not provide line numbers
-  const message = getErrorMessage(e);
-  let line = 1;
-  if (e.path.length == 0) return { line, message };
-  const codeLines = text.split("\n");
-  const containsProtocolSet = e.path.includes("_protocol_set_");
-  const missingItem = e.code === "invalid_type" && e.message.endsWith("received undefined");
-
-  if (containsProtocolSet) {
-    let pathItem = getPathItem(e.path);
-    let protocolSetArrayFound = false;
-    for (const codeLine of codeLines) {
-      if (codeLine.includes(`"_protocol_set_"`)) {
-        protocolSetArrayFound = true;
-        pathItem = getPathItem(e.path);
-      }
-      if (protocolSetArrayFound) {
-        if (codeLine.endsWith("}") || codeLine.endsWith("},")) {
-          if (pathItem?.arrayIndex == 0 && missingItem) {
-            return { line, message };
-          }
-          if (pathItem?.arrayIndex && pathItem.arrayIndex > 0) {
-            pathItem.arrayIndex--;
-            line++;
-            continue;
-          }
-        }
-        if (pathItem?.arrayIndex == 0 && !missingItem && codeLine.includes(`"${pathItem.item}"`)) {
-          return { line, message };
-        }
-      }
-      line++;
-    }
-  } else {
-    const pathItem = getPathItem(e.path);
-    for (const codeLine of codeLines) {
-      if (pathItem === undefined) return { line, message };
-      if (codeLine.includes(`"${pathItem.item}"`)) {
-        return { line, message };
-      }
-      line++;
-    }
-  }
-  return { line, message };
+  const index = indexSource(text);
+  const path = issuePath(e);
+  const token =
+    index.keys.get(path) ?? index.keys.get(path.replace(/(\/\d+)+$/, "")) ?? index.locate(path);
+  return { line: text.slice(0, token.from).split("\n").length, message: getErrorMessage(e) };
+}
+function issuePath(e: ZodIssue) {
+  const path = e.path.reduce<string>((base, k) => pointer(base, String(k)), "");
+  return e.code === "unrecognized_keys" ? pointer(path, e.keys[0] ?? "") : path;
+}
+interface ProtocolCheck {
+  plan?: Schedule;
+  issues: (
+    | Finding
+    | { rule: "multispeq.schema"; path: string; message: string; severity: "warning" | "error" }
+  )[];
+  valid: boolean;
+}
+export function checkProtocol(code: unknown, family: string, strict = false): ProtocolCheck {
+  if (family !== "multispeq") return { plan: undefined, issues: [], valid: true };
+  const plan = schedule(code);
+  const schema = validateProtocolJson(code);
+  const errors =
+    schema.error?.slice(0, 200).map((e) => ({
+      path: issuePath(e),
+      rule: "multispeq.schema" as const,
+      severity: strict ? ("error" as const) : ("warning" as const),
+      message: getErrorMessage(e),
+    })) ?? [];
+  const issues = [
+    ...plan.issues,
+    ...errors.filter((e) => strict || !plan.issues.some((f) => f.path === e.path)),
+  ];
+  return { plan, issues, valid: !strict || schema.success };
 }

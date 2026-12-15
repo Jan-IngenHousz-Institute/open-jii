@@ -36076,6 +36076,95 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "BAD_REQUEST"
+                        },
+                        "status": {
+                          "const": 400
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Bad Request"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "issues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "path": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "rule",
+                                  "path"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -36665,6 +36754,95 @@
                     "updatedAt",
                     "organizationId",
                     "visibility"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "BAD_REQUEST"
+                        },
+                        "status": {
+                          "const": 400
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Bad Request"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "issues": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "path": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "rule",
+                                  "path"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
                   ]
                 }
               }
@@ -42149,6 +42327,26 @@
                             "type": {
                               "const": "output"
                             },
+                            "timing": {
+                              "type": "object",
+                              "properties": {
+                                "model": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": "string"
+                                },
+                                "code": {},
+                                "revision": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "model",
+                                "profile",
+                                "revision"
+                              ]
+                            },
                             "producedBy": {
                               "type": "string",
                               "minLength": 1
@@ -42169,6 +42367,12 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "firmware": {
+                                    "type": "string"
+                                  },
+                                  "hardware": {
+                                    "type": "string"
+                                  },
                                   "deviceId": {
                                     "type": "string"
                                   },
@@ -42669,6 +42873,26 @@
                               "type": {
                                 "const": "output"
                               },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": "string"
+                                  },
+                                  "code": {},
+                                  "revision": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "profile",
+                                  "revision"
+                                ]
+                              },
                               "producedBy": {
                                 "type": "string",
                                 "minLength": 1
@@ -42689,6 +42913,12 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "firmware": {
+                                      "type": "string"
+                                    },
+                                    "hardware": {
+                                      "type": "string"
+                                    },
                                     "deviceId": {
                                       "type": "string"
                                     },
@@ -43262,6 +43492,26 @@
                               "type": {
                                 "const": "output"
                               },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": "string"
+                                  },
+                                  "code": {},
+                                  "revision": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "profile",
+                                  "revision"
+                                ]
+                              },
                               "producedBy": {
                                 "type": "string",
                                 "minLength": 1
@@ -43282,6 +43532,12 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "firmware": {
+                                      "type": "string"
+                                    },
+                                    "hardware": {
+                                      "type": "string"
+                                    },
                                     "deviceId": {
                                       "type": "string"
                                     },
@@ -43875,6 +44131,26 @@
                             "type": {
                               "const": "output"
                             },
+                            "timing": {
+                              "type": "object",
+                              "properties": {
+                                "model": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": "string"
+                                },
+                                "code": {},
+                                "revision": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "model",
+                                "profile",
+                                "revision"
+                              ]
+                            },
                             "producedBy": {
                               "type": "string",
                               "minLength": 1
@@ -43895,6 +44171,12 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "firmware": {
+                                    "type": "string"
+                                  },
+                                  "hardware": {
+                                    "type": "string"
+                                  },
                                   "deviceId": {
                                     "type": "string"
                                   },
@@ -44377,6 +44659,26 @@
                               "type": {
                                 "const": "output"
                               },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": "string"
+                                  },
+                                  "code": {},
+                                  "revision": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "profile",
+                                  "revision"
+                                ]
+                              },
                               "producedBy": {
                                 "type": "string",
                                 "minLength": 1
@@ -44397,6 +44699,12 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "firmware": {
+                                      "type": "string"
+                                    },
+                                    "hardware": {
+                                      "type": "string"
+                                    },
                                     "deviceId": {
                                       "type": "string"
                                     },
@@ -45127,6 +45435,26 @@
                               "type": {
                                 "const": "output"
                               },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": "string"
+                                  },
+                                  "code": {},
+                                  "revision": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "profile",
+                                  "revision"
+                                ]
+                              },
                               "producedBy": {
                                 "type": "string",
                                 "minLength": 1
@@ -45147,6 +45475,12 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "firmware": {
+                                      "type": "string"
+                                    },
+                                    "hardware": {
+                                      "type": "string"
+                                    },
                                     "deviceId": {
                                       "type": "string"
                                     },
@@ -45725,6 +46059,26 @@
                               "type": {
                                 "const": "output"
                               },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": "string"
+                                  },
+                                  "code": {},
+                                  "revision": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "profile",
+                                  "revision"
+                                ]
+                              },
                               "producedBy": {
                                 "type": "string",
                                 "minLength": 1
@@ -45745,6 +46099,12 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "firmware": {
+                                      "type": "string"
+                                    },
+                                    "hardware": {
+                                      "type": "string"
+                                    },
                                     "deviceId": {
                                       "type": "string"
                                     },

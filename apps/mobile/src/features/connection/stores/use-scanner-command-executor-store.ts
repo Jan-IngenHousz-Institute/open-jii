@@ -9,7 +9,8 @@ import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import type { DeviceIdentity } from "@repo/iot";
-import { estimateProtocolDurationMs } from "@repo/iot";
+import { estimateScheduledDuration } from "@repo/iot";
+import { matchesProfile } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("scanner-executor");
 
@@ -31,6 +32,14 @@ export interface DeviceExecutorEntry {
   /** Epoch ms when the entry's current scan started; drives the elapsed-time UI. */
   scanStartedAt: number | undefined;
   /** Estimated protocol runtime (ms) for the in-flight command, if known. */
+  timing?: {
+    totalMs: number;
+    pulseMs: number;
+    waitMs: number;
+    partial: boolean;
+    verified: boolean;
+    clamp: boolean;
+  };
   estimatedMs: number | undefined;
 }
 
@@ -222,29 +231,47 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         return entry.executor.execute(command, options);
       }
 
-      // Estimated runtime sizes the elapsed-time progress bar. Console commands
-      // (plain strings) estimate to 0 and are treated as indeterminate (no bar).
-      const estimatedMs = estimateProtocolDurationMs(command) || undefined;
-      patchEntry(deviceId, {
+      const estimate =
+        entry.identity?.family === "multispeq" && typeof command === "object"
+          ? estimateScheduledDuration(command)
+          : undefined;
+      const plan = estimate?.plan;
+      const timing = plan
+        ? {
+            totalMs: plan.totalUs / 1000,
+            pulseMs: plan.pulseUs / 1000,
+            waitMs: plan.waitUs / 1000,
+            partial: plan.partial,
+            verified: matchesProfile(entry.identity),
+            clamp: plan.issues.some((i) => i.rule === "multispeq.clamp"),
+          }
+        : undefined;
+      const estimatedMs = estimate?.knownMs;
+      const patch = (updates: Partial<DeviceExecutorEntry>) => {
+        if (get().executors.get(deviceId)?.executor === entry.executor)
+          patchEntry(deviceId, updates);
+      };
+      patch({
         isExecuting: true,
         isCancelled: false,
         error: undefined,
         progress: undefined,
         scanStartedAt: Date.now(),
         estimatedMs,
+        timing,
       });
 
       // Mirror live command progress into the entry while this execute runs.
-      const unsubscribe = entry.executor.onProgress((progress) =>
-        patchEntry(deviceId, { progress }),
-      );
+      const unsubscribe = entry.executor.onProgress((progress) => patch({ progress }));
 
       try {
         const result = await entry.executor.execute(command, options);
+        if (get().executors.get(deviceId)?.executor !== entry.executor)
+          throw new Error("Device disconnected");
         if (get().executors.get(deviceId)?.isCancelled) {
           throw new Error("Measurement cancelled");
         }
-        patchEntry(deviceId, { commandResponse: result, isExecuting: false, error: undefined });
+        patch({ commandResponse: result, isExecuting: false, error: undefined });
         return result;
       } catch (err) {
         // If cancelCommandOn preempted this execute() the underlying executor
@@ -253,14 +280,14 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         const error = get().executors.get(deviceId)?.isCancelled
           ? new Error("Measurement cancelled")
           : toError(err);
-        patchEntry(deviceId, { error, isExecuting: false });
+        patch({ error, isExecuting: false });
         throw error;
       } finally {
         // Only the transfer indicator is cleared here; scanStartedAt/estimatedMs
         // linger so the bar reads "complete" until the flow navigates away, and
         // are overwritten by the next run (or cleared on reset/disconnect).
         unsubscribe();
-        patchEntry(deviceId, { progress: undefined });
+        patch({ progress: undefined });
       }
     },
 
@@ -376,6 +403,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
           progress: undefined,
           scanStartedAt: undefined,
           estimatedMs: undefined,
+          timing: undefined,
         });
       });
       setEntries(next);

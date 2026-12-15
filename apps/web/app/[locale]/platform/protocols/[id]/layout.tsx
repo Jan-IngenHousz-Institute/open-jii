@@ -4,14 +4,14 @@ import { PlatformHeaderDetail } from "@/components/navigation/site-header/platfo
 import { ProtocolLayoutContent } from "@/components/protocol-overview/protocol-layout-content";
 import { EntityLayoutShell } from "@/components/shared/entity-layout-shell";
 import { useProtocol } from "@/hooks/protocol/useProtocol/useProtocol";
+import { ProtocolDraftContext } from "@/hooks/useProtocolDraft";
 import { ArrowLeft, Play } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
+import { useRef } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
 interface ProtocolLayoutProps {
   children: React.ReactNode;
@@ -19,40 +19,24 @@ interface ProtocolLayoutProps {
 
 export default function ProtocolLayout({ children }: ProtocolLayoutProps) {
   const { id, locale } = useParams<{ id: string; locale: string }>();
+  const raw = useRef<string | undefined>(undefined);
   const pathname = usePathname();
   const { t } = useTranslation();
-  const { t: tIot } = useTranslation("iot");
   const { data, isLoading, error } = useProtocol(id);
-  const browserSupport = useIotBrowserSupport(data?.family);
 
   const isOverview = pathname === `/${locale}/platform/protocols/${id}`;
   const isRun = pathname === `/${locale}/platform/protocols/${id}/run`;
 
   const connectButton = (
-    <Button size="sm" disabled={!browserSupport.any} asChild={browserSupport.any}>
-      {browserSupport.any ? (
-        <Link href={`/${locale}/platform/protocols/${id}/run`}>
-          <Play className="mr-2 h-4 w-4" />
-          {t("protocolSettings.testerTitle")}
-        </Link>
-      ) : (
-        <>
-          <Play className="mr-2 h-4 w-4" />
-          {t("protocolSettings.testerTitle")}
-        </>
-      )}
+    <Button size="sm" asChild>
+      <Link href={`/${locale}/platform/protocols/${id}/run`}>
+        <Play className="mr-2 h-4 w-4" />
+        {t("protocolSettings.testerTitle")}
+      </Link>
     </Button>
   );
-
   const actions = isOverview ? (
-    browserSupport.any ? (
-      connectButton
-    ) : (
-      <Tooltip>
-        <TooltipTrigger asChild>{connectButton}</TooltipTrigger>
-        <TooltipContent>{tIot("iot.protocolRunner.browserNotSupported")}</TooltipContent>
-      </Tooltip>
-    )
+    connectButton
   ) : isRun ? (
     <Button variant="outline" size="sm" asChild>
       <Link href={`/${locale}/platform/protocols/${id}`}>
@@ -74,7 +58,7 @@ export default function ProtocolLayout({ children }: ProtocolLayoutProps) {
         <>
           <PlatformHeaderDetail href={`/${locale}/platform/protocols/${id}`} label={data.name} />
           <ProtocolLayoutContent id={id} protocol={data} actions={actions} showTabs={!isRun}>
-            {children}
+            <ProtocolDraftContext.Provider value={raw}>{children}</ProtocolDraftContext.Provider>
           </ProtocolLayoutContent>
         </>
       )}

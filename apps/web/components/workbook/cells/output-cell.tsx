@@ -104,6 +104,8 @@ function DataTabs({
   onTabChange,
   protocolCode,
   protocolLoading,
+  timing,
+  verified,
 }: {
   data: unknown;
   copy: (text: string) => Promise<void>;
@@ -113,6 +115,8 @@ function DataTabs({
   onTabChange: (tab: string) => void;
   protocolCode?: unknown;
   protocolLoading?: boolean;
+  timing?: OutputCellType["timing"];
+  verified?: boolean;
 }) {
   const { t } = useTranslation("workbook");
   const { style, toggleStyle } = useJsonFormatStyle();
@@ -156,6 +160,8 @@ function DataTabs({
             hasMultispeq={hasMultispeq}
             ambitTraces={ambitTraces}
             protocolCode={protocolCode}
+            timing={timing}
+            verified={verified}
             loading={protocolLoading}
             emptyLabel={t("output.timeseriesEmpty")}
             errorLabel={t("output.timeseriesError")}
@@ -225,10 +231,14 @@ function DeviceResultBlock({
   result,
   protocolCode,
   protocolLoading,
+  timing,
+  verified,
 }: {
   result: OutputDeviceResult;
   protocolCode?: unknown;
   protocolLoading?: boolean;
+  timing?: OutputCellType["timing"];
+  verified?: boolean;
 }) {
   // Own clipboard state: copying one device's JSON must not flash the
   // success icon on every other block.
@@ -279,6 +289,8 @@ function DeviceResultBlock({
               if (tab !== "table") setPinnedChart(null);
             }}
             protocolCode={protocolCode}
+            timing={timing}
+            verified={verified}
             protocolLoading={protocolLoading}
           />
           {pinnedChart && activeTab === "table" && (
@@ -335,7 +347,7 @@ export function OutputCellComponent({
   const sourceProtocolId = producer?.type === "protocol" ? producer.payload.protocolId : undefined;
   const { data: protocolResponse, isLoading: protocolLoading } = useProtocol(
     sourceProtocolId ?? "",
-    !!sourceProtocolId && protocolSnapshot === undefined,
+    !cell.timing && !!sourceProtocolId && protocolSnapshot === undefined,
   );
   const inlineProtocol = useMemo(() => {
     if (producer?.type !== "command") return undefined;
@@ -351,7 +363,8 @@ export function OutputCellComponent({
       : protocolSnapshot !== undefined
         ? protocolSnapshot?.code
         : protocolResponse?.code;
-  const loadingProtocol = !!sourceProtocolId && protocolSnapshot === undefined && protocolLoading;
+  const loadingProtocol =
+    !cell.timing && !!sourceProtocolId && protocolSnapshot === undefined && protocolLoading;
 
   return (
     <Card padding="none" className="group/output relative mt-1 overflow-hidden">
@@ -438,6 +451,8 @@ export function OutputCellComponent({
                     result={result}
                     protocolCode={protocolCode}
                     protocolLoading={loadingProtocol}
+                    timing={cell.timing}
+                    verified={result.hardware === "2" && result.firmware === "3.211"}
                   />
                 ))}
               </div>
@@ -465,6 +480,11 @@ export function OutputCellComponent({
                     onTabChange={handleTabChange}
                     protocolCode={protocolCode}
                     protocolLoading={loadingProtocol}
+                    timing={cell.timing}
+                    verified={
+                      cell.deviceResults?.[0]?.hardware === "2" &&
+                      cell.deviceResults[0].firmware === "3.211"
+                    }
                   />
                   {pinnedChart && activeTab === "table" && (
                     // Plotly reuses its plot div across re-renders; switching columns can leave the

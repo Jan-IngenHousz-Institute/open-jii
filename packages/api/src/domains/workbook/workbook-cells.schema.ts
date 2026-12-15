@@ -92,7 +92,16 @@ export const zBranchCell = zBaseCell.extend({
 });
 
 // One device's outcome from a multi-device run; exactly one of data/error set.
+export const zRunTiming = z.object({
+  model: z.string(),
+  profile: z.string(),
+  code: z.unknown(),
+  revision: z.string(),
+});
+export type RunTiming = z.infer<typeof zRunTiming>;
 export const zOutputDeviceResult = z.object({
+  firmware: z.string().optional(),
+  hardware: z.string().optional(),
   deviceId: z.string(),
   deviceLabel: z.string().optional(),
   // Identified sensor family and device-reported name, when the handshake resolved them.
@@ -104,6 +113,7 @@ export const zOutputDeviceResult = z.object({
 
 export const zOutputCell = zBaseCell.extend({
   type: z.literal("output"),
+  timing: zRunTiming.optional(),
   producedBy: z.string().min(1, "Producer cell ID is required"),
   // Primary device's result; single-device runs carry only this.
   data: z.unknown().optional(),

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { checkProtocol } from "@repo/api/domains/protocol/protocol-validator";
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
 
@@ -124,6 +125,13 @@ export class PublishVersionUseCase {
 
     const entitySnapshots: EntitySnapshots = { protocols: {}, macros: {} };
     for (const [id, p] of protocolsResult.value) {
+      const checked = checkProtocol(p.code, p.family);
+      if (checked.issues.length)
+        this.logger.warn({
+          operation: "publishVersion",
+          profile: checked.plan?.profile,
+          rules: checked.issues.map((i) => i.rule),
+        });
       entitySnapshots.protocols[id] = { code: p.code, family: p.family };
     }
     for (const [id, m] of macrosResult.value) {

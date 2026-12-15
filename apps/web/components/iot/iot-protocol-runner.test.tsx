@@ -250,15 +250,13 @@ describe("IotProtocolRunner", () => {
       });
     });
 
-    it("normalizes a non-array protocol document to empty runner input", async () => {
-      mockExecuteProtocol.mockResolvedValueOnce({});
-
+    it("refuses a non-array protocol document", async () => {
       const user = userEvent.setup();
       render(<IotProtocolRunner {...defaultProps} protocolCode={{ source: "text" }} />);
 
       await user.click(screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }));
 
-      await waitFor(() => expect(mockExecuteProtocol).toHaveBeenCalledWith([]));
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
     });
 
     it("shows running state while executing protocol", async () => {
@@ -505,8 +503,6 @@ describe("IotProtocolRunner", () => {
 
     it("handles empty protocol code", async () => {
       mockIsConnected = true;
-      mockExecuteProtocol.mockResolvedValueOnce({});
-
       const user = userEvent.setup();
       render(<IotProtocolRunner {...defaultProps} protocolCode={[]} />);
 
@@ -515,9 +511,8 @@ describe("IotProtocolRunner", () => {
       });
       await user.click(runButton);
 
-      await waitFor(() => {
-        expect(mockExecuteProtocol).toHaveBeenCalledWith([]);
-      });
+      expect(runButton).toBeDisabled();
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
     });
 
     it("handles rapid protocol execution clicks", async () => {
@@ -552,6 +547,20 @@ describe("IotProtocolRunner", () => {
       await waitFor(() => {
         expect(runButton).not.toBeDisabled();
       });
+    });
+
+    it("only flags a previous result when the protocol content changes", async () => {
+      mockIsConnected = true;
+      mockExecuteProtocol.mockResolvedValueOnce({ data: "success" });
+      const { rerender } = render(<IotProtocolRunner {...defaultProps} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }),
+      );
+      await screen.findByText(/success/);
+      rerender(<IotProtocolRunner {...defaultProps} protocolCode={[{ command: "test" }]} />);
+      expect(screen.queryByText("iot.preview.previous")).not.toBeInTheDocument();
+      rerender(<IotProtocolRunner {...defaultProps} protocolCode={[{ command: "changed" }]} />);
+      expect(screen.getByText("iot.preview.previous")).toBeInTheDocument();
     });
 
     it("maintains state consistency after error", async () => {

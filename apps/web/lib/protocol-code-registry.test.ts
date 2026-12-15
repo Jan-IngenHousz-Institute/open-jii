@@ -67,3 +67,10 @@ describe("protocol-code-registry", () => {
     expect(getLiveProtocolCode("p1")).toEqual([{ v: 2 }]);
   });
 });
+it("restores the earlier editor when its sibling unmounts", () => {
+  __resetProtocolCodeRegistry();
+  registerProtocolCodeSource("shared", () => [{ label: "A" }]);
+  const close = registerProtocolCodeSource("shared", () => [{ label: "B" }]);
+  close();
+  expect(getLiveProtocolCode("shared")).toEqual([{ label: "A" }]);
+});

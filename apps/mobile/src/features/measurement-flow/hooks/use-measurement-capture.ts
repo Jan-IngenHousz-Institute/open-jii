@@ -23,20 +23,15 @@ import { trackProductEvent } from "~/shared/observability/product-events";
 import type { Device } from "~/shared/types/device";
 
 import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
+import { runnable } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("measurement-capture");
 
 interface ResolvedTarget {
+  family?: unknown;
   command: string | object;
   protocolId?: string;
   protocolName?: string;
-}
-
-function isRunnableProtocolCode(code: unknown): code is Record<string, unknown>[] {
-  return (
-    Array.isArray(code) &&
-    code.every((item) => typeof item === "object" && item !== null && !Array.isArray(item))
-  );
 }
 
 // Resolves a dispatch target's payload from its hydrated flow node (protocol
@@ -53,10 +48,15 @@ function resolveTargetPayload(node: FlowNode | undefined): ResolvedTarget | Erro
     }
   }
   const code = content.protocol?.code;
-  if (!content.protocolId || !isRunnableProtocolCode(code) || code.length === 0) {
+  if (!content.protocolId || !runnable(code, content.protocol?.family)) {
     return new Error("Protocol code is unavailable for this dispatch target");
   }
-  return { command: code, protocolId: content.protocolId, protocolName: content.protocol?.name };
+  return {
+    command: code,
+    family: content.protocol?.family,
+    protocolId: content.protocolId,
+    protocolName: content.protocol?.name,
+  };
 }
 
 // View-model for MeasurementNode: owns the multi-scan lifecycle so the
@@ -67,7 +67,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   // Resolved once at flow-load (hydrateFlowNodes): snapshot code + cell name.
   const protocol = content.protocol;
   const runnableProtocol =
-    protocol && isRunnableProtocolCode(protocol.code)
+    protocol && runnable(protocol.code, protocol.family)
       ? { ...protocol, code: protocol.code }
       : undefined;
   const {

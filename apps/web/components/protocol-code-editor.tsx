@@ -2,23 +2,18 @@
 
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { Check, Copy } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import type { FC } from "react";
 import { CodeEditor } from "~/components/shared/code-editor";
-import type { Diagnostic } from "~/components/shared/code-editor";
 import { JsonFormatToggle } from "~/components/shared/json-format-toggle";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useJsonFormatStyle } from "~/hooks/useJsonFormatStyle";
 import type { JsonFormatStyle } from "~/lib/json-format";
 import { formatJson, reformatJsonString } from "~/lib/json-format";
+import { readDraft } from "~/lib/protocol-draft";
 import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
 import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
-import {
-  findProtocolErrorLine,
-  getErrorMessage,
-  validateProtocolJson,
-} from "@repo/api/domains/protocol/protocol-validator";
 import type { JsonValue } from "@repo/api/domains/protocol/protocol.schema";
 import { Button } from "@repo/ui/components/button";
 import { Label } from "@repo/ui/components/label";
@@ -30,9 +25,13 @@ import {
 } from "@repo/ui/components/tooltip";
 import { cn } from "@repo/ui/lib/utils";
 
+import { useInspector } from "./protocol-inspector";
+
 interface ProtocolCodeEditorProps {
   // Anything JSON-serializable: a protocol's shape is device-defined. Parsed
   // documents leave through `onChange`; unparseable text arrives as undefined.
+  family?: string;
+  raw?: React.RefObject<string | undefined>;
   value: unknown;
   onChange: (value: JsonValue | undefined) => void;
   onValidationChange?: (isValid: boolean) => void;
@@ -46,41 +45,9 @@ interface ProtocolCodeEditorProps {
   readOnly?: boolean;
 }
 
-function computeProtocolDiagnostics(doc: string, asWarning: boolean): Diagnostic[] {
-  if (!doc.trim()) return [];
-  const diagnostics: Diagnostic[] = [];
-  try {
-    const parsed = JSON.parse(doc) as unknown;
-    const result = validateProtocolJson(parsed);
-    if (!result.success && result.error) {
-      for (const issue of result.error) {
-        const { line, message } = findProtocolErrorLine(doc, issue);
-        const docLines = doc.split("\n");
-        let from = 0;
-        for (let i = 0; i < Math.min(line - 1, docLines.length); i++) {
-          from += docLines[i].length + 1;
-        }
-        const to = from + (docLines[line - 1]?.length ?? 0);
-        diagnostics.push({ from, to, severity: asWarning ? "warning" : "error", message });
-      }
-    }
-  } catch (e) {
-    let errorPos = 0;
-    if (e instanceof SyntaxError && e.message) {
-      const posMatch = /position (\d+)/.exec(e.message);
-      if (posMatch) errorPos = parseInt(posMatch[1], 10);
-    }
-    diagnostics.push({
-      from: Math.min(errorPos, doc.length),
-      to: Math.min(errorPos + 1, doc.length),
-      severity: "error",
-      message: "Invalid JSON syntax",
-    });
-  }
-  return diagnostics;
-}
-
 const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
+  family = "multispeq",
+  raw,
   value,
   onChange,
   onValidationChange,
@@ -94,11 +61,9 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
   readOnly = false,
 }) => {
   const { copy: copyToClipboard, copied } = useCopyToClipboard();
-  const [isValidJson, setIsValidJson] = useState(true);
-  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
-  const [editorCode, setEditorCode] = useState<string | undefined>(undefined);
+  const [editorCode, setEditorCode] = useState<string | undefined>(raw?.current);
   const [debouncedEditorCode] = useDebounce(editorCode, 200);
-  const isUserEditingRef = useRef(false);
+  const isUserEditingRef = useRef(raw?.current !== undefined);
   const { style, isHydrated, setStyle } = useJsonFormatStyle();
   const appliedStyleRef = useRef<JsonFormatStyle | null>(null);
 
@@ -158,78 +123,43 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
 
   const stats = getJsonStats();
 
+  const draft = useMemo(
+    () =>
+      debouncedEditorCode === undefined || debouncedEditorCode !== editorValue
+        ? undefined
+        : readDraft(editorValue, family, !validationAsWarning),
+    [debouncedEditorCode, editorValue, family, validationAsWarning],
+  );
+  const isValidJson = !!draft?.index;
+  const { editorProps, inspector } = useInspector(draft, family, readOnly);
   useEffect(() => {
-    // Not seeded yet (debounce window after mount): nothing to report — an
-    // "invalid" verdict here would flash red on every open before text exists.
-    if (debouncedEditorCode === undefined) return;
-
-    // Seeded but empty: the user cleared the editor. Report no value and
-    // invalid, so a cleared editor can never silently persist "".
-    if (!debouncedEditorCode) {
-      onChangeRef.current(undefined);
-      setIsValidJson(false);
+    if (!draft) return;
+    onValidationChangeRef.current?.(draft.value !== undefined);
+    onChangeRef.current(draft.value);
+  }, [draft]);
+  const handleChange = useCallback(
+    (val: string) => {
+      isUserEditingRef.current = true;
+      if (raw) raw.current = val;
       onValidationChangeRef.current?.(false);
-      return;
-    }
-
-    try {
-      const parsedValue = JSON.parse(debouncedEditorCode) as unknown;
-      setIsValidJson(true);
-
-      // Validate protocol schema
-      const result = validateProtocolJson(parsedValue);
-
-      if (!result.success && result.error) {
-        setValidationWarnings(result.error.map((e) => getErrorMessage(e)));
-
-        // Block save only in strict mode
-        if (!validationAsWarning) {
-          onChangeRef.current(undefined);
-          onValidationChangeRef.current?.(false);
-          return;
-        }
-      } else {
-        setValidationWarnings([]);
-      }
-
-      // Always set valid in warning mode, or when validation passes
-      onValidationChangeRef.current?.(true);
-
-      // Emit the parsed document for every valid JSON, including string values.
-      // Emitting the editor source instead would add another encoding layer.
-      onChangeRef.current(parsedValue as JsonValue);
-    } catch {
-      setIsValidJson(false);
-      setValidationWarnings(["Invalid JSON syntax"]);
       onChangeRef.current(undefined);
-      onValidationChangeRef.current?.(false);
-    }
-  }, [debouncedEditorCode, validationAsWarning]);
-
-  const handleChange = useCallback((val: string) => {
-    isUserEditingRef.current = true;
-    setEditorCode(val);
-  }, []);
-
-  // Reformatting is a rewrite of the document, so it only ever runs on an explicit click.
+      setEditorCode(val);
+    },
+    [raw],
+  );
   const handleToggleFormat = useCallback(() => {
+    if (!draft?.index) return;
     const next: JsonFormatStyle = style === "compact" ? "expanded" : "compact";
     setStyle(next);
     appliedStyleRef.current = next;
-    setEditorCode((current) => reformatJsonString(current ?? "", { style: next }));
-  }, [style, setStyle]);
-
-  // The PostHog flag resolves async. A new lint source when it flips makes the editor lint again,
-  // so existing diagnostics take the right severity instead of staying stale.
-  const protocolLintSource = useCallback(
-    (doc: string): Diagnostic[] => computeProtocolDiagnostics(doc, validationAsWarning),
-    [validationAsWarning],
-  );
-
+    const formatted = reformatJsonString(draft.text, { style: next });
+    if (raw) raw.current = formatted;
+    setEditorCode(formatted);
+  }, [draft, style, setStyle, raw]);
   const heightStr = typeof height === "number" ? `${height}px` : height;
 
   return (
-    <div className={cn("grid w-full", borderless ? "h-full" : "gap-1.5")}>
+    <div className={cn("flex w-full min-w-0 flex-col", borderless ? "h-full" : "gap-1.5")}>
       {label && <Label>{label}</Label>}
       <div
         className={cn(
@@ -241,7 +171,7 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
         )}
       >
         {/* Header */}
-        <div className="border-border bg-muted flex items-center justify-between border-b px-4 py-2">
+        <div className="border-border bg-muted flex flex-wrap items-center justify-between border-b px-4 py-2">
           <div className="flex items-center gap-3">
             {title && <span className="text-foreground text-sm font-medium">{title}</span>}
             {title && <span className="text-muted-foreground/50">|</span>}
@@ -249,18 +179,6 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
             <span className="text-muted-foreground text-xs">
               {stats.lines} lines - {stats.size}
             </span>
-            {!isValidJson && <span className="text-destructive text-xs">Invalid JSON</span>}
-            {validationWarnings.length > 0 && isValidJson && (
-              <span
-                className={cn(
-                  "text-xs",
-                  validationAsWarning ? "text-status-stale-foreground" : "text-destructive",
-                )}
-              >
-                {validationWarnings[0]}
-                {validationWarnings.length > 1 && ` (+${validationWarnings.length - 1} more)`}
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-2">
             {headerActions}
@@ -293,7 +211,7 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
         </div>
 
         {/* CodeMirror Editor */}
-        <div className={cn("relative", borderless && "flex-1")}>
+        <div className={cn("relative", borderless && "min-h-32 flex-1 overflow-hidden")}>
           {/* Placeholder overlay */}
           {!editorValue && placeholder && (
             <div className="text-muted-foreground pointer-events-none absolute left-12 top-4 z-10 text-sm">
@@ -306,10 +224,11 @@ const ProtocolCodeEditor: FC<ProtocolCodeEditorProps> = ({
             language="json"
             height={heightStr}
             readOnly={readOnly}
-            lintSource={protocolLintSource}
+            {...editorProps}
             lintDelay={300}
           />
         </div>
+        {inspector}
       </div>
       {error && <p className="text-destructive text-sm">{error}</p>}
     </div>

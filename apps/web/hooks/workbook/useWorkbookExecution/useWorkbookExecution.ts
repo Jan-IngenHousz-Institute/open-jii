@@ -12,7 +12,7 @@ import {
   executeProtocolWithDriver,
 } from "~/hooks/iot/useIotProtocolExecution/useIotProtocolExecution";
 import { orpc, orpcClient } from "~/lib/orpc";
-import { getLiveProtocolCode } from "~/lib/protocol-code-registry";
+import { draftKey, liveDraft } from "~/lib/protocol-code-registry";
 import { parseApiError } from "~/util/apiError";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
@@ -40,6 +40,8 @@ import {
   validateBranchCell,
   validateDeviceBranch,
 } from "@repo/api/transforms/evaluate-branch";
+import { useTranslation } from "@repo/i18n";
+import { MODEL, PROFILE, runnable } from "@repo/multispeq-protocol/schedule";
 
 type CellExecutionStatus = "idle" | "running" | "completed" | "error";
 
@@ -51,6 +53,7 @@ interface CellExecutionState {
 }
 
 interface UseWorkbookExecutionOptions {
+  workbookId?: string;
   cells: WorkbookCell[];
   onCellsChange: (cells: WorkbookCell[]) => void;
   onPromptQuestion?: (cell: QuestionCell) => Promise<string | undefined>;
@@ -60,36 +63,18 @@ function resolveSensorFamily(_cells: WorkbookCell[]): SensorFamily {
   return "multispeq";
 }
 
-// Only an array of protocol-set records can run on a device; an array holding
-// scalars or nested arrays (e.g. from another family) has nothing to run here.
-function isRunnableCode(code: unknown): code is Record<string, unknown>[] {
-  return (
-    Array.isArray(code) &&
-    code.every((item) => typeof item === "object" && item !== null && !Array.isArray(item))
-  );
-}
-
-async function getProtocolCode(cell: ProtocolCell): Promise<Record<string, unknown>[] | null> {
-  // Prefer the live editor code so the device runs exactly what is on screen,
-  // with no redundant backend round-trip. Fall back to the last saved version
-  // only when no editor is mounted for this protocol (or it holds invalid code).
-  const live = getLiveProtocolCode(cell.payload.protocolId);
-  // A mounted editor is the source of truth, even when cleared to []: falling
-  // back to the last saved version would execute stale code. Malformed live
-  // code (non-record elements) does fall back, never reaching a device.
-  if (live !== null && isRunnableCode(live)) return live;
-
+async function getProtocolCode(cell: ProtocolCell, scope: string) {
+  const id = cell.payload.protocolId;
+  const key = draftKey(scope, id);
+  const live = liveDraft(key);
+  if (live) return live;
   try {
-    const result = await orpcClient.protocols.getProtocol({ id: cell.payload.protocolId });
-    // Only MultispeQ-style arrays can run on a device; a non-array document
-    // from another family has nothing to run here.
-    const code = result.code;
-    return isRunnableCode(code) && code.length > 0 ? code : null;
+    const saved = await orpcClient.protocols.getProtocol({ id });
+    return liveDraft(key) ?? { code: saved.code, family: saved.family, revision: saved.updatedAt };
   } catch {
     return null;
   }
 }
-
 function findPrecedingOutput(cells: WorkbookCell[], beforeIndex: number): OutputCell | null {
   for (let i = beforeIndex - 1; i >= 0; i--) {
     const c = cells[i];
@@ -167,10 +152,12 @@ function toOutputData(data: unknown): Record<string, unknown> {
 }
 
 export function useWorkbookExecution({
+  workbookId = "",
   cells,
   onCellsChange,
   onPromptQuestion,
 }: UseWorkbookExecutionOptions) {
+  const { t: tIot } = useTranslation("iot");
   const [executionStates, setExecutionStates] = useState<Record<string, CellExecutionState>>({});
   const [isRunningAll, setIsRunningAll] = useState(false);
   const [sensorFamily, setSensorFamilyState] = useState<SensorFamily>(() =>
@@ -225,6 +212,7 @@ export function useWorkbookExecution({
       currentCells: WorkbookCell[],
       fallbackMessage: string,
       normalize: (data: unknown) => Record<string, unknown>,
+      timing?: OutputCell["timing"],
     ): WorkbookCell[] => {
       const results: {
         deviceId: string;
@@ -235,7 +223,20 @@ export function useWorkbookExecution({
         error?: string;
       }[] = devices.map((d, i) => {
         const outcome = settled[i];
-        const identity = { family: d.family, deviceName: d.identity.name };
+        const version = d.identity.raw.device_version;
+        const identity = {
+          family: d.family,
+          deviceName: d.identity.name,
+          ...(timing
+            ? {
+                firmware: d.identity.firmwareVersion,
+                hardware:
+                  typeof version === "number" || typeof version === "string"
+                    ? String(version)
+                    : undefined,
+              }
+            : {}),
+        };
         const deviceLabel = secondaryDeviceLabel(d);
         return outcome.status === "fulfilled"
           ? { deviceId: d.id, deviceLabel, ...identity, data: normalize(outcome.value) }
@@ -270,7 +271,11 @@ export function useWorkbookExecution({
       // usable and the failed ones are called out in the output messages.
       setCellState(cellId, { status: "completed" });
       const output = makeOutputCell(cellId, successes[0].data, executionTime, messages);
-      return insertOutputAfterCell(currentCells, cellId, { ...output, deviceResults: results });
+      return insertOutputAfterCell(currentCells, cellId, {
+        ...output,
+        deviceResults: results,
+        ...(timing ? { timing } : {}),
+      });
     },
     [setCellState],
   );
@@ -281,17 +286,21 @@ export function useWorkbookExecution({
       currentCells: WorkbookCell[],
       deviceSubset?: IotDeviceConnection[],
     ) => {
-      const protocolCode = await getProtocolCode(cell);
-      if (!protocolCode) {
-        setCellState(cell.id, { status: "error", error: "Invalid or missing protocol code" });
-        return insertOutputAfterCell(
-          currentCells,
-          cell.id,
-          makeErrorOutputCell(cell.id, "Invalid or missing protocol JSON"),
-        );
+      const connectionsAtStart = deviceSubset ?? connectionsRef.current;
+      const draft = await getProtocolCode(cell, workbookId);
+      const protocolCode = draft?.code;
+      if (
+        !draft?.family ||
+        !runnable(protocolCode, draft.family) ||
+        liveDraft(draftKey(workbookId, cell.payload.protocolId))?.revision !==
+          (typeof draft.revision === "number" ? draft.revision : undefined)
+      ) {
+        setCellState(cell.id, { status: "error", error: tIot("iot.preview.paused") });
+        // Nothing ran. Keep the prior result and stop the walk before a macro can consume it.
+        return null;
       }
 
-      if (connectionsRef.current.length === 0) {
+      if (connectionsAtStart.length === 0) {
         // The page-level Run handler short-circuits to connect() before this
         // path on direct Run clicks; this branch covers Run all + scripted
         // entry points where we still need a recorded error.
@@ -311,11 +320,16 @@ export function useWorkbookExecution({
 
       // Multi-device fan-out (see mobile Multi-scan): one protocol, every
       // connected device in parallel, per-device outcomes.
-      const devices = deviceSubset ?? connectionsRef.current;
+      const devices = connectionsAtStart;
       // Each driver runs with the family the handshake identified; switching
       // the toolbar family must not retarget live drivers.
       const settled = await Promise.allSettled(
-        devices.map((d) => executeProtocolWithDriver(d.driver, d.family, protocolCode)),
+        devices.map(async (d) => {
+          if (!connectionsRef.current.some((c) => c.id === d.id && c.driver === d.driver))
+            throw new Error(tIot("iot.calibration.capture.disconnected"));
+          if (d.family !== draft.family) throw new Error(tIot("iot.preview.mismatch"));
+          return executeProtocolWithDriver(d.driver, d.family, protocolCode);
+        }),
       );
       return finishDeviceFanOut(
         cell.id,
@@ -325,9 +339,12 @@ export function useWorkbookExecution({
         currentCells,
         "Execution failed",
         (data) => data as Record<string, unknown>,
+        draft.family === "multispeq"
+          ? { model: MODEL, profile: PROFILE, code: protocolCode, revision: String(draft.revision) }
+          : undefined,
       );
     },
-    [setCellState, finishDeviceFanOut],
+    [setCellState, finishDeviceFanOut, workbookId, tIot],
   );
 
   const runCommandCell = useCallback(
@@ -600,7 +617,7 @@ export function useWorkbookExecution({
    * continues after the branch, and consumed targets are skipped once.
    */
   const runDeviceDispatchBranch = useCallback(
-    async (cell: BranchCell, currentCells: WorkbookCell[]): Promise<WorkbookCell[]> => {
+    async (cell: BranchCell, currentCells: WorkbookCell[]): Promise<WorkbookCell[] | null> => {
       const connections = connectionsRef.current;
       if (connections.length === 0) {
         setCellState(cell.id, { status: "error", error: "No device connected" });
@@ -639,12 +656,18 @@ export function useWorkbookExecution({
         if (!target) continue;
         messages.push(`${path.label || "Unnamed path"} -> ${group.map((g) => g.label).join(", ")}`);
         dispatchConsumedRef.current.add(target.id);
-        updated =
+        const next =
           target.type === "protocol"
             ? await runProtocolCell(target, updated, group)
             : target.type === "command"
               ? await runCommandCell(target, updated, group)
               : updated;
+        if (!next) {
+          if (updated !== currentCells) onCellsChangeRef.current(updated);
+          setCellState(cell.id, { status: "error", error: tIot("iot.preview.paused") });
+          return null;
+        }
+        updated = next;
       }
       for (const s of skipped) {
         messages.push(
@@ -661,7 +684,7 @@ export function useWorkbookExecution({
       // A dispatcher matches several paths at once; no single ACTIVE path.
       return updated.map((c) => (c.id === cell.id ? { ...cell, evaluatedPathId: undefined } : c));
     },
-    [setCellState, runProtocolCell, runCommandCell],
+    [setCellState, runProtocolCell, runCommandCell, tIot],
   );
 
   const runBranchCell = useCallback(
@@ -669,7 +692,7 @@ export function useWorkbookExecution({
       cell: BranchCell,
       currentCells: WorkbookCell[],
       pass?: number,
-    ): Promise<WorkbookCell[]> => {
+    ): Promise<WorkbookCell[] | null> => {
       setCellState(cell.id, { status: "running" });
 
       const configErrors = [
@@ -735,7 +758,7 @@ export function useWorkbookExecution({
       cell: WorkbookCell,
       currentCells: WorkbookCell[],
       pass?: number,
-    ): Promise<WorkbookCell[]> => {
+    ): Promise<WorkbookCell[] | null> => {
       const cellIndex = currentCells.findIndex((c) => c.id === cell.id);
 
       const order = ++execCounterRef.current;
@@ -786,7 +809,9 @@ export function useWorkbookExecution({
       if (!cell) return;
 
       dispatchConsumedRef.current.clear();
-      currentCells = await dispatchCell(cell, currentCells);
+      const initial = await dispatchCell(cell, currentCells);
+      if (!initial) return;
+      currentCells = initial;
       onCellsChangeRef.current(currentCells);
 
       if (cell.type === "branch") {
@@ -808,7 +833,9 @@ export function useWorkbookExecution({
             if (count >= MAX_VISITS) continue;
             visitCounts.set(c.id, count + 1);
 
-            currentCells = await dispatchCell(c, currentCells, count + 1);
+            const next = await dispatchCell(c, currentCells, count + 1);
+            if (!next) return;
+            currentCells = next;
             onCellsChangeRef.current(currentCells);
 
             if (c.type === "branch") {
@@ -855,7 +882,9 @@ export function useWorkbookExecution({
       if (count >= MAX_VISITS_PER_CELL) continue;
       visitCounts.set(cell.id, count + 1);
 
-      currentCells = await dispatchCell(cell, currentCells, count + 1);
+      const next = await dispatchCell(cell, currentCells, count + 1);
+      if (!next) break;
+      currentCells = next;
       onCellsChangeRef.current(currentCells);
 
       if (cell.type === "branch") {

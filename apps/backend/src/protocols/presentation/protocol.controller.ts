@@ -4,7 +4,6 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
-import { validateProtocolJson } from "@repo/api/domains/protocol/protocol-validator";
 import { protocolContract } from "@repo/api/domains/protocol/protocol.contract";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -12,8 +11,7 @@ import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
-import { ErrorCodes } from "../../common/utils/error-codes";
-import { AppError, failure, success } from "../../common/utils/fp-utils";
+import { AppError } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
 import { parseProtocolCode } from "../application/parse-protocol-code";
@@ -27,54 +25,6 @@ import { UpdateProtocolUseCase } from "../application/use-cases/update-protocol/
 import { CreateProtocolDto } from "../core/models/protocol.model";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
-
-function validateJsonStructure(code: unknown, logger: Logger) {
-  if (code === null || code === undefined) {
-    return failure(AppError.badRequest("Protocol code is required"));
-  }
-
-  try {
-    JSON.stringify(code);
-    return success(code);
-  } catch (error) {
-    logger.warn({
-      msg: "Protocol JSON structure validation failed",
-      errorCode: ErrorCodes.BAD_REQUEST,
-      operation: "validateJsonStructure",
-      error,
-    });
-    return failure(AppError.badRequest("Invalid JSON structure"));
-  }
-}
-
-async function validateProtocolCode(
-  code: unknown,
-  logger: Logger,
-  analyticsPort: AnalyticsPort,
-  user: UserSession["user"],
-  useStrictValidation = false,
-) {
-  const validationAsWarning = await analyticsPort.isFeatureFlagEnabled(
-    FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING,
-    user,
-  );
-
-  if (validationAsWarning && !useStrictValidation) {
-    return validateJsonStructure(code, logger);
-  }
-
-  const validationResult = validateProtocolJson(code);
-  if (!validationResult.success) {
-    logger.warn({
-      msg: "Protocol validation failed",
-      errorCode: ErrorCodes.UNPROCESSABLE_ENTITY,
-      operation: "validateProtocolCode",
-      validationError: validationResult.error,
-    });
-    return failure(AppError.badRequest("Protocol validation failed"));
-  }
-  return success(validationResult.data);
-}
 
 @Controller()
 export class ProtocolController {
@@ -124,16 +74,6 @@ export class ProtocolController {
   @Implement(protocolContract.createProtocol)
   createProtocol(@Session() session: UserSession) {
     return implement(protocolContract.createProtocol).handler(async ({ input }) => {
-      const validationResult = await validateProtocolCode(
-        input.code,
-        this.logger,
-        this.analyticsPort,
-        session.user,
-      );
-      if (validationResult.isFailure()) {
-        return throwOrpcFailure(validationResult, this.logger);
-      }
-
       const createDto: CreateProtocolDto = {
         name: input.name,
         description: input.description,
@@ -151,6 +91,10 @@ export class ProtocolController {
         createDto,
         session.user.id,
         input.organizationId ?? null,
+        !(await this.analyticsPort.isFeatureFlagEnabled(
+          FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING,
+          session.user,
+        )),
       );
 
       if (result.isSuccess()) {
@@ -179,18 +123,6 @@ export class ProtocolController {
     return implement(protocolContract.updateProtocol).handler(async ({ input }) => {
       const { id, ...body } = input;
 
-      if (body.code !== undefined) {
-        const validationResult = await validateProtocolCode(
-          body.code,
-          this.logger,
-          this.analyticsPort,
-          session.user,
-        );
-        if (validationResult.isFailure()) {
-          return throwOrpcFailure(validationResult, this.logger);
-        }
-      }
-
       const updateDto = {
         name: body.name,
         description: body.description,
@@ -199,7 +131,15 @@ export class ProtocolController {
         family: body.family,
       };
 
-      const result = await this.updateProtocolUseCase.execute(id, updateDto, session.user.id);
+      const result = await this.updateProtocolUseCase.execute(
+        id,
+        updateDto,
+        session.user.id,
+        !(await this.analyticsPort.isFeatureFlagEnabled(
+          FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING,
+          session.user,
+        )),
+      );
 
       if (result.isSuccess()) {
         const protocol = {

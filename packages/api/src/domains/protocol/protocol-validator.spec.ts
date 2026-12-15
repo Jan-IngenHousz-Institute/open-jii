@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  checkProtocol,
   validateProtocolJson,
   isMultiProtocolSet,
   extractProtocolSets,
@@ -12,6 +13,13 @@ import {
 import type { ProtocolSet } from "./protocol-validator.ts";
 
 describe("Comprehensive Protocol JSON Validator", () => {
+  it.each([5, "@s0"])("accepts protocol_until %s while leaving the duration open", (value) => {
+    const code = [{ v_arrays: [[5]], set_repeats: 1, _protocol_set_: [{ protocol_until: value }] }];
+    const check = checkProtocol(code, "multispeq", true);
+    expect(check.valid).toBe(true);
+    expect(check.plan?.partial).toBe(true);
+  });
+
   describe("Basic Protocol Validation", () => {
     it("should validate minimal protocol with only label", () => {
       const minimal = [{ label: "test_protocol" }];

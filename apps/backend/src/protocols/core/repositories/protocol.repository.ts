@@ -313,14 +313,39 @@ export class ProtocolRepository {
     });
   }
 
-  async update(id: string, updateProtocolDto: UpdateProtocolDto): Promise<Result<ProtocolDto[]>> {
+  // Keep the database representation for the write guard. Re-encoding parsed
+  // JSON can round legacy integers and make an unchanged row look stale.
+  async findForValidation(id: string) {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({ family: protocols.family, codeText: sql<string>`${protocols.code}::text` })
+        .from(protocols)
+        .where(eq(protocols.id, id));
+      const row = rows.at(0);
+      return row ? { ...row, code: JSON.parse(row.codeText) as ProtocolDto["code"] } : null;
+    });
+  }
+
+  async update(
+    id: string,
+    updateProtocolDto: UpdateProtocolDto,
+    expected?: { family: typeof protocols.$inferSelect.family; codeText: string },
+  ): Promise<Result<ProtocolDto[]>> {
     return tryCatch(async () => {
       const results = await this.database
         .update(protocols)
         .set({
           ...updateProtocolDto,
+          code:
+            updateProtocolDto.code === undefined ? sql`${protocols.code}` : updateProtocolDto.code,
         })
-        .where(eq(protocols.id, id))
+        .where(
+          and(
+            eq(protocols.id, id),
+            expected ? eq(protocols.family, expected.family) : undefined,
+            expected ? sql`${protocols.code} = ${expected.codeText}::jsonb` : undefined,
+          ),
+        )
         .returning(protocolColumns);
 
       return results as unknown as ProtocolDto[];

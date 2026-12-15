@@ -112,6 +112,21 @@ describe("useMultiScanner", () => {
     expect(client.getQueryData(connectionKeys.battery(DEVICE_B.id))).toBeUndefined();
   });
 
+  it("skips a mismatched family in the same round", async () => {
+    setEntries([entry(DEVICE_A), entry(DEVICE_B, { identity: { family: "ambit", raw: {} } })]);
+    const executeCommandOn = vi.fn().mockResolvedValue({ ok: 1 });
+    useScannerCommandExecutorStore.setState({ executeCommandOn });
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    await act(async () => {
+      const round = await result.current.executeScanAll(
+        { family: "multispeq", code: [{ label: "probe" }] },
+        [DEVICE_A, DEVICE_B],
+      );
+      expect(round.successes.map((s) => s.device.id)).toEqual([DEVICE_A.id]);
+      expect(round.failures.map((s) => s.device.id)).toEqual([DEVICE_B.id]);
+    });
+    expect(executeCommandOn).toHaveBeenCalledTimes(1);
+  });
   it("runs each assignment's own command; devices without one sit the round out", async () => {
     setEntries([entry(DEVICE_A), entry(DEVICE_B)]);
     const executeCommandOn = vi.fn().mockResolvedValue({ ok: 1 });

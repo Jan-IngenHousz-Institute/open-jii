@@ -62,6 +62,7 @@ export function WizardStepButtons({
   stepIndex,
   totalSteps,
   isSubmitting = false,
+  nextDisabled = false,
   nextLabel = "Next",
   previousLabel = "Back",
   submitLabel = "Submit",
@@ -71,6 +72,7 @@ export function WizardStepButtons({
   stepIndex: number;
   totalSteps: number;
   isSubmitting?: boolean;
+  nextDisabled?: boolean;
   nextLabel?: string;
   previousLabel?: string;
   submitLabel?: string;
@@ -105,7 +107,7 @@ export function WizardStepButtons({
           {submitLabel}
         </Button>
       ) : (
-        <Button type="button" onClick={handleNext} disabled={isSubmitting}>
+        <Button type="button" onClick={handleNext} disabled={isSubmitting || nextDisabled}>
           {nextLabel}
         </Button>
       )}

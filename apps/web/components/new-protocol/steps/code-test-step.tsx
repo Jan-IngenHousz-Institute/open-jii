@@ -17,8 +17,11 @@ export const codeSchema = zCreateProtocolRequestBody.pick({ code: true });
 
 interface CodeTestStepProps extends WizardStepProps<NewProtocolFormValues> {
   browserSupport: { bluetooth: boolean; serial: boolean; any: boolean };
+  raw?: React.RefObject<string | undefined>;
   setIsCodeValid: (v: boolean) => void;
   ProtocolCodeEditor: ComponentType<{
+    family?: string;
+    raw?: React.RefObject<string | undefined>;
     value: unknown;
     onChange: (v: JsonValue | undefined) => void;
     onValidationChange: (v: boolean) => void;
@@ -43,6 +46,7 @@ export function CodeTestStep({
   totalSteps,
   isSubmitting = false,
   browserSupport,
+  raw,
   setIsCodeValid,
   ProtocolCodeEditor,
   IotProtocolRunner,
@@ -57,11 +61,11 @@ export function CodeTestStep({
       name="code"
       render={({ field }) => (
         <ProtocolCodeEditor
+          raw={raw}
+          family={form.watch("family")}
           value={field.value}
           onChange={(val) => {
-            // Don't let undefined propagate — keep last valid value.
-            // The editor handles its own validation display in the header.
-            if (val !== undefined) field.onChange(val);
+            field.onChange(val);
           }}
           onValidationChange={setIsCodeValid}
           label=""
@@ -86,15 +90,18 @@ export function CodeTestStep({
         }
         testerTitle={t("newProtocol.testerTitle")}
         browserSupport={browserSupport}
-        testerDefaultSize={30}
+        testerDefaultSize={40}
       />
 
       <WizardStepButtons
         onPrevious={onPrevious}
-        onNext={onNext}
+        onNext={() => {
+          if (form.getValues("code") !== undefined) onNext();
+        }}
         stepIndex={stepIndex}
         totalSteps={totalSteps}
         isSubmitting={isSubmitting}
+        nextDisabled={watchedCode === undefined}
         nextLabel={t("experiments.next")}
         previousLabel={t("experiments.back")}
         submitLabel={t("experiments.next")}

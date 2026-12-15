@@ -125,6 +125,42 @@ describe("useScannerCommandExecutorStore", () => {
       expect(state.error).toBeUndefined();
     });
 
+    it.each([
+      [0, 60],
+      [250, 810],
+    ])(
+      "shares scheduled time for %i ms delays and keeps startup separate",
+      async (delay, totalMs) => {
+        const exec = await attachExecutor();
+        const cmd = [
+          {
+            set_repeats: 4,
+            v_arrays: [[1000, 2000]],
+            _protocol_set_: [
+              {
+                open_close_start: 1,
+                pulses: [10],
+                pulse_distance: ["@s0"],
+                pulsed_lights: [[3]],
+                detectors: [[1]],
+                protocols_delay: delay,
+              },
+            ],
+          },
+        ];
+        const pending = useScannerCommandExecutorStore.getState().executeCommand(cmd);
+        const state = useScannerCommandExecutorStore.getState();
+        expect(state.estimatedMs).toBe(totalMs + 10);
+        expect([...state.executors.values()][0].timing).toMatchObject({
+          totalMs,
+          pulseMs: 60,
+          partial: true,
+          clamp: true,
+        });
+        exec.calls[0].resolve({ ok: true });
+        await pending;
+      },
+    );
     it("tracks scan timing and mirrors executor progress, clearing it on settle", async () => {
       const exec = await attachExecutor();
       const protocol = [

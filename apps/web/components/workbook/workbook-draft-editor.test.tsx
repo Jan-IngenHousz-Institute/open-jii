@@ -1,5 +1,10 @@
+import {
+  useProtocolText,
+  flushProtocols,
+  UnsavedProtocolEdits,
+} from "@/lib/protocol-code-registry";
 import { createMarkdownCell, createProtocolCell } from "@/test/factories";
-import { act, render, screen, waitFor } from "@/test/test-utils";
+import { act, renderHook, render, screen, waitFor, fireEvent } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
@@ -43,6 +48,7 @@ vi.mock("./workbook-editor", () => ({
     onCellsChange: (c: WorkbookCell[]) => void;
   }) => (
     <div>
+      <button onClick={() => onCellsChange(cells.slice(1))}>Remove first</button>
       <pre data-testid="cells">{JSON.stringify(cells)}</pre>
       <button
         onClick={() =>
@@ -75,6 +81,20 @@ describe("WorkbookDraftEditor server reconciliation", () => {
 
   const base = [createProtocolCell({ id: "cell-1" })] as WorkbookCell[];
 
+  it("keeps an orphaned edit for a collapsed sibling and drops it on last deletion", async () => {
+    const first = createProtocolCell({ id: "a" });
+    const other = { ...first, id: "b", isCollapsed: true };
+    const editor = renderHook(() => useProtocolText("shared/" + first.payload.protocolId));
+    act(() => editor.result.current.change("{"));
+    editor.unmount();
+    render(<WorkbookDraftEditor id="shared" initialCells={[first, other]} canEdit name="shared" />);
+    fireEvent.click(screen.getByText("Remove first"));
+    expect(hasCell("b")).toBe(true);
+    await expect(flushProtocols("shared")).rejects.toBeInstanceOf(UnsavedProtocolEdits);
+    fireEvent.click(screen.getByText("Remove first"));
+    expect(hasCell("b")).toBe(false);
+    await expect(flushProtocols("shared")).resolves.toBeUndefined();
+  });
   it("adopts a newer server copy while the editor is idle", async () => {
     const { rerender } = render(
       <WorkbookDraftEditor id="wb-1" initialCells={base} canEdit name="wb" />,

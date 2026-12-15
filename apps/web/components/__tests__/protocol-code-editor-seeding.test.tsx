@@ -53,6 +53,24 @@ describe("ProtocolCodeEditor seeding", () => {
     vi.useRealTimers();
   });
 
+  it.each(["", "{", '[{"label":"A","label":"A"}]'])(
+    "pauses immediately throughout debounce for %j",
+    async (text) => {
+      const onChange = vi.fn();
+      const onValidationChange = vi.fn();
+      render(<FeedbackParent onChange={onChange} onValidationChange={onValidationChange} />);
+      await act(async () => vi.advanceTimersByTimeAsync(500));
+      onChange.mockClear();
+      fireEvent.change(screen.getByTestId("code-editor-textarea"), { target: { value: text } });
+      for (const delta of [0, 199, 1, 100]) {
+        if (delta) await act(async () => vi.advanceTimersByTimeAsync(delta));
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+        expect(onValidationChange).toHaveBeenLastCalledWith(false);
+        expect(editorText()).toBe(text);
+      }
+    },
+  );
+
   it("never lets the fed-back value collapse the document to an empty array", async () => {
     // The regression: deferring the seed by one effect let the first debounced
     // onChange(undefined) reset the parent, so the editor seeded from `[]` and

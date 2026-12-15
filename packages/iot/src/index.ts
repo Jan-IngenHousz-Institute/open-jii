@@ -55,6 +55,7 @@ export type {
 } from "./driver/multispeq/multispeq-protocol-estimator.ts";
 export {
   estimateProtocolDurationMs,
+  estimateScheduledDuration,
   computeScanTimeoutMs,
   resolveCommandTimeoutMs,
   resolveNumericRef,

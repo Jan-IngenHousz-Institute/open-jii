@@ -66,6 +66,7 @@ interface CellWrapperProps {
   onToggleCollapse?: (collapsed: boolean) => void;
   onDelete?: () => void;
   onRun?: () => void;
+  runDisabledReason?: string;
   headerBadges?: ReactNode;
   headerActions?: ReactNode;
   forceActionsVisible?: boolean;
@@ -89,6 +90,7 @@ export function CellWrapper({
   onToggleCollapse,
   onDelete,
   onRun,
+  runDisabledReason,
   headerBadges,
   headerActions,
   forceActionsVisible = false,
@@ -243,6 +245,8 @@ export function CellWrapper({
                 size="sm"
                 className="h-7 w-7 p-0"
                 style={{ color: accentColor }}
+                disabled={!!runDisabledReason}
+                title={runDisabledReason}
                 onClick={onRun}
                 aria-label={`Run ${labelText ?? (typeof label === "string" ? label : "")}`}
               >

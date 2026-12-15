@@ -1,10 +1,16 @@
-import { renderHook, waitFor } from "@/test/test-utils";
+import { act, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { createDriver, useIotCommunication } from "./useIotCommunication";
 
 // Mock the IoT package
 vi.mock("@repo/iot", () => ({
+  identifyDevice: vi.fn(() =>
+    Promise.resolve({
+      info: { family: "multispeq", firmwareVersion: "3.211", raw: { device_version: 2 } },
+      connector: { destroy: vi.fn().mockResolvedValue(undefined) },
+    }),
+  ),
   MultispeqDriver: vi.fn(function () {
     return {
       initialize: vi.fn(),
@@ -152,16 +158,27 @@ describe("useIotCommunication", () => {
       });
     });
 
-    it("successfully connects via serial with multispeq (skips getDeviceInfo)", async () => {
+    it("successfully connects via serial with multispeq (retains identity)", async () => {
       const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
 
       void result.current.connect();
 
       await waitFor(() => {
         expect(result.current.isConnected).toBe(true);
-        expect(result.current.deviceInfo).toBe(null);
+        expect(result.current.identity?.firmwareVersion).toBe("3.211");
         expect(result.current.driver).not.toBeNull();
       });
+    });
+
+    it("keeps the active driver when connect is repeated", async () => {
+      const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+      await act(() => result.current.connect());
+      const driver = result.current.driver;
+      expect(driver).not.toBeNull();
+      await act(() => result.current.connect());
+      expect(result.current.driver).toBe(driver);
+      await act(() => result.current.disconnect());
+      expect(driver?.destroy).toHaveBeenCalledOnce();
     });
 
     it("errors when connecting ambyte via bluetooth (edge devices are serial-only)", async () => {
@@ -280,6 +297,17 @@ describe("useIotCommunication", () => {
     });
   });
 
+  it("discards a late connection after a disconnect", async () => {
+    const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+    await act(async () => {
+      const opening = result.current.connect();
+      await result.current.disconnect();
+      await opening;
+    });
+    expect(result.current.isConnected).toBe(false);
+    expect(result.current.identity).toBeUndefined();
+    expect(result.current.driver).toBeNull();
+  });
   describe("cleanup", () => {
     it("cleans up when not connected", () => {
       const { result, unmount } = renderHook(() => useIotCommunication("multispeq", "bluetooth"));

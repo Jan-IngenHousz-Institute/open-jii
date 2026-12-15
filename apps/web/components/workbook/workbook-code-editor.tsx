@@ -7,7 +7,8 @@ import type { CodeLanguage, Diagnostic, LintSource } from "~/components/shared/c
 export type EditorLanguage = CodeLanguage;
 export type { Diagnostic, LintSource };
 
-interface WorkbookCodeEditorProps {
+interface WorkbookCodeEditorProps
+  extends Pick<ComponentProps<typeof CodeEditor>, "action" | "extraExtensions"> {
   value: string;
   onChange?: (value: string) => void;
   language: EditorLanguage;
@@ -22,6 +23,8 @@ interface WorkbookCodeEditorProps {
 }
 
 export function WorkbookCodeEditor({
+  action,
+  extraExtensions,
   value,
   onChange,
   language,
@@ -42,6 +45,8 @@ export function WorkbookCodeEditor({
       style={{ minHeight, maxHeight }}
     >
       <CodeEditor
+        action={action}
+        extraExtensions={extraExtensions}
         value={value}
         onChange={onChange}
         language={language}

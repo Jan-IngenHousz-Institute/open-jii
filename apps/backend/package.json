@@ -74,7 +74,8 @@
     "quick-lru": "^5.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@repo/multispeq-protocol": "workspace:*"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

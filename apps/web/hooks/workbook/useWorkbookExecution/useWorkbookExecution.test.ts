@@ -153,17 +153,35 @@ describe("useWorkbookExecution", () => {
 
       await act(() => result.current.runCell(proto.id));
 
-      const updated = onCellsChange.mock.calls[0][0] as WorkbookCell[];
-      const outputCell = findOutput(updated);
-      expect(outputCell).toBeDefined();
-      expect(outputCell?.messages).toContain("Invalid or missing protocol JSON");
+      expect(onCellsChange).not.toHaveBeenCalled();
+      expect(result.current.executionStates[proto.id].status).toBe("error");
     });
+
+    it.each(["cell", "all"])(
+      "keeps the previous output and stops before downstream macros on a paused %s run",
+      async (mode) => {
+        const proto = createProtocolCell();
+        const output = createOutputCell({ producedBy: proto.id, data: { data_raw: [1, 2, 3] } });
+        const macro = createMacroCell();
+        registerProtocolCodeSource(proto.payload.protocolId, () => null);
+        setMockConnected(true);
+        const { result, onCellsChange } = renderExecution([proto, output, macro]);
+        await act(() =>
+          mode === "all" ? result.current.runAll() : result.current.runCell(proto.id),
+        );
+        expect(onCellsChange).not.toHaveBeenCalled();
+        expect(mockExecuteProtocol).not.toHaveBeenCalled();
+        expect(result.current.executionStates[proto.id].status).toBe("error");
+        expect(result.current.executionStates[macro.id]).toBeUndefined();
+        expect(result.current.isRunningAll).toBe(false);
+      },
+    );
 
     it("errors when no device is connected", async () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       setMockConnected(false);
@@ -183,7 +201,7 @@ describe("useWorkbookExecution", () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       setMockConnected(true);
@@ -199,11 +217,48 @@ describe("useWorkbookExecution", () => {
       expect(outputCell?.producedBy).toBe(proto.id);
     });
 
+    it.each(["removed", "replaced"])(
+      "marks a %s driver disconnected even if a new connection uses the same ID",
+      async (change) => {
+        const proto = createProtocolCell();
+        registerProtocolCodeSource(proto.payload.protocolId, () => [{ label: "Probe" }]);
+        setMockConnected(true);
+        const { result, rerender, onCellsChange } = renderExecution([proto]);
+        let pending: Promise<void> | undefined;
+        act(() => {
+          pending = result.current.runCell(proto.id);
+        });
+        setMockConnected(change === "replaced");
+        rerender();
+        await act(async () => {
+          await pending;
+        });
+        expect(mockExecuteProtocol).not.toHaveBeenCalled();
+        const output = findOutput(onCellsChange.mock.calls[0][0] as WorkbookCell[]);
+        expect(output?.deviceResults?.[0].error).toBe("iot.calibration.capture.disconnected");
+      },
+    );
+    it("rejects the wrong family before dispatch while retaining the matching run snapshot", async () => {
+      const proto = createProtocolCell();
+      const code = [{ label: "Probe" }];
+      registerProtocolCodeSource(proto.payload.protocolId, () => code, "multispeq");
+      mockConnections = [
+        mockConnection("a", "A"),
+        { ...mockConnection("b", "B"), family: "ambit", identity: { family: "ambit", raw: {} } },
+      ];
+      mockExecuteProtocol.mockResolvedValue({ measurement: 1 });
+      const { result, onCellsChange } = renderExecution([proto]);
+      await act(() => result.current.runAll());
+      expect(mockExecuteProtocol).toHaveBeenCalledTimes(1);
+      const output = findOutput(onCellsChange.mock.calls[0][0] as WorkbookCell[]);
+      expect(output?.timing?.code).toEqual(code);
+      expect(output?.deviceResults?.[1].error).toBe("iot.preview.mismatch");
+    });
     it("fans out to every connected device and records per-device results", async () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockConnections = [
@@ -252,7 +307,7 @@ describe("useWorkbookExecution", () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       setMockConnected(true);
@@ -280,7 +335,7 @@ describe("useWorkbookExecution", () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockConnections = [
@@ -315,7 +370,7 @@ describe("useWorkbookExecution", () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockConnections = [
@@ -341,8 +396,9 @@ describe("useWorkbookExecution", () => {
     it("disambiguates named and unnamed same-family failures with product and stable/ordinal context", async () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
+        family: "ambit",
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockConnections = [
@@ -405,7 +461,7 @@ describe("useWorkbookExecution", () => {
       expect(getProtocolSpy.called).toBe(false);
     });
 
-    it("runs an emptied live editor as-is instead of reviving the stale saved code", async () => {
+    it("pauses an emptied live editor instead of reviving the stale saved code", async () => {
       const proto = createProtocolCell();
 
       const getProtocolSpy = server.mount(contract.protocols.getProtocol, {
@@ -423,11 +479,11 @@ describe("useWorkbookExecution", () => {
 
       await act(() => result.current.runCell(proto.id));
 
-      expect(mockExecuteProtocol).toHaveBeenCalledWith([]);
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
       expect(getProtocolSpy.called).toBe(false);
     });
 
-    it("falls back to the saved protocol when the live code is not runnable records", async () => {
+    it("pauses when the live code is not runnable records", async () => {
       const proto = createProtocolCell();
       const savedCode = [{ _protocol_set_: [{ label: "saved" }] }];
 
@@ -446,7 +502,7 @@ describe("useWorkbookExecution", () => {
 
       await act(() => result.current.runCell(proto.id));
 
-      expect(mockExecuteProtocol).toHaveBeenCalledWith(savedCode);
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
     });
 
     it("falls back to fetching the saved protocol when no editor is mounted", async () => {
@@ -470,7 +526,7 @@ describe("useWorkbookExecution", () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
         id: proto.payload.protocolId,
-        code: [{ _protocol_set_: [] }],
+        code: [{ _protocol_set_: [{ label: "Probe" }] }],
       });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       setMockConnected(true);
@@ -1263,7 +1319,7 @@ describe("useWorkbookExecution", () => {
           identity: { family: "ambit", name: "Ambit B", raw: {} },
         },
       ];
-      const protocol = createProtocol();
+      const protocol = createProtocol({ code: [{ label: "Probe" }] });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockExecuteProtocol.mockResolvedValue({ device_id: "ms-1" });
       mockExecuteCommand.mockResolvedValue("NEW Ambit B Ready");
@@ -1295,7 +1351,7 @@ describe("useWorkbookExecution", () => {
           identity: { family: "ambit", name: "Ambit B", raw: {} },
         },
       ];
-      const protocol = createProtocol();
+      const protocol = createProtocol({ code: [{ label: "Probe" }] });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockExecuteProtocol.mockResolvedValue({ device_id: "ms-1" });
 
@@ -1335,7 +1391,7 @@ describe("useWorkbookExecution", () => {
     it("runAll skips a dispatched target exactly once (no double run)", async () => {
       const proto = createProtocolCell({ id: "proto-ms" });
       mockConnections = [mockConnection("dev-1", "MultispeQ A")];
-      const protocol = createProtocol();
+      const protocol = createProtocol({ code: [{ label: "Probe" }] });
       server.mount(contract.protocols.getProtocol, { body: protocol });
       mockExecuteProtocol.mockResolvedValue({ device_id: "ms-1" });
 

@@ -8,6 +8,7 @@ import {
 import React, { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { toast } from "sonner-native";
+import { z } from "zod";
 import { isOnline } from "~/shared/device/is-online";
 import { i18n } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
@@ -15,6 +16,10 @@ import { shouldPersistQuery } from "~/shared/ui/persist-query-filter";
 import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 const log = createLogger("query-client");
+
+const protocolError = z.object({
+  data: z.object({ issues: z.array(z.object({ rule: z.string(), path: z.string() })) }),
+});
 
 const CHECK_INTERVAL = 10 * 1000;
 
@@ -90,7 +95,11 @@ export function ConfiguredQueryClientProvider({ children }) {
         // Queries that gracefully fall back (e.g. user profile) opt out of the
         // global toast via meta.suppressToast so a 404 doesn't blare at the user.
         if (query.meta?.suppressToast) return;
-        toast.error(error?.message ?? i18n.t("common:errorGeneric"));
+        const issue = protocolError
+          .safeParse(error)
+          .data?.data.issues.find((i) => i.rule.startsWith("multispeq."));
+        const message = error?.message ?? i18n.t("common:errorGeneric");
+        toast.error(issue?.path ? message + " · " + issue.path : message);
       },
     });
 

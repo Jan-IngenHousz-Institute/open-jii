@@ -57,5 +57,8 @@
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:testing"
+  },
+  "dependencies": {
+    "@repo/multispeq-protocol": "workspace:*"
   }
 }

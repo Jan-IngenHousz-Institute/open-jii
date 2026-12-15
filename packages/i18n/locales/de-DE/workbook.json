@@ -22,6 +22,7 @@
     "publishVersion": "Veröffentlichen & benachrichtigen",
     "publishVersionUpToDate": "Die neueste Version entspricht bereits dem Entwurf.",
     "versionPublished": "Version {{version}} veröffentlicht. Experimente mit einer älteren Version können jetzt auf die neue Version umgestellt werden.",
+    "unsavedProtocols": "Speichern oder korrigieren Sie die Protokolländerungen vor der Veröffentlichung.",
     "publishVersionFailed": "Version konnte nicht veröffentlicht werden",
     "publishVersionConfirmTitle": "Version {{version}} veröffentlichen?",
     "publishVersionConfirmBody": "Damit speichern Sie den aktuellen Entwurf als Version {{version}}. Jedes Experiment behält seine bisherige Version. Administratoren von Experimenten mit einer älteren Version können eine Benachrichtigung erhalten, wenn sie Zugriff auf diese Arbeitsmappe haben.",
@@ -163,6 +164,8 @@
   },
   "cells": {
     "command": "Befehl",
+    "repairFork": "Korrigieren Sie diese lokale Kopie und erstellen Sie dann einen Fork, um die Änderungen zu speichern.",
+    "cancelRepair": "Korrektur abbrechen",
     "protocolReadOnly": "Schreibgeschützt. Zum Bearbeiten forken.",
     "macroReadOnly": "Schreibgeschützt. Zum Bearbeiten forken.",
     "fork": "Zum Bearbeiten forken",

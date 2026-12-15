@@ -1,6 +1,7 @@
 import type { Logger } from "@nestjs/common";
 import { ORPCError } from "@orpc/nest";
 
+import { ProtocolValidationError } from "./fp-utils";
 import type { AppError, Failure } from "./fp-utils";
 
 const ORPC_CODE_BY_STATUS: Record<number, string> = {
@@ -39,6 +40,7 @@ export function throwOrpcError(
     cause: logObject,
     data: {
       code: error.code,
+      ...(error instanceof ProtocolValidationError ? { issues: error.issues } : {}),
       ...(process.env.NODE_ENV !== "production" && error.details ? { details: error.details } : {}),
     },
   });

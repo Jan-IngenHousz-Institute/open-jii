@@ -50,7 +50,9 @@ function formatDuration(ms: number): string {
  * status list; the clock and estimate apply to the whole round (one protocol).
  */
 export function ScanningState(props: ScanningStateProps) {
-  return <ScanningStateView key={props.scanStartedAt} {...props} />;
+  const starts = props.deviceStates?.flatMap((d) => (d.startedAt ? [d.startedAt] : [])) ?? [];
+  const start = starts.length ? Math.min(...starts) : props.scanStartedAt;
+  return <ScanningStateView key={start} {...props} scanStartedAt={start} />;
 }
 
 function ScanningStateView({
@@ -58,7 +60,6 @@ function ScanningStateView({
   deviceStates,
   progress,
   scanStartedAt,
-  estimatedMs,
   requiresInteraction,
 }: ScanningStateProps) {
   const { classes, colors } = useTheme();
@@ -74,20 +75,19 @@ function ScanningStateView({
     return () => clearInterval(id);
   }, [scanStartedAt]);
 
+  const active = deviceStates?.filter((d) => d.status === "scanning") ?? [];
   const elapsedMs = scanStartedAt ? Math.max(0, now - scanStartedAt) : 0;
-  const isReceiving = progress?.phase === "receiving";
-  const hasEstimate = estimatedMs !== undefined && estimatedMs > 0;
-  const overEstimate = hasEstimate && elapsedMs > estimatedMs;
-  // Cap just under full so the bar never reads "done" before the result lands.
-  const fraction = hasEstimate ? Math.min(0.99, elapsedMs / estimatedMs) : undefined;
-
-  const title = overEstimate
-    ? t("measurementFlow:measurementNode.scanning.takingLonger")
-    : isMultiDevice
-      ? t("measurementFlow:measurementNode.multiScan.scanningOnCount", {
-          count: deviceStates?.length,
-        })
-      : t("measurementFlow:measurementNode.scanning.title");
+  const plans = active.flatMap((d) => (d.timing ? [d.timing] : []));
+  const longest = plans.reduce<DeviceScanState["timing"]>(
+    (a, b) => (a && a.totalMs > b.totalMs ? a : b),
+    undefined,
+  );
+  const isReceiving = active.some((d) => d.receiving) || progress?.phase === "receiving";
+  const title = isMultiDevice
+    ? t("measurementFlow:measurementNode.multiScan.scanningOnCount", {
+        count: deviceStates?.length,
+      })
+    : t("measurementFlow:measurementNode.scanning.title");
 
   // The MultispeQ stays silent until the protocol finishes, so until the final
   // reply lands the only honest status is "measuring"; it flips to "receiving"
@@ -104,7 +104,7 @@ function ScanningStateView({
       )}
 
       {isMultiDevice && deviceStates ? (
-        <DeviceScanProgressList deviceStates={deviceStates} />
+        <DeviceScanProgressList deviceStates={deviceStates} now={now} />
       ) : (
         <ActivityIndicator size="large" color={colors.brand} />
       )}
@@ -117,30 +117,36 @@ function ScanningStateView({
       >
         {formatDuration(elapsedMs)}
       </Text>
-      {hasEstimate && (
-        <Text className={clsx("text-center text-sm", classes.textMuted)}>
-          {t("measurementFlow:measurementNode.scanning.expected", {
-            estimate: formatDuration(estimatedMs),
-          })}
-        </Text>
-      )}
-
-      {fraction !== undefined && (
-        <View className="bg-muted h-1.5 w-48 overflow-hidden rounded-full">
-          <View
-            className="h-full rounded-full"
-            style={{ width: `${Math.round(fraction * 100)}%`, backgroundColor: colors.brand }}
-          />
+      {longest && (
+        <View className="gap-1">
+          <Text className={clsx("text-center text-base font-semibold", classes.text)}>
+            {t("measurementFlow:measurementNode.scanning.scheduled", { ms: longest.totalMs })}
+          </Text>
+          <Text className={clsx("text-center text-xs", classes.textMuted)}>
+            {t("measurementFlow:measurementNode.scanning.breakdown", {
+              pulse: longest.pulseMs,
+              wait: longest.waitMs,
+            })}
+          </Text>
+          {plans.some((p) => p.partial) && (
+            <Text className={clsx("text-center text-xs", classes.textMuted)}>
+              {t("measurementFlow:measurementNode.scanning.partial")}
+            </Text>
+          )}
+          {plans.some((p) => !p.verified) && (
+            <Text className={clsx("text-center text-xs", classes.textMuted)}>
+              {t("measurementFlow:measurementNode.scanning.unverified")}
+            </Text>
+          )}
         </View>
       )}
-
       {/* Secondary: plainly states the device is silent, flips to "receiving". */}
       <Text className={clsx("text-center text-xs", classes.textMuted)}>{activityLabel}</Text>
 
       {/* Interactive protocols pause for the user to open/close the clamp. The
           device gives no app-visible signal when it is waiting, so tell the user
           up front to follow the device's own prompts. */}
-      {requiresInteraction && (
+      {(requiresInteraction === true || plans.some((p) => p.clamp)) && (
         <View className="bg-muted mt-2 max-w-xs rounded-lg p-3">
           <Text className={clsx("text-center text-sm font-semibold", classes.text)}>
             {t("measurementFlow:measurementNode.scanning.interactionTitle")}

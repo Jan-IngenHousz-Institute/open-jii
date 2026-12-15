@@ -1,3 +1,4 @@
+import { ProtocolDraftContext } from "@/hooks/useProtocolDraft";
 import { createProtocolDetail, readOnlyCapabilities } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
@@ -6,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { ProtocolRunContent } from "../protocol-run-content";
 
@@ -58,11 +60,17 @@ vi.mock("../../json-code-viewer", () => ({
 }));
 
 vi.mock("../../shared/code-editor-header-actions", () => ({
-  CodeEditorHeaderActions: () => <div data-testid="editor-header-actions" />,
+  CodeEditorHeaderActions: ({ onClose }: { onClose: () => void }) => (
+    <button onClick={onClose} data-testid="editor-header-actions">
+      Close
+    </button>
+  ),
 }));
 
 vi.mock("../../iot/iot-protocol-runner", () => ({
-  IotProtocolRunner: () => <div data-testid="iot-runner" />,
+  IotProtocolRunner: ({ protocolCode }: { protocolCode: unknown }) => (
+    <div data-testid="iot-runner" data-ready={String(protocolCode !== undefined)} />
+  ),
 }));
 
 vi.mock("@repo/ui/hooks/use-mobile", async (importOriginal) => {
@@ -115,6 +123,79 @@ describe("<ProtocolRunContent />", () => {
     vi.mocked(useSession).mockImplementation(() => ({ data: mockSession }) as never);
   });
 
+  it("releases the recovered text after autosave so navigation does not replay the write", async () => {
+    const raw = { current: '[{"averages":2}]' };
+    const saved = { ...mockProtocol, code: [{ averages: 2 }] };
+    const update = server.mount(contract.protocols.updateProtocol, { body: saved });
+    const page = (
+      <ProtocolDraftContext.Provider value={raw}>
+        <ProtocolRunContent protocolId="proto-1" />
+      </ProtocolDraftContext.Provider>
+    );
+    const first = render(page);
+    expect(await screen.findByTestId("iot-runner")).toHaveAttribute("data-ready", "true");
+    await waitFor(() => expect(raw.current).toBeUndefined(), { timeout: 4000 });
+    first.unmount();
+    server.mount(contract.protocols.getProtocol, { body: saved });
+    render(page);
+    expect(await screen.findByTestId("json-viewer")).toBeInTheDocument();
+    expect(screen.getByTestId("iot-runner")).toHaveAttribute("data-ready", "true");
+    expect(update.callCount).toBe(1);
+  });
+
+  it("seeds an already saved draft immediately and avoids a second PATCH after JSONB reordering", async () => {
+    const protocol = { ...mockProtocol, code: [{ averages: 1, label: "A" }] };
+    server.mount(contract.protocols.getProtocol, { body: protocol });
+    const update = server.mount(contract.protocols.updateProtocol, { body: protocol });
+    const raw = { current: '[{"label":"A","averages":1}]' };
+    const user = userEvent.setup();
+    render(
+      <ProtocolDraftContext.Provider value={raw}>
+        <ProtocolRunContent protocolId="proto-1" />
+      </ProtocolDraftContext.Provider>,
+    );
+    expect(await screen.findByTestId("iot-runner")).toHaveAttribute("data-ready", "true");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByTestId("json-viewer")).toBeInTheDocument();
+    expect(update.called).toBe(false);
+  });
+  it("retains and reports a valid recovered edit after a failed close and allows a retry", async () => {
+    const raw = { current: '[{"averages":2}]' };
+    const user = userEvent.setup();
+    server.mount(contract.protocols.updateProtocol, { status: 500, body: undefined });
+    render(
+      <ProtocolDraftContext.Provider value={raw}>
+        <ProtocolRunContent protocolId="proto-1" />
+      </ProtocolDraftContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" })),
+    );
+    expect(raw.current).toBe('[{"averages":2}]');
+    const update = server.mount(contract.protocols.updateProtocol, { body: mockProtocol });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByTestId("json-viewer")).toBeInTheDocument();
+    expect(update.body).toEqual({ code: [{ averages: 2 }] });
+    expect(raw.current).toBeUndefined();
+  });
+  it("does not fall back to saved code with an unfinished Overview edit", async () => {
+    const raw = { current: "[" };
+    render(
+      <ProtocolDraftContext.Provider value={raw}>
+        <ProtocolRunContent protocolId="proto-1" />
+      </ProtocolDraftContext.Provider>,
+    );
+    expect(await screen.findByTestId("code-editor")).toBeInTheDocument();
+    expect(screen.getByTestId("iot-runner")).toHaveAttribute("data-ready", "false");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
+    expect(toast).toHaveBeenCalledWith({
+      description: "iot.preview.syntax",
+      variant: "destructive",
+    });
+    expect(screen.getByTestId("code-editor")).toBeInTheDocument();
+    expect(raw.current).toBe("[");
+  });
   it("should show loading state", () => {
     server.mount(contract.protocols.getProtocol, { delay: 999_999 });
 

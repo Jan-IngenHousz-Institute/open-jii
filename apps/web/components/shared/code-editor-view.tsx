@@ -162,7 +162,16 @@ export function createSyntaxLinter(delay = 500) {
   );
 }
 
+export type EditorAction = (
+  text: string,
+  range: { from: number; to: number },
+  insert?: string,
+) => boolean;
 export interface CodeEditorProps {
+  action?: React.RefObject<EditorAction | null> & {
+    pending?: { text: string; range: { from: number; to: number } };
+  };
+  extraExtensions?: Extension[];
   value: string;
   onChange?: (value: string) => void;
   language: CodeLanguage;
@@ -201,6 +210,8 @@ export function CodeEditorView({
   density,
   lintSource,
   lintDelay = 300,
+  action,
+  extraExtensions,
   syntaxLinting = false,
   commandInputPlaceholder,
   basicSetup: basicSetupOverrides,
@@ -217,7 +228,12 @@ export function CodeEditorView({
   }, []);
 
   const extensions = useMemo(() => {
-    const exts: Extension[] = [getLanguageExtension(language), EditorView.lineWrapping, baseTheme];
+    const exts: Extension[] = [
+      ...(extraExtensions ?? []),
+      getLanguageExtension(language),
+      EditorView.lineWrapping,
+      baseTheme,
+    ];
 
     const hasLinting = !!(lintSource ?? syntaxLinting);
     if (hasLinting) {
@@ -254,6 +270,7 @@ export function CodeEditorView({
     return exts;
   }, [
     language,
+    extraExtensions,
     lintSource,
     syntaxLinting,
     lintDelay,
@@ -267,11 +284,33 @@ export function CodeEditorView({
 
   const handleCreateEditor = useCallback(
     (view: EditorView) => {
+      if (action)
+        action.current = (text, { from, to }, insert) => {
+          if (
+            !view.dom.isConnected ||
+            view.state.doc.toString() !== text ||
+            (view.state.readOnly && insert !== undefined)
+          )
+            return false;
+          view.dispatch({
+            changes: insert === undefined ? undefined : { from, to, insert },
+            selection: { anchor: from, head: insert === undefined ? to : from + insert.length },
+            scrollIntoView: true,
+            userEvent: insert === undefined ? "select" : "input.complete",
+          });
+          view.focus();
+          return true;
+        };
+      if (action?.pending) {
+        const { text, range } = action.pending;
+        action.pending = undefined;
+        action.current?.(text, range);
+      }
       if (hasLinting) {
         setTimeout(() => forceLinting(view), 100);
       }
     },
-    [hasLinting],
+    [action, hasLinting],
   );
 
   const {
