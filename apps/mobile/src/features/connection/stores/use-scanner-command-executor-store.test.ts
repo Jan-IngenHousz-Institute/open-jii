@@ -98,7 +98,6 @@ function resetStore() {
     isInitializing: false,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
   });
 }
 
@@ -150,7 +149,6 @@ describe("useScannerCommandExecutorStore", () => {
         ];
         const pending = useScannerCommandExecutorStore.getState().executeCommand(cmd);
         const state = useScannerCommandExecutorStore.getState();
-        expect(state.estimatedMs).toBe(totalMs + 10);
         expect([...state.executors.values()][0].timing).toMatchObject({
           totalMs,
           pulseMs: 60,
@@ -175,7 +173,7 @@ describe("useScannerCommandExecutorStore", () => {
 
       const mid = useScannerCommandExecutorStore.getState();
       expect(typeof mid.scanStartedAt).toBe("number");
-      expect(mid.estimatedMs).toBeGreaterThan(0);
+      expect([...mid.executors.values()][0].timing).toBeDefined();
 
       // The executor's progress is mirrored into the store verbatim.
       const progress: DeviceCommandProgress = {
@@ -209,7 +207,7 @@ describe("useScannerCommandExecutorStore", () => {
       const mid = useScannerCommandExecutorStore.getState();
       expect(mid.isExecuting).toBe(false);
       expect(mid.scanStartedAt).toBeUndefined();
-      expect(mid.estimatedMs).toBeUndefined();
+      expect([...mid.executors.values()][0].timing).toBeUndefined();
 
       // No progress subscription either; emissions are ignored.
       exec.emitProgress({ phase: "receiving", chunks: 1, bytes: 4, elapsedMs: 1, lastEventAt: 1 });

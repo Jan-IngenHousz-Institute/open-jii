@@ -10,7 +10,6 @@ export function useScannerCommandExecutor() {
     cancelCommand,
     progress,
     scanStartedAt,
-    estimatedMs,
   } = useScannerCommandExecutorStore();
 
   return {
@@ -22,6 +21,5 @@ export function useScannerCommandExecutor() {
     cancelCommand,
     progress,
     scanStartedAt,
-    estimatedMs,
   };
 }

@@ -40,7 +40,6 @@ function entry(device: Device, patch: Partial<DeviceExecutorEntry> = {}): Device
     commandResponse: undefined,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
     ...patch,
   };
 }

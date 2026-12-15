@@ -1,19 +1,4 @@
-/**
- * MultispeQ protocol duration estimation. Derives a rough upper-ish runtime from
- * the protocol JSON so callers can size a response timeout (and show an ETA)
- * without the device reporting one. See OJD-1565.
- *
- * Timing model (shared with apps/web's pipeline.ts): a phase with N pulses, K
- * detector channels and D µs pulse_distance lasts N*K*D µs, plus pre_illumination
- * and protocols_delay waits. Refs: `#lN` (length), `@nN:I` (cell), `@sN`
- * (per-occurrence step value). Unresolvable values are treated as 0.
- */
-import { schedule } from "@repo/multispeq-protocol/schedule";
-
-export function estimateScheduledDuration(protocol: unknown) {
-  const plan = schedule(protocol);
-  return { plan, knownMs: (plan.totalUs + plan.setupUs) / 1000 };
-}
+/** Legacy timeout estimates and historical plot resolution. New previews use the shared schedule. */
 type Json = unknown;
 
 export type VArrays = unknown[][];

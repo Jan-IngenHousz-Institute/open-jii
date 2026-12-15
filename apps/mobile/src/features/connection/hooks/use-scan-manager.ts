@@ -4,8 +4,7 @@ import { connectionKeys } from "~/features/connection/services/connection-keys";
 import type { Device } from "~/shared/types/device";
 
 export function useScanner() {
-  const { executeCommand, cancelCommand, progress, scanStartedAt, estimatedMs } =
-    useScannerCommandExecutor();
+  const { executeCommand, cancelCommand, progress, scanStartedAt } = useScannerCommandExecutor();
   const client = useQueryClient();
 
   const mutation = useMutation({
@@ -42,6 +41,5 @@ export function useScanner() {
     cancelCommand,
     progress,
     scanStartedAt,
-    estimatedMs,
   };
 }

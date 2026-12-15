@@ -21,28 +21,30 @@ function codeKey(value: JsonValue | undefined) {
   return value === undefined ? "" : hashKey([value]);
 }
 
-export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefined) {
-  const local = useRef<string | undefined>(undefined);
-  const raw = useContext(ProtocolDraftContext) ?? local;
-  const [recovered] = useState(() => raw.current);
-  const [editing, setEditing] = useState(recovered !== undefined);
-  const isEditing = editing && !!protocol?.capabilities.canUpdate;
-  const { mutateAsync: updateProtocol, isPending: isUpdating } = useProtocolUpdate(id);
-  const { t } = useTranslation("common");
-  const { t: tIot } = useTranslation("iot");
-  const strict = !(
+export function useStrictProtocolValidation() {
+  return !(
     useFeatureFlagEnabled(FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING) ??
     FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING]
   );
-  const family = protocol?.family;
-  const initial = useMemo(
-    () =>
-      recovered !== undefined && family ? readDraft(recovered, family, strict).value : undefined,
-    [recovered, family, strict],
+}
+
+export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefined) {
+  const local = useRef<string | undefined>(undefined);
+  const raw = useContext(ProtocolDraftContext) ?? local;
+  // A raw revision can arrive before the query has loaded the protocol family.
+  const [edit, setEdit] = useState<string | { value: JsonValue | undefined } | undefined>(
+    () => raw.current,
   );
-  // Once typing starts, undefined is the current pending or invalid revision.
-  const [edit, setEdit] = useState<{ value: JsonValue | undefined }>();
-  const editedCode = edit ? edit.value : initial;
+  const isEditing = edit !== undefined && !!protocol?.capabilities.canUpdate;
+  const { mutateAsync: updateProtocol, isPending: isUpdating } = useProtocolUpdate(id);
+  const { t } = useTranslation("common");
+  const { t: tIot } = useTranslation("iot");
+  const strict = useStrictProtocolValidation();
+  const family = protocol?.family;
+  const editedCode = useMemo(() => {
+    if (typeof edit !== "string") return edit?.value;
+    return family ? readDraft(edit, family, strict).value : undefined;
+  }, [edit, family, strict]);
   const autosave = useAutosave({
     value: editedCode,
     initialSavedKey: codeKey(protocol?.code),
@@ -79,7 +81,7 @@ export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefine
     const saved = await autosave.flushVerified();
     if (!saved || (raw.current !== undefined && raw.current !== revision)) return;
     raw.current = undefined;
-    setEditing(false);
+    setEdit(undefined);
   };
   return {
     updateProtocol,
@@ -91,10 +93,7 @@ export function useProtocolDraft(id: string, protocol: ProtocolDetail | undefine
       handleChange: (value: JsonValue | undefined) => setEdit({ value }),
       status: autosave.status,
       closeEditing,
-      startEditing: () => {
-        setEdit({ value: protocol?.code });
-        setEditing(true);
-      },
+      startEditing: () => setEdit({ value: protocol?.code }),
     },
   };
 }

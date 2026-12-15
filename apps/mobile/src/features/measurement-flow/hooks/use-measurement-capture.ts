@@ -92,11 +92,8 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const activePlan =
     nodeId && devicePlan?.some((p) => p.targetCellId === nodeId) ? devicePlan : undefined;
   const openDeviceSheet = useDeviceSheetStore((s) => s.open);
-  // Primary's live progress (legacy mirrors); the round shares one protocol so
-  // the estimate applies to every device.
   const scanProgress = useScannerCommandExecutorStore((s) => s.progress);
   const scanStartedAt = useScannerCommandExecutorStore((s) => s.scanStartedAt);
-  const estimatedMs = useScannerCommandExecutorStore((s) => s.estimatedMs);
 
   // Successes accumulated across retry rounds of one Multi-scan: a device
   // that already returned a result is not re-scanned when the user retries
@@ -349,6 +346,5 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
     navigateToQuestionFromOverview,
     scanProgress,
     scanStartedAt,
-    estimatedMs,
   };
 }

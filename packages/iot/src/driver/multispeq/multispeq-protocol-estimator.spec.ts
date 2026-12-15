@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 
+import { schedule } from "@repo/multispeq-protocol/schedule";
+
 import {
-  estimateScheduledDuration,
   computeScanTimeoutMs,
   estimateProtocolDurationMs,
   resolveCommandTimeoutMs,
@@ -542,7 +543,7 @@ describe("3.211 compatibility", () => {
     expect(frame.indexOf("v_arrays")).toBeLessThan(frame.indexOf("_protocol_set_"));
     expect(frame.indexOf("protocol_id")).toBeGreaterThan(frame.indexOf("_protocol_set_"));
     expect(JSON.parse(frame)).toEqual(LIGHT_RESPONSE_CURVE);
-    expect(estimateScheduledDuration(LIGHT_RESPONSE_CURVE).plan).toMatchObject({
+    expect(schedule(LIGHT_RESPONSE_CURVE)).toMatchObject({
       totalUs: 161000000,
       partial: true,
     });
@@ -563,7 +564,7 @@ describe("3.211 compatibility", () => {
         ],
       },
     ];
-    expect(estimateScheduledDuration(input).knownMs).toBe(820);
+    expect(schedule(input)).toMatchObject({ totalUs: 810000, setupUs: 10000 });
     expect(resolveCommandTimeoutMs(input, 60000)).toBe(1200000);
   });
   it("fails closed for unsupported candidate layouts and measures framed UTF-8 bytes", () => {

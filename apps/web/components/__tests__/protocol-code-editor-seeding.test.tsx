@@ -53,7 +53,7 @@ describe("ProtocolCodeEditor seeding", () => {
     vi.useRealTimers();
   });
 
-  it.each(["", "{", '[{"label":"A","label":"A"}]'])(
+  it.each(["", "{", '[{"label":"A","label":"A"}]', '[{"averages":0}]'])(
     "pauses immediately throughout debounce for %j",
     async (text) => {
       const onChange = vi.fn();
@@ -70,6 +70,21 @@ describe("ProtocolCodeEditor seeding", () => {
       }
     },
   );
+
+  it("never publishes a valid intermediate edit after the next keystroke breaks JSON", async () => {
+    const raw = { current: '[{"averages":1}]' };
+    const onChange = vi.fn();
+    render(<ProtocolCodeEditor raw={raw} value={[]} label="" onChange={onChange} />);
+    onChange.mockClear();
+    const editor = screen.getByTestId("code-editor-textarea");
+    fireEvent.change(editor, { target: { value: '[{"averages":2}]' } });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    fireEvent.change(editor, { target: { value: "[" } });
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(raw.current).toBe("[");
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    expect(onChange).not.toHaveBeenCalledWith([{ averages: 2 }]);
+  });
 
   it("never lets the fed-back value collapse the document to an empty array", async () => {
     // The regression: deferring the seed by one effect let the first debounced

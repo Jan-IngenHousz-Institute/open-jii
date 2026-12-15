@@ -16,8 +16,6 @@ interface ScanningStateProps {
   progress?: DeviceCommandProgress;
   /** Epoch ms the scan started, drives the elapsed-time readout. */
   scanStartedAt?: number;
-  /** Estimated protocol runtime (ms), if known, sizes the progress bar. */
-  estimatedMs?: number;
   /** Protocol pauses for a physical open/close of the clamp (par_led gates). */
   requiresInteraction?: boolean;
 }
@@ -32,23 +30,7 @@ function formatDuration(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/**
- * Feedback shown while a measurement runs.
- *
- * A MultispeQ executes its protocol SILENTLY and only returns a result at the
- * very end, there is genuinely no mid-measurement device signal to surface.
- * This is confirmed two ways: the PhotosynQ protocol docs describe a single
- * round-trip (protocol in → silent run → one result burst), and our Bluetooth
- * Classic (BR/EDR) transport reads an SPP stream that is buffered into one
- * assembled message until `__EOM__`. So a "last signal Xs ago" readout would
- * just be elapsed time wearing a costume, there is nothing real to count.
- *
- * The honest progress signal is therefore time: a big, always-ticking elapsed
- * clock shown against the protocol's estimate. The activity line states plainly
- * that the device is working silently, and flips to "Receiving results…" the
- * moment the final reply burst lands. A multi-scan round adds a per-device
- * status list; the clock and estimate apply to the whole round (one protocol).
- */
+/** MultispeQ is silent until transfer. Keep elapsed time independent of the schedule. */
 export function ScanningState(props: ScanningStateProps) {
   const starts = props.deviceStates?.flatMap((d) => (d.startedAt ? [d.startedAt] : [])) ?? [];
   const start = starts.length ? Math.min(...starts) : props.scanStartedAt;
@@ -120,7 +102,12 @@ function ScanningStateView({
       {longest && (
         <View className="gap-1">
           <Text className={clsx("text-center text-base font-semibold", classes.text)}>
-            {t("measurementFlow:measurementNode.scanning.scheduled", { ms: longest.totalMs })}
+            {t(
+              longest.partial
+                ? "measurementFlow:measurementNode.scanning.subtotal"
+                : "measurementFlow:measurementNode.scanning.scheduled",
+              { ms: longest.totalMs },
+            )}
           </Text>
           <Text className={clsx("text-center text-xs", classes.textMuted)}>
             {t("measurementFlow:measurementNode.scanning.breakdown", {

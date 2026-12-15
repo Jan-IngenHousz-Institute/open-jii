@@ -47,7 +47,7 @@ export function useInspector(draft: Draft | undefined, family: string, readOnly 
     <>
       <div
         aria-live="polite"
-        className="bg-card max-h-48 shrink-0 space-y-1 overflow-y-auto border-t px-3 py-2 text-xs"
+        className="bg-card max-h-48 shrink-0 space-y-1 overflow-y-auto px-3 py-2 text-xs"
       >
         {!draft
           ? tr("checking")
@@ -135,12 +135,7 @@ export function useInspector(draft: Draft | undefined, family: string, readOnly 
           </button>
         )}
       </div>
-      {timeline &&
-        (slot ? (
-          createPortal(timeline, slot)
-        ) : (
-          <div className="max-h-72 overflow-auto">{timeline}</div>
-        ))}
+      {slot ? createPortal(timeline, slot) : timeline}
     </>
   );
   return { editorProps, inspector };
@@ -193,7 +188,10 @@ export function Timeline({ plan, visit }: { plan: Schedule; visit?: (path: strin
                 key={i}
                 title={step.path}
                 aria-label={step.path}
-                onClick={() => setSelected(step)}
+                onClick={() => {
+                  setSelected(step);
+                  visit?.(step.path);
+                }}
                 className={tone[step.kind]}
                 style={{ width: (step.durationUs / plan.totalUs) * 100 + "%" }}
               />
@@ -205,25 +203,29 @@ export function Timeline({ plan, visit }: { plan: Schedule; visit?: (path: strin
           </div>
         </div>
       )}
-      <div className="divide-y">
+      <div className="max-h-60 divide-y overflow-y-auto">
         {visible.map((step, i) => (
           <button
             type="button"
             key={i}
-            className="hover:bg-muted flex w-full flex-wrap justify-between gap-1 py-1.5 text-left"
+            aria-pressed={step === active}
+            className="hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary flex w-full flex-wrap justify-between gap-1 rounded px-1 py-1.5 text-left"
             onClick={() => {
               setSelected(step);
               visit?.(step.path);
             }}
           >
             <span>
-              {step.label} · {tr("repeat")} {step.repeat + 1} · {tr(step.kind)}
+              {step.label && step.label + " · "}
+              {tr("repeat")} {step.repeat + 1} · {tr(step.kind)}
             </span>
             <span>
               {step.intervalUs > 0 && step.intervalUs + " µs · "}
-              {step.startUs === null ? "?" : step.startUs / 1000}{" "}
-              {step.startUs === null ? "+" : "–"}{" "}
-              {step.kind === "unknown" ? "?" : ms((step.startUs ?? 0) + step.durationUs)}
+              {step.kind === "unknown"
+                ? "?"
+                : step.startUs === null
+                  ? "+ " + ms(step.durationUs)
+                  : step.startUs / 1000 + " – " + ms(step.startUs + step.durationUs)}
             </span>
           </button>
         ))}

@@ -8,8 +8,8 @@ import { useProtocol } from "@/hooks/protocol/useProtocol/useProtocol";
 import { useProtocolCreate } from "@/hooks/protocol/useProtocolCreate/useProtocolCreate";
 import { useProtocolUpdate } from "@/hooks/protocol/useProtocolUpdate/useProtocolUpdate";
 import { useAutosave } from "@/hooks/useAutosave";
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useJsonFormatStyle } from "@/hooks/useJsonFormatStyle";
+import { useStrictProtocolValidation } from "@/hooks/useProtocolDraft";
 import type { JsonFormatStyle } from "@/lib/json-format";
 import { formatJson, jsonDocKey, reformatJsonString } from "@/lib/json-format";
 import {
@@ -21,7 +21,7 @@ import {
   markPersisted,
 } from "@/lib/protocol-code-registry";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
-import { Check, Copy, ExternalLink, GitFork, Hand, Loader2, Microscope } from "lucide-react";
+import { ExternalLink, GitFork, Hand, Loader2, Microscope } from "lucide-react";
 import {
   useContext,
   useCallback,
@@ -33,16 +33,15 @@ import {
 } from "react";
 import { useInspector } from "~/components/protocol-inspector";
 import { readDraft } from "~/lib/protocol-draft";
-import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 import { parseApiError } from "~/util/apiError";
 
-import { FEATURE_FLAGS, FEATURE_FLAG_DEFAULTS } from "@repo/analytics";
 import type { JsonValue, SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { ProtocolCell as ProtocolCellType } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useTranslation } from "@repo/i18n";
 import { protocolRequiresInteraction } from "@repo/iot";
 import { runnable } from "@repo/multispeq-protocol/schedule";
 import { Button } from "@repo/ui/components/button";
+import { CopyButton } from "@repo/ui/components/copy-button";
 import {
   Tooltip,
   TooltipContent,
@@ -81,7 +80,7 @@ export function ProtocolCellComponent({
   snapshot,
 }: ProtocolCellProps) {
   const protocolId = cell.payload.protocolId;
-  const { copy, copied } = useCopyToClipboard();
+  const { t: tCommon } = useTranslation("common");
   const { style, isHydrated, setStyle } = useJsonFormatStyle();
   const appliedStyleRef = useRef<JsonFormatStyle | null>(null);
   const { t } = useTranslation("iot");
@@ -122,10 +121,7 @@ export function ProtocolCellComponent({
   const [repair, setRepair] = useState<{ key: string; text: string }>();
   const repairing = isReadOnlyWithoutUpdate && repair?.key === key;
   const localCode = repairing ? repair.text : sharedCode;
-  const strict = !(
-    useFeatureFlagEnabled(FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING) ??
-    FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING]
-  );
+  const strict = useStrictProtocolValidation();
   const family = protocolFamily ?? "generic";
   const sharedDraft = useMemo(
     () => (sharedCode == null ? undefined : readDraft(sharedCode, family, strict)),
@@ -181,7 +177,6 @@ export function ProtocolCellComponent({
       else change(formatted, false);
     }
   }, [localCode, change, style, setStyle, useSnapshot, repairing, key]);
-  const isValidCode = (code: string) => draft?.text === code && draft.value !== undefined;
   const autosave = useAutosave<string>({
     value: sharedCode ?? "",
     initialSavedKey: protocolCode == null ? undefined : jsonDocKey(protocolCode),
@@ -217,23 +212,6 @@ export function ProtocolCellComponent({
       () => current.current.autosave.flushVerified(),
     );
   }, [key, protocolFamily, useSnapshot]);
-  // Protocols with a physical open/close clamp gate (par_led_start_on_*) pause
-  // with the device silent until the user acts. Surface a prompt while the cell
-  // runs so it does not look hung. See OJD-1643.
-  const requiresInteraction = useMemo(() => {
-    const raw = localCode ?? protocolCode;
-    if (raw == null) return false;
-    try {
-      return protocolRequiresInteraction(JSON.parse(raw));
-    } catch {
-      return false;
-    }
-  }, [localCode, protocolCode]);
-
-  const handleCopy = () => {
-    void copy(localCode ?? protocolCode ?? "");
-  };
-
   // Fork a protocol the viewer does not own into an editable copy they do, then
   // point this cell at the copy so it becomes editable in place.
   const handleFork = useCallback(async () => {
@@ -392,7 +370,7 @@ export function ProtocolCellComponent({
           <JsonFormatToggle
             style={style}
             onToggle={handleToggleFormat}
-            disabled={localCode == null || !isValidCode(localCode)}
+            disabled={draft?.value === undefined}
             disabledLabel="Fix the JSON syntax to reformat"
           />
           <Button
@@ -411,22 +389,15 @@ export function ProtocolCellComponent({
               <ExternalLink className="h-3 w-3" />
             </IntentLink>
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground h-7 w-7 p-0"
-            onClick={handleCopy}
-          >
-            {copied ? (
-              <Check className="text-status-active-foreground h-3 w-3" />
-            ) : (
-              <Copy className="h-3 w-3" />
-            )}
-          </Button>
+          <CopyButton
+            value={localCode ?? ""}
+            label={tCommon("common.copy")}
+            copiedLabel={tCommon("common.copied")}
+          />
         </div>
       }
     >
-      {executionStatus === "running" && requiresInteraction ? (
+      {executionStatus === "running" && protocolRequiresInteraction(draft?.value) ? (
         <div className="bg-muted text-foreground mx-3 mb-2 flex items-start gap-2 rounded-lg p-3">
           <Hand className="text-primary mt-0.5 h-4 w-4 shrink-0" />
           <div className="min-w-0">
@@ -441,7 +412,7 @@ export function ProtocolCellComponent({
         <div className="flex items-center justify-center py-6">
           <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
         </div>
-      ) : localCode != null || protocolCode != null ? (
+      ) : localCode != null ? (
         <>
           {repairing && (
             <div className="bg-muted mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md p-2 text-xs">
@@ -457,23 +428,34 @@ export function ProtocolCellComponent({
               </Button>
             </div>
           )}
-          <WorkbookCodeEditor
-            key={repairing ? "repair" : "source"}
-            {...editorProps}
-            value={localCode ?? protocolCode ?? ""}
-            onChange={
-              isEditable
-                ? (v) => change(v)
-                : repairing && !isForking
-                  ? (v) => setRepair({ key, text: v })
+          <div className="@container">
+            <div
+              className={
+                family === "multispeq"
+                  ? "@3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] grid items-start gap-3"
                   : undefined
-            }
-            language="json"
-            minHeight={isEditable ? "120px" : "80px"}
-            maxHeight={isEditable ? "500px" : "400px"}
-            readOnly={!isEditable && (!repairing || isForking)}
-          />
-          {inspector}
+              }
+            >
+              <WorkbookCodeEditor
+                className="min-w-0 overflow-hidden"
+                key={repairing ? "repair" : "source"}
+                {...editorProps}
+                value={localCode}
+                onChange={
+                  isEditable
+                    ? (v) => change(v)
+                    : repairing && !isForking
+                      ? (v) => setRepair({ key, text: v })
+                      : undefined
+                }
+                language="json"
+                minHeight={isEditable ? "120px" : "80px"}
+                maxHeight={isEditable ? "500px" : "400px"}
+                readOnly={!isEditable && (!repairing || isForking)}
+              />
+              <div className="min-w-0">{inspector}</div>
+            </div>
+          </div>
         </>
       ) : (
         <p className="text-muted-foreground px-3 py-4 text-xs">Could not load protocol code</p>

@@ -36,7 +36,6 @@ const mocks = vi.hoisted(() => {
     >(),
     progress: 0,
     scanStartedAt: 0,
-    estimatedMs: 0,
   };
   const useScannerCommandExecutorStore = vi.fn(
     (selector: (state: typeof executorState) => unknown) => selector(executorState),

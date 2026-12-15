@@ -9,8 +9,7 @@ import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import type { DeviceIdentity } from "@repo/iot";
-import { estimateScheduledDuration } from "@repo/iot";
-import { matchesProfile } from "@repo/multispeq-protocol/schedule";
+import { matchesProfile, schedule } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("scanner-executor");
 
@@ -31,7 +30,7 @@ export interface DeviceExecutorEntry {
   progress: DeviceCommandProgress | undefined;
   /** Epoch ms when the entry's current scan started; drives the elapsed-time UI. */
   scanStartedAt: number | undefined;
-  /** Estimated protocol runtime (ms) for the in-flight command, if known. */
+  /** Known schedule and device match for the current command. */
   timing?: {
     totalMs: number;
     pulseMs: number;
@@ -40,7 +39,6 @@ export interface DeviceExecutorEntry {
     verified: boolean;
     clamp: boolean;
   };
-  estimatedMs: number | undefined;
 }
 
 export type DeviceCommandOutcome =
@@ -63,7 +61,6 @@ interface ScannerCommandExecutorStore {
   error: Error | undefined;
   progress: DeviceCommandProgress | undefined;
   scanStartedAt: number | undefined;
-  estimatedMs: number | undefined;
 
   // Multi-device API
   addDevice: (device: Device) => Promise<void>;
@@ -107,7 +104,6 @@ function freshEntry(device: Device, executor: DeviceCommandExecutor): DeviceExec
     commandResponse: undefined,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
   };
 }
 
@@ -125,7 +121,6 @@ function syncLegacyFields(executors: ReadonlyMap<string, DeviceExecutorEntry>) {
     error: primary?.error,
     progress: primary?.progress,
     scanStartedAt: primary?.scanStartedAt,
-    estimatedMs: primary?.estimatedMs,
   };
 }
 
@@ -174,7 +169,6 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     error: undefined,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
 
     addDevice: async (device: Device) => {
       // Deregister a prior executor for this device BEFORE destroying it, so
@@ -231,11 +225,10 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         return entry.executor.execute(command, options);
       }
 
-      const estimate =
+      const plan =
         entry.identity?.family === "multispeq" && typeof command === "object"
-          ? estimateScheduledDuration(command)
+          ? schedule(command)
           : undefined;
-      const plan = estimate?.plan;
       const timing = plan
         ? {
             totalMs: plan.totalUs / 1000,
@@ -246,7 +239,6 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
             clamp: plan.issues.some((i) => i.rule === "multispeq.clamp"),
           }
         : undefined;
-      const estimatedMs = estimate?.knownMs;
       const patch = (updates: Partial<DeviceExecutorEntry>) => {
         if (get().executors.get(deviceId)?.executor === entry.executor)
           patchEntry(deviceId, updates);
@@ -257,7 +249,6 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         error: undefined,
         progress: undefined,
         scanStartedAt: Date.now(),
-        estimatedMs,
         timing,
       });
 
@@ -283,9 +274,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         patch({ error, isExecuting: false });
         throw error;
       } finally {
-        // Only the transfer indicator is cleared here; scanStartedAt/estimatedMs
-        // linger so the bar reads "complete" until the flow navigates away, and
-        // are overwritten by the next run (or cleared on reset/disconnect).
+        // Keep the round start for the elapsed clock until reset.
         unsubscribe();
         patch({ progress: undefined });
       }
@@ -402,7 +391,6 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
           isCancelled: false,
           progress: undefined,
           scanStartedAt: undefined,
-          estimatedMs: undefined,
           timing: undefined,
         });
       });

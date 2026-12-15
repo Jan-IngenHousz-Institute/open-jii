@@ -93,6 +93,28 @@ describe("ProtocolCellComponent", () => {
     vi.useRealTimers();
   });
 
+  it("shows repeat timing in the cell and clears it as soon as the draft breaks", async () => {
+    const user = userEvent.setup();
+    const block = {
+      label: "Probe",
+      pulses: [10],
+      pulse_distance: ["@s0"],
+      pulsed_lights: [[3]],
+      protocols_delay: 250,
+    };
+    const code = [{ set_repeats: 4, v_arrays: [[1000, 2000]], _protocol_set_: [block] }];
+    server.mount(contract.protocols.getProtocol, { body: { ...protocol, code } });
+    render(
+      <ProtocolCellComponent cell={makeProtocolCell()} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+    const third = await screen.findByRole("button", { name: /Probe.*530.*540 ms/ });
+    await user.click(third);
+    expect(third).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("/0/v_arrays/0/0")).toBeVisible();
+    await user.click(screen.getByTestId("simulate-invalid"));
+    expect(third).not.toBeInTheDocument();
+  });
+
   it("shares broken edits across cells, prevents publication, and restores them on remount", async () => {
     const user = userEvent.setup();
     const view = (id: string) => (
