@@ -41,6 +41,7 @@ export type Rule =
   | "field.unknown"
   | "field.missing"
   | "field.integer"
+  | "interval"
   | "light.range"
   | "sensor"
   | "reference"
@@ -113,10 +114,10 @@ export function runnable(value: unknown, family: unknown = "multispeq"): value i
   return blocks(value) && (family !== "multispeq" || schedule(value).canRun);
 }
 
-function positiveOrExpression(v: unknown) {
+function nonnegativeOrExpression(v: unknown) {
   return typeof v === "string"
     ? v.trim().length > 0
-    : typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+    : typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 }
 
 function typo(key: string, fields: string[]) {
@@ -197,7 +198,9 @@ export function schedule(input: unknown) {
     warn(reason, path);
     add("unknown", path, 0);
   }
-  function run(header: Obj, base: string, legacyBlocks?: unknown[]) {
+  // Check every source block before spending the preview budget on repeats.
+  function prepare(header: Obj, base: string, legacyBlocks?: unknown[]) {
+    let uncheckedLight: string | undefined;
     const blocks = legacyBlocks ?? array(header._protocol_set_);
     const vars = array(header.v_arrays);
     const blockPath = (i: number) => (legacyBlocks ? "/" + i : base + "/_protocol_set_/" + i);
@@ -271,15 +274,19 @@ export function schedule(input: unknown) {
       }
       if (["label", "message", "recall", "protocol_id"].includes(field)) return;
       const n = resolve(value, path)?.value;
-      if (
-        (field === "pulsed_lights" || field === "nonpulsed_lights") &&
-        n !== undefined &&
-        (n < 0 || n > 10)
-      )
-        warn("light.range", path);
+      if (field !== "pulsed_lights" && field !== "nonpulsed_lights") return;
+      if (n !== undefined && (n < 0 || n > 10)) warn("light.range", path);
+      // If expansion stops early, an unchecked repeat may still select another LED.
+      const ref = typeof value === "string" && /^@[sp](\d+)$/.exec(value);
+      if (ref && unsafeLightRows.has(Number(ref[1]))) uncheckedLight ??= path;
     }
     checkFields(header, base, headerFields);
     checkValue(header.v_arrays, base + "/v_arrays", "v_arrays");
+    const unsafeLightRows = new Set<number>();
+    vars.forEach((row, i) => {
+      if (array(row).some((v) => typeof v === "number" && (v < 0 || v > 10)))
+        unsafeLightRows.add(i);
+    });
     blocks.forEach((b, i) => {
       work();
       const path = blockPath(i);
@@ -289,7 +296,7 @@ export function schedule(input: unknown) {
       }
       if ("_protocol_set_" in b || Object.keys(b).length === 0) warn("layout", path);
       for (const key of ["pulses", "pulse_distance"]) {
-        if (key in b && (!array(b[key]).length || !array(b[key]).every(positiveOrExpression)))
+        if (key in b && (!array(b[key]).length || !array(b[key]).every(nonnegativeOrExpression)))
           warn("base", path + "/" + key);
       }
       for (const key of ["pulsed_lights", "nonpulsed_lights"]) {
@@ -297,15 +304,22 @@ export function schedule(input: unknown) {
         if (
           key in b &&
           (!Array.isArray(rows) ||
-            !rows.every(
-              (row: unknown) =>
-                Array.isArray(row) &&
-                row.every((led: unknown) => led === 0 || positiveOrExpression(led)),
-            ))
+            !rows.every((row: unknown) => Array.isArray(row) && row.every(nonnegativeOrExpression)))
         )
           warn("base", path + "/" + key);
       }
       checkFields(b, path, blockFields);
+      const pulses = array(b.pulses);
+      pulses.forEach((_, i) => {
+        work();
+        if (
+          (i === 0 || i < array(b.nonpulsed_lights_brightness).length) &&
+          i >= array(b.pulse_distance).length
+        )
+          warn("field.missing", path + "/pulse_distance/" + i);
+        if (!array(array(b.pulsed_lights)[i]).length)
+          warn("field.missing", path + "/pulsed_lights/" + i);
+      });
       for (const [k, v] of Object.entries(b))
         if (blockFields.includes(k)) checkValue(v, pointer(path, k), k);
       array(b.environmental).forEach((row, j) => {
@@ -316,6 +330,9 @@ export function schedule(input: unknown) {
           warn("sensor", path + "/environmental/" + j);
       });
     });
+    return { header, base, blocks, blockPath, resolve, uncheckedLight };
+  }
+  function expand({ header, base, blocks, blockPath, resolve }: ReturnType<typeof prepare>) {
     function integer(v: unknown) {
       return typeof v === "number" && Number.isSafeInteger(v) ? v : 0;
     }
@@ -475,21 +492,30 @@ export function schedule(input: unknown) {
                   warn("channels", path + "/" + key + "/" + cycle);
               }
               if (!lights.length) unknown(path + "/pulsed_lights/" + cycle, "field.missing");
-              if (!interval?.value || interval.value < 0)
+              if (interval?.value === 0) warn("interval", source);
+              if (interval?.value === undefined || interval.value < 0)
                 unknown(
                   source,
                   interval?.value !== undefined || distances[distance] === undefined
                     ? "field.missing"
                     : "runtime",
                 );
-              if (!n || n < 0)
+              if (n === undefined || n < 0)
                 unknown(path + "/pulses/" + cycle, n === undefined ? "runtime" : "field.missing");
-              if (!lights.length || !interval?.value || interval.value < 0 || !n || n < 0) continue;
-              add("pulse", source, n * lights.length * interval.value, {
+              if (
+                !lights.length ||
+                interval?.value === undefined ||
+                interval.value < 0 ||
+                !n ||
+                n < 0
+              )
+                continue;
+              const intervalUs = Math.max(1, interval.value);
+              add("pulse", source, n * lights.length * intervalUs, {
                 lights,
                 detectors,
                 pulses: n,
-                intervalUs: interval.value,
+                intervalUs,
                 definition: interval.definition,
               });
               if (average === 0) {
@@ -513,6 +539,8 @@ export function schedule(input: unknown) {
         if (!reached.has(i)) warn("never", blockPath(i));
       });
   }
+  const prepared: ReturnType<typeof prepare>[] = [];
+  let checked = false;
   try {
     const sets = Array.isArray(input) ? (input as unknown[]) : [input];
     if (!blocks(input)) {
@@ -521,7 +549,7 @@ export function schedule(input: unknown) {
     }
     // Firmware wraps an old-style array once. Its members share repeat and wait state.
     if (Array.isArray(input) && !sets.some((item) => object(item) && "_protocol_set_" in item)) {
-      run({}, "", sets);
+      prepared.push(prepare({}, "", sets));
     } else {
       for (set = 0; set < sets.length; set++) {
         work();
@@ -533,28 +561,36 @@ export function schedule(input: unknown) {
             warn("layout", path + "/_protocol_set_");
             partial = true;
           }
-          run(header, path);
+          prepared.push(prepare(header, path));
         } else {
           warn("layout", path);
           partial = true;
         }
       }
     }
+    checked = true;
+    for (set = 0; set < prepared.length; set++) expand(prepared[set]);
   } catch (e) {
     if (e !== limit) throw e;
     partial = true;
+    const unsafe = prepared.slice(set).find((item) => item.uncheckedLight)?.uncheckedLight;
+    if (unsafe) {
+      if (seen.size < 200) warn("light.range", unsafe);
+      checked = false;
+    }
     warn("limit", "");
   }
   return {
-    canRun: !issues.some(
-      ({ rule }) =>
-        rule === "multispeq.layout" ||
-        rule === "multispeq.base" ||
-        rule === "multispeq.light.range" ||
-        rule === "multispeq.field.missing" ||
-        rule === "multispeq.reference" ||
-        rule === "multispeq.limit",
-    ),
+    canRun:
+      checked &&
+      !issues.some(
+        ({ rule }) =>
+          rule === "multispeq.layout" ||
+          rule === "multispeq.base" ||
+          rule === "multispeq.light.range" ||
+          rule === "multispeq.field.missing" ||
+          rule === "multispeq.reference",
+      ),
     model: MODEL,
     profile: PROFILE,
     setupUs: 10000,

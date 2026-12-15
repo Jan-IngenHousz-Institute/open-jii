@@ -245,6 +245,30 @@ describe("useMultiScanner", () => {
     expect(b.executor.execute).toHaveBeenCalledWith({ mode: "sample" }, undefined);
   });
 
+  it("blocks even a generic or untyped protocol on an identified Ambyte while accepting YAML commands", async () => {
+    const b = entry(DEVICE_B, { identity: { family: "generic", commandsOnly: true, raw: {} } });
+    vi.mocked(b.executor.execute).mockResolvedValue({ ok: true });
+    setEntries([b]);
+    const { result } = renderHook(() => useMultiScanner(), { wrapper });
+    await act(async () => {
+      for (const family of ["generic", undefined]) {
+        const round = await result.current.executeScanAll({ family, code: [{ mode: "sample" }] }, [
+          DEVICE_B,
+        ]);
+        expect(round.failures).toHaveLength(1);
+      }
+      expect(b.executor.execute).not.toHaveBeenCalled();
+      const round = await result.current.executeScanAssignments([
+        {
+          device: DEVICE_B,
+          command: resolveInlineCommand({ format: "yaml", content: "mode: sample" }),
+        },
+      ]);
+      expect(round.successes).toHaveLength(1);
+    });
+    expect(b.executor.execute).toHaveBeenCalledExactlyOnceWith({ mode: "sample" }, undefined);
+  });
+
   it("checks broadcast protocol shape without a family and skips MultispeQ rules for generic protocols", async () => {
     const device = entry(DEVICE_A, { identity: { family: "generic", raw: {} } });
     vi.mocked(device.executor.execute).mockResolvedValue({ ok: true });

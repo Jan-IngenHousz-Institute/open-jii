@@ -73,7 +73,7 @@ export function IotProtocolRunner({
   const { isConnected, isConnecting, error, deviceInfo, identity, driver, connect, disconnect } =
     useIotCommunication(sensorFamily, connectionType);
 
-  const mismatch = identity && identity.family !== sensorFamily;
+  const mismatch = identity && (identity.family !== sensorFamily || identity.commandsOnly);
   const serialInHand = deviceInfo?.device_id?.trim() ?? "";
   const { data: registeredDevices, isSuccess: registryLoaded } = useIotDevices({
     enabled: isConnected && serialInHand !== "",
@@ -167,7 +167,9 @@ export function IotProtocolRunner({
             <p className="text-muted-foreground text-xs">{t("iot.preview.paused")}</p>
           )}
           {mismatch ? (
-            <p>{t("iot.preview.mismatch")}</p>
+            <p>
+              {identity.commandsOnly ? t("iot.preview.commandsOnly") : t("iot.preview.mismatch")}
+            </p>
           ) : (
             isConnected &&
             sensorFamily === "multispeq" && (

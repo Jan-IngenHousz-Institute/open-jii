@@ -17,6 +17,7 @@ let mockIsConnected = false;
 let mockIsConnecting = false;
 let mockError: string | null = null;
 let mockDeviceInfo: Record<string, unknown> | null = null;
+let mockIdentity: { family: string; commandsOnly: boolean } | undefined;
 let mockProtocol: Record<string, unknown> | null = null;
 let mockBrowserSupport: {
   bluetooth: boolean;
@@ -36,6 +37,7 @@ vi.mock("~/hooks/iot/useIotCommunication/useIotCommunication", () => ({
     isConnecting: mockIsConnecting,
     error: mockError,
     deviceInfo: mockDeviceInfo,
+    identity: mockIdentity,
     driver: mockProtocol,
     connect: mockConnect,
     disconnect: mockDisconnect,
@@ -70,6 +72,7 @@ describe("IotProtocolRunner", () => {
     mockIsConnecting = false;
     mockError = null;
     mockDeviceInfo = null;
+    mockIdentity = undefined;
     mockProtocol = null;
     mockBrowserSupport = {
       bluetooth: true,
@@ -81,6 +84,16 @@ describe("IotProtocolRunner", () => {
   });
 
   describe("rendering", () => {
+    it("directs identified Ambyte devices to Command cells even with a generic protocol", () => {
+      mockIsConnected = true;
+      mockIdentity = { family: "generic", commandsOnly: true };
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="generic" />);
+      expect(screen.getByText("iot.preview.commandsOnly")).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }),
+      ).toBeDisabled();
+    });
+
     it("renders the component", () => {
       render(<IotProtocolRunner {...defaultProps} />);
       expect(screen.getByText("iot.protocolRunner.device")).toBeInTheDocument();

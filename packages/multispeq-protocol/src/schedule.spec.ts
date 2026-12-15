@@ -13,8 +13,8 @@ it("always applies the device baseline even without the optional strict schema",
     [{ _protocol_set_: [{ _protocol_set_: [pulse] }] }],
     [pulse, { _protocol_set_: [pulse] }],
     [{ pulses: "bad" }],
-    [{ ...pulse, pulse_distance: [0] }],
-    [{ ...pulse, pulses: [0] }],
+    [{ ...pulse, pulse_distance: [-1] }],
+    [{ ...pulse, pulses: [-1] }],
     [{ ...pulse, pulsed_lights: [1] }],
     [{ ...pulse, pulsed_lights: [[11]] }],
     [{ ...pulse, pulse_distance: ["@s0"] }],
@@ -68,6 +68,57 @@ it("bounds work and preserves downstream uncertainty", () => {
   const plan = schedule(fixture({ par_led_start_on_open: 1 }));
   expect(plan).toMatchObject({ partial: true, totalUs: 60000 });
   expect(plan.steps[plan.steps.length - 1]?.startUs).toBeNull();
+});
+it("keeps a large valid run available while checking blocks beyond the preview", () => {
+  const long = {
+    set_repeats: 1000,
+    v_arrays: [[1000]],
+    _protocol_set_: [
+      probe,
+      {
+        ...probe,
+        label: "B",
+        pulses: [10, 10, 10],
+        pulse_distance: [1000, 1000, 1000],
+        pulsed_lights: [[3], [3], [3]],
+        detectors: [[1], [1], [1]],
+        pulse_length: [[30], [30], [30]],
+        pulsed_lights_brightness: [[80], [80], [80]],
+      },
+    ],
+  };
+  expect(schedule([long])).toMatchObject({
+    partial: true,
+    canRun: true,
+    issues: [{ rule: "multispeq.limit" }],
+  });
+  expect(runnable([long])).toBe(true);
+  expect(runnable([long, { _protocol_set_: [{ pulses: [1], pulsed_lights: [[1]] }] }])).toBe(false);
+  expect(runnable([long, { _protocol_set_: [probe] }])).toBe(false);
+  expect(runnable([long, { _protocol_set_: [{ pulsed_lights: [[11]] }] }])).toBe(false);
+  const late = {
+    set_repeats: 2,
+    v_arrays: [[3, 11]],
+    _protocol_set_: [{ ...probe, pulse_distance: [1000], pulsed_lights: [["@s0"]] }],
+  };
+  expect(runnable([long, late])).toBe(false);
+  expect(runnable([long, { ...late, v_arrays: [[3, 4]] }])).toBe(true);
+  expect(runnable([{ _protocol_set_: Array(50000).fill({ e_time: 0 }) }])).toBe(false);
+});
+it("skips zero-count cycles and warns about the firmware's one microsecond minimum", () => {
+  expect(schedule(fixture({ pulses: [0] }))).toMatchObject({
+    totalUs: 0,
+    samples: 0,
+    canRun: true,
+    partial: false,
+    issues: [],
+  });
+  expect(schedule(fixture({ pulse_distance: [0] }))).toMatchObject({
+    totalUs: 40,
+    samples: 40,
+    canRun: true,
+    issues: [{ rule: "multispeq.interval" }],
+  });
 });
 it("retains explicit clock boundaries by repeat even when absolute start times are unknown", () => {
   const { records } = schedule([

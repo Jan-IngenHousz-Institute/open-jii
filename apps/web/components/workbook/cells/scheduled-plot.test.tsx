@@ -44,6 +44,7 @@ it("draws alternating LED slots including detector-free light and dark gaps afte
     },
   ];
   render(<ScheduledPlot data={data} timing={{ ...timing, code }} verified />);
+  expect(screen.getByText("iot.preview.ledHold")).toBeVisible();
   const traces: unknown = JSON.parse(screen.getByTestId("axes").dataset.traces ?? "[]");
   expect(traces).toMatchObject([
     { x: [5.5, 8.5] },

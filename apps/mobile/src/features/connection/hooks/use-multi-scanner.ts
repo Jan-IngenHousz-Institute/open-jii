@@ -78,11 +78,13 @@ export function useMultiScanner() {
               if (!initial) throw new Error("Device disconnected");
               if ((broadcast || family || protocolId) && !runnable(command, family))
                 throw new Error(i18n.t("measurementFlow:measurementNode.scanning.unavailable"));
-              if (family) {
+              if (broadcast || family || protocolId) {
                 const identity = initial.identity ?? (await initial.executor.getIdentity());
                 if (!current() || entry()?.isCancelled) throw new Error("Measurement cancelled");
                 if (entry()?.executor !== initial.executor) throw new Error("Device disconnected");
-                if (identity.family !== family)
+                if (identity.commandsOnly)
+                  throw new Error(i18n.t("measurementFlow:measurementNode.scanning.commandsOnly"));
+                if (family && identity.family !== family)
                   throw new Error(i18n.t("measurementFlow:measurementNode.scanning.mismatch"));
               }
               const result = await executeCommandOn(device.id, command);

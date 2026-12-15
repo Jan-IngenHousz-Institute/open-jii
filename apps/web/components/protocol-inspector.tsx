@@ -125,7 +125,7 @@ export function useInspector(
         className="bg-card max-h-48 shrink-0 space-y-1 overflow-y-auto px-3 py-2 text-xs"
       >
         {family === "multispeq" && checks && (
-          <label className="inline-flex items-center gap-1.5 font-medium">
+          <label className="float-right ml-3 flex items-center gap-1.5 font-medium">
             <input
               type="checkbox"
               className="accent-primary"
@@ -145,6 +145,8 @@ export function useInspector(
             </summary>
             {findings}
           </details>
+        ) : typeof findings === "string" ? (
+          <span>{findings}</span>
         ) : (
           findings
         )}

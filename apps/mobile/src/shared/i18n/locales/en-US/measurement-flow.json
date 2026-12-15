@@ -162,6 +162,7 @@
       "partial": "Additional device or waiting time is unknown.",
       "unavailable": "The protocol is empty or unavailable.",
       "mismatch": "This protocol requires a different sensor family.",
+      "commandsOnly": "Use a YAML Command cell for Ambyte.",
       "unverified": "Reference v2 / 3.211 · device version unconfirmed"
     },
     "toast": {

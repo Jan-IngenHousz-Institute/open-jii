@@ -105,6 +105,9 @@ export function ScheduledPlot({
           </span>
         )}
       </div>
+      {timed && plan.illuminationUs > 0 && (
+        <p className="text-muted-foreground text-xs">{t("iot.preview.ledHold")}</p>
+      )}
       <div className="h-96">
         <PlotlyChart
           data={traces}

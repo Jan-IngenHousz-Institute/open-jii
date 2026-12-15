@@ -327,6 +327,7 @@ export function useWorkbookExecution({
         devices.map(async (d) => {
           if (!connectionsRef.current.some((c) => c.id === d.id && c.driver === d.driver))
             throw new Error(tIot("iot.calibration.capture.disconnected"));
+          if (d.identity.commandsOnly) throw new Error(tIot("iot.preview.commandsOnly"));
           if (d.family !== draft.family) throw new Error(tIot("iot.preview.mismatch"));
           return executeProtocolWithDriver(d.driver, d.family, protocolCode);
         }),

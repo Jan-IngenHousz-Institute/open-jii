@@ -162,6 +162,7 @@
       "partial": "Extra meet- of wachttijd is onbekend.",
       "unavailable": "Het protocol is leeg of niet beschikbaar.",
       "mismatch": "Dit protocol vereist een andere sensorfamilie.",
+      "commandsOnly": "Gebruik voor Ambyte een opdrachtcel met YAML.",
       "unverified": "Referentie v2 / 3.211 · apparaatversie niet bevestigd"
     },
     "toast": {

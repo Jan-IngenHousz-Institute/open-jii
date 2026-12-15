@@ -101,8 +101,15 @@ Turn **Strict validation** on to catch fields outside the supported schema.
 Turn it off to keep those findings as warnings. Linked cells share this
 setting. If the server requires strict checks, the setting stays on.
 MultispeQ always checks the protocol before a run. For example, a pulse
-train needs a positive interval and a light row for each cycle. Empty
-drafts, duplicate keys and invalid light numbers also pause **Run**.
+train needs an interval and a light row for each cycle. A pulse count
+of zero skips the train. An interval of zero produces a warning because
+firmware 3.211 uses 1 µs. Empty drafts, duplicate keys and invalid light
+numbers also pause **Run**.
+
+The preview may stop expanding a long sequence of repeats. Its subtotal
+then covers only the work it could calculate. You can still run the
+protocol if the editor finished checking all source blocks and found
+no blocking issues.
 
 ## Use connected-device context
 
@@ -139,7 +146,8 @@ places them along the time axis. **Scheduled time** places each point in the
 middle of its calculated pulse interval. The strip below the readings shows
 the programmed LED intervals. When two LEDs alternate, each occupies its own
 slot. An LED can have a slot without a detector reading. Dark slots and
-waits appear as gaps.
+waits appear as gaps. For pre-illumination the band shows the programmed
+hold. The device may leave that LED on after the hold ends.
 
 Choose **Sample index** to see the readings in order. The chart uses this
 view automatically when the device version or the match between readings

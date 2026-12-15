@@ -533,6 +533,7 @@ describe("3.211 compatibility", () => {
       {
         protocol_id: 1,
         _protocol_set_: set._protocol_set_,
+        v_arrays: set.v_arrays,
         require_firmware: "3.211",
         set_repeats: 4,
       },
@@ -575,13 +576,18 @@ describe("3.211 compatibility", () => {
       [{ label: "flat" }],
       [{ _protocol_set_: [{ label: "protocol_id" }] }],
       [{ _protocol_set_: [{ label: "_protocol_set_" }] }],
+      [{ _protocol_set_: [{ pulses: [1] }] }],
+      [{ _protocol_set_: set._protocol_set_ }],
     ])
       expect(candidateFrame(command, target)).toBeUndefined();
     const input = (label: string) => [{ _protocol_set_: [{ label }] }];
     const size = candidateFrame(input("é"), target)?.bytes ?? 0;
     const at = (n: number) => candidateFrame(input("é" + "a".repeat(n - size)), target);
     const tokenFixture = (n: number) =>
-      candidateFrame([{ _protocol_set_: [{ pulses: Array<number>(n).fill(1) }] }], target);
+      candidateFrame(
+        [{ _protocol_set_: [{ label: "A", do_when: Array<number>(n).fill(1) }] }],
+        target,
+      );
     const overhead = tokenFixture(0)?.tokens ?? 0;
     expect(tokenFixture(1499 - overhead)?.tokens).toBe(1499);
     expect(tokenFixture(1500 - overhead)).toBeUndefined();

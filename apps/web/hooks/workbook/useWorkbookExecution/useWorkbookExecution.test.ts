@@ -532,6 +532,24 @@ describe("useWorkbookExecution", () => {
       expect(mockExecuteProtocol).toHaveBeenCalledWith(savedCode);
     });
 
+    it("refuses a generic protocol on a command-only Ambyte", async () => {
+      const cell = createProtocolCell();
+      registerProtocolCodeSource(cell.payload.protocolId, () => [{ interval: 60 }], "generic");
+      mockConnections = [
+        {
+          ...mockConnection("a", "Ambyte"),
+          family: "generic",
+          identity: { family: "generic", commandsOnly: true, raw: {} },
+        },
+      ];
+      const { result, onCellsChange } = renderExecution([cell]);
+      await act(() => result.current.runCell(cell.id));
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
+      expect(findOutput(onCellsChange.mock.calls[0][0] as WorkbookCell[])?.messages).toContain(
+        "iot.preview.commandsOnly",
+      );
+    });
+
     it("captures protocol execution errors", async () => {
       const proto = createProtocolCell();
       const protocol = createProtocol({
@@ -561,7 +579,7 @@ describe("useWorkbookExecution", () => {
         {
           ...mockConnection("a", "Ambyte"),
           family: "generic",
-          identity: { family: "generic", raw: {} },
+          identity: { family: "generic", commandsOnly: true, raw: {} },
         },
       ];
       mockExecuteCommand.mockResolvedValue({ ok: true });

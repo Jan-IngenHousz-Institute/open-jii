@@ -85,6 +85,22 @@ describe("useIotConnections", () => {
     expect(mockToast).not.toHaveBeenCalled();
   });
 
+  it("keeps a generic Ambyte connection command-only after the toolbar family changes", async () => {
+    mockCreateAdapter.mockResolvedValue(makeAdapter());
+    identifyAs("generic");
+    identifyAs("generic");
+    const { result, rerender } = renderHook((f: "ambyte" | "generic") => useIotConnections(f), {
+      initialProps: "ambyte" as "ambyte" | "generic",
+    });
+    await act(() => result.current.connect("serial"));
+    rerender("generic");
+    await act(() => result.current.connect("serial"));
+    expect(result.current.connections.map((c) => c.identity.commandsOnly)).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+
   it("labels a device by its identified name and stores the identity", async () => {
     mockCreateAdapter.mockResolvedValue(makeAdapter());
     identifyAs("multispeq", "MultispeQ");

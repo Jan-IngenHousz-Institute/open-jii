@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner-native";
 import { useConnectedDevices } from "~/features/connection/hooks/use-device-connection";
 import { useMultiScanner } from "~/features/connection/hooks/use-multi-scanner";
@@ -66,10 +66,13 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const { t } = useTranslation("measurementFlow");
   // Resolved once at flow-load (hydrateFlowNodes): snapshot code + cell name.
   const protocol = content.protocol;
-  const runnableProtocol =
-    protocol && runnable(protocol.code, protocol.family)
-      ? { ...protocol, code: protocol.code }
-      : undefined;
+  const runnableProtocol = useMemo(
+    () =>
+      protocol && runnable(protocol.code, protocol.family)
+        ? { ...protocol, code: protocol.code }
+        : undefined,
+    [protocol],
+  );
   const {
     executeScanAll,
     executeScanAssignments,
