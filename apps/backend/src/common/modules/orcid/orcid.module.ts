@@ -10,4 +10,4 @@ import { OrcidRecordsService } from "./services/records/records.service";
   providers: [OrcidConfigService, OrcidRecordsService, OrcidAdapter],
   exports: [OrcidAdapter],
 })
-export class OrcidAdapterModule {}
+export class OrcidModule {}

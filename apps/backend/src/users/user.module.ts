@@ -6,7 +6,7 @@ import { DatabricksModule } from "../common/modules/databricks/databricks.module
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
 import { OrcidAdapter } from "../common/modules/orcid/orcid.adapter";
-import { OrcidAdapterModule } from "../common/modules/orcid/orcid.module";
+import { OrcidModule } from "../common/modules/orcid/orcid.module";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
@@ -52,7 +52,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     EmailModule,
     NewsletterQueueModule,
     NotificationModule,
-    OrcidAdapterModule,
+    OrcidModule,
     UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
