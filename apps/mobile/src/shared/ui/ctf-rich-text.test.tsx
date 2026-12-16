@@ -95,7 +95,7 @@ describe("CtfRichText", () => {
   });
 
   it("opens a hyperlink's url when tapped", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 
     render(
       <CtfRichText
@@ -129,7 +129,7 @@ describe("CtfRichText", () => {
   });
 
   it("renders the full inline node set", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 
     render(
       <CtfRichText
@@ -197,7 +197,7 @@ describe("CtfRichText", () => {
 
   it("resolves a site-relative hyperlink against the web base url", () => {
     mockedGetEnvVar.mockReturnValue("https://app.openjii.org");
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 
     render(<CtfRichText json={doc(block(BLOCKS.PARAGRAPH, hyperlink("/about", text("About"))))} />);
     fireEvent.press(screen.getByText("About"));
@@ -210,7 +210,7 @@ describe("CtfRichText", () => {
     mockedGetEnvVar.mockImplementation(() => {
       throw new Error("Env variable NEXT_AUTH_URI is required");
     });
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 
     render(<CtfRichText json={doc(block(BLOCKS.PARAGRAPH, hyperlink("/about", text("About"))))} />);
 

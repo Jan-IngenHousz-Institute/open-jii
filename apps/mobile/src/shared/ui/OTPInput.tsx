@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import type { NativeSyntheticEvent } from "react-native";
+import type { NativeSyntheticEvent, TextInputInstance } from "react-native";
 import { View, TextInput, Pressable } from "react-native";
 
 interface OTPInputProps {
@@ -19,7 +19,7 @@ export function OTPInput({
   editable = true,
   error = false,
 }: OTPInputProps) {
-  const inputRefs = useRef<(TextInput | null)[]>([]);
+  const inputRefs = useRef<(TextInputInstance | null)[]>([]);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(autoFocus ? 0 : null);
 
   const digits = value.split("").slice(0, length);

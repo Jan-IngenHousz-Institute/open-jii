@@ -3,7 +3,7 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
-  ScrollView,
+  ScrollViewInstance,
   View,
   TouchableOpacity,
 } from "react-native";
@@ -14,7 +14,7 @@ import { useTheme } from "~/shared/ui/hooks/use-theme";
 const SCROLL_THRESHOLD = 100;
 
 export function useScrollToTop() {
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const [hasScrolled, setHasScrolled] = useState(false);
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {

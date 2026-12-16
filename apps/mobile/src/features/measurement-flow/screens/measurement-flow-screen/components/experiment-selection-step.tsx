@@ -166,7 +166,7 @@ export function ExperimentSelectionStep() {
                     variant="light"
                   />
                 </View>
-              ) : null
+              ) : undefined
             }
             refreshControl={
               <RefreshControl
