@@ -1,0 +1,65 @@
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { prefetchOfflineData } from "./prefetch-offline-data";
+
+const { listRelated } = vi.hoisted(() => ({ listRelated: vi.fn() }));
+
+vi.mock("~/shared/api/list-queries", () => ({
+  lists: {
+    experiments: {
+      listExperiments: {
+        queryOptions: (options: object) => ({
+          ...options,
+          queryKey: ["experiments", "related"],
+          queryFn: listRelated,
+        }),
+      },
+    },
+  },
+}));
+vi.mock("~/shared/api/orpc", () => ({ orpc: {} }));
+vi.mock("~/shared/observability/product-events", () => ({ trackProductEvent: vi.fn() }));
+vi.mock("~/shared/observability/logger", () => ({
+  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}));
+
+function holdNextList() {
+  let release: () => void;
+  const held = new Promise<unknown[]>((resolve) => {
+    release = () => resolve([]);
+  });
+  listRelated.mockImplementationOnce(() => held);
+  return () => release();
+}
+
+beforeEach(() => {
+  listRelated.mockReset();
+  listRelated.mockResolvedValue([]);
+});
+
+describe("prefetchOfflineData", () => {
+  it("shares a run that is already going", async () => {
+    const client = new QueryClient();
+    const release = holdNextList();
+
+    const first = prefetchOfflineData(client);
+    const second = prefetchOfflineData(client);
+    release();
+    await Promise.all([first, second]);
+
+    expect(listRelated).toHaveBeenCalledOnce();
+  });
+
+  it("runs again after the current run when asked to restart", async () => {
+    const client = new QueryClient();
+    const release = holdNextList();
+
+    const first = prefetchOfflineData(client);
+    const restart = prefetchOfflineData(client, undefined, { restart: true });
+    release();
+    await Promise.all([first, restart]);
+
+    expect(listRelated).toHaveBeenCalledTimes(2);
+  });
+});

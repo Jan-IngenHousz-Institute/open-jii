@@ -1,16 +1,22 @@
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook } from "@testing-library/react-native";
+import { dehydrate, onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { render, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OfflineDataSync, useOfflineDataSync } from "./offline-data-sync";
 
-const { prefetchOfflineData, useSession, appStateHandler } = vi.hoisted(() => ({
+const { stored, prefetchOfflineData, useSession, appStateHandler } = vi.hoisted(() => ({
+  stored: new Map<string, string>(),
   prefetchOfflineData: vi.fn(),
   useSession: vi.fn(),
   appStateHandler: { current: undefined as undefined | ((s: string) => void) },
 }));
 
+vi.mock("expo-secure-store", () => ({
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => stored.set(key, value),
+}));
 vi.mock("~/shared/composition/prefetch-offline-data", () => ({
   prefetchOfflineData: (...a: unknown[]) => prefetchOfflineData(...a),
 }));
@@ -28,6 +34,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  stored.clear();
   onlineManager.setOnline(true);
   useSession.mockReturnValue({ user: { id: "user-1" } });
 });
@@ -63,6 +70,76 @@ describe("useOfflineDataSync", () => {
     appStateHandler.current?.("active");
 
     expect(prefetchOfflineData).not.toHaveBeenCalled();
+  });
+});
+
+describe("switching accounts without a sign-out", () => {
+  const LIST = ["experiments", "related"];
+  const ROWS = [{ name: "Private trial" }];
+
+  function signInAs(id: string | undefined) {
+    useSession.mockReturnValue({ user: id ? { id } : undefined });
+  }
+
+  function mount(client: QueryClient) {
+    return renderHook(() => useOfflineDataSync(), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(QueryClientProvider, { client }, children),
+    });
+  }
+
+  it("hides the first account's saved list from the next one", () => {
+    const client = new QueryClient();
+    const { rerender } = mount(client);
+    client.setQueryData(LIST, ROWS);
+
+    signInAs(undefined);
+    rerender({});
+    signInAs("user-2");
+    rerender({});
+
+    expect(client.getQueryData(LIST)).toBeUndefined();
+    expect(prefetchOfflineData).toHaveBeenCalledWith(client, "user-2", { restart: true });
+  });
+
+  it("keeps the list when the same account signs in again", () => {
+    const client = new QueryClient();
+    const { rerender } = mount(client);
+    client.setQueryData(LIST, ROWS);
+
+    signInAs(undefined);
+    rerender({});
+    signInAs("user-1");
+    rerender({});
+
+    expect(client.getQueryData(LIST)).toEqual(ROWS);
+  });
+
+  it("waits for the saved list to load from disk before clearing it", async () => {
+    mount(new QueryClient());
+    const onDisk = new QueryClient();
+    onDisk.setQueryData(LIST, ROWS);
+    const client = new QueryClient();
+    const onSuccess = vi.fn();
+    const persister = {
+      persistClient: vi.fn(),
+      removeClient: vi.fn(),
+      restoreClient: () =>
+        Promise.resolve({ timestamp: Date.now(), buster: "", clientState: dehydrate(onDisk) }),
+    };
+
+    signInAs("user-2");
+    renderHook(() => useOfflineDataSync(), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(
+          PersistQueryClientProvider,
+          { client, persistOptions: { persister }, onSuccess },
+          children,
+        ),
+    });
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+
+    await waitFor(() => expect(client.getQueryData(LIST)).toBeUndefined());
   });
 });
 
