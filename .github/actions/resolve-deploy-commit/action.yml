@@ -1,0 +1,54 @@
+name: "Resolve the commit to deploy"
+description: "Turns a run's ref input into what to check out, and in dev refuses a commit outside the run's branch"
+
+inputs:
+  environment:
+    description: "Target environment (dev, prod)"
+    required: true
+  ref:
+    description: "The run's ref input. Empty means the commit the run started from."
+    required: false
+    default: ""
+  token:
+    description: "Token that can read the repository through GitHub's API"
+    required: true
+
+outputs:
+  ref:
+    description: "What to check out: a commit SHA in dev, the ref input unchanged elsewhere"
+    value: ${{ steps.resolve.outputs.ref }}
+
+runs:
+  using: "composite"
+  steps:
+    # The dev environment checks only the branch a run started from, while the ref input can name
+    # any commit. Dev resolves it to a SHA here and the run checks out that SHA, so a branch that
+    # moves after this check cannot swap in another commit.
+    - name: Resolve the commit
+      id: resolve
+      shell: bash
+      env:
+        TARGET_ENV: ${{ inputs.environment }}
+        REF: ${{ inputs.ref }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        if [[ "$TARGET_ENV" != "dev" ]]; then
+          echo "ref=${REF:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        sha="$GITHUB_SHA"
+        if [[ -n "$REF" ]]; then
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}" --jq .sha)
+        fi
+        if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::GitHub did not resolve the ref input to a commit."
+          exit 1
+        fi
+        if [[ "$sha" != "$GITHUB_SHA" ]]; then
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${sha}...${GITHUB_SHA}" --jq .status)
+          if [[ "$status" != "identical" && "$status" != "ahead" ]]; then
+            echo "::error::Dev runs only the commit this run started from or an earlier commit of its branch, and ${sha:0:7} is neither."
+            exit 1
+          fi
+        fi
+        echo "ref=$sha" >> "$GITHUB_OUTPUT"

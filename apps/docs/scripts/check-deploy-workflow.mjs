@@ -341,65 +341,114 @@ for (const file of [
 }
 
 // The dev environment checks only the branch a run started from, while these workflows take a ref
-// that can name any commit. Each refuses, before it signs in anywhere, a dev commit that is neither
-// the one the run started from nor an earlier commit of it.
-async function probeBranchCommitCheck(file, script) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "openjii-branch-commit-"));
+// that can name any commit. The shared action resolves it from the run's own commit and refuses, in
+// dev, a commit that is neither the one the run started from nor an earlier commit of it. Its output
+// is a SHA, so a branch that moves after the check cannot swap in another commit.
+async function probeResolveDeployCommit() {
+  const action = load(
+    await readFile(path.join(repoRoot, ".github/actions/resolve-deploy-commit/action.yml"), "utf8"),
+  );
+  const step = stepByName(action.runs.steps, "Resolve the commit");
+  assert.ok(!step.run.includes("${{"), "resolve-deploy-commit interpolates into its script");
+  assert.deepEqual(step.env, {
+    TARGET_ENV: "${{ inputs.environment }}",
+    REF: "${{ inputs.ref }}",
+    GH_TOKEN: "${{ inputs.token }}",
+  });
+
+  const started = "a".repeat(40);
+  const older = "b".repeat(40);
+  const other = "c".repeat(40);
+  const root = await mkdtemp(path.join(os.tmpdir(), "openjii-resolve-commit-"));
   try {
     const binDirectory = path.join(root, "bin");
     const ghLog = path.join(root, "gh.log");
+    const outputFile = path.join(root, "output");
     await mkdir(binDirectory);
     await writeFile(
       path.join(binDirectory, "gh"),
       [
         "#!/usr/bin/env bash",
         'printf \'%s\\n\' "$*" >> "$FAKE_GH_LOG"',
-        '[[ "$FAKE_GH_STATUS" == error ]] && exit 1',
-        "printf '%s\\n' \"$FAKE_GH_STATUS\"",
+        'case "$2" in',
+        '  */commits/*) [[ "$FAKE_RESOLVED" == error ]] && exit 1; printf \'%s\\n\' "$FAKE_RESOLVED" ;;',
+        '  */compare/*) [[ "$FAKE_STATUS" == error ]] && exit 1; printf \'%s\\n\' "$FAKE_STATUS" ;;',
+        "  *) exit 1 ;;",
+        "esac",
         "",
       ].join("\n"),
     );
-    await writeFile(
-      path.join(binDirectory, "git"),
-      ["#!/usr/bin/env bash", "printf '%s\\n' \"$SHA\"", ""].join("\n"),
-    );
     await chmod(path.join(binDirectory, "gh"), 0o755);
-    await chmod(path.join(binDirectory, "git"), 0o755);
 
-    for (const [sha, status, passes] of [
-      ["started-sha", "unused", true],
-      ["older-sha", "ahead", true],
-      ["older-sha", "identical", true],
-      ["other-sha", "diverged", false],
-      ["newer-sha", "behind", false],
-      ["older-sha", "error", false],
+    for (const { environment, ref, resolved = "", status = "", out, calls } of [
+      { environment: "dev", ref: "", out: started, calls: [] },
+      { environment: "dev", ref: "main", resolved: started, out: started, calls: ["commits/main"] },
+      {
+        environment: "dev",
+        ref: "main",
+        resolved: older,
+        status: "ahead",
+        out: older,
+        calls: ["commits/main", `compare/${older}...${started}`],
+      },
+      {
+        environment: "dev",
+        ref: older,
+        resolved: older,
+        status: "identical",
+        out: older,
+        calls: [`commits/${older}`, `compare/${older}...${started}`],
+      },
+      { environment: "dev", ref: "feature", resolved: other, status: "diverged" },
+      { environment: "dev", ref: "feature", resolved: other, status: "behind" },
+      { environment: "dev", ref: "feature", resolved: other, status: "error" },
+      { environment: "dev", ref: "feature", resolved: "error" },
+      { environment: "dev", ref: "feature", resolved: "main", status: "ahead" },
+      { environment: "prod", ref: "release/x", out: "release/x", calls: [] },
+      { environment: "prod", ref: "", out: started, calls: [] },
     ]) {
       await writeFile(ghLog, "");
-      const result = runBash(script, {
+      await writeFile(outputFile, "");
+      const result = runBash(step.run, {
         cwd: root,
         env: {
           FAKE_GH_LOG: ghLog,
-          FAKE_GH_STATUS: status,
+          FAKE_RESOLVED: resolved,
+          FAKE_STATUS: status,
+          GITHUB_OUTPUT: outputFile,
           GITHUB_REPOSITORY: "owner/repo",
-          GITHUB_SHA: "started-sha",
+          GITHUB_SHA: started,
+          GH_TOKEN: "token",
           PATH: `${binDirectory}:${process.env.PATH}`,
-          SHA: sha,
+          REF: ref,
+          TARGET_ENV: environment,
         },
       });
-      const label = `${file}: ${sha} with compare ${status}`;
-      assert.equal(result.status === 0, passes, `${label} ${passes ? "was refused" : "passed"}`);
-      const calls = (await readFile(ghLog, "utf8")).trim();
-      if (sha === "started-sha") {
-        assert.equal(calls, "", `${label} asked GitHub`);
-      } else {
-        assert.ok(calls.includes(`repos/owner/repo/compare/${sha}...started-sha`), label);
+      const label = `resolve-deploy-commit: ${environment} ref '${ref}' resolved '${resolved}' compare '${status}'`;
+      const written = outputMap(await readFile(outputFile, "utf8"));
+      if (out === undefined) {
+        assert.notEqual(result.status, 0, `${label} passed`);
+        assert.equal(written.size, 0, `${label} wrote an output`);
+        continue;
       }
+      assert.equal(result.status, 0, `${label} was refused: ${result.stdout}${result.stderr}`);
+      assert.equal(written.get("ref"), out, label);
+      const made = (await readFile(ghLog, "utf8")).trim().split("\n").filter(Boolean);
+      assert.equal(made.length, calls.length, `${label} made ${made.length} GitHub calls`);
+      calls.forEach((call, index) =>
+        assert.ok(made[index].includes(`repos/owner/repo/${call}`), `${label}: ${made[index]}`),
+      );
     }
   } finally {
     await rm(root, { force: true, recursive: true });
   }
 }
 
+await probeResolveDeployCommit();
+
+// The requested commit enters the workspace only through the checkout after the shared action, and
+// that checkout runs only when every step before it passed. A refused commit therefore runs none of
+// its own code, before the refusal or in the steps that run after a failure.
 for (const file of [
   "database-migrations.yml",
   "deploy-backend.yml",
@@ -412,19 +461,67 @@ for (const file of [
 ]) {
   const workflow = load(await readFile(path.join(repoRoot, ".github/workflows", file), "utf8"));
   const jobs = Object.values(workflow.jobs).filter((job) =>
-    (job.steps ?? []).some((step) => step.name === "Refuse a commit outside the run's branch"),
+    (job.steps ?? []).some((step) => step.uses === "./.github/actions/resolve-deploy-commit"),
   );
-  assert.equal(jobs.length, 1, `${file} has no dev commit check`);
+  assert.equal(jobs.length, 1, `${file} does not resolve its commit through the shared action`);
   const steps = jobs[0].steps;
-  const check = stepByName(steps, "Refuse a commit outside the run's branch");
-  assert.equal(check.if, "inputs.environment == 'dev'", `${file} skips the dev commit check`);
-  for (const earlier of steps.slice(0, steps.indexOf(check))) {
-    assert.ok(
-      !earlier.uses?.startsWith("./") && !earlier.uses?.startsWith("aws-actions/"),
-      `${file} runs ${earlier.uses} before the dev commit check`,
+  const resolve = steps.find((step) => step.uses === "./.github/actions/resolve-deploy-commit");
+  assert.equal(resolve.id, "commit", `${file}: the resolve step's id is not commit`);
+  assert.deepEqual(
+    resolve.with,
+    {
+      environment: "${{ inputs.environment }}",
+      ref: "${{ inputs.ref }}",
+      token: "${{ github.token }}",
+    },
+    `${file} passes the wrong inputs to resolve-deploy-commit`,
+  );
+
+  const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.equal(checkouts.length, 2, `${file} has ${checkouts.length} checkouts, not two`);
+  const [own, requested] = checkouts;
+  assert.ok(
+    steps.indexOf(own) < steps.indexOf(resolve),
+    `${file} resolves before its own checkout`,
+  );
+  assert.equal(own.with?.ref, undefined, `${file} checks out a ref before resolving it`);
+  assert.ok(
+    steps.indexOf(requested) > steps.indexOf(resolve),
+    `${file} checks out the requested commit before resolving it`,
+  );
+  assert.equal(
+    requested.with?.ref,
+    "${{ steps.commit.outputs.ref }}",
+    `${file} checks out something other than the resolved commit`,
+  );
+
+  for (const step of steps.slice(0, steps.indexOf(requested) + 1)) {
+    const name = step.name ?? step.uses;
+    assert.equal(
+      step.if,
+      undefined,
+      `${file}: ${name} has a condition before the requested checkout`,
     );
+    assert.equal(
+      step["continue-on-error"],
+      undefined,
+      `${file}: ${name} may fail without stopping`,
+    );
+    if (step !== resolve) {
+      assert.ok(
+        !step.uses?.startsWith("./") && !step.uses?.startsWith("aws-actions/"),
+        `${file} runs ${step.uses} before the requested commit is checked out`,
+      );
+    }
   }
-  await probeBranchCommitCheck(file, check.run);
+  for (const step of steps) {
+    if (step !== resolve) {
+      assert.ok(
+        !JSON.stringify(step).includes("inputs.ref"),
+        `${file}: ${step.name ?? step.uses} reads the ref input around the shared action`,
+      );
+    }
+  }
 }
 
 const prWorkflow = load(await readFile(prWorkflowPath, "utf8"));
