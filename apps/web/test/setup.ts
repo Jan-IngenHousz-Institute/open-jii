@@ -206,6 +206,7 @@ vi.mock("@repo/i18n", () => ({
                                       "labels",
                                       "items",
                                       "date",
+                                      "name",
                                     ].flatMap((name) => {
                                       const value = options[name];
                                       return typeof value === "string" || typeof value === "number"

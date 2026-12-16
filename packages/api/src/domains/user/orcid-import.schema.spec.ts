@@ -47,9 +47,9 @@ describe("importedLinks", () => {
     ["an empty profile", false, true, empty, [i1, i2]],
     ["an empty profile", true, true, empty, [w1, w2, i1, i2]],
     ["a part-filled profile", false, false, partFilled, [link(1), savedI1]],
-    ["a part-filled profile", true, false, partFilled, [w1, w2, savedI1]],
+    ["a part-filled profile", true, false, partFilled, [w1, savedI1, w2]],
     ["a part-filled profile", false, true, partFilled, [link(1), savedI1, i2]],
-    ["a part-filled profile", true, true, partFilled, [w1, w2, savedI1, i2]],
+    ["a part-filled profile", true, true, partFilled, [w1, savedI1, w2, i2]],
     ["a full profile", false, false, full, full],
     ["a full profile", true, false, full, [w1, w2, savedI1]],
     ["a full profile", false, true, full, full],
@@ -61,10 +61,51 @@ describe("importedLinks", () => {
     },
   );
 
-  it("keeps a saved identifier link when Links alone replaces the own links", () => {
+  it("keeps a saved identifier link at its index when Links alone replaces the own links", () => {
     expect(importedLinks([link(9), savedI1], offered, { links: true, identifiers: false })).toEqual(
-      [w1, w2, savedI1],
+      [w1, savedI1, w2],
     );
+  });
+
+  it("puts a saved identifier link at the end when fewer links come before it", () => {
+    const saved = [link(7), link(8), link(9), savedI1];
+    expect(importedLinks(saved, offered, { links: true, identifiers: false })).toEqual([
+      w1,
+      w2,
+      savedI1,
+    ]);
+  });
+
+  it("keeps identifier links in their saved order among themselves", () => {
+    const savedI2 = { label: "My ResearcherID", url: i2.url };
+    const saved = [savedI2, link(9), savedI1];
+    expect(
+      importedLinks(
+        saved,
+        { links: [w1], identifiers: [i1, i2] },
+        {
+          links: true,
+          identifiers: false,
+        },
+      ),
+    ).toEqual([savedI2, w1, savedI1]);
+  });
+
+  it("changes nothing when the saved websites match ORCID's, an identifier first", () => {
+    const myScopus = { label: "My Scopus", url: scopus.url };
+    const lab = { label: "Lab", url: "https://example.org/lab" };
+    const saved = [myScopus, lab];
+
+    expect(
+      importedLinks(
+        saved,
+        { links: [lab], identifiers: [scopus] },
+        {
+          links: true,
+          identifiers: false,
+        },
+      ),
+    ).toEqual(saved);
   });
 
   it("stops at five links, websites first", () => {
@@ -80,18 +121,18 @@ describe("importedLinks", () => {
     const fiveWebsites = { links: [1, 2, 3, 4, 5].map(link), identifiers: [scopus] };
 
     expect(importedLinks([myScopus], fiveWebsites, { links: true, identifiers: false })).toEqual([
+      myScopus,
       link(1),
       link(2),
       link(3),
       link(4),
-      myScopus,
     ]);
     expect(importedLinks([myScopus], fiveWebsites, { links: true, identifiers: true })).toEqual([
+      myScopus,
       link(1),
       link(2),
       link(3),
       link(4),
-      myScopus,
     ]);
   });
 

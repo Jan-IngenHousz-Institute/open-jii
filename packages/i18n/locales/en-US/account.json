@@ -108,6 +108,8 @@
       "empty": "Empty",
       "none": "None",
       "notSet": "Not set",
+      "firstNameLine": "First name: {{name}}",
+      "lastNameLine": "Last name: {{name}}",
       "alreadyMatches": "Already matches",
       "positionHint": "The role of your current employment on ORCID",
       "identifiersAdded": "Added to your links, one per identifier",

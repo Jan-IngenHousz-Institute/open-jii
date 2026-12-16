@@ -148,6 +148,27 @@ describe("<OrcidImportChoice />", () => {
     expect(within(view).getByText("settings.OrcidImport.changed")).toBeInTheDocument();
   });
 
+  it("shows the name's two parts on two lines when only the split differs", () => {
+    const preview = createOrcidImportPreview({
+      record: createOrcidImportRecord({ name: { firstName: "Ana", lastName: "Maria Silva" } }),
+    });
+    const { view } = renderChoice({ ...SAVED, firstName: "Ana Maria", lastName: "Silva" }, preview);
+
+    const [current, fromOrcid] = Array.from(rowOf(view, "name").querySelectorAll("td")).slice(1);
+    expect(
+      within(current).getByText("settings.OrcidImport.firstNameLine:Ana Maria"),
+    ).toBeInTheDocument();
+    expect(
+      within(current).getByText("settings.OrcidImport.lastNameLine:Silva"),
+    ).toBeInTheDocument();
+    expect(
+      within(fromOrcid).getByText("settings.OrcidImport.firstNameLine:Ana"),
+    ).toBeInTheDocument();
+    expect(
+      within(fromOrcid).getByText("settings.OrcidImport.lastNameLine:Maria Silva"),
+    ).toBeInTheDocument();
+  });
+
   it("says the saved profile changed when told so", () => {
     const { view } = renderChoice(SAVED, createOrcidImportPreview(), false, true);
 

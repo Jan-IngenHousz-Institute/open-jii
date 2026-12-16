@@ -38,6 +38,7 @@ export function sameSavedProfile(a: SavedProfile, b: SavedProfile): boolean {
 
 export type RowValue =
   | { kind: "text"; text: string | null }
+  | { kind: "nameParts"; firstName: string; lastName: string }
   | { kind: "affiliation"; text: string | null; rorId: string | null }
   | { kind: "country"; code: string | null }
   | { kind: "list"; items: string[] }
@@ -80,6 +81,8 @@ function isEmptyValue(value: RowValue): boolean {
     case "text":
     case "affiliation":
       return isBlank(value.text);
+    case "nameParts":
+      return false;
     case "country":
       return value.code === null;
     case "list":
@@ -167,17 +170,22 @@ export function orcidImportRows(
     let blockedByRoom = false;
 
     switch (field) {
-      case "name":
-        current = { kind: "text", text: `${saved.firstName} ${saved.lastName}`.trim() };
-        fromOrcid = {
-          kind: "text",
-          text: record.name ? `${record.name.firstName} ${record.name.lastName}` : null,
-        };
+      case "name": {
+        const savedName = `${saved.firstName} ${saved.lastName}`.trim();
+        const orcidName = record.name ? `${record.name.firstName} ${record.name.lastName}` : null;
+        current = { kind: "text", text: savedName };
+        fromOrcid = { kind: "text", text: orcidName };
         matches =
           record.name !== null &&
           record.name.firstName === saved.firstName &&
           record.name.lastName === saved.lastName;
+        // The same full name split differently would look unchanged, so each side shows its parts.
+        if (record.name && !matches && orcidName === savedName) {
+          current = { kind: "nameParts", firstName: saved.firstName, lastName: saved.lastName };
+          fromOrcid = { kind: "nameParts", ...record.name };
+        }
         break;
+      }
       case "position":
       case "bio":
         current = { kind: "text", text: saved[field] };
@@ -234,14 +242,9 @@ export function orcidImportRows(
         if (!matches && record.identifiers.length > 0) {
           if (added.length === 0) {
             blockedByRoom = true;
-            const roomWithoutWebsites =
-              importedLinks(saved.links, record, { links: false, identifiers: true }).length >
-              saved.links.length;
-            extra = [
-              linksTicked && roomWithoutWebsites
-                ? { kind: "orcidLinksFull" }
-                : { kind: "linksFull" },
-            ];
+            // Judged from the links the current ticks write: ORCID's websites among them fill it.
+            const websitesWritten = without.some((link) => record.links.includes(link));
+            extra = [websitesWritten ? { kind: "orcidLinksFull" } : { kind: "linksFull" }];
           } else if (added.length < missing.size) {
             extra = [{ kind: "identifiersSomeFit", labels: added.map((link) => link.label) }];
           } else {

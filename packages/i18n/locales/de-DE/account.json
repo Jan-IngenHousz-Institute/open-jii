@@ -108,6 +108,8 @@
       "empty": "Leer",
       "none": "Keine",
       "notSet": "Nicht festgelegt",
+      "firstNameLine": "Vorname: {{name}}",
+      "lastNameLine": "Nachname: {{name}}",
       "alreadyMatches": "Stimmt bereits überein",
       "positionHint": "Die Funktion Ihrer aktuellen Anstellung auf ORCID",
       "identifiersAdded": "Zu Ihren Links hinzugefügt, einer pro Kennung",

@@ -31,10 +31,11 @@ export function useImportFromOrcid() {
           variant: "destructive",
         });
       },
-      onSettled: async () => {
-        // The caller's profile name is searchable inside organizations they belong to.
-        await queryClient.invalidateQueries({ queryKey: orpc.users.getUserProfile.key() });
-        await queryClient.invalidateQueries({ queryKey: orpc.search.globalSearch.key() });
+      // Not awaited, so the dialog is not held until the profile has answered again. The
+      // caller's profile name is searchable inside organizations they belong to.
+      onSettled: () => {
+        void queryClient.invalidateQueries({ queryKey: orpc.users.getUserProfile.key() });
+        void queryClient.invalidateQueries({ queryKey: orpc.search.globalSearch.key() });
       },
     }),
   );

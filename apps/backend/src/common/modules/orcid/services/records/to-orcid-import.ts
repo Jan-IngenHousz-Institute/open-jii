@@ -137,6 +137,8 @@ function toLinks(person: OrcidPersonPayload, notes: OrcidImportNote[]): ProfileL
   let skipped = 0;
   for (const entry of person["researcher-urls"]?.["researcher-url"] ?? []) {
     const url = text(entry.url?.value);
+    // ORCID can list one address twice, from different sources; the first label is kept.
+    if (url !== null && links.some((link) => link.url === url)) continue;
     if (url === null || !isLinkAddress(url) || links.length >= PROFILE_LINKS_MAX) {
       skipped++;
       continue;

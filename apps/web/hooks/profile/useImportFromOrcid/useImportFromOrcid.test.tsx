@@ -2,6 +2,7 @@ import { orpc } from "@/lib/orpc";
 import { createOrcidImportRecord, createUserProfileResponse } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
+import { useQuery } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -23,6 +24,8 @@ describe("useImportFromOrcid", () => {
     });
     const queryClient = createTestQueryClient();
     const profileKey = orpc.users.getUserProfile.queryKey({ input: { id: "user-1" } });
+    // Kept past the test client's zero retention, which could drop it before the invalidation.
+    queryClient.setQueryDefaults(profileKey, { gcTime: Infinity });
     queryClient.setQueryData(profileKey, createUserProfileResponse());
 
     const { result } = renderHook(() => useImportFromOrcid(), { queryClient });
@@ -30,6 +33,38 @@ describe("useImportFromOrcid", () => {
 
     await waitFor(() => expect(queryClient.getQueryState(profileKey)?.isInvalidated).toBe(true));
     expect(vi.mocked(toast)).not.toHaveBeenCalled();
+  });
+
+  it("does not hold the import until the profile has answered again", async () => {
+    server.mount(contract.users.importFromOrcid, {
+      body: { importedAt: "2026-12-15T10:00:00.000Z", fields: ["bio"] },
+    });
+    const profile = server.mount(contract.users.getUserProfile, {
+      body: createUserProfileResponse(),
+      delay: "infinite",
+    });
+    const queryClient = createTestQueryClient();
+    const input = { id: "user-1" };
+    queryClient.setQueryData(
+      orpc.users.getUserProfile.queryKey({ input }),
+      createUserProfileResponse(),
+    );
+
+    const { result } = renderHook(
+      () => {
+        useQuery({ ...orpc.users.getUserProfile.queryOptions({ input }), staleTime: Infinity });
+        return useImportFromOrcid();
+      },
+      { queryClient },
+    );
+    const settled = await Promise.race([
+      result.current.mutateAsync(body).then(() => "settled"),
+      new Promise((resolve) => setTimeout(() => resolve("held"), 1000)),
+    ]);
+
+    expect(settled).toBe("settled");
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(profile.callCount).toBe(1));
   });
 
   it.each([

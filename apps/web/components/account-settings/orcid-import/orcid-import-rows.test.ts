@@ -94,6 +94,21 @@ describe("orcidImportRows", () => {
       });
     });
 
+    it("shows each side's two parts when the same full name is split differently", () => {
+      const saved = { ...FILLED, firstName: "Ana Maria", lastName: "Silva" };
+
+      expect(
+        row("name", saved, { name: { firstName: "Ana", lastName: "Maria Silva" } }),
+      ).toMatchObject({
+        state: "importable",
+        current: { kind: "nameParts", firstName: "Ana Maria", lastName: "Silva" },
+        fromOrcid: { kind: "nameParts", firstName: "Ana", lastName: "Maria Silva" },
+      });
+      expect(
+        row("name", saved, { name: { firstName: "Ana Maria", lastName: "Silva" } }),
+      ).toMatchObject({ state: "matches", current: { kind: "text", text: "Ana Maria Silva" } });
+    });
+
     it("cannot be ticked with an incomplete name, and shows what ORCID holds", () => {
       const name = row("name", FILLED, { name: null }, [
         { field: "name", reason: "incomplete_name", onOrcid: "Josiah" },
@@ -376,6 +391,17 @@ describe("orcidImportRows", () => {
       });
     });
 
+    it("already matches when the saved websites equal ORCID's, with an identifier first", () => {
+      const lab = { label: "Lab", url: "https://example.org/lab" };
+      const saved = { ...EMPTY, links: [{ label: "My Scopus", url: scopus.url }, lab] };
+      const record = { links: [lab], identifiers: [scopus] };
+
+      expect(row("links", saved, record)).toMatchObject({ state: "matches", removes: [] });
+      expect(
+        defaultTicks(saved, createOrcidImportPreview({ record: createOrcidImportRecord(record) })),
+      ).not.toContain("links");
+    });
+
     it("offers nothing more once an address that is both a website and an identifier is saved", () => {
       const both = { links: [{ label: "Profile", url: scopus.url }], identifiers: [scopus] };
       const saved = { ...EMPTY, links: [{ label: "Profile", url: scopus.url }] };
@@ -388,6 +414,14 @@ describe("orcidImportRows", () => {
       );
       expect(ticks).not.toContain("links");
       expect(ticks).not.toContain("identifiers");
+    });
+
+    it("says ORCID's websites fill the links when they replace five own links", () => {
+      const full = { ...FILLED, links: [1, 2, 3, 4, 5].map(link) };
+      const five = { links: [6, 7, 8, 9, 10].map(link), identifiers: [scopus] };
+
+      expect(row("identifiers", full, five, [], true)?.notes).toEqual([{ kind: "orcidLinksFull" }]);
+      expect(row("identifiers", full, five, [], false)?.notes).toEqual([{ kind: "linksFull" }]);
     });
 
     it("says the profile holds five links when the saved links are full", () => {

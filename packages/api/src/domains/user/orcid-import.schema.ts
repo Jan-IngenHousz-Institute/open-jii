@@ -144,9 +144,9 @@ export function splitSavedLinks(
 
 /**
  * The links an import writes. Saved links are never dropped for room or for a repeated address:
- * a ticked Links row replaces only the profile's own links, and the saved identifier links keep
- * their places and labels. ORCID's websites take what is left of the places, then Other
- * identifiers adds the missing identifiers.
+ * a ticked Links row replaces only the profile's own links with ORCID's websites, in ORCID's
+ * order, and each saved identifier link keeps its label and goes back to the index it had, or to
+ * the end of a shorter list. Other identifiers then adds the missing identifiers at the end.
  */
 export function importedLinks(
   saved: ProfileLink[],
@@ -157,11 +157,12 @@ export function importedLinks(
     return [...saved, ...(ticked.identifiers ? fitting(saved, record.identifiers) : [])];
   }
   const { identifierLinks } = splitSavedLinks(saved, record.identifiers);
-  const websites = fitting(identifierLinks, record.links);
-  const identifiers = ticked.identifiers
-    ? fitting([...identifierLinks, ...websites], record.identifiers)
-    : [];
-  return [...websites, ...identifierLinks, ...identifiers];
+  const links = fitting(identifierLinks, record.links);
+  const kept = new Set(identifierLinks);
+  saved.forEach((link, index) => {
+    if (kept.has(link)) links.splice(Math.min(index, links.length), 0, link);
+  });
+  return [...links, ...(ticked.identifiers ? fitting(links, record.identifiers) : [])];
 }
 
 export type OrcidImportField = z.infer<typeof zOrcidImportField>;

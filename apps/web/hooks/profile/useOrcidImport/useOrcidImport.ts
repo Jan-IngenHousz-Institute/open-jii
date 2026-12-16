@@ -32,8 +32,11 @@ export function useOrcidImport() {
   );
 
   // A copy kept from an earlier opening is never shown, and a failed read is never empty rows.
-  const read: OrcidImportRead =
-    !query.isFetchedAfterMount || query.isFetching
+  // A read waiting for the network to come back is shown as failed, with the copy it would
+  // otherwise leave in place hidden.
+  const read: OrcidImportRead = query.isPaused
+    ? { status: "failed" }
+    : !query.isFetchedAfterMount || query.isFetching
       ? { status: "reading" }
       : query.isError
         ? isOrcidUnavailable(query.error)

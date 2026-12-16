@@ -419,6 +419,28 @@ describe("toOrcidImport", () => {
       ]);
       expect(read.notes).toEqual([{ field: "links", reason: "left_out", count: 4 }]);
     });
+
+    it("takes an address ORCID lists twice once, under its first label, without using a place", () => {
+      const read = map({
+        "researcher-urls": {
+          "researcher-url": [
+            url(1),
+            { "url-name": "Again", url: { value: "https://example.org/1" } },
+            url(2),
+            url(3),
+            url(4),
+            url(5),
+          ],
+        },
+      });
+      expect(read.record.links).toEqual(
+        [1, 2, 3, 4, 5].map((n) => ({
+          label: `Page ${n}`,
+          url: `https://example.org/${n}`,
+        })),
+      );
+      expect(read.notes).toEqual([]);
+    });
   });
 
   describe("identifiers", () => {

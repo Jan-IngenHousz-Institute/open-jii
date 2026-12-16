@@ -307,7 +307,7 @@ describe("UserController ORCID import", () => {
         .send({ fields: ["links", "identifiers"], shown: record, expectedLinks: [myScopus] })
         .expect(StatusCodes.OK);
 
-      expect((await row(userId)).links).toEqual([...websites.slice(0, 4), myScopus]);
+      expect((await row(userId)).links).toEqual([myScopus, ...websites.slice(0, 4)]);
     });
 
     it("answers 409 and writes nothing when an identifier hidden since the preview would drop a saved link", async () => {

@@ -12,10 +12,26 @@ const PERSON = `/v3.0/${ID}/person`;
 const EMPLOYMENTS = `/v3.0/${ID}/employments`;
 const CLIENT = { clientId: "APP-TESTCLIENT", clientSecret: "test-client-secret-value" };
 
+// ORCID's answers carry every key of their section, null or empty when the record has nothing.
+const emptyPerson = {
+  name: null,
+  biography: null,
+  "researcher-urls": { "researcher-url": [] },
+  addresses: { address: [] },
+  keywords: { keyword: [] },
+  "external-identifiers": { "external-identifier": [] },
+  path: `/${ID}/person`,
+};
 const person = {
+  ...emptyPerson,
   name: { "given-names": { value: "Josiah" }, "family-name": { value: "Carberry" } },
 };
-const employments = { "affiliation-group": [] };
+const employments = { "affiliation-group": [], path: `/${ID}/employments` };
+// What the service hands on: the keys the mapping reads, without ORCID's own `path`.
+const handedOn = {
+  person: Object.fromEntries(Object.entries(person).filter(([key]) => key !== "path")),
+  employments: { "affiliation-group": [] },
+};
 
 function tokenReplies(...tokens: string[]) {
   const asked: Record<string, string>[] = [];
@@ -83,7 +99,7 @@ describe("OrcidRecordsService", () => {
     const result = await service.read(ID);
 
     assertSuccess(result);
-    expect(result.value).toEqual({ person, employments });
+    expect(result.value).toEqual(handedOn);
     expect(seen).toHaveLength(2);
     for (const headers of seen) {
       expect(headers.authorization).toBeUndefined();
@@ -95,8 +111,8 @@ describe("OrcidRecordsService", () => {
   it("answers a record with nothing public as it came", async () => {
     nock(API)
       .get(PERSON)
-      .reply(200, { name: null, biography: null, keywords: { keyword: [] } });
-    nock(API).get(EMPLOYMENTS).reply(200, { "affiliation-group": [] });
+      .reply(200, { ...emptyPerson, biography: null, addresses: null });
+    nock(API).get(EMPLOYMENTS).reply(200, { "affiliation-group": [], path: null });
 
     const result = await service.read(ID);
 
@@ -159,7 +175,7 @@ describe("OrcidRecordsService", () => {
     const result = await service.read(ID);
 
     assertSuccess(result);
-    expect(result.value).toEqual({ person, employments });
+    expect(result.value).toEqual(handedOn);
     expect(asked).toHaveLength(2);
     expect(nock.pendingMocks()).toEqual([]);
   });
@@ -186,7 +202,7 @@ describe("OrcidRecordsService", () => {
     const result = await service.read(ID);
 
     assertSuccess(result);
-    expect(result.value).toEqual({ person, employments });
+    expect(result.value).toEqual(handedOn);
     expect(nock.pendingMocks()).toEqual([]);
   });
 
@@ -361,7 +377,7 @@ describe("OrcidRecordsService", () => {
       const result = await service.read(ID);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ person, employments });
+      expect(result.value).toEqual(handedOn);
       expect(sent.filter((section) => section === "person")).toHaveLength(2);
       expect(sent.filter((section) => section === "employments")).toHaveLength(1);
       expect(retryWarnings()).toEqual([
@@ -422,7 +438,7 @@ describe("OrcidRecordsService", () => {
       const result = await service.read(ID);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ person, employments });
+      expect(result.value).toEqual(handedOn);
       expect(asked).toHaveLength(2);
       expect(authorizations).toEqual(["Bearer token-one", "Bearer token-one", "Bearer token-two"]);
       expect(nock.pendingMocks()).toEqual([]);
@@ -435,11 +451,17 @@ describe("OrcidRecordsService", () => {
       ["null", (reply) => reply.reply(200, "null", { "Content-Type": "application/json" })],
       [
         "a malformed list",
-        (reply) => reply.reply(200, { "researcher-urls": { "researcher-url": [null] } }),
+        (reply) =>
+          reply.reply(200, { ...emptyPerson, "researcher-urls": { "researcher-url": [null] } }),
       ],
       [
         "a value of the wrong type",
-        (reply) => reply.reply(200, { name: { "given-names": { value: 42 } } }),
+        (reply) => reply.reply(200, { ...emptyPerson, name: { "given-names": { value: 42 } } }),
+      ],
+      ["a JSON error object", (reply) => reply.reply(200, { error: "maintenance" })],
+      [
+        "a section missing one of its keys",
+        (reply) => reply.reply(200, { ...emptyPerson, keywords: undefined }),
       ],
     ])("answers unavailable for %s, naming only the section", async (_, answerWith) => {
       const error = vi.spyOn(Logger.prototype, "error");
@@ -457,25 +479,31 @@ describe("OrcidRecordsService", () => {
       });
     });
 
-    it("answers unavailable for a malformed employments list", async () => {
+    it.each([
+      [
+        "a malformed list",
+        { "affiliation-group": [{ summaries: [{ "employment-summary": "x" }] }] },
+      ],
+      ["a JSON error object", { error: "maintenance" }],
+    ])("answers unavailable for %s in place of the employments", async (_, body) => {
+      const error = vi.spyOn(Logger.prototype, "error");
       nock(API).get(PERSON).reply(200, person);
-      nock(API)
-        .get(EMPLOYMENTS)
-        .reply(200, { "affiliation-group": [{ summaries: [{ "employment-summary": "x" }] }] });
+      nock(API).get(EMPLOYMENTS).reply(200, body);
 
       const result = await service.read(ID);
 
       assertFailure(result);
       expect(result.error.code).toBe("ORCID_UNAVAILABLE");
+      expect(error).toHaveBeenCalledWith(expect.objectContaining({ section: "employments" }));
     });
 
     it("lets through keys it does not read", async () => {
       nock(API)
         .get(PERSON)
-        .reply(200, { ...person, "last-modified-date": { value: 1 }, path: "/x/person" });
+        .reply(200, { ...person, "last-modified-date": { value: 1 } });
       nock(API)
         .get(EMPLOYMENTS)
-        .reply(200, { ...employments, path: "/x/employments" });
+        .reply(200, { ...employments, "last-modified-date": null });
 
       const result = await service.read(ID);
 

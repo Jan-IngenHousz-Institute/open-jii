@@ -108,6 +108,8 @@
       "empty": "Leeg",
       "none": "Geen",
       "notSet": "Niet ingesteld",
+      "firstNameLine": "Voornaam: {{name}}",
+      "lastNameLine": "Achternaam: {{name}}",
       "alreadyMatches": "Komt al overeen",
       "positionHint": "De functie van je huidige dienstverband op ORCID",
       "identifiersAdded": "Toegevoegd aan je links, één per identificatiecode",

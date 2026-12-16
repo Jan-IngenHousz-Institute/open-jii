@@ -80,6 +80,8 @@ export function OrcidIdCard({
       </div>
       {isImporting && profile ? (
         <OrcidImportDialog
+          // A different iD is a different record: the dialog starts over and reads it.
+          key={orcidId}
           orcidId={orcidId}
           profile={profile}
           onClose={() => setIsImporting(false)}

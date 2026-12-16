@@ -63,6 +63,13 @@ export function OrcidImportValue({
     case "text":
       if (value.text === null || value.text.trim() === "") return emptyLabel();
       return held ? cut(value.text) : value.text;
+    case "nameParts":
+      return (
+        <span className="flex flex-col">
+          <span>{t("settings.OrcidImport.firstNameLine", { name: value.firstName })}</span>
+          <span>{t("settings.OrcidImport.lastNameLine", { name: value.lastName })}</span>
+        </span>
+      );
     case "affiliation":
       if (value.text === null || value.text.trim() === "") return emptyLabel();
       return (

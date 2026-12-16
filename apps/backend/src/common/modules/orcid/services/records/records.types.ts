@@ -9,7 +9,7 @@ import type {
 const zOrcidValue = z.object({ value: z.string().nullish() }).nullish();
 
 /** The subset of ORCID v3.0's `/{iD}/person` answer this module reads. */
-export const zOrcidPersonPayload = z.object({
+const zPersonFields = z.object({
   name: z.object({ "given-names": zOrcidValue, "family-name": zOrcidValue }).nullish(),
   biography: z.object({ content: z.string().nullish() }).nullish(),
   "researcher-urls": z
@@ -58,7 +58,7 @@ const zOrcidEmploymentSummary = z.object({
 });
 
 /** The subset of ORCID v3.0's `/{iD}/employments` answer this module reads. */
-export const zOrcidEmploymentsPayload = z.object({
+const zEmploymentsFields = z.object({
   "affiliation-group": z
     .array(
       z.object({
@@ -70,9 +70,14 @@ export const zOrcidEmploymentsPayload = z.object({
     .nullish(),
 });
 
-export type OrcidPersonPayload = z.infer<typeof zOrcidPersonPayload>;
+// ORCID sends each section's keys even when their values are null or empty, so an answer missing
+// one is not that section: an error object with status 200, say.
+export const zOrcidPersonPayload = zPersonFields.required();
+export const zOrcidEmploymentsPayload = zEmploymentsFields.required();
+
+export type OrcidPersonPayload = z.infer<typeof zPersonFields>;
 export type OrcidEmploymentSummary = z.infer<typeof zOrcidEmploymentSummary>;
-export type OrcidEmploymentsPayload = z.infer<typeof zOrcidEmploymentsPayload>;
+export type OrcidEmploymentsPayload = z.infer<typeof zEmploymentsFields>;
 
 /** The two sections of a public record, as ORCID answered them. */
 export interface OrcidRecordPayloads {

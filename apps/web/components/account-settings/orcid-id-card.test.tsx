@@ -79,6 +79,32 @@ describe("<OrcidIdCard />", () => {
     expect(card.queryByText("settings.OrcidIdCard.importHelp")).toBeNull();
   });
 
+  it("starts the open dialog over, reading again, when the iD is replaced", async () => {
+    const user = userEvent.setup();
+    const read = server.mount(contract.users.getOrcidImport, { body: createOrcidImportPreview() });
+    const { container, rerender } = render(
+      <OrcidIdCard orcidId="0000-0002-1825-0097" orcidImportedAt={null} profile={PROFILE} />,
+    );
+    await user.click(
+      within(container).getByRole("button", { name: "settings.OrcidIdCard.importButton" }),
+    );
+    expect(await within(await screen.findByRole("dialog")).findByRole("table")).toBeInTheDocument();
+    expect(read.callCount).toBe(1);
+
+    rerender(
+      <OrcidIdCard orcidId="0000-0000-0000-0000" orcidImportedAt={null} profile={PROFILE} />,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("settings.OrcidImport.reading")).toBeInTheDocument();
+    await waitFor(() => expect(read.callCount).toBe(2));
+    expect(await within(dialog).findByRole("table")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /orcid\.org/ })).toHaveAttribute(
+      "href",
+      "https://orcid.org/0000-0000-0000-0000",
+    );
+  });
+
   it("opens the import dialog, and returns focus to the button when it closes", async () => {
     const user = userEvent.setup();
     const read = server.mount(contract.users.getOrcidImport, { body: createOrcidImportPreview() });
