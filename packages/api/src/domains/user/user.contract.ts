@@ -2,6 +2,11 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  zImportFromOrcidBody,
+  zImportFromOrcidResponse,
+  zOrcidImportPreview,
+} from "./orcid-import.schema.ts";
+import {
   zCreateInvitationBody,
   zCreateUserProfileBody,
   zCreateUserProfileResponse,
@@ -36,6 +41,23 @@ export const userContract = {
     .route({ method: "GET", path: "/api/v1/users/{id}/profile", successStatus: 200 })
     .input(zUserIdPathParam)
     .output(zUserProfileResponse),
+  /**
+   * What the caller's own public ORCID record offers for their profile, read afresh. 404 when
+   * no ORCID account is connected, 403 for a deactivated profile, 503 when ORCID cannot be
+   * reached.
+   */
+  getOrcidImport: oc
+    .route({ method: "GET", path: "/api/v1/users/me/orcid-import", successStatus: 200 })
+    .output(zOrcidImportPreview),
+  /**
+   * Copies the named fields from the caller's ORCID record, read again here. The values come
+   * from that read, never from the body; `shown` only refuses with 409 a write of values the
+   * caller did not see.
+   */
+  importFromOrcid: oc
+    .route({ method: "POST", path: "/api/v1/users/me/orcid-import", successStatus: 200 })
+    .input(zImportFromOrcidBody)
+    .output(zImportFromOrcidResponse),
   deleteUser: oc
     .route({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 })
     .input(zUserIdPathParam)

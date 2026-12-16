@@ -162,7 +162,17 @@ export function createSyntaxLinter(delay = 500) {
   );
 }
 
+export type EditorAction = (
+  text: string,
+  range: { from: number; to: number },
+  insert?: string,
+  focus?: boolean,
+) => boolean;
 export interface CodeEditorProps {
+  action?: React.RefObject<EditorAction | null> & {
+    pending?: { text: string; range: { from: number; to: number }; focus?: boolean };
+  };
+  extraExtensions?: Extension[];
   value: string;
   onChange?: (value: string) => void;
   language: CodeLanguage;
@@ -201,6 +211,8 @@ export function CodeEditorView({
   density,
   lintSource,
   lintDelay = 300,
+  action,
+  extraExtensions,
   syntaxLinting = false,
   commandInputPlaceholder,
   basicSetup: basicSetupOverrides,
@@ -217,7 +229,12 @@ export function CodeEditorView({
   }, []);
 
   const extensions = useMemo(() => {
-    const exts: Extension[] = [getLanguageExtension(language), EditorView.lineWrapping, baseTheme];
+    const exts: Extension[] = [
+      ...(extraExtensions ?? []),
+      getLanguageExtension(language),
+      EditorView.lineWrapping,
+      baseTheme,
+    ];
 
     const hasLinting = !!(lintSource ?? syntaxLinting);
     if (hasLinting) {
@@ -254,6 +271,7 @@ export function CodeEditorView({
     return exts;
   }, [
     language,
+    extraExtensions,
     lintSource,
     syntaxLinting,
     lintDelay,
@@ -267,11 +285,36 @@ export function CodeEditorView({
 
   const handleCreateEditor = useCallback(
     (view: EditorView) => {
+      if (action)
+        action.current = (text, { from, to }, insert, focus = true) => {
+          if (
+            !view.dom.isConnected ||
+            view.state.doc.toString() !== text ||
+            (view.state.readOnly && insert !== undefined)
+          )
+            return false;
+          view.dispatch({
+            changes: insert === undefined ? undefined : { from, to, insert },
+            selection: { anchor: from, head: insert === undefined ? to : from + insert.length },
+            scrollIntoView: focus,
+            userEvent: insert === undefined ? "select" : "input.complete",
+          });
+          if (focus) view.focus();
+          // Preview navigation must keep both keyboard focus and the page in place.
+          else
+            view.scrollDOM.scrollTop = view.lineBlockAt(from).top - view.scrollDOM.clientHeight / 2;
+          return true;
+        };
+      if (action?.pending) {
+        const { text, range, focus } = action.pending;
+        action.pending = undefined;
+        action.current?.(text, range, undefined, focus);
+      }
       if (hasLinting) {
         setTimeout(() => forceLinting(view), 100);
       }
     },
-    [hasLinting],
+    [action, hasLinting],
   );
 
   const {

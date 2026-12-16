@@ -39,6 +39,7 @@ export function NewProtocolForm() {
   const locale = useLocale();
   const browserSupport = useIotBrowserSupport();
 
+  const raw = useRef<string | undefined>(undefined);
   const isCodeValidRef = useRef(true);
   const [hasFormData, setHasFormData] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -112,6 +113,7 @@ export function NewProtocolForm() {
       <CodeTestStep
         {...props}
         browserSupport={browserSupport}
+        raw={raw}
         setIsCodeValid={(v: boolean) => {
           isCodeValidRef.current = v;
         }}
@@ -157,7 +159,7 @@ export function NewProtocolForm() {
 
   function onSubmit(data: NewProtocolFormValues) {
     const code = zJsonValue.optional().parse(data.code);
-    if (code === undefined) return;
+    if (!isCodeValidRef.current || code === undefined) return;
 
     setIsSubmitting(true);
     createProtocol({

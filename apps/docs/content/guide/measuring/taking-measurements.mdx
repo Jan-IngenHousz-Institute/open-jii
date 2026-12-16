@@ -25,6 +25,17 @@ analysis steps appear.
    **Discard & retry** to measure again.
 7. Check **Recent** for the saved reading and its sync state.
 
+When you choose an experiment, the app uses its pinned workbook version
+for the time estimate when available. It uses a rough estimate for steps
+whose duration depends on the device.
+
+For MultispeQ scans, compare the scheduled time with the elapsed clock.
+The schedule lists pulses, pre-illumination and waits. The clock
+keeps running while you open or close the clamp and while the device sends
+data. Follow the device prompts even if the elapsed time exceeds the estimate.
+When you retry a failed device, its clock and the round clock start again.
+Successful readings from the previous round stay available.
+
 Workbook branches are evaluated on the device and may skip ahead or return to an
 earlier step. Question-only flows finish without a device reading.
 

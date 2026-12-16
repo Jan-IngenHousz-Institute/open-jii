@@ -9,6 +9,7 @@ import { useWorkbookUpdate } from "@/hooks/workbook/useWorkbookUpdate/useWorkboo
 import { orpc } from "@/lib/orpc";
 import { matchQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { WorkbookScope, pruneProtocolDrafts } from "~/lib/protocol-code-registry";
 import { parseApiError } from "~/util/apiError";
 
 import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
@@ -79,6 +80,12 @@ export function WorkbookDraftEditor({
   }, [id, queryClient]);
 
   const [cells, setCells] = useState<WorkbookCell[]>(initialCells);
+  useLayoutEffect(() => {
+    pruneProtocolDrafts(
+      id,
+      cells.flatMap((c) => (c.type === "protocol" ? [c.payload.protocolId] : [])),
+    );
+  }, [id, cells]);
 
   const [promptedQuestionId, setPromptedQuestionId] = useState<string | undefined>();
   const questionResolverRef = useRef<((answer: string | undefined) => void) | null>(null);
@@ -169,6 +176,7 @@ export function WorkbookDraftEditor({
     stopExecution,
     clearOutputs,
   } = useWorkbookExecution({
+    workbookId: id,
     cells,
     onCellsChange: handleCellsChange,
     onPromptQuestion: handlePromptQuestion,
@@ -198,29 +206,31 @@ export function WorkbookDraftEditor({
   }, [cells, clearOutputs, t]);
 
   return (
-    <WorkbookEditor
-      cells={cells}
-      onCellsChange={handleCellsChange}
-      readOnly={!canEdit}
-      title={name}
-      executionStates={executionStates}
-      isConnected={isConnected}
-      isConnecting={isConnecting}
-      connectedDevices={connectedDevices}
-      sensorFamily={sensorFamily}
-      onSensorFamilyChange={setSensorFamily}
-      connectionType={connectionType}
-      onConnectionTypeChange={setConnectionType}
-      isRunningAll={isRunningAll}
-      onConnect={connect}
-      onDisconnect={disconnect}
-      onDisconnectDevice={disconnectDevice}
-      onRunAll={runAll}
-      onStopExecution={stopExecution}
-      onClearOutputs={handleClearOutputs}
-      onRunCell={handleRunCell}
-      promptedQuestionId={promptedQuestionId}
-      onQuestionAnswered={handleQuestionAnswered}
-    />
+    <WorkbookScope.Provider value={id}>
+      <WorkbookEditor
+        cells={cells}
+        onCellsChange={handleCellsChange}
+        readOnly={!canEdit}
+        title={name}
+        executionStates={executionStates}
+        isConnected={isConnected}
+        isConnecting={isConnecting}
+        connectedDevices={connectedDevices}
+        sensorFamily={sensorFamily}
+        onSensorFamilyChange={setSensorFamily}
+        connectionType={connectionType}
+        onConnectionTypeChange={setConnectionType}
+        isRunningAll={isRunningAll}
+        onConnect={connect}
+        onDisconnect={disconnect}
+        onDisconnectDevice={disconnectDevice}
+        onRunAll={runAll}
+        onStopExecution={stopExecution}
+        onClearOutputs={handleClearOutputs}
+        onRunCell={handleRunCell}
+        promptedQuestionId={promptedQuestionId}
+        onQuestionAnswered={handleQuestionAnswered}
+      />
+    </WorkbookScope.Provider>
   );
 }

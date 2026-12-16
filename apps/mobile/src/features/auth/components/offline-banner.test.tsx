@@ -36,7 +36,7 @@ describe("OfflineBanner", () => {
   });
 
   it("links to the status page", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     render(<OfflineBanner online={false} checking={false} onRetry={vi.fn()} />);
 
     fireEvent.press(screen.getByText(common.checkStatusPage));

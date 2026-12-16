@@ -420,6 +420,8 @@ export const profiles = pgTable("profiles", {
   avatarUrl: varchar("avatar_url", { length: 500 }),
   position: varchar("position", { length: 120 }),
   affiliation: varchar("affiliation", { length: 200 }),
+  // Bare ROR identifier of the affiliation; cleared whenever the affiliation text changes.
+  affiliationRor: varchar("affiliation_ror", { length: 9 }),
   // ISO 3166-1 alpha-2 code.
   country: varchar("country", { length: 2 }),
   links: postgresJsJsonb("links")
@@ -433,6 +435,7 @@ export const profiles = pgTable("profiles", {
   activated: boolean("activated").default(true).notNull(),
   deletedAt: timestamp("deleted_at"),
   whatsNewLastSeenAt: timestamp("whats_new_last_seen_at"),
+  orcidImportedAt: timestamp("orcid_imported_at"),
   userId: uuid("user_id")
     .references(() => users.id)
     .unique()

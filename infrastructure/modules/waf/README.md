@@ -42,24 +42,25 @@ module "backend_waf" {
 
 ## Inputs
 
-| Name                           | Description                                                                                                                | Type           | Default  | Required |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
-| `service_name`                 | Base name for the service                                                                                                  | `string`       | none     | yes      |
-| `environment`                  | Environment name                                                                                                           | `string`       | none     | yes      |
-| `rate_limit_action`            | Action for requests over the general or read limit. Options are `block` and `count`.                                       | `string`       | `block`  | no       |
-| `rate_limit`                   | Requests per 5-min window per IP                                                                                           | `number`       | `500`    | no       |
-| `read_rate_limit`              | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out  | `object`       | `null`   | no       |
-| `enable_mcp_rate_limit`        | Enable the Authorization and source IP rate rules for `POST /mcp`                                                          | `bool`         | `false`  | no       |
-| `mcp_rate_limit`               | Blocking limit for `POST /mcp` per lowercased Authorization header value in a 60-second window                             | `number`       | `60`     | no       |
-| `mcp_ip_rate_limit`            | Limit for `POST /mcp` per source IP in a 60-second window                                                                  | `number`       | `600`    | no       |
-| `protected_request_headers`    | Lowercase header names whose values WAF replaces in the web ACL's outputs                                                  | `list(string)` | `[]`     | no       |
-| `blocked_countries`            | ISO 3166-1 alpha-2 country codes to block                                                                                  | `list(string)` | `[]`     | no       |
-| `log_retention_days`           | Days to retain WAF logs                                                                                                    | `number`       | `365`    | no       |
-| `enable_bot_control`           | Enable AWS Bot Control rule set                                                                                            | `bool`         | `false`  | no       |
-| `bot_control_inspection_level` | `COMMON` or `TARGETED`                                                                                                     | `string`       | `COMMON` | no       |
-| `large_body_bypass_routes`     | Routes that bypass body size restrictions                                                                                  | `list(object)` | `[]`     | no       |
-| `allow_page_regeneration`      | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent | `bool`         | `false`  | no       |
-| `tags`                         | Tags to apply to resources                                                                                                 | `map(string)`  | `{}`     | no       |
+| Name                               | Description                                                                                                                                                    | Type           | Default  | Required |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | -------- |
+| `service_name`                     | Base name for the service                                                                                                                                      | `string`       | none     | yes      |
+| `environment`                      | Environment name                                                                                                                                               | `string`       | none     | yes      |
+| `rate_limit_action`                | Action for requests over the general or read limit. Options are `block` and `count`.                                                                           | `string`       | `block`  | no       |
+| `rate_limit`                       | Requests per 5-min window per IP                                                                                                                               | `number`       | `500`    | no       |
+| `read_rate_limit`                  | A higher `limit` for GET and POST requests on `path_regex`, which must match no write route; `rate_limit` leaves them out                                      | `object`       | `null`   | no       |
+| `enable_mcp_rate_limit`            | Enable the Authorization and source IP rate rules for `POST /mcp`                                                                                              | `bool`         | `false`  | no       |
+| `mcp_rate_limit`                   | Blocking limit for `POST /mcp` per lowercased Authorization header value in a 60-second window                                                                 | `number`       | `60`     | no       |
+| `mcp_ip_rate_limit`                | Limit for `POST /mcp` per source IP in a 60-second window                                                                                                      | `number`       | `600`    | no       |
+| `protected_request_headers`        | Lowercase header names whose values WAF replaces in the web ACL's outputs                                                                                      | `list(string)` | `[]`     | no       |
+| `blocked_countries`                | ISO 3166-1 alpha-2 country codes to block                                                                                                                      | `list(string)` | `[]`     | no       |
+| `log_retention_days`               | Days to retain WAF logs                                                                                                                                        | `number`       | `365`    | no       |
+| `enable_bot_control`               | Enable AWS Bot Control rule set                                                                                                                                | `bool`         | `false`  | no       |
+| `bot_control_inspection_level`     | `COMMON` or `TARGETED`                                                                                                                                         | `string`       | `COMMON` | no       |
+| `large_body_bypass_routes`         | Routes that bypass body size restrictions                                                                                                                      | `list(object)` | `[]`     | no       |
+| `count_generic_rfi_query_and_body` | On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252). | `bool`         | `false`  | no       |
+| `allow_page_regeneration`          | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent                                     | `bool`         | `false`  | no       |
+| `tags`                             | Tags to apply to resources                                                                                                                                     | `map(string)`  | `{}`     | no       |
 
 ## Outputs
 

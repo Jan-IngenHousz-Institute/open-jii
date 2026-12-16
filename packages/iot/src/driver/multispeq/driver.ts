@@ -8,7 +8,6 @@
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import {
-  stringifyIfObject,
   tryParseJson,
   extractChecksum,
   addLineEnding,
@@ -26,15 +25,10 @@ import type {
   MultispeqDeviceInfo,
 } from "./interface.ts";
 import { resolveCommandTimeoutMs } from "./multispeq-protocol-estimator.ts";
+import { serializeMeasurement } from "./serialize.ts";
 
 function settle(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Truncate long commands (e.g. full protocol JSON) so logs stay readable. */
-function summarizeCommand(commandStr: string, maxLength = 120): string {
-  if (commandStr.length <= maxLength) return commandStr;
-  return `${commandStr.slice(0, maxLength)}… (${commandStr.length} chars)`;
 }
 
 /**
@@ -45,6 +39,8 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
   override readonly family: SensorFamily = "multispeq";
 
   private dataBuffer: string[] = [];
+  private readingIdentity = false;
+  private optionalLineEnding = false;
   private bufferLength = 0;
 
   /** Base response timeout (ms) used for short console commands. */
@@ -66,6 +62,11 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
   }
 
   private handleDataReceived(data: string): void {
+    if (this.optionalLineEnding) {
+      this.optionalLineEnding = data === "\r";
+      data = data.replace(/^\r?\n/, "");
+      if (!data || this.optionalLineEnding) return;
+    }
     // Buffer data until we receive a complete message (ends with newline)
     this.dataBuffer.push(data);
 
@@ -85,7 +86,10 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
     }
 
     if (!data.endsWith("\n")) {
-      return;
+      if (!this.readingIdentity || !data.trimEnd().endsWith("}")) return;
+      const parsed = tryParseJson(this.dataBuffer.join(""));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+      this.optionalLineEnding = true;
     }
 
     // Process complete message
@@ -124,19 +128,22 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
 
     const timeoutMs = options?.timeoutMs ?? resolveCommandTimeoutMs(command, this.defaultTimeout);
 
+    const commandWithEnding =
+      typeof command === "string"
+        ? addLineEnding(command, MULTISPEQ_FRAMING.LINE_ENDING)
+        : serializeMeasurement(command);
     // Serialize commands so responses are never mismatched
     return this.commandQueue.enqueue(async () => {
       const startedAt = Date.now();
       try {
         // Send command
-        const commandStr = stringifyIfObject(command);
-        const commandWithEnding = addLineEnding(commandStr, MULTISPEQ_FRAMING.LINE_ENDING);
+        this.readingIdentity = command === MULTISPEQ_COMMANDS.DEVICE_INFO;
 
         if (!this.transport) {
           throw new Error("Transport not initialized");
         }
 
-        this.log.debug("tx", { command: summarizeCommand(commandStr), timeoutMs });
+        this.log.debug("tx", { chars: commandWithEnding.length, timeoutMs });
         // Resync barrier: drop any bytes still buffered from a previous command
         // (e.g. a partial frame left by one that timed out or was cancelled)
         // before sending this one. Commands are serialized, so whatever is
@@ -228,7 +235,12 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
     const result = await this.execute<Record<string, unknown>>(MULTISPEQ_COMMANDS.DEVICE_INFO, {
       timeoutMs: MULTISPEQ_FRAMING.IDENTITY_TIMEOUT,
     });
-    if (result.success && typeof result.data === "object") {
+    if (
+      result.success &&
+      result.data &&
+      typeof result.data === "object" &&
+      !Array.isArray(result.data)
+    ) {
       const data = result.data;
       const batteryRaw = data.device_battery;
       const battery =
@@ -253,7 +265,6 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
       family: this.family,
       name: typeof info.device_name === "string" ? info.device_name : undefined,
       deviceId: info.device_id,
-      firmwareVersion: info.device_version,
       batteryPercent: info.device_battery,
       raw: info,
     };
@@ -265,6 +276,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
         clearTimeout(timeout);
         this.emitter.off("receivedReplyFromDevice", handler);
         this.pendingAbort = undefined;
+        this.readingIdentity = false;
       };
 
       const timeout = setTimeout(() => {

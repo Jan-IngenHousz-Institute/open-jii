@@ -261,7 +261,7 @@ describe("RegistrationScreen", () => {
   });
 
   it("opens the terms and conditions on the web", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     render(<RegistrationScreen />);
 
     fireEvent.press(screen.getByText(auth.registration.readTerms));

@@ -2,7 +2,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useIsFocused } from "expo-router";
 import { useNavigation } from "expo-router";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, InteractionManager, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { MeasurementsDayHeader } from "~/features/recent-measurements/components/measurements-day-header";
 import { MeasurementsHeaderActions } from "~/features/recent-measurements/components/measurements-header-actions";
 import { MeasurementsListEmpty } from "~/features/recent-measurements/components/measurements-list-empty";
@@ -77,12 +77,12 @@ export function RecentMeasurementsScreen() {
   // See OJD-1470.
   const [listReady, setListReady] = useState(false);
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => setListReady(true));
+    const idle = requestIdleCallback(() => setListReady(true));
     // Fallback so a never-cleared interaction handle can't strand the list
     // behind the spinner; 500 ms still clears most tab transitions first.
     const fallback = setTimeout(() => setListReady(true), 500);
     return () => {
-      task.cancel();
+      cancelIdleCallback(idle);
       clearTimeout(fallback);
     };
   }, []);

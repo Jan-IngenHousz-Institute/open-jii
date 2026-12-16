@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { Check, Pencil, X } from "lucide-react";
-import type { ChangeEvent, FocusEvent, KeyboardEvent } from "react";
+import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 
@@ -24,6 +24,8 @@ interface BaseProps {
   icon?: LucideIcon;
   emphasized?: boolean;
   readOnly?: boolean;
+  /** Shown beside the value and outside the line that opens the editor, such as a link. */
+  adornment?: ReactNode;
 }
 
 type InlineEditableProfileFieldProps = BaseProps &
@@ -47,6 +49,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     icon: Icon,
     emphasized = false,
     readOnly = false,
+    adornment,
   } = props;
   const { t } = useTranslation("account");
   const inputId = useId();
@@ -235,6 +238,8 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
         isEmpty ? "text-muted-foreground" : "text-foreground",
         isEmpty && !Icon && "italic",
         emphasized && !isEmpty && "font-medium",
+        // A multiline value shows its line breaks, as typed or imported.
+        multiline && "whitespace-pre-line",
       )}
     >
       {displayValue}
@@ -256,35 +261,27 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     </span>
   );
 
-  if (readOnly) {
-    return (
-      <div
-        className={cn(
-          "flex w-full items-start gap-4 rounded-md border border-transparent px-3 text-left",
-          Icon ? "py-2" : "py-3",
-        )}
-      >
-        {content}
-      </div>
-    );
-  }
-
-  if (Icon) {
-    return (
-      <Button
-        ref={openerRef}
-        type="button"
-        variant="ghost"
-        className="group flex h-auto w-full items-start justify-between gap-3 whitespace-normal px-3 py-2 text-left font-normal"
-        onClick={startEditing}
-      >
-        {content}
-        <Pencil className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-      </Button>
-    );
-  }
-
-  return (
+  const line = readOnly ? (
+    <div
+      className={cn(
+        "flex w-full items-start gap-4 rounded-md border border-transparent px-3 text-left",
+        Icon ? "py-2" : "py-3",
+      )}
+    >
+      {content}
+    </div>
+  ) : Icon ? (
+    <Button
+      ref={openerRef}
+      type="button"
+      variant="ghost"
+      className="group flex h-auto w-full items-start justify-between gap-3 whitespace-normal px-3 py-2 text-left font-normal"
+      onClick={startEditing}
+    >
+      {content}
+      <Pencil className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+    </Button>
+  ) : (
     <Button
       ref={openerRef}
       type="button"
@@ -297,5 +294,14 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
       {content}
       <Pencil className="text-muted-foreground mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
     </Button>
+  );
+
+  if (!adornment) return line;
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0">{line}</div>
+      <div className="shrink-0">{adornment}</div>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner-native";
 import { useConnectedDevices } from "~/features/connection/hooks/use-device-connection";
 import { useMultiScanner } from "~/features/connection/hooks/use-multi-scanner";
@@ -23,20 +23,15 @@ import { trackProductEvent } from "~/shared/observability/product-events";
 import type { Device } from "~/shared/types/device";
 
 import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
+import { runnable } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("measurement-capture");
 
 interface ResolvedTarget {
+  family?: unknown;
   command: string | object;
   protocolId?: string;
   protocolName?: string;
-}
-
-function isRunnableProtocolCode(code: unknown): code is Record<string, unknown>[] {
-  return (
-    Array.isArray(code) &&
-    code.every((item) => typeof item === "object" && item !== null && !Array.isArray(item))
-  );
 }
 
 // Resolves a dispatch target's payload from its hydrated flow node (protocol
@@ -53,10 +48,15 @@ function resolveTargetPayload(node: FlowNode | undefined): ResolvedTarget | Erro
     }
   }
   const code = content.protocol?.code;
-  if (!content.protocolId || !isRunnableProtocolCode(code) || code.length === 0) {
+  if (!content.protocolId || !runnable(code, content.protocol?.family)) {
     return new Error("Protocol code is unavailable for this dispatch target");
   }
-  return { command: code, protocolId: content.protocolId, protocolName: content.protocol?.name };
+  return {
+    command: code,
+    family: content.protocol?.family,
+    protocolId: content.protocolId,
+    protocolName: content.protocol?.name,
+  };
 }
 
 // View-model for MeasurementNode: owns the multi-scan lifecycle so the
@@ -66,10 +66,13 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const { t } = useTranslation("measurementFlow");
   // Resolved once at flow-load (hydrateFlowNodes): snapshot code + cell name.
   const protocol = content.protocol;
-  const runnableProtocol =
-    protocol && isRunnableProtocolCode(protocol.code)
-      ? { ...protocol, code: protocol.code }
-      : undefined;
+  const runnableProtocol = useMemo(
+    () =>
+      protocol && runnable(protocol.code, protocol.family)
+        ? { ...protocol, code: protocol.code }
+        : undefined,
+    [protocol],
+  );
   const {
     executeScanAll,
     executeScanAssignments,
@@ -92,11 +95,8 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const activePlan =
     nodeId && devicePlan?.some((p) => p.targetCellId === nodeId) ? devicePlan : undefined;
   const openDeviceSheet = useDeviceSheetStore((s) => s.open);
-  // Primary's live progress (legacy mirrors); the round shares one protocol so
-  // the estimate applies to every device.
   const scanProgress = useScannerCommandExecutorStore((s) => s.progress);
   const scanStartedAt = useScannerCommandExecutorStore((s) => s.scanStartedAt);
-  const estimatedMs = useScannerCommandExecutorStore((s) => s.estimatedMs);
 
   // Successes accumulated across retry rounds of one Multi-scan: a device
   // that already returned a result is not re-scanned when the user retries
@@ -116,24 +116,21 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const cancelAllRef = useRef(cancelAll);
   cancelAllRef.current = cancelAll;
 
-  // Re-entry guard: the liveness probe is awaited before executeScanAll flips
-  // isScanning, so without this a double-tap could launch two scans.
-  const isStartingRef = useRef(false);
+  // Cover the liveness probe as well as the mutation. A cancelled attempt can
+  // finish after the next one has started, including the driver's cancel call.
+  const active = useRef({ pending: false });
+  const cancelScan = () => {
+    const cancelled = { pending: false };
+    active.current = cancelled;
+    successesRef.current = [];
+    assignmentMetaRef.current = {};
+    void cancelAllRef.current().finally(() => {
+      if (active.current === cancelled) resetScanRef.current();
+    });
+  };
 
-  // When every device unexpectedly disconnects mid-scan, abort the in-flight
-  // commands before resetting (resetting first surfaces a raw transport error
-  // instead of the coherent cancelled path), then reset for a clean retry.
   useEffect(() => {
-    if (devices.length === 0 && isScanning) {
-      successesRef.current = [];
-      void (async () => {
-        try {
-          await cancelAllRef.current();
-        } finally {
-          resetScanRef.current();
-        }
-      })();
-    }
+    if (devices.length === 0 && isScanning) cancelScan();
   }, [devices.length, isScanning]);
 
   const completeWithSuccesses = () => {
@@ -211,8 +208,9 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   };
 
   const startScan = async () => {
-    if (isScanning || isStartingRef.current) return;
-    isStartingRef.current = true;
+    if (isScanning || active.current.pending) return;
+    const attempt = { pending: true };
+    active.current = attempt;
     try {
       if (devices.length === 0) {
         trackProductEvent("measurement:scan_block", { reason: "no_device" });
@@ -237,6 +235,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
       // The cached device list is polled (~3s) and lags a real drop; probe the
       // live connections first so we fail with a reconnect prompt, not a long hang.
       const { data: liveDevices } = await refetchConnectedDevices();
+      if (active.current !== attempt) return;
       if (!liveDevices || liveDevices.length === 0) {
         log.warn("scan blocked: no device connected");
         trackProductEvent("measurement:scan_block", { reason: "device_disconnected" });
@@ -265,6 +264,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         } else {
           return; // unreachable: guarded above
         }
+        if (active.current !== attempt) return;
         successesRef.current = [
           ...successesRef.current.filter(
             (s) => !round.successes.some((r) => r.device.id === s.device.id),
@@ -307,6 +307,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         // Mixed round: the partial-failure state in MeasurementNode offers
         // continue-with-successful / retry-failed.
       } catch (error) {
+        if (active.current !== attempt) return;
         log.error("scan error", { err: (error as Error)?.message });
         trackProductEvent("measurement:scan_fail", {
           reason: "scan_error",
@@ -316,22 +317,8 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         toast.error(t("measurementFlow:measurementNode.toast.scanError"));
       }
     } finally {
-      isStartingRef.current = false;
+      attempt.pending = false;
     }
-  };
-
-  const cancelScan = () => {
-    successesRef.current = [];
-    assignmentMetaRef.current = {};
-    // Await the cancel before resetting so the commands settle as
-    // "Measurement cancelled", not a raw error the scan catch would misread.
-    void (async () => {
-      try {
-        await cancelAllRef.current();
-      } finally {
-        resetScanRef.current();
-      }
-    })();
   };
 
   return {
@@ -349,6 +336,5 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
     navigateToQuestionFromOverview,
     scanProgress,
     scanStartedAt,
-    estimatedMs,
   };
 }

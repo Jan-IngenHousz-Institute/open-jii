@@ -1,14 +1,4 @@
-/**
- * MultispeQ protocol duration estimation. Derives a rough upper-ish runtime from
- * the protocol JSON so callers can size a response timeout (and show an ETA)
- * without the device reporting one. See OJD-1565.
- *
- * Timing model (shared with apps/web's pipeline.ts): a phase with N pulses, K
- * detector channels and D µs pulse_distance lasts N*K*D µs, plus pre_illumination
- * and protocols_delay waits. Refs: `#lN` (length), `@nN:I` (cell), `@sN`
- * (per-occurrence step value). Unresolvable values are treated as 0.
- */
-
+/** Legacy timeout estimates and historical plot resolution. New previews use the shared schedule. */
 type Json = unknown;
 
 export type VArrays = unknown[][];
@@ -201,6 +191,8 @@ function estimateSetMs(set: Json): number {
   const blocks = Array.isArray(set._protocol_set_) ? (set._protocol_set_ as Json[]) : [];
   const setRepeats = Math.max(1, resolveNumericRef(set.set_repeats, vArrays) ?? 1);
 
+  if (setRepeats > 40000 / Math.max(1, blocks.length + vArrays.length))
+    return SCAN_TIMEOUT_DEFAULTS.maxMs;
   let total = 0;
   for (let occurrence = 0; occurrence < setRepeats; occurrence++) {
     const vars = resolveProtocolVariables(vArrays, occurrence);
@@ -243,15 +235,19 @@ export function resolveCommandTimeoutMs(command: Json, baseTimeoutMs: number): n
   return computeScanTimeoutMs(command, { minMs: MEASUREMENT_TIMEOUT_FLOOR_MS });
 }
 
-const INTERACTION_GATE_KEYS = ["par_led_start_on_open", "par_led_start_on_close"] as const;
+const INTERACTION_GATE_KEYS = [
+  "par_led_start_on_open",
+  "par_led_start_on_close",
+  "open_close_start",
+] as const;
 
 function hasInteractionGate(block: Json): boolean {
-  return isRecord(block) && INTERACTION_GATE_KEYS.some((key) => key in block);
+  return isRecord(block) && INTERACTION_GATE_KEYS.some((key) => Boolean(block[key]));
 }
 
 /**
  * True when the protocol pauses for a physical open/close of the leaf clamp
- * (`par_led_start_on_open` / `par_led_start_on_close`). While gated the device
+ * (`par_led_start_on_open`, `par_led_start_on_close` or `open_close_start`). While gated the device
  * stays silent and the run is human-paced, so callers should prompt the user to
  * open/close the clamp. See OJD-1643.
  */

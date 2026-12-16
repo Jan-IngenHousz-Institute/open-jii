@@ -47,9 +47,11 @@ export class GetUserProfileUseCase {
         ? {
             position: userProfile.position,
             affiliation: userProfile.affiliation,
+            affiliationRor: userProfile.affiliationRor,
             country: userProfile.country,
             links: userProfile.links,
             researchInterests: userProfile.researchInterests,
+            orcidImportedAt: userProfile.orcidImportedAt,
           }
         : EMPTY_PROFILE_FIELDS;
 

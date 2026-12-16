@@ -9,7 +9,7 @@ import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import type { DeviceIdentity } from "@repo/iot";
-import { estimateProtocolDurationMs } from "@repo/iot";
+import { matchesProfile, schedule } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("scanner-executor");
 
@@ -30,8 +30,16 @@ export interface DeviceExecutorEntry {
   progress: DeviceCommandProgress | undefined;
   /** Epoch ms when the entry's current scan started; drives the elapsed-time UI. */
   scanStartedAt: number | undefined;
-  /** Estimated protocol runtime (ms) for the in-flight command, if known. */
-  estimatedMs: number | undefined;
+  /** Known schedule and device match for the current command. */
+  timing?: {
+    totalMs: number;
+    pulseMs: number;
+    waitMs: number;
+    illuminationMs: number;
+    partial: boolean;
+    verified: boolean;
+    clamp: boolean;
+  };
 }
 
 export type DeviceCommandOutcome =
@@ -54,7 +62,11 @@ interface ScannerCommandExecutorStore {
   error: Error | undefined;
   progress: DeviceCommandProgress | undefined;
   scanStartedAt: number | undefined;
-  estimatedMs: number | undefined;
+
+  // Covers identification and device execution, even across a reset on the same connection.
+  roundId: number;
+  beginRound: (targets: { device: Device; error?: Error }[]) => number;
+  failPreflight: (deviceId: string, error: Error) => void;
 
   // Multi-device API
   addDevice: (device: Device) => Promise<void>;
@@ -87,18 +99,21 @@ function toError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-function freshEntry(device: Device, executor: DeviceCommandExecutor): DeviceExecutorEntry {
+function freshEntry(
+  device: Device,
+  executor: DeviceCommandExecutor,
+  identity?: DeviceIdentity,
+): DeviceExecutorEntry {
   return {
     device,
     executor,
-    identity: undefined,
+    identity,
     isExecuting: false,
     isCancelled: false,
     error: undefined,
     commandResponse: undefined,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
   };
 }
 
@@ -116,7 +131,6 @@ function syncLegacyFields(executors: ReadonlyMap<string, DeviceExecutorEntry>) {
     error: primary?.error,
     progress: primary?.progress,
     scanStartedAt: primary?.scanStartedAt,
-    estimatedMs: primary?.estimatedMs,
   };
 }
 
@@ -156,6 +170,28 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
   };
 
   return {
+    roundId: 0,
+    beginRound: (targets) => {
+      const roundId = get().roundId + 1;
+      const assigned = new Map(targets.map(({ device, error }) => [device.id, error]));
+      const executors = new Map(get().executors);
+      for (const [id, entry] of executors) {
+        // A previous success survives retry, but its clock belongs to the old round.
+        if (!assigned.has(id) && !entry.isExecuting) {
+          executors.set(id, { ...entry, scanStartedAt: undefined });
+          continue;
+        }
+        const error = assigned.get(id);
+        executors.set(id, {
+          ...freshEntry(entry.device, entry.executor, entry.identity),
+          isExecuting: assigned.has(id) && !error,
+          error,
+        });
+      }
+      set({ roundId, executors, ...syncLegacyFields(executors) });
+      return roundId;
+    },
+    failPreflight: (deviceId, error) => patchEntry(deviceId, { isExecuting: false, error }),
     executors: new Map(),
     isInitializing: false,
     commandExecutor: undefined,
@@ -165,7 +201,6 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     error: undefined,
     progress: undefined,
     scanStartedAt: undefined,
-    estimatedMs: undefined,
 
     addDevice: async (device: Device) => {
       // Deregister a prior executor for this device BEFORE destroying it, so
@@ -222,45 +257,61 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         return entry.executor.execute(command, options);
       }
 
-      // Estimated runtime sizes the elapsed-time progress bar. Console commands
-      // (plain strings) estimate to 0 and are treated as indeterminate (no bar).
-      const estimatedMs = estimateProtocolDurationMs(command) || undefined;
-      patchEntry(deviceId, {
+      const plan =
+        entry.identity?.family === "multispeq" && typeof command === "object"
+          ? schedule(command)
+          : undefined;
+      const timing = plan
+        ? {
+            totalMs: plan.totalUs / 1000,
+            pulseMs: plan.pulseUs / 1000,
+            waitMs: plan.waitUs / 1000,
+            illuminationMs: plan.illuminationUs / 1000,
+            partial: plan.partial,
+            verified: matchesProfile(entry.identity),
+            clamp: plan.issues.some((i) => i.rule === "multispeq.clamp"),
+          }
+        : undefined;
+      const { roundId } = get();
+      const patch = (updates: Partial<DeviceExecutorEntry>) => {
+        if (get().roundId === roundId && get().executors.get(deviceId)?.executor === entry.executor)
+          patchEntry(deviceId, updates);
+      };
+      patch({
         isExecuting: true,
         isCancelled: false,
         error: undefined,
         progress: undefined,
         scanStartedAt: Date.now(),
-        estimatedMs,
+        timing,
       });
 
       // Mirror live command progress into the entry while this execute runs.
-      const unsubscribe = entry.executor.onProgress((progress) =>
-        patchEntry(deviceId, { progress }),
-      );
+      const unsubscribe = entry.executor.onProgress((progress) => patch({ progress }));
 
       try {
         const result = await entry.executor.execute(command, options);
-        if (get().executors.get(deviceId)?.isCancelled) {
+        if (get().executors.get(deviceId)?.executor !== entry.executor)
+          throw new Error("Device disconnected");
+        if (get().roundId !== roundId || get().executors.get(deviceId)?.isCancelled) {
           throw new Error("Measurement cancelled");
         }
-        patchEntry(deviceId, { commandResponse: result, isExecuting: false, error: undefined });
+        patch({ commandResponse: result, isExecuting: false, error: undefined });
         return result;
       } catch (err) {
         // If cancelCommandOn preempted this execute() the underlying executor
         // rejects with a "superseded" error; surface the user-facing reason
         // instead so callers see a coherent cancellation message.
-        const error = get().executors.get(deviceId)?.isCancelled
-          ? new Error("Measurement cancelled")
-          : toError(err);
-        patchEntry(deviceId, { error, isExecuting: false });
+        const error =
+          get().roundId !== roundId || get().executors.get(deviceId)?.isCancelled
+            ? new Error("Measurement cancelled")
+            : toError(err);
+        patch({ error, isExecuting: false });
         throw error;
       } finally {
-        // Only the transfer indicator is cleared here; scanStartedAt/estimatedMs
-        // linger so the bar reads "complete" until the flow navigates away, and
-        // are overwritten by the next run (or cleared on reset/disconnect).
+        // Keep this start until the next round, even if a peer is still scanning.
         unsubscribe();
-        patchEntry(deviceId, { progress: undefined });
+        patch({ progress: undefined });
       }
     },
 
@@ -278,6 +329,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     },
 
     cancelCommandOn: async (deviceId: string) => {
+      const { roundId } = get();
       patchEntry(deviceId, { isCancelled: true, isExecuting: false });
       const entry = get().executors.get(deviceId);
       if (!entry) {
@@ -291,12 +343,14 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
       } catch (err) {
         const error = toError(err);
         log.error("Failed to send cancel command", { err: error.message });
-        patchEntry(deviceId, { error });
+        if (get().roundId === roundId && get().executors.get(deviceId)?.executor === entry.executor)
+          patchEntry(deviceId, { error });
         throw error;
       }
     },
 
     cancelAll: async () => {
+      set({ roundId: get().roundId + 1 });
       const ids = Array.from(get().executors.keys());
       await Promise.allSettled(ids.map((deviceId) => get().cancelCommandOn(deviceId)));
     },
@@ -367,19 +421,9 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
     reset: () => {
       const next = new Map<string, DeviceExecutorEntry>();
       get().executors.forEach((entry, deviceId) => {
-        next.set(deviceId, {
-          ...entry,
-          commandResponse: undefined,
-          error: undefined,
-          isExecuting: false,
-          isCancelled: false,
-          progress: undefined,
-          scanStartedAt: undefined,
-          estimatedMs: undefined,
-        });
+        next.set(deviceId, freshEntry(entry.device, entry.executor, entry.identity));
       });
-      setEntries(next);
-      set({ error: undefined });
+      set({ roundId: get().roundId + 1, executors: next, ...syncLegacyFields(next) });
     },
 
     destroy: async () => {

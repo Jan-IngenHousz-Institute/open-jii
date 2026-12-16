@@ -22,6 +22,7 @@
     "publishVersion": "Publiceren & melden",
     "publishVersionUpToDate": "De nieuwste versie komt al overeen met het concept.",
     "versionPublished": "Versie {{version}} gepubliceerd. Experimenten met een oudere versie kunnen nu overstappen op de nieuwe versie.",
+    "unsavedProtocols": "Sla de protocolwijzigingen op of corrigeer ze voordat u publiceert.",
     "publishVersionFailed": "Kon geen versie publiceren",
     "publishVersionConfirmTitle": "Versie {{version}} publiceren?",
     "publishVersionConfirmBody": "Hiermee legt u het huidige concept vast als versie {{version}}. Elk experiment behoudt de huidige versie. Beheerders van experimenten met een oudere versie kunnen een melding krijgen als ze toegang hebben tot dit werkboek.",
@@ -163,6 +164,8 @@
   },
   "cells": {
     "command": "Opdracht",
+    "repairFork": "Corrigeer deze lokale kopie en maak een fork om uw wijzigingen op te slaan.",
+    "cancelRepair": "Correctie annuleren",
     "protocolReadOnly": "Alleen-lezen. Fork het om te bewerken.",
     "macroReadOnly": "Alleen-lezen. Fork het om te bewerken.",
     "fork": "Forken om te bewerken",

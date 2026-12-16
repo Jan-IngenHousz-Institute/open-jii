@@ -15,6 +15,14 @@ import {
   zUpdateProtocolRequestBody,
 } from "./protocol.schema.ts";
 
+const validationErrors = {
+  BAD_REQUEST: {
+    data: z.object({
+      code: z.string(),
+      issues: z.array(z.object({ rule: z.string(), path: z.string() })).optional(),
+    }),
+  },
+};
 export const protocolContract = {
   listProtocols: oc
     .route({
@@ -32,10 +40,12 @@ export const protocolContract = {
     .input(zProtocolIdPathParam)
     .output(zProtocolDetail),
   createProtocol: oc
+    .errors(validationErrors)
     .route({ method: "POST", path: "/api/v1/protocols", successStatus: 201 })
     .input(zCreateProtocolRequestBody)
     .output(zProtocol),
   updateProtocol: oc
+    .errors(validationErrors)
     .route({ method: "PATCH", path: "/api/v1/protocols/{id}", successStatus: 200 })
     .input(zProtocolIdPathParam.merge(zUpdateProtocolRequestBody))
     .output(zProtocol),

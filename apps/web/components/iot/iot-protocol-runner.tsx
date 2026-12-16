@@ -1,7 +1,7 @@
 "use client";
 
 import { Hand, Loader2, Play, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RegisterIotDeviceDialog } from "~/components/iot-devices/register-iot-device-dialog";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useAutoConnectionType } from "~/hooks/iot/useAutoConnectionType";
@@ -13,6 +13,7 @@ import { useIotProtocolExecution } from "~/hooks/iot/useIotProtocolExecution/use
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { DEVICE_TRANSPORT_SUPPORT, protocolRequiresInteraction } from "@repo/iot";
+import { runnable, matchesProfile } from "@repo/multispeq-protocol/schedule";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -33,13 +34,6 @@ interface TestResult {
   timestamp: Date;
 }
 
-function isRunnableCode(code: unknown): code is Record<string, unknown>[] {
-  return (
-    Array.isArray(code) &&
-    code.every((item) => typeof item === "object" && item !== null && !Array.isArray(item))
-  );
-}
-
 export function IotProtocolRunner({
   protocolCode,
   sensorFamily,
@@ -51,7 +45,11 @@ export function IotProtocolRunner({
   const isRunningRef = useRef(false);
   const [connectionType, setConnectionType] = useState<"bluetooth" | "serial">("bluetooth");
   const browserSupport = useIotBrowserSupport(sensorFamily);
-  const runnableProtocolCode = isRunnableCode(protocolCode) ? protocolCode : [];
+  const runnableProtocolCode = useMemo(
+    () => (runnable(protocolCode, sensorFamily) ? protocolCode : undefined),
+    [protocolCode, sensorFamily],
+  );
+  const [tested, setTested] = useState<string>();
 
   // The register stitch: hardware just tested here can enter the registry
   // without retyping its serial. Only offered when the serial is readable and
@@ -72,9 +70,10 @@ export function IotProtocolRunner({
 
   useAutoConnectionType(browserSupport, setConnectionType);
 
-  const { isConnected, isConnecting, error, deviceInfo, driver, connect, disconnect } =
+  const { isConnected, isConnecting, error, deviceInfo, identity, driver, connect, disconnect } =
     useIotCommunication(sensorFamily, connectionType);
 
+  const mismatch = identity && (identity.family !== sensorFamily || identity.commandsOnly);
   const serialInHand = deviceInfo?.device_id?.trim() ?? "";
   const { data: registeredDevices, isSuccess: registryLoaded } = useIotDevices({
     enabled: isConnected && serialInHand !== "",
@@ -107,20 +106,22 @@ export function IotProtocolRunner({
 
   // Disconnect when sensor family changes
   useEffect(() => {
-    if (isConnected) {
+    if (isConnected || isConnecting) {
       void disconnect();
       setTestResult(null);
+      setTested(undefined);
     }
     // Only trigger on sensorFamily change, not on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sensorFamily]);
 
   const handleRunProtocol = async () => {
-    if (!isConnected || isRunningRef.current) return;
+    if (!isConnected || isRunningRef.current || mismatch || !runnableProtocolCode) return;
 
     isRunningRef.current = true;
     setIsRunning(true);
     setTestResult(null);
+    setTested(JSON.stringify(runnableProtocolCode));
     const startTime = Date.now();
 
     try {
@@ -162,6 +163,23 @@ export function IotProtocolRunner({
             layout === "horizontal" && "md:w-80 md:space-y-6",
           )}
         >
+          {!runnableProtocolCode && (
+            <p className="text-muted-foreground text-xs">{t("iot.preview.paused")}</p>
+          )}
+          {mismatch ? (
+            <p>
+              {identity.commandsOnly ? t("iot.preview.commandsOnly") : t("iot.preview.mismatch")}
+            </p>
+          ) : (
+            isConnected &&
+            sensorFamily === "multispeq" && (
+              <p>
+                {matchesProfile(identity ?? undefined)
+                  ? "MultispeQ v2 · 3.211"
+                  : t("iot.preview.unverified")}
+              </p>
+            )
+          )}
           <ConnectionModule
             connectionType={connectionType}
             onConnectionTypeChange={setConnectionType}
@@ -179,7 +197,7 @@ export function IotProtocolRunner({
               <Button
                 type="button"
                 onClick={handleRunProtocol}
-                disabled={isRunning}
+                disabled={isRunning || !!mismatch || !runnableProtocolCode}
                 size="sm"
                 className="w-full"
               >
@@ -215,7 +233,12 @@ export function IotProtocolRunner({
         </div>
 
         {/* Right Column - Results */}
-        <ProtocolResultsDisplay testResult={testResult} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          {testResult && tested !== JSON.stringify(protocolCode) && (
+            <p>{t("iot.preview.previous")}</p>
+          )}
+          <ProtocolResultsDisplay testResult={testResult} />
+        </div>
       </div>
 
       {/* Keyed by serial: the form captures its defaults at mount, so a device

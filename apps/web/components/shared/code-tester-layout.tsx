@@ -1,6 +1,7 @@
 "use client";
 
 import { MonitorX } from "lucide-react";
+import { useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import {
@@ -10,6 +11,8 @@ import {
 } from "@repo/ui/components/resizable";
 import { useBreakpoint } from "@repo/ui/hooks/use-mobile";
 import { cn } from "@repo/ui/lib/utils";
+
+import { InspectorSlot } from "../protocol-inspector";
 
 interface CodeTesterLayoutProps {
   /** Content rendered in the left (code editor) panel */
@@ -37,9 +40,11 @@ export function CodeTesterLayout({
   const { t: tIot } = useTranslation("iot");
   const { isMobile, isTablet, isLgTablet } = useBreakpoint();
 
-  const codeDefaultSize = browserSupport.any ? 100 - testerDefaultSizeProp : 85;
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const codeDefaultSize = 100 - testerDefaultSizeProp;
+  const code = <InspectorSlot.Provider value={slot}>{codePanel}</InspectorSlot.Provider>;
   const codeMinSize = isTablet ? 40 : 30;
-  const testerDefaultSize = browserSupport.any ? testerDefaultSizeProp : 15;
+  const testerDefaultSize = testerDefaultSizeProp;
   const testerMinSize = browserSupport.any ? (isTablet ? 50 : isLgTablet ? 40 : 20) : 10;
 
   const testerHeader = (
@@ -48,7 +53,7 @@ export function CodeTesterLayout({
     </div>
   );
 
-  const testerContent = browserSupport.any ? (
+  const device = browserSupport.any ? (
     testerPanel
   ) : (
     <div className="flex h-full items-center justify-center">
@@ -64,15 +69,21 @@ export function CodeTesterLayout({
     </div>
   );
 
-  if (isMobile) {
+  const testerContent = (
+    <>
+      <div ref={setSlot} />
+      {device}
+    </>
+  );
+  if (isMobile || isTablet) {
     return (
       <div className={cn("flex flex-1 flex-col gap-4 overflow-auto", className)}>
-        <div className="min-h-[300px] rounded-lg border">
-          <div className="h-full">{codePanel}</div>
+        <div className="h-[55vh] min-h-[400px] shrink-0 rounded-lg border">
+          <div className="h-full">{code}</div>
         </div>
         <div
           className={cn(
-            "flex min-h-0 flex-col overflow-hidden rounded-lg border",
+            "flex min-h-64 shrink-0 flex-col overflow-hidden rounded-lg border",
             !browserSupport.any && "bg-muted/30",
           )}
         >
@@ -89,7 +100,7 @@ export function CodeTesterLayout({
       className={cn("flex-1 rounded-lg border", className)}
     >
       <ResizablePanel defaultSize={codeDefaultSize} minSize={codeMinSize}>
-        <div className="h-full min-h-[200px]">{codePanel}</div>
+        <div className="h-full min-h-[200px]">{code}</div>
       </ResizablePanel>
 
       <ResizableHandle withHandle />

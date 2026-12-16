@@ -17,6 +17,7 @@ let mockIsConnected = false;
 let mockIsConnecting = false;
 let mockError: string | null = null;
 let mockDeviceInfo: Record<string, unknown> | null = null;
+let mockIdentity: { family: string; commandsOnly: boolean } | undefined;
 let mockProtocol: Record<string, unknown> | null = null;
 let mockBrowserSupport: {
   bluetooth: boolean;
@@ -36,6 +37,7 @@ vi.mock("~/hooks/iot/useIotCommunication/useIotCommunication", () => ({
     isConnecting: mockIsConnecting,
     error: mockError,
     deviceInfo: mockDeviceInfo,
+    identity: mockIdentity,
     driver: mockProtocol,
     connect: mockConnect,
     disconnect: mockDisconnect,
@@ -70,6 +72,7 @@ describe("IotProtocolRunner", () => {
     mockIsConnecting = false;
     mockError = null;
     mockDeviceInfo = null;
+    mockIdentity = undefined;
     mockProtocol = null;
     mockBrowserSupport = {
       bluetooth: true,
@@ -81,6 +84,16 @@ describe("IotProtocolRunner", () => {
   });
 
   describe("rendering", () => {
+    it("directs identified Ambyte devices to Command cells even with a generic protocol", () => {
+      mockIsConnected = true;
+      mockIdentity = { family: "generic", commandsOnly: true };
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="generic" />);
+      expect(screen.getByText("iot.preview.commandsOnly")).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }),
+      ).toBeDisabled();
+    });
+
     it("renders the component", () => {
       render(<IotProtocolRunner {...defaultProps} />);
       expect(screen.getByText("iot.protocolRunner.device")).toBeInTheDocument();
@@ -250,15 +263,13 @@ describe("IotProtocolRunner", () => {
       });
     });
 
-    it("normalizes a non-array protocol document to empty runner input", async () => {
-      mockExecuteProtocol.mockResolvedValueOnce({});
-
+    it("refuses a non-array protocol document", async () => {
       const user = userEvent.setup();
       render(<IotProtocolRunner {...defaultProps} protocolCode={{ source: "text" }} />);
 
       await user.click(screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }));
 
-      await waitFor(() => expect(mockExecuteProtocol).toHaveBeenCalledWith([]));
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
     });
 
     it("shows running state while executing protocol", async () => {
@@ -505,8 +516,6 @@ describe("IotProtocolRunner", () => {
 
     it("handles empty protocol code", async () => {
       mockIsConnected = true;
-      mockExecuteProtocol.mockResolvedValueOnce({});
-
       const user = userEvent.setup();
       render(<IotProtocolRunner {...defaultProps} protocolCode={[]} />);
 
@@ -515,9 +524,8 @@ describe("IotProtocolRunner", () => {
       });
       await user.click(runButton);
 
-      await waitFor(() => {
-        expect(mockExecuteProtocol).toHaveBeenCalledWith([]);
-      });
+      expect(runButton).toBeDisabled();
+      expect(mockExecuteProtocol).not.toHaveBeenCalled();
     });
 
     it("handles rapid protocol execution clicks", async () => {
@@ -552,6 +560,20 @@ describe("IotProtocolRunner", () => {
       await waitFor(() => {
         expect(runButton).not.toBeDisabled();
       });
+    });
+
+    it("only flags a previous result when the protocol content changes", async () => {
+      mockIsConnected = true;
+      mockExecuteProtocol.mockResolvedValueOnce({ data: "success" });
+      const { rerender } = render(<IotProtocolRunner {...defaultProps} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: /iot\.protocolRunner\.runProtocol/i }),
+      );
+      await screen.findByText(/success/);
+      rerender(<IotProtocolRunner {...defaultProps} protocolCode={[{ command: "test" }]} />);
+      expect(screen.queryByText("iot.preview.previous")).not.toBeInTheDocument();
+      rerender(<IotProtocolRunner {...defaultProps} protocolCode={[{ command: "changed" }]} />);
+      expect(screen.getByText("iot.preview.previous")).toBeInTheDocument();
     });
 
     it("maintains state consistency after error", async () => {

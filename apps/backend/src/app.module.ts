@@ -21,6 +21,7 @@ import githubConfig from "./common/config/github.config";
 import healthConfig from "./common/config/health.config";
 import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
+import orcidConfig from "./common/config/orcid.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
 import { SessionGuard } from "./common/guards/session.guard";
@@ -62,6 +63,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
         notificationConfig,
         analyticsConfig,
         githubConfig,
+        orcidConfig,
         healthConfig,
         servingStoreConfig,
         corsConfig,

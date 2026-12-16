@@ -2640,6 +2640,8 @@ module "ses_secrets" {
 module "opennext_waf" {
   source = "../../modules/waf"
 
+  count_generic_rfi_query_and_body = true
+
   service_name       = "opennext"
   environment        = var.environment
   rate_limit         = 500
@@ -3357,6 +3359,8 @@ resource "aws_cloudwatch_log_metric_filter" "pipeline_call_rejections_by_reason"
 
 module "backend_waf" {
   source = "../../modules/waf"
+
+  count_generic_rfi_query_and_body = true
 
   service_name       = "backend"
   environment        = var.environment

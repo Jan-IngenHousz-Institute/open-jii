@@ -17,8 +17,7 @@ const MOBILE_LABEL = "Mobile";
 /**
  * Families not offered as a local-connection target in this authoring selector.
  * Ambyte is presented as a gateway; its measurement data arrives via ingest.
- * (Web protocol testing separately preserves a generic-driver compatibility
- * path for existing Ambyte-family protocols.)
+ * Ambyte configuration uses YAML in a Command cell on a generic connection.
  */
 const DISABLED_FAMILIES: ReadonlySet<SensorFamily> = new Set(["ambyte", "mobile"]);
 

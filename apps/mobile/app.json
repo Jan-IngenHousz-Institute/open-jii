@@ -88,7 +88,16 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-sqlite",
-      "./plugins/with-optional-android-hardware"
+      "./plugins/with-optional-android-hardware",
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
+      ]
     ],
     "experiments": {
       "autolinkingModuleResolution": true

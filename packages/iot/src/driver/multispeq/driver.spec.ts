@@ -48,6 +48,71 @@ describe("MultispeqDriver", () => {
     transport = createMockTransport();
   });
 
+  it.each(["bare", "split", "lf", "split-lf"])(
+    "frames device_info %s without consuming a measurement",
+    async (variant) => {
+      driver.initialize(transport);
+      const info = {
+        device_name: "MultispeQ",
+        device_version: 2,
+        device_firmware: 3.211,
+        settings: { name: 'quoted " }', padding: "" },
+      };
+      info.settings.padding = "x".repeat(987 - JSON.stringify(info).length);
+      const json = JSON.stringify(info);
+      expect(json.length).toBe(987);
+      vi.mocked(transport.send).mockImplementation((data) => {
+        if (data.startsWith("device_info")) {
+          if (variant.startsWith("split")) transport.simulateData(json.slice(0, -1));
+          transport.simulateData(
+            (variant.startsWith("split") ? "}" : json) + (variant.endsWith("lf") ? "\n" : ""),
+          );
+        } else transport.simulateData('{"result":1}ABCDEF01\n');
+        return Promise.resolve();
+      });
+      expect(await driver.getDeviceIdentity()).toMatchObject({
+        firmwareVersion: "3.211",
+        raw: { device_version: 2 },
+      });
+      expect(transport.send).toHaveBeenCalledTimes(1);
+      expect(await driver.execute([{ label: "next" }])).toMatchObject({
+        data: { result: 1 },
+        checksum: "ABCDEF01",
+      });
+    },
+  );
+  it("does not let a delayed identity newline resolve the next command", async () => {
+    driver.initialize(transport);
+    vi.mocked(transport.send).mockImplementation((data) => {
+      if (data.startsWith("device_info")) transport.simulateData('{"device_firmware":"3.211"}');
+      else {
+        transport.simulateData("\r");
+        transport.simulateData("\n");
+        transport.simulateData('{"ok":1}ABCDEF01\n');
+      }
+      return Promise.resolve();
+    });
+    expect((await driver.getDeviceIdentity()).firmwareVersion).toBe("3.211");
+    expect(await driver.execute([{ label: "next" }])).toMatchObject({
+      data: { ok: 1 },
+      checksum: "ABCDEF01",
+    });
+  });
+  it.each(['{"device_firmware":', '{"device_firmware":"3.211"}{}'])(
+    "rejects incomplete or concatenated identity %s",
+    async (invalid) => {
+      driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation((data) => {
+        if (data.startsWith("device_info")) transport.simulateData(invalid);
+        else if (data.startsWith("hello")) transport.simulateData("MultispeQ\n");
+        return Promise.resolve();
+      });
+      expect((await driver.execute("device_info", { timeoutMs: 15 })).success).toBe(false);
+      expect(await driver.execute("hello", { timeoutMs: 100 })).toMatchObject({
+        data: "MultispeQ",
+      });
+    },
+  );
   describe("initialize", () => {
     it("should set up data handler on transport", () => {
       driver.initialize(transport);

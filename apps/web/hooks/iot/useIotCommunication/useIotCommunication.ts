@@ -6,6 +6,7 @@ import { getSensorFamilyLabel } from "~/util/sensor-family";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { IDeviceDriver, ITransportAdapter } from "@repo/iot";
 import {
+  identifyDevice,
   AmbitDriver,
   GenericDeviceDriver,
   GENERIC_BLE_UUIDS,
@@ -15,6 +16,7 @@ import {
   MULTISPEQ_SERIAL_DEFAULTS,
   isTransportSupported,
 } from "@repo/iot";
+import type { DeviceIdentity } from "@repo/iot";
 import { WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
 
 import { sensorFamilyToDeviceType } from "../device-type-mapping";
@@ -85,19 +87,19 @@ export function useIotCommunication(
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [identity, setIdentity] = useState<DeviceIdentity>();
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [driver, setDriver] = useState<IDeviceDriver | null>(null);
   const driverRef = useRef<IDeviceDriver | null>(null);
   const adapterRef = useRef<ITransportAdapter | null>(null);
 
-  // Keep ref in sync so the unmount cleanup always sees the latest driver
-  useEffect(() => {
-    driverRef.current = driver;
-  }, [driver]);
+  const generation = useRef(0);
 
   // Disconnect on unmount
   useEffect(() => {
+    const connection = generation;
     return () => {
+      connection.current++;
       driverRef.current
         ?.destroy()
         .catch((err: unknown) => console.error("Cleanup disconnect error:", err));
@@ -105,6 +107,12 @@ export function useIotCommunication(
   }, []);
 
   const connect = useCallback(async () => {
+    if (driverRef.current) return;
+    const session = ++generation.current;
+    setIdentity(undefined);
+    setDeviceInfo(null);
+    setIsConnected(false);
+    setDriver(null);
     setIsConnecting(true);
     setError(null);
 
@@ -113,54 +121,79 @@ export function useIotCommunication(
     try {
       adapter = await createAdapter(sensorFamily, connectionType);
 
-      const newDriver = createDriver(sensorFamily);
-      await newDriver.initialize(adapter);
+      if (session !== generation.current) {
+        await adapter.disconnect();
+        return;
+      }
+      const { connector: newDriver, info } = await identifyDevice(adapter);
+      if (session !== generation.current) {
+        await newDriver.destroy();
+        return;
+      }
+      driverRef.current = newDriver;
+      adapterRef.current = adapter;
+      setIdentity(info);
+      setDeviceInfo({
+        device_name: info.name,
+        device_id: info.deviceId,
+        device_battery: info.batteryPercent,
+        device_version: info.firmwareVersion,
+      });
 
       // Listen for device disconnect events from the transport
       adapter.onStatusChanged((connected, err) => {
-        if (!connected) {
+        if (!connected && generation.current === session && adapterRef.current === adapter) {
           console.debug("[IoT] Device disconnected", err);
           setIsConnected(false);
           setDriver(null);
           setDeviceInfo(null);
+          setIdentity(undefined);
           setError(err ? err.message : "Device disconnected");
           driverRef.current = null;
           adapterRef.current = null;
         }
       });
 
-      adapterRef.current = adapter;
       setDriver(newDriver);
       setIsConnected(true);
     } catch (err) {
       // Release the port/adapter so the user can retry
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       await adapter?.disconnect().catch(() => {});
+      if (session !== generation.current) return;
       setDriver(null);
       setDeviceInfo(null);
+      setIdentity(undefined);
       setError(err instanceof Error ? err.message : "Failed to connect to device");
       console.error("Connection error:", err);
     } finally {
-      setIsConnecting(false);
+      if (session === generation.current) setIsConnecting(false);
     }
   }, [sensorFamily, connectionType]);
 
   const disconnect = useCallback(async () => {
+    generation.current++;
+    const current = driverRef.current;
+    driverRef.current = null;
+    adapterRef.current = null;
+    setIsConnecting(false);
+    setDriver(null);
+    setDeviceInfo(null);
+    setIdentity(undefined);
+    setIsConnected(false);
+    setError(null);
     try {
-      await driver?.destroy();
+      await current?.destroy();
     } catch (err) {
       console.error("Disconnect error:", err);
     }
-    setDriver(null);
-    setDeviceInfo(null);
-    setIsConnected(false);
-    setError(null);
-  }, [driver]);
+  }, []);
 
   return {
     isConnected,
     isConnecting,
     error,
+    identity,
     deviceInfo,
     driver,
     connect,

@@ -3,13 +3,12 @@ title: "Multi-device measurements"
 description: "Run a shared measurement or route connected devices to family-specific cells."
 ---
 
-{/* verified: code@c12fe0855 2026-07-22 */}
-
-A normal protocol cell runs the same protocol on every connected device in
-parallel. A workbook can instead use a connected-device branch to route each
-device to a different protocol or command cell. Each device still produces an
-independent result and upload; a shared `workbook_run_id` identifies readings
-from the same round.
+A web workbook runs a protocol cell in parallel on devices that match the
+protocol's sensor family. A family mismatch appears as an error for that
+device. Other matching devices can still finish. For a mixed set of devices,
+use a connected-device branch to route each one to a compatible protocol or
+command cell. Each device produces an independent result and upload. A shared
+`workbook_run_id` identifies readings from the same round.
 
 <video controls width="100%" preload="metadata">
   <source src="/img/workbooks/multi-device-demo.webm" type="video/webm" />

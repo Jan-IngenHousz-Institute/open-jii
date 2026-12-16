@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 
+import { schedule } from "@repo/multispeq-protocol/schedule";
+
 import {
   computeScanTimeoutMs,
   estimateProtocolDurationMs,
@@ -10,6 +12,7 @@ import {
   SCAN_TIMEOUT_DEFAULTS,
   MEASUREMENT_TIMEOUT_FLOOR_MS,
 } from "./multispeq-protocol-estimator.ts";
+import { serializeMeasurement, candidateFrame } from "./serialize.ts";
 
 /**
  * Real "light response curve" protocol (protocol_id 1547, OJD-1565). Expected
@@ -483,6 +486,10 @@ describe("resolveCommandTimeoutMs", () => {
 describe("protocolRequiresInteraction", () => {
   it("detects open/close clamp gates anywhere in the protocol", () => {
     expect(protocolRequiresInteraction(INTERACTIVE_PROTOCOL)).toBe(true);
+    expect(protocolRequiresInteraction([{ open_close_start: 1 }])).toBe(true);
+    expect(protocolRequiresInteraction([{ open_close_start: 0, par_led_start_on_open: 0 }])).toBe(
+      false,
+    );
     expect(protocolRequiresInteraction([{ _protocol_set_: [{ par_led_start_on_open: 2 }] }])).toBe(
       true,
     );
@@ -496,5 +503,101 @@ describe("protocolRequiresInteraction", () => {
     expect(protocolRequiresInteraction([{ _protocol_set_: [{ pulses: [10] }] }])).toBe(false);
     expect(protocolRequiresInteraction("garbage")).toBe(false);
     expect(protocolRequiresInteraction([])).toBe(false);
+  });
+});
+
+describe("3.211 compatibility", () => {
+  const target = {
+    family: "multispeq" as const,
+    firmwareVersion: "3.211",
+    raw: { device_version: 2 },
+  };
+  it("preserves default bytes and encodes the same full header and blocks after key reordering", () => {
+    const set = LIGHT_RESPONSE_CURVE[0];
+    const reordered = [Object.fromEntries(Object.entries(set).reverse())];
+    expect(serializeMeasurement(LIGHT_RESPONSE_CURVE)).toBe(
+      JSON.stringify(LIGHT_RESPONSE_CURVE) + "\r\n",
+    );
+    const frame = serializeMeasurement(reordered, target);
+    expect(frame).toBe(serializeMeasurement(LIGHT_RESPONSE_CURVE, target));
+    const stored = [
+      Object.fromEntries(
+        Object.entries(set).sort(
+          // PostgreSQL JSONB key order for this fixture's ASCII keys.
+          ([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0),
+        ),
+      ),
+    ];
+    expect(serializeMeasurement(stored, target)).toBe(frame);
+    const withVersion = [
+      {
+        protocol_id: 1,
+        _protocol_set_: set._protocol_set_,
+        v_arrays: set.v_arrays,
+        require_firmware: "3.211",
+        set_repeats: 4,
+      },
+    ];
+    const ordered = serializeMeasurement(withVersion, target);
+    expect(ordered.indexOf("require_firmware")).toBeLessThan(ordered.indexOf("_protocol_set_"));
+    expect(JSON.parse(ordered)).toEqual(withVersion);
+    expect(frame.indexOf("v_arrays")).toBeLessThan(frame.indexOf("_protocol_set_"));
+    expect(frame.indexOf("protocol_id")).toBeGreaterThan(frame.indexOf("_protocol_set_"));
+    expect(JSON.parse(frame)).toEqual(LIGHT_RESPONSE_CURVE);
+    expect(schedule(LIGHT_RESPONSE_CURVE)).toMatchObject({
+      totalUs: 161000000,
+      partial: true,
+    });
+  });
+  it("keeps the existing timeout cap independently of nominal duration", () => {
+    const input = [
+      {
+        set_repeats: 4,
+        v_arrays: [[1000, 2000]],
+        _protocol_set_: [
+          {
+            pulses: [10],
+            pulse_distance: ["@s0"],
+            pulsed_lights: [[3]],
+            detectors: [[1]],
+            protocols_delay: 250,
+          },
+        ],
+      },
+    ];
+    expect(schedule(input)).toMatchObject({ totalUs: 810000, setupUs: 10000 });
+    expect(resolveCommandTimeoutMs(input, 60000)).toBe(1200000);
+  });
+  it("fails closed for unsupported candidate layouts and measures framed UTF-8 bytes", () => {
+    const set = LIGHT_RESPONSE_CURVE[0];
+    for (const command of [
+      [set, set],
+      [{ ...set, extra: 1 }],
+      [{ label: "flat" }],
+      [{ _protocol_set_: [{ label: "protocol_id" }] }],
+      [{ _protocol_set_: [{ label: "_protocol_set_" }] }],
+      [{ _protocol_set_: [{ pulses: [1] }] }],
+      [{ _protocol_set_: set._protocol_set_ }],
+    ])
+      expect(candidateFrame(command, target)).toBeUndefined();
+    const input = (label: string) => [{ _protocol_set_: [{ label }] }];
+    const size = candidateFrame(input("é"), target)?.bytes ?? 0;
+    const at = (n: number) => candidateFrame(input("é" + "a".repeat(n - size)), target);
+    const tokenFixture = (n: number) =>
+      candidateFrame(
+        [{ _protocol_set_: [{ label: "A", do_when: Array<number>(n).fill(1) }] }],
+        target,
+      );
+    const overhead = tokenFixture(0)?.tokens ?? 0;
+    expect(tokenFixture(1499 - overhead)?.tokens).toBe(1499);
+    expect(tokenFixture(1500 - overhead)).toBeUndefined();
+    expect(tokenFixture(1501 - overhead)).toBeUndefined();
+    expect(at(9999)?.bytes).toBe(9999);
+    expect(at(10000)).toBeUndefined();
+    expect(at(10001)).toBeUndefined();
+    expect(candidateFrame(input("A"), { ...target, raw: {} })).toBeUndefined();
+    expect(
+      candidateFrame([{ _protocol_set_: [{ pulses: Array<number>(1500).fill(1) }] }], target),
+    ).toBeUndefined();
   });
 });

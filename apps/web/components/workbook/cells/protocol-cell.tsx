@@ -8,21 +8,40 @@ import { useProtocol } from "@/hooks/protocol/useProtocol/useProtocol";
 import { useProtocolCreate } from "@/hooks/protocol/useProtocolCreate/useProtocolCreate";
 import { useProtocolUpdate } from "@/hooks/protocol/useProtocolUpdate/useProtocolUpdate";
 import { useAutosave } from "@/hooks/useAutosave";
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useJsonFormatStyle } from "@/hooks/useJsonFormatStyle";
+import { useStrictValidationRequired } from "@/hooks/useProtocolDraft";
 import type { JsonFormatStyle } from "@/lib/json-format";
 import { formatJson, jsonDocKey, reformatJsonString } from "@/lib/json-format";
-import { registerProtocolCodeSource } from "@/lib/protocol-code-registry";
+import {
+  registerProtocolCodeSource,
+  useProtocolText,
+  draftKey,
+  WorkbookScope,
+  persistDraft,
+  markPersisted,
+} from "@/lib/protocol-code-registry";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
-import { Check, Copy, ExternalLink, GitFork, Hand, Loader2, Microscope } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, GitFork, Hand, Loader2, Microscope } from "lucide-react";
+import {
+  useContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useInspector } from "~/components/protocol-inspector";
+import { readDraft } from "~/lib/protocol-draft";
 import { parseApiError } from "~/util/apiError";
 
 import type { JsonValue, SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { ProtocolCell as ProtocolCellType } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useTranslation } from "@repo/i18n";
 import { protocolRequiresInteraction } from "@repo/iot";
+import { runnable } from "@repo/multispeq-protocol/schedule";
 import { Button } from "@repo/ui/components/button";
+import { CopyButton } from "@repo/ui/components/copy-button";
 import {
   Tooltip,
   TooltipContent,
@@ -61,7 +80,7 @@ export function ProtocolCellComponent({
   snapshot,
 }: ProtocolCellProps) {
   const protocolId = cell.payload.protocolId;
-  const { copy, copied } = useCopyToClipboard();
+  const { t: tCommon } = useTranslation("common");
   const { style, isHydrated, setStyle } = useJsonFormatStyle();
   const appliedStyleRef = useRef<JsonFormatStyle | null>(null);
   const { t } = useTranslation("iot");
@@ -84,7 +103,7 @@ export function ProtocolCellComponent({
   // Capability, not ownership: see the macro cell, the detail payload
   // carries the caller's `can(update)`, so a "Can edit" grantee edits here too.
   const canUpdateProtocol = protocolData?.capabilities.canUpdate ?? false;
-  const isEditable = canUpdateProtocol && !readOnly;
+  const isEditable = !useSnapshot && canUpdateProtocol && !readOnly;
   // Read-only purely because the viewer may not update this protocol (not
   // because the cell is rendered from a pinned snapshot or in a read-only host).
   const isReadOnlyWithoutUpdate = !useSnapshot && !readOnly && !!protocolData && !canUpdateProtocol;
@@ -95,27 +114,37 @@ export function ProtocolCellComponent({
   const { mutateAsync: forkProtocol, isPending: isForking } = useProtocolCreate();
   const onEntitySaved = useWorkbookEntitySaved();
 
-  const [localCode, setLocalCode] = useState<string | null>(null);
-
-  // Seeded only once the stored format preference is known, so the text is never
-  // rewritten under the user (which autosave would read as an edit).
+  const scope = useContext(WorkbookScope);
+  const key = draftKey(useSnapshot ? "snapshot/" + scope : scope, protocolId);
+  const { text, change, strict: extraChecks, setStrict } = useProtocolText(key);
+  const sharedCode = useSnapshot ? protocolCode : (text ?? protocolCode);
+  const [repair, setRepair] = useState<{ key: string; text: string }>();
+  const repairing = isReadOnlyWithoutUpdate && repair?.key === key;
+  const localCode = repairing ? repair.text : sharedCode;
+  const required = useStrictValidationRequired();
+  const strict = required || extraChecks;
+  const family = protocolFamily ?? "generic";
+  const sharedDraft = useMemo(
+    () => (sharedCode == null ? undefined : readDraft(sharedCode, family, strict)),
+    [sharedCode, family, strict],
+  );
+  // A prospective fork belongs solely to this cell. The workbook still points at the original.
+  const draft = useMemo(
+    () => (repairing ? readDraft(repair.text, family, strict) : sharedDraft),
+    [repairing, repair, family, strict, sharedDraft],
+  );
+  const { inspector, editorProps } = useInspector(
+    draft,
+    family,
+    !isEditable && (!repairing || isForking),
+    isEditable ? { strict, setStrict: required ? undefined : setStrict } : undefined,
+  );
   useEffect(() => {
-    if (isHydrated && protocolCode != null && localCode == null) {
-      setLocalCode(protocolCode);
-      appliedStyleRef.current = style;
-    }
-  }, [isHydrated, protocolCode, localCode, style]);
-
-  // `localCode` shadows `protocolCode` once seeded, so a preference change made
-  // in another cell or tab would update this header's icon while leaving the
-  // document in the old layout. Reflow in place: it round-trips through
-  // JSON.parse, and `jsonDocKey` keeps the result out of autosave.
-  useEffect(() => {
-    if (!isHydrated || localCode == null || appliedStyleRef.current === style) return;
+    if (repairing || !isHydrated || !sharedDraft?.index || appliedStyleRef.current === style)
+      return;
     appliedStyleRef.current = style;
-    setLocalCode((current) => (current == null ? current : reformatJsonString(current, { style })));
-  }, [isHydrated, style, localCode]);
-
+    if (!useSnapshot && text !== undefined) change(reformatJsonString(text, { style }), false);
+  }, [style, sharedDraft, repairing, isHydrated, text, change, useSnapshot]);
   // Mirror the standalone protocol/macro editors: persist via the shared
   // `useAutosave` hook so debounce, status and flush behave identically across
   // all three editors. Protocol code is a JSON document; `isValid` skips saves
@@ -123,17 +152,19 @@ export function ProtocolCellComponent({
   const save = useCallback(
     async (code: string) => {
       try {
-        await saveProtocol({
-          id: protocolId,
-          code: JSON.parse(code) as JsonValue,
+        await persistDraft(key, code, async () => {
+          await saveProtocol({
+            id: protocolId,
+            code: JSON.parse(code) as JsonValue,
+          });
+          onEntitySaved();
         });
-        onEntitySaved();
       } catch (err) {
         toast({ description: parseApiError(err)?.message, variant: "destructive" });
         throw err;
       }
     },
-    [protocolId, saveProtocol, onEntitySaved],
+    [protocolId, saveProtocol, onEntitySaved, key],
   );
 
   // Rewrites the document, so it only ever runs on an explicit click. Autosave
@@ -142,82 +173,66 @@ export function ProtocolCellComponent({
     const next: JsonFormatStyle = style === "compact" ? "expanded" : "compact";
     setStyle(next);
     appliedStyleRef.current = next;
-    setLocalCode((current) =>
-      current == null ? current : reformatJsonString(current, { style: next }),
-    );
-  }, [style, setStyle]);
-
-  const isValidCode = useCallback((code: string) => {
-    try {
-      // Any successfully parsed JSON document is saveable. Execution keeps its
-      // own array-of-records check.
-      JSON.parse(code);
-      return true;
-    } catch {
-      return false;
+    if (!useSnapshot && localCode != null) {
+      const formatted = reformatJsonString(localCode, { style: next });
+      if (repairing) setRepair({ key, text: formatted });
+      else change(formatted, false);
     }
-  }, []);
-
+  }, [localCode, change, style, setStyle, useSnapshot, repairing, key]);
   const autosave = useAutosave<string>({
-    value: localCode ?? "",
+    value: sharedCode ?? "",
+    initialSavedKey: protocolCode == null ? undefined : jsonDocKey(protocolCode),
     // Identity is the parsed protocol, not the text: reformatting must not save.
     toKey: jsonDocKey,
-    isValid: isValidCode,
+    isValid: (code) => sharedDraft?.text === code && sharedDraft.value !== undefined,
     save,
-    enabled: isEditable && localCode != null,
+    enabled: isEditable && sharedCode != null,
   });
 
-  // Expose the live editor code to the run flow so the device runs exactly what
-  // is on screen (no backend round-trip) while autosave persists in the
-  // background. Reads a ref so the source stays stable across keystrokes.
-  const localCodeRef = useRef(localCode);
-  localCodeRef.current = localCode;
-  const getCurrentCode = useCallback((): Record<string, unknown>[] | null => {
-    const code = localCodeRef.current;
-    if (code == null) return null;
-    try {
-      const parsed: unknown = JSON.parse(code);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : null;
-    } catch {
-      return null;
+  const current = useRef({ draft: sharedDraft, autosave });
+  useLayoutEffect(() => {
+    current.current = { draft: sharedDraft, autosave };
+    if (
+      isEditable &&
+      sharedDraft?.value !== undefined &&
+      jsonDocKey(sharedDraft.text) === autosave.savedKey &&
+      !autosave.isSaving
+    ) {
+      markPersisted(key, sharedDraft.text);
     }
-  }, []);
-  useEffect(
-    () => registerProtocolCodeSource(protocolId, getCurrentCode),
-    [protocolId, getCurrentCode],
-  );
-
-  // Protocols with a physical open/close clamp gate (par_led_start_on_*) pause
-  // with the device silent until the user acts. Surface a prompt while the cell
-  // runs so it does not look hung. See OJD-1643.
-  const requiresInteraction = useMemo(() => {
-    const raw = localCode ?? protocolCode;
-    if (raw == null) return false;
-    try {
-      return protocolRequiresInteraction(JSON.parse(raw));
-    } catch {
-      return false;
-    }
-  }, [localCode, protocolCode]);
-
-  const handleCopy = () => {
-    void copy(localCode ?? protocolCode ?? "");
-  };
-
+  });
+  useLayoutEffect(() => {
+    if (useSnapshot || !protocolFamily) return;
+    return registerProtocolCodeSource(
+      key,
+      (raw) => {
+        if (raw !== undefined && raw !== current.current.draft?.text) return null;
+        const value = current.current.draft?.value;
+        return Array.isArray(value) ? (value as Record<string, unknown>[]) : null;
+      },
+      protocolFamily,
+      () => current.current.autosave.flushVerified(),
+    );
+  }, [key, protocolFamily, useSnapshot]);
   // Fork a protocol the viewer does not own into an editable copy they do, then
   // point this cell at the copy so it becomes editable in place.
   const handleFork = useCallback(async () => {
     const src = protocolData;
-    if (!src) return;
+    if (!src || !draft) return;
+    if (draft.value === undefined) {
+      setRepair({ key, text: draft.text });
+      return;
+    }
     try {
       const suffix = crypto.randomUUID().slice(0, 8);
       const res = await forkProtocol({
         name: `Copy of ${src.name}`.slice(0, 246) + ` ${suffix}`,
         description: src.description ?? undefined,
-        code: src.code,
+        code: draft.value,
         family: src.family,
         forkedFrom: src.id,
       });
+      setRepair(undefined);
       onUpdate({
         ...cell,
         payload: { ...cell.payload, protocolId: res.id, name: res.name },
@@ -225,7 +240,7 @@ export function ProtocolCellComponent({
     } catch {
       // useProtocolCreate already surfaces the error toast.
     }
-  }, [protocolData, forkProtocol, onUpdate, cell]);
+  }, [protocolData, forkProtocol, onUpdate, cell, draft, key]);
 
   // Track the latest cell so the async rename merges into current state, not a
   // stale snapshot from when the save began. Sync in a layout effect (not during
@@ -263,6 +278,9 @@ export function ProtocolCellComponent({
   );
 
   const displayName = cell.payload.name ?? protocolName ?? "Protocol";
+  const canRun =
+    sharedDraft?.value !== undefined &&
+    (sharedDraft.plan?.canRun ?? runnable(sharedDraft.value, family));
 
   return (
     <CellWrapper
@@ -286,6 +304,7 @@ export function ProtocolCellComponent({
       onToggleCollapse={(collapsed) => onUpdate({ ...cell, isCollapsed: collapsed })}
       onDelete={onDelete}
       onRun={onRun}
+      runDisabledReason={!repairing && canRun ? undefined : t("iot.preview.paused")}
       executionStatus={executionStatus}
       executionError={executionError}
       readOnly={readOnly}
@@ -310,9 +329,11 @@ export function ProtocolCellComponent({
             ) : null}
             {isReadOnlyWithoutUpdate ? (
               <>
-                <span className="text-muted-foreground text-xs">
-                  {tWorkbook("cells.protocolReadOnly")}
-                </span>
+                {!repairing && (
+                  <span className="text-muted-foreground hidden text-xs md:inline">
+                    {tWorkbook("cells.protocolReadOnly")}
+                  </span>
+                )}
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -322,7 +343,7 @@ export function ProtocolCellComponent({
                         className="text-muted-foreground hover:text-primary h-6 w-6 shrink-0 p-0"
                         aria-label={tWorkbook("cells.fork")}
                         onClick={() => void handleFork()}
-                        disabled={isForking}
+                        disabled={isForking || (repairing && draft?.value === undefined)}
                       >
                         {isForking ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -352,7 +373,7 @@ export function ProtocolCellComponent({
           <JsonFormatToggle
             style={style}
             onToggle={handleToggleFormat}
-            disabled={localCode == null || !isValidCode(localCode)}
+            disabled={draft?.value === undefined}
             disabledLabel="Fix the JSON syntax to reformat"
           />
           <Button
@@ -371,22 +392,15 @@ export function ProtocolCellComponent({
               <ExternalLink className="h-3 w-3" />
             </IntentLink>
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground h-7 w-7 p-0"
-            onClick={handleCopy}
-          >
-            {copied ? (
-              <Check className="text-status-active-foreground h-3 w-3" />
-            ) : (
-              <Copy className="h-3 w-3" />
-            )}
-          </Button>
+          <CopyButton
+            value={localCode ?? ""}
+            label={tCommon("common.copy")}
+            copiedLabel={tCommon("common.copied")}
+          />
         </div>
       }
     >
-      {executionStatus === "running" && requiresInteraction ? (
+      {executionStatus === "running" && protocolRequiresInteraction(draft?.value) ? (
         <div className="bg-muted text-foreground mx-3 mb-2 flex items-start gap-2 rounded-lg p-3">
           <Hand className="text-primary mt-0.5 h-4 w-4 shrink-0" />
           <div className="min-w-0">
@@ -401,15 +415,51 @@ export function ProtocolCellComponent({
         <div className="flex items-center justify-center py-6">
           <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
         </div>
-      ) : localCode != null || protocolCode != null ? (
-        <WorkbookCodeEditor
-          value={localCode ?? protocolCode ?? ""}
-          onChange={isEditable ? setLocalCode : undefined}
-          language="json"
-          minHeight={isEditable ? "120px" : "80px"}
-          maxHeight={isEditable ? "500px" : "400px"}
-          readOnly={!isEditable}
-        />
+      ) : localCode != null ? (
+        <>
+          {repairing && (
+            <div className="bg-muted mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md p-2 text-xs">
+              <span>{tWorkbook("cells.repairFork")}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setRepair(undefined)}
+                disabled={isForking}
+              >
+                {tWorkbook("cells.cancelRepair")}
+              </Button>
+            </div>
+          )}
+          <div className="@container">
+            <div
+              className={
+                family === "multispeq"
+                  ? "@3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] grid items-start gap-3"
+                  : undefined
+              }
+            >
+              <WorkbookCodeEditor
+                className="min-w-0 overflow-hidden"
+                key={repairing ? "repair" : "source"}
+                {...editorProps}
+                value={localCode}
+                onChange={
+                  isEditable
+                    ? (v) => change(v)
+                    : repairing && !isForking
+                      ? (v) => setRepair({ key, text: v })
+                      : undefined
+                }
+                language="json"
+                minHeight={isEditable ? "120px" : "80px"}
+                maxHeight={isEditable ? "500px" : "400px"}
+                readOnly={!isEditable && (!repairing || isForking)}
+              />
+              <div className="min-w-0">{inspector}</div>
+            </div>
+          </div>
+        </>
       ) : (
         <p className="text-muted-foreground px-3 py-4 text-xs">Could not load protocol code</p>
       )}

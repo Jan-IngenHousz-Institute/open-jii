@@ -2,8 +2,16 @@ import type { CDPSession, Locator, Page } from "@playwright/test";
 
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import type { FrameName } from "./frames.ts";
+import { enterPulseExample, pulseExample } from "./multispeq.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
-import { experimentId, organizationId, protocolWorkbookId, workbookId } from "./seed-entities.ts";
+import {
+  connectExampleOrcid,
+  disconnectExampleOrcid,
+  experimentId,
+  organizationId,
+  protocolWorkbookId,
+  workbookId,
+} from "./seed-entities.ts";
 
 export interface Shot {
   /** Output basename under the staging directory. */
@@ -32,6 +40,8 @@ export interface Shot {
    * the real flag for the seeded identity.
    */
   readonly featureFlags?: readonly string[];
+  /** Undoes what `prepare` added to the database, after the capture or a failure. */
+  readonly cleanup?: () => Promise<void>;
   /** Why this asset exists, carried into apps/docs/media/web/manifest.json. */
   readonly scope: string;
 }
@@ -285,6 +295,29 @@ export const SHOTS: readonly Shot[] = [
     route: "/platform/protocols",
     prepare: sortNameAscending,
     scope: "Protocols overview with the Name column sorted ascending",
+  },
+  {
+    slug: "multispeq-schedule",
+    publish: "img/guide/web/multispeq-schedule.webp",
+    frame: "desktop",
+    route: "/platform/protocols/new",
+    prepare: async (page) => {
+      await enterPulseExample(page);
+      await page.getByText("Draft checks passed", { exact: true }).waitFor();
+    },
+    scope: "A MultispeQ protocol with alternating pulse intervals and three scheduled waits",
+  },
+  {
+    slug: "multispeq-interval-typo",
+    publish: "img/guide/web/multispeq-interval-typo.webp",
+    frame: "desktop",
+    route: "/platform/protocols/new",
+    prepare: async (page) => {
+      await enterPulseExample(page, pulseExample.replace("pulse_distance", "pulse_distnace"));
+      await page.getByRole("button", { name: /Review suggestion/ }).click();
+      await page.getByRole("button", { name: "Apply change" }).waitFor();
+    },
+    scope: "A misspelled pulse interval in a MultispeQ draft",
   },
   {
     slug: "macros-list",
@@ -640,6 +673,34 @@ export const SHOTS: readonly Shot[] = [
     },
     scope:
       "Account → General with Profile Information filled in and Member of listing the public organizations, one shown on the profile",
+  },
+  {
+    slug: "account-orcid-import",
+    publish: "img/guide/web/account-orcid-import.webp",
+    frame: "desktop",
+    // The seed account has no ORCID; the iD is connected before the page loads and removed after.
+    route: async () => {
+      await connectExampleOrcid();
+      return "/platform/account";
+    },
+    async prepare(page) {
+      // The banner mounts late, and once the dialog is open its buttons are out of reach.
+      const reject = page.getByRole("button", { name: "Reject all" });
+      await reject
+        .waitFor({ timeout: 5000 })
+        .then(() => reject.click())
+        .catch(() => undefined);
+      await page.getByRole("button", { name: /^import from orcid$/i }).click();
+      const dialog = page.getByRole("dialog");
+      // The dialog reads the public record live, so give ORCID longer than a local request.
+      await dialog.getByRole("table").waitFor({ timeout: 20_000 });
+      // The click leaves the pointer over a row, which would show its hover shade.
+      await dialog.getByRole("heading").hover();
+      await settle(page, 1200);
+    },
+    cleanup: disconnectExampleOrcid,
+    scope:
+      "The Import from ORCID dialog over Account → General, ready, with ORCID's fictional example record beside the seed account's empty profile",
   },
 
   // ----------------------------------------------- tier 3: the workbook editor

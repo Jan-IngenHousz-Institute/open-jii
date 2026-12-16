@@ -3,7 +3,7 @@ import { ORPCError } from "@orpc/nest";
 import { StatusCodes } from "http-status-codes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppError, assertFailure, failure } from "./fp-utils";
+import { ProtocolValidationError, AppError, assertFailure, failure } from "./fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "./orpc-fp";
 
 // Bare `instanceof ORPCError` widens both generics to `any`; a guard keeps `code`/`data` typed.
@@ -39,6 +39,19 @@ describe("orpc-fp", () => {
     vi.restoreAllMocks();
   });
 
+  it("returns public protocol findings in production without exposing details", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const issues = [{ rule: "multispeq.schema", path: "/0/pulses/1" }];
+      const error = captureOrpcError(() =>
+        throwOrpcError(new ProtocolValidationError(issues), logger),
+      );
+      expect(error.status).toBe(400);
+      expect(error.data).toEqual({ code: "BAD_REQUEST", issues });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   describe("throwOrpcError", () => {
     it("maps a server error to an INTERNAL_SERVER_ERROR ORPCError and logs at error level", () => {
       const error = AppError.internal("Server error", "SERVER_ERROR", { detail: "test" });

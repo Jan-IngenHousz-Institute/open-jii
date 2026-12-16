@@ -51,6 +51,7 @@ import {
 } from "@repo/database";
 import type { AnyColumn, DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import { escapeLike, trigramMatch } from "../../../common/utils/fts";
 import {
@@ -61,9 +62,11 @@ import {
   getAnonymizedEmail,
   getAnonymizedPosition,
   getAnonymizedAffiliation,
+  getAnonymizedAffiliationRor,
   getAnonymizedCountry,
   getAnonymizedLinks,
   getAnonymizedResearchInterests,
+  getAnonymizedOrcidImportedAt,
 } from "../../../common/utils/profile-anonymization";
 import {
   findBlockingOrganizations,
@@ -82,6 +85,7 @@ import {
   UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
+  OrcidImport,
   UserProfileMetadata,
   SoleAdminResource,
   SoleOwnedOrganization,
@@ -102,6 +106,16 @@ export const SOLE_ORGANIZATION_OWNER_MESSAGE =
 /** Drizzle has no array aggregate; an empty set aggregates to null, hence the fallback. */
 function idList(column: AnyColumn) {
   return sql<string[]>`coalesce(array_agg(${column}::text), '{}')`;
+}
+
+/**
+ * The stored ROR identifier describes the affiliation text, so different text clears it and
+ * the same text keeps it.
+ */
+function rorKeptWhileAffiliationUnchanged(newAffiliation: string | null) {
+  return sql<
+    string | null
+  >`CASE WHEN ${profiles.affiliation} IS NOT DISTINCT FROM ${newAffiliation}::varchar THEN ${profiles.affiliationRor} ELSE NULL END`;
 }
 
 @Injectable()
@@ -690,6 +704,7 @@ export class UserRepository {
       bio: null,
       avatarUrl: null,
       ...EMPTY_PROFILE_FIELDS,
+      orcidImportedAt: null,
       deletedAt: sql`now() AT TIME ZONE 'UTC'`,
     };
     await tx
@@ -775,14 +790,43 @@ export class UserRepository {
 
   /**
    * Run it inside `transaction`: a first profile also names the personal org after it, and a
-   * failed rename must roll the profile back.
+   * failed rename must roll the profile back. `imported` is for an ORCID import only, which
+   * writes only to an existing, active profile while the ORCID connection it read through is
+   * still there.
    */
   async createOrUpdateUserProfile(
     tx: DbOrTx,
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
+    imported?: OrcidImport,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
     const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
+    const importedColumns = imported
+      ? {
+          orcidImportedAt: imported.orcidImportedAt,
+          ...(imported.affiliationRor !== undefined
+            ? { affiliationRor: imported.affiliationRor }
+            : {}),
+        }
+      : {};
+    if (imported) {
+      // Held until the import commits, so a disconnect cannot land between this check and it.
+      const connection = await tx
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.userId, userId),
+            eq(accounts.providerId, "orcid"),
+            eq(accounts.accountId, imported.orcidId),
+          ),
+        )
+        .limit(1)
+        .for("share");
+      if (connection.length === 0) {
+        throw AppError.notFound("No ORCID account is connected", ErrorCodes.ORCID_NOT_CONNECTED);
+      }
+    }
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
@@ -799,13 +843,18 @@ export class UserRepository {
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
       // A list sent with the list its edit started from is written only while that is still
       // the stored one, order included.
+      const affiliationRor =
+        fields.affiliation !== undefined && imported?.affiliationRor === undefined
+          ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
+          : {};
       const updated = await tx
         .update(profiles)
-        .set(fields)
+        .set({ ...fields, ...affiliationRor, ...importedColumns })
         .where(
           and(
             eq(profiles.userId, userId),
             isNull(profiles.deletedAt),
+            imported ? eq(profiles.activated, true) : undefined,
             fields.researchInterests !== undefined && expectedResearchInterests !== undefined
               ? eq(profiles.researchInterests, expectedResearchInterests)
               : undefined,
@@ -818,17 +867,23 @@ export class UserRepository {
       if (updated.length === 0) {
         // Read again here, after the update waited on any lock, to say which of the two it was.
         const current = await tx
-          .select({ deletedAt: profiles.deletedAt })
+          .select({ deletedAt: profiles.deletedAt, activated: profiles.activated })
           .from(profiles)
           .where(eq(profiles.userId, userId));
         if (current.length === 0 || current[0].deletedAt !== null) {
           throw AppError.notFound("This account has been deleted");
+        }
+        if (imported && current[0].activated !== true) {
+          throw AppError.forbidden("A deactivated profile cannot import from ORCID");
         }
         throw AppError.conflict(
           "The list was changed since this edit started, so the change was not saved",
         );
       }
     } else {
+      if (imported) {
+        throw AppError.notFound("User profile not found", ErrorCodes.USER_PROFILE_NOT_FOUND);
+      }
       const { firstName, lastName } = fields;
       if (!firstName || !lastName) {
         throw AppError.badRequest("A first and last name are needed to create a profile");
@@ -836,6 +891,7 @@ export class UserRepository {
 
       await tx.insert(profiles).values({
         ...fields,
+        ...importedColumns,
         firstName,
         lastName,
         userId,
@@ -866,9 +922,11 @@ export class UserRepository {
           avatarUrl: getAnonymizedAvatarUrl(),
           position: getAnonymizedPosition(),
           affiliation: getAnonymizedAffiliation(),
+          affiliationRor: getAnonymizedAffiliationRor(),
           country: getAnonymizedCountry(),
           links: getAnonymizedLinks(),
           researchInterests: getAnonymizedResearchInterests(),
+          orcidImportedAt: getAnonymizedOrcidImportedAt(),
         })
         .from(profiles)
         .where(eq(profiles.userId, userId))
@@ -886,9 +944,11 @@ export class UserRepository {
         avatarUrl: result[0].avatarUrl,
         position: result[0].position,
         affiliation: result[0].affiliation,
+        affiliationRor: result[0].affiliationRor,
         country: result[0].country,
         links: result[0].links,
         researchInterests: result[0].researchInterests,
+        orcidImportedAt: result[0].orcidImportedAt?.toISOString() ?? null,
       } as UserProfileWithFieldsDto;
     });
   }

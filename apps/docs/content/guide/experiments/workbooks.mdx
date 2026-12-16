@@ -72,6 +72,45 @@ wider window, or carried in a shared link, still applies while its column is hid
 
 ![The Workbooks overview with the Name column sorted ascending](/img/guide/web/workbooks-list.webp)
 
+## Check a MultispeQ protocol cell
+
+Open the protocol cell in an editable workbook. The timing preview sits
+beside the code, or below it in a narrow cell. You can check the schedule
+without connecting a device. Select a repeat to highlight the field it uses.
+For a reference such as `@s0`, select the `v_arrays` path to see the value
+for that repeat.
+
+For long protocols, choose a repeat and block from the list or use the
+arrows to move between blocks. Select a block heading to expand or collapse
+its steps. Each pulse train has a cycle number. Selecting a cycle highlights
+the interval it uses in the code.
+
+Use **Block** to zoom in on a short block. Choose **Cycle** to inspect up
+to eight pulse intervals at once. The numbers in the strip identify the
+LEDs. Move the slider to inspect later pulses, then select **Full run** to
+return to the overview. A plus sign marks a relative duration when an
+earlier wait makes the exact start time uncertain.
+
+Select a finding to jump to the line. **Review suggestion** shows a proposed
+rename before you apply it. You can undo the rename. If the JSON is incomplete,
+**Run all** stops at that cell and keeps the previous result. Fix the draft
+before publishing. Cells that use the same protocol share edits. To change
+a read-only protocol, fork it first.
+
+Turn **Strict validation** on to catch fields outside the supported schema.
+Turn it off to keep those findings as warnings. Linked cells share this
+setting. If the server requires strict checks, the setting stays on.
+MultispeQ always checks the protocol before a run. For example, a pulse
+train needs an interval and a light row for each cycle. A pulse count
+of zero skips the train. An interval of zero produces a warning because
+firmware 3.211 uses 1 µs. Empty drafts, duplicate keys and invalid light
+numbers also pause **Run**.
+
+The preview may stop expanding a long sequence of repeats. Its subtotal
+then covers only the work it could calculate. You can still run the
+protocol if the editor finished checking all source blocks and found
+no blocking issues.
+
 ## Use connected-device context
 
 Branch cells include a pinned **Connected device** source. It exposes the
@@ -101,13 +140,43 @@ recognizes the data itself, so a protocol labeled **Generic** can still show a
 MultispeQ or Ambit visualization. This also applies to saved results and to each
 device in a run with several devices.
 
-MultispeQ charts use the source protocol to reconstruct the pulse sequence and
-light settings. Inline JSON or YAML command outputs use the command stored in the
-cell. The axis is labeled **Modeled protocol time (s)**. A pinned
-workbook uses its saved protocol definition. If the definition is missing or the
-data cannot be decoded, the tab explains the problem instead of inventing a time
-axis. If recorded sub-protocols no longer match the definition, the chart reports
-the mismatch and leaves every reading available in **JSON**.
+For a new MultispeQ result, the device supplies the readings and the
+[protocol schedule](/guide/devices-protocols/writing-protocols#read-the-timing-preview)
+places them along the time axis. **Scheduled time** places each point in the
+middle of its calculated pulse interval. The strip below the readings shows
+the programmed LED intervals. When two LEDs alternate, each occupies its own
+slot. An LED can have a slot without a detector reading. Dark slots and
+waits appear as gaps. For pre-illumination the band shows the programmed
+hold. The device may leave that LED on after the hold ends.
+
+Choose **Sample index** to see the readings in order. The chart uses this
+view automatically when the device version or the match between readings
+and steps is uncertain. **JSON** keeps the original
+values. Older results retain their original timing calculation. A pinned
+workbook uses its saved protocol definition. Inline JSON or YAML command
+outputs use the command stored in the cell.
+
+### Compare calculated and measured time
+
+The device returns clock markers only when the protocol requests them.
+For a comparison, put a separate `{"label":"Start","e_time":0}` block
+before the steps of interest and a separate `{"label":"End","e_time":0}`
+block after them. Use one pair per repeat. Changing the protocol cannot
+add markers to an earlier result.
+
+**First to last marker** includes gaps between repeats. Each row in the
+table covers just the steps between that repeat's two markers. A **Known
+subtotal** can be shorter than the measured time because sensor work and
+interactions can take additional time. **Elapsed incl. transfer** measures
+how long the workbook waited for the response.
+
+The comparison requires the saved run's protocol, matching device and
+matching result rows. Older results with compatible markers can still show
+the measured span. If the device clock resets, openJII keeps the markers
+and omits the span. Markers do not establish timestamps for individual
+detector readings.
+
+### Ambit traces
 
 Ambit `ambit.trace/3` results supply their own timestamps or sampling intervals.
 The main plot shows **Fluorescence / reference**, dividing the 630 nm signal by
