@@ -133,6 +133,7 @@
       "unreachable": "ORCID war nicht erreichbar. An Ihrem Profil hat sich nichts geändert.",
       "readFailed": "Ihr ORCID-Datensatz konnte nicht gelesen werden. An Ihrem Profil hat sich nichts geändert.",
       "changed": "Ihr ORCID-Datensatz hat sich geändert, seit dieses Fenster geöffnet wurde. Prüfen Sie die Zeilen erneut.",
+      "profileChanged": "Ihr Profil hat sich geändert, seit dieses Fenster geöffnet wurde. Prüfen Sie die Zeilen erneut.",
       "tryAgain": "Erneut versuchen",
       "close": "Schließen",
       "imported_one": "{{count}} Feld aus ORCID importiert",

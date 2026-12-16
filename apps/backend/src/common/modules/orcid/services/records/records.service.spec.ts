@@ -429,6 +429,61 @@ describe("OrcidRecordsService", () => {
     });
   });
 
+  describe("an answer in an unexpected shape", () => {
+    it.each<[string, (reply: nock.Interceptor) => nock.Scope]>([
+      ["an HTML page", (reply) => reply.reply(200, "<html><body>Maintenance</body></html>")],
+      ["null", (reply) => reply.reply(200, "null", { "Content-Type": "application/json" })],
+      [
+        "a malformed list",
+        (reply) => reply.reply(200, { "researcher-urls": { "researcher-url": [null] } }),
+      ],
+      [
+        "a value of the wrong type",
+        (reply) => reply.reply(200, { name: { "given-names": { value: 42 } } }),
+      ],
+    ])("answers unavailable for %s, naming only the section", async (_, answerWith) => {
+      const error = vi.spyOn(Logger.prototype, "error");
+      answerWith(nock(API).get(PERSON));
+      nock(API).get(EMPLOYMENTS).reply(200, employments);
+
+      const result = await service.read(ID);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("ORCID_UNAVAILABLE");
+      expect(error).toHaveBeenCalledWith({
+        msg: "ORCID answered a record section in an unexpected shape",
+        operation: "readOrcid",
+        section: "person",
+      });
+    });
+
+    it("answers unavailable for a malformed employments list", async () => {
+      nock(API).get(PERSON).reply(200, person);
+      nock(API)
+        .get(EMPLOYMENTS)
+        .reply(200, { "affiliation-group": [{ summaries: [{ "employment-summary": "x" }] }] });
+
+      const result = await service.read(ID);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("ORCID_UNAVAILABLE");
+    });
+
+    it("lets through keys it does not read", async () => {
+      nock(API)
+        .get(PERSON)
+        .reply(200, { ...person, "last-modified-date": { value: 1 }, path: "/x/person" });
+      nock(API)
+        .get(EMPLOYMENTS)
+        .reply(200, { ...employments, path: "/x/employments" });
+
+      const result = await service.read(ID);
+
+      assertSuccess(result);
+      expect(result.value.person.name).toEqual(person.name);
+    });
+  });
+
   it.each([
     "0000-0002-1825-009",
     "0000-0002-1825-009x",
@@ -499,6 +554,59 @@ describe("OrcidRecordsService", () => {
       assertFailure(await service.read(ID));
 
       expect(service.pausedUntil - START).toBe(expected);
+    });
+
+    it("keeps the later of two pauses that arrive together", async () => {
+      nock(API).get(PERSON).reply(429, {}, { "Retry-After": "30" });
+      nock(API).get(EMPLOYMENTS).delay(20).reply(429, {}, { "Retry-After": "120" });
+
+      assertFailure(await service.read(ID));
+
+      expect(service.pausedUntil - START).toBe(120_000);
+    });
+
+    it("keeps the later pause when the shorter one arrives last", async () => {
+      nock(API).get(PERSON).delay(20).reply(429, {}, { "Retry-After": "30" });
+      nock(API).get(EMPLOYMENTS).reply(429, {}, { "Retry-After": "120" });
+
+      assertFailure(await service.read(ID));
+
+      expect(service.pausedUntil - START).toBe(120_000);
+    });
+
+    it("pauses as the 429 arrives, so a timed-out section sends no retry into it", async () => {
+      service.requestTimeoutMs = 50;
+      nock(API).get(PERSON).reply(429, {}, { "Retry-After": "120" });
+      nock(API).get(EMPLOYMENTS).delay(500).reply(200, employments);
+      const retry = nock(API).get(EMPLOYMENTS).reply(200, employments);
+
+      assertFailure(await service.read(ID));
+
+      expect(retry.isDone()).toBe(false);
+      expect(service.pausedUntil - START).toBe(120_000);
+    });
+
+    it("sends no new token request and no tokenless read into a pause", async () => {
+      service.client = CLIENT;
+      tokenReplies("token-one");
+      nock(API)
+        .get(PERSON)
+        .matchHeader("authorization", "Bearer token-one")
+        .reply(429, {}, { "Retry-After": "120" });
+      nock(API)
+        .get(EMPLOYMENTS)
+        .matchHeader("authorization", "Bearer token-one")
+        .delay(20)
+        .reply(401);
+      const second = nock(TOKEN_HOST)
+        .post("/oauth/token")
+        .reply(200, { access_token: "token-two" });
+      const tokenless = nock(API).get(EMPLOYMENTS).reply(200, employments);
+
+      assertFailure(await service.read(ID));
+
+      expect(second.isDone()).toBe(false);
+      expect(tokenless.isDone()).toBe(false);
     });
 
     it("pauses on a 429 from the token request", async () => {

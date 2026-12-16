@@ -75,6 +75,44 @@ describe("importedLinks", () => {
     ]);
   });
 
+  it("keeps a saved identifier when five websites are imported, and leaves the fifth out", () => {
+    const myScopus = { label: "My Scopus", url: scopus.url };
+    const fiveWebsites = { links: [1, 2, 3, 4, 5].map(link), identifiers: [scopus] };
+
+    expect(importedLinks([myScopus], fiveWebsites, { links: true, identifiers: false })).toEqual([
+      link(1),
+      link(2),
+      link(3),
+      link(4),
+      myScopus,
+    ]);
+    expect(importedLinks([myScopus], fiveWebsites, { links: true, identifiers: true })).toEqual([
+      link(1),
+      link(2),
+      link(3),
+      link(4),
+      myScopus,
+    ]);
+  });
+
+  it("keeps two saved links at one address when identifiers are added", () => {
+    const twice = [link(1), { label: "Same page", url: link(1).url }];
+
+    expect(importedLinks(twice, offered, { links: false, identifiers: true })).toEqual([
+      ...twice,
+      i1,
+      i2,
+    ]);
+  });
+
+  it("offers nothing more for an address that is both a website and an identifier", () => {
+    const both = { links: [{ label: "Profile", url: i1.url }], identifiers: [i1] };
+    const once = importedLinks([], both, { links: true, identifiers: true });
+
+    expect(once).toEqual([{ label: "Profile", url: i1.url }]);
+    expect(importedLinks(once, both, { links: true, identifiers: true })).toEqual(once);
+  });
+
   it("skips an identifier repeated within the identifiers", () => {
     const repeated = { links: [], identifiers: [i1, { ...i1, label: "Again" }] };
     expect(importedLinks([], repeated, { links: false, identifiers: true })).toEqual([i1]);

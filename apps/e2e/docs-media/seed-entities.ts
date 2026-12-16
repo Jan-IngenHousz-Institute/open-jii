@@ -51,14 +51,17 @@ export const protocolWorkbookId = (): Promise<string> =>
 /** ORCID's own fictional example record, read live from the public API. */
 export const EXAMPLE_ORCID_ID = "0000-0002-1825-0097";
 
+// Kept until its row is gone, so a clean-up that failed can be tried again.
 let connectedOrcidAccountId: string | null = null;
 
 /**
- * Connects the example record to the seed account for one shot. A seed account that already
- * has ORCID connected keeps its own, and nothing is added.
+ * Connects the example record to the seed account for one shot. A seed account that already has
+ * ORCID connected stops the shot, which would otherwise read that account's own record; the
+ * connection is left as it is.
  */
 export async function connectExampleOrcid(): Promise<void> {
   assertSafeFixtureDatabase();
+  await disconnectExampleOrcid();
   const sql = postgres(databaseUrl, { connect_timeout: 2, idle_timeout: 1, max: 1 });
   try {
     const rows = await sql<{ id: string }[]>`
@@ -71,7 +74,14 @@ export async function connectExampleOrcid(): Promise<void> {
         )
       returning id
     `;
-    connectedOrcidAccountId = rows.at(0)?.id ?? null;
+    const id = rows.at(0)?.id;
+    if (!id) {
+      throw new Error(
+        "The ORCID import shot needs a seed account with no ORCID connected. This one has one, " +
+          "so the dialog would show that record. Disconnect it under Account → Security first.",
+      );
+    }
+    connectedOrcidAccountId = id;
   } finally {
     await sql.end({ timeout: 1 });
   }

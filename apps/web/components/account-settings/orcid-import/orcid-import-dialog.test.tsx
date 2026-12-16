@@ -1,4 +1,8 @@
-import { createOrcidImportPreview, createOrcidImportRecord } from "@/test/factories";
+import {
+  createOrcidImportPreview,
+  createOrcidImportRecord,
+  createUserProfileResponse,
+} from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
@@ -16,17 +20,15 @@ import type { SavedProfile } from "./orcid-import-rows";
 const FIND = { timeout: 2000 };
 const ORCID_ID = "0000-0002-1825-0097";
 
-const SAVED: SavedProfile = {
+const SAVED: SavedProfile = createUserProfileResponse({
   firstName: "Amara",
   lastName: "Mensah",
-  bio: null,
   position: "PhD candidate",
   affiliation: "KNUST",
-  affiliationRor: null,
   country: "GH",
   links: [{ label: "Lab website", url: "https://lab.example.org" }],
   researchInterests: ["cowpea"],
-};
+});
 
 const apiError = (status: number, code: string, appCode: string) => ({
   status,
@@ -64,15 +66,23 @@ function openDialog(
   );
   const onClose = vi.fn();
   const returnFocus = vi.fn();
-  render(
+  const dialogWith = (profile: SavedProfile) => (
     <OrcidImportDialog
       orcidId={ORCID_ID}
-      profile={saved}
+      profile={profile}
       onClose={onClose}
       returnFocus={returnFocus}
-    />,
+    />
   );
-  return { dialog: screen.getByRole("dialog"), onClose, returnFocus, reads: () => reads };
+  const { rerender } = render(dialogWith(saved));
+  return {
+    dialog: screen.getByRole("dialog"),
+    onClose,
+    returnFocus,
+    reads: () => reads,
+    /** The profile query answering again, as after an edit in another tab. */
+    refreshProfile: (profile: SavedProfile) => rerender(dialogWith(profile)),
+  };
 }
 
 async function openReady(saved: SavedProfile = SAVED, preview = createOrcidImportPreview()) {
@@ -195,6 +205,50 @@ describe("<OrcidImportDialog />", () => {
         shown: preview.record,
         expectedResearchInterests: [],
       });
+    });
+  });
+
+  describe("a profile that changes while the dialog is open", () => {
+    it("starts the rows over from the new values, and sends what it then shows", async () => {
+      const user = userEvent.setup();
+      const spy = mountImport();
+      const preview = createOrcidImportPreview();
+      const before = { ...SAVED, researchInterests: [] };
+      const { dialog, refreshProfile } = await openReady(before, preview);
+      expect(box(dialog, "researchInterests")).toBeChecked();
+
+      refreshProfile({ ...before, researchInterests: ["sorghum"] });
+
+      expect(
+        await within(dialog).findByText("settings.OrcidImport.profileChanged", {}, FIND),
+      ).toBeInTheDocument();
+      expect(box(dialog, "researchInterests")).not.toBeChecked();
+      expect(rowOf(dialog, "researchInterests")).toHaveTextContent("sorghum");
+
+      await user.click(box(dialog, "researchInterests"));
+      await user.click(box(dialog, "bio"));
+      await user.click(box(dialog, "identifiers"));
+      await user.click(
+        within(dialog).getByRole("button", { name: "settings.OrcidImport.importFields:1" }),
+      );
+
+      await waitFor(() => expect(spy.called).toBe(true));
+      expect(spy.body).toEqual({
+        fields: ["researchInterests"],
+        shown: preview.record,
+        expectedResearchInterests: ["sorghum"],
+      });
+    });
+
+    it("keeps its ticks when the profile answers again with the same values", async () => {
+      const user = userEvent.setup();
+      const { dialog, refreshProfile } = await openReady();
+      await user.click(box(dialog, "bio"));
+
+      refreshProfile({ ...SAVED, links: SAVED.links.map((link) => ({ ...link })) });
+
+      expect(box(dialog, "bio")).not.toBeChecked();
+      expect(within(dialog).queryByText("settings.OrcidImport.profileChanged")).toBeNull();
     });
   });
 

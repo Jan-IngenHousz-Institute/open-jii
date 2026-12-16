@@ -1,4 +1,4 @@
-import { createOrcidImportPreview } from "@/test/factories";
+import { createOrcidImportPreview, createUserProfileResponse } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
@@ -8,19 +8,17 @@ import { contract } from "@repo/api/contract";
 import { OrcidIdCard } from "./orcid-id-card";
 import type { SavedProfile } from "./orcid-import/orcid-import-rows";
 
+const IMPORTED_AT = "2026-12-15T10:00:00.000Z";
+// The day as the card formats it, in this machine's timezone, so the test holds in any zone.
+const importedDay = (at: string) =>
+  new Date(at).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+
 const securityPath = "/en-US/platform/account/security";
 
-const PROFILE: SavedProfile = {
+const PROFILE: SavedProfile = createUserProfileResponse({
   firstName: "Amara",
   lastName: "Mensah",
-  bio: null,
-  position: null,
-  affiliation: null,
-  affiliationRor: null,
-  country: null,
-  links: [],
-  researchInterests: [],
-};
+});
 
 describe("<OrcidIdCard />", () => {
   it("shows a connected iD as a link, with a way to manage it in Security", () => {
@@ -71,16 +69,12 @@ describe("<OrcidIdCard />", () => {
 
   it("says when the profile was last imported, in the app's language", () => {
     const { container } = render(
-      <OrcidIdCard
-        orcidId="0000-0002-1825-0097"
-        orcidImportedAt="2026-12-15T10:00:00.000Z"
-        profile={PROFILE}
-      />,
+      <OrcidIdCard orcidId="0000-0002-1825-0097" orcidImportedAt={IMPORTED_AT} profile={PROFILE} />,
     );
     const card = within(container);
 
     expect(
-      card.getByText("settings.OrcidIdCard.lastImported:December 15, 2026"),
+      card.getByText(`settings.OrcidIdCard.lastImported:${importedDay(IMPORTED_AT)}`),
     ).toBeInTheDocument();
     expect(card.queryByText("settings.OrcidIdCard.importHelp")).toBeNull();
   });

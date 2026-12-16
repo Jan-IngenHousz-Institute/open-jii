@@ -1,4 +1,8 @@
-import { createOrcidImportPreview, createOrcidImportRecord } from "@/test/factories";
+import {
+  createOrcidImportPreview,
+  createOrcidImportRecord,
+  createUserProfileResponse,
+} from "@/test/factories";
 import { render, userEvent, within } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,22 +11,21 @@ import type { OrcidImportPreview } from "@repo/api/domains/user/orcid-import.sch
 import { OrcidImportChoice } from "./orcid-import-choice";
 import type { SavedProfile } from "./orcid-import-rows";
 
-const SAVED: SavedProfile = {
+const SAVED: SavedProfile = createUserProfileResponse({
   firstName: "Amara",
   lastName: "Mensah",
-  bio: null,
   position: "PhD candidate",
   affiliation: "KNUST",
-  affiliationRor: null,
   country: "GH",
   links: [{ label: "Lab website", url: "https://lab.example.org" }],
   researchInterests: ["cowpea"],
-};
+});
 
 function renderChoice(
   saved: SavedProfile = SAVED,
   preview: OrcidImportPreview = createOrcidImportPreview(),
   hasChanged = false,
+  profileChanged = false,
 ) {
   const onSubmit = vi.fn();
   const { container } = render(
@@ -30,6 +33,7 @@ function renderChoice(
       profile={saved}
       preview={preview}
       hasChanged={hasChanged}
+      profileChanged={profileChanged}
       isPending={false}
       onCancel={vi.fn()}
       onSubmit={onSubmit}
@@ -142,6 +146,42 @@ describe("<OrcidImportChoice />", () => {
     const { view } = renderChoice(SAVED, createOrcidImportPreview(), true);
 
     expect(within(view).getByText("settings.OrcidImport.changed")).toBeInTheDocument();
+  });
+
+  it("says the saved profile changed when told so", () => {
+    const { view } = renderChoice(SAVED, createOrcidImportPreview(), false, true);
+
+    expect(within(view).getByText("settings.OrcidImport.profileChanged")).toBeInTheDocument();
+    expect(within(view).queryByText("settings.OrcidImport.changed")).toBeNull();
+  });
+
+  it("shows each link's address beneath its label, cut to one line with the full text kept", () => {
+    const long = `https://example.org/${"a-very-long-path-segment/".repeat(12)}`;
+    const preview = createOrcidImportPreview({
+      record: createOrcidImportRecord({
+        links: [
+          { label: "Lab website", url: long },
+          { label: "Lab website", url: "https://other.example.org" },
+        ],
+      }),
+    });
+    const { view } = renderChoice(SAVED, preview);
+
+    const [current, fromOrcid] = Array.from(rowOf(view, "links").querySelectorAll("td")).slice(1);
+    expect(within(current).getByText("Lab website")).toBeInTheDocument();
+    expect(within(current).getByText("https://lab.example.org")).toBeInTheDocument();
+    const address = within(fromOrcid).getByText(long);
+    expect(address).toHaveClass("truncate");
+    expect(address).toHaveAttribute("title", long);
+    expect(address.closest("a")).toBeNull();
+    expect(within(fromOrcid).getAllByText("Lab website")).toHaveLength(2);
+    expect(within(fromOrcid).getByText("https://other.example.org")).toBeInTheDocument();
+    expect(
+      within(rowOf(view, "identifiers")).getByText(
+        "http://www.scopus.com/inward/authorDetails.url?authorID=7007156898",
+      ),
+    ).toHaveClass("truncate");
+    expect(view.querySelector("table")).toHaveClass("table-fixed");
   });
 
   it("says what a ticked list removes, and judges the identifiers against it", async () => {

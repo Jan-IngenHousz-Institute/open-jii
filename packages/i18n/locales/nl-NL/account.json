@@ -133,6 +133,7 @@
       "unreachable": "ORCID was niet bereikbaar. Er is niets aan je profiel veranderd.",
       "readFailed": "Je ORCID-record kon niet worden gelezen. Er is niets aan je profiel veranderd.",
       "changed": "Je ORCID-record is gewijzigd sinds dit venster openging. Controleer de rijen opnieuw.",
+      "profileChanged": "Je profiel is gewijzigd sinds dit venster openging. Controleer de rijen opnieuw.",
       "tryAgain": "Opnieuw proberen",
       "close": "Sluiten",
       "imported_one": "{{count}} veld geïmporteerd uit ORCID",

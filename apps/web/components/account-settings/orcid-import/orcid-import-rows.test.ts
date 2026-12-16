@@ -1,4 +1,8 @@
-import { createOrcidImportPreview, createOrcidImportRecord } from "@/test/factories";
+import {
+  createOrcidImportPreview,
+  createOrcidImportRecord,
+  createUserProfileResponse,
+} from "@/test/factories";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -12,29 +16,18 @@ import type { SavedProfile } from "./orcid-import-rows";
 
 const link = (n: number) => ({ label: `Link ${n}`, url: `https://example.org/${n}` });
 
-const EMPTY: SavedProfile = {
-  firstName: "Amara",
-  lastName: "Mensah",
-  bio: null,
-  position: null,
-  affiliation: null,
-  affiliationRor: null,
-  country: null,
-  links: [],
-  researchInterests: [],
-};
+const EMPTY: SavedProfile = createUserProfileResponse({ firstName: "Amara", lastName: "Mensah" });
 
-const FILLED: SavedProfile = {
+const FILLED: SavedProfile = createUserProfileResponse({
   firstName: "Amara",
   lastName: "Mensah",
   bio: "PhD candidate studying cowpea",
   position: "PhD candidate",
   affiliation: "KNUST",
-  affiliationRor: null,
   country: "GH",
   links: [{ label: "Lab website", url: "https://lab.example.org" }],
   researchInterests: ["cowpea"],
-};
+});
 
 function rows(
   saved: SavedProfile,
@@ -268,7 +261,7 @@ describe("orcidImportRows", () => {
       const saved = { ...FILLED, links: [{ label: "Scopus", url: ids[0].url }] };
       expect(row("identifiers", saved, { identifiers: [ids[0]] })).toMatchObject({
         state: "matches",
-        current: { kind: "list", items: ["Scopus"] },
+        current: { kind: "links", links: [{ label: "Scopus", url: ids[0].url }] },
       });
     });
 
@@ -313,7 +306,7 @@ describe("orcidImportRows", () => {
       const links = row("links", { ...FILLED, links: [link(1), savedScopus] }, offered);
       expect(links).toMatchObject({
         state: "importable",
-        current: { kind: "list", items: ["Link 1"] },
+        current: { kind: "links", links: [link(1)] },
         removes: ["Link 1"],
       });
     });
@@ -323,7 +316,7 @@ describe("orcidImportRows", () => {
       const saved = { ...FILLED, links: [link(1), savedScopus] };
       expect(row("identifiers", saved, offered, [], true)).toMatchObject({
         state: "matches",
-        current: { kind: "list", items: ["My Scopus"] },
+        current: { kind: "links", links: [savedScopus] },
       });
     });
 
@@ -337,6 +330,64 @@ describe("orcidImportRows", () => {
         state: "importable",
         notes: [{ kind: "identifiersAdded" }],
       });
+    });
+
+    it("keeps a saved identifier when five websites are offered, and says one is left out", () => {
+      const myScopus = { label: "My Scopus", url: scopus.url };
+      const saved = { ...EMPTY, links: [myScopus] };
+      const fiveWebsites = { links: [1, 2, 3, 4, 5].map(link), identifiers: [scopus] };
+
+      expect(row("links", saved, fiveWebsites)).toMatchObject({
+        state: "importable",
+        removes: [],
+        notes: [{ kind: "left_out", count: 1 }],
+        isTickedByDefault: true,
+      });
+      expect(
+        defaultTicks(
+          saved,
+          createOrcidImportPreview({ record: createOrcidImportRecord(fiveWebsites) }),
+        ),
+      ).toContain("links");
+    });
+
+    it("adds the websites left out for room to the ones ORCID left out", () => {
+      const saved = { ...EMPTY, links: [{ label: "My Scopus", url: scopus.url }] };
+      const fiveWebsites = { links: [1, 2, 3, 4, 5].map(link), identifiers: [scopus] };
+
+      expect(
+        row("links", saved, fiveWebsites, [{ field: "links", reason: "left_out", count: 2 }])
+          ?.notes,
+      ).toEqual([{ kind: "left_out", count: 3 }]);
+    });
+
+    it("names only the saved links a ticked row drops", () => {
+      const saved = {
+        ...EMPTY,
+        links: [link(1), link(2), { label: "My Scopus", url: scopus.url }],
+      };
+
+      expect(
+        row("links", saved, { links: [link(2), link(3)], identifiers: [scopus] }),
+      ).toMatchObject({
+        state: "importable",
+        removes: ["Link 1"],
+        isTickedByDefault: false,
+      });
+    });
+
+    it("offers nothing more once an address that is both a website and an identifier is saved", () => {
+      const both = { links: [{ label: "Profile", url: scopus.url }], identifiers: [scopus] };
+      const saved = { ...EMPTY, links: [{ label: "Profile", url: scopus.url }] };
+
+      expect(row("links", saved, both)?.state).toBe("matches");
+      expect(row("identifiers", saved, both)?.state).toBe("matches");
+      const ticks = defaultTicks(
+        saved,
+        createOrcidImportPreview({ record: createOrcidImportRecord(both) }),
+      );
+      expect(ticks).not.toContain("links");
+      expect(ticks).not.toContain("identifiers");
     });
 
     it("says the profile holds five links when the saved links are full", () => {

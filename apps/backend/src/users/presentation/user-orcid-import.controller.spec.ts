@@ -291,6 +291,53 @@ describe("UserController ORCID import", () => {
       expect((await row(userId)).links).toEqual([...four, many[0]]);
     });
 
+    it("keeps a saved identifier when the default ticks import five websites", async () => {
+      const myScopus = { label: "My Scopus", url: RECORD.identifiers[0].url };
+      await saveProfile(userId, { links: [myScopus], expectedLinks: [LAB] });
+      const websites = [1, 2, 3, 4, 5].map((n) => ({
+        label: `Site ${n}`,
+        url: `https://example.org/site/${n}`,
+      }));
+      const record = { ...RECORD, links: websites };
+      offer(record);
+
+      await testApp
+        .post(importPath())
+        .withAuth(userId)
+        .send({ fields: ["links", "identifiers"], shown: record, expectedLinks: [myScopus] })
+        .expect(StatusCodes.OK);
+
+      expect((await row(userId)).links).toEqual([...websites.slice(0, 4), myScopus]);
+    });
+
+    it("answers 409 and writes nothing when an identifier hidden since the preview would drop a saved link", async () => {
+      const myScopus = { label: "My Scopus", url: RECORD.identifiers[0].url };
+      await saveProfile(userId, { links: [myScopus], expectedLinks: [LAB] });
+      const shown = { ...RECORD, links: [{ label: "New site", url: "https://example.org/new" }] };
+      offer({ ...shown, identifiers: [] });
+      const before = await row(userId);
+
+      const res: SuperTestResponse<ErrorResponse> = await testApp
+        .post(importPath())
+        .withAuth(userId)
+        .send({ fields: ["links"], shown, expectedLinks: [myScopus] })
+        .expect(StatusCodes.CONFLICT);
+
+      expect(appCode(res.body)).toBe("ORCID_RECORD_CHANGED");
+      expect(await row(userId)).toEqual(before);
+    });
+
+    it("imports Links when an identifier changed in a way that leaves the written links as shown", async () => {
+      offer({
+        ...RECORD,
+        identifiers: [...RECORD.identifiers, { label: "Loop", url: "https://example.org/loop" }],
+      });
+
+      await importFields(["links"], { expectedLinks: [LAB] }).expect(StatusCodes.OK);
+
+      expect((await row(userId)).links).toEqual(RECORD.links);
+    });
+
     it("shows the import date and the identifier to the owner, and neither to anyone else", async () => {
       offer();
       const res: SuperTestResponse<ImportFromOrcidResponse> = await importFields([
@@ -423,6 +470,49 @@ describe("UserController ORCID import", () => {
       await saveProfile(userId, { activated: false });
 
       await importFields(["bio"]).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("answers 403 and writes nothing when the profile is deactivated during the ORCID read", async () => {
+      vi.spyOn(port, "readImport").mockImplementation(async () => {
+        await testApp.database
+          .update(profiles)
+          .set({ activated: false })
+          .where(eq(profiles.userId, userId));
+        return success({ record: RECORD, notes: [] });
+      });
+      const before = await row(userId);
+
+      await importFields(["bio"]).expect(StatusCodes.FORBIDDEN);
+
+      expect(await row(userId)).toEqual(before);
+    });
+
+    it.each([
+      [
+        "disconnected",
+        async () => testApp.database.delete(accounts).where(eq(accounts.userId, userId)),
+      ],
+      [
+        "connected to another iD",
+        async () =>
+          testApp.database
+            .update(accounts)
+            .set({ accountId: "0000-0000-0000-0000" })
+            .where(eq(accounts.userId, userId)),
+      ],
+    ])("answers 404 and writes nothing when ORCID is %s during the read", async (_, change) => {
+      vi.spyOn(port, "readImport").mockImplementation(async () => {
+        await change();
+        return success({ record: RECORD, notes: [] });
+      });
+      const before = await row(userId);
+
+      const res: SuperTestResponse<ErrorResponse> = await importFields(["bio"]).expect(
+        StatusCodes.NOT_FOUND,
+      );
+
+      expect(appCode(res.body)).toBe("ORCID_NOT_CONNECTED");
+      expect(await row(userId)).toEqual(before);
     });
 
     it("owes the contributor record after a name import, and nudges the worker", async () => {

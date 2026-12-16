@@ -8,11 +8,8 @@ import { Agent as HttpsAgent } from "node:https";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../utils/fp-utils";
 import { retryAfterPauseMs } from "../../../../utils/retry-after";
-import type {
-  OrcidEmploymentsPayload,
-  OrcidPersonPayload,
-  OrcidRecordPayloads,
-} from "./records.types";
+import { zOrcidEmploymentsPayload, zOrcidPersonPayload } from "./records.types";
+import type { OrcidRecordPayloads } from "./records.types";
 
 export const ORCID_BASES = {
   production: { token: "https://orcid.org/oauth/token", api: "https://pub.orcid.org/v3.0" },
@@ -43,6 +40,11 @@ export interface OrcidClient {
 
 function statusOf(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
+}
+
+/** A request not sent, because ORCID asked for a pause that has not ended. */
+class OrcidPaused extends Error {
+  override name = "OrcidPaused";
 }
 
 function isTimeout(error: unknown): boolean {
@@ -112,19 +114,29 @@ export class OrcidRecordsService {
     }
 
     const [person, employments] = await Promise.allSettled([
-      this.get<OrcidPersonPayload>(orcidId, "person"),
-      this.get<OrcidEmploymentsPayload>(orcidId, "employments"),
+      this.get<unknown>(orcidId, "person"),
+      this.get<unknown>(orcidId, "employments"),
     ]);
     if (person.status === "fulfilled" && employments.status === "fulfilled") {
-      return success({ person: person.value, employments: employments.value });
+      const personPayload = zOrcidPersonPayload.safeParse(person.value);
+      const employmentsPayload = zOrcidEmploymentsPayload.safeParse(employments.value);
+      if (personPayload.success && employmentsPayload.success) {
+        return success({ person: personPayload.data, employments: employmentsPayload.data });
+      }
+      this.logger.error({
+        msg: "ORCID answered a record section in an unexpected shape",
+        operation: "readOrcid",
+        section: personPayload.success ? "employments" : "person",
+      });
+      return failure(this.unavailable());
     }
 
     const errors = [person, employments].flatMap((outcome) =>
       outcome.status === "rejected" ? [outcome.reason as unknown] : [],
     );
-    const rateLimited = errors.find((error) => statusOf(error) === 429);
-    if (rateLimited) {
-      return failure(this.pause(rateLimited));
+    // A 429 has already paused every call to ORCID, as it arrived.
+    if (errors.some((error) => statusOf(error) === 429 || error instanceof OrcidPaused)) {
+      return failure(this.unavailable());
     }
     this.logger.error({
       msg: "ORCID record read failed",
@@ -176,21 +188,32 @@ export class OrcidRecordsService {
     }
   }
 
+  /** Every read request, the retries included, goes through here, so none is sent in a pause. */
   private async request<T>(
     path: string,
     token: string | null,
     agents: Partial<typeof NEW_CONNECTION> = {},
   ): Promise<T> {
-    const response = await this.httpService.axiosRef.get<T>(`${this.bases.api}/${path}`, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": USER_AGENT,
-        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
-      },
-      timeout: this.requestTimeoutMs,
-      ...agents,
-    });
-    return response.data;
+    this.throwIfPaused();
+    try {
+      const response = await this.httpService.axiosRef.get<T>(`${this.bases.api}/${path}`, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": USER_AGENT,
+          ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+        },
+        timeout: this.requestTimeoutMs,
+        ...agents,
+      });
+      return response.data;
+    } catch (error) {
+      this.pauseOn429(error);
+      throw error;
+    }
+  }
+
+  private throwIfPaused(): void {
+    if (this.now() < this.pausedUntil) throw new OrcidPaused();
   }
 
   /**
@@ -203,7 +226,7 @@ export class OrcidRecordsService {
     if (this.token) return Promise.resolve(this.token);
     this.tokenRequest ??= this.requestToken(this.client)
       .catch((error: unknown) => {
-        if (statusOf(error) === 429) throw error;
+        if (statusOf(error) === 429 || error instanceof OrcidPaused) throw error;
         this.readWithoutToken("ORCID did not issue a read-public token", error);
         return null;
       })
@@ -226,25 +249,31 @@ export class OrcidRecordsService {
   }
 
   private async requestToken(client: OrcidClient): Promise<string> {
-    const response = await this.httpService.axiosRef.post<{ access_token?: unknown }>(
-      this.bases.token,
-      new URLSearchParams({
-        client_id: client.clientId,
-        client_secret: client.clientSecret,
-        grant_type: "client_credentials",
-        scope: "/read-public",
-      }).toString(),
-      {
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": USER_AGENT,
+    this.throwIfPaused();
+    const response = await this.httpService.axiosRef
+      .post<{ access_token?: unknown }>(
+        this.bases.token,
+        new URLSearchParams({
+          client_id: client.clientId,
+          client_secret: client.clientSecret,
+          grant_type: "client_credentials",
+          scope: "/read-public",
+        }).toString(),
+        {
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": USER_AGENT,
+          },
+          // A redirect would carry the client secret in the body to wherever it points.
+          maxRedirects: 0,
+          timeout: this.requestTimeoutMs,
         },
-        // A redirect would carry the client secret in the body to wherever it points.
-        maxRedirects: 0,
-        timeout: this.requestTimeoutMs,
-      },
-    );
+      )
+      .catch((error: unknown) => {
+        this.pauseOn429(error);
+        throw error;
+      });
     const token = response.data.access_token;
     if (typeof token !== "string" || token === "") {
       throw new Error("ORCID answered a token request without a token");
@@ -253,8 +282,9 @@ export class OrcidRecordsService {
     return token;
   }
 
-  /** Logged once per 429; requests in flight together keep the later end. */
-  private pause(error: unknown): AppError {
+  /** Applied as each 429 arrives and logged once per 429; of several, the later end is kept. */
+  private pauseOn429(error: unknown): void {
+    if (statusOf(error) !== 429) return;
     const retryAfter: unknown = isAxiosError(error)
       ? error.response?.headers["retry-after"]
       : undefined;
@@ -265,7 +295,6 @@ export class OrcidRecordsService {
       operation: "pauseOrcid",
       pauseMs,
     });
-    return this.unavailable();
   }
 
   private unavailable(): AppError {

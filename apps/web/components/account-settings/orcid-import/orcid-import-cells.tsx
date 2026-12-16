@@ -78,6 +78,21 @@ export function OrcidImportValue({
       return held ? value.code : countryName(value.code, locale);
     case "list":
       return value.items.length === 0 ? emptyLabel() : value.items.join(", ");
+    case "links":
+      if (value.links.length === 0) return emptyLabel();
+      return (
+        <span className="flex w-full min-w-0 flex-col gap-2">
+          {value.links.map((link, index) => (
+            <span key={`${index}-${link.url}`} className="flex min-w-0 flex-col">
+              <span>{link.label}</span>
+              {/* Cut to one line; the full address stays in the text and on hover. */}
+              <span className="text-muted-foreground block truncate text-xs" title={link.url}>
+                {link.url}
+              </span>
+            </span>
+          ))}
+        </span>
+      );
     default: {
       const unhandled: never = value;
       return unhandled;

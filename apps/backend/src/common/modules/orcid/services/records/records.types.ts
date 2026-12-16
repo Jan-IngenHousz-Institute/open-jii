@@ -1,62 +1,78 @@
+import { z } from "zod";
+
 import type {
   OrcidImportNote,
   OrcidImportRecord,
 } from "@repo/api/domains/user/orcid-import.schema";
 
-interface OrcidValue {
-  value?: string | null;
-}
+// Only the shapes the mapping reads are required; ORCID's other keys are let through and dropped.
+const zOrcidValue = z.object({ value: z.string().nullish() }).nullish();
 
 /** The subset of ORCID v3.0's `/{iD}/person` answer this module reads. */
-export interface OrcidPersonPayload {
-  name?: {
-    "given-names"?: OrcidValue | null;
-    "family-name"?: OrcidValue | null;
-  } | null;
-  biography?: { content?: string | null } | null;
-  "researcher-urls"?: {
-    "researcher-url"?: { "url-name"?: string | null; url?: OrcidValue | null }[] | null;
-  } | null;
-  addresses?: { address?: { country?: OrcidValue | null }[] | null } | null;
-  keywords?: { keyword?: { content?: string | null }[] | null } | null;
-  "external-identifiers"?: {
-    "external-identifier"?:
-      | {
-          "external-id-type"?: string | null;
-          "external-id-url"?: OrcidValue | null;
-        }[]
-      | null;
-  } | null;
-}
+export const zOrcidPersonPayload = z.object({
+  name: z.object({ "given-names": zOrcidValue, "family-name": zOrcidValue }).nullish(),
+  biography: z.object({ content: z.string().nullish() }).nullish(),
+  "researcher-urls": z
+    .object({
+      "researcher-url": z
+        .array(z.object({ "url-name": z.string().nullish(), url: zOrcidValue }))
+        .nullish(),
+    })
+    .nullish(),
+  addresses: z.object({ address: z.array(z.object({ country: zOrcidValue })).nullish() }).nullish(),
+  keywords: z
+    .object({ keyword: z.array(z.object({ content: z.string().nullish() })).nullish() })
+    .nullish(),
+  "external-identifiers": z
+    .object({
+      "external-identifier": z
+        .array(
+          z.object({
+            "external-id-type": z.string().nullish(),
+            "external-id-url": zOrcidValue,
+          }),
+        )
+        .nullish(),
+    })
+    .nullish(),
+});
 
-interface OrcidDate {
-  year?: OrcidValue | null;
-  month?: OrcidValue | null;
-  day?: OrcidValue | null;
-}
+const zOrcidDate = z.object({ year: zOrcidValue, month: zOrcidValue, day: zOrcidValue }).nullish();
 
-export interface OrcidEmploymentSummary {
-  "role-title"?: string | null;
-  "start-date"?: OrcidDate | null;
-  "end-date"?: OrcidDate | null;
-  organization?: {
-    name?: string | null;
-    address?: { country?: string | null } | null;
-    "disambiguated-organization"?: {
-      "disambiguated-organization-identifier"?: string | null;
-      "disambiguation-source"?: string | null;
-    } | null;
-  } | null;
-}
+const zOrcidEmploymentSummary = z.object({
+  "role-title": z.string().nullish(),
+  "start-date": zOrcidDate,
+  "end-date": zOrcidDate,
+  organization: z
+    .object({
+      name: z.string().nullish(),
+      address: z.object({ country: z.string().nullish() }).nullish(),
+      "disambiguated-organization": z
+        .object({
+          "disambiguated-organization-identifier": z.string().nullish(),
+          "disambiguation-source": z.string().nullish(),
+        })
+        .nullish(),
+    })
+    .nullish(),
+});
 
 /** The subset of ORCID v3.0's `/{iD}/employments` answer this module reads. */
-export interface OrcidEmploymentsPayload {
-  "affiliation-group"?:
-    | {
-        summaries?: { "employment-summary"?: OrcidEmploymentSummary | null }[] | null;
-      }[]
-    | null;
-}
+export const zOrcidEmploymentsPayload = z.object({
+  "affiliation-group": z
+    .array(
+      z.object({
+        summaries: z
+          .array(z.object({ "employment-summary": zOrcidEmploymentSummary.nullish() }))
+          .nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+export type OrcidPersonPayload = z.infer<typeof zOrcidPersonPayload>;
+export type OrcidEmploymentSummary = z.infer<typeof zOrcidEmploymentSummary>;
+export type OrcidEmploymentsPayload = z.infer<typeof zOrcidEmploymentsPayload>;
 
 /** The two sections of a public record, as ORCID answered them. */
 export interface OrcidRecordPayloads {

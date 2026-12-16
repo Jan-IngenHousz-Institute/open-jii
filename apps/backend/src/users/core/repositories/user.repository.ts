@@ -51,6 +51,7 @@ import {
 } from "@repo/database";
 import type { AnyColumn, DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
+import { ErrorCodes } from "../../../common/utils/error-codes";
 import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import { escapeLike, trigramMatch } from "../../../common/utils/fts";
 import {
@@ -84,7 +85,7 @@ import {
   UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
-  OrcidImportColumns,
+  OrcidImport,
   UserProfileMetadata,
   SoleAdminResource,
   SoleOwnedOrganization,
@@ -789,21 +790,43 @@ export class UserRepository {
 
   /**
    * Run it inside `transaction`: a first profile also names the personal org after it, and a
-   * failed rename must roll the profile back. `imported` is for an ORCID import only.
+   * failed rename must roll the profile back. `imported` is for an ORCID import only, which
+   * writes only to an existing, active profile while the ORCID connection it read through is
+   * still there.
    */
   async createOrUpdateUserProfile(
     tx: DbOrTx,
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
-    imported: OrcidImportColumns = {},
+    imported?: OrcidImport,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
     const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
-    const importedColumns = {
-      ...(imported.affiliationRor !== undefined ? { affiliationRor: imported.affiliationRor } : {}),
-      ...(imported.orcidImportedAt !== undefined
-        ? { orcidImportedAt: imported.orcidImportedAt }
-        : {}),
-    };
+    const importedColumns = imported
+      ? {
+          orcidImportedAt: imported.orcidImportedAt,
+          ...(imported.affiliationRor !== undefined
+            ? { affiliationRor: imported.affiliationRor }
+            : {}),
+        }
+      : {};
+    if (imported) {
+      // Held until the import commits, so a disconnect cannot land between this check and it.
+      const connection = await tx
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.userId, userId),
+            eq(accounts.providerId, "orcid"),
+            eq(accounts.accountId, imported.orcidId),
+          ),
+        )
+        .limit(1)
+        .for("share");
+      if (connection.length === 0) {
+        throw AppError.notFound("No ORCID account is connected", ErrorCodes.ORCID_NOT_CONNECTED);
+      }
+    }
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
@@ -821,7 +844,7 @@ export class UserRepository {
       // A list sent with the list its edit started from is written only while that is still
       // the stored one, order included.
       const affiliationRor =
-        fields.affiliation !== undefined && imported.affiliationRor === undefined
+        fields.affiliation !== undefined && imported?.affiliationRor === undefined
           ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
           : {};
       const updated = await tx
@@ -831,6 +854,7 @@ export class UserRepository {
           and(
             eq(profiles.userId, userId),
             isNull(profiles.deletedAt),
+            imported ? eq(profiles.activated, true) : undefined,
             fields.researchInterests !== undefined && expectedResearchInterests !== undefined
               ? eq(profiles.researchInterests, expectedResearchInterests)
               : undefined,
@@ -843,17 +867,23 @@ export class UserRepository {
       if (updated.length === 0) {
         // Read again here, after the update waited on any lock, to say which of the two it was.
         const current = await tx
-          .select({ deletedAt: profiles.deletedAt })
+          .select({ deletedAt: profiles.deletedAt, activated: profiles.activated })
           .from(profiles)
           .where(eq(profiles.userId, userId));
         if (current.length === 0 || current[0].deletedAt !== null) {
           throw AppError.notFound("This account has been deleted");
+        }
+        if (imported && current[0].activated !== true) {
+          throw AppError.forbidden("A deactivated profile cannot import from ORCID");
         }
         throw AppError.conflict(
           "The list was changed since this edit started, so the change was not saved",
         );
       }
     } else {
+      if (imported) {
+        throw AppError.notFound("User profile not found", ErrorCodes.USER_PROFILE_NOT_FOUND);
+      }
       const { firstName, lastName } = fields;
       if (!firstName || !lastName) {
         throw AppError.badRequest("A first and last name are needed to create a profile");

@@ -133,6 +133,7 @@
       "unreachable": "ORCID could not be reached. Nothing on your profile changed.",
       "readFailed": "Your ORCID record could not be read. Nothing on your profile changed.",
       "changed": "Your ORCID record changed since this opened. Check the rows again.",
+      "profileChanged": "Your profile changed since this opened. Check the rows again.",
       "tryAgain": "Try again",
       "close": "Close",
       "imported_one": "{{count}} field imported from ORCID",

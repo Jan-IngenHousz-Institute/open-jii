@@ -8,10 +8,11 @@ import type {
   OrcidImportField,
   OrcidImportRecord,
 } from "@repo/api/domains/user/orcid-import.schema";
+import type { ProfileLink } from "@repo/api/domains/user/user.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
-import type { CreateUserProfileDto, OrcidImportColumns } from "../../../core/models/user.model";
+import type { CreateUserProfileDto, OrcidImport } from "../../../core/models/user.model";
 import { SaveUserProfileService } from "../../services/save-user-profile/save-user-profile";
 import { GetOrcidImportUseCase } from "../get-orcid-import/get-orcid-import";
 
@@ -42,7 +43,7 @@ function offersWhatWasShown(
 /**
  * Copies the named fields from the caller's ORCID record into their profile. The values come
  * from the backend's own fresh read, never from the body; `shown` only refuses a write of
- * values the caller did not see.
+ * values the caller did not see, the links included as the import would write them.
  */
 @Injectable()
 export class ImportFromOrcidUseCase {
@@ -67,13 +68,23 @@ export class ImportFromOrcidUseCase {
       return failure(AppError.badRequest("A list import needs the list the caller was shown"));
     }
 
-    const preview = await this.getOrcidImport.execute(userId);
-    if (preview.isFailure()) {
-      return preview;
+    const read = await this.getOrcidImport.read(userId);
+    if (read.isFailure()) {
+      return read;
     }
-    const { record } = preview.value;
+    const { orcidId, preview } = read.value;
+    const { record } = preview;
 
-    const changed = fields.filter((field) => !offersWhatWasShown(field, record, shown));
+    const changed: string[] = fields.filter((field) => !offersWhatWasShown(field, record, shown));
+    let links: ProfileLink[] | undefined;
+    if (writesLinks && expectedLinks !== undefined) {
+      // Which saved links stay depends on the identifiers too, so the whole result is compared.
+      const linkTicks = { links: ticked("links"), identifiers: ticked("identifiers") };
+      links = importedLinks(expectedLinks, record, linkTicks);
+      if (!isDeepStrictEqual(links, importedLinks(expectedLinks, shown, linkTicks))) {
+        changed.push("the links it would write");
+      }
+    }
     if (changed.length > 0) {
       return failure(
         AppError.conflict(
@@ -85,7 +96,7 @@ export class ImportFromOrcidUseCase {
 
     const importedAt = new Date();
     const data: CreateUserProfileDto = {};
-    const imported: OrcidImportColumns = { orcidImportedAt: importedAt };
+    const imported: OrcidImport = { orcidId, orcidImportedAt: importedAt };
     if (ticked("name") && record.name) {
       data.firstName = record.name.firstName;
       data.lastName = record.name.lastName;
@@ -97,11 +108,8 @@ export class ImportFromOrcidUseCase {
       data.affiliation = record.affiliation;
       imported.affiliationRor = record.affiliationRor;
     }
-    if (writesLinks && expectedLinks !== undefined) {
-      data.links = importedLinks(expectedLinks, record, {
-        links: ticked("links"),
-        identifiers: ticked("identifiers"),
-      });
+    if (links !== undefined) {
+      data.links = links;
       data.expectedLinks = expectedLinks;
     }
     if (ticked("researchInterests")) {

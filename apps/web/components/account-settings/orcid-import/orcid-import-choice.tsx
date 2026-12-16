@@ -45,6 +45,7 @@ export function OrcidImportChoice({
   profile,
   preview,
   hasChanged,
+  profileChanged,
   isPending,
   onCancel,
   onSubmit,
@@ -53,6 +54,8 @@ export function OrcidImportChoice({
   preview: OrcidImportPreview;
   /** Says the record changed since the dialog opened. */
   hasChanged: boolean;
+  /** Says the saved profile changed since the dialog opened. */
+  profileChanged: boolean;
   isPending: boolean;
   onCancel: () => void;
   onSubmit: (fields: OrcidImportField[]) => void;
@@ -99,10 +102,16 @@ export function OrcidImportChoice({
             <AlertDescription>{t("settings.OrcidImport.changed")}</AlertDescription>
           </Alert>
         ) : null}
-        <Table>
+        {profileChanged ? (
+          <Alert>
+            <AlertDescription>{t("settings.OrcidImport.profileChanged")}</AlertDescription>
+          </Alert>
+        ) : null}
+        {/* Fixed columns, so a long link address is cut rather than widening the table. */}
+        <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="whitespace-normal">
+              <TableHead className="w-28 whitespace-normal sm:w-36">
                 {t("settings.OrcidImport.fieldColumn")}
               </TableHead>
               <TableHead className="w-1/3 whitespace-normal">

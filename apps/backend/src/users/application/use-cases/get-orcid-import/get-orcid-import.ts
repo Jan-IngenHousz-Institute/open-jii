@@ -19,6 +19,12 @@ export class GetOrcidImportUseCase {
   ) {}
 
   async execute(userId: string): Promise<Result<OrcidImportPreview>> {
+    const read = await this.read(userId);
+    return read.isFailure() ? read : success(read.value.preview);
+  }
+
+  /** The preview, with the iD of the connection it was read through. */
+  async read(userId: string): Promise<Result<{ orcidId: string; preview: OrcidImportPreview }>> {
     const profileResult = await this.userRepository.findUserProfile(userId);
     if (profileResult.isFailure()) {
       return profileResult;
@@ -53,6 +59,6 @@ export class GetOrcidImportUseCase {
       });
       return read;
     }
-    return success({ record: read.value.record, notes: read.value.notes });
+    return success({ orcidId, preview: { record: read.value.record, notes: read.value.notes } });
   }
 }

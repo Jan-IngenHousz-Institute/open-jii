@@ -11,31 +11,37 @@ import type {
 } from "@repo/api/domains/user/orcid-import.schema";
 import {
   PROFILE_AFFILIATION_MAX_LENGTH,
-  PROFILE_LINKS_MAX,
   PROFILE_POSITION_MAX_LENGTH,
   zProfileCountry,
 } from "@repo/api/domains/user/user.schema";
 import type { ProfileLink, UserProfileResponse } from "@repo/api/domains/user/user.schema";
 
+const SAVED_PROFILE_KEYS = [
+  "firstName",
+  "lastName",
+  "bio",
+  "position",
+  "affiliation",
+  "affiliationRor",
+  "country",
+  "links",
+  "researchInterests",
+] as const satisfies readonly (keyof UserProfileResponse)[];
+
 /** The saved profile as the dialog compares against it. */
-export type SavedProfile = Pick<
-  UserProfileResponse,
-  | "firstName"
-  | "lastName"
-  | "bio"
-  | "position"
-  | "affiliation"
-  | "affiliationRor"
-  | "country"
-  | "links"
-  | "researchInterests"
->;
+export type SavedProfile = Pick<UserProfileResponse, (typeof SAVED_PROFILE_KEYS)[number]>;
+
+/** Whether two saved profiles hold the same values the dialog compares. */
+export function sameSavedProfile(a: SavedProfile, b: SavedProfile): boolean {
+  return SAVED_PROFILE_KEYS.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+}
 
 export type RowValue =
   | { kind: "text"; text: string | null }
   | { kind: "affiliation"; text: string | null; rorId: string | null }
   | { kind: "country"; code: string | null }
-  | { kind: "list"; items: string[] };
+  | { kind: "list"; items: string[] }
+  | { kind: "links"; links: ProfileLink[] };
 
 interface RecordNotePayloads {
   too_long: { max: number };
@@ -78,7 +84,20 @@ function isEmptyValue(value: RowValue): boolean {
       return value.code === null;
     case "list":
       return value.items.length === 0;
+    case "links":
+      return value.links.length === 0;
   }
+}
+
+/** The links of `before` that `after` no longer holds, label and address alike. */
+function droppedLinks(before: ProfileLink[], after: ProfileLink[]): ProfileLink[] {
+  const left = after.map((link) => `${link.label}\n${link.url}`);
+  return before.filter((link) => {
+    const index = left.indexOf(`${link.label}\n${link.url}`);
+    if (index === -1) return true;
+    left.splice(index, 1);
+    return false;
+  });
 }
 
 const sameLinks = (a: ProfileLink[], b: ProfileLink[]) =>
@@ -138,7 +157,8 @@ export function orcidImportRows(
     const note = noteFor(field, notes);
     const mapped = note ? recordNote(note) : null;
     const blocking = mapped && isBlocking(mapped) ? mapped : null;
-    const leftOut: RowNote[] = mapped?.kind === "left_out" && mapped.count > 0 ? [mapped] : [];
+    // Entries the record holds that a ticked row would still not write.
+    let notWritten = mapped?.kind === "left_out" ? mapped.count : 0;
     let current: RowValue;
     let fromOrcid: RowValue;
     let matches = false;
@@ -184,20 +204,19 @@ export function orcidImportRows(
       case "links": {
         // Links governs only the saved links that are not one of the record's identifiers.
         const { own } = splitSavedLinks(saved.links, record.identifiers);
-        current = { kind: "list", items: own.map((link) => link.label) };
-        fromOrcid = { kind: "list", items: record.links.map((link) => link.label) };
-        matches = sameLinks(record.links, own);
-        const kept = new Set(record.links.map((link) => link.url));
-        removes = own.filter((link) => !kept.has(link.url)).map((link) => link.label);
+        current = { kind: "links", links: own };
+        fromOrcid = { kind: "links", links: record.links };
+        const written = importedLinks(saved.links, record, { links: true, identifiers: false });
+        matches = sameLinks(written, saved.links);
+        removes = droppedLinks(saved.links, written).map((link) => link.label);
+        const writtenUrls = new Set(written.map((link) => link.url));
+        notWritten += record.links.filter((link) => !writtenUrls.has(link.url)).length;
         break;
       }
       case "identifiers": {
         const { identifierLinks } = splitSavedLinks(saved.links, record.identifiers);
-        current = { kind: "list", items: identifierLinks.map((link) => link.label) };
-        fromOrcid = {
-          kind: "list",
-          items: record.identifiers.map((identifier) => identifier.label),
-        };
+        current = { kind: "links", links: identifierLinks };
+        fromOrcid = { kind: "links", links: record.identifiers };
         const without = importedLinks(saved.links, record, {
           links: linksTicked,
           identifiers: false,
@@ -215,8 +234,11 @@ export function orcidImportRows(
         if (!matches && record.identifiers.length > 0) {
           if (added.length === 0) {
             blockedByRoom = true;
+            const roomWithoutWebsites =
+              importedLinks(saved.links, record, { links: false, identifiers: true }).length >
+              saved.links.length;
             extra = [
-              linksTicked && record.links.length >= PROFILE_LINKS_MAX
+              linksTicked && roomWithoutWebsites
                 ? { kind: "orcidLinksFull" }
                 : { kind: "linksFull" },
             ];
@@ -238,6 +260,7 @@ export function orcidImportRows(
       }
     }
 
+    const leftOut: RowNote[] = notWritten > 0 ? [{ kind: "left_out", count: notWritten }] : [];
     const offered = !isEmptyValue(fromOrcid);
     if (!offered && !note) return [];
 
@@ -256,9 +279,12 @@ export function orcidImportRows(
         notes: state === "matches" ? leftOut : rowNotes,
         // Entries of a saved list that a ticked row would drop.
         removes: state === "importable" ? removes : [],
-        // Ticked on opening only where it replaces nothing; Other identifiers only adds.
+        // Ticked on opening only where it replaces nothing: Other identifiers only adds, and
+        // Links when what it writes keeps every saved link.
         isTickedByDefault:
-          state === "importable" && (field === "identifiers" || isEmptyValue(current)),
+          state === "importable" &&
+          (field === "identifiers" ||
+            (field === "links" ? removes.length === 0 : isEmptyValue(current))),
       },
     ];
   });

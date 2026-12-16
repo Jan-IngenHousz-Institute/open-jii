@@ -23,7 +23,7 @@ import {
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrcidImportChoice } from "./orcid-import-choice";
-import { isNothingPublic } from "./orcid-import-rows";
+import { isNothingPublic, sameSavedProfile } from "./orcid-import-rows";
 import type { SavedProfile } from "./orcid-import-rows";
 import { OrcidImportStatus } from "./orcid-import-status";
 import type { OrcidImportStatusKind } from "./orcid-import-status";
@@ -32,7 +32,8 @@ import type { OrcidImportStatusKind } from "./orcid-import-status";
  * Imports the ticked fields of the person's public ORCID record into their profile. The record
  * is read afresh on opening, and again on Try again or after the import is refused because it
  * changed; the rows and ticks then start over. "On openJII now" is the saved profile, because
- * the import writes over what is saved.
+ * the import writes over what is saved; when it changes while the dialog is open, the rows and
+ * ticks start over from the new values too.
  */
 export function OrcidImportDialog({
   orcidId,
@@ -51,6 +52,15 @@ export function OrcidImportDialog({
   const { mutate: importFields, isPending } = useImportFromOrcid();
   const [hasChanged, setHasChanged] = useState(false);
   const [round, setRound] = useState(0);
+  // The values the rows compare and the expected lists are sent from, always the same ones.
+  const [shownProfile, setShownProfile] = useState(profile);
+  const [profileChanged, setProfileChanged] = useState(false);
+
+  if (!sameSavedProfile(profile, shownProfile)) {
+    setShownProfile(profile);
+    setProfileChanged(true);
+    setRound((current) => current + 1);
+  }
 
   const readAgain = () => {
     setRound((current) => current + 1);
@@ -62,9 +72,9 @@ export function OrcidImportDialog({
     const body: ImportFromOrcidBody = {
       fields,
       shown: preview.record,
-      ...(writesLinks ? { expectedLinks: profile.links } : {}),
+      ...(writesLinks ? { expectedLinks: shownProfile.links } : {}),
       ...(fields.includes("researchInterests")
-        ? { expectedResearchInterests: profile.researchInterests }
+        ? { expectedResearchInterests: shownProfile.researchInterests }
         : {}),
     };
     importFields(body, {
@@ -121,9 +131,10 @@ export function OrcidImportDialog({
         {offered ? (
           <OrcidImportChoice
             key={round}
-            profile={profile}
+            profile={shownProfile}
             preview={offered}
             hasChanged={hasChanged}
+            profileChanged={profileChanged}
             isPending={isPending}
             onCancel={onClose}
             onSubmit={(fields) => submit(offered, fields)}

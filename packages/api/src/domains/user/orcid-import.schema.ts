@@ -110,17 +110,21 @@ export const zImportFromOrcidResponse = z.object({
   fields: z.array(zOrcidImportField),
 });
 
-/** `base`, then each link whose address is not already there, up to the cap. */
-function appendLinks(base: ProfileLink[], more: ProfileLink[]): ProfileLink[] {
-  const links: ProfileLink[] = [];
-  const urls = new Set<string>();
-  for (const link of [...base, ...more]) {
-    if (links.length >= PROFILE_LINKS_MAX) break;
+/**
+ * The incoming links that fit beside `kept`, in order: each address once, none already kept,
+ * and no more than the places `kept` leaves.
+ */
+function fitting(kept: ProfileLink[], incoming: ProfileLink[]): ProfileLink[] {
+  const urls = new Set(kept.map((link) => link.url));
+  const room = PROFILE_LINKS_MAX - kept.length;
+  const added: ProfileLink[] = [];
+  for (const link of incoming) {
+    if (added.length >= room) break;
     if (urls.has(link.url)) continue;
-    links.push(link);
+    added.push(link);
     urls.add(link.url);
   }
-  return links;
+  return added;
 }
 
 /**
@@ -139,21 +143,25 @@ export function splitSavedLinks(
 }
 
 /**
- * The links an import writes. A ticked Links row replaces the profile's own links with
- * ORCID's websites, and the identifier links follow them; Other identifiers adds the missing
- * identifiers after the saved ones.
+ * The links an import writes. Saved links are never dropped for room or for a repeated address:
+ * a ticked Links row replaces only the profile's own links, and the saved identifier links keep
+ * their places and labels. ORCID's websites take what is left of the places, then Other
+ * identifiers adds the missing identifiers.
  */
 export function importedLinks(
   saved: ProfileLink[],
   record: Pick<OrcidImportRecord, "links" | "identifiers">,
   ticked: { links: boolean; identifiers: boolean },
 ): ProfileLink[] {
+  if (!ticked.links) {
+    return [...saved, ...(ticked.identifiers ? fitting(saved, record.identifiers) : [])];
+  }
   const { identifierLinks } = splitSavedLinks(saved, record.identifiers);
+  const websites = fitting(identifierLinks, record.links);
   const identifiers = ticked.identifiers
-    ? appendLinks(identifierLinks, record.identifiers)
-    : identifierLinks;
-  if (ticked.links) return appendLinks(record.links, identifiers);
-  return ticked.identifiers ? appendLinks(saved, record.identifiers) : [...saved];
+    ? fitting([...identifierLinks, ...websites], record.identifiers)
+    : [];
+  return [...websites, ...identifierLinks, ...identifiers];
 }
 
 export type OrcidImportField = z.infer<typeof zOrcidImportField>;

@@ -25,6 +25,11 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { AccountSettings } from "./account-settings";
 import type { EditableProfile, ProfileFieldsUpdate } from "./profile-information-card";
 
+const IMPORTED_AT = "2026-12-15T10:00:00.000Z";
+// The day as the card formats it, in this machine's timezone, so the test holds in any zone.
+const importedDay = (at: string) =>
+  new Date(at).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+
 // What a card's editor sees when a save fails: the promise it awaits rejects.
 const { saveRejected } = vi.hoisted(() => ({ saveRejected: vi.fn() }));
 
@@ -536,7 +541,7 @@ describe("<AccountSettings />", () => {
       mountGetProfile({
         body: {
           ...profileWithOrcid("0000-0002-1825-0097"),
-          orcidImportedAt: "2026-12-15T10:00:00.000Z",
+          orcidImportedAt: IMPORTED_AT,
         },
       });
       await user.click(page.getByRole("button", { name: "settings.OrcidIdCard.importButton" }));
@@ -546,7 +551,7 @@ describe("<AccountSettings />", () => {
       );
 
       expect(
-        await page.findByText("settings.OrcidIdCard.lastImported:December 15, 2026"),
+        await page.findByText(`settings.OrcidIdCard.lastImported:${importedDay(IMPORTED_AT)}`),
       ).toBeInTheDocument();
       expect(imported.callCount).toBe(1);
     });

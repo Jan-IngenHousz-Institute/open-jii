@@ -91,10 +91,14 @@ export const EMPTY_PROFILE_FIELDS: Readonly<ProfileFieldsDto> = {
   orcidImportedAt: null,
 };
 
-/** The columns only an ORCID import writes; a profile save body cannot reach them. */
-export interface OrcidImportColumns {
+/**
+ * An ORCID import: the columns only it writes, which a profile save body cannot reach, and the
+ * iD of the connection its record was read through.
+ */
+export interface OrcidImport {
+  orcidId: string;
+  orcidImportedAt: Date;
   affiliationRor?: string | null;
-  orcidImportedAt?: Date;
 }
 
 export type UserProfileWithFieldsDto = UserProfileDto & ProfileFieldsDto;
