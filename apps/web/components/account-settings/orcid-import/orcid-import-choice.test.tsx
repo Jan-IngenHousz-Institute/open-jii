@@ -284,6 +284,45 @@ describe("<OrcidImportChoice />", () => {
     expect(view.querySelector("table")).toHaveClass("table-fixed");
   });
 
+  it("keeps Other identifiers unticked when ORCID's websites block it and then free it again", async () => {
+    const user = userEvent.setup();
+    const preview = createOrcidImportPreview({
+      record: createOrcidImportRecord({
+        links: [1, 2, 3, 4, 5].map((n) => ({
+          label: `Site ${n}`,
+          url: `https://example.org/${n}`,
+        })),
+      }),
+    });
+    const { view, onSubmit } = renderChoice(
+      createUserProfileResponse({ firstName: "Amara", lastName: "Mensah" }),
+      preview,
+    );
+    expect(box(view, "links")).toBeChecked();
+    expect(box(view, "identifiers")).toBeDisabled();
+
+    await user.click(box(view, "links"));
+    await user.click(box(view, "identifiers"));
+    expect(box(view, "identifiers")).toBeChecked();
+    await user.click(box(view, "links"));
+    expect(box(view, "identifiers")).toBeDisabled();
+    expect(box(view, "identifiers")).not.toBeChecked();
+    await user.click(box(view, "links"));
+
+    expect(box(view, "identifiers")).toBeEnabled();
+    expect(box(view, "identifiers")).not.toBeChecked();
+    await user.click(
+      within(view).getByRole("button", { name: /^settings\.OrcidImport\.importFields/ }),
+    );
+    expect(onSubmit).toHaveBeenCalledWith([
+      "position",
+      "bio",
+      "affiliation",
+      "country",
+      "researchInterests",
+    ]);
+  });
+
   it("says what a ticked list removes, and judges the identifiers against it", async () => {
     const user = userEvent.setup();
     const { view } = renderChoice();

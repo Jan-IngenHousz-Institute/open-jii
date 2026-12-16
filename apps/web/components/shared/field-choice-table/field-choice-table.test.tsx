@@ -155,5 +155,11 @@ describe("<FieldChoiceTable />", () => {
     expect(tick("size")).toBeDisabled();
     expect(tick("size")).not.toBeChecked();
     expect(selected()).toBe("none");
+
+    // The size's tick went with it, so ticking the colour again does not bring it back.
+    await user.click(tick("colour"));
+    expect(tick("size")).toBeEnabled();
+    expect(tick("size")).not.toBeChecked();
+    expect(selected()).toBe("colour");
   });
 });

@@ -48,9 +48,16 @@ export function FieldChoiceTable<K extends string>({
     .map((row) => row.key);
 
   const setRowTicked = (key: K, isTicked: boolean) =>
-    setTicked((current) =>
-      isTicked ? [...current, key] : current.filter((other) => other !== key),
-    );
+    setTicked((current) => {
+      const next = isTicked ? [...current, key] : current.filter((other) => other !== key);
+      const tickable = new Set(
+        choices(next)
+          .filter((row) => row.state === "tickable")
+          .map((row) => row.key),
+      );
+      // One pass is enough while no row depends on the tick of a row that itself depends on one.
+      return next.filter((other) => tickable.has(other));
+    });
 
   const table = (
     // Fixed columns, so a long value is wrapped or cut rather than widening the table.

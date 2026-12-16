@@ -9,7 +9,7 @@
  *   pnpm --filter @repo/e2e capture-docs-media --theme dark
  */
 import { chromium } from "@playwright/test";
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -109,55 +109,90 @@ function extractPoster(input: string, output: string): void {
 
 const contextOpenedAt = new WeakMap<BrowserContext, number>();
 
-async function captureShot(
+async function captureOnPage(
+  page: Page,
   context: BrowserContext,
   shot: Shot,
   options: Options,
   suffix: string,
 ): Promise<readonly string[]> {
   const isVideo = shot.perform !== undefined;
-  const page = await context.newPage();
-  try {
-    if (shot.webauthn) await enableVirtualAuthenticator(await context.newCDPSession(page));
-    if (shot.featureFlags) await new PinnedFeatureFlags(shot.featureFlags).install(page);
-    const route = typeof shot.route === "string" ? shot.route : await shot.route();
-    await page.goto(`${baseUrl}/${locale}${route}`, { waitUntil: "networkidle" });
-    await preparePage(page, options.theme, !isVideo);
-    await shot.prepare?.(page);
-    await preparePage(page, options.theme, !isVideo);
+  if (shot.webauthn) await enableVirtualAuthenticator(await context.newCDPSession(page));
+  if (shot.featureFlags) await new PinnedFeatureFlags(shot.featureFlags).install(page);
+  const route = typeof shot.route === "string" ? shot.route : await shot.route();
+  await page.goto(`${baseUrl}/${locale}${route}`, { waitUntil: "networkidle" });
+  await preparePage(page, options.theme, !isVideo);
+  await shot.prepare?.(page);
+  await preparePage(page, options.theme, !isVideo);
 
-    if (!isVideo) {
-      const rawPath = path.join(stagingDirectory, `${shot.slug}${suffix}.raw.png`);
-      const outputPath = path.join(stagingDirectory, `${shot.slug}${suffix}.webp`);
-      await page.screenshot({ path: rawPath });
-      normalizeStill(rawPath, outputPath, FRAMES[shot.frame].publishedWidth);
-      await fs.rm(rawPath, { force: true });
-      return [outputPath];
-    }
-
-    // Playwright records from context creation, so navigation and setup land in
-    // the file. Note where the flow actually begins and trim back to it.
-    const flowStartedAt = Date.now();
-    await shot.perform(page);
-    await page.waitForTimeout((shot.tailSeconds ?? 2) * 1000);
-    const openedAt = contextOpenedAt.get(context) ?? flowStartedAt;
-    const trimTo = Math.max(0, (flowStartedAt - openedAt) / 1000 - 0.3);
-
-    const video = page.video();
-    await page.close();
-    if (!video) throw new Error(`No video recorded for ${shot.slug}`);
-    const videoRaw = path.join(stagingDirectory, `${shot.slug}${suffix}.raw.webm`);
-    await fs.rename(await video.path(), videoRaw);
-    const videoOut = path.join(stagingDirectory, `${shot.slug}${suffix}.webm`);
-    const posterOut = path.join(stagingDirectory, `${shot.slug}${suffix}-poster.webp`);
-    normalizeVideo(videoRaw, videoOut, trimTo);
-    extractPoster(videoOut, posterOut);
-    await fs.rm(videoRaw, { force: true });
-    return [videoOut, posterOut];
-  } finally {
-    if (!page.isClosed()) await page.close();
-    await shot.cleanup?.();
+  if (!isVideo) {
+    const rawPath = path.join(stagingDirectory, `${shot.slug}${suffix}.raw.png`);
+    const outputPath = path.join(stagingDirectory, `${shot.slug}${suffix}.webp`);
+    await page.screenshot({ path: rawPath });
+    normalizeStill(rawPath, outputPath, FRAMES[shot.frame].publishedWidth);
+    await fs.rm(rawPath, { force: true });
+    return [outputPath];
   }
+
+  // Playwright records from context creation, so navigation and setup land in
+  // the file. Note where the flow actually begins and trim back to it.
+  const flowStartedAt = Date.now();
+  await shot.perform(page);
+  await page.waitForTimeout((shot.tailSeconds ?? 2) * 1000);
+  const openedAt = contextOpenedAt.get(context) ?? flowStartedAt;
+  const trimTo = Math.max(0, (flowStartedAt - openedAt) / 1000 - 0.3);
+
+  const video = page.video();
+  await page.close();
+  if (!video) throw new Error(`No video recorded for ${shot.slug}`);
+  const videoRaw = path.join(stagingDirectory, `${shot.slug}${suffix}.raw.webm`);
+  await fs.rename(await video.path(), videoRaw);
+  const videoOut = path.join(stagingDirectory, `${shot.slug}${suffix}.webm`);
+  const posterOut = path.join(stagingDirectory, `${shot.slug}${suffix}-poster.webp`);
+  normalizeVideo(videoRaw, videoOut, trimTo);
+  extractPoster(videoOut, posterOut);
+  await fs.rm(videoRaw, { force: true });
+  return [videoOut, posterOut];
+}
+
+/** Closes the shot's page and runs its clean-up, which runs even if closing fails. */
+async function closeAndCleanUp(page: Page, shot: Shot): Promise<Error[]> {
+  const errors: Error[] = [];
+  const keep = (error: unknown) =>
+    errors.push(error instanceof Error ? error : new Error(String(error)));
+  if (!page.isClosed()) await page.close().catch(keep);
+  await shot.cleanup?.().catch(keep);
+  return errors;
+}
+
+function reportAfterShot(shot: Shot, errors: Error[]): void {
+  for (const error of errors) {
+    process.stderr.write(`CLEANUP FAILED ${shot.slug}: ${error.message.split("\n")[0]}\n`);
+  }
+}
+
+/**
+ * A failed capture keeps its own error; a clean-up that fails too is reported beside it. A
+ * clean-up that fails after a good capture fails the shot.
+ */
+async function captureShot(
+  context: BrowserContext,
+  shot: Shot,
+  options: Options,
+  suffix: string,
+): Promise<readonly string[]> {
+  const page = await context.newPage();
+  let outputs: readonly string[];
+  try {
+    outputs = await captureOnPage(page, context, shot, options, suffix);
+  } catch (error) {
+    reportAfterShot(shot, await closeAndCleanUp(page, shot));
+    throw error;
+  }
+  const errors = await closeAndCleanUp(page, shot);
+  reportAfterShot(shot, errors.slice(1));
+  if (errors.length > 0) throw errors[0];
+  return outputs;
 }
 
 const options = parseArguments(process.argv.slice(2));
