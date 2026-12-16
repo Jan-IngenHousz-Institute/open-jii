@@ -38,6 +38,11 @@ runs:
         fi
         sha="$GITHUB_SHA"
         if [[ -n "$REF" ]]; then
+          # A # or ? would end the API path early and resolve a different ref.
+          if [[ ! "$REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::The ref input may hold only letters, digits, '.', '_', '/' and '-'."
+            exit 1
+          fi
           sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}" --jq .sha)
         fi
         if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then

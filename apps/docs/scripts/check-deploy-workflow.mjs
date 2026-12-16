@@ -349,6 +349,11 @@ async function probeResolveDeployCommit() {
     await readFile(path.join(repoRoot, ".github/actions/resolve-deploy-commit/action.yml"), "utf8"),
   );
   const step = stepByName(action.runs.steps, "Resolve the commit");
+  assert.equal(
+    action.outputs?.ref?.value,
+    `\${{ steps.${step.id}.outputs.ref }}`,
+    "resolve-deploy-commit does not export the ref its tested step writes",
+  );
   assert.ok(!step.run.includes("${{"), "resolve-deploy-commit interpolates into its script");
   assert.deepEqual(step.env, {
     TARGET_ENV: "${{ inputs.environment }}",
@@ -403,6 +408,16 @@ async function probeResolveDeployCommit() {
       { environment: "dev", ref: "feature", resolved: other, status: "behind" },
       { environment: "dev", ref: "feature", resolved: other, status: "error" },
       { environment: "dev", ref: "feature", resolved: "error" },
+      {
+        environment: "dev",
+        ref: "test/x",
+        resolved: older,
+        status: "ahead",
+        out: older,
+        calls: ["commits/test/x", `compare/${older}...${started}`],
+      },
+      { environment: "dev", ref: "main#x", resolved: older, status: "ahead", calls: [] },
+      { environment: "dev", ref: "main?x=1", resolved: older, status: "ahead", calls: [] },
       { environment: "dev", ref: "feature", resolved: "main", status: "ahead" },
       { environment: "prod", ref: "release/x", out: "release/x", calls: [] },
       { environment: "prod", ref: "", out: started, calls: [] },
@@ -429,6 +444,10 @@ async function probeResolveDeployCommit() {
       if (out === undefined) {
         assert.notEqual(result.status, 0, `${label} passed`);
         assert.equal(written.size, 0, `${label} wrote an output`);
+        if (calls) {
+          const made = (await readFile(ghLog, "utf8")).trim();
+          assert.equal(made, "", `${label} asked GitHub`);
+        }
         continue;
       }
       assert.equal(result.status, 0, `${label} was refused: ${result.stdout}${result.stderr}`);
