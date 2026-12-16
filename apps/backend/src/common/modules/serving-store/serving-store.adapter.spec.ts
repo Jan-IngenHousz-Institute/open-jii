@@ -4451,6 +4451,42 @@ describe("ServingStoreAdapter against a store", () => {
       expect(none.value).toEqual(new Map());
     });
 
+    it("dates a device from the hourly totals and the last days' rows, and reads whole only one neither knows", async () => {
+      const hourAgo = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000).toISOString();
+      const storeTime = (iso: string) => iso.slice(0, 19).replace("T", " ");
+      const capture = (id: number, clientId: string, timestamp: string) =>
+        measurement(id, "devices-activity", `sensor-${clientId}`, clientId, timestamp, {});
+      const insert = (values: ReturnType<typeof capture>[]) =>
+        admin.insert({ table: "measurements", values, format: "JSONEachRow" });
+
+      await insert([
+        capture(1, "quiet", "2026-05-01 08:00:00"),
+        capture(2, "busy", "2026-05-01 08:00:00"),
+      ]);
+      await admin.command({ query: "SYSTEM REFRESH VIEW metrics_client_totals" });
+      await admin.command({ query: "SYSTEM WAIT VIEW metrics_client_totals" });
+      await insert([
+        capture(3, "busy", storeTime(hourAgo)),
+        capture(4, "new", "2026-04-01 08:00:00"),
+      ]);
+      const query = vi.spyOn(client, "query");
+
+      const known = await adapter.getDevicesLastActivity(["quiet", "busy"]);
+      const readsOfKnown = query.mock.calls.length;
+      const all = await adapter.getDevicesLastActivity(["quiet", "busy", "new", "never"]);
+
+      assertSuccess(known);
+      assertSuccess(all);
+      const dated: [string, string][] = [
+        ["quiet", "2026-05-01T08:00:00.000Z"],
+        ["busy", hourAgo],
+      ];
+      expect(known.value).toEqual(new Map(dated));
+      expect(readsOfKnown).toBe(1);
+      expect(all.value).toEqual(new Map([...dated, ["new", "2026-04-01T08:00:00.000Z"]]));
+      expect(query.mock.calls.at(-1)?.[0]).toContain("devices = ['new', 'never']");
+    });
+
     describe("over named devices", () => {
       const devices = ["tab-1", "tab-2", "tab-3"];
       const byBucketAndClient = (rows: { bucketStart: string | null; clientId: string | null }[]) =>
