@@ -12,7 +12,10 @@ const InputOTP = React.forwardRef<
 >(({ className, containerClassName, ...props }, ref) => (
   <OTPInput
     ref={ref}
-    containerClassName={cn("flex items-center gap-2 has-disabled:opacity-50", containerClassName)}
+    containerClassName={cn(
+      "flex min-w-0 items-center gap-2 has-disabled:opacity-50",
+      containerClassName,
+    )}
     className={cn("disabled:cursor-not-allowed", className)}
     {...props}
   />
@@ -23,7 +26,7 @@ const InputOTPGroup = React.forwardRef<
   React.ElementRef<"div">,
   React.ComponentPropsWithoutRef<"div">
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("flex items-center gap-2", className)} {...props} />
+  <div ref={ref} className={cn("flex min-w-0 items-center gap-2", className)} {...props} />
 ));
 InputOTPGroup.displayName = "InputOTPGroup";
 
@@ -42,7 +45,7 @@ const InputOTPSlot = React.forwardRef<
     <div
       ref={ref}
       className={cn(
-        "border-input shadow-xs aria-invalid:border-destructive dark:bg-input/30 relative flex h-12 w-12 items-center justify-center rounded-md border text-lg outline-none transition-all",
+        "border-input shadow-xs aria-invalid:border-destructive dark:bg-input/30 relative flex aspect-square w-12 min-w-0 shrink items-center justify-center rounded-md border text-lg outline-none transition-all",
         isActive && "border-ring ring-ring/50 ring-[3px]",
         className,
       )}
