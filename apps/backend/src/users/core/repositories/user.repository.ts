@@ -61,9 +61,11 @@ import {
   getAnonymizedEmail,
   getAnonymizedPosition,
   getAnonymizedAffiliation,
+  getAnonymizedAffiliationRor,
   getAnonymizedCountry,
   getAnonymizedLinks,
   getAnonymizedResearchInterests,
+  getAnonymizedOrcidImportedAt,
 } from "../../../common/utils/profile-anonymization";
 import {
   findBlockingOrganizations,
@@ -82,6 +84,7 @@ import {
   UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
+  OrcidImportColumns,
   UserProfileMetadata,
   SoleAdminResource,
   SoleOwnedOrganization,
@@ -102,6 +105,16 @@ export const SOLE_ORGANIZATION_OWNER_MESSAGE =
 /** Drizzle has no array aggregate; an empty set aggregates to null, hence the fallback. */
 function idList(column: AnyColumn) {
   return sql<string[]>`coalesce(array_agg(${column}::text), '{}')`;
+}
+
+/**
+ * The stored ROR identifier describes the affiliation text, so different text clears it and
+ * the same text keeps it.
+ */
+function rorKeptWhileAffiliationUnchanged(newAffiliation: string | null) {
+  return sql<
+    string | null
+  >`CASE WHEN ${profiles.affiliation} IS NOT DISTINCT FROM ${newAffiliation}::varchar THEN ${profiles.affiliationRor} ELSE NULL END`;
 }
 
 @Injectable()
@@ -690,6 +703,7 @@ export class UserRepository {
       bio: null,
       avatarUrl: null,
       ...EMPTY_PROFILE_FIELDS,
+      orcidImportedAt: null,
       deletedAt: sql`now() AT TIME ZONE 'UTC'`,
     };
     await tx
@@ -775,14 +789,21 @@ export class UserRepository {
 
   /**
    * Run it inside `transaction`: a first profile also names the personal org after it, and a
-   * failed rename must roll the profile back.
+   * failed rename must roll the profile back. `imported` is for an ORCID import only.
    */
   async createOrUpdateUserProfile(
     tx: DbOrTx,
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
+    imported: OrcidImportColumns = {},
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
     const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
+    const importedColumns = {
+      ...(imported.affiliationRor !== undefined ? { affiliationRor: imported.affiliationRor } : {}),
+      ...(imported.orcidImportedAt !== undefined
+        ? { orcidImportedAt: imported.orcidImportedAt }
+        : {}),
+    };
     const result = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
 
     if (result.length > 0) {
@@ -799,9 +820,13 @@ export class UserRepository {
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
       // A list sent with the list its edit started from is written only while that is still
       // the stored one, order included.
+      const affiliationRor =
+        fields.affiliation !== undefined && imported.affiliationRor === undefined
+          ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
+          : {};
       const updated = await tx
         .update(profiles)
-        .set(fields)
+        .set({ ...fields, ...affiliationRor, ...importedColumns })
         .where(
           and(
             eq(profiles.userId, userId),
@@ -836,6 +861,7 @@ export class UserRepository {
 
       await tx.insert(profiles).values({
         ...fields,
+        ...importedColumns,
         firstName,
         lastName,
         userId,
@@ -866,9 +892,11 @@ export class UserRepository {
           avatarUrl: getAnonymizedAvatarUrl(),
           position: getAnonymizedPosition(),
           affiliation: getAnonymizedAffiliation(),
+          affiliationRor: getAnonymizedAffiliationRor(),
           country: getAnonymizedCountry(),
           links: getAnonymizedLinks(),
           researchInterests: getAnonymizedResearchInterests(),
+          orcidImportedAt: getAnonymizedOrcidImportedAt(),
         })
         .from(profiles)
         .where(eq(profiles.userId, userId))
@@ -886,9 +914,11 @@ export class UserRepository {
         avatarUrl: result[0].avatarUrl,
         position: result[0].position,
         affiliation: result[0].affiliation,
+        affiliationRor: result[0].affiliationRor,
         country: result[0].country,
         links: result[0].links,
         researchInterests: result[0].researchInterests,
+        orcidImportedAt: result[0].orcidImportedAt?.toISOString() ?? null,
       } as UserProfileWithFieldsDto;
     });
   }

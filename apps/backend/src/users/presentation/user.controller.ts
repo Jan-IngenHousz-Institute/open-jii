@@ -1,18 +1,22 @@
-import { Controller, Logger } from "@nestjs/common";
+import { Controller, Logger, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { Implement, implement } from "@orpc/nest";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { userContract } from "@repo/api/domains/user/user.contract";
 
+import { SignedInUserThrottlerGuard } from "../../common/guards/signed-in-user-throttler.guard";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { AppError } from "../../common/utils/fp-utils";
 import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { CreateUserProfileUseCase } from "../application/use-cases/create-user-profile/create-user-profile";
 import { DeleteUserUseCase } from "../application/use-cases/delete-user/delete-user";
 import { GetDeletionBlockersUseCase } from "../application/use-cases/get-deletion-blockers/get-deletion-blockers";
+import { GetOrcidImportUseCase } from "../application/use-cases/get-orcid-import/get-orcid-import";
 import { GetUserProfileUseCase } from "../application/use-cases/get-user-profile/get-user-profile";
 import { GetUserUseCase } from "../application/use-cases/get-user/get-user";
+import { ImportFromOrcidUseCase } from "../application/use-cases/import-from-orcid/import-from-orcid";
 import { SearchUsersUseCase } from "../application/use-cases/search-users/search-users";
 
 @Controller()
@@ -26,6 +30,8 @@ export class UserController {
     private readonly getUserProfileUseCase: GetUserProfileUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
     private readonly getDeletionBlockersUseCase: GetDeletionBlockersUseCase,
+    private readonly getOrcidImportUseCase: GetOrcidImportUseCase,
+    private readonly importFromOrcidUseCase: ImportFromOrcidUseCase,
   ) {}
 
   @Implement(userContract.deleteUser)
@@ -124,6 +130,32 @@ export class UserController {
   getUserProfile(@Session() session: UserSession) {
     return implement(userContract.getUserProfile).handler(async ({ input }) => {
       const result = await this.getUserProfileUseCase.execute(input.id, session.user.id);
+      if (result.isSuccess()) {
+        return result.value;
+      }
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(userContract.getOrcidImport)
+  @UseGuards(SignedInUserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  getOrcidImport(@Session() session: UserSession) {
+    return implement(userContract.getOrcidImport).handler(async () => {
+      const result = await this.getOrcidImportUseCase.execute(session.user.id);
+      if (result.isSuccess()) {
+        return result.value;
+      }
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(userContract.importFromOrcid)
+  @UseGuards(SignedInUserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  importFromOrcid(@Session() session: UserSession) {
+    return implement(userContract.importFromOrcid).handler(async ({ input }) => {
+      const result = await this.importFromOrcidUseCase.execute(session.user.id, input);
       if (result.isSuccess()) {
         return result.value;
       }

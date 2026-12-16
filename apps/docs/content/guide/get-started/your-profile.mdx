@@ -1,11 +1,12 @@
 ---
 title: "Your profile"
-description: "Describe your position, affiliation, country, research interests and links, and choose which of your organizations your profile lists."
+description: "Describe your position, affiliation, country, research interests and links, fill them in from your ORCID record, and choose which of your organizations your profile lists."
 ---
 
 Your profile lives on **Account → General** (**Profile menu → Account**). Under your name
 and photo, **Profile Information** holds who you are as a researcher, and **Member of**
-lists the organizations you belong to and which public ones your profile shows.
+lists the organizations you belong to and which public ones your profile shows. With ORCID
+connected, you can also fill your profile in from your ORCID record.
 
 ![Account → General with Profile Information filled in and Member of listing two public organizations, one switched on](/img/guide/web/account-profile.webp)
 
@@ -84,6 +85,119 @@ the links as they now are, so you can make your change again.
 
 Click the bio to edit it, then press the tick to save. The bio has no length limit.
 
+## Import from ORCID
+
+With ORCID connected, the **ORCID iD** card on **General** has an **Import from ORCID**
+button. It copies details from your ORCID record into your profile, and only the ones you
+tick. Without a connected ORCID account the card shows **Connect ORCID** instead. Connecting
+is covered in [Account security & API keys](/guide/get-started/account-security-api-keys#your-orcid-id).
+
+openJII reads your record as anyone visiting orcid.org sees it. A detail you have set to
+Trusted parties or Only me on orcid.org is not read.
+
+![The Import from your ORCID record dialog over Account → General, with one row per detail, what openJII has now beside what the ORCID record has, and a tick on every row but Name](/img/guide/web/account-orcid-import.webp)
+
+### Choose what to import
+
+The dialog, **Import from your ORCID record**, has one row for each detail your record
+offers. **On openJII now** shows what your profile holds and **From your ORCID record**
+shows what ORCID holds. Tick the rows you want and press **Import 1 field**, or **Import 3
+fields** for three. Your profile does not change until you press it, and **Cancel** leaves
+everything as it was.
+
+A row starts ticked only when importing it replaces nothing, because your profile has
+nothing there yet. **Other identifiers** also starts ticked, because it only adds links. A
+row that would replace something you wrote starts unticked; tick it yourself if you want
+ORCID's value instead. Your profile always has a name, so **Name** never starts ticked.
+
+A row whose two sides are already the same says **Already matches** and cannot be ticked.
+
+### What each row takes from your record
+
+| Row                | From your ORCID record                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| Name               | Your given and family names                                                              |
+| Position           | The role of your current employment                                                      |
+| Bio                | Your biography                                                                           |
+| Affiliation        | The organization of your current employment, with its ROR identifier when ORCID has one  |
+| Country            | The first country in your record, or else the country of your current employment         |
+| Links              | Your websites, each labelled with the name you gave it on ORCID or else its site address |
+| Other identifiers  | Identifiers such as a Scopus Author ID, one link each, labelled with the identifier type |
+| Research interests | Your keywords, with a keyword that lists several split at its commas and semicolons      |
+
+Your current employment is the employment on your record with no end date. If several have
+none, it is the one that started most recently. Education entries are not read.
+
+### Links and research interests
+
+A ticked **Links** row replaces your own links with ORCID's websites, and a ticked **Research
+interests** row replaces your interests with ORCID's. A link whose address is one of your
+ORCID identifiers belongs to **Other identifiers**, not to **Links**. A ticked **Links** row
+keeps it and puts it after ORCID's websites. While a list row is ticked, it names what it
+would remove, for example "Lab website is removed from your links".
+
+**Other identifiers** adds the identifiers missing from your links and removes nothing. They
+go after ORCID's websites when **Links** is ticked, and after your own links when it is not.
+A profile holds five links, so when only some identifiers fit, the row says which, for
+example "Only Scopus Author ID fits: a profile holds five links". With no room at all, the
+row cannot be ticked. It says "Your profile already holds five links" when your own links
+fill the profile, and "ORCID's websites fill the five links a profile holds" when **Links**
+is ticked and ORCID lists five websites. Switching **Links** the other way can then make
+room.
+
+### When a detail does not fit
+
+The import keeps to the profile's own limits, listed under
+[Profile Information](#profile-information). The dialog shows what it left out and why.
+
+| On your ORCID record                                                                | What the dialog does                                                                                                    |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A name with a part missing, or a part shorter than 2 or longer than 100             | Says "openJII needs a first and a last name of 2 to 100 characters each". **Name** cannot be ticked.                    |
+| A role longer than 120 characters, or an organization longer than 200               | Shows it cut short and says, for example, "Too long for openJII, which holds 120 characters". The row cannot be ticked. |
+| A country that is not on openJII's list                                             | Says, for example, "XK is not a country openJII lists". **Country** cannot be ticked.                                   |
+| More websites or keywords than a profile holds                                      | Takes what fits, in ORCID's order, and says how many it left out, for example "2 more on ORCID are left out".           |
+| More identifiers than there is room for among your links                            | Says which fit, for example "Only Scopus Author ID fits: a profile holds five links".                                   |
+| A website or identifier without a full web address, or a keyword over 40 characters | Leaves it out and counts it in the same line.                                                                           |
+
+A keyword you have on your record twice, whatever the capitals, is imported once.
+
+### The ROR chip
+
+If you picked your employer on orcid.org from ORCID's list of organizations and ORCID took
+it from the Research Organization Registry (ROR), your affiliation arrives with its ROR
+identifier. The dialog shows a **ROR** chip beside it, and after the import **General**
+shows the same chip beside your affiliation. The chip opens the organization's record on
+ror.org in a new tab.
+
+The identifier belongs to the text beside it. Change your affiliation to different text and
+the chip disappears. Saving the same text again keeps it.
+
+### Nothing to import, or no answer from ORCID
+
+If your record shows nothing beyond a name to everyone, the dialog says "Your ORCID record
+has nothing public to import". On orcid.org, set your biography, employment, keywords and
+websites to Everyone. **Open orcid.org** opens the site in a new tab, and **Try again**
+reads your record afresh.
+
+If ORCID does not answer, the dialog says "ORCID could not be reached. Nothing on your
+profile changed." **Try again** asks ORCID again, and **Close** leaves the dialog.
+
+If your record changes on orcid.org while the dialog is open, the import is refused and
+nothing is saved. The dialog reads your record again, says "Your ORCID record changed since
+this opened. Check the rows again." and starts the ticks over. If your links or interests
+were changed in another tab while the dialog was open, the import is not saved either. The
+dialog closes, the page says so, and your profile shows as it now is, so you can import
+again.
+
+### After an import
+
+The import saves every ticked row at once and says how many, for example "2 fields imported
+from ORCID". The card then says "Last imported on" with the date, where it said "Not
+imported yet." before your first import.
+
+openJII never imports anything you did not tick, and never on its own. If you change your
+record on orcid.org later, your profile stays as it is until you import again.
+
 ## Member of
 
 **Member of** lists the public organizations you belong to, by name, with your role in
@@ -108,13 +222,20 @@ public.
 Other people signed in to openJII see your name, photo and bio, as before.
 
 Your position, affiliation, country, research interests, links and your Member of choices
-are visible only to you until researcher profiles are available.
+are visible only to you until researcher profiles are available. So are your affiliation's
+ROR identifier and the date of your last import from ORCID.
+
+What you import from ORCID becomes part of your profile, as if you had typed it, and the same
+rules apply. An imported name and bio are visible to other people signed in to openJII, and
+the other imported fields stay visible only to you.
 
 Deactivating your account hides these fields along with the rest of your profile, from you
 too. While it is deactivated, **General** shows your name as "Unknown User" and every field
-empty, and neither the profile fields nor the **Member of** switches can be changed. Signing
-in again reactivates the account and brings everything back. Deleting your account clears
-the fields.
+empty, and neither the profile fields nor the **Member of** switches can be changed. There is
+no **Import from ORCID** button either. Signing in again reactivates the account and brings
+everything back. Deleting your account clears the fields, the ROR identifier and the import
+date.
 
-Your ORCID iD also shows on **General** when you have connected ORCID. Connecting it is
-covered in [Account security & API keys](/guide/get-started/account-security-api-keys#your-orcid-id).
+Your ORCID iD also shows on **General** when you have connected ORCID, on the card with
+[Import from ORCID](#import-from-orcid). Connecting it is covered in
+[Account security & API keys](/guide/get-started/account-security-api-keys#your-orcid-id).

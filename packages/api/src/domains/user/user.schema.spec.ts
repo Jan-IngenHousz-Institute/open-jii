@@ -254,6 +254,8 @@ describe("User Schema", () => {
       avatarUrl: null,
       position: null,
       affiliation: null,
+      affiliationRor: null,
+      orcidImportedAt: null,
       country: null,
       links: [],
       researchInterests: [],
@@ -282,6 +284,8 @@ describe("User Schema", () => {
       orcidId: null,
       position: "Lab manager",
       affiliation: "Kwame Nkrumah University of Science and Technology",
+      affiliationRor: "04qw24q55",
+      orcidImportedAt: "2026-12-15T10:00:00.000Z",
       country: "GH",
       links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
       researchInterests: ["cowpea"],
@@ -289,6 +293,14 @@ describe("User Schema", () => {
 
     it("carries the five fields", () => {
       expect(zUserProfileResponse.parse(profile)).toEqual(profile);
+    });
+
+    it.each(["affiliationRor", "orcidImportedAt"])("requires %s, which may be null", (key) => {
+      const { [key as keyof typeof profile]: _dropped, ...rest } = profile;
+      expect(zUserProfileResponse.safeParse(rest).success).toBe(false);
+      expect(
+        zUserProfileResponse.parse({ ...rest, [key]: null })[key as keyof typeof profile],
+      ).toBeNull();
     });
 
     it.each(["position", "affiliation", "country", "links", "researchInterests"])(

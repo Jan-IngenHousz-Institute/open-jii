@@ -156,6 +156,7 @@ async function captureShot(
     return [videoOut, posterOut];
   } finally {
     if (!page.isClosed()) await page.close();
+    await shot.cleanup?.();
   }
 }
 

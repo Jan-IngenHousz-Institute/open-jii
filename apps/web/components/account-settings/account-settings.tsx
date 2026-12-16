@@ -16,6 +16,7 @@ import { DangerZoneCard } from "./danger-zone/danger-zone-card";
 import { MemberOfCard } from "./member-of-card";
 import { NewsletterSubscriptionCard } from "./newsletter-subscription-card";
 import { OrcidIdCard } from "./orcid-id-card";
+import type { SavedProfile } from "./orcid-import/orcid-import-rows";
 import { ProfileInformationCard } from "./profile-information-card";
 import type { EditableProfile, ProfileFieldsUpdate } from "./profile-information-card";
 
@@ -45,6 +46,7 @@ export function AccountSettings({ user }: { user: User | null }) {
         avatarUrl: userProfile.avatarUrl ?? null,
         position: userProfile.position,
         affiliation: userProfile.affiliation,
+        affiliationRor: userProfile.affiliationRor,
         // A stored code outside the current list reads as no country.
         country: zProfileCountry.safeParse(userProfile.country).data ?? null,
         links: userProfile.links,
@@ -58,6 +60,7 @@ export function AccountSettings({ user }: { user: User | null }) {
         avatarUrl: null,
         position: null,
         affiliation: null,
+        affiliationRor: null,
         country: null,
         links: [],
         researchInterests: [],
@@ -69,6 +72,8 @@ export function AccountSettings({ user }: { user: User | null }) {
       userId={user?.id ?? ""}
       email={user?.email ?? null}
       orcidId={userProfile?.orcidId ?? null}
+      orcidImportedAt={userProfile?.orcidImportedAt ?? null}
+      savedProfile={userProfile}
     />
   );
 }
@@ -79,11 +84,16 @@ function AccountSettingsContent({
   userId,
   email,
   orcidId,
+  orcidImportedAt,
+  savedProfile,
 }: {
   profile: EditableProfile;
   userId: string;
   email?: string | null;
   orcidId: string | null;
+  orcidImportedAt: string | null;
+  /** The profile as the server holds it, which an ORCID import compares against. */
+  savedProfile: SavedProfile | undefined;
 }) {
   const { t } = useTranslation("account");
   const { mutateAsync: updateProfile, isPending } = useCreateUserProfile({
@@ -163,7 +173,7 @@ function AccountSettingsContent({
         readOnly={readOnly}
       />
       <MemberOfCard readOnly={readOnly} />
-      <OrcidIdCard orcidId={orcidId} />
+      <OrcidIdCard orcidId={orcidId} orcidImportedAt={orcidImportedAt} profile={savedProfile} />
       <NewsletterSubscriptionCard />
       <DangerZoneCard profile={profile} userId={userId} />
     </div>

@@ -1,4 +1,9 @@
-import { createMyOrganization, createSession, createUserProfileResponse } from "@/test/factories";
+import {
+  createMyOrganization,
+  createOrcidImportPreview,
+  createSession,
+  createUserProfileResponse,
+} from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
@@ -515,6 +520,35 @@ describe("<AccountSettings />", () => {
         await page.findByRole("link", { name: "settings.OrcidIdCard.connect" }),
       ).toHaveAttribute("href", securityPath);
       expect(container.querySelector('a[href^="https://orcid.org"]')).not.toBeInTheDocument();
+    });
+
+    it("shows the last import date the profile carries, and the new one after an import", async () => {
+      const user = userEvent.setup();
+      mountGetProfile({ body: profileWithOrcid("0000-0002-1825-0097") });
+      server.mount(contract.users.getOrcidImport, { body: createOrcidImportPreview() });
+      const imported = server.mount(contract.users.importFromOrcid, {
+        body: { importedAt: "2026-12-15T10:00:00.000Z", fields: ["bio"] },
+      });
+      const { container } = render(<AccountSettings user={signedInUser} />);
+      const page = within(container);
+      expect(await page.findByText("settings.OrcidIdCard.importHelp")).toBeInTheDocument();
+
+      mountGetProfile({
+        body: {
+          ...profileWithOrcid("0000-0002-1825-0097"),
+          orcidImportedAt: "2026-12-15T10:00:00.000Z",
+        },
+      });
+      await user.click(page.getByRole("button", { name: "settings.OrcidIdCard.importButton" }));
+      const dialog = await screen.findByRole("dialog");
+      await user.click(
+        await within(dialog).findByRole("button", { name: /settings\.OrcidImport\.importFields/ }),
+      );
+
+      expect(
+        await page.findByText("settings.OrcidIdCard.lastImported:December 15, 2026"),
+      ).toBeInTheDocument();
+      expect(imported.callCount).toBe(1);
     });
 
     it("follows the profile query when the iD goes away", async () => {

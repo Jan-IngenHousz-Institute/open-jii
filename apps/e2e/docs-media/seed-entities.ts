@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { databaseUrl, seedEmail } from "../helpers.ts";
+import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "../helpers.ts";
 
 /**
  * Shots address seeded entities by name so the manifest stays readable and
@@ -47,3 +47,44 @@ export const protocolWorkbookId = (): Promise<string> =>
       limit 1
     `,
   );
+
+/** ORCID's own fictional example record, read live from the public API. */
+export const EXAMPLE_ORCID_ID = "0000-0002-1825-0097";
+
+let connectedOrcidAccountId: string | null = null;
+
+/**
+ * Connects the example record to the seed account for one shot. A seed account that already
+ * has ORCID connected keeps its own, and nothing is added.
+ */
+export async function connectExampleOrcid(): Promise<void> {
+  assertSafeFixtureDatabase();
+  const sql = postgres(databaseUrl, { connect_timeout: 2, idle_timeout: 1, max: 1 });
+  try {
+    const rows = await sql<{ id: string }[]>`
+      insert into accounts (user_id, provider_id, account_id)
+      select u.id, 'orcid', ${EXAMPLE_ORCID_ID}
+      from users u
+      where u.email = ${seedEmail}
+        and not exists (
+          select 1 from accounts a where a.user_id = u.id and a.provider_id = 'orcid'
+        )
+      returning id
+    `;
+    connectedOrcidAccountId = rows.at(0)?.id ?? null;
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+}
+
+/** Removes the account row `connectExampleOrcid` added, and nothing else. */
+export async function disconnectExampleOrcid(): Promise<void> {
+  if (!connectedOrcidAccountId) return;
+  const sql = postgres(databaseUrl, { connect_timeout: 2, idle_timeout: 1, max: 1 });
+  try {
+    await sql`delete from accounts where id = ${connectedOrcidAccountId}`;
+    connectedOrcidAccountId = null;
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+}

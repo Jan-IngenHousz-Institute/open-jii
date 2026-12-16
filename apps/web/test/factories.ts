@@ -84,6 +84,10 @@ import type {
   ResourceOwnerDto,
 } from "@repo/api/domains/sharing/sharing.schema";
 import type {
+  OrcidImportPreview,
+  OrcidImportRecord,
+} from "@repo/api/domains/user/orcid-import.schema";
+import type {
   Invitation,
   UserProfileResponse,
   UserSearchResult,
@@ -462,9 +466,45 @@ export function createUserProfileResponse(
     orcidId: null,
     position: null,
     affiliation: null,
+    affiliationRor: null,
     country: null,
     links: [],
     researchInterests: [],
+    orcidImportedAt: null,
+    ...overrides,
+  };
+}
+
+/** What an ORCID record offers a profile; every field is on offer unless overridden. */
+export function createOrcidImportRecord(
+  overrides: Partial<OrcidImportRecord> = {},
+): OrcidImportRecord {
+  return {
+    name: { firstName: "Josiah", lastName: "Carberry" },
+    position: "Professor",
+    bio: "Josiah Carberry is a fictitious person.",
+    affiliation: "Wageningen University & Research",
+    affiliationRor: "04qw24q55",
+    country: "NL",
+    links: [{ label: "Wikipedia Entry", url: "http://en.wikipedia.org/wiki/Josiah_Carberry" }],
+    identifiers: [
+      {
+        label: "Scopus Author ID",
+        url: "http://www.scopus.com/inward/authorDetails.url?authorID=7007156898",
+      },
+    ],
+    researchInterests: ["psychoceramics", "ionian philology"],
+    ...overrides,
+  };
+}
+
+/** The import preview for ORCID's own fictional example record. */
+export function createOrcidImportPreview(
+  overrides: Partial<OrcidImportPreview> = {},
+): OrcidImportPreview {
+  return {
+    record: createOrcidImportRecord(),
+    notes: [],
     ...overrides,
   };
 }

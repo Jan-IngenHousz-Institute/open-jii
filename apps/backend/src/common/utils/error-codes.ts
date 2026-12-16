@@ -133,6 +133,9 @@ export enum ErrorCodes {
   ROR_RECORD_NOT_FOUND = "ROR_RECORD_NOT_FOUND", // ROR has no record with that identifier
   ROR_RECORD_NOT_ACTIVE = "ROR_RECORD_NOT_ACTIVE", // The ROR record is inactive or withdrawn
   ROR_RECORD_CHANGED = "ROR_RECORD_CHANGED", // ROR now holds a value other than the one the owner was shown
+  ORCID_UNAVAILABLE = "ORCID_UNAVAILABLE", // ORCID could not be reached, or did not answer for the record
+  ORCID_NOT_CONNECTED = "ORCID_NOT_CONNECTED", // The caller has no connected ORCID account
+  ORCID_RECORD_CHANGED = "ORCID_RECORD_CHANGED", // The ORCID record now holds a value other than the one the caller was shown
 
   // ==================== Domain Operations - Users ====================
   // Location: src/users/application/use-cases/
