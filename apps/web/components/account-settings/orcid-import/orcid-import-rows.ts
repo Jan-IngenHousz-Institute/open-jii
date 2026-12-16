@@ -144,6 +144,163 @@ function isBlocking(note: RecordNote): boolean {
   );
 }
 
+/** What one field compares: the two sides, and what ticking its row would do. */
+interface FieldComparison {
+  current: RowValue;
+  fromOrcid: RowValue;
+  matches: boolean;
+  /** Whether a ticked row would write over nothing, so the row may start ticked. */
+  replacesNothing: boolean;
+  /** Entries of a saved list that a ticked row would drop. */
+  removes?: string[];
+  /** Notes only this field adds. */
+  notes?: RowNote[];
+  /** Entries ORCID offers that a ticked row would still not write, for lack of room. */
+  notWritten?: number;
+  /** Nothing ORCID offers fits, so the row cannot be ticked. */
+  noRoom?: boolean;
+}
+
+interface FieldContext {
+  saved: SavedProfile;
+  record: OrcidImportPreview["record"];
+  linksTicked: boolean;
+}
+
+function compareName({ saved, record }: FieldContext): FieldComparison {
+  const savedName = `${saved.firstName} ${saved.lastName}`.trim();
+  const orcidName = record.name ? `${record.name.firstName} ${record.name.lastName}` : null;
+  const matches =
+    record.name !== null &&
+    record.name.firstName === saved.firstName &&
+    record.name.lastName === saved.lastName;
+  // The same full name split differently would look unchanged, so each side shows its parts.
+  const splitDifferently = record.name !== null && !matches && orcidName === savedName;
+  return {
+    current: splitDifferently
+      ? { kind: "nameParts", firstName: saved.firstName, lastName: saved.lastName }
+      : { kind: "text", text: savedName },
+    fromOrcid:
+      splitDifferently && record.name
+        ? { kind: "nameParts", ...record.name }
+        : { kind: "text", text: orcidName },
+    matches,
+    replacesNothing: savedName === "",
+  };
+}
+
+function compareText(field: "position" | "bio", { saved, record }: FieldContext): FieldComparison {
+  return {
+    current: { kind: "text", text: saved[field] },
+    fromOrcid: { kind: "text", text: record[field] },
+    matches: record[field] !== null && record[field] === saved[field],
+    replacesNothing: isBlank(saved[field]),
+    notes: field === "position" ? [{ kind: "positionHint" }] : [],
+  };
+}
+
+function compareAffiliation({ saved, record }: FieldContext): FieldComparison {
+  return {
+    current: { kind: "affiliation", text: saved.affiliation, rorId: saved.affiliationRor },
+    fromOrcid: { kind: "affiliation", text: record.affiliation, rorId: record.affiliationRor },
+    matches:
+      record.affiliation !== null &&
+      record.affiliation === saved.affiliation &&
+      record.affiliationRor === saved.affiliationRor,
+    replacesNothing: isBlank(saved.affiliation),
+  };
+}
+
+function compareCountry({ saved, record }: FieldContext): FieldComparison {
+  // A stored code that is no longer on the list reads as no country, as on General.
+  const savedCountry = zProfileCountry.safeParse(saved.country).data ?? null;
+  return {
+    current: { kind: "country", code: savedCountry },
+    fromOrcid: { kind: "country", code: record.country },
+    matches: record.country !== null && record.country === savedCountry,
+    replacesNothing: savedCountry === null,
+  };
+}
+
+function compareLinks({ saved, record }: FieldContext): FieldComparison {
+  // Links governs only the saved links that are not one of the record's identifiers.
+  const { own } = splitSavedLinks(saved.links, record.identifiers);
+  const written = importedLinks(saved.links, record, { links: true, identifiers: false });
+  const writtenUrls = new Set(written.map((link) => link.url));
+  const removes = droppedLinks(saved.links, written).map((link) => link.label);
+  return {
+    current: { kind: "links", links: own },
+    fromOrcid: { kind: "links", links: record.links },
+    matches: sameLinks(written, saved.links),
+    // Ticked on opening when what it writes keeps every saved link.
+    replacesNothing: removes.length === 0,
+    removes,
+    notWritten: record.links.filter((link) => !writtenUrls.has(link.url)).length,
+  };
+}
+
+/** Other identifiers only adds, judged against the links the current ticks write. */
+function compareIdentifiers({ saved, record, linksTicked }: FieldContext): FieldComparison {
+  const { identifierLinks } = splitSavedLinks(saved.links, record.identifiers);
+  const without = importedLinks(saved.links, record, { links: linksTicked, identifiers: false });
+  const withIdentifiers = importedLinks(saved.links, record, {
+    links: linksTicked,
+    identifiers: true,
+  });
+  const present = new Set(without.map((link) => link.url));
+  const missing = new Set(
+    record.identifiers.map((identifier) => identifier.url).filter((url) => !present.has(url)),
+  );
+  const added = withIdentifiers.filter((link) => !present.has(link.url));
+  const matches = record.identifiers.length > 0 && missing.size === 0;
+  const comparison: FieldComparison = {
+    current: { kind: "links", links: identifierLinks },
+    fromOrcid: { kind: "links", links: record.identifiers },
+    matches,
+    replacesNothing: true,
+  };
+  if (matches || record.identifiers.length === 0) return comparison;
+  if (added.length === 0) {
+    // ORCID's websites among the links the current ticks write fill the places.
+    const websitesWritten = without.some((link) => record.links.includes(link));
+    return {
+      ...comparison,
+      noRoom: true,
+      notes: [websitesWritten ? { kind: "orcidLinksFull" } : { kind: "linksFull" }],
+    };
+  }
+  return {
+    ...comparison,
+    notes: [
+      added.length < missing.size
+        ? { kind: "identifiersSomeFit", labels: added.map((link) => link.label) }
+        : { kind: "identifiersAdded" },
+    ],
+  };
+}
+
+function compareResearchInterests({ saved, record }: FieldContext): FieldComparison {
+  const kept = new Set(record.researchInterests.map((interest) => interest.toLowerCase()));
+  return {
+    current: { kind: "list", items: saved.researchInterests },
+    fromOrcid: { kind: "list", items: record.researchInterests },
+    matches: sameList(record.researchInterests, saved.researchInterests),
+    replacesNothing: saved.researchInterests.length === 0,
+    removes: saved.researchInterests.filter((interest) => !kept.has(interest.toLowerCase())),
+  };
+}
+
+const COMPARE: Record<OrcidImportField, (context: FieldContext) => FieldComparison> = {
+  name: compareName,
+  position: (context) => compareText("position", context),
+  bio: (context) => compareText("bio", context),
+  affiliation: compareAffiliation,
+  country: compareCountry,
+  links: compareLinks,
+  identifiers: compareIdentifiers,
+  researchInterests: compareResearchInterests,
+};
+
 /**
  * The dialog's rows, in the profile's order, from the saved profile and what ORCID offers.
  * `linksTicked` decides the base the identifiers are added to: ORCID's links while the Links
@@ -160,150 +317,43 @@ export function orcidImportRows(
     const note = noteFor(field, notes);
     const mapped = note ? recordNote(note) : null;
     const blocking = mapped && isBlocking(mapped) ? mapped : null;
-    // Entries the record holds that a ticked row would still not write.
-    let notWritten = mapped?.kind === "left_out" ? mapped.count : 0;
-    let current: RowValue;
-    let fromOrcid: RowValue;
-    let matches = false;
-    let removes: string[] = [];
-    let extra: RowNote[] = [];
-    let blockedByRoom = false;
-
-    switch (field) {
-      case "name": {
-        const savedName = `${saved.firstName} ${saved.lastName}`.trim();
-        const orcidName = record.name ? `${record.name.firstName} ${record.name.lastName}` : null;
-        current = { kind: "text", text: savedName };
-        fromOrcid = { kind: "text", text: orcidName };
-        matches =
-          record.name !== null &&
-          record.name.firstName === saved.firstName &&
-          record.name.lastName === saved.lastName;
-        // The same full name split differently would look unchanged, so each side shows its parts.
-        if (record.name && !matches && orcidName === savedName) {
-          current = { kind: "nameParts", firstName: saved.firstName, lastName: saved.lastName };
-          fromOrcid = { kind: "nameParts", ...record.name };
-        }
-        break;
-      }
-      case "position":
-      case "bio":
-        current = { kind: "text", text: saved[field] };
-        fromOrcid = { kind: "text", text: record[field] };
-        matches = record[field] !== null && record[field] === saved[field];
-        if (field === "position") extra = [{ kind: "positionHint" }];
-        break;
-      case "affiliation":
-        current = { kind: "affiliation", text: saved.affiliation, rorId: saved.affiliationRor };
-        fromOrcid = { kind: "affiliation", text: record.affiliation, rorId: record.affiliationRor };
-        matches =
-          record.affiliation !== null &&
-          record.affiliation === saved.affiliation &&
-          record.affiliationRor === saved.affiliationRor;
-        break;
-      case "country": {
-        // A stored code that is no longer on the list reads as no country, as on General.
-        const savedCountry = zProfileCountry.safeParse(saved.country).data ?? null;
-        current = { kind: "country", code: savedCountry };
-        fromOrcid = { kind: "country", code: record.country };
-        matches = record.country !== null && record.country === savedCountry;
-        break;
-      }
-      case "links": {
-        // Links governs only the saved links that are not one of the record's identifiers.
-        const { own } = splitSavedLinks(saved.links, record.identifiers);
-        current = { kind: "links", links: own };
-        fromOrcid = { kind: "links", links: record.links };
-        const written = importedLinks(saved.links, record, { links: true, identifiers: false });
-        matches = sameLinks(written, saved.links);
-        removes = droppedLinks(saved.links, written).map((link) => link.label);
-        const writtenUrls = new Set(written.map((link) => link.url));
-        notWritten += record.links.filter((link) => !writtenUrls.has(link.url)).length;
-        break;
-      }
-      case "identifiers": {
-        const { identifierLinks } = splitSavedLinks(saved.links, record.identifiers);
-        current = { kind: "links", links: identifierLinks };
-        fromOrcid = { kind: "links", links: record.identifiers };
-        const without = importedLinks(saved.links, record, {
-          links: linksTicked,
-          identifiers: false,
-        });
-        const withIdentifiers = importedLinks(saved.links, record, {
-          links: linksTicked,
-          identifiers: true,
-        });
-        const present = new Set(without.map((link) => link.url));
-        const missing = new Set(
-          record.identifiers.map((identifier) => identifier.url).filter((url) => !present.has(url)),
-        );
-        const added = withIdentifiers.filter((link) => !present.has(link.url));
-        matches = record.identifiers.length > 0 && missing.size === 0;
-        if (!matches && record.identifiers.length > 0) {
-          if (added.length === 0) {
-            blockedByRoom = true;
-            // Judged from the links the current ticks write: ORCID's websites among them fill it.
-            const websitesWritten = without.some((link) => record.links.includes(link));
-            extra = [websitesWritten ? { kind: "orcidLinksFull" } : { kind: "linksFull" }];
-          } else if (added.length < missing.size) {
-            extra = [{ kind: "identifiersSomeFit", labels: added.map((link) => link.label) }];
-          } else {
-            extra = [{ kind: "identifiersAdded" }];
-          }
-        }
-        break;
-      }
-      case "researchInterests": {
-        current = { kind: "list", items: saved.researchInterests };
-        fromOrcid = { kind: "list", items: record.researchInterests };
-        matches = sameList(record.researchInterests, saved.researchInterests);
-        const kept = new Set(record.researchInterests.map((interest) => interest.toLowerCase()));
-        removes = saved.researchInterests.filter((interest) => !kept.has(interest.toLowerCase()));
-        break;
-      }
-    }
-
-    const leftOut: RowNote[] = notWritten > 0 ? [{ kind: "left_out", count: notWritten }] : [];
-    const offered = !isEmptyValue(fromOrcid);
+    const comparison = COMPARE[field]({ saved, record, linksTicked });
+    const offered = !isEmptyValue(comparison.fromOrcid);
     if (!offered && !note) return [];
 
-    if (blocking && note?.onOrcid !== undefined) fromOrcid = heldValue(field, note.onOrcid);
+    const notWritten =
+      (mapped?.kind === "left_out" ? mapped.count : 0) + (comparison.notWritten ?? 0);
+    const leftOut: RowNote[] = notWritten > 0 ? [{ kind: "left_out", count: notWritten }] : [];
     const state: RowState =
-      blocking || !offered || blockedByRoom ? "blocked" : matches ? "matches" : "importable";
-    const rowNotes: RowNote[] = blocking ? [blocking] : [...extra, ...leftOut];
+      blocking || !offered || comparison.noRoom
+        ? "blocked"
+        : comparison.matches
+          ? "matches"
+          : "importable";
 
     return [
       {
         field,
-        current,
-        fromOrcid,
+        current: comparison.current,
+        fromOrcid:
+          blocking && note?.onOrcid !== undefined
+            ? heldValue(field, note.onOrcid)
+            : comparison.fromOrcid,
         state,
         // Why the row cannot be ticked, or what ticking it does; shown beneath the ORCID value.
-        notes: state === "matches" ? leftOut : rowNotes,
+        notes:
+          state === "matches"
+            ? leftOut
+            : blocking
+              ? [blocking]
+              : [...(comparison.notes ?? []), ...leftOut],
         // Entries of a saved list that a ticked row would drop.
-        removes: state === "importable" ? removes : [],
-        // Ticked on opening only where it replaces nothing: Other identifiers only adds, and
-        // Links when what it writes keeps every saved link.
-        isTickedByDefault:
-          state === "importable" &&
-          (field === "identifiers" ||
-            (field === "links" ? removes.length === 0 : isEmptyValue(current))),
+        removes: state === "importable" ? (comparison.removes ?? []) : [],
+        // Ticked on opening only where it writes over nothing.
+        isTickedByDefault: state === "importable" && comparison.replacesNothing,
       },
     ];
   });
-}
-
-/**
- * The rows ticked on opening. Links decides the identifiers' base, so its own default is
- * settled first and the identifiers row is judged against it.
- */
-export function defaultTicks(saved: SavedProfile, preview: OrcidImportPreview): OrcidImportField[] {
-  const linksTicked = orcidImportRows(saved, preview, false).some(
-    (row) => row.field === "links" && row.isTickedByDefault,
-  );
-  return orcidImportRows(saved, preview, linksTicked)
-    .filter((row) => row.isTickedByDefault)
-    .map((row) => row.field);
 }
 
 /** Whether the record offers nothing worth a table: only a name, or nothing at all. */

@@ -15,6 +15,7 @@ export class OrcidAdapter {
     if (read.isFailure()) {
       return read;
     }
-    return success(toOrcidImport(read.value.person, read.value.employments));
+    const today = new Date(this.recordsService.now());
+    return success(toOrcidImport(read.value.person, read.value.employments, today));
   }
 }

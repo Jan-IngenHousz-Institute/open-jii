@@ -42,6 +42,20 @@ function renderChoice(
   return { view: container, onSubmit };
 }
 
+/** The rows ticked when the table opens, in its order. */
+function openingTicks(saved: SavedProfile, preview: OrcidImportPreview) {
+  const { view } = renderChoice(saved, preview);
+  return within(view)
+    .getAllByRole("checkbox")
+    .filter((checkbox) => checkbox.getAttribute("aria-checked") === "true")
+    .map((checkbox) =>
+      (checkbox.getAttribute("aria-label") ?? "").replace(
+        "settings.OrcidImport.importRow:settings.OrcidImport.fields.",
+        "",
+      ),
+    );
+}
+
 function box(view: HTMLElement, field: string) {
   return within(view).getByRole("checkbox", {
     name: `settings.OrcidImport.importRow:settings.OrcidImport.fields.${field}`,
@@ -55,6 +69,72 @@ function rowOf(view: HTMLElement, field: string) {
 }
 
 describe("<OrcidImportChoice />", () => {
+  describe("the ticks it opens with", () => {
+    const EMPTY = createUserProfileResponse({ firstName: "Amara", lastName: "Mensah" });
+    const scopus = { label: "Scopus Author ID", url: "https://example.org/scopus" };
+
+    it("ticks every row that replaces nothing on an empty profile, never the name", () => {
+      expect(openingTicks(EMPTY, createOrcidImportPreview())).toEqual([
+        "position",
+        "bio",
+        "affiliation",
+        "country",
+        "links",
+        "identifiers",
+        "researchInterests",
+      ]);
+    });
+
+    it("ticks only Other identifiers on a filled profile", () => {
+      const filled = { ...SAVED, bio: "PhD candidate studying cowpea" };
+      expect(openingTicks(filled, createOrcidImportPreview())).toEqual(["identifiers"]);
+    });
+
+    it("judges the identifiers against ORCID's links when Links starts ticked", () => {
+      const identifiers = [scopus];
+      const preview = createOrcidImportPreview({
+        record: createOrcidImportRecord({ links: identifiers, identifiers }),
+      });
+      const ticks = openingTicks(EMPTY, preview);
+      expect(ticks).not.toContain("identifiers");
+      expect(ticks).toContain("links");
+    });
+
+    it("ticks Links over a saved identifier when five websites are offered", () => {
+      const saved = { ...EMPTY, links: [{ label: "My Scopus", url: scopus.url }] };
+      const preview = createOrcidImportPreview({
+        record: createOrcidImportRecord({
+          links: [1, 2, 3, 4, 5].map((n) => ({
+            label: `Link ${n}`,
+            url: `https://example.org/${n}`,
+          })),
+          identifiers: [scopus],
+        }),
+      });
+      expect(openingTicks(saved, preview)).toContain("links");
+    });
+
+    it("leaves Links unticked when the saved websites already match, an identifier first", () => {
+      const lab = { label: "Lab", url: "https://example.org/lab" };
+      const saved = { ...EMPTY, links: [{ label: "My Scopus", url: scopus.url }, lab] };
+      const preview = createOrcidImportPreview({
+        record: createOrcidImportRecord({ links: [lab], identifiers: [scopus] }),
+      });
+      expect(openingTicks(saved, preview)).not.toContain("links");
+    });
+
+    it("ticks neither list once an address that is both a website and an identifier is saved", () => {
+      const both = { links: [{ label: "Profile", url: scopus.url }], identifiers: [scopus] };
+      const saved = { ...EMPTY, links: [{ label: "Profile", url: scopus.url }] };
+      const ticks = openingTicks(
+        saved,
+        createOrcidImportPreview({ record: createOrcidImportRecord(both) }),
+      );
+      expect(ticks).not.toContain("links");
+      expect(ticks).not.toContain("identifiers");
+    });
+  });
+
   it("shows each field beside the ORCID value, ticking only rows that replace nothing", () => {
     const { view } = renderChoice();
 
@@ -85,14 +165,13 @@ describe("<OrcidImportChoice />", () => {
     const preview = createOrcidImportPreview({ record: createOrcidImportRecord({ bio }) });
     const { view } = renderChoice({ ...SAVED, bio: "Saved one.\n\nSaved two." }, preview);
 
-    const [current, fromOrcid] = Array.from(rowOf(view, "bio").querySelectorAll("td")).slice(1);
-    expect(current).toHaveClass("whitespace-pre-line");
-    expect(current.textContent).toContain("Saved one.\n\nSaved two.");
-    expect(fromOrcid).toHaveClass("whitespace-pre-line");
-    expect(fromOrcid.textContent).toContain(bio);
-    expect(rowOf(view, "position").querySelectorAll("td")[1]).not.toHaveClass(
-      "whitespace-pre-line",
-    );
+    // The text that keeps its breaks is the bio's own, inside each of the two value cells.
+    const [current, fromOrcid] = Array.from(rowOf(view, "bio").querySelectorAll("td"))
+      .slice(1)
+      .map((cell) => cell.querySelector(".whitespace-pre-line"));
+    expect(current?.textContent).toBe("Saved one.\n\nSaved two.");
+    expect(fromOrcid?.textContent).toBe(bio);
+    expect(rowOf(view, "position").querySelector(".whitespace-pre-line")).toBeNull();
   });
 
   it("greys out a matching row and a row with nothing it can import", () => {

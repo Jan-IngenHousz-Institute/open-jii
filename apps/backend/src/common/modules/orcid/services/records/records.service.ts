@@ -1,6 +1,5 @@
 import { HttpService } from "@nestjs/axios";
 import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { isAxiosError } from "axios";
 import { Agent as HttpAgent } from "node:http";
 import { Agent as HttpsAgent } from "node:https";
@@ -8,6 +7,8 @@ import { Agent as HttpsAgent } from "node:https";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../utils/fp-utils";
 import { retryAfterPauseMs } from "../../../../utils/retry-after";
+import { OrcidConfigService } from "../config/config.service";
+import type { OrcidClient } from "../config/config.types";
 import { zOrcidEmploymentsPayload, zOrcidPersonPayload } from "./records.types";
 import type { OrcidRecordPayloads } from "./records.types";
 
@@ -32,11 +33,6 @@ const NEW_CONNECTION = {
 };
 
 type OrcidSection = "person" | "employments";
-
-export interface OrcidClient {
-  clientId: string;
-  clientSecret: string;
-}
 
 function statusOf(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
@@ -86,15 +82,10 @@ export class OrcidRecordsService {
 
   constructor(
     private readonly httpService: HttpService,
-    configService: ConfigService,
+    config: OrcidConfigService,
   ) {
-    const clientId = configService.get<string>("orcid.clientId")?.trim();
-    const clientSecret = configService.get<string>("orcid.clientSecret")?.trim();
-    this.client = clientId && clientSecret ? { clientId, clientSecret } : null;
-    this.bases =
-      configService.get<string>("orcid.environment") === "sandbox"
-        ? ORCID_BASES.sandbox
-        : ORCID_BASES.production;
+    this.client = config.client;
+    this.bases = ORCID_BASES[config.environment];
   }
 
   /** Drops the kept token, as a change of client in a spec needs. */

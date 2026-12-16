@@ -11,7 +11,7 @@ import type {
   OrcidImportRecord,
 } from "@repo/api/domains/user/orcid-import.schema";
 
-import { defaultTicks, isNothingPublic, orcidImportRows } from "./orcid-import-rows";
+import { isNothingPublic, orcidImportRows } from "./orcid-import-rows";
 import type { SavedProfile } from "./orcid-import-rows";
 
 const link = (n: number) => ({ label: `Link ${n}`, url: `https://example.org/${n}` });
@@ -358,12 +358,6 @@ describe("orcidImportRows", () => {
         notes: [{ kind: "left_out", count: 1 }],
         isTickedByDefault: true,
       });
-      expect(
-        defaultTicks(
-          saved,
-          createOrcidImportPreview({ record: createOrcidImportRecord(fiveWebsites) }),
-        ),
-      ).toContain("links");
     });
 
     it("adds the websites left out for room to the ones ORCID left out", () => {
@@ -396,24 +390,25 @@ describe("orcidImportRows", () => {
       const saved = { ...EMPTY, links: [{ label: "My Scopus", url: scopus.url }, lab] };
       const record = { links: [lab], identifiers: [scopus] };
 
-      expect(row("links", saved, record)).toMatchObject({ state: "matches", removes: [] });
-      expect(
-        defaultTicks(saved, createOrcidImportPreview({ record: createOrcidImportRecord(record) })),
-      ).not.toContain("links");
+      expect(row("links", saved, record)).toMatchObject({
+        state: "matches",
+        removes: [],
+        isTickedByDefault: false,
+      });
     });
 
     it("offers nothing more once an address that is both a website and an identifier is saved", () => {
       const both = { links: [{ label: "Profile", url: scopus.url }], identifiers: [scopus] };
       const saved = { ...EMPTY, links: [{ label: "Profile", url: scopus.url }] };
 
-      expect(row("links", saved, both)?.state).toBe("matches");
-      expect(row("identifiers", saved, both)?.state).toBe("matches");
-      const ticks = defaultTicks(
-        saved,
-        createOrcidImportPreview({ record: createOrcidImportRecord(both) }),
-      );
-      expect(ticks).not.toContain("links");
-      expect(ticks).not.toContain("identifiers");
+      expect(row("links", saved, both)).toMatchObject({
+        state: "matches",
+        isTickedByDefault: false,
+      });
+      expect(row("identifiers", saved, both)).toMatchObject({
+        state: "matches",
+        isTickedByDefault: false,
+      });
     });
 
     it("says ORCID's websites fill the links when they replace five own links", () => {
@@ -454,33 +449,6 @@ describe("orcidImportRows", () => {
         )?.removes,
       ).toEqual(["MultispeQ"]);
     });
-  });
-});
-
-describe("defaultTicks", () => {
-  it("ticks every row that replaces nothing on an empty profile, never the name", () => {
-    expect(defaultTicks(EMPTY, createOrcidImportPreview())).toEqual([
-      "position",
-      "bio",
-      "affiliation",
-      "country",
-      "links",
-      "identifiers",
-      "researchInterests",
-    ]);
-  });
-
-  it("ticks only Other identifiers on a filled profile", () => {
-    expect(defaultTicks(FILLED, createOrcidImportPreview())).toEqual(["identifiers"]);
-  });
-
-  it("judges the identifiers against ORCID's links when Links starts ticked", () => {
-    const identifiers = [{ label: "Scopus", url: "https://example.org/scopus" }];
-    const preview = createOrcidImportPreview({
-      record: createOrcidImportRecord({ links: identifiers, identifiers }),
-    });
-    expect(defaultTicks(EMPTY, preview)).not.toContain("identifiers");
-    expect(defaultTicks(EMPTY, preview)).toContain("links");
   });
 });
 

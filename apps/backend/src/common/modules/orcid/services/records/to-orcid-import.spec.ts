@@ -136,12 +136,16 @@ const EMPTY_RECORD = {
   researchInterests: [],
 };
 
+// The day the specs read the record on, in UTC.
+const TODAY = new Date(Date.UTC(2026, 11, 16, 9, 30));
+
 /** Maps and checks the answer against the contract, as the route's output would. */
 function map(
   person: OrcidPersonPayload,
   employment: OrcidEmploymentsPayload = { "affiliation-group": [] },
+  today: Date = TODAY,
 ) {
-  const read = toOrcidImport(person, employment);
+  const read = toOrcidImport(person, employment, today);
   expect(zOrcidImportPreview.parse(read)).toEqual(read);
   return read;
 }
@@ -220,9 +224,67 @@ describe("toOrcidImport", () => {
   });
 
   describe("the current employment", () => {
-    it("ignores an entry with an end date", () => {
+    it("ignores an entry whose end date has passed", () => {
       const ended = { ...WUR, "end-date": start("2020") };
-      expect(currentEmployment(employments(ended))).toBeNull();
+      expect(currentEmployment(employments(ended), TODAY)).toBeNull();
+    });
+
+    it.each<{ when: string; end: ReturnType<typeof start>; current: boolean }>([
+      { when: "next year", end: start("2027"), current: true },
+      { when: "last year", end: start("2025"), current: false },
+      { when: "this year alone", end: start("2026"), current: true },
+      { when: "this month", end: start("2026", "12"), current: true },
+      { when: "last month", end: start("2026", "11"), current: false },
+      { when: "today", end: start("2026", "12", "16"), current: true },
+      { when: "yesterday", end: start("2026", "12", "15"), current: false },
+      { when: "with no year", end: start(undefined, "12"), current: false },
+    ])("an end date $when is current: $current", ({ end, current }) => {
+      const job = { ...WUR, "end-date": end };
+      expect(currentEmployment(employments(job), TODAY)).toBe(current ? job : null);
+    });
+
+    it("offers a job with an end date to come, with its role and organization", () => {
+      const phd = {
+        ...WUR,
+        "role-title": "PhD candidate",
+        "start-date": start("2024", "09"),
+        "end-date": start("2028", "08"),
+      };
+      const read = map({}, employments(phd));
+      expect(read.record.position).toBe("PhD candidate");
+      expect(read.record.affiliation).toBe(WUR.organization?.name);
+    });
+
+    it("prefers a job ending later that started after an open-ended older one", () => {
+      const chosen = currentEmployment(
+        employments(
+          { ...WUR, "role-title": "older", "start-date": start("2019") },
+          {
+            ...WUR,
+            "role-title": "fixed term",
+            "start-date": start("2024"),
+            "end-date": start("2028"),
+          },
+        ),
+        TODAY,
+      );
+      expect(chosen?.["role-title"]).toBe("fixed term");
+    });
+
+    it("prefers an open-ended job that started after a job ending later", () => {
+      const chosen = currentEmployment(
+        employments(
+          {
+            ...WUR,
+            "role-title": "fixed term",
+            "start-date": start("2020"),
+            "end-date": start("2028"),
+          },
+          { ...WUR, "role-title": "newer", "start-date": start("2023") },
+        ),
+        TODAY,
+      );
+      expect(chosen?.["role-title"]).toBe("newer");
     });
 
     it("offers no affiliation, position or employment country without a current one", () => {
@@ -239,6 +301,7 @@ describe("toOrcidImport", () => {
           { ...WUR, "role-title": "b", "start-date": start("2019", "11") },
           { ...WUR, "role-title": "c", "start-date": start("2018", "12", "31") },
         ),
+        TODAY,
       );
       expect(chosen?.["role-title"]).toBe("b");
     });
@@ -250,6 +313,7 @@ describe("toOrcidImport", () => {
           { ...WUR, "role-title": "b", "start-date": start("2019", "01") },
           { ...WUR, "role-title": "c" },
         ),
+        TODAY,
       );
       expect(chosen?.["role-title"]).toBe("b");
     });
@@ -260,6 +324,7 @@ describe("toOrcidImport", () => {
           { ...WUR, "role-title": "a", "start-date": start("2019", "02") },
           { ...WUR, "role-title": "b", "start-date": start("2019", "02") },
         ),
+        TODAY,
       );
       expect(chosen?.["role-title"]).toBe("a");
     });

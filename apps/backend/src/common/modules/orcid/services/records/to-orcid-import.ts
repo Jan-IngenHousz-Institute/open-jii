@@ -62,14 +62,40 @@ function isLater(a: number[], b: number[]): boolean {
   return false;
 }
 
-/** The entry with no end date; among several the latest start, then the first in ORCID's order. */
+/**
+ * Whether an end date has passed by `today`, in UTC. A year alone runs to the end of that year,
+ * and a year and month to the end of that month; an end date without a year counts as passed.
+ */
+function hasEnded(end: OrcidEmploymentSummary["end-date"], today: Date): boolean {
+  if (!end) return false;
+  const [year, month, day] = [end.year, end.month, end.day].map((part) =>
+    Number.parseInt(part?.value ?? "", 10),
+  );
+  if (Number.isNaN(year)) return true;
+  const lastDay = [
+    year,
+    Number.isNaN(month) ? 12 : month,
+    Number.isNaN(month) || Number.isNaN(day) ? 31 : day,
+  ];
+  const now = [today.getUTCFullYear(), today.getUTCMonth() + 1, today.getUTCDate()];
+  return isLater(now, lastDay);
+}
+
+/**
+ * The entry with no end date or one that has not passed by `today`; among several the latest
+ * start, then the first in ORCID's order.
+ */
 export function currentEmployment(
   employments: OrcidEmploymentsPayload,
+  today: Date,
 ): OrcidEmploymentSummary | null {
   const current = (employments["affiliation-group"] ?? [])
     .flatMap((group) => group.summaries ?? [])
     .map((summary) => summary["employment-summary"])
-    .filter((summary): summary is OrcidEmploymentSummary => !!summary && !summary["end-date"]);
+    .filter(
+      (summary): summary is OrcidEmploymentSummary =>
+        !!summary && !hasEnded(summary["end-date"], today),
+    );
   let chosen: OrcidEmploymentSummary | null = null;
   for (const summary of current) {
     if (!chosen || isLater(startKey(summary), startKey(chosen))) chosen = summary;
@@ -192,13 +218,17 @@ function toResearchInterests(person: OrcidPersonPayload, notes: OrcidImportNote[
   return interests;
 }
 
-/** Fits a public record's person and employment sections to openJII's profile rules. */
+/**
+ * Fits a public record's person and employment sections to openJII's profile rules. `today`
+ * decides which employment is current.
+ */
 export function toOrcidImport(
   person: OrcidPersonPayload,
   employments: OrcidEmploymentsPayload,
+  today: Date,
 ): OrcidImportRead {
   const notes: OrcidImportNote[] = [];
-  const employment = currentEmployment(employments);
+  const employment = currentEmployment(employments, today);
 
   const name = toName(person, notes);
   const position = bounded(
