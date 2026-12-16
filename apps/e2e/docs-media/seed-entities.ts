@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { databaseUrl, seedEmail } from "../helpers.ts";
+import { assertSafeFixtureDatabase, databaseUrl, seedEmail } from "../helpers.ts";
 
 /**
  * Shots address seeded entities by name so the manifest stays readable and
@@ -47,3 +47,54 @@ export const protocolWorkbookId = (): Promise<string> =>
       limit 1
     `,
   );
+
+/** ORCID's own fictional example record, read live from the public API. */
+export const EXAMPLE_ORCID_ID = "0000-0002-1825-0097";
+
+// Kept until its row is gone, so a clean-up that failed can be tried again.
+let connectedOrcidAccountId: string | null = null;
+
+/**
+ * Connects the example record to the seed account for one shot. A seed account that already has
+ * ORCID connected stops the shot, which would otherwise read that account's own record; the
+ * connection is left as it is.
+ */
+export async function connectExampleOrcid(): Promise<void> {
+  assertSafeFixtureDatabase();
+  await disconnectExampleOrcid();
+  const sql = postgres(databaseUrl, { connect_timeout: 2, idle_timeout: 1, max: 1 });
+  try {
+    const rows = await sql<{ id: string }[]>`
+      insert into accounts (user_id, provider_id, account_id)
+      select u.id, 'orcid', ${EXAMPLE_ORCID_ID}
+      from users u
+      where u.email = ${seedEmail}
+        and not exists (
+          select 1 from accounts a where a.user_id = u.id and a.provider_id = 'orcid'
+        )
+      returning id
+    `;
+    const id = rows.at(0)?.id;
+    if (!id) {
+      throw new Error(
+        "The ORCID import shot needs a seed account with no ORCID connected. This one has one, " +
+          "so the dialog would show that record. Disconnect it under Account → Security first.",
+      );
+    }
+    connectedOrcidAccountId = id;
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+}
+
+/** Removes the account row `connectExampleOrcid` added, and nothing else. */
+export async function disconnectExampleOrcid(): Promise<void> {
+  if (!connectedOrcidAccountId) return;
+  const sql = postgres(databaseUrl, { connect_timeout: 2, idle_timeout: 1, max: 1 });
+  try {
+    await sql`delete from accounts where id = ${connectedOrcidAccountId}`;
+    connectedOrcidAccountId = null;
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+}

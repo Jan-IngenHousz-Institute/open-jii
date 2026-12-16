@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { ProfileInformationCard } from "./profile-information-card";
@@ -12,6 +12,7 @@ const profile: EditableProfile = {
   avatarUrl: null,
   position: null,
   affiliation: null,
+  affiliationRor: null,
   country: null,
   links: [],
   researchInterests: [],
@@ -84,6 +85,60 @@ describe("ProfileInformationCard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("cowpea")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "https://knust.edu.gh/x" })).toBeInTheDocument();
+  });
+
+  describe("the affiliation's ROR chip", () => {
+    const renderCard = (values: Partial<EditableProfile>) =>
+      render(
+        <ProfileInformationCard
+          profile={{ ...profile, ...values }}
+          onSaveBio={vi.fn()}
+          onSaveFields={vi.fn()}
+        />,
+      );
+
+    it("links the ROR record beside the affiliation, outside the line that opens the editor", async () => {
+      const user = userEvent.setup();
+      const { container } = renderCard({
+        affiliation: "Wageningen University & Research",
+        affiliationRor: "04qw24q55",
+      });
+      const card = within(container);
+
+      const chip = card.getByRole("link", {
+        name: "organizations.ror.chipLabel:Wageningen University & Research",
+      });
+      expect(chip).toHaveAttribute("href", "https://ror.org/04qw24q55");
+      expect(chip).toHaveAttribute("target", "_blank");
+      const line = card.getByRole("button", {
+        name: "settings.ProfileInformationCard.affiliationLabel: Wageningen University & Research",
+      });
+      expect(line).not.toContainElement(chip);
+
+      await user.click(chip);
+      expect(card.queryByRole("textbox")).toBeNull();
+    });
+
+    it("is absent while the affiliation has no identifier", () => {
+      const { container } = renderCard({ affiliation: "KNUST", affiliationRor: null });
+
+      expect(within(container).queryByRole("link", { name: /chipLabel/ })).toBeNull();
+    });
+
+    it("shows on a deactivated account's read-only line too", () => {
+      const { container } = render(
+        <ProfileInformationCard
+          profile={{ ...profile, affiliation: "KNUST", affiliationRor: "04qw24q55" }}
+          onSaveBio={vi.fn()}
+          onSaveFields={vi.fn()}
+          readOnly
+        />,
+      );
+
+      expect(
+        within(container).getByRole("link", { name: "organizations.ror.chipLabel:KNUST" }),
+      ).toBeInTheDocument();
+    });
   });
 
   it("saves a changed affiliation as that field alone", async () => {

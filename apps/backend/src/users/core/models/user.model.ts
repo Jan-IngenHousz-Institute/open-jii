@@ -24,6 +24,9 @@ export const createUserProfileSchema = createInsertSchema(profiles)
     userId: true,
     createdAt: true,
     whatsNewLastSeenAt: true,
+    // Written only by an ORCID import, through its own parameter.
+    affiliationRor: true,
+    orcidImportedAt: true,
   })
   .extend({
     // Required only when the profile row is created; the repository enforces that.
@@ -42,9 +45,11 @@ export const selectUserProfileSchema = createSelectSchema(profiles)
     whatsNewLastSeenAt: true,
     position: true,
     affiliation: true,
+    affiliationRor: true,
     country: true,
     links: true,
     researchInterests: true,
+    orcidImportedAt: true,
   })
   .extend({
     email: z.string().email().nullable(),
@@ -66,17 +71,35 @@ export type UserSearchResultDto = UserProfileDto & { matchedEmail: boolean };
 // Kept off UserProfileDto so search rows and other people-shaped reads never carry them.
 export type ProfileFieldsDto = Pick<
   UserProfileResponse,
-  "position" | "affiliation" | "country" | "links" | "researchInterests"
+  | "position"
+  | "affiliation"
+  | "affiliationRor"
+  | "country"
+  | "links"
+  | "researchInterests"
+  | "orcidImportedAt"
 >;
 
 /** The profile fields as an empty, deactivated or deleted profile holds them. */
 export const EMPTY_PROFILE_FIELDS: Readonly<ProfileFieldsDto> = {
   position: null,
   affiliation: null,
+  affiliationRor: null,
   country: null,
   links: [],
   researchInterests: [],
+  orcidImportedAt: null,
 };
+
+/**
+ * An ORCID import: the columns only it writes, which a profile save body cannot reach, and the
+ * iD of the connection its record was read through.
+ */
+export interface OrcidImport {
+  orcidId: string;
+  orcidImportedAt: Date;
+  affiliationRor?: string | null;
+}
 
 export type UserProfileWithFieldsDto = UserProfileDto & ProfileFieldsDto;
 // What the profile route returns: `orcidId` and the profile fields are filled only for the owner.

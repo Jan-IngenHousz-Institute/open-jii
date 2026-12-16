@@ -34,6 +34,8 @@ export const zCreateUserResponse = z.object({
   id: z.string().guid(),
 });
 
+export const PROFILE_NAME_MIN_LENGTH = 2;
+export const PROFILE_NAME_MAX_LENGTH = 100;
 export const PROFILE_POSITION_MAX_LENGTH = 120;
 export const PROFILE_AFFILIATION_MAX_LENGTH = 200;
 export const PROFILE_LINK_LABEL_MAX_LENGTH = 40;
@@ -87,9 +89,9 @@ export const zProfileInterests = z
 
 // What a list edit started from. Looser than the list rules, so a list stored under an older
 // rule can still be sent back as it is; only bounded in size.
-const PROFILE_EXPECTED_ITEMS_MAX = 50;
+export const PROFILE_EXPECTED_ITEMS_MAX = 50;
 const PROFILE_EXPECTED_TEXT_MAX = 1000;
-const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
+export const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
 
 export const zCreateUserProfileBody = z.object({
   firstName: z
@@ -161,6 +163,19 @@ export const zUserProfileResponse = zUserProfile.omit({ userId: true, email: tru
     .nullable()
     .describe(
       "null when unset, when the profile is deactivated, or when it is not the caller's own",
+    ),
+  affiliationRor: z
+    .string()
+    .nullable()
+    .describe(
+      "Bare ROR identifier of the affiliation; null when it has none, when the profile is deactivated, or when it is not the caller's own",
+    ),
+  orcidImportedAt: z
+    .string()
+    .datetime()
+    .nullable()
+    .describe(
+      "When the profile last took values from the ORCID record; null when never, when the profile is deactivated, or when it is not the caller's own",
     ),
   country: z
     .string()
