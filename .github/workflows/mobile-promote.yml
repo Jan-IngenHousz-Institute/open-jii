@@ -115,7 +115,7 @@ jobs:
 
       - name: Sync Linear release (production only)
         if: inputs.track == 'production'
-        uses: linear/linear-release-action@cfd42077dccdc0c26a38589934e2aa11046f57b7 # v0.18.3
+        uses: linear/linear-release-action@48a14a588ae0eb6ac3703d3fce6ef25abb1ca48d # v0.18.5
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY_MOBILE }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
