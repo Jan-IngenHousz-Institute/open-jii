@@ -61,6 +61,17 @@
   },
   "assets": [
     {
+      "path": "/img/guide/web/export-dialog-reader.webp",
+      "slug": "export-dialog-reader",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 67180,
+      "sha256": "b110c83fda4f6fe2f12c11701449ae8ffc8224ba619065b03555dd0d840cbb86",
+      "disposition": "published",
+      "scope": "Experiment reader's export dialog with the locked anonymity checkbox and one anonymized export. Captured on 2026-12-17 with a seeded identity, synthetic measurements and seeded export records in an isolated local stack."
+    },
+    {
       "path": "/img/guide/web/export-dialog.webp",
       "slug": "export-dialog",
       "kind": "screenshot",
