@@ -63,8 +63,9 @@ Excel stores integers with more than 15 digits as text to preserve every digit.
 Integers with up to 15 digits stay numeric.
 
 Each export in the list shows its number, its status (**Queued**, **Pending**,
-**Preparing**, **Completed**, **Failed** or **Expired**), its format, whether it includes
-contributor names, and when it was created. It also shows the row count and size once
+**Preparing**, **Completed**, **Failed** or **Expired**), its format, and when it was
+created. When the anonymity setting is available for an export, its row says
+**Anonymized** or **Contributor names**. It also shows the row count and size once
 they are known. A failed export says why it
 failed. Excel and JSON Array exports, for example, hold at most 1,048,575 rows, so a
 larger table has to be exported as CSV, NDJSON or Parquet. The list includes exports created by other readers, subject to the anonymity

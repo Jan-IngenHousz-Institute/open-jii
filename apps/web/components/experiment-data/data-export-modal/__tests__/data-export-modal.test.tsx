@@ -224,9 +224,11 @@ describe("DataExportModal", () => {
     const checkbox = await screen.findByRole("checkbox", {
       name: /exportModal\.anonymizeContributors/,
     });
-    await waitFor(() => expect(checkbox).toBeDisabled());
+    await waitFor(() =>
+      expect(checkbox).toHaveAccessibleDescription("experimentData.exportModal.anonymityLocked"),
+    );
+    expect(checkbox).toBeDisabled();
     expect(checkbox).toBeChecked();
-    expect(checkbox).toHaveAccessibleDescription("experimentData.exportModal.anonymityLocked");
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Create CSV Export" }));

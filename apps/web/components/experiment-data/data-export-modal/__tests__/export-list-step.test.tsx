@@ -174,6 +174,20 @@ describe("ExportListStep", () => {
     expect(screen.getByText("experimentData.exportModal.contributorNames")).toBeInTheDocument();
   });
 
+  it("omits the anonymity label when the export response has no flag", async () => {
+    server.mount(contract.experiments.listExports, {
+      body: { exports: [{ ...completedExport, anonymizeContributors: undefined }] },
+    });
+
+    render(<ExportListStep {...defaultProps} />);
+
+    expect(await screen.findByText("experimentData.exportModal.formats.csv")).toBeInTheDocument();
+    expect(screen.queryByText("experimentData.exportModal.anonymized")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("experimentData.exportModal.contributorNames"),
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps Create Export outside the scrolling list so it stays in view", async () => {
     mountExports([completedExport]);
 
