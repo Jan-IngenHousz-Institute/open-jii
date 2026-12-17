@@ -708,7 +708,9 @@ describe("GetIotDeviceGroupMonitoringUseCase", () => {
           new Promise((resolve) => {
             const rows = sql.includes("AS bucket_start, client_id, count()")
               ? [["2026-08-17 10:00:00.000", thingName, STORE.count]]
-              : [];
+              : sql.includes("max(last_data_at)")
+                ? [[thingName, "2026-08-17 10:00:00.000"]]
+                : [];
             const answer = setTimeout(() => resolve(success({ rows })), 2_500);
             signal?.addEventListener("abort", () => {
               clearTimeout(answer);
