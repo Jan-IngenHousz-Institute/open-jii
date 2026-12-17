@@ -33,8 +33,10 @@ a new table or adds rows to a table that an earlier upload created.
 A CSV file may separate its fields with commas, semicolons, tabs or pipes, and openJII
 works out which one a file uses. When the separator is not a comma, numbers written with
 a decimal comma, such as `0,87`, are read as numbers, so a file saved by a spreadsheet in
-a German or Dutch locale uploads as it is. CSV and TSV files are read as UTF-8, and as
-Windows-1252 when they are not valid UTF-8.
+a German or Dutch locale uploads as it is. A number with a thousands separator, such as
+`1,234`, then reads as 1.234, so leave thousands separators out. CSV and TSV files are
+read as UTF-8, as UTF-16 when they start with its byte order mark, and as Windows-1252
+when they are not valid UTF-8.
 
 Once the files start sending you can close the dialog and keep working, but keep the
 browser tab open until they have all arrived. An archived experiment is read-only and

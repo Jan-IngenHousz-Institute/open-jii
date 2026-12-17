@@ -583,6 +583,58 @@ def test_a_tsv_with_decimal_commas_keeps_its_numbers(tmp_path) -> None:
     assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}]
 
 
+def test_semicolons_inside_quoted_fields_do_not_split_a_comma_csv(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_text('plot,height,"tags;notes"\nA1,1.5,"dry;windy"\nA2,2.5,"wet;dark"\n')
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [
+        {"plot": "A1", "height": 1.5, "tags;notes": "dry;windy"},
+        {"plot": "A2", "height": 2.5, "tags;notes": "wet;dark"},
+    ]
+
+
+def test_a_utf16_unicode_text_export_saved_as_csv_keeps_its_columns(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_bytes("plot\theight\nA1\t1,5\nA2\t2,5\n".encode("utf-16"))
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}, {"plot": "A2", "height": 2.5}]
+
+
+def test_a_csv_with_carriage_return_line_endings_reads(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_bytes(b"plot,height\rA1,1.5\rA2,2.5\r")
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}, {"plot": "A2", "height": 2.5}]
+
+
+def test_a_tsv_with_carriage_return_line_endings_reads(tmp_path) -> None:
+    (tmp_path / "plots.tsv").write_bytes(b"plot\theight\rA1\t1,5\rA2\t2,5\r")
+
+    frame = _read_delimited_file(tmp_path / "plots.tsv", delimiter="\t")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}, {"plot": "A2", "height": 2.5}]
+
+
+def test_a_decimal_comma_after_the_fiftieth_row_still_sets_the_decimal_mark(tmp_path) -> None:
+    rows = "A1;0\n" * 49
+    (tmp_path / "plots.csv").write_text(f"plot;height\n{rows}A2;1,5\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame["height"].tolist() == [0.0] * 49 + [1.5]
+
+
+def test_a_point_in_a_numeric_header_does_not_decide_the_decimal_mark(tmp_path) -> None:
+    (tmp_path / "spectra.csv").write_text("plot;400.5;401.0\nA1;0,12;0,13\n")
+
+    frame = _read_delimited_file(tmp_path / "spectra.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "400.5": 0.12, "401.0": 0.13}]
+
+
 def _read_parquet_files(spark: SparkSession, paths: list[str]) -> tuple[DataFrame | None, list[dict]]:
     namespace: dict[str, Any] = {
         "spark": spark,

@@ -231,6 +231,10 @@ def _sample_text(local_path: str) -> tuple[str, str, bool]:
         head = file.read(64 * 1024)
         truncated = bool(file.read(1))
 
+    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        # Excel's "Unicode text" export.
+        return "utf-16", codecs.getincrementaldecoder("utf-16")().decode(head, final=not truncated), truncated
+
     try:
         text = codecs.getincrementaldecoder("utf-8-sig")().decode(head, final=not truncated)
         return "utf-8-sig", text, truncated
@@ -240,19 +244,21 @@ def _sample_text(local_path: str) -> tuple[str, str, bool]:
 
 
 def _sample_rows(text: str, truncated: bool, delimiter: str) -> list[list[str]]:
-    rows = [row for row in csv.reader(io.StringIO(text), delimiter=delimiter) if row]
+    rows = [row for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter) if row]
     # A sample cut mid-file ends in a partial row.
-    return rows[:-1][:50] if truncated else rows[:50]
+    return rows[:-1] if truncated else rows
 
 
 def _sniff_delimiter(text: str, truncated: bool) -> str:
-    """The first candidate that splits every sampled row into the same number of fields."""
-    # Comma goes last: where semicolons or tabs separate fields, it is the decimal mark.
+    """The candidate that splits every sampled row into the same, largest number of fields."""
+    # The widest split wins, so semicolons inside a comma file's quoted fields lose to the comma.
+    # Comma goes last on a tie: where semicolons or tabs separate fields, it is the decimal mark.
+    best, best_width = ",", 1
     for candidate in ("\t", ";", "|", ","):
         widths = {len(row) for row in _sample_rows(text, truncated, candidate)}
-        if len(widths) == 1 and widths.pop() > 1:
-            return candidate
-    return ","
+        if len(widths) == 1 and (width := widths.pop()) > best_width:
+            best, best_width = candidate, width
+    return best
 
 
 def _sniff_decimal(rows: list[list[str]]) -> str:
@@ -266,7 +272,8 @@ def _read_delimited_file(local_path: str, delimiter: str | None = None) -> pd.Da
     """Parse delimited text whose delimiter, decimal mark and encoding follow the locale it was saved in."""
     encoding, text, truncated = _sample_text(local_path)
     delimiter = delimiter or _sniff_delimiter(text, truncated)
-    decimal = "." if delimiter == "," else _sniff_decimal(_sample_rows(text, truncated, delimiter))
+    data_rows = _sample_rows(text, truncated, delimiter)[1:]
+    decimal = "." if delimiter == "," else _sniff_decimal(data_rows)
     try:
         return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
     except UnicodeDecodeError:
