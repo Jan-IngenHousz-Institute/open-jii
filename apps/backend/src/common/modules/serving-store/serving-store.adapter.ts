@@ -899,10 +899,12 @@ export class ServingStoreAdapter
   }
 
   /**
-   * Each device's last data in every experiment, as gold's device_last_activity dates it: the later
-   * of the hourly totals' and the last days' rows, since a fleet's whole history is most of the
-   * table. A capture older than those days that arrives late counts from the next refresh. Only
-   * devices neither part knows are read whole, and those have few rows or none.
+   * Each device's last data in every experiment, as gold's device_last_activity dates it: its rows
+   * of the last days, else the hourly totals when they date it before those days, since a fleet's
+   * whole history is most of the table. The totals never decide inside the window, where a capture
+   * sent again through another client may have left the device since they were counted. A capture
+   * older than those days that arrives late counts from the next refresh. Only devices neither part
+   * knows are read whole, and those have few rows or none.
    */
   async getDevicesLastActivity(thingNames: string[]): Promise<Result<Map<string, string | null>>> {
     if (thingNames.length === 0) {
@@ -913,7 +915,7 @@ export class ServingStoreAdapter
       [
         "SELECT client_id, max(last_data_at) FROM (",
         "  SELECT client_id, last_measurement_at AS last_data_at FROM metrics_client_totals",
-        `  WHERE client_id IN (${this.textList(thingNames)})`,
+        `  WHERE client_id IN (${this.textList(thingNames)}) AND last_measurement_at < ${this.time(recent.from)}`,
         "  UNION ALL",
         `  ${this.newestRows(thingNames, recent)}`,
         ") GROUP BY client_id",

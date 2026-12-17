@@ -4487,6 +4487,68 @@ describe("ServingStoreAdapter against a store", () => {
       expect(query.mock.calls.at(-1)?.[0]).toContain("devices = ['new', 'never']");
     });
 
+    it("dates a device whose capture was sent again through another client by its own remaining rows, not the totals", async () => {
+      const at = (hoursAgo: number) =>
+        new Date(Math.floor(Date.now() / 1000) * 1000 - hoursAgo * 3_600_000).toISOString();
+      const storeTime = (iso: string) => iso.slice(0, 19).replace("T", " ");
+      const capture = (id: number, clientId: string, timestamp: string, version = 1) => ({
+        ...measurement(id, "devices-resent", `sensor-${String(id)}`, clientId, timestamp, {}),
+        _commit_version: version,
+      });
+      // The capture was first sent by `first` and again by B: the writer replaces the first copy.
+      const sendAgain = async (id: number, first: string, timestamp: string) => {
+        await admin.insert({
+          table: "measurements",
+          values: [capture(id, "resend-b", timestamp, 2)],
+          format: "JSONEachRow",
+        });
+        await admin.insert({
+          table: "measurements_by_device",
+          values: [
+            {
+              client_id: first,
+              timestamp,
+              id,
+              experiment_id: "devices-resent",
+              device_id: `sensor-${String(id)}`,
+              _commit_version: 1,
+              is_replaced: 1,
+              _settle_version: String(BigInt(Date.now() + 60_000) * 1_000_000n),
+            },
+          ],
+          format: "JSONEachRow",
+        });
+      };
+      const earlier = storeTime(at(3));
+      const resentAt = storeTime(at(1));
+
+      await admin.insert({
+        table: "measurements",
+        values: [
+          capture(31, "resend-a", earlier),
+          capture(32, "resend-a", resentAt),
+          capture(33, "resend-old", "2026-03-01 08:00:00"),
+          capture(34, "resend-old", resentAt),
+        ],
+        format: "JSONEachRow",
+      });
+      await admin.command({ query: "SYSTEM REFRESH VIEW metrics_client_totals" });
+      await admin.command({ query: "SYSTEM WAIT VIEW metrics_client_totals" });
+      await sendAgain(32, "resend-a", resentAt);
+      await sendAgain(34, "resend-old", resentAt);
+
+      const result = await adapter.getDevicesLastActivity(["resend-a", "resend-old", "resend-b"]);
+
+      assertSuccess(result);
+      expect(result.value).toEqual(
+        new Map([
+          ["resend-a", `${earlier.replace(" ", "T")}.000Z`],
+          ["resend-b", `${resentAt.replace(" ", "T")}.000Z`],
+          ["resend-old", "2026-03-01T08:00:00.000Z"],
+        ]),
+      );
+    });
+
     describe("over named devices", () => {
       const devices = ["tab-1", "tab-2", "tab-3"];
       const byBucketAndClient = (rows: { bucketStart: string | null; clientId: string | null }[]) =>
