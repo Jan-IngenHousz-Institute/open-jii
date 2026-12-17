@@ -59,10 +59,14 @@ export class ExperimentDataExportsController {
 
   @CanAccess({ resource: "experiment", action: "read" })
   @Implement(experimentExportsContract.getExportDownloadLinks)
-  getExportDownloadLinks() {
+  getExportDownloadLinks(@Session() session: UserSession) {
     return implement(experimentExportsContract.getExportDownloadLinks).handler(
       async ({ input }) => {
-        const result = await this.getExportDownloadLinksUseCase.execute(input.id, input.exportId);
+        const result = await this.getExportDownloadLinksUseCase.execute(
+          input.id,
+          input.exportId,
+          session.user.id,
+        );
 
         if (result.isSuccess()) {
           return result.value;

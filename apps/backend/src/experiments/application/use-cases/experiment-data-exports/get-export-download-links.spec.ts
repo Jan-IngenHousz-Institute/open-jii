@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 
-import { eq, experimentExports } from "@repo/database";
+import { eq, experimentExports, experiments } from "@repo/database";
 
 import {
   AppError,
@@ -77,7 +77,7 @@ describe("GetExportDownloadLinksUseCase", () => {
         Promise.resolve(success({ url: `https://s3.test/${key}`, expiresAt })),
       );
 
-    const result = await useCase.execute(experimentId, exportId);
+    const result = await useCase.execute(experimentId, exportId, userId);
 
     assertSuccess(result);
     const folder = `exports/${experimentId}/raw_data/csv/${exportId}`;
@@ -98,7 +98,7 @@ describe("GetExportDownloadLinksUseCase", () => {
       success({ url: "https://s3.test/x", expiresAt: new Date() }),
     );
 
-    const result = await useCase.execute(experimentId, exportId);
+    const result = await useCase.execute(experimentId, exportId, userId);
 
     assertSuccess(result);
     expect(result.value.parts[0].fileName).toMatch(/^drought-trial_raw-data_\d{8}_\d{6}\.xlsx$/);
@@ -114,7 +114,7 @@ describe("GetExportDownloadLinksUseCase", () => {
     });
     assertSuccess(recorded);
 
-    const result = await useCase.execute(experimentId, recorded.value.record.id);
+    const result = await useCase.execute(experimentId, recorded.value.record.id, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("EXPORT_NOT_READY");
@@ -127,7 +127,7 @@ describe("GetExportDownloadLinksUseCase", () => {
       .set({ status: "expired" })
       .where(eq(experimentExports.id, exportId));
 
-    const result = await useCase.execute(experimentId, exportId);
+    const result = await useCase.execute(experimentId, exportId, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("EXPORT_EXPIRED");
@@ -140,7 +140,7 @@ describe("GetExportDownloadLinksUseCase", () => {
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(experimentExports.id, exportId));
 
-    const result = await useCase.execute(experimentId, exportId);
+    const result = await useCase.execute(experimentId, exportId, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("EXPORT_EXPIRED");
@@ -150,14 +150,18 @@ describe("GetExportDownloadLinksUseCase", () => {
     const exportId = await exportWithParts([{ name: "part-00000.csv.gz", sizeBytes: 10 }]);
     const { experiment: other } = await testApp.createExperiment({ name: "Other", userId });
 
-    const result = await useCase.execute(other.id, exportId);
+    const result = await useCase.execute(other.id, exportId, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("NOT_FOUND");
   });
 
   it("returns not found when the experiment does not exist", async () => {
-    const result = await useCase.execute(faker.string.uuid(), faker.string.uuid());
+    const result = await useCase.execute(
+      faker.string.uuid(),
+      faker.string.uuid(),
+      faker.string.uuid(),
+    );
 
     assertFailure(result);
     expect(result.error.message).toBe("Experiment not found");
@@ -169,10 +173,96 @@ describe("GetExportDownloadLinksUseCase", () => {
       failure(AppError.internal("Credentials expired", "AWS_S3_PRESIGN_FAILED")),
     );
 
-    const result = await useCase.execute(experimentId, exportId);
+    const result = await useCase.execute(experimentId, exportId, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("AWS_S3_PRESIGN_FAILED");
     expect(result.error.message).toBe("Could not prepare the download links");
+  });
+
+  it.each([
+    { state: "completed", status: "completed", expiresAt: null },
+    { state: "queued", status: "queued", expiresAt: null },
+    { state: "expired", status: "expired", expiresAt: null },
+    { state: "past expiry", status: "completed", expiresAt: new Date(0) },
+  ] as const)(
+    "hides a non-anonymized $state export from a reader",
+    async ({ status, expiresAt }) => {
+      const { experiment } = await testApp.createExperiment({
+        name: "Anonymised",
+        userId,
+        anonymizeContributors: true,
+      });
+      const recorded = await exportsRepository.createOrJoinInFlight({
+        experimentId: experiment.id,
+        tableName: "raw_data",
+        format: "csv",
+        anonymizeContributors: false,
+        createdBy: userId,
+      });
+      assertSuccess(recorded);
+      const completed = await exportsRepository.complete(recorded.value.record.id, {
+        exportId: recorded.value.record.id,
+        format: "csv",
+        rowCount: 10,
+        snapshotAt: new Date().toISOString(),
+        parts: [{ name: "part-00000.csv.gz", sizeBytes: 10 }],
+      });
+      assertSuccess(completed);
+      await testApp.database
+        .update(experimentExports)
+        .set({ status, ...(expiresAt && { expiresAt }) })
+        .where(eq(experimentExports.id, recorded.value.record.id));
+      const readerId = await testApp.createTestUser({});
+      await testApp.addExperimentCollaborator(experiment.id, readerId);
+
+      const sign = vi.spyOn(awsPort, "getExportDownloadUrl");
+      const result = await useCase.execute(experiment.id, recorded.value.record.id, readerId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("NOT_FOUND");
+      expect(result.error.message).toBe("Export not found");
+      expect(sign).not.toHaveBeenCalled();
+    },
+  );
+
+  it("signs links for a manager, and for a reader once anonymity is off", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised",
+      userId,
+      anonymizeContributors: true,
+    });
+    const recorded = await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+      createdBy: userId,
+    });
+    assertSuccess(recorded);
+    const completed = await exportsRepository.complete(recorded.value.record.id, {
+      exportId: recorded.value.record.id,
+      format: "csv",
+      rowCount: 10,
+      snapshotAt: new Date().toISOString(),
+      parts: [{ name: "part-00000.csv.gz", sizeBytes: 10 }],
+    });
+    assertSuccess(completed);
+    vi.spyOn(awsPort, "getExportDownloadUrl").mockResolvedValue(
+      success({ url: "https://s3.test/x", expiresAt: new Date() }),
+    );
+
+    const asManager = await useCase.execute(experiment.id, recorded.value.record.id, userId);
+    assertSuccess(asManager);
+
+    await testApp.database
+      .update(experiments)
+      .set({ anonymizeContributors: false })
+      .where(eq(experiments.id, experiment.id));
+    const readerId = await testApp.createTestUser({});
+    await testApp.addExperimentCollaborator(experiment.id, readerId);
+
+    const asReader = await useCase.execute(experiment.id, recorded.value.record.id, readerId);
+    assertSuccess(asReader);
   });
 });

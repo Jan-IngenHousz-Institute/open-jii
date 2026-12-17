@@ -61,6 +61,17 @@
   },
   "assets": [
     {
+      "path": "/img/guide/web/export-dialog.webp",
+      "slug": "export-dialog",
+      "kind": "screenshot",
+      "frame": "desktop",
+      "dimensions": "1920x1200",
+      "bytes": 73316,
+      "sha256": "7d0d53b126273a4cd7628f40de77664e37149dda84f665af3d2d3f571ce2724b",
+      "disposition": "published",
+      "scope": "Experiment manager's export dialog with an editable anonymity checkbox and both export labels. Captured on 2026-12-17 with a seeded identity, synthetic measurements and seeded export records in an isolated local stack. The owner approved the full frame."
+    },
+    {
       "path": "/img/guide/web/dashboard.webp",
       "slug": "dashboard",
       "kind": "screenshot",
@@ -607,7 +618,7 @@
     "TIER 2 - protocol-fork.png: 'Fork to edit' only renders on a protocol owned by another user, and every seeded protocol belongs to the seed account.",
     "TIER 3 - workbook-version-history.png: the seed fixture ships one version per workbook and the seeded workbook exposes no Publish control in its current state, so there is no history to show. Attempted and discarded unpublished.",
     "TIER 3 - workbook-demo.webm, versioning-demo.webm, multi-device-demo.webm: still pre-refresh, still off-frame (1366x900 and 1600x1000). versioning-demo depends on the version-history blocker above; multi-device-demo needs physical hardware.",
-    "TIER 5 - data-first-measurement.png, ambyte-data.png, export-dialog.png, metadata-import.png: every lakehouse-backed surface is deliberately unreachable on the local stack, and the two dialogs open from a populated Data tab.",
+    "TIER 5 - data-first-measurement.png, ambyte-data.png, metadata-import.png: live lakehouse data is unreachable on the local stack, and the metadata dialog opens from a populated Data tab.",
     "TIER 6 - quick-start-web.webm: its middle beat is the populated Data tab, so it inherits the tier 5 blocker.",
     "TIER 7 - /img/mobile/*: the phone UI is untouched by this redesign and re-recording needs a physical device.",
     "protocols-list and macros-list retaken on 2026-11-11 at 1920x1200 from the local stack with the seeded development identity (seed@openjii.local), via pnpm --filter @repo/e2e capture-docs-media --only protocols-list,macros-list. Retaken because the Macros and Protocols columns now show each row's compatible count, such as 2 macros or 1 protocol, instead of an empty cell. Name remains sorted ascending with the Filter menu closed and no chips. Reviewed at full size; only [Seed] names and the seeded identity appear, with no real names, emails, credentials or dev overlays. WebP was encoded at quality 90 with metadata omitted using cwebp because this machine's ffmpeg lacks libwebp."

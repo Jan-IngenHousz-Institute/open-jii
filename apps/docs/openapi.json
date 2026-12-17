@@ -5053,7 +5053,7 @@
                   },
                   "anonymizeContributors": {
                     "type": "boolean",
-                    "description": "Per-export override of the experiment's anonymise-contributors setting. Falls back to the experiment's stored value when omitted."
+                    "description": "Whether to anonymize contributors for this export. Defaults to the experiment setting. If the experiment requires anonymity, only its managers can turn it off for an export."
                   }
                 },
                 "required": [
@@ -5092,6 +5092,9 @@
                         "xlsx"
                       ],
                       "type": "string"
+                    },
+                    "anonymizeContributors": {
+                      "type": "boolean"
                     },
                     "status": {
                       "enum": [
@@ -5191,6 +5194,7 @@
                     "experimentId",
                     "tableName",
                     "format",
+                    "anonymizeContributors",
                     "status",
                     "rowCount",
                     "totalBytes",
@@ -5268,6 +5272,9 @@
                               "xlsx"
                             ],
                             "type": "string"
+                          },
+                          "anonymizeContributors": {
+                            "type": "boolean"
                           },
                           "status": {
                             "enum": [
@@ -5367,6 +5374,7 @@
                           "experimentId",
                           "tableName",
                           "format",
+                          "anonymizeContributors",
                           "status",
                           "rowCount",
                           "totalBytes",
