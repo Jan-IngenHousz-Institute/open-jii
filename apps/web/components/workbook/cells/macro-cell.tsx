@@ -363,6 +363,7 @@ export function MacroCellComponent({
         </div>
       ) : localCode != null || macroCode != null ? (
         <WorkbookCodeEditor
+          resizable
           value={localCode ?? macroCode ?? ""}
           onChange={isEditable ? setLocalCode : undefined}
           language={displayLanguage}

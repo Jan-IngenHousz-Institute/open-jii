@@ -114,6 +114,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   useHotkey(
     commandPalette.keys.join("+") as Hotkey,
     () => {
+      if (document.body.hasAttribute("data-shortcuts-blocked")) return;
       window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
       hint(commandPalette);
     },
@@ -123,6 +124,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   useHotkey(
     toggleSidebarKey.keys.join("+") as Hotkey,
     () => {
+      if (document.body.hasAttribute("data-shortcuts-blocked")) return;
       toggleSidebar();
       hint(toggleSidebarKey);
     },

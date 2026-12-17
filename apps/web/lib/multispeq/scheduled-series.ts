@@ -2,6 +2,8 @@ import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema
 import type { Occurrence, Schedule } from "@repo/multispeq-protocol/schedule";
 import { MODEL, PROFILE, schedule } from "@repo/multispeq-protocol/schedule";
 
+import type { OutputRecord } from "./pipeline";
+
 interface DeviceTiming {
   markers: (number | null)[];
   spanMs?: number;
@@ -135,6 +137,27 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
   const values: number[] = [],
     positions: number[] = [],
     channels: string[] = [];
+  const detectors: OutputRecord[] = [];
+  // The original Plotly view normalizes each occurrence independently.
+  const counts = new Map<string, number>();
+  for (const { label, samples } of plan.records) {
+    if (samples) counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  const records = plan.records.map(({ label, samples }, i) => {
+    const index = seen.get(label) ?? 0;
+    if (samples) seen.set(label, index + 1);
+    const pi = rows[i]?.pi;
+    return {
+      label:
+        samples && (counts.get(label) ?? 0) > 1
+          ? label
+            ? `${label} #${index}`
+            : `#${index + 1}`
+          : label,
+      pi: Array.isArray(pi) ? (pi as unknown[]) : undefined,
+    };
+  });
   let unmatched = Math.abs(rows.length - plan.records.length);
   rows.forEach((row, i) => {
     const readings: unknown[] = Array.isArray(row.data_raw) ? row.data_raw : [];
@@ -164,7 +187,17 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
           const slot = start + (p * step.lights.length + k) * step.intervalUs;
           if (step.lights.length > 1) light(led, slot, step.intervalUs);
           if (led <= 0 || step.detectors[k] <= 0) return;
-          positions.push((slot + step.intervalUs / 2) / 1000);
+          const timestamp_us = slot + step.intervalUs / 2;
+          detectors.push({
+            sub_protocol: records[i].label,
+            phase_index: step.cycle,
+            pulse_index: p,
+            detector: step.detectors[k],
+            light: led,
+            timestamp_us,
+            value: values[positions.length],
+          });
+          positions.push(timestamp_us / 1000);
           channels.push("LED " + led + " · D" + step.detectors[k]);
         });
     }
@@ -174,6 +207,8 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
   const matched = timed && unmatched === 0 && values.length === positions.length;
   return {
     matched,
+    records,
+    detectors: matched ? detectors : [],
     comparable: aligned,
     values,
     positions,

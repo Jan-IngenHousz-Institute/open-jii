@@ -44,6 +44,14 @@ const set = [12, 15, 0, 9].map((e_time) => ({
   data_raw: Array.from({ length: 10 }, (_, i) => i),
   e_time,
 }));
+it("distinguishes unnamed occurrences without leading spaces in the legend", () => {
+  const block = { ...code[0]._protocol_set_[0], label: "", pulse_distance: [1000] };
+  const rows = set.slice(0, 2).map(({ data_raw }) => ({ data_raw }));
+  const series = scheduledSeries({ set: rows }, { ...timing, code: [block, block] }, true);
+  expect(series.matched).toBe(true);
+  expect([...new Set(series.detectors.map((d) => d.sub_protocol))]).toEqual(["#1", "#2"]);
+});
+
 it("retains the input, profile, version and firmware with the output", () => {
   const deviceResults = [{ deviceId: "a", hardware: "2", firmware: "3.211" }];
   const output = zOutputCell.parse({

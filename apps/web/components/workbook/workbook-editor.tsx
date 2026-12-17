@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrincipal } from "@/components/auth/principal-context";
 import {
   DndContext,
   KeyboardSensor,
@@ -25,11 +26,14 @@ import type { WorkbookConnectionType } from "~/hooks/iot/useIotConnections/useIo
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
+import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
 import { AddCellButton } from "./add-cell-button";
+import { BlockLayout, OutlineContext } from "./block-layout";
 import { CellRenderer } from "./cell-renderer";
+import { LayoutScope, ResizeHandle, useLayoutFlag, useLayoutPreferences } from "./resize-handle";
 import { useProgressiveMount } from "./use-progressive-mount";
 import { WorkbookCellsProvider } from "./workbook-cells-context";
 import { WorkbookHeader } from "./workbook-header";
@@ -54,6 +58,7 @@ interface CellExecutionState {
 }
 
 interface WorkbookEditorProps {
+  workbookId?: string;
   cells: WorkbookCell[];
   onCellsChange: (cells: WorkbookCell[]) => void;
   title?: string;
@@ -275,82 +280,92 @@ const SortableCellGroup = memo(function SortableCellGroup({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("transition-opacity", isDragging && "z-10 opacity-40")}
     >
-      <div ref={(el) => registerRef(source.id, el)} onClick={() => onSelect(source.id)}>
-        {!readOnly && (
-          <AddCellButton
-            onAdd={(type) => onAdd(type, sourceIndex)}
-            onAddCell={(cell) => onAddCell(cell, sourceIndex)}
-            sensorFamily={sensorFamily}
-          />
-        )}
-        <div className="group/row flex items-stretch gap-1">
-          <div className="w-10 shrink-0">
-            <div className="flex flex-col items-center gap-1 pt-2">
-              {draggable && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  ref={setActivatorNodeRef}
-                  {...attributes}
-                  {...listeners}
-                  aria-label="Drag to reorder"
-                  className="cursor-grab opacity-0 transition-opacity active:cursor-grabbing group-hover/row:opacity-100"
-                >
-                  <GripVertical className="text-primary h-4 w-4" />
-                </Button>
-              )}
-              {cellNumber !== undefined && (
-                <span className="text-muted-foreground font-mono text-[10px] leading-none">
-                  [{executionStates?.[source.id]?.executionOrder?.at(-1) ?? cellNumber}]
-                </span>
-              )}
+      <BlockLayout
+        id={id}
+        outputOnly={source.type === "output"}
+        source={
+          <div ref={(el) => registerRef(source.id, el)} onClick={() => onSelect(source.id)}>
+            {!readOnly && (
+              <div className="group-data-[focused]/block:hidden">
+                <AddCellButton
+                  onAdd={(type) => onAdd(type, sourceIndex)}
+                  onAddCell={(cell) => onAddCell(cell, sourceIndex)}
+                  sensorFamily={sensorFamily}
+                />
+              </div>
+            )}
+            <div className="group/row flex items-stretch gap-1">
+              <div className="w-10 shrink-0 group-data-[focused]/block:hidden">
+                <div className="flex flex-col items-center gap-1 pt-2">
+                  {draggable && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      ref={setActivatorNodeRef}
+                      {...attributes}
+                      {...listeners}
+                      aria-label="Drag to reorder"
+                      className="cursor-grab opacity-0 transition-opacity active:cursor-grabbing group-hover/row:opacity-100"
+                    >
+                      <GripVertical className="text-primary h-4 w-4" />
+                    </Button>
+                  )}
+                  {cellNumber !== undefined && (
+                    <span className="text-muted-foreground font-mono text-[10px] leading-none">
+                      [{executionStates?.[source.id]?.executionOrder?.at(-1) ?? cellNumber}]
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <CellRenderer
+                  cell={source}
+                  onUpdate={(updated) => onUpdate(sourceIndex, updated)}
+                  onDelete={() => onDelete(sourceIndex)}
+                  onRun={onRunCell ? () => onRunCell(source.id) : undefined}
+                  producer={producer}
+                  executionStatus={cellState?.status}
+                  executionError={cellState?.error}
+                  promptedQuestionId={promptedQuestionId}
+                  onQuestionAnswered={onQuestionAnswered}
+                  readOnly={readOnly}
+                  entitySnapshots={entitySnapshots}
+                />
+              </div>
             </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <CellRenderer
-              cell={source}
-              onUpdate={(updated) => onUpdate(sourceIndex, updated)}
-              onDelete={() => onDelete(sourceIndex)}
-              onRun={onRunCell ? () => onRunCell(source.id) : undefined}
-              producer={producer}
-              executionStatus={cellState?.status}
-              executionError={cellState?.error}
-              promptedQuestionId={promptedQuestionId}
-              onQuestionAnswered={onQuestionAnswered}
-              readOnly={readOnly}
-              entitySnapshots={entitySnapshots}
-            />
-          </div>
-        </div>
-      </div>
-
-      {output && outputIndex !== undefined && (
-        <div
-          ref={(el) => registerRef(output.id, el)}
-          onClick={() => onSelect(output.id)}
-          className="-mt-[10px]"
-        >
-          <div className="group/row flex items-stretch gap-1">
-            <div className="w-10 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <CellRenderer
-                cell={output}
-                onUpdate={(updated) => onUpdate(outputIndex, updated)}
-                onDelete={() => onDelete(outputIndex)}
-                onRun={onRunCell ? () => onRunCell(output.id) : undefined}
-                producer={producer}
-                executionStatus={executionStates?.[output.id]?.status}
-                executionError={executionStates?.[output.id]?.error}
-                promptedQuestionId={promptedQuestionId}
-                onQuestionAnswered={onQuestionAnswered}
-                readOnly={readOnly}
-                entitySnapshots={entitySnapshots}
-              />
+        }
+        output={
+          output &&
+          outputIndex !== undefined && (
+            <div
+              ref={(el) => registerRef(output.id, el)}
+              onClick={() => onSelect(output.id)}
+              className="-mt-[10px] group-data-[focused]/block:mt-0"
+            >
+              <div className="group/row flex items-stretch gap-1">
+                <div className="w-10 shrink-0 group-data-[focused]/block:hidden" />
+                <div className="min-w-0 flex-1">
+                  <CellRenderer
+                    cell={output}
+                    onUpdate={(updated) => onUpdate(outputIndex, updated)}
+                    onDelete={() => onDelete(outputIndex)}
+                    onRun={onRunCell ? () => onRunCell(output.id) : undefined}
+                    producer={producer}
+                    executionStatus={executionStates?.[output.id]?.status}
+                    executionError={executionStates?.[output.id]?.error}
+                    promptedQuestionId={promptedQuestionId}
+                    onQuestionAnswered={onQuestionAnswered}
+                    readOnly={readOnly}
+                    entitySnapshots={entitySnapshots}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          )
+        }
+      />
     </div>
   );
 });
@@ -370,6 +385,7 @@ function readPixels(el: Element, name: string): number {
 }
 
 export function WorkbookEditor({
+  workbookId,
   cells,
   onCellsChange,
   title,
@@ -395,7 +411,16 @@ export function WorkbookEditor({
   entitySnapshots,
 }: WorkbookEditorProps) {
   const [activeCellId, setActiveCellId] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { t } = useTranslation("workbook");
+  const { userId } = usePrincipal();
+  const scope = useLayoutPreferences(
+    workbookId && userId ? "openjii:workbook-layout:" + userId + ":" + workbookId : null,
+  );
+  const [sidebarCollapsed, toggleSidebar] = useLayoutFlag(scope, "collapsed");
+  const outline = useMemo(
+    () => ({ collapsed: sidebarCollapsed, toggle: toggleSidebar }),
+    [sidebarCollapsed, toggleSidebar],
+  );
   const cellRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const sensors = useSensors(
@@ -620,66 +645,86 @@ export function WorkbookEditor({
         />
       )}
 
-      <div className="flex gap-6">
-        <div className="min-w-0 flex-1 space-y-0">
-          <WorkbookCellsProvider cells={cells}>
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              modifiers={DRAG_MODIFIERS}
-              onDragEnd={handleDragEnd}
-            >
-              <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-                {groups.slice(0, mountedGroups).map((group) => (
-                  <SortableCellGroup
-                    key={group.id}
-                    {...group}
-                    cellNumber={executionCounts[group.source.id]}
-                    executionStates={executionStates}
-                    sensorFamily={sensorFamily}
-                    readOnly={readOnly}
-                    entitySnapshots={entitySnapshots}
-                    onRunCell={onRunCell ? handleRunCell : undefined}
-                    promptedQuestionId={promptedQuestionId}
-                    onQuestionAnswered={onQuestionAnswered ? handleQuestionAnswered : undefined}
-                    registerRef={registerRef}
-                    onSelect={setActiveCellId}
-                    onAdd={handleAdd}
-                    onAddCell={handleAddCell}
-                    onUpdate={handleUpdate}
-                    onDelete={handleDelete}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
+      <LayoutScope.Provider value={scope}>
+        <OutlineContext.Provider value={outline}>
+          <div className="flex">
+            <div className="min-w-0 flex-1 space-y-0">
+              <WorkbookCellsProvider cells={cells}>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  modifiers={DRAG_MODIFIERS}
+                  onDragEnd={handleDragEnd}
+                >
+                  <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+                    {groups.slice(0, mountedGroups).map((group) => (
+                      <SortableCellGroup
+                        key={group.id}
+                        {...group}
+                        cellNumber={executionCounts[group.source.id]}
+                        executionStates={executionStates}
+                        sensorFamily={sensorFamily}
+                        readOnly={readOnly}
+                        entitySnapshots={entitySnapshots}
+                        onRunCell={onRunCell ? handleRunCell : undefined}
+                        promptedQuestionId={promptedQuestionId}
+                        onQuestionAnswered={onQuestionAnswered ? handleQuestionAnswered : undefined}
+                        registerRef={registerRef}
+                        onSelect={setActiveCellId}
+                        onAdd={handleAdd}
+                        onAddCell={handleAddCell}
+                        onUpdate={handleUpdate}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
 
-            {!readOnly && (
-              <div className="flex items-stretch gap-1 pt-6">
-                <div className="w-10 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <AddCellButton
-                    onAdd={(type) => handleAdd(type, cells.length)}
-                    onAddCell={(cell) => handleAddCell(cell, cells.length)}
-                    sensorFamily={sensorFamily}
-                    variant="bottom"
-                  />
-                </div>
-              </div>
+                {!readOnly && (
+                  <div className="flex items-stretch gap-1 pt-6">
+                    <div className="w-10 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <AddCellButton
+                        onAdd={(type) => handleAdd(type, cells.length)}
+                        onAddCell={(cell) => handleAddCell(cell, cells.length)}
+                        sensorFamily={sensorFamily}
+                        variant="bottom"
+                      />
+                    </div>
+                  </div>
+                )}
+              </WorkbookCellsProvider>
+            </div>
+
+            {!sidebarCollapsed && (
+              <ResizeHandle
+                label={t("layout.outline")}
+                variable="--outline-width"
+                axis="x"
+                side="after"
+                min={200}
+                max={520}
+                className="sticky top-[120px] hidden h-[calc(100dvh-120px)] xl:flex"
+              />
             )}
-          </WorkbookCellsProvider>
-        </div>
-
-        <div className="sticky top-[120px] hidden max-h-[calc(100vh-120px)] shrink-0 xl:block">
-          <WorkbookSidebar
-            cells={cells}
-            activeCellId={activeCellId}
-            onCellClick={handleSidebarCellClick}
-            onReorder={readOnly ? undefined : handleReorder}
-            collapsed={sidebarCollapsed}
-            onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
-          />
-        </div>
-      </div>
+            <div
+              className="sticky top-[120px] hidden max-h-[calc(100vh-120px)] shrink-0 xl:block"
+              style={{
+                width: sidebarCollapsed ? undefined : "min(var(--outline-width, 300px), 38%)",
+              }}
+            >
+              <WorkbookSidebar
+                cells={cells}
+                activeCellId={activeCellId}
+                onCellClick={handleSidebarCellClick}
+                onReorder={readOnly ? undefined : handleReorder}
+                collapsed={sidebarCollapsed}
+                onToggleCollapsed={outline.toggle}
+              />
+            </div>
+          </div>
+        </OutlineContext.Provider>
+      </LayoutScope.Provider>
     </div>
   );
 }

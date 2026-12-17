@@ -8,6 +8,9 @@ import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { formatJson } from "~/lib/json-format";
 
+import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
+
+import { BlockActions, BlockLayout } from "../block-layout";
 import { OutputCellComponent } from "./output-cell";
 
 const useProtocolMock = vi.hoisted(() => vi.fn());
@@ -100,6 +103,192 @@ describe("OutputCellComponent", () => {
     expect(screen.getByText("Error: sensor failed")).toBeInTheDocument();
     expect(screen.getByText("Warning: low battery")).toBeInTheDocument();
     expect(screen.getByText("Measurement started")).toBeInTheDocument();
+  });
+
+  describe("recorded MultispeQ schedule", () => {
+    function scheduledOutput(firmware: string, readings = [10, 20, 30]) {
+      const data = { set: [{ data_raw: readings }] };
+      return createOutputCell({
+        data,
+        deviceResults: [{ deviceId: "d", deviceLabel: "Probe", hardware: "2", firmware, data }],
+        timing: {
+          model: MODEL,
+          profile: PROFILE,
+          revision: "1",
+          code: [
+            {
+              pulses: [3],
+              pulse_distance: [1000],
+              pulsed_lights: [[3]],
+              detectors: [[1]],
+              pulse_length: [[30]],
+              pulsed_lights_brightness: [[80]],
+              nonpulsed_lights: [[2]],
+              nonpulsed_lights_brightness: [[120]],
+            },
+          ],
+        },
+      });
+    }
+    const tab = (name: string) => screen.getByRole("tab", { name: "output.tab" + name });
+
+    it("opens the plot in paired view and restores the inline selection on exit", async () => {
+      const user = userEvent.setup();
+      render(
+        <BlockLayout
+          id="sample"
+          outputOnly={false}
+          source={<BlockActions />}
+          output={
+            <OutputCellComponent
+              cell={scheduledOutput("3.211")}
+              onUpdate={onUpdate}
+              onDelete={onDelete}
+            />
+          }
+        />,
+      );
+      const open = screen.getByRole("button", { name: "layout.showOutput" });
+      expect(tab("Table")).toHaveAttribute("aria-selected", "true");
+      await user.click(open);
+      expect(tab("Timeseries")).toHaveAttribute("aria-selected", "true");
+      const plot = screen.getByTestId("plotly-chart");
+      await user.keyboard("{Escape}");
+      expect(tab("Table")).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByTestId("plotly-chart")).toBe(plot);
+      await user.click(tab("Json"));
+      const outputButton = screen.getAllByRole("button", { name: "layout.fullscreen" })[1];
+      await user.click(outputButton);
+      expect(tab("Json")).toHaveAttribute("aria-selected", "true");
+      await user.keyboard("{Escape}");
+      await user.click(open);
+      expect(tab("Timeseries")).toHaveAttribute("aria-selected", "true");
+      await user.click(tab("Timing"));
+      await user.keyboard("{Escape}");
+      expect(tab("Json")).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByTestId("plotly-chart")).toBe(plot);
+    });
+
+    it("opens the raw timing plot from the default table", async () => {
+      render(
+        <OutputCellComponent
+          cell={scheduledOutput("3.211")}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />,
+      );
+      await userEvent.setup().click(tab("Timing"));
+      expect(screen.getByTestId("series-data_raw")).toHaveTextContent("10,20,30");
+    });
+
+    it("normalizes each detector independently when two share an LED", async () => {
+      const cell = scheduledOutput("3.211", [10, 200, 30, 100]);
+      if (!cell.timing) throw new Error("Missing timing");
+      cell.timing.code = [
+        {
+          pulses: [2],
+          pulse_distance: [1000],
+          pulsed_lights: [[3, 3]],
+          detectors: [[1, 2]],
+          pulse_length: [[30, 30]],
+          pulsed_lights_brightness: [[80, 80]],
+        },
+      ];
+      render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} />);
+      await userEvent.setup().click(tab("Timeseries"));
+      expect(JSON.parse(screen.getByTestId("plotly-chart").dataset.traces ?? "[]")).toMatchObject([
+        { name: "590 nm (amber, body) · D1 [10-30]", y: [0, 1] },
+        { name: "590 nm (amber, body) · D2 [100-200]", y: [1, 0] },
+      ]);
+    });
+
+    it("uses scheduled slots with the original normalized Plotly traces, keeping the plot mounted across tabs", async () => {
+      const user = userEvent.setup();
+      render(
+        <OutputCellComponent
+          cell={scheduledOutput("3.211")}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />,
+      );
+      await user.click(tab("Timeseries"));
+      const plot = screen.getByTestId("plotly-chart");
+      const traces = JSON.parse(plot.getAttribute("data-traces") ?? "[]") as MockPlotlyTrace[];
+      expect(traces[0]).toMatchObject({ x: [0.0005, 0.0015, 0.0025], y: [0, 0.5, 1] });
+      expect(plot.getAttribute("data-layout")).toContain('"y1":120');
+      await user.click(tab("Timing"));
+      expect(screen.getByTestId("series-data_raw")).toHaveTextContent("10,20,30");
+      await user.click(tab("Timeseries"));
+      expect(screen.getByTestId("plotly-chart")).toBe(plot);
+      expect(useProtocolMock).toHaveBeenCalledWith("", false);
+    });
+
+    it("preserves normalized channels in sample order when a pulse interval is missing", async () => {
+      const user = userEvent.setup();
+      const data = { set: [{ label: "PAM", data_raw: [10, 90, 30, 80, 20, 85] }] };
+      const cell = createOutputCell({
+        data,
+        deviceResults: [{ deviceId: "d", hardware: "2", firmware: "2.345", data }],
+        timing: {
+          model: MODEL,
+          profile: PROFILE,
+          revision: "2",
+          code: [
+            {
+              _protocol_set_: [
+                {
+                  label: "PAM",
+                  pulses: [1, 1, 1],
+                  pulse_distance: [1000, 1500],
+                  pulsed_lights: Array(3).fill([3, 8]),
+                  detectors: Array(3).fill([1, 1]),
+                  pulse_length: Array(3).fill([30, 30]),
+                  pulsed_lights_brightness: Array(3).fill([80, 80]),
+                  nonpulsed_lights: Array(3).fill([2]),
+                  nonpulsed_lights_brightness: Array(3).fill([120]),
+                },
+              ],
+            },
+          ],
+        },
+      });
+      render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} />);
+      await user.click(tab("Timeseries"));
+      const plot = screen.getByTestId("plotly-chart");
+      expect(JSON.parse(plot.dataset.traces ?? "[]")).toMatchObject([
+        { x: [1, 3, 5], y: [0, 1, 0.5] },
+        { x: [2, 4, 6], y: [1, 0, 0.5] },
+      ]);
+      expect(plot.dataset.layout).toContain("iot.preview.index");
+      expect(plot.dataset.layout).not.toContain("yaxis2");
+      await user.click(tab("Timing"));
+      expect(screen.getByTestId("series-data_raw")).toHaveTextContent("10,90,30,80,20,85");
+    });
+
+    it.each([
+      ["2.345", [10, 20, 30]],
+      ["3.211", [10, 20]],
+    ] as const)(
+      "keeps sample indices for unverified or misaligned readings (%s)",
+      async (firmware, readings) => {
+        render(
+          <OutputCellComponent
+            cell={scheduledOutput(firmware, [...readings])}
+            onUpdate={onUpdate}
+            onDelete={onDelete}
+          />,
+        );
+        await userEvent.setup().click(tab("Timeseries"));
+        expect(tab("Timing")).toBeInTheDocument();
+        const traces = JSON.parse(
+          screen.getByTestId("plotly-chart").getAttribute("data-traces") ?? "[]",
+        ) as MockPlotlyTrace[];
+        expect(traces[0]).toMatchObject({ x: readings.map((_, i) => i + 1), y: readings });
+        await userEvent.setup().click(tab("Timing"));
+        expect(screen.getByRole("status")).toBeInTheDocument();
+        expect(screen.getAllByTestId("plotly-chart")).toHaveLength(1);
+      },
+    );
   });
 
   describe("multi-device results", () => {

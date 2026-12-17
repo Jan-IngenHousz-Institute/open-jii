@@ -18,7 +18,9 @@ import {
   Info,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { indexedDetectors } from "~/lib/multispeq/scheduled-figure";
+import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
 import { presentDevice, resolveDevicePrimaryLabel } from "~/util/device-presentation";
 
 import type {
@@ -32,10 +34,13 @@ import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 
+import { BlockActions, useBlockView, usePairedTabs } from "../block-layout";
+import { LayoutSection, ResizeHandle } from "../resize-handle";
 import type { ChartClickHandler } from "./output-cell-charts";
 import { ExpandedChart } from "./output-cell-charts";
 import { renderDataTable } from "./output-cell-render-data";
 import { OutputCellTimeseries } from "./output-cell-timeseries";
+import { ScheduledPlot } from "./scheduled-plot";
 
 interface OutputCellProps {
   cell: OutputCellType;
@@ -97,11 +102,6 @@ function isQuestionAnswer(data: unknown): data is { answer: string } {
 
 function DataTabs({
   data,
-  copy,
-  copied,
-  onChartClick,
-  activeTab,
-  onTabChange,
   protocolCode,
   protocolLoading,
   timing,
@@ -109,11 +109,6 @@ function DataTabs({
   verified,
 }: {
   data: unknown;
-  copy: (text: string) => Promise<void>;
-  copied: boolean;
-  onChartClick: ChartClickHandler;
-  activeTab: string;
-  onTabChange: (tab: string) => void;
   protocolCode?: unknown;
   protocolLoading?: boolean;
   timing?: OutputCellType["timing"];
@@ -128,9 +123,48 @@ function DataTabs({
   const hasMultispeq = useMemo(() => !!timing || isMultispeqOutput(data), [data, timing]);
   const ambitTraces = useMemo(() => findAmbitTraces(data), [data]);
   const showTimeseries = hasMultispeq || ambitTraces.length > 0;
+  const view = useBlockView();
+  // Each device keeps its own selection. View output starts on the plot
+  // without changing the table, JSON or timing view in the workbook.
+  const { copy, copied } = useCopyToClipboard();
+  const focused = view === "both" || view === "output";
+  const paired = usePairedTabs();
+  const [inlineTab, setInlineTab] = useState("table");
+  const [focusedTab, setFocusedTab] = useState<string>();
+  const currentTab = paired ? (focusedTab ?? (showTimeseries ? "timeseries" : "table")) : inlineTab;
+  const [pinnedChart, setPinnedChart] = useState<{ data: number[]; columnName: string } | null>(
+    null,
+  );
+  const onChartClick: ChartClickHandler = (values, columnName) => {
+    setPinnedChart((prev) =>
+      prev?.columnName === columnName ? null : { data: values, columnName },
+    );
+  };
+  const onTabChange = (next: string) => {
+    if (paired) setFocusedTab(next);
+    else setInlineTab(next);
+    if (next !== "table") setPinnedChart(null);
+  };
+  const showing = currentTab === "timeseries";
+  const [visited, setVisited] = useState(false);
+  const rememberPlot = useCallback((node: HTMLDivElement | null) => {
+    if (node) setVisited(true);
+  }, []);
+  // Long workbooks can have many large runs. Decode only when a chart is opened.
+  const inspectRun = showing || visited || currentTab === "timing";
+  const series = useMemo(
+    () => (timing && inspectRun ? scheduledSeries(data, timing, !!verified) : undefined),
+    [timing, data, verified, inspectRun],
+  );
+  const indexed = useMemo(
+    () => (timing && series ? indexedDetectors(data, timing, series) : undefined),
+    [timing, series, data],
+  );
+  const tab =
+    (currentTab === "timing" && !timing) || (showing && !showTimeseries) ? "table" : currentTab;
   return (
-    <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
-      <TabsList className="border-border bg-muted h-8 rounded-lg border p-0.5">
+    <Tabs value={tab} onValueChange={onTabChange} className="w-full">
+      <TabsList className="border-border bg-muted h-auto min-h-8 max-w-full flex-wrap rounded-lg border p-0.5">
         <TabsTrigger
           value="table"
           className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
@@ -145,6 +179,14 @@ function DataTabs({
             {t("output.tabTimeseries")}
           </TabsTrigger>
         )}
+        {timing && (
+          <TabsTrigger
+            value="timing"
+            className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
+          >
+            {t("output.tabTiming")}
+          </TabsTrigger>
+        )}
         <TabsTrigger
           value="json"
           className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
@@ -154,11 +196,27 @@ function DataTabs({
       </TabsList>
       <TabsContent value="table" className="mt-2">
         {renderDataTable(data, { onChartClick, noDataLabel: t("output.noData") })}
+        {pinnedChart && (
+          <ExpandedChart
+            key={pinnedChart.columnName}
+            data={pinnedChart.data}
+            columnName={pinnedChart.columnName}
+            onClose={() => setPinnedChart(null)}
+          />
+        )}
       </TabsContent>
-      {showTimeseries && (
-        <TabsContent value="timeseries" className="mt-2">
+      {showTimeseries && (visited || showing) && (
+        <TabsContent
+          ref={rememberPlot}
+          forceMount
+          hidden={tab !== "timeseries"}
+          value="timeseries"
+          className="mt-2"
+        >
           <OutputCellTimeseries
+            indexed={indexed}
             data={data}
+            series={series}
             hasMultispeq={hasMultispeq}
             hostMs={hostMs}
             ambitTraces={ambitTraces}
@@ -171,11 +229,38 @@ function DataTabs({
           />
         </TabsContent>
       )}
+      {timing && (
+        <TabsContent value="timing">
+          <ScheduledPlot
+            detailsOnly={!!series && !series.detectors.length && !indexed}
+            timing={timing}
+            data={data}
+            verified={!!verified}
+            hostMs={hostMs}
+            series={series}
+          />
+        </TabsContent>
+      )}
       <TabsContent value="json" className="mt-2">
         <div className="relative">
-          <pre className="bg-muted text-foreground max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-lg p-3 pr-20 text-xs">
+          <pre
+            className="bg-muted text-foreground overflow-auto whitespace-pre-wrap break-words rounded-lg p-3 pr-20 text-xs"
+            style={
+              focused
+                ? { height: "max(220px, 100cqh - 168px)" }
+                : { height: "var(--json-height, auto)", maxHeight: "var(--json-height, 480px)" }
+            }
+          >
             {jsonText}
           </pre>
+          {!focused && (
+            <ResizeHandle
+              variable="--json-height"
+              label={t("layout.jsonHeight")}
+              min={80}
+              max={1600}
+            />
+          )}
           <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
             <JsonFormatToggle style={style} onToggle={toggleStyle} />
             <Button
@@ -243,16 +328,6 @@ function DeviceResultBlock({
   timing?: OutputCellType["timing"];
   verified?: boolean;
 }) {
-  // Own clipboard state: copying one device's JSON must not flash the
-  // success icon on every other block.
-  const { copy, copied } = useCopyToClipboard();
-  const [activeTab, setActiveTab] = useState("table");
-  const [pinnedChart, setPinnedChart] = useState<{ data: number[]; columnName: string } | null>(
-    null,
-  );
-  const handleChartClick: ChartClickHandler = (data, columnName) => {
-    setPinnedChart((prev) => (prev?.columnName === columnName ? null : { data, columnName }));
-  };
   const failed = result.error != null;
 
   return (
@@ -280,31 +355,13 @@ function DeviceResultBlock({
           </span>
         </div>
       ) : (
-        <>
-          <DataTabs
-            data={result.data}
-            copy={copy}
-            copied={copied}
-            onChartClick={handleChartClick}
-            activeTab={activeTab}
-            onTabChange={(tab) => {
-              setActiveTab(tab);
-              if (tab !== "table") setPinnedChart(null);
-            }}
-            protocolCode={protocolCode}
-            timing={timing}
-            verified={verified}
-            protocolLoading={protocolLoading}
-          />
-          {pinnedChart && activeTab === "table" && (
-            <ExpandedChart
-              key={pinnedChart.columnName}
-              data={pinnedChart.data}
-              columnName={pinnedChart.columnName}
-              onClose={() => setPinnedChart(null)}
-            />
-          )}
-        </>
+        <DataTabs
+          data={result.data}
+          protocolCode={protocolCode}
+          timing={timing}
+          verified={verified}
+          protocolLoading={protocolLoading}
+        />
       )}
     </div>
   );
@@ -324,7 +381,10 @@ export function OutputCellComponent({
   // Read-only viewers can still collapse the cell for their own view, but their toggle should not
   // mutate persisted state. Keep a local override; fall back to the cell's persisted flag.
   const [localCollapsed, setLocalCollapsed] = useState<boolean | null>(null);
-  const isCollapsed = readOnly && localCollapsed != null ? localCollapsed : !!cell.isCollapsed;
+  const view = useBlockView();
+  const focused = view === "output" || view === "both";
+  const isCollapsed =
+    !focused && (readOnly && localCollapsed != null ? localCollapsed : !!cell.isCollapsed);
   const toggleCollapsed = () => {
     if (readOnly) {
       setLocalCollapsed(!isCollapsed);
@@ -332,21 +392,6 @@ export function OutputCellComponent({
       onUpdate({ ...cell, isCollapsed: !cell.isCollapsed });
     }
   };
-  const { copy, copied } = useCopyToClipboard();
-  const [pinnedChart, setPinnedChart] = useState<{ data: number[]; columnName: string } | null>(
-    null,
-  );
-  const [activeTab, setActiveTab] = useState("table");
-  const handleChartClick: ChartClickHandler = (data, columnName) => {
-    setPinnedChart((prev) => (prev?.columnName === columnName ? null : { data, columnName }));
-  };
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    // The expanded chart only makes sense alongside the table view, so collapse it
-    // when the user switches off it.
-    if (tab !== "table") setPinnedChart(null);
-  };
-
   const sourceProtocolId = producer?.type === "protocol" ? producer.payload.protocolId : undefined;
   const { data: protocolResponse, isLoading: protocolLoading } = useProtocol(
     sourceProtocolId ?? "",
@@ -372,12 +417,19 @@ export function OutputCellComponent({
   return (
     <Card padding="none" className="group/output relative mt-1 overflow-hidden">
       <div className={`px-4 ${isCollapsed ? "py-2" : "pb-3 pt-3"}`}>
-        <div className={isCollapsed ? "flex items-center gap-2" : "mb-2 flex items-center gap-2"}>
+        <div
+          className={
+            isCollapsed
+              ? "flex flex-wrap items-center gap-2"
+              : "mb-2 flex flex-wrap items-center gap-2"
+          }
+        >
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
             className="text-muted-foreground hover:bg-muted size-5"
+            hidden={focused}
             onClick={toggleCollapsed}
             title={isCollapsed ? t("output.expand") : t("output.collapse")}
             aria-expanded={!isCollapsed}
@@ -398,6 +450,7 @@ export function OutputCellComponent({
             </span>
           )}
           <div className="flex-1" />
+          <BlockActions output />
           {!readOnly && (
             <Button
               type="button"
@@ -448,15 +501,16 @@ export function OutputCellComponent({
             {/* Per-device results from a multi-device run */}
             {cell.deviceResults && cell.deviceResults.length > 1 && (
               <div className="space-y-3" data-testid="device-results">
-                {cell.deviceResults.map((result) => (
-                  <DeviceResultBlock
-                    key={result.deviceId}
-                    result={result}
-                    protocolCode={protocolCode}
-                    protocolLoading={loadingProtocol}
-                    timing={cell.timing}
-                    verified={result.hardware === "2" && result.firmware === "3.211"}
-                  />
+                {cell.deviceResults.map((result, index) => (
+                  <LayoutSection key={result.deviceId} id={"device-" + index}>
+                    <DeviceResultBlock
+                      result={result}
+                      protocolCode={protocolCode}
+                      protocolLoading={loadingProtocol}
+                      timing={cell.timing}
+                      verified={result.hardware === "2" && result.firmware === "3.211"}
+                    />
+                  </LayoutSection>
                 ))}
               </div>
             )}
@@ -473,34 +527,17 @@ export function OutputCellComponent({
             {!(cell.deviceResults && cell.deviceResults.length > 1) &&
               cell.data != null &&
               !isQuestionAnswer(cell.data) && (
-                <>
-                  <DataTabs
-                    data={cell.data}
-                    hostMs={cell.executionTime}
-                    copy={copy}
-                    copied={copied}
-                    onChartClick={handleChartClick}
-                    activeTab={activeTab}
-                    onTabChange={handleTabChange}
-                    protocolCode={protocolCode}
-                    protocolLoading={loadingProtocol}
-                    timing={cell.timing}
-                    verified={
-                      cell.deviceResults?.[0]?.hardware === "2" &&
-                      cell.deviceResults[0].firmware === "3.211"
-                    }
-                  />
-                  {pinnedChart && activeTab === "table" && (
-                    // Plotly reuses its plot div across re-renders; switching columns can leave the
-                    // previous trace on screen. Keying on columnName forces a fresh mount.
-                    <ExpandedChart
-                      key={pinnedChart.columnName}
-                      data={pinnedChart.data}
-                      columnName={pinnedChart.columnName}
-                      onClose={() => setPinnedChart(null)}
-                    />
-                  )}
-                </>
+                <DataTabs
+                  data={cell.data}
+                  hostMs={cell.executionTime}
+                  protocolCode={protocolCode}
+                  protocolLoading={loadingProtocol}
+                  timing={cell.timing}
+                  verified={
+                    cell.deviceResults?.[0]?.hardware === "2" &&
+                    cell.deviceResults[0].firmware === "3.211"
+                  }
+                />
               )}
 
             {!hasContent && (

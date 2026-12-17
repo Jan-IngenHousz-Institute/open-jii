@@ -5,8 +5,10 @@ import { InsetPanel } from "@/components/shared/inset-panel";
 import { extractMeasurement } from "@/lib/multispeq/detect";
 import type { InputRecord, OutputRecord, ProtocolJson } from "@/lib/multispeq/pipeline";
 import { LED_COLORS, LED_NAMES, measurementToTimeseries } from "@/lib/multispeq/pipeline";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useIsDarkTheme } from "~/hooks/useIsDarkTheme";
+import { scheduledFigure } from "~/lib/multispeq/scheduled-figure";
+import type { scheduledSeries } from "~/lib/multispeq/scheduled-series";
 import { deviceTiming } from "~/lib/multispeq/scheduled-series";
 
 import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
@@ -19,10 +21,13 @@ import type { Layout, PlotData, Shape } from "@repo/ui/components/charts/types";
 import { readThemeColor } from "@repo/ui/components/charts/utils";
 
 import { OutputCellAmbitTimeseries } from "./output-cell-ambit-timeseries";
+import { ResizablePlot } from "./resizable-plot";
 import { MeasuredTiming, ScheduledPlot } from "./scheduled-plot";
 
 interface OutputCellTimeseriesProps {
+  indexed?: OutputRecord[];
   timing?: RunTiming;
+  series?: ReturnType<typeof scheduledSeries>;
   hostMs?: number;
   verified?: boolean;
   data: unknown;
@@ -66,24 +71,34 @@ function pickProtocolJson(code: unknown): ProtocolJson | null {
 interface SeriesGroup {
   subProtocol: string | undefined;
   light: number;
+  detector?: number;
   records: OutputRecord[];
+  x: number[];
 }
 
-function groupOutputs(outputs: OutputRecord[]): SeriesGroup[] {
+function groupOutputs(outputs: OutputRecord[], indexed: boolean): SeriesGroup[] {
   const groups = new Map<string, SeriesGroup>();
-  for (const r of outputs) {
-    const key = `${r.sub_protocol ?? ""}::${r.light}`;
+  const firstChannel = new Map<string, SeriesGroup>();
+  for (const [i, r] of outputs.entries()) {
+    const led = `${r.sub_protocol ?? ""}::${r.light}`;
+    const key = `${led}::${r.detector}`;
     let group = groups.get(key);
     if (!group) {
-      group = { subProtocol: r.sub_protocol, light: r.light, records: [] };
+      group = { subProtocol: r.sub_protocol, light: r.light, records: [], x: [] };
+      const first = firstChannel.get(led);
+      if (first) {
+        first.detector = first.records[0].detector;
+        group.detector = r.detector;
+      } else firstChannel.set(led, group);
       groups.set(key, group);
     }
     group.records.push(r);
+    group.x.push(indexed ? i + 1 : r.timestamp_us / 1e6);
   }
   return Array.from(groups.values());
 }
 
-function buildDetectorTraces(groups: SeriesGroup[]): Partial<PlotData>[] {
+function buildDetectorTraces(groups: SeriesGroup[], indexed: boolean): Partial<PlotData>[] {
   const traces: Partial<PlotData>[] = [];
   for (const g of groups) {
     let min = Infinity;
@@ -93,13 +108,12 @@ function buildDetectorTraces(groups: SeriesGroup[]): Partial<PlotData>[] {
       if (r.value > max) max = r.value;
     }
     const range = max - min || 1;
-    const x: number[] = [];
     const y: number[] = [];
     for (const r of g.records) {
-      x.push(r.timestamp_us / 1e6);
       y.push((r.value - min) / range);
     }
-    const ledLabel = LED_NAMES[g.light] ?? `LED ${g.light}`;
+    const light = LED_NAMES[g.light] ?? `LED ${g.light}`;
+    const ledLabel = g.detector === undefined ? light : `${light} · D${g.detector}`;
     const rangeText = `[${Math.round(min)}-${Math.round(max)}]`;
     const name = g.subProtocol
       ? `${g.subProtocol} · ${ledLabel} ${rangeText}`
@@ -108,14 +122,16 @@ function buildDetectorTraces(groups: SeriesGroup[]): Partial<PlotData>[] {
     const trace = {
       type: "scatter",
       mode: "markers",
-      x,
+      x: g.x,
       y,
       name,
       yaxis: "y",
       marker: { size: 3, color, opacity: 0.7 },
       legendgroup: "detectors",
       legendgrouptitle: { text: "Detectors" },
-      hovertemplate: `<b>%{fullData.name}</b><br>t=%{x:.3f}s<br>norm=%{y:.3f}<extra></extra>`,
+      hovertemplate: indexed
+        ? `<b>%{fullData.name}</b><br>#%{x}<br>norm=%{y:.3f}<extra></extra>`
+        : `<b>%{fullData.name}</b><br>t=%{x:.3f}s<br>norm=%{y:.3f}<extra></extra>`,
     } as unknown as Partial<PlotData>;
     traces.push(trace);
   }
@@ -173,14 +189,18 @@ function buildLightLegendTraces(inputs: InputRecord[]): Partial<PlotData>[] {
   return traces;
 }
 
-function buildShapes(inputs: InputRecord[], totalDurationS: number): Partial<Shape>[] {
+function buildShapes(
+  inputs: InputRecord[],
+  totalDurationS: number,
+  legacy: boolean,
+): Partial<Shape>[] {
   const shapes: Partial<Shape>[] = [];
   for (const r of inputs) {
     if (r.light_type !== "actinic" && r.light_type !== "pre_illumination") continue;
-    if (r.led == null) continue;
+    if (r.led == null || (!legacy && r.brightness == null)) continue;
     const color = LED_COLORS[r.led] ?? themeColor("--muted-foreground");
     // Right axis (yaxis2) carries the actinic light scale in µmol m⁻² s⁻¹.
-    // Phases without a resolved brightness fall back to 500, matching the
+    // Legacy phases without a resolved brightness fall back to 500, matching the
     // matplotlib notebook's `r.brightness if r.brightness is not None else 500`.
     const brightness = r.brightness ?? 500;
     shapes.push({
@@ -280,19 +300,31 @@ function maxBrightness(inputs: InputRecord[]): number {
   return max;
 }
 
-function MultispeqTimeseries({
+const MultispeqTimeseries = memo(function MultispeqTimeseries({
   data,
+  indexed,
+  timing,
+  series,
   protocolCode,
   loading,
   emptyLabel,
   errorLabel,
 }: OutputCellTimeseriesProps) {
   const { t } = useTranslation("workbook");
+  const { t: iot } = useTranslation("iot");
   // Plotly cannot read a CSS variable, so the palette is resolved on each
   // render; this subscription is what makes a theme toggle trigger one.
   useIsDarkTheme();
 
   const decoded = useMemo(() => {
+    if (indexed) return { outputs: indexed, inputs: [], unmatchedRecords: 0, totalDurationUs: 0 };
+    if (timing && series) {
+      try {
+        return scheduledFigure(series, timing);
+      } catch {
+        return null;
+      }
+    }
     const measurement = extractMeasurement(data);
     const protocolJson = pickProtocolJson(protocolCode);
     if (!measurement || !protocolJson) return null;
@@ -301,7 +333,7 @@ function MultispeqTimeseries({
     } catch {
       return null;
     }
-  }, [data, protocolCode]);
+  }, [data, indexed, protocolCode, series, timing]);
 
   if (loading) {
     return (
@@ -335,7 +367,7 @@ function MultispeqTimeseries({
     );
   }
 
-  const groups = groupOutputs(decoded.outputs);
+  const groups = groupOutputs(decoded.outputs, !!indexed);
   if (groups.length === 0) {
     return (
       <InsetPanel
@@ -349,10 +381,10 @@ function MultispeqTimeseries({
 
   const inputEndS = decoded.inputs.reduce((m, r) => Math.max(m, r.t_end_us / 1e6), 0);
   const totalDurationS = Math.max(inputEndS, decoded.totalDurationUs / 1e6);
-  const detectorTraces = buildDetectorTraces(groups);
+  const detectorTraces = buildDetectorTraces(groups, !!indexed);
   const lightLegendTraces = buildLightLegendTraces(decoded.inputs);
   const traces: Partial<PlotData>[] = detectorTraces.concat(lightLegendTraces);
-  const shapes = buildShapes(decoded.inputs, totalDurationS);
+  const shapes = buildShapes(decoded.inputs, totalDurationS, !timing);
   const annotations = buildAnnotations(decoded.inputs, totalDurationS);
   const yaxis2Max = Math.max(maxBrightness(decoded.inputs) * 1.2, 1000);
 
@@ -361,12 +393,16 @@ function MultispeqTimeseries({
     // without this, it falls back to a fixed default width (~700 px) and the
     // chart leaves blank space on the right of its container.
     autosize: true,
+    uirevision: timing?.revision ?? "measurement",
     // Big bottom margin reserves the band the multi-column legend occupies.
     // Plot area = container_height - top - bottom, so this directly trades
     // legend height vs y-axis height.
-    margin: { l: 60, r: 70, t: 30, b: 220 },
+    margin: { l: 60, r: 70, t: 30, b: 150 },
     xaxis: {
-      title: { text: t("output.multispeqTimeseriesXAxis"), font: { size: 12 } },
+      title: {
+        text: indexed ? iot("iot.preview.index") : t("output.multispeqTimeseriesXAxis"),
+        font: { size: 12 },
+      },
       gridcolor: themeColor("--border"),
       zeroline: false,
       automargin: false,
@@ -378,19 +414,21 @@ function MultispeqTimeseries({
       range: [-0.05, 1.1],
       automargin: false,
     },
-    yaxis2: {
-      title: {
-        text: t("output.timeseriesActinic"),
-        font: { size: 12, color: themeColor("--muted-foreground") },
+    ...(!indexed && {
+      yaxis2: {
+        title: {
+          text: t("output.timeseriesActinic"),
+          font: { size: 12, color: themeColor("--muted-foreground") },
+        },
+        overlaying: "y",
+        side: "right",
+        range: [0, yaxis2Max],
+        showgrid: false,
+        zeroline: false,
+        tickfont: { color: themeColor("--muted-foreground") },
+        automargin: false,
       },
-      overlaying: "y",
-      side: "right",
-      range: [0, yaxis2Max],
-      showgrid: false,
-      zeroline: false,
-      tickfont: { color: themeColor("--muted-foreground") },
-      automargin: false,
-    },
+    }),
     shapes,
     annotations,
     hovermode: "closest",
@@ -403,11 +441,15 @@ function MultispeqTimeseries({
       orientation: "h",
       xanchor: "left",
       x: 0,
-      yanchor: "top",
-      y: -0.12,
+      // Anchor to the card so resizing cannot move the legend over the axis title.
+      yref: "container",
+      xref: "container",
+      yanchor: "bottom",
+      y: 0,
+      maxheight: 92,
       font: { size: 10 },
       tracegroupgap: 16,
-      entrywidth: 240,
+      entrywidth: 300,
       entrywidthmode: "pixels",
     } as Partial<Layout["legend"]>,
     plot_bgcolor: themeColor("--card"),
@@ -416,20 +458,22 @@ function MultispeqTimeseries({
   };
 
   return (
-    <Card padding="none" className="h-[820px] w-full overflow-hidden">
-      <PlotlyChart
-        data={traces}
-        layout={layout}
-        config={{
-          displayModeBar: true,
-          responsive: true,
-          displaylogo: false,
-          toImageButtonOptions: { format: "png", filename: "multispeq-timeseries" },
-        }}
-      />
-    </Card>
+    <ResizablePlot id="detectors" height={640}>
+      <Card padding="none" className="h-full w-full overflow-hidden">
+        <PlotlyChart
+          data={traces}
+          layout={layout}
+          config={{
+            displayModeBar: true,
+            responsive: true,
+            displaylogo: false,
+            toImageButtonOptions: { format: "png", filename: "multispeq-timeseries" },
+          }}
+        />
+      </Card>
+    </ResizablePlot>
   );
-}
+});
 
 export function OutputCellTimeseries(
   props: OutputCellTimeseriesProps & {
@@ -445,16 +489,24 @@ export function OutputCellTimeseries(
   return (
     <div className="space-y-4">
       {props.hasMultispeq &&
-        (props.timing ? (
+        (props.timing && !props.series?.detectors.length && !props.indexed ? (
           <ScheduledPlot
             hostMs={props.hostMs}
             timing={props.timing}
+            series={props.series}
             data={props.data}
             verified={!!props.verified}
           />
         ) : (
           <>
-            <p className="text-muted-foreground text-xs">{t("iot.preview.legacy")}</p>
+            {props.indexed && (
+              <p role="status" className="text-muted-foreground text-xs">
+                {t("iot.preview.indexOnly")}
+              </p>
+            )}
+            {!props.timing && (
+              <p className="text-muted-foreground text-xs">{t("iot.preview.legacy")}</p>
+            )}
             {legacyClock && <MeasuredTiming clock={legacyClock} hostMs={props.hostMs} />}
             <MultispeqTimeseries {...props} />
           </>
