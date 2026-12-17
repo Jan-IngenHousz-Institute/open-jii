@@ -5,6 +5,7 @@ import {
   ROW_WINDOW_GROUPING_MESSAGE,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { aggregationOutputName } from "../aggregation-output";
 import { SqlQueryBuilder } from "../query-builder.base";
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type {
@@ -208,7 +209,7 @@ export function buildAggregation(
         ? builder.buildTimeBucketExpression(item.column, item.timeBucket)
         : item.widthBucket
           ? builder.buildWidthBucketExpression(item.column, item.widthBucket, item.alias)
-          : { sql: builder.groupKey(item.column), alias: item.alias ?? item.column };
+          : { sql: builder.groupKey(item.column), alias: aggregationOutputName(item) };
 
       selectClauses.push(`${expr.sql} AS ${quoteAlias(expr.alias)}`);
       outputNames.add(expr.alias);

@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -21,7 +22,10 @@ import {
 } from "./macro.schema.ts";
 
 export const macroContract = {
-  listMacros: oc
+  listMacros: basicRead(
+    'List macros with the legacy filters. Prefer search_globalSearch with view="macro". Pass search as query, keep an existing scope or replace filter="my" with scope="related", omit filter and read results from data.',
+    "legacy",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -34,7 +38,9 @@ export const macroContract = {
     )
     .input(zMacroFilterQuery)
     .output(zMacroListResponse),
-  getMacro: oc
+  getMacro: basicRead(
+    "Inspect the source code, language and description of a macro by ID without running it.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/macros/{id}", successStatus: 200 }))
     .input(zMacroIdPathParam)
     .output(zMacroDetail),
@@ -55,7 +61,9 @@ export const macroContract = {
     .meta(openapi({ method: "PATCH", path: "/api/v1/macros/{id}/visibility", successStatus: 200 }))
     .input(zMacroIdPathParam.merge(zSetVisibilityBody))
     .output(zSetVisibilityResponse),
-  listCompatibleProtocols: oc
+  listCompatibleProtocols: basicRead(
+    "Find protocols explicitly linked as compatible with a macro. Supply the macro ID.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/macros/{id}/protocols", successStatus: 200 }))
     .input(zMacroIdPathParam)
     .output(zMacroProtocolList),

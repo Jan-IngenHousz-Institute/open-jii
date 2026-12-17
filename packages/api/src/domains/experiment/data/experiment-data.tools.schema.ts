@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import {
+  MAX_MEASUREMENT_PAGE,
+  MAX_MEASUREMENT_ROWS,
+  zMeasurementPageInfo,
+} from "./bounded-measurements.schema.ts";
+import {
   zExperimentDataColumn,
   zExperimentDataReadBody,
   zExperimentDataTable,
@@ -8,8 +13,7 @@ import {
   zExperimentTableNameInput,
 } from "./experiment-data.schema.ts";
 
-const MAX_ROWS = 100;
-const pageSize = zExperimentDataReadBody.shape.pageSize.unwrap().max(MAX_ROWS);
+const pageSize = zExperimentDataReadBody.shape.pageSize.unwrap().max(MAX_MEASUREMENT_ROWS);
 const columns = z.array(
   zExperimentDataColumn.pick({ name: true, type_name: true, type_text: true }),
 );
@@ -31,10 +35,10 @@ export const zReadExperimentRowsToolInput = zListExperimentTablesToolInput.exten
   tableName: zExperimentTableNameInput.describe("Table identifier from list_experiment_tables"),
   page: zExperimentDataReadBody.shape.page
     .unwrap()
-    .max(Math.floor(Number.MAX_SAFE_INTEGER / MAX_ROWS))
+    .max(MAX_MEASUREMENT_PAGE)
     .default(1)
     .describe("Page number, starting at 1"),
-  pageSize: pageSize.default(MAX_ROWS).describe("Rows per page, at most 100"),
+  pageSize: pageSize.default(MAX_MEASUREMENT_ROWS).describe("Rows per page, at most 100"),
   columns: z
     .array(z.string().min(1))
     .min(1)
@@ -48,11 +52,6 @@ export const zReadExperimentRowsToolOutput = zExperimentDataTable
   .extend({
     pageSize,
     columns,
-    rows: z.array(z.record(z.string(), z.string().nullable())).max(MAX_ROWS),
-    nextPage: z
-      .number()
-      .int()
-      .positive()
-      .nullable()
-      .describe("Repeat this request with page set to nextPage until it is null"),
+    rows: z.array(z.record(z.string(), z.string().nullable())).max(MAX_MEASUREMENT_ROWS),
+    ...zMeasurementPageInfo.shape,
   });

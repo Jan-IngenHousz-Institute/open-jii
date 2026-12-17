@@ -15,8 +15,8 @@ import { z } from "zod";
 import type { ResourceAction } from "@repo/auth/access";
 import type { ResourceType } from "@repo/database";
 
-import { McpCaller } from "../mcp/mcp-caller";
 import { AuthorizationService } from "./authorization.service";
+import { McpCaller } from "./mcp-caller";
 
 /** Reflector metadata key holding the `@CanAccess` requirement for a route. */
 export const CAN_ACCESS_KEY = "can-access";

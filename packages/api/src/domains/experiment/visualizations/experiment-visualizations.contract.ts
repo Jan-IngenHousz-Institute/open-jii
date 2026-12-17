@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentVisualizationBody,
@@ -15,7 +16,9 @@ import {
 } from "./experiment-visualizations.schema.ts";
 
 export const experimentVisualizationsContract = {
-  listExperimentVisualizations: oc
+  listExperimentVisualizations: basicRead(
+    "Find charts for an experiment. Filter by chartFamily to narrow the list and use limit and offset for paging.",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -35,7 +38,9 @@ export const experimentVisualizationsContract = {
     )
     .input(zExperimentIdPathParam.and(zCreateExperimentVisualizationBody))
     .output(zCreateExperimentVisualizationResponse),
-  getExperimentVisualization: oc
+  getExperimentVisualization: basicRead(
+    "Read a chart’s configuration and data selection using the experiment ID and visualizationId.",
+  )
     .meta(
       openapi({
         method: "GET",

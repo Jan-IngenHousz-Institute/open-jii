@@ -1,13 +1,11 @@
-import {
-  aggregateKind,
-  requiresGroupBy,
-} from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { requiresGroupBy } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import {
   filterDecimalType,
   isSinglePrecisionFilterType,
 } from "@repo/api/transforms/numeric-filter-token";
 
+import { aggregationOutputName } from "./aggregation-output";
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";
@@ -327,14 +325,7 @@ export abstract class BaseQueryBuilder {
 
   /** The name an aggregate's output takes when the read gives it none. */
   aggregateAlias(agg: AggregateExpression): string {
-    if (agg.alias !== undefined) {
-      return agg.alias;
-    }
-    if (agg.function === "corr") {
-      return `${agg.column}_${agg.function}_${agg.secondColumn ?? ""}`;
-    }
-    const isRowCount = agg.column === "*" && aggregateKind(agg.function) !== "rowWindow";
-    return `${isRowCount ? "count" : agg.column}_${agg.function}`;
+    return aggregationOutputName(agg);
   }
 
   /** AND-joined `column = value` equality conditions from [column, value] tuples. */

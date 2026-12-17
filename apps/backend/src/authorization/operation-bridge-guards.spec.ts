@@ -16,8 +16,8 @@ import {
 import { auth } from "@repo/auth/server";
 
 import { SessionGuard } from "../common/guards/session.guard";
-import { InternalOperationDispatch } from "./internal-operation-dispatch";
-import type { OperationPrincipal } from "./operation-principal";
+import type { OperationPrincipal } from "../common/modules/mcp/services/auth/operation-principal";
+import { InternalOperationDispatch } from "../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 
 // One route behind each decorator the Better Auth guard reads. A bridged read carries the
 // researcher alone, so only the routes that need no session, organization or role answer it.

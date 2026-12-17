@@ -11,8 +11,8 @@ import {
 } from "@repo/api/domains/experiment/experiment.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
 import { toPage } from "../../common/utils/pagination";
-import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
 import { ExperimentRepository } from "../core/repositories/experiment.repository";
 
 @Injectable()

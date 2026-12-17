@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
+import { basicRead } from "../../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../../shared/disclosure.ts";
 import {
   zAddExperimentLocationsBody,
   zExperimentGeocodeQuery,
@@ -13,7 +15,9 @@ import {
 } from "../experiment.schema.ts";
 
 export const experimentLocationsContract = {
-  getExperimentLocations: oc
+  getExperimentLocations: basicRead(
+    "List the sampling locations recorded for an experiment, including coordinates and place names.",
+  )
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiments/{id}/locations", successStatus: 200 }),
     )
@@ -31,11 +35,11 @@ export const experimentLocationsContract = {
     )
     .input(zExperimentIdPathParam.merge(zUpdateExperimentLocationsBody))
     .output(zExperimentLocationList),
-  searchPlaces: oc
+  searchPlaces: firstPartyOnly("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/locations/search", successStatus: 200 }))
     .input(zExperimentPlaceSearchQuery)
     .output(zExperimentPlaceSearchResponse),
-  geocodeLocation: oc
+  geocodeLocation: firstPartyOnly("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/locations/geocode", successStatus: 200 }))
     .input(zExperimentGeocodeQuery)
     .output(zExperimentGeocodeResponse),

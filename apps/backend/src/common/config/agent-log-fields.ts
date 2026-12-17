@@ -3,14 +3,14 @@ import { METHODS } from "node:http";
 import { zFetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
 import { TOOL_NAMES } from "@repo/mcp/tool-registry";
 
+import { MCP_PATH } from "../modules/mcp/services/auth/mcp-routes";
 import {
   MCP_CALL_MESSAGE,
   MCP_CALL_OUTCOMES,
   MCP_CALL_REASONS,
   UNKNOWN_TARGET,
-} from "../../mcp/mcp-calls";
-import { MCP_PATH } from "../../mcp/mcp-routes";
-import { ENROLLED_OPERATIONS } from "../../mcp/operation-catalogue";
+} from "../modules/mcp/services/calls/call-log";
+import type { OperationCatalogue } from "../modules/mcp/services/catalogue/operation-catalogue";
 import { isClassName, isErrorCode } from "../utils/error-names";
 import { agentCaller, agentLogClientId, isUuid } from "./agent-requests";
 
@@ -76,7 +76,15 @@ const isExperimentRead = oneOf(experimentReads);
 const isDataOperation = oneOf([...experimentReads, "query", "executeSqlQuery", "getAccessToken"]);
 
 const isHttpMethod = oneOf(METHODS);
-const isEnrolledOperationName = oneOf(ENROLLED_OPERATIONS.map(({ name }) => name));
+// Pino's process-wide policy is installed before Nest builds the application.
+// Until bootstrap only fixed tool names are eligible for logging.
+let operations: OperationCatalogue["logNames"] | undefined;
+export function configureOperationLogs(catalogue: OperationCatalogue) {
+  operations = catalogue.logNames;
+}
+const isEnrolledOperationName = (name: unknown) =>
+  typeof name === "string" && operations?.methods.get(name) !== undefined;
+const isFixedTool = oneOf([...TOOL_NAMES, UNKNOWN_TARGET]);
 
 function isAgentRequestBinding(value: unknown): boolean {
   return (
@@ -101,7 +109,12 @@ type AgentFieldRule = (value: unknown, fields: Record<string, unknown>) => boole
 export const AGENT_LOG_FIELDS = new Map<string, AgentFieldRule>([
   ["msg", isAgentLogMessage],
   ["context", isClassName],
-  ["tool", oneOf([...TOOL_NAMES, UNKNOWN_TARGET])],
+  [
+    "tool",
+    (value) =>
+      isFixedTool(value) ||
+      (typeof value === "string" && operations?.tools.get(value) !== undefined),
+  ],
   ["resource", oneOf([...zFetchItemType.options, UNKNOWN_TARGET])],
   ["operation", (value) => isEnrolledOperationName(value) || isDataOperation(value)],
   ["clientId", (value) => typeof value === "string" && value === agentLogClientId(agentCaller())],

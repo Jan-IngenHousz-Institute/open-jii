@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import {
   zAddIotDeviceGroupMembersBody,
   zCreateIotDeviceGroupBody,
@@ -22,14 +23,18 @@ import {
 } from "./iot-device-group.schema.ts";
 
 export const iotDeviceGroupContract = {
-  listIotDeviceGroups: oc
+  listIotDeviceGroups: basicRead(
+    "List device groups you can see, with their IDs and member counts.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/device-groups", successStatus: 200 }))
     .output(zIotDeviceGroupList),
   createIotDeviceGroup: oc
     .meta(openapi({ method: "POST", path: "/api/v1/device-groups", successStatus: 201 }))
     .input(zCreateIotDeviceGroupBody)
     .output(zIotDeviceGroup),
-  getIotDeviceGroup: oc
+  getIotDeviceGroup: basicRead(
+    "Read a device group by groupId to check visibility, member count and your available actions.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/device-groups/{groupId}", successStatus: 200 }))
     .input(zIotDeviceGroupPathParam)
     .output(zIotDeviceGroupDetail),

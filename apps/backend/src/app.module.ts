@@ -32,12 +32,12 @@ import { ErrorContextInterceptor } from "./common/modules/analytics/services/err
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
 import { OrpcErrorInterceptor } from "./common/modules/analytics/services/errors/orpc-error.interceptor";
 import { backendAuthModule } from "./common/modules/auth/auth.module";
+import { OpenJiiMcpModule } from "./common/modules/mcp/mcp.module";
 import { legacyOpenAPI } from "./common/utils/openapi-compat";
 import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
 import { MacroModule } from "./macros/macro.module";
-import { OpenJiiMcpModule } from "./mcp/mcp.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { NewsletterModule } from "./newsletter/newsletter.module";
 import { NotificationModule } from "./notifications/notification.module";
@@ -45,6 +45,7 @@ import { OrganizationModule } from "./organizations/organization.module";
 import { ProtocolModule } from "./protocols/protocol.module";
 import { SearchModule } from "./search/search.module";
 import { SharingModule } from "./sharing/sharing.module";
+import { UserToolsModule } from "./users/user-tools.module";
 import { UserModule } from "./users/user.module";
 import { VisibilityModule } from "./visibility/visibility.module";
 import { VisitModule } from "./visits/visit.module";
@@ -99,6 +100,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     SearchModule,
     SharingModule,
     UserModule,
+    UserToolsModule,
     VisitModule,
     WorkbookModule,
     HealthModule,

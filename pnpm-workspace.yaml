@@ -84,6 +84,7 @@ catalogs:
   orpc:
     "@orpc/client": 2.0.0-beta.55
     "@orpc/contract": 2.0.0-beta.55
+    "@orpc/mcp": 2.0.0-beta.55
     "@orpc/nest": 2.0.0-beta.55
     "@orpc/openapi": 2.0.0-beta.55
     "@orpc/server": 2.0.0-beta.55

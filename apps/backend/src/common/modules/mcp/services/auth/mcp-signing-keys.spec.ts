@@ -5,8 +5,8 @@ import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import { createSecondaryDatabase, jwks, sql } from "@repo/database";
 
-import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
-import { TestHarness } from "../test/test-harness";
+import { startPostHogFlagReceiver } from "../../../../../test/posthog-flag-receiver";
+import { TestHarness } from "../../../../../test/test-harness";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { MCP_PATH } from "./mcp-routes";
 

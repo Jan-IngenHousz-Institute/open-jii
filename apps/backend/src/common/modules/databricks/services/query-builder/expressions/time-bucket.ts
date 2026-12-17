@@ -1,3 +1,4 @@
+import { aggregationOutputName } from "../aggregation-output";
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type { TimeBucketUnit } from "../query-builder.types";
 
@@ -12,6 +13,6 @@ export function buildTimeBucketExpression(
 ): { sql: string; alias: string } {
   return {
     sql: `date_trunc('${unit.toUpperCase()}', ${builder.escapeIdentifier(column)})`,
-    alias: `${column}_${unit}`,
+    alias: aggregationOutputName({ column, timeBucket: unit }),
   };
 }

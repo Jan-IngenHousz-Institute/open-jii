@@ -22,24 +22,27 @@ import { eq, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
-import { CanAccessGuard } from "../authorization/can-access.guard";
-import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../common/config/agent-log-fields";
-import { agentLogClientId, runAsAgent } from "../common/config/agent-requests";
-import { DatabricksAuthService } from "../common/modules/databricks/services/auth/auth.service";
-import { DatabricksSqlService } from "../common/modules/databricks/services/sql/sql.service";
-import { ServingStoreClientService } from "../common/modules/serving-store/services/client/client.service";
-import { assertFailure, success } from "../common/utils/fp-utils";
-import { privateRead } from "../common/utils/private-read";
-import { ExperimentDataSourceService } from "../experiments/application/services/experiment-data-source.service";
-import { GetExperimentTablesUseCase } from "../experiments/application/use-cases/experiment-data/get-experiment-tables";
-import { ExperimentRepository } from "../experiments/core/repositories/experiment.repository";
-import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
-import { TestHarness } from "../test/test-harness";
-import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
-import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { McpCaller } from "./mcp-caller";
-import { MCP_CALL_MESSAGE, McpCalls, UNKNOWN_TARGET, settle } from "./mcp-calls";
-import { MCP_PATH } from "./mcp-routes";
+import { CanAccessGuard } from "../../../../../authorization/can-access.guard";
+import { McpCaller } from "../../../../../authorization/mcp-caller";
+import { ExperimentDataSourceService } from "../../../../../experiments/application/services/experiment-data-source.service";
+import { GetExperimentTablesUseCase } from "../../../../../experiments/application/use-cases/experiment-data/get-experiment-tables";
+import { ExperimentRepository } from "../../../../../experiments/core/repositories/experiment.repository";
+import { startPostHogFlagReceiver } from "../../../../../test/posthog-flag-receiver";
+import { TestHarness } from "../../../../../test/test-harness";
+import { AGENT_LOG_FIELDS, WITHHELD_MESSAGE } from "../../../../config/agent-log-fields";
+import { agentLogClientId, runAsAgent } from "../../../../config/agent-requests";
+import { assertFailure, success } from "../../../../utils/fp-utils";
+import { privateRead } from "../../../../utils/private-read";
+import { DatabricksAuthService } from "../../../databricks/services/auth/auth.service";
+import { DatabricksSqlService } from "../../../databricks/services/sql/sql.service";
+import { ServingStoreClientService } from "../../../serving-store/services/client/client.service";
+import { BetterAuthTokenVerifier } from "../auth/better-auth-token.verifier";
+import { MCP_PATH } from "../auth/mcp-routes";
+import { OperationCatalogue } from "../catalogue/operation-catalogue";
+import { InternalOperationDispatch } from "../dispatch/internal-operation-dispatch";
+import { OPERATION_CANCELLED_STATUS } from "../dispatch/internal-operation-dispatch";
+import { MCP_CALL_MESSAGE, UNKNOWN_TARGET } from "./call-log";
+import { McpCalls, settle } from "./mcp-calls";
 
 const app = TestHarness.App;
 const agent = "https://agent.example.org/oauth-client.json";
@@ -322,6 +325,8 @@ describe("settle", () => {
 
 describe("McpCalls at boot", () => {
   const registry = { tools: [], resources: [], resourceTemplates: [] } as unknown as McpRegistry;
+  const catalogue = () =>
+    new OperationCatalogue(new Map(), app.module.get(InternalOperationDispatch));
   const serving = (build: unknown) =>
     new Map([
       [
@@ -335,9 +340,33 @@ describe("McpCalls at boot", () => {
     ]) as unknown as ModulesContainer;
 
   it("stops the boot when the factory's create hook is no longer callable", async () => {
-    await expect(new McpCalls(registry, serving(null)).onApplicationBootstrap()).rejects.toThrow(
-      /server factory has no create method; written for/,
-    );
+    await expect(
+      new McpCalls(registry, serving(null), catalogue()).install(
+        { catalogue: [], call: vi.fn() },
+        vi.fn(),
+      ),
+    ).rejects.toThrow(/server factory has no create method; written for/);
+  });
+
+  it("refuses a projection provider added after the catalogue is ready", () => {
+    const reads = catalogue();
+    reads.initialize();
+    expect(() => reads.registerProjection(vi.fn())).toThrow("already initialized");
+  });
+
+  it("registers generated basic reads before accepting requests", async () => {
+    const server = new McpServer({ name: "probe", version: "0" });
+    vi.spyOn(server, "registerTool").mockImplementation(() => {
+      throw new Error("Cannot register generated definition");
+    });
+    const reads = app.module.get(OperationCatalogue).reads;
+    await expect(
+      new McpCalls(
+        registry,
+        serving(() => server),
+        catalogue(),
+      ).install({ catalogue: reads, call: vi.fn() }, vi.fn()),
+    ).rejects.toThrow("Cannot register generated definition");
   });
 
   it("stops the boot when the SDK no longer exposes its tool validation hooks", async () => {
@@ -347,7 +376,8 @@ describe("McpCalls at boot", () => {
       new McpCalls(
         registry,
         serving(() => server),
-      ).onApplicationBootstrap(),
+        catalogue(),
+      ).install({ catalogue: [], call: vi.fn() }, vi.fn()),
     ).rejects.toThrow(/has no validateToolInput, validateToolOutput; written for/);
   });
 
@@ -358,7 +388,10 @@ describe("McpCalls at boot", () => {
       return server;
     };
     await expect(
-      new McpCalls(registry, serving(withToolsOnly)).onApplicationBootstrap(),
+      new McpCalls(registry, serving(withToolsOnly), catalogue()).install(
+        { catalogue: [], call: vi.fn() },
+        vi.fn(),
+      ),
     ).rejects.toThrow(
       "McpCalls: the MCP server has no resources/read handler; written for @modelcontextprotocol/server 2.4.0 under @nestjs/mcp 0.0.5",
     );
@@ -368,7 +401,10 @@ describe("McpCalls at boot", () => {
     const withoutTable = () =>
       Object.assign(new McpServer({ name: "probe", version: "0" }), { server: {} });
     await expect(
-      new McpCalls(registry, serving(withoutTable)).onApplicationBootstrap(),
+      new McpCalls(registry, serving(withoutTable), catalogue()).install(
+        { catalogue: [], call: vi.fn() },
+        vi.fn(),
+      ),
     ).rejects.toThrow(/has no _getRequestHandler, _requestHandlers; written for/);
   });
 });
@@ -577,7 +613,7 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
   "MCP call records over the %s revision",
   (revision) => {
     it.each(["list_experiment_tables", "read_experiment_rows"] as const)(
-      "runs one caller lookup and access decision inside the %s deadline",
+      "keeps account lookup and all access checks inside the %s deadline",
       async (name) => {
         const userId = await app.createTestUser();
         const {
@@ -610,15 +646,14 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
           await client.close();
         }
         expect(lookup).toHaveBeenCalledOnce();
-        expect(check).toHaveBeenCalledExactlyOnceWith(
-          userId,
-          { resource: "experiment", action: "read" },
-          id,
-        );
-        expect(signals).toHaveLength(3);
+        // A successful listing rechecks access before release. With no tables,
+        // the row read stops at lookup and has no result to release.
+        const checks = name === "list_experiment_tables" ? 2 : 1;
+        const decision = [userId, { resource: "experiment", action: "read" }, id];
+        expect(check.mock.calls).toEqual(checks === 2 ? [decision, decision] : [decision]);
         expect(signals[0]).toBeInstanceOf(AbortSignal);
-        expect(signals[1]).toBe(signals[0]);
-        expect(signals[2]).toBe(signals[0]);
+        expect(signals).toHaveLength(2 + checks);
+        for (const signal of signals) expect(signal).toBe(signals[0]);
       },
     );
 

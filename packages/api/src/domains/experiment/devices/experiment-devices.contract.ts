@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { firstPartyOnly } from "../../../shared/disclosure.ts";
 import {
   zExperimentDevicePathParam,
   zExperimentDeviceSeries,
@@ -15,7 +16,7 @@ export const experimentDevicesContract = {
     .meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}/devices", successStatus: 200 }))
     .input(zExperimentDevicesQuery)
     .output(zExperimentDevicesOverview),
-  getExperimentDeviceSeries: oc
+  getExperimentDeviceSeries: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",

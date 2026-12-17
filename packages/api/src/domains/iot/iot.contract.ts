@@ -2,6 +2,8 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zDeviceExperimentList,
   zDeviceFirmwareHistory,
@@ -63,7 +65,7 @@ export const iotContract = {
   // Fleet-scoped warehouse facts for the devices overview. The static path
   // segment must be registered before GET /devices/{deviceId} so it can never
   // be read as a device id.
-  getIotFleetMonitoring: oc
+  getIotFleetMonitoring: firstPartyOnly("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
@@ -81,7 +83,7 @@ export const iotContract = {
     .output(zIotDeviceDetail),
   // Pipeline-computed last data arrival; served apart from the device detail so
   // list/detail never wait on the SQL warehouse.
-  getIotDeviceActivity: oc
+  getIotDeviceActivity: firstPartyOnly("device-state")
     .meta(
       openapi({ method: "GET", path: "/api/v1/devices/{deviceId}/activity", successStatus: 200 }),
     )
@@ -90,7 +92,7 @@ export const iotContract = {
   // One warehouse scan for the reported version, split out of the monitoring
   // fan-out so a caller that only needs firmware does not pay for sessions,
   // throughput, battery and measurements too.
-  getDeviceFirmwareHistory: oc
+  getDeviceFirmwareHistory: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -173,7 +175,9 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam.merge(zOnboardDeviceBody))
     .output(zDeviceOnboardingConfig),
-  listDeviceExperiments: oc
+  listDeviceExperiments: basicRead(
+    "Find experiments linked to a device by deviceId, with their status and when each link was added.",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -186,7 +190,7 @@ export const iotContract = {
   // The same resource through the warehouse's eyes: what the device's stored
   // rows claim it fed, windowed. Separate from the binding list above so a
   // cheap relationship read never waits on a warehouse scan.
-  listDeviceObservedExperiments: oc
+  listDeviceObservedExperiments: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",

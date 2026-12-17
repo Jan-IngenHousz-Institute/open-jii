@@ -1,18 +1,22 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, HttpException } from "@nestjs/common";
 
+import { contract } from "@repo/api/contract";
 import { zReadExperimentRowsToolInput } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 
 import { CanAccessGuard } from "../../authorization/can-access.guard";
+import { McpCaller } from "../../authorization/mcp-caller";
+import { OPERATION_CANCELLED_STATUS } from "../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
+import { OperationGuidance } from "../../common/modules/mcp/services/dispatch/operation-guidance";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
 import { privateRead } from "../../common/utils/private-read";
-import { OPERATION_CANCELLED_STATUS } from "../../mcp/internal-operation-dispatch";
-import { McpCaller } from "../../mcp/mcp-caller";
 import { TestHarness } from "../../test/test-harness";
 import { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
 import { GetExperimentDataUseCase } from "../application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { GetExperimentTableColumnsUseCase } from "../application/use-cases/experiment-data/get-experiment-table-columns";
 import { GetExperimentTablesUseCase } from "../application/use-cases/experiment-data/get-experiment-tables";
+import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
 import { ExperimentDataTools } from "./experiment-data.tools";
+import { measurementProjection } from "./measurement-operations";
 
 describe("ExperimentDataTools", () => {
   const app = TestHarness.App;
@@ -57,6 +61,39 @@ describe("ExperimentDataTools", () => {
       ),
     );
   }
+
+  it.each([400, 403, 404, 409, 413, OPERATION_CANCELLED_STATUS, 502, 504])(
+    "preserves the same status and guidance on both row tools for %i",
+    async (status) => {
+      const reader = app.module.get(ReadAgentExperimentDataUseCase);
+      const projected = measurementProjection(reader)(
+        "experiments.getExperimentData",
+        contract.experiments.getExperimentData,
+        "Read rows",
+        "query",
+      );
+      if (typeof projected === "string") throw new Error(projected);
+      const cancelled = status === OPERATION_CANCELLED_STATUS;
+      const result = failure(
+        new AppError("Reader guidance", cancelled ? "READ_CANCELLED" : "READ_FAILED", status),
+      );
+      vi.spyOn(reader, "readRows").mockResolvedValue(result);
+      vi.spyOn(reader, "query").mockResolvedValue(result);
+      for (const call of [
+        () => app.module.get(ExperimentDataTools).readExperimentRows(input, context),
+        () => projected.run({ id, tableName, page: 1, pageSize: 10 }, user, context.signal),
+      ]) {
+        const response = call();
+        await expect(response).rejects.toBeInstanceOf(
+          status < 499 ? OperationGuidance : HttpException,
+        );
+        await expect(response).rejects.toMatchObject({
+          status,
+          message: cancelled ? "The read was cancelled." : "Reader guidance",
+        });
+      }
+    },
+  );
 
   it("looks up at most three schemas at once and keeps the original table order", async () => {
     vi.useFakeTimers();

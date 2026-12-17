@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
+import { basicRead } from "../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zGranteeTeamList,
   zGranteeTeamsPathParams,
@@ -65,7 +67,7 @@ export const organizationContract = {
    * Organizations the caller belongs to, personal workspace included and flagged.
    * Declared on the users domain path because it is a fact about the caller.
    */
-  listMyOrganizations: oc
+  listMyOrganizations: firstPartyOnly("account")
     .meta(openapi({ method: "GET", path: "/api/v1/users/me/organizations", successStatus: 200 }))
     .output(zMyOrganizationList),
   /**
@@ -84,7 +86,9 @@ export const organizationContract = {
    * A private organization answers 404 rather than 403 for non-members: a 403
    * would confirm that an organization with that id exists.
    */
-  getOrganization: oc
+  getOrganization: basicRead(
+    "Look up an organization by ID to see its profile, size and your membership status.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/organizations/{id}", successStatus: 200 }))
     .input(zOrganizationIdPathParam)
     .output(zOrganizationProfile),
@@ -93,7 +97,9 @@ export const organizationContract = {
    * an outsider sees the public rows and a member sees everything they may read.
    * `totals` counts the same access-scoped set the capped rows come from.
    */
-  listOrganizationResources: oc
+  listOrganizationResources: basicRead(
+    "Browse the resources visible to you in one organization and see their totals.",
+  )
     .meta(
       openapi({ method: "GET", path: "/api/v1/organizations/{id}/resources", successStatus: 200 }),
     )
@@ -111,7 +117,7 @@ export const organizationContract = {
    * Owner-only, because deleting is: it answers the same question the delete guard
    * asks, so the danger zone can refuse up front instead of after a confirmation.
    */
-  getOrganizationDeletionBlockers: oc
+  getOrganizationDeletionBlockers: firstPartyOnly("administration")
     .meta(
       openapi({
         method: "GET",
@@ -126,7 +132,7 @@ export const organizationContract = {
    * Answers are cached, so a record can lag ROR by up to a day. 503 when ROR cannot be
    * reached.
    */
-  searchRorOrganizations: oc
+  searchRorOrganizations: firstPartyOnly("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations", successStatus: 200 }))
     .input(zRorSearchQuery)
     .output(zRorSearchResults),
@@ -134,7 +140,7 @@ export const organizationContract = {
    * One ROR record by its identifier, whatever its status, for any signed-in person; 404
    * when ROR does not know it. Cached like the search, and 503 when ROR cannot be reached.
    */
-  getRorOrganization: oc
+  getRorOrganization: firstPartyOnly("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations/{rorId}", successStatus: 200 }))
     .input(zRorIdPathParam)
     .output(zRorOrganization),
@@ -167,7 +173,7 @@ export const organizationContract = {
    * callers want it that way — the teams grid needs a count on every card at once,
    * and a team's own page is a filter over the same answer.
    */
-  listOrganizationTeamGrants: oc
+  listOrganizationTeamGrants: firstPartyOnly("administration")
     .meta(
       openapi({
         method: "GET",
@@ -182,7 +188,9 @@ export const organizationContract = {
    * team can never be granted access outside the organization it belongs to. Gated
    * on `can(share)` like the rest of the sharing surface rather than on membership.
    */
-  listGranteeTeams: oc
+  listGranteeTeams: basicRead(
+    "Find teams eligible to receive access to a resource. Supply its resourceType and ID.",
+  )
     .meta(
       openapi({
         method: "GET",

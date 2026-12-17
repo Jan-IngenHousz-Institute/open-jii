@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zCreateExperimentBody,
@@ -33,15 +34,21 @@ export const experimentContract = {
     )
     .input(zExperimentFilterQuery)
     .output(zExperimentListResponse),
-  listHomeExperiments: oc
+  listHomeExperiments: basicRead(
+    "List the experiments shown on your home page. Set limit to request fewer entries.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/experiments/home", successStatus: 200 }))
     .input(zHomeExperimentsQuery)
     .output(zHomeExperiments),
-  getExperiment: oc
+  getExperiment: basicRead(
+    "Read an experiment by ID, including its status, visibility and linked workbook and version IDs.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}", successStatus: 200 }))
     .input(zExperimentIdPathParam)
     .output(zExperiment),
-  getExperimentAccess: oc
+  getExperimentAccess: basicRead(
+    "Check your membership and available actions for an experiment before requesting its data.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}/access", successStatus: 200 }))
     .input(zExperimentIdPathParam)
     .output(zExperimentAccess),

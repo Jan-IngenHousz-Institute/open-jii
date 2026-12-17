@@ -5,7 +5,7 @@ import type { McpContext } from "@nestjs/mcp";
 import { zWhoAmIInput, zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
+import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
 import { ListMyOrganizationsUseCase } from "../../organizations/application/use-cases/list-my-organizations/list-my-organizations";
 
 @Injectable()
