@@ -706,6 +706,25 @@ export class ExperimentDataRepository {
     }
 
     const referenceOf = (name: string) => this.contributorReference(name, columnsResult.value);
+    const deviceOwner = (name: string) =>
+      this.typedReference(
+        name,
+        columnsResult.value,
+        WellKnownColumnTypes.DEVICE,
+      )?.field?.toLowerCase() === "owner";
+    const deviceOwnerRead = [
+      ...projected,
+      ...(filters ?? []).map((filter) => filter.column),
+      ...(orderBy ? [orderBy] : []),
+    ].find(deviceOwner);
+    if (deviceOwnerRead !== undefined) {
+      return failure(
+        AppError.badRequest(
+          `Contributors are anonymized in this experiment, so '${deviceOwnerRead}' cannot be read; ` +
+            "a device's owner shows as the contributor pseudonym in the device column",
+        ),
+      );
+    }
 
     const contributorOrder = aggregation?.functions?.find(
       (item) => item.orderColumn !== undefined && referenceOf(item.orderColumn) !== undefined,
@@ -763,14 +782,21 @@ export class ExperimentDataRepository {
     name: string,
     columns: SchemaDataDto["columns"],
   ): { column: string; field?: string } | undefined {
-    const contributorNamed = (candidate: string) =>
+    return this.typedReference(name, columns, WellKnownColumnTypes.CONTRIBUTOR);
+  }
+
+  private typedReference(
+    name: string,
+    columns: SchemaDataDto["columns"],
+    type: string,
+  ): { column: string; field?: string } | undefined {
+    const columnNamed = (candidate: string) =>
       columns.find(
         (column) =>
-          column.name.toLowerCase() === candidate.toLowerCase() &&
-          column.type_text === WellKnownColumnTypes.CONTRIBUTOR,
+          column.name.toLowerCase() === candidate.toLowerCase() && column.type_text === type,
       )?.name;
 
-    const whole = contributorNamed(name);
+    const whole = columnNamed(name);
     if (whole !== undefined) {
       return { column: whole };
     }
@@ -779,7 +805,7 @@ export class ExperimentDataRepository {
     }
 
     const dot = name.indexOf(".");
-    const column = dot === -1 ? undefined : contributorNamed(name.slice(0, dot));
+    const column = dot === -1 ? undefined : columnNamed(name.slice(0, dot));
     return column === undefined ? undefined : { column, field: name.slice(dot + 1) };
   }
 

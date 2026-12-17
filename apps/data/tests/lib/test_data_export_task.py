@@ -13,7 +13,7 @@ import pytest
 from openjii.helpers import TableMetadataNotFound
 from openpyxl import load_workbook
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col
+from pyspark.sql.functions import col, lit, struct
 
 _TASK_PATH = Path(__file__).parents[2] / "src/tasks/data_export_task.py"
 _NAMES = {
@@ -28,7 +28,9 @@ _NAMES = {
     "build_manifest",
     "is_part_file",
     "CONTRIBUTOR_STRUCT_FIELDS",
+    "DEVICE_STRUCT_FIELDS",
     "_is_contributor_field",
+    "_is_device_field",
     "_contributor_pseudonym",
     "_anonymize_annotation",
     "anonymize_contributors",
@@ -45,6 +47,7 @@ _USER_ID = "0b5c5c9e-5f7a-4d0e-9a51-6b0e3c3a1f01"
 _PSEUDONYM = "Contributor-AC2F1B"
 
 _CONTRIBUTOR = "STRUCT<id: STRING, name: STRING, avatar: STRING>"
+_DEVICE = "STRUCT<id: STRING, serial_number: STRING, owner: STRING, status: STRING, device_type: STRING>"
 _ANNOTATIONS = """ARRAY<STRUCT<id: STRING, rowId: STRING, type: STRING,
     content: STRUCT<text: STRING, flagType: STRING>, createdBy: STRING, createdByName: STRING,
     createdAt: TIMESTAMP, updatedAt: TIMESTAMP>>"""
@@ -99,6 +102,46 @@ def test_an_experiment_id_reaches_the_pseudonym_as_a_value_not_as_sql(task, spar
     assert row.contributor.id == "Contributor-57AC94"
 
 
+def test_an_anonymized_export_pseudonymizes_only_device_owners(task, spark: SparkSession) -> None:
+    source = spark.createDataFrame(
+        [
+            (
+                1,
+                (_USER_ID, "Ada", "ada.png"),
+                ("dev-1", "serial", _USER_ID, "active", "sensor"),
+                (_USER_ID, "note"),
+            ),
+            (2, None, ("dev-2", "serial-2", None, "inactive", "sensor"), (None, "other")),
+            (3, None, None, (_USER_ID, "third")),
+        ],
+        f"row INT, contributor {_CONTRIBUTOR}, device {_DEVICE}, other STRUCT<owner: STRING, note: STRING>",
+    )
+
+    rows = task["anonymize_contributors"](source, _EXPERIMENT_ID).orderBy("row").collect()
+
+    assert rows[0].device.asDict() == {
+        "id": "dev-1",
+        "serial_number": "serial",
+        "owner": rows[0].contributor.id,
+        "status": "active",
+        "device_type": "sensor",
+    }
+    assert rows[0].device.owner == _PSEUDONYM
+    assert rows[1].device.asDict() == {
+        "id": "dev-2",
+        "serial_number": "serial-2",
+        "owner": None,
+        "status": "inactive",
+        "device_type": "sensor",
+    }
+    assert rows[2].device is None
+    assert [row.other.asDict() for row in rows] == [
+        {"owner": _USER_ID, "note": "note"},
+        {"owner": None, "note": "other"},
+        {"owner": _USER_ID, "note": "third"},
+    ]
+
+
 @pytest.fixture
 def export_rows(spark: SparkSession) -> DataFrame:
     created = datetime(2026, 11, 21, 12)
@@ -121,7 +164,16 @@ def export_rows(spark: SparkSession) -> DataFrame:
 def test_snapshot_applies_the_export_setting_to_both_annotation_columns_without_a_contributor_column(
     task, spark: SparkSession, export_rows: DataFrame, anonymize: bool, tmp_path: Path, monkeypatch
 ) -> None:
-    source = export_rows.withColumn("payload_annotations", col("annotations"))
+    source = export_rows.withColumn("payload_annotations", col("annotations")).withColumn(
+        "device",
+        struct(
+            lit("dev-1").alias("id"),
+            lit("serial").alias("serial_number"),
+            lit(_USER_ID).alias("owner"),
+            lit("active").alias("status"),
+            lit("sensor").alias("device_type"),
+        ),
+    )
     monkeypatch.setitem(task, "spark", spark)
     monkeypatch.setitem(task, "EXPERIMENT_ID", _EXPERIMENT_ID)
     monkeypatch.setitem(task, "ANONYMIZE_CONTRIBUTORS", anonymize)
@@ -134,7 +186,11 @@ def test_snapshot_applies_the_export_setting_to_both_annotation_columns_without_
     if anonymize:
         for name in ("annotations", "payload_annotations"):
             expected[0][name][0].update(createdBy=_PSEUDONYM, createdByName=_PSEUDONYM)
-    assert [row.asDict(recursive=True) for row in snapshot.orderBy("sample_count").collect()] == expected
+        for row in expected:
+            row["device"]["owner"] = _PSEUDONYM
+    actual = [row.asDict(recursive=True) for row in snapshot.orderBy("sample_count").collect()]
+    assert all(row["device"]["owner"] == (_PSEUDONYM if anonymize else _USER_ID) for row in actual)
+    assert actual == expected
 
 
 def _read_export(spark: SparkSession, export_format: str, output: Path) -> list[dict[str, Any]]:

@@ -173,6 +173,54 @@ describe("ContributorAnonymizerService", () => {
       );
     });
 
+    it("pseudonymises device owners with the contributor pseudonym while preserving other fields", () => {
+      const deviceColumn = { name: "device", type_text: WellKnownColumnTypes.DEVICE };
+      const device = {
+        id: "d1",
+        serial_number: "serial",
+        owner: "u1",
+        status: "active",
+        device_type: "sensor",
+      };
+      const rows = [
+        {
+          device: JSON.stringify(device),
+          contributor: JSON.stringify({ id: "u1", name: "Alice", avatar: null }),
+        },
+        { device: JSON.stringify({ ...device, owner: null }), contributor: null },
+      ];
+      const experiment = { id: "exp-1", anonymizeContributors: true };
+      const out = service.anonymizeRows(rows, [deviceColumn, contributorColumn], experiment);
+      const contributor = JSON.parse(out[0].contributor ?? "") as { id: string };
+      expect(JSON.parse(out[0].device ?? "")).toEqual({ ...device, owner: contributor.id });
+      expect(contributor.id).toBe(service.pseudonymFor("exp-1", "u1"));
+      expect(JSON.parse(out[1].device ?? "")).toEqual({ ...device, owner: null });
+      expect(
+        service.anonymizeRows(rows, [deviceColumn], {
+          ...experiment,
+          anonymizeContributors: false,
+        }),
+      ).toBe(rows);
+    });
+
+    it("nulls unreadable device cells and warns once", () => {
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const rows = [{ device: '{"owner":"u1"' }, { device: '"u1"' }, { device: '{"owner":42}' }];
+      const out = service.anonymizeRows(
+        rows,
+        [{ name: "device", type_text: WellKnownColumnTypes.DEVICE }],
+        {
+          id: "exp-1",
+          anonymizeContributors: true,
+        },
+      );
+      expect(out).toEqual([{ device: null }, { device: null }, { device: null }]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ experimentId: "exp-1", cells: 3 }),
+      );
+    });
+
     it("returns a fresh array — does not mutate the caller's row objects", () => {
       const original = JSON.stringify({ id: "u1", name: "Alice", avatar: "" });
       const rows = [{ contributor: original }];
@@ -220,6 +268,36 @@ describe("ContributorAnonymizerService", () => {
       expect(parsed.name).toBe(pseudo);
       expect(parsed.id).not.toBe("u1");
       expect(parsed.avatar).toBeNull();
+    });
+
+    it("pseudonymises device structs but preserves plain labels", () => {
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const device = {
+        id: "d1",
+        serial_number: "serial",
+        owner: "u1",
+        status: "active",
+        device_type: "sensor",
+      };
+      const values = [
+        JSON.stringify(device),
+        "serial",
+        '"serial"',
+        ' {"owner":"u1"',
+        '{"owner":42}',
+      ];
+      const out = service.anonymizeDistinctValues(values, WellKnownColumnTypes.DEVICE, {
+        id: "exp-1",
+        anonymizeContributors: true,
+      });
+      expect(JSON.parse(out[0] as string)).toEqual({
+        ...device,
+        owner: service.pseudonymFor("exp-1", "u1"),
+      });
+      expect(out.slice(1)).toEqual(values.slice(1, 3));
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ experimentId: "exp-1", cells: 2 }),
+      );
     });
 
     it("leaves a non-string distinct value untouched", () => {
