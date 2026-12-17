@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 
-import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/organization/organization.schema";
 
 import type { Result } from "../../../../common/utils/fp-utils";
 import { ROR_PORT } from "../../../core/ports/ror.port";

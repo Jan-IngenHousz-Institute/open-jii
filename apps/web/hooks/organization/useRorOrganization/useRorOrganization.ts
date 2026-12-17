@@ -18,9 +18,9 @@ export function useRorOrganization(
   const input = { rorId: rorId ?? "" };
 
   return useQuery(
-    orpc.ror.getRorOrganization.queryOptions({
+    orpc.organizations.getRorOrganization.queryOptions({
       input,
-      queryKey: withPrincipal(orpc.ror.getRorOrganization.queryKey({ input }), userId),
+      queryKey: withPrincipal(orpc.organizations.getRorOrganization.queryKey({ input }), userId),
       retry: false,
       enabled: rorId !== null && !isSessionPending,
       ...(reloadInBackground
