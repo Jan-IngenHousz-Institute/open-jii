@@ -35,7 +35,8 @@ import { Card } from "@repo/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 
 import { BlockActions, useBlockView, usePairedTabs } from "../block-layout";
-import { LayoutSection, ResizeHandle } from "../resize-handle";
+import { LayoutSection } from "../layout-preferences";
+import { ResizeHandle } from "../resize-handle";
 import type { ChartClickHandler } from "./output-cell-charts";
 import { ExpandedChart } from "./output-cell-charts";
 import { renderDataTable } from "./output-cell-render-data";

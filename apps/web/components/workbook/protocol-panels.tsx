@@ -9,7 +9,8 @@ import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
 import { useBlockView } from "./block-layout";
-import { LayoutScope, ResizeHandle, useLayoutFlag } from "./resize-handle";
+import { LayoutScope, useLayoutFlag } from "./layout-preferences";
+import { ResizeHandle } from "./resize-handle";
 
 export function useInspectorVisibility(issueCount = 0) {
   const scope = useContext(LayoutScope);

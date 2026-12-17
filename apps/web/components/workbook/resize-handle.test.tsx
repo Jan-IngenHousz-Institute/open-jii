@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, userEvent } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-import { LayoutScope, ResizeHandle, useLayoutFlag, useLayoutPreferences } from "./resize-handle";
+import { LayoutScope, useLayoutFlag, useLayoutPreferences } from "./layout-preferences";
+import { ResizeHandle } from "./resize-handle";
 
 function Panels({ name, visible = true }: { name: string | null; visible?: boolean }) {
   const scope = useLayoutPreferences(name);

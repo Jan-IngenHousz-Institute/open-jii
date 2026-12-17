@@ -12,7 +12,7 @@ import { useTranslation } from "@repo/i18n";
 import { Card } from "@repo/ui/components/card";
 import { readThemeColor } from "@repo/ui/components/charts/utils";
 
-import { LayoutSection } from "../resize-handle";
+import { LayoutSection } from "../layout-preferences";
 import { ResizablePlot } from "./resizable-plot";
 
 const CHANNEL_KEYS = {

@@ -8,7 +8,8 @@ import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
-import { LayoutSection, ResizeHandle } from "./resize-handle";
+import { LayoutSection } from "./layout-preferences";
+import { ResizeHandle } from "./resize-handle";
 
 export const OutlineContext = createContext<{ collapsed: boolean; toggle: () => void } | null>(
   null,
@@ -96,6 +97,52 @@ export function BlockActions({ output = false }: { output?: boolean }) {
   );
 }
 
+// Keep the dialog in place so CodeMirror and Plotly retain their state.
+// The returned cleanup restores the workbook and global shortcuts on exit.
+function isolateBlock(node: HTMLElement, exit: () => void) {
+  const siblings: HTMLElement[] = [];
+  function isolate(element: Node) {
+    if (!(element instanceof HTMLElement) || element.inert || element.contains(node)) return;
+    // Radix puts the toast viewport inside a region. Keep announcements and
+    // toast actions available while the rest of the workbook is inactive.
+    if (element.matches("[aria-live]") || element.querySelector("[data-toast-viewport]")) return;
+    siblings.push(element);
+    element.inert = true;
+  }
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes) change.addedNodes.forEach(isolate);
+  });
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    if (parent === document.body) break;
+    Array.from(parent.children).forEach(isolate);
+    // A long workbook progressively mounts sibling cells while the view is open.
+    // Watch direct children only, leaving portal layers on document.body alone.
+    observer.observe(parent, { childList: true });
+  }
+  const overflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  // A click on a plot can move focus to body, outside the dialog.
+  document.body.dataset.shortcutsBlocked = "";
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    // Portaled menus and dialogs handle their own Escape first.
+    if (event.target !== document.body && !node.contains(event.target as Node)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    exit();
+  };
+  document.addEventListener("keydown", onEscape);
+  return () => {
+    document.removeEventListener("keydown", onEscape);
+    observer.disconnect();
+    siblings.forEach((el) => {
+      el.inert = false;
+    });
+    document.body.style.overflow = overflow;
+    delete document.body.dataset.shortcutsBlocked;
+  };
+}
+
 interface BlockLayoutProps {
   id: string;
   source: ReactNode;
@@ -103,8 +150,6 @@ interface BlockLayoutProps {
   outputOnly: boolean;
 }
 
-// The same editor and plot stay mounted through each layout change. Portaling
-// a second tree would lose selection, undo history, and the current plot range.
 export function BlockLayout({ id, source, output, outputOnly }: BlockLayoutProps) {
   const { t } = useTranslation("workbook");
   const [openedFromOutput, setOpenedFromOutput] = useState(false);
@@ -128,47 +173,7 @@ export function BlockLayout({ id, source, output, outputOnly }: BlockLayoutProps
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !full) return;
-    const siblings: HTMLElement[] = [];
-    function isolate(element: Node) {
-      if (!(element instanceof HTMLElement) || element.inert || element.contains(node)) return;
-      // Radix puts the toast viewport inside a region. Keep announcements and
-      // toast actions available while the rest of the workbook is inactive.
-      if (element.matches("[aria-live]") || element.querySelector("[data-toast-viewport]")) return;
-      siblings.push(element);
-      element.inert = true;
-    }
-    const observer = new MutationObserver((changes) => {
-      for (const change of changes) change.addedNodes.forEach(isolate);
-    });
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      if (parent === document.body) break;
-      Array.from(parent.children).forEach(isolate);
-      // A long workbook progressively mounts sibling cells while the view is open.
-      // Watch direct children only, leaving portal layers on document.body alone.
-      observer.observe(parent, { childList: true });
-    }
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    // A click on a plot can move focus to body, outside the dialog.
-    document.body.dataset.shortcutsBlocked = "";
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      // Portaled menus and dialogs handle their own Escape first.
-      if (event.target !== document.body && !node.contains(event.target as Node)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setSelected("workbook");
-    };
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("keydown", onEscape);
-      observer.disconnect();
-      siblings.forEach((el) => {
-        el.inert = false;
-      });
-      document.body.style.overflow = overflow;
-      delete document.body.dataset.shortcutsBlocked;
-    };
+    return isolateBlock(node, () => setSelected("workbook"));
   }, [full]);
   useLayoutEffect(() => {
     if (full)

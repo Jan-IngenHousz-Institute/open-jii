@@ -1,100 +1,11 @@
 "use client";
 
 import { GripVertical } from "lucide-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import type { ReactNode } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef } from "react";
 
 import { cn } from "@repo/ui/lib/utils";
 
-interface LayoutPreferences {
-  prefix: string;
-  persistent: boolean;
-  memory: Map<string, number | undefined>;
-}
-
-export const LayoutScope = createContext<LayoutPreferences | null>(null);
-
-// The fallback belongs to the mounted workbook, so a hidden panel can restore
-// its size even if local storage is unavailable or the workbook has no ID yet.
-export function useLayoutPreferences(key: string | null) {
-  return useMemo<LayoutPreferences>(
-    () => ({ prefix: key ?? "", persistent: !!key, memory: new Map() }),
-    [key],
-  );
-}
-
-export function LayoutSection({ id, children }: { id: string; children: ReactNode }) {
-  const parent = useContext(LayoutScope);
-  const scope = useMemo(
-    () => parent && { ...parent, prefix: parent.prefix + ":" + id },
-    [parent, id],
-  );
-  return <LayoutScope.Provider value={scope}>{children}</LayoutScope.Provider>;
-}
-
-function readSize(scope: LayoutPreferences | null, id: string) {
-  if (!scope) return;
-  const key = scope.prefix + ":" + id;
-  if (!scope.persistent || scope.memory.has(key)) return scope.memory.get(key);
-  try {
-    const value = localStorage.getItem(key);
-    return value && Number.isFinite(Number(value)) ? Number(value) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function storeSize(scope: LayoutPreferences | null, id: string, value?: number) {
-  if (!scope) return;
-  const key = scope.prefix + ":" + id;
-  if (scope.persistent) {
-    try {
-      if (value === undefined) localStorage.removeItem(key);
-      else localStorage.setItem(key, String(value));
-      scope.memory.delete(key);
-      return;
-    } catch {
-      // A blocked write must also override any older value we can still read.
-    }
-  }
-  scope.memory.set(key, value);
-}
-
-const flagChanged = "openjii:workbook-layout-change";
-
-function subscribe(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener(flagChanged, listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(flagChanged, listener);
-  };
-}
-
-export function useLayoutFlag(scope: LayoutPreferences | null, id: string) {
-  const stored = useSyncExternalStore(
-    subscribe,
-    () => readSize(scope, id) === 1,
-    () => false,
-  );
-  const [standalone, setStandalone] = useState(false);
-  const toggle = useCallback(() => {
-    if (!scope) return setStandalone((value) => !value);
-    storeSize(scope, id, stored ? 0 : 1);
-    // Browsers send storage events only to other tabs.
-    window.dispatchEvent(new Event(flagChanged));
-  }, [scope, id, stored]);
-  return [scope ? stored : standalone, toggle] as const;
-}
+import { LayoutScope, readSize, storeSize } from "./layout-preferences";
 
 interface ResizeHandleProps {
   label: string;
@@ -123,72 +34,42 @@ export function ResizeHandle({
   const scope = useContext(LayoutScope);
   const horizontal = axis === "x";
 
+  const direction = side === "before" ? 1 : -1;
+  const drag = useRef<{ id: number; start: number; initial: number; current: number } | null>(null);
+  const position = horizontal ? "clientX" : "clientY";
+  const dimension = horizontal ? "width" : "height";
+  const sibling = side === "before" ? "previousElementSibling" : "nextElementSibling";
+  const clamp = useCallback((n: number) => Math.round(Math.max(min, Math.min(max, n))), [min, max]);
+
   useLayoutEffect(() => {
     const handle = ref.current;
     const container = handle?.parentElement;
-    const pane = side === "before" ? handle?.previousElementSibling : handle?.nextElementSibling;
+    const pane = handle?.[sibling];
     if (!container || !pane) return;
-    const direction = side === "before" ? 1 : -1;
-    const clamp = (n: number) => Math.round(Math.max(min, Math.min(max, n)));
-    const size = () => {
-      const box = pane.getBoundingClientRect();
-      return horizontal ? box.width : box.height;
-    };
-    const report = () => handle.setAttribute("aria-valuenow", String(clamp(size())));
-    const apply = (value?: number) => {
-      if (value === undefined) container.style.removeProperty(variable);
-      else container.style.setProperty(variable, clamp(value) + "px");
-    };
-    const commit = (value?: number) => {
-      apply(value);
-      storeSize(scope, storageId, value === undefined ? undefined : clamp(value));
-      report();
-    };
+    const saved = readSize(scope, storageId);
+    if (saved !== undefined) container.style.setProperty(variable, clamp(saved) + "px");
 
-    apply(readSize(scope, storageId));
+    const report = () => {
+      handle.setAttribute("aria-valuenow", String(clamp(pane.getBoundingClientRect()[dimension])));
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(pane);
-    const position = (event: PointerEvent) => (horizontal ? event.clientX : event.clientY);
-    let drag: { id: number; start: number; initial: number; current: number } | undefined;
-    handle.onpointerdown = (event) => {
-      if (event.button !== 0 || !event.isPrimary) return;
-      event.preventDefault();
-      handle.focus({ preventScroll: true });
-      handle.setPointerCapture(event.pointerId);
-      const initial = size();
-      drag = { id: event.pointerId, start: position(event), initial, current: initial };
-    };
-    handle.onpointermove = (event) => {
-      if (drag?.id !== event.pointerId) return;
-      drag.current = drag.initial + direction * (position(event) - drag.start);
-      apply(drag.current);
-    };
-    handle.onlostpointercapture = () => {
-      if (drag && drag.current !== drag.initial) commit(drag.current);
-      drag = undefined;
-    };
-    handle.ondblclick = () => commit();
-    handle.onkeydown = (event) => {
-      const step = event.shiftKey ? 80 : 16;
-      if (event.key === "Enter") commit();
-      else if (event.key === "Home") commit(min);
-      else if (event.key === "End") commit(max);
-      else if (event.key === (horizontal ? "ArrowLeft" : "ArrowUp"))
-        commit(size() - direction * step);
-      else if (event.key === (horizontal ? "ArrowRight" : "ArrowDown"))
-        commit(size() + direction * step);
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
     return () => {
       observer.disconnect();
-      handle.onpointerdown = handle.onpointermove = handle.onlostpointercapture = null;
-      handle.ondblclick = handle.onkeydown = null;
+      drag.current = null;
       container.style.removeProperty(variable);
     };
-  }, [horizontal, scope, storageId, min, max, side, variable]);
+  }, [scope, storageId, variable, dimension, sibling, clamp]);
+
+  function commit(value?: number) {
+    const container = ref.current?.parentElement;
+    if (!container) return;
+    const size = value === undefined ? undefined : clamp(value);
+    if (size === undefined) container.style.removeProperty(variable);
+    else container.style.setProperty(variable, size + "px");
+    storeSize(scope, storageId, size);
+  }
 
   return (
     <div
@@ -200,6 +81,42 @@ export function ResizeHandle({
       aria-orientation={horizontal ? "vertical" : "horizontal"}
       aria-valuemin={min}
       aria-valuemax={max}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        const handle = event.currentTarget;
+        const initial = handle[sibling]?.getBoundingClientRect()[dimension];
+        if (initial === undefined) return;
+        event.preventDefault();
+        handle.focus({ preventScroll: true });
+        handle.setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, start: event[position], initial, current: initial };
+      }}
+      onPointerMove={(event) => {
+        const active = drag.current;
+        if (active?.id !== event.pointerId) return;
+        active.current = clamp(active.initial + direction * (event[position] - active.start));
+        event.currentTarget.parentElement?.style.setProperty(variable, active.current + "px");
+      }}
+      onLostPointerCapture={(event) => {
+        const active = drag.current;
+        if (active?.id !== event.pointerId) return;
+        if (active.current !== active.initial) commit(active.current);
+        drag.current = null;
+      }}
+      onDoubleClick={() => commit()}
+      onKeyDown={(event) => {
+        const step = direction * (event.shiftKey ? 80 : 16);
+        const size = event.currentTarget[sibling]?.getBoundingClientRect()[dimension];
+        if (size === undefined) return;
+        if (event.key === "Enter") commit();
+        else if (event.key === "Home") commit(min);
+        else if (event.key === "End") commit(max);
+        else if (event.key === (horizontal ? "ArrowLeft" : "ArrowUp")) commit(size - step);
+        else if (event.key === (horizontal ? "ArrowRight" : "ArrowDown")) commit(size + step);
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       className={cn(
         "text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-ring flex shrink-0 touch-none select-none items-center justify-center self-stretch rounded focus-visible:ring-2",
         horizontal ? "w-4 cursor-col-resize" : "h-4 cursor-row-resize",
