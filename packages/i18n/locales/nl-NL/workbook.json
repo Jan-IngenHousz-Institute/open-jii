@@ -23,6 +23,8 @@
     "publishVersionUpToDate": "De nieuwste versie komt al overeen met het concept.",
     "versionPublished": "Versie {{version}} gepubliceerd. Experimenten met een oudere versie kunnen nu overstappen op de nieuwe versie.",
     "unsavedProtocols": "Sla de protocolwijzigingen op of corrigeer ze voordat u publiceert.",
+    "missingMacro": "De macro in cel {{cell}} ontbreekt. Vervang of verwijder de cel in het concept van het werkboek voordat u publiceert.",
+    "missingProtocol": "Het protocol in cel {{cell}} ontbreekt. Vervang of verwijder de cel in het concept van het werkboek voordat u publiceert.",
     "publishVersionFailed": "Kon geen versie publiceren",
     "publishVersionConfirmTitle": "Versie {{version}} publiceren?",
     "publishVersionConfirmBody": "Hiermee legt u het huidige concept vast als versie {{version}}. Elk experiment behoudt de huidige versie. Beheerders van experimenten met een oudere versie kunnen een melding krijgen als ze toegang hebben tot dit werkboek.",

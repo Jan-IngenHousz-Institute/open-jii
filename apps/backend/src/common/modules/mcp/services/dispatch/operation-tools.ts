@@ -7,7 +7,6 @@ import {
   HttpException,
   Inject,
   Injectable,
-  Optional,
 } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
 import type { McpContext } from "@nestjs/mcp";
@@ -20,12 +19,14 @@ import { zIdempotencyKey } from "@repo/api/shared/revision";
 import { API_READ, MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { errorStatus } from "../../../../utils/openapi-compat";
-import { apiGrant } from "../auth/api-grant";
+import { ApiGrantService } from "../auth/api-grant";
 import { McpIdentity } from "../auth/mcp-tokens";
 import { McpCalls } from "../calls/mcp-calls";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import type { PublishedOperation } from "../catalogue/published-api";
 import type { WriteOutcome } from "../catalogue/write-receipt";
+import { MCP_AGENT_WRITES } from "./agent-write.port";
+import type { AgentWritePort } from "./agent-write.port";
 import { digest } from "./digest";
 import {
   ConfirmedWriteFailure,
@@ -74,37 +75,6 @@ const callInput = z.strictObject({
 });
 const callOutput = z.object({ result: z.unknown() });
 
-interface WriteGrant {
-  userId: string;
-  clientId: string;
-  clientName: string;
-  grantId: string;
-  grantVersion: number;
-  writePolicyVersion: number;
-}
-
-export const MCP_CHANGE_STORE = "MCP_CHANGE_STORE";
-
-/**
- * Atomically reserve (userId, clientId, operation, idempotencyKey). A pending reservation
- * or a finished change with the same key conflicts. No private response is replayed.
- */
-export interface McpChangeStore {
-  begin(
-    data: WriteGrant & {
-      operation: string;
-      idempotencyKey?: string;
-      requestId: string;
-      requestHash: string;
-    },
-    signal?: AbortSignal,
-  ): Promise<{ writeId: string }>;
-  finish(
-    writeId: string,
-    result: { outcome: "succeeded" | "partial" } | { outcome: "failed"; notSent?: true },
-  ): Promise<void>;
-}
-
 @Injectable()
 export class OperationTools {
   constructor(
@@ -112,7 +82,8 @@ export class OperationTools {
     private readonly operations: OperationCatalogue,
     private readonly dispatch: InternalOperationDispatch,
     private readonly calls: McpCalls,
-    @Optional() @Inject(MCP_CHANGE_STORE) private readonly store?: McpChangeStore,
+    readonly grants: ApiGrantService,
+    @Inject(MCP_AGENT_WRITES) private readonly store: AgentWritePort,
   ) {}
   get catalogue() {
     return this.operations.reads;
@@ -122,7 +93,7 @@ export class OperationTools {
   async find({ query }: z.infer<typeof findInput>, context: McpContext) {
     if (context.authInfo?.scopes.includes(API_READ)) {
       const principal = await this.caller.resolve(context);
-      const grant = await apiGrant(context.authInfo, context.signal);
+      const grant = await this.grants.require(context.authInfo, context.signal);
       if (grant.userId !== principal.id) throw new ForbiddenException();
       return {
         operations: this.operations.find(query, grant),
@@ -159,11 +130,9 @@ export class OperationTools {
       );
     };
     if (signal.aborted) throw stopped();
-    let cancel!: () => void;
-    const aborted = new Promise<never>((_, reject) => {
-      cancel = () => reject(stopped());
-      signal.addEventListener("abort", cancel, { once: true });
-    });
+    const { promise: aborted, reject } = Promise.withResolvers<never>();
+    const cancel = () => reject(stopped());
+    signal.addEventListener("abort", cancel, { once: true });
     try {
       const action =
         operation && auth
@@ -194,7 +163,7 @@ export class OperationTools {
     this.calls.nameOperation(name);
     const principal = await this.caller.resolve(context);
     const verify = async () => {
-      const grant = await apiGrant(auth, signal);
+      const grant = await this.grants.require(auth, signal);
       if (principal.id !== grant.userId || (operation.mutation && !grant.write))
         throw new ForbiddenException();
       return grant;
@@ -230,7 +199,6 @@ export class OperationTools {
       return { result, ...metadata };
     }
     const store = this.store;
-    if (!store) throw new ForbiddenException();
     const requestId = randomUUID();
     const attempt = await store.begin(
       {

@@ -1,6 +1,5 @@
 import type { RouterContract } from "@orpc/contract";
 import { getOpenAPIMeta } from "@orpc/openapi";
-import { OpenAPILinkCodec } from "@orpc/openapi/standard";
 
 import { contract } from "@repo/api/contract";
 
@@ -13,13 +12,12 @@ export function readCoverage(
   bindings: ReadonlyMap<string, boolean>,
   router: RouterContract = contract,
 ) {
-  const codec = new OpenAPILinkCodec<Record<string, never>>(router);
   return contractOperations(router)
     .map((entry) => {
       const { name, procedure } = entry;
       const route = getOpenAPIMeta(procedure);
       const method = route?.method ?? "unknown";
-      const candidate = assessRead(entry, codec, project, router);
+      const candidate = assessRead(entry, project, router);
       const row = { name, method, path: route?.path };
       if (typeof candidate === "string") {
         const meta: unknown = procedure["~orpc"].meta;

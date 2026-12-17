@@ -15,7 +15,7 @@ it("treats both measurement reads as queries and starting an export as a change"
 
 it("distinguishes a published query outside basic reads from a browser-only query", () => {
   const { listExports } = contract.experiments;
-  const { listAgentWrites } = contract.agentChanges;
+  const { listAgentWrites } = contract.agentWrites;
   expect(isQuery(listExports)).toBe(true);
   expect(isPublished(listExports)).toBe(true);
   expect(isQuery(listAgentWrites)).toBe(true);

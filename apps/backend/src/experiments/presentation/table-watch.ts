@@ -5,10 +5,10 @@ import type { McpServing } from "@nestjs/mcp";
 import { contract } from "@repo/api/contract";
 import { zExperimentTablesEvent } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { zExperimentIdPathParam } from "@repo/api/domains/experiment/experiment.schema";
-import { isPublished } from "@repo/api/shared/publication";
+import { isDelegable } from "@repo/api/shared/publication";
 
 import type { McpCaller } from "../../authorization/mcp-caller";
-import { apiGrant } from "../../common/modules/mcp/services/auth/api-grant";
+import type { ApiGrant, ApiGrantService } from "../../common/modules/mcp/services/auth/api-grant";
 import type { McpCalls, Settled } from "../../common/modules/mcp/services/calls/mcp-calls";
 import type { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
 import type { WatchExperimentTablesUseCase } from "../application/use-cases/experiment-data/watch-experiment-tables";
@@ -25,6 +25,7 @@ const exits = {
 type Exit = keyof typeof exits;
 
 export interface TableWatch {
+  grants: Pick<ApiGrantService, "require">;
   calls: Pick<McpCalls, "note">;
   caller: Pick<McpCaller, "resolve">;
   dataSource: Pick<ExperimentDataSourceService, "sourceFor">;
@@ -36,9 +37,9 @@ export function registerTableWatch(
   server: McpServer,
   serving: McpServing,
   deps: TableWatch,
-  grant: Awaited<ReturnType<typeof apiGrant>>,
+  grant: ApiGrant,
 ) {
-  if (!isPublished(contract.experiments.watchExperimentTables)) return;
+  if (!isDelegable(contract.experiments.watchExperimentTables)) return;
   const { authInfo, requestInfo } = serving;
   if (serving.transport !== "http" || serving.era !== "modern" || !authInfo || !requestInfo) return;
   const expiry = (authInfo.expiresAt ?? 0) * 1000;
@@ -70,7 +71,7 @@ export function registerTableWatch(
         if (!active()) return false;
         const actor = await deps.caller.resolve({ authInfo });
         if (!active() || actor.id !== grant.userId) return false;
-        const current = await apiGrant(authInfo, signal);
+        const current = await deps.grants.require(authInfo, signal);
         if (
           !active() ||
           current.userId !== grant.userId ||
@@ -129,10 +130,8 @@ export async function watchUntilStopped(
   follow: () => Promise<Exit>,
 ): Promise<Exit> {
   if (signal.aborted) return "STOPPED";
-  let interrupt!: () => void;
-  const stopped = new Promise<Exit>((resolve) => {
-    interrupt = () => resolve(signal.reason === "INTERRUPTED" ? "INTERRUPTED" : "STOPPED");
-  });
+  const { promise: stopped, resolve } = Promise.withResolvers<Exit>();
+  const interrupt = () => resolve(signal.reason === "INTERRUPTED" ? "INTERRUPTED" : "STOPPED");
   signal.addEventListener("abort", interrupt, { once: true });
   try {
     return await Promise.race([follow(), stopped]);

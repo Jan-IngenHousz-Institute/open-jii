@@ -9,6 +9,7 @@ import { SkipSessionLookup } from "../../guards/session.guard";
 import { AnalyticsModule } from "../analytics/analytics.module";
 import { ErrorReporterService } from "../analytics/services/errors/error-reporter.service";
 import { reportMcpFailure } from "../analytics/services/errors/error-reporting.filter";
+import { ApiGrantService } from "./services/auth/api-grant";
 import { BetterAuthTokenVerifier } from "./services/auth/better-auth-token.verifier";
 import {
   McpAvailabilityMiddleware,
@@ -54,8 +55,14 @@ class McpSigningModule {}
       }),
     }),
   ],
-  exports: [OperationCatalogue, McpCalls],
-  providers: [OperationCatalogue, McpCalls, InternalOperationDispatch, OperationTools],
+  exports: [OperationCatalogue, McpCalls, ApiGrantService],
+  providers: [
+    ApiGrantService,
+    OperationCatalogue,
+    McpCalls,
+    InternalOperationDispatch,
+    OperationTools,
+  ],
 })
 export class OpenJiiMcpModule implements NestModule, OnApplicationBootstrap {
   constructor(

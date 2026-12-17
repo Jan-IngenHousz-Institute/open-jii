@@ -242,11 +242,11 @@ describe("App consent", () => {
         "contact details, device information and access links you can view",
       );
       expect(base).toHaveAccessibleDescription(
-        /temporary cloud credentials for devices.*expire.*after you disconnect/,
+        /cannot obtain temporary cloud credentials or signed links for uploads or export downloads/,
       );
       expect(extra).toHaveAccessibleDescription(common.auth.consent.apiWrite);
       expect(extra).toHaveAccessibleDescription(
-        /permissions and enabled features.*managing device credentials and deleting your own account/,
+        /permissions and enabled features.*revoking device credentials and deleting your own account.*cannot issue or rotate device credentials/,
       );
       expect(common.auth.consent.apiWrite).toContain("new workbooks are public");
       expect(common.auth.consent.apiWrite).toContain("deleting work");
@@ -945,12 +945,29 @@ describe("App consent", () => {
 });
 
 it.each([
-  [common, "place and research organization lookups to third-party services"],
-  [commonDE, "Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste"],
+  [
+    common,
+    "place and research organization lookups to third-party services",
+    "cannot obtain temporary cloud credentials or signed links",
+    "cannot issue or rotate device credentials",
+  ],
+  [
+    commonDE,
+    "Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste",
+    "keine temporären Cloud-Zugangsdaten oder signierten Links",
+    "keine Zugangsdaten für Geräte ausstellen oder erneuern",
+  ],
   [
     commonNL,
     "zoekopdrachten naar plaatsen en onderzoeksorganisaties doorsturen naar externe diensten",
+    "geen tijdelijke cloudtoegangsgegevens of ondertekende links",
+    "geen toegangsgegevens voor apparaten uitgeven of vervangen",
   ],
-] as const)("discloses external lookups in API read consent %#", (locale, wording) => {
-  expect(locale.auth.consent.apiRead).toContain(wording);
-});
+] as const)(
+  "discloses external lookups and API exclusions %#",
+  (locale, wording, readLimit, writeLimit) => {
+    expect(locale.auth.consent.apiRead).toContain(readLimit);
+    expect(locale.auth.consent.apiWrite).toContain(writeLimit);
+    expect(locale.auth.consent.apiRead).toContain(wording);
+  },
+);

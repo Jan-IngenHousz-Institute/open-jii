@@ -159,8 +159,11 @@ the identifier next to the name to tell them apart.
 
 When API changes are enabled, **Can write** means you gave the app permission
 to make changes within your own access. Depending on your permissions and
-enabled features, this can include managing device credentials and deleting
-your own account. **No write access** means the app cannot make changes.
+enabled features, this can include sharing work, managing join codes, revoking
+device or group credentials and deleting your own account. The app cannot
+issue or rotate device or group credentials, obtain temporary cloud credentials
+or request signed links for uploads or export downloads through this connection.
+**No write access** means the app cannot make changes.
 If you want to restore this permission,
 [request a new consent prompt](/guide/get-started/create-account#approve-an-app-connection).
 
@@ -178,9 +181,8 @@ select **Disconnect** again. Select **Cancel** to keep the connection.
 
 Disconnecting stops new API changes and prevents renewal. A change already
 sent may still finish. Earlier changes stay in place. The app can retain basic
-read access for up to 15 minutes while its existing token expires. Temporary
-cloud credentials the app obtained for devices through API reads may still
-work until they expire. To reconnect, start a new request from the app.
+read access for up to 15 minutes while its existing token expires. To reconnect,
+start a new request from the app.
 
 Apps you disconnected still appear under **Recently disconnected** if they
 requested changes in the past 90 days. Open **Recent changes** there to review

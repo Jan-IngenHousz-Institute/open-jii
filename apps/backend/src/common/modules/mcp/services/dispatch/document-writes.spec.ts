@@ -9,7 +9,7 @@ import { AuthModule } from "@thallesp/nestjs-better-auth";
 import request from "supertest";
 import type { App } from "supertest/types";
 
-import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
+import { agentWriteFixture } from "@repo/api/fixtures/agent-write";
 import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import { auth } from "@repo/auth/server";
 import { API_POLICY, API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
@@ -24,18 +24,19 @@ import { WorkbookController } from "../../../../../workbooks/presentation/workbo
 import { SessionGuard, SkipSessionLookup } from "../../../../guards/session.guard";
 import { AppError, failure, success } from "../../../../utils/fp-utils";
 import { legacyOpenAPI } from "../../../../utils/openapi-compat";
-import * as grants from "../auth/api-grant";
+import { ApiGrantService } from "../auth/api-grant";
 import { McpIdentity } from "../auth/mcp-tokens";
 import { McpCalls } from "../calls/mcp-calls";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { operationToolName } from "../catalogue/operation-name";
+import { MCP_AGENT_WRITES } from "./agent-write.port";
 import { InternalOperationDispatch, OPERATION_LIMITS } from "./internal-operation-dispatch";
-import { MCP_CHANGE_STORE, OperationTools } from "./operation-tools";
+import { OperationTools } from "./operation-tools";
 
 afterAll(() => vi.restoreAllMocks());
 
 const user = { id: crypto.randomUUID() };
-const { macro, protocol, draft, workbookId } = agentChangeFixture(user.id);
+const { macro, protocol, draft, workbookId } = agentWriteFixture(user.id);
 const common = { organizationId: macro.organizationId, visibility: "private" };
 const workbook = {
   ...common,
@@ -97,7 +98,7 @@ describe("web and MCP creates through the document controllers", () => {
   const member = vi.fn();
   const execute = vi.fn();
   beforeAll(async () => {
-    vi.spyOn(grants, "apiGrant").mockResolvedValue(grant);
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue(grant);
     const module = await Test.createTestingModule({
       imports: [
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
@@ -145,7 +146,8 @@ describe("web and MCP creates through the document controllers", () => {
         FetchTools,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: AuthorizationService, useValue: { isOrgMember: member } },
-        { provide: MCP_CHANGE_STORE, useValue: { begin, finish } },
+        { provide: ApiGrantService, useValue: ApiGrantService.prototype },
+        { provide: MCP_AGENT_WRITES, useValue: { begin, finish } },
         {
           provide: McpCaller,
           useValue: { resolve: () => Promise.resolve(user) },
@@ -166,7 +168,7 @@ describe("web and MCP creates through the document controllers", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(grants, "apiGrant").mockResolvedValue(grant);
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue(grant);
     member.mockResolvedValue(true);
     vi.mocked(auth.api.getSession).mockResolvedValue({ user } as Awaited<
       ReturnType<typeof auth.api.getSession>

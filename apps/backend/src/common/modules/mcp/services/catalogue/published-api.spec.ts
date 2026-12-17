@@ -7,6 +7,10 @@ import { z } from "zod";
 import { contract } from "@repo/api/contract";
 import { openAPIErrorStatuses } from "@repo/api/shared/openapi-status";
 
+import {
+  credentialOperations,
+  reviewedDelegatedOperations,
+} from "../../../../../test/mcp/delegated-inventory";
 import { buildReadCatalogue, findOperations } from "./operation-catalogue";
 import { operationToolName } from "./operation-name";
 import { publishedOperations } from "./published-api";
@@ -90,18 +94,33 @@ function expected(schema: unknown, io: "input" | "output") {
 const published = publishedOperations();
 const descriptors = new Map(published.map((operation) => [operation.name, operation]));
 
-it("publishes exactly the public unary operations with unique portable wire names", () => {
+it("publishes exactly the reviewed delegated unary operations with unique portable wire names", () => {
   expect(manifest.length).toBeGreaterThan(0);
   expect(byName.size).toBe(manifest.length);
   expect(descriptors.size).toBe(published.length);
   const names = manifest
-    .filter(({ stream }) => !stream)
+    .filter(({ name, stream }) => !stream && !credentialOperations.includes(name))
     .map(({ name }) => name)
     .sort();
   expect([...descriptors.keys()].sort()).toEqual(names);
   const publicNames = names.map((name) => name.replaceAll(".", "_"));
   expect(new Set(publicNames).size).toBe(names.length);
   expect(names.map(operationToolName)).toEqual(publicNames);
+});
+
+function checkDelegatedInventory(names: string[]) {
+  expect([...names].sort()).toEqual(reviewedDelegatedOperations);
+}
+
+it("requires review of every delegated operation including the watch", () => {
+  const delegated = [
+    ...descriptors.keys(),
+    ...manifest.filter((row) => row.stream).map((row) => row.name),
+  ].sort();
+  checkDelegatedInventory(delegated);
+  expect([...reviewedDelegatedOperations, ...credentialOperations].sort()).toEqual(
+    [...byName.keys()].sort(),
+  );
 });
 
 it.each(manifest)(
@@ -113,7 +132,7 @@ it.each(manifest)(
     expect(source.path).toBe(row.path);
     expect(source.statuses).toEqual(row.statuses);
     const actual = descriptors.get(row.name);
-    if (row.stream) {
+    if (row.stream || credentialOperations.includes(row.name)) {
       expect(actual).toBeUndefined();
       return;
     }
@@ -144,7 +163,7 @@ describe("published request encoding", () => {
     expect(get.path).toBe(`/api/v1/workbooks/${id}`);
     const update = { id, name: "  Trial  ", visibility: "public" };
     const patch = await encode("experiments.updateExperiment", update);
-    expect(JSON.parse(patch.body)).toEqual({ name: update.name });
+    expect(JSON.parse(patch.body ?? "")).toEqual({ name: update.name });
     await expect(
       encode("experiments.updateExperiment", { ...update, locations: [] }),
     ).rejects.toThrow("locations");
@@ -158,7 +177,7 @@ describe("published request encoding", () => {
       body: { tableName: "raw_data", filters: [{ ...filter, other: "drop" }], other: "drop" },
     });
     expect(request.path).toBe(`/api/v1/experiments/${id}/data/query`);
-    expect(JSON.parse(request.body)).toEqual({ tableName: "raw_data", filters: [filter] });
+    expect(JSON.parse(request.body ?? "")).toEqual({ tableName: "raw_data", filters: [filter] });
   });
 
   it("keeps record and recursive JSON keys, strips sibling cell fields, and leaves defaults to Nest", async () => {
@@ -169,14 +188,14 @@ describe("published request encoding", () => {
       metadata,
       cells: [{ ...cell, payload: "other variant" }],
     });
-    expect(JSON.parse(workbook.body)).toEqual({ name: "Book", metadata, cells: [cell] });
+    expect(JSON.parse(workbook.body ?? "")).toEqual({ name: "Book", metadata, cells: [cell] });
     const code = [{ pulse: [metadata, { sample: "data" }] }];
     const protocol = await encode("protocols.createProtocol", {
       name: "Light",
       family: "multispeq",
       code,
     });
-    expect(JSON.parse(protocol.body)).toMatchObject({ code });
+    expect(JSON.parse(protocol.body ?? "")).toMatchObject({ code });
   });
 
   it("leaves JSON-encoded filters untouched and rejects extras on strict contracts", async () => {
@@ -210,7 +229,7 @@ describe("published request encoding", () => {
       body: { name: "  Sample  ", extra: 1 },
     });
     expect(request.path).toBe(`/api/v1/samples/${id}?sort=name`);
-    expect(JSON.parse(request.body)).toEqual({ name: "  Sample  " });
+    expect(JSON.parse(request.body ?? "")).toEqual({ name: "  Sample  " });
   });
 });
 
@@ -222,7 +241,7 @@ it("checks preconditions against the declared fields of an intersection", async 
   const [operation] = publishedOperations({ samples: { update } });
   const input = { id: crypto.randomUUID(), expectedRevision: "4" };
   const request = await operation.encode(input);
-  expect(JSON.parse(request.body)).toMatchObject({ expectedRevision: "4" });
+  expect(JSON.parse(request.body ?? "")).toMatchObject({ expectedRevision: "4" });
   await expect(
     operation.encode({ ...input, expectedVersionId: crypto.randomUUID() }),
   ).rejects.toThrow("expectedVersionId");
@@ -235,6 +254,15 @@ it("rejects a published procedure that has no response schema", () => {
   );
 });
 
+it.each(["", ".", ".."])("refuses an invalid join code path %j with a 400", async (code) => {
+  const operation = descriptors.get("experiments.resolveJoinCode");
+  if (!operation) throw new Error("Missing resolveJoinCode");
+  await expect(operation.encode({ code })).rejects.toMatchObject({
+    status: 400,
+    message: "Invalid input. Check the request path.",
+  });
+});
+
 it("publishes new API queries independently of basic read approval", async () => {
   const name = "samples.listObservations";
   const path = "/api/v1/samples/{id}/observations";
@@ -245,6 +273,10 @@ it("publishes new API queries independently of basic read approval", async () =>
   const router = { samples: { listObservations } };
   expect(buildReadCatalogue(router)).toEqual([]);
   const operations = publishedOperations(router);
+  expect(operations.map((op) => op.name)).toEqual([name]);
+  expect(() =>
+    checkDelegatedInventory([...reviewedDelegatedOperations, ...operations.map((op) => op.name)]),
+  ).toThrow();
   expect(findOperations(name, operations)).toMatchObject([{ name }]);
   expect(operations[0].mutation).toBe(false);
   const id = crypto.randomUUID();
@@ -258,8 +290,6 @@ describe("declared execution receipts", () => {
   const byName = new Map(publishedOperations().map((op) => [op.name, op.receipt]));
   it.each([
     "iot.onboardIotDeviceGroup",
-    "iot.issueIotDeviceGroupCredentials",
-    "iot.rotateIotDeviceGroupCredentials",
     "iot.revokeIotDeviceGroupCredentials",
     "iot.bulkRegisterIotDevices",
   ])("distinguishes per-item outcomes on %s", (name) => {

@@ -2076,15 +2076,17 @@ describe("NotificationsService", () => {
       for (const content of [message.html, message.text]) {
         if (typeof content !== "string") throw new Error("Expected rendered email content");
         const body = content.replace(/\s+/g, " ");
-        expect(body).toContain("The app can use published API queries to read private records");
-        expect(body).toContain("temporary cloud credentials for devices");
-        expect(body).toContain("until they expire, even after you disconnect the app");
+        expect(body).toContain("The app can use approved API queries to read private records");
+        expect(body).toContain(
+          "cannot obtain temporary cloud credentials or signed links for uploads or export downloads",
+        );
         expect(body).toContain("contact details, device information and access links");
         expect(body).toContain("place and research organization lookups to third-party services");
         expect(body).toContain(
-          "New permission: Depending on your permissions and enabled features, published API actions can include creating, sharing and deleting work",
+          "New permission: Depending on your permissions and enabled features, approved API actions can include creating, sharing and deleting work",
         );
-        expect(body).toContain("managing device credentials and deleting your own account");
+        expect(body).toContain("revoking device credentials and deleting your own account");
+        expect(body).toContain("cannot issue or rotate device credentials");
         expect(body).not.toContain("Can create and edit protocols");
       }
     });

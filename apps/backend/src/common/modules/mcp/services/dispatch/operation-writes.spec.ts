@@ -9,7 +9,7 @@ import { AuthModule } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 import type { App } from "supertest/types";
 
-import { agentChangeFixture } from "@repo/api/fixtures/agent-change";
+import { agentWriteFixture } from "@repo/api/fixtures/agent-write";
 import { auth } from "@repo/auth/server";
 import { API_POLICY, API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
 
@@ -23,14 +23,15 @@ import { FetchTools } from "../../../../../search/presentation/fetch.tools";
 import { SearchTools } from "../../../../../search/presentation/search.tools";
 import { UserTools } from "../../../../../users/presentation/user.tools";
 import { SessionGuard, SkipSessionLookup } from "../../../../guards/session.guard";
-import * as grants from "../auth/api-grant";
+import { ApiGrantService } from "../auth/api-grant";
 import { McpIdentity } from "../auth/mcp-tokens";
 import { McpCalls } from "../calls/mcp-calls";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { operationToolName } from "../catalogue/operation-name";
+import { MCP_AGENT_WRITES } from "./agent-write.port";
+import type { AgentWritePort } from "./agent-write.port";
 import { InternalOperationDispatch, OPERATION_LIMITS } from "./internal-operation-dispatch";
-import { OperationTools, MCP_CHANGE_STORE } from "./operation-tools";
-import type { McpChangeStore } from "./operation-tools";
+import { OperationTools } from "./operation-tools";
 
 afterAll(() => vi.restoreAllMocks());
 const userId = crypto.randomUUID();
@@ -43,7 +44,7 @@ const grant = {
   writePolicyVersion: API_POLICY,
   write: true,
 };
-const { macro, protocol, draft } = agentChangeFixture(userId);
+const { macro, protocol, draft } = agentWriteFixture(userId);
 const id = crypto.randomUUID();
 const create = {
   name: "Light",
@@ -124,8 +125,8 @@ describe("direct MCP writes through the HTTP guards", () => {
   const member = vi.fn();
   const can = vi.fn();
 
-  const begin = vi.fn<McpChangeStore["begin"]>();
-  const finish = vi.fn<McpChangeStore["finish"]>();
+  const begin = vi.fn<AgentWritePort["begin"]>();
+  const finish = vi.fn<AgentWritePort["finish"]>();
   const writeId = crypto.randomUUID();
   const writer = crypto.randomUUID();
   const resource = "https://" + crypto.randomUUID() + ".invalid";
@@ -186,7 +187,8 @@ describe("direct MCP writes through the HTTP guards", () => {
         SearchTools,
         UserTools,
 
-        { provide: MCP_CHANGE_STORE, useValue: { begin, finish } },
+        { provide: ApiGrantService, useValue: ApiGrantService.prototype },
+        { provide: MCP_AGENT_WRITES, useValue: { begin, finish } },
       ],
     })
       .useMocker((token) => (token === OPERATION_LIMITS ? undefined : {}))
@@ -194,7 +196,7 @@ describe("direct MCP writes through the HTTP guards", () => {
     app = module.createNestApplication();
     await app.init();
     app.get(OperationCatalogue).initialize();
-    vi.spyOn(grants, "apiGrant").mockResolvedValue(grant);
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue(grant);
     await app.get(McpCalls).install(app.get(OperationTools), vi.fn());
     client = await connectMcpClient(app, { token: writer });
   });
@@ -205,7 +207,7 @@ describe("direct MCP writes through the HTTP guards", () => {
     } as Awaited<ReturnType<typeof auth.api.getSession>>);
     member.mockResolvedValue(true);
     can.mockResolvedValue({ allow: true });
-    vi.spyOn(grants, "apiGrant").mockResolvedValue(grant);
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue(grant);
     begin.mockResolvedValue({ writeId });
   });
   afterAll(async () => {
@@ -307,7 +309,7 @@ describe("direct MCP writes through the HTTP guards", () => {
 
   it("rechecks authorization after reservation and before dispatch", async () => {
     begin.mockImplementationOnce(() => {
-      vi.spyOn(grants, "apiGrant").mockResolvedValue({ ...grant, write: false });
+      vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue({ ...grant, write: false });
       return Promise.resolve({ writeId });
     });
     expect((await call(...cases[2])).isError).toBe(true);
@@ -315,7 +317,7 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(finish).toHaveBeenCalledWith(writeId, { outcome: "failed", notSent: true });
   });
   it("does not reserve writes under a mismatched account", async () => {
-    vi.spyOn(grants, "apiGrant").mockResolvedValue({
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue({
       ...grant,
       userId: crypto.randomUUID(),
     });

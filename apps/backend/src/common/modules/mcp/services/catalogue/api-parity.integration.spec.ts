@@ -22,6 +22,10 @@ import { API_POLICY, API_READ, API_WRITE } from "@repo/mcp/tool-registry";
 
 import { GetExperimentDataUseCase } from "../../../../../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { ResourceDeletedNotifier } from "../../../../../notifications/application/services/resource-deleted-notifier";
+import {
+  credentialOperations,
+  reviewedDelegatedOperations,
+} from "../../../../../test/mcp/delegated-inventory";
 import { protocolEras, useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import { checkDotted, checkInventory, published } from "../../../../../test/mcp/published-coverage";
 import { InternalOperationDispatch } from "../dispatch/internal-operation-dispatch";
@@ -88,8 +92,10 @@ it.each(protocolEras)(
       const tools = z
         .array(z.object({ name: z.string(), inputSchema: schema, outputSchema: schema.optional() }))
         .parse(JSON.parse(JSON.stringify(listing.tools)));
-      const expected = published.filter(({ read, stream }) =>
-        stream ? era === "modern" : read || (write && agentWritesEnabled),
+      const expected = published.filter(
+        ({ name, read, stream }) =>
+          reviewedDelegatedOperations.includes(name) &&
+          (stream ? era === "modern" : read || (write && agentWritesEnabled)),
       );
       checkInventory(
         tools.map((t) => t.name),
@@ -133,9 +139,17 @@ describe.each(protocolEras)("published operations over %s", (era) => {
       try {
         for (const { name, wire, method, path, read, stream } of published) {
           // Modern watches use a separate streaming tool, covered by table-watch.
-          const allowed = !stream && (read || (write && agentWritesEnabled));
+          const allowed =
+            reviewedDelegatedOperations.includes(name) &&
+            !stream &&
+            (read || (write && agentWritesEnabled));
           await checkDotted(client, name, allowed);
           const dotted = { name: "call_operation", arguments: { name, input: {} } };
+          if (credentialOperations.includes(name)) {
+            await expect(client.callTool({ name: wire, arguments: {} })).rejects.toThrow(
+              "not found",
+            );
+          }
           const requests = allowed ? [{ name: wire, arguments: {} }, dotted] : [dotted];
           for (const request of requests) {
             const result = await client.callTool(request);
@@ -510,7 +524,9 @@ it.each(protocolEras)(
   async (era) => {
     const marked = contractOperations().filter(
       ({ procedure }) =>
-        !isPublished(procedure) || "excludedFromBasicReads" in procedure["~orpc"].meta,
+        !isPublished(procedure) ||
+        "nonDelegable" in procedure["~orpc"].meta ||
+        "excludedFromBasicReads" in procedure["~orpc"].meta,
     );
     expect(marked.some(({ procedure }) => isPublished(procedure))).toBe(true);
     expect(marked.some(({ procedure }) => !isPublished(procedure))).toBe(true);
@@ -530,7 +546,8 @@ it.each(protocolEras)(
       async function check(client: typeof basic, approved: boolean) {
         const tools = new Set((await client.listTools()).tools.map((t) => t.name));
         for (const { name, procedure } of marked) {
-          const expected = approved && isPublished(procedure) && isQuery(procedure);
+          const expected =
+            approved && reviewedDelegatedOperations.includes(name) && isQuery(procedure);
           expect(tools.has(operationToolName(name)), name).toBe(expected);
           if (expected) {
             const found = await client.callTool({
@@ -539,6 +556,21 @@ it.each(protocolEras)(
             });
             expect(found.structuredContent, name).toMatchObject({ operations: [{ name }] });
           } else {
+            if (credentialOperations.includes(name)) {
+              if (client === basic || approved) {
+                await checkDotted(client, name, false);
+              } else {
+                const revoked = await client.callTool({
+                  name: "find_operation",
+                  arguments: { query: name },
+                });
+                expect(revoked.isError).toBe(true);
+                expect(revoked.structuredContent).toBeUndefined();
+              }
+              await expect(
+                client.callTool({ name: operationToolName(name), arguments: {} }),
+              ).rejects.toThrow("not found");
+            }
             const denied = await client.callTool({
               name: "call_operation",
               arguments: { name, input: {} },
@@ -699,3 +731,21 @@ it.runIf(agentWritesEnabled).each(protocolEras)(
     expect(valid.structuredContent).toMatchObject({ result: { id, name: "Renamed" } });
   },
 );
+
+it.each(protocolEras)("refuses empty and dot segments before dispatch on %s", async (era) => {
+  const actor = await researcher(era, false);
+  const dispatch = vi
+    .spyOn(app.module.get(InternalOperationDispatch), "execute")
+    .mockRejectedValue(new Error("unexpected dispatch"));
+  try {
+    for (const code of ["", ".", ".."])
+      for (const dotted of [true, false]) {
+        const result = await actor.call("experiments.resolveJoinCode", { code }, dotted);
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain("Invalid input. Check the request path.");
+      }
+    expect(dispatch).not.toHaveBeenCalled();
+  } finally {
+    dispatch.mockRestore();
+  }
+});

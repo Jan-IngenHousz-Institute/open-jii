@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
-import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../../shared/disclosure.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentExportDownloadLinksResponse,
@@ -29,7 +29,7 @@ export const experimentExportsContract = {
     )
     .input(zExperimentIdPathParam.and(zExperimentListExportsQuery))
     .output(zExperimentListExportsResponse),
-  getExportDownloadLinks: excludedFromBasicReads("access-link")
+  getExportDownloadLinks: nonDelegable
     .meta(
       openapi({
         method: "GET",

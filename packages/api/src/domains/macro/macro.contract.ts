@@ -3,7 +3,13 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { staleSourceError, withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
+import { nameConflict } from "../../shared/errors.ts";
+import {
+  editError,
+  requireEdit,
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -46,13 +52,23 @@ export const macroContract = {
     .input(zMacroIdPathParam)
     .output(zMacroDetail),
   createMacro: oc
+    .errors(nameConflict)
     .meta(openapi({ method: "POST", path: "/api/v1/macros", successStatus: 201 }))
     .input(withoutUnsupportedWriteOptions(zCreateMacroRequestBody))
     .output(zMacro),
   updateMacro: oc
-    .errors(staleSourceError)
-    .meta(openapi({ method: "PUT", path: "/api/v1/macros/{id}", successStatus: 200 }))
-    .input(withoutUnsupportedWriteOptions(zMacroIdPathParam.merge(zUpdateMacroRequestBody)))
+    .errors({ ...editError, ...nameConflict, ...staleSourceError })
+    .meta(
+      openapi({
+        method: "PUT",
+        path: "/api/v1/macros/{id}",
+        successStatus: 200,
+        spec: requireEdit,
+      }),
+    )
+    .input(
+      withoutUnsupportedWriteOptions(zUpdateMacroRequestBody.safeExtend(zMacroIdPathParam.shape)),
+    )
     .output(zMacro),
   deleteMacro: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/macros/{id}", successStatus: 204 }))

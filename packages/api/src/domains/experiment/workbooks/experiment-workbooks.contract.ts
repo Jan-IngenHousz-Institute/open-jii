@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 
 import { staleSourceError, withoutUnsupportedWriteOptions } from "../../../shared/revision.ts";
 import {
+  missingWorkbookSourceError,
   zAttachWorkbookBody,
   zAttachWorkbookResponse,
   zSetWorkbookVersionBody,
@@ -11,7 +12,7 @@ import { zExperiment, zExperimentIdPathParam } from "../experiment.schema.ts";
 
 export const experimentWorkbooksContract = {
   attachWorkbook: oc
-    .errors(staleSourceError)
+    .errors({ ...staleSourceError, ...missingWorkbookSourceError })
     .meta(
       openapi({
         method: "POST",
@@ -33,7 +34,7 @@ export const experimentWorkbooksContract = {
     .input(zExperimentIdPathParam)
     .output(zExperiment.omit({ anonymizeContributors: true })),
   upgradeWorkbookVersion: oc
-    .errors(staleSourceError)
+    .errors({ ...staleSourceError, ...missingWorkbookSourceError })
     .meta(
       openapi({
         method: "POST",

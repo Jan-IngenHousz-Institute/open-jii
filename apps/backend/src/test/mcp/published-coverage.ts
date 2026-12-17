@@ -35,7 +35,7 @@ export const published = Object.entries(paths).flatMap(([path, item]) =>
 
 export type PublishedRoute = (typeof published)[number];
 
-// Only the basic grant has a reviewed inventory. Publishing an endpoint does not extend it.
+// Basic reads require a separate review even when the API grant already includes them.
 const reviewedBasicReads = [
   "experiments.getDistinctColumnValues",
   "experiments.getExperiment",

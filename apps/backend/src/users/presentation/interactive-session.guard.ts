@@ -5,7 +5,7 @@ import type { Request } from "express";
 
 import { auth } from "@repo/auth/server";
 
-import { operationPrincipal } from "../common/modules/mcp/services/auth/operation-principal";
+import { operationPrincipal } from "../../common/modules/mcp/services/auth/operation-principal";
 
 @Injectable()
 export class InteractiveSessionGuard implements CanActivate {

@@ -189,16 +189,19 @@ it("keeps each app's permissions on its own row and uses plain copy when no perm
   expect(card.queryByText(unknown)).not.toBeInTheDocument();
 });
 
-it("uses the unnamed app label if one approval has no name and displays the other app", async () => {
-  const unavailable = createOAuthApproval();
-  const named = createOAuthApproval();
-  mountApps([unavailable, null], [named, notebook]);
-  showCard();
+it.each([null, "\u202e \u2069"])(
+  "uses the unnamed app label for a missing or control-only name %#",
+  async (name) => {
+    const unavailable = createOAuthApproval();
+    const named = createOAuthApproval();
+    mountApps([unavailable, name], [named, notebook]);
+    showCard();
 
-  expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
-  expect(screen.getByText(notebook)).toBeVisible();
-  expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
-});
+    expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
+    expect(screen.getByText(notebook)).toBeVisible();
+    expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
+  },
+);
 
 it("retries the session after a 503 without a cached principal before requesting approvals", async () => {
   const user = userEvent.setup();
@@ -366,7 +369,7 @@ it("lets the researcher cancel the confirmation without disconnecting the app", 
 
   const dialog = await openDisconnect(user);
   expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
-    /You connected Research Notebook on Jul 1, 2026.*already sent may still finish.*check the item before trying again.*Basic read access ends within 15 minutes.*Temporary cloud credentials.*until they expire/,
+    /You connected Research Notebook on Jul 1, 2026.*already sent may still finish.*check the item before trying again.*Basic read access ends within 15 minutes/,
   );
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -1003,6 +1006,7 @@ it("loads changes on demand and shows the app, operation, time and outcome acros
   expect(screen.getByText("Partially completed")).toBeVisible();
   expect(screen.getByText("Failed")).toBeVisible();
   expect(screen.queryByText("Succeeded")).toBeNull();
+  expect(screen.getByRole("button", { name: "Older" })).toBeDisabled();
   expect(requests).toEqual([app.clientId, app.clientId]);
   await user.click(screen.getByRole("button", { name: "Newer" }));
   expect(await screen.findByText("Succeeded")).toBeVisible();
@@ -1047,39 +1051,45 @@ it("hides disconnected apps from a different account and retries for the current
   expect(await screen.findByText(notebook)).toBeVisible();
 });
 
-it("keeps the original operation name in disconnected app activity", async () => {
-  const app = createOAuthApproval();
-  mountApps();
-  server.use(
-    http.get(historyUrl, () =>
-      HttpResponse.json([{ userId: app.userId, clientId: app.clientId, clientName: notebook }]),
-    ),
-    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, () =>
-      HttpResponse.json({
-        items: [
-          {
-            id: crypto.randomUUID(),
-            userId: app.userId,
-            clientId: app.clientId,
-            clientName: "\u202e",
-            operation: "unknown.operation",
-            requestId: crypto.randomUUID(),
-            createdAt: "2026-07-02T10:00:00.000Z",
-            outcome: "succeeded",
-          },
-        ],
-        totalPages: 1,
-      }),
-    ),
-  );
-  showCard();
-  expect(await screen.findByText("Recently disconnected")).toBeVisible();
-  expect(screen.getByText(notebook)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /Disconnect / })).toBeNull();
-  await userEvent.setup().click(screen.getByText("Recent changes"));
-  expect(await screen.findByText("unknown.operation")).toBeVisible();
-  expect(screen.getByText("An app on your behalf")).toBeVisible();
-});
+it.each([
+  [`\u202e${notebook}\u2069`, notebook],
+  ["\u2066 \u200b\u202e", "An app"],
+])(
+  "shows the disconnected app and original operation without bidi controls %#",
+  async (clientName, label) => {
+    const app = createOAuthApproval();
+    mountApps();
+    server.use(
+      http.get(historyUrl, () =>
+        HttpResponse.json([{ userId: app.userId, clientId: app.clientId, clientName }]),
+      ),
+      http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: crypto.randomUUID(),
+              userId: app.userId,
+              clientId: app.clientId,
+              clientName: "\u202e",
+              operation: "unknown.operation",
+              requestId: crypto.randomUUID(),
+              createdAt: "2026-07-02T10:00:00.000Z",
+              outcome: "succeeded",
+            },
+          ],
+          totalPages: 1,
+        }),
+      ),
+    );
+    showCard();
+    expect(await screen.findByText("Recently disconnected")).toBeVisible();
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Disconnect / })).toBeNull();
+    await userEvent.setup().click(screen.getByText("Recent changes"));
+    expect(await screen.findByText("unknown.operation")).toBeVisible();
+    expect(screen.getByText("An app on your behalf")).toBeVisible();
+  },
+);
 
 it("hides the badge while writes are disabled and keeps access to earlier activity", async () => {
   const app = createOAuthApproval({ scopes: ["openjii:read"] });

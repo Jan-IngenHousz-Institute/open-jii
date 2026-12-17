@@ -17,6 +17,7 @@ import {
 import type { MeasurementProjection } from "@repo/api/shared/basic-read";
 
 import { McpCaller } from "../../authorization/mcp-caller";
+import { ApiGrantService } from "../../common/modules/mcp/services/auth/api-grant";
 import { McpCalls } from "../../common/modules/mcp/services/calls/mcp-calls";
 import { publishSchema } from "../../common/modules/mcp/services/catalogue/contract-operations";
 import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
@@ -109,6 +110,7 @@ export class MeasurementTools implements OnModuleInit {
     private readonly catalogue: OperationCatalogue,
     private readonly reader: ReadAgentExperimentDataUseCase,
     private readonly caller: McpCaller,
+    private readonly grants: ApiGrantService,
     private readonly calls: McpCalls,
     private readonly dataSource: ExperimentDataSourceService,
     private readonly watch: WatchExperimentTablesUseCase,
@@ -123,6 +125,7 @@ export class MeasurementTools implements OnModuleInit {
           serving,
           {
             calls: this.calls,
+            grants: this.grants,
             caller: this.caller,
             dataSource: this.dataSource,
             watch: this.watch,

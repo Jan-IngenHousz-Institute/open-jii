@@ -18,7 +18,7 @@ import {
   API_READ,
 } from "@repo/mcp/tool-registry";
 
-import { apiGrant } from "../auth/api-grant";
+import type { ApiGrantService } from "../auth/api-grant";
 import {
   ConfirmedWriteFailure,
   UnconfirmedWrite,
@@ -43,6 +43,7 @@ function canRead(serving: McpServing) {
 }
 
 type RegistrarTools = Pick<OperationTools, "call"> & {
+  grants: Pick<ApiGrantService, "require">;
   catalogue: Readonly<OperationTools["catalogue"]>;
 };
 
@@ -118,7 +119,7 @@ export function createOperationRegistrar(
                 ([, value]) => value === status,
               )?.[0];
               if (error instanceof DeclaredRefusal)
-                throw new ORPCError(error.code, { data: { status } });
+                throw new ORPCError(error.code, { message: error.message, data: { status } });
               if (error instanceof WriteConflict)
                 throw new ORPCError("CONFLICT", {
                   message: error.message,
@@ -166,12 +167,12 @@ export function createOperationRegistrar(
       if (!canRead(serving)) return false;
       const context = (ctx: ServerContext) => ({ server: ctx, serving });
       if (serving.authInfo?.scopes.includes(API_READ)) {
-        const grant = await apiGrant(serving.authInfo, serving.requestInfo?.signal).catch(
-          (error: unknown) => {
+        const grant = await tools.grants
+          .require(serving.authInfo, serving.requestInfo?.signal)
+          .catch((error: unknown) => {
             if (!(error instanceof ForbiddenException)) throw error;
             return null;
-          },
-        );
+          });
         if (!grant) return false;
         let registrar = published.get(grant.write);
         if (!registrar) {

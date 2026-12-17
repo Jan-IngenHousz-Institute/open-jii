@@ -29,7 +29,7 @@ export const selectWorkbookSchema = createSelectSchema(workbooks)
   .extend({
     cells: zWorkbookCellArray,
     metadata: z.record(z.string(), z.unknown()),
-    revision: zRowRevision.optional(),
+    revision: zRowRevision,
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

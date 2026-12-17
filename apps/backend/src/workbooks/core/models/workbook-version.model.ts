@@ -86,13 +86,17 @@ export function matchesSnapshot(
   refs: ReturnType<typeof workbookReferences>,
   live: WorkbookVersionDto["entitySnapshots"],
   pinned: WorkbookVersionDto["entitySnapshots"],
+  purpose: "drift" | "reuse",
 ) {
   return (["protocols", "macros"] as const).every((kind) =>
     refs[kind].every((id) => {
-      const snapshot = snapshotFor<{ code?: unknown; language?: string; family?: string }>(
+      const snapshot = snapshotFor<{ code?: unknown; language?: string; family?: string } | null>(
         pinned[kind],
         id,
       );
+      // Legacy publishers skipped dangling references. That gap is unchanged,
+      // but it cannot supply a runnable snapshot for another attachment.
+      if (snapshot === undefined) return purpose === "drift" && !Object.hasOwn(live[kind], id);
       if (snapshot?.code === undefined) return false;
       if (!Object.hasOwn(live[kind], id)) return true;
       // Older versions only captured code. Compare execution metadata when pinned.

@@ -1,4 +1,4 @@
-import { API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
+import { API_POLICY, API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 import { sharedAuthOptions } from "./options.ts";
 
@@ -60,3 +60,30 @@ export const mcpDispatchTimeoutMs = 10_000;
 export const oauthConsentPageSize = 100;
 
 export const oauthSupportedPrompts = ["login", "consent", "none"];
+
+// The listing shows the approved permission even while the server has paused writes.
+// A token can only narrow a current approval.
+export function apiPermissions(
+  consent: {
+    disabled: boolean | null;
+    scopes: readonly string[];
+    resources: readonly string[] | null;
+    writePolicyVersion: number | null;
+  },
+  token: readonly string[] = consent.scopes,
+) {
+  const read =
+    !consent.disabled &&
+    consent.writePolicyVersion === API_POLICY &&
+    consent.resources?.includes(mcpResource) === true &&
+    validApiScopes(consent.scopes) &&
+    [MCP_SCOPES.read, API_READ].every(
+      (scope) => consent.scopes.includes(scope) && token.includes(scope),
+    );
+  const hasWriteGrant =
+    read &&
+    [MCP_SCOPES.write, API_WRITE].every(
+      (scope) => consent.scopes.includes(scope) && token.includes(scope),
+    );
+  return { read, hasWriteGrant, write: agentWritesEnabled && hasWriteGrant };
+}

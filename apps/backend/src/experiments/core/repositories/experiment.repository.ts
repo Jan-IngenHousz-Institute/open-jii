@@ -53,7 +53,6 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
-import { staleSource } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -603,7 +602,7 @@ export class ExperimentRepository {
             ),
           )
           .returning(experimentColumns);
-        if (!updated.length) throw staleSource();
+        if (!updated.length) throw AppError.staleSource();
         const flow = await refreshFlow(tx);
         if (flow.isFailure()) throw flow.error;
         return updated[0];

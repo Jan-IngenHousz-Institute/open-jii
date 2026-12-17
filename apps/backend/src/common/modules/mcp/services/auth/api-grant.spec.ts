@@ -5,9 +5,10 @@ import { agentWritesEnabled, MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import { db, eq, oauthClients, oauthConsents, users } from "@repo/database";
 import { API_READ, API_WRITE, API_POLICY } from "@repo/mcp/tool-registry";
 
-import { apiGrant } from "./api-grant";
+import { ApiGrantService } from "./api-grant";
 
 describe("MCP writes", () => {
+  const grants = new ApiGrantService(db);
   it("requires both the token and the same live consent to allow writes", async () => {
     const clientId = randomUUID();
     const [user] = await db
@@ -35,7 +36,7 @@ describe("MCP writes", () => {
         token: randomUUID(),
       };
       const expired = new Error("Dispatch deadline reached");
-      await expect(apiGrant(token, AbortSignal.abort(expired))).rejects.toBe(expired);
+      await expect(grants.require(token, AbortSignal.abort(expired))).rejects.toBe(expired);
       for (const invalid of [
         { ...token, scopes: [MCP_SCOPES.read] },
         { ...token, extra: { userId: user.id } },
@@ -44,10 +45,10 @@ describe("MCP writes", () => {
         { ...token, extra: { ...extra, grantVersion: 2 } },
         { ...token, clientId: randomUUID() },
       ]) {
-        await expect(apiGrant(invalid)).rejects.toThrow(ForbiddenException);
+        await expect(grants.require(invalid)).rejects.toThrow(ForbiddenException);
       }
 
-      await expect(apiGrant(token)).resolves.toEqual({
+      await expect(grants.require(token)).resolves.toEqual({
         ...extra,
         write: agentWritesEnabled,
         grantVersion: grant.writeGrantVersion,
@@ -60,17 +61,17 @@ describe("MCP writes", () => {
           .update(oauthConsents)
           .set({ writePolicyVersion })
           .where(eq(oauthConsents.id, grant.id));
-        await expect(apiGrant(token)).rejects.toThrow(ForbiddenException);
+        await expect(grants.require(token)).rejects.toThrow(ForbiddenException);
       }
       await db
         .update(oauthConsents)
         .set({ scopes: [MCP_SCOPES.read], writePolicyVersion: API_POLICY })
         .where(eq(oauthConsents.id, grant.id));
-      await expect(apiGrant(token)).rejects.toThrow(ForbiddenException);
+      await expect(grants.require(token)).rejects.toThrow(ForbiddenException);
       await db.delete(oauthConsents).where(eq(oauthConsents.id, grant.id));
-      await expect(apiGrant(token)).rejects.toThrow(ForbiddenException);
+      await expect(grants.require(token)).rejects.toThrow(ForbiddenException);
       await db.insert(oauthConsents).values(consent);
-      await expect(apiGrant(token)).rejects.toThrow(ForbiddenException);
+      await expect(grants.require(token)).rejects.toThrow(ForbiddenException);
     } finally {
       await db.delete(oauthClients).where(eq(oauthClients.clientId, clientId));
       await db.delete(users).where(eq(users.id, user.id));

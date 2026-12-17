@@ -7,7 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import { zRowRevision } from "../../shared/revision.ts";
+import { changeRequired, hasChanges, zRowRevision } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -107,18 +107,20 @@ export const zCreateWorkbookRequestBody = z.object({
   visibility: zVisibility.optional(),
 });
 
-export const zUpdateWorkbookRequestBody = z.object({
-  expectedRevision: zRowRevision.optional(),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Name is required")
-    .max(255, "Name must be at most 255 characters")
-    .optional(),
-  description: z.string().optional(),
-  cells: zWorkbookCellArrayInput.optional(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
+export const zUpdateWorkbookRequestBody = z
+  .object({
+    expectedRevision: zRowRevision.optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(255, "Name must be at most 255 characters")
+      .optional(),
+    description: z.string().optional(),
+    cells: zWorkbookCellArrayInput.optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine(hasChanges, changeRequired);
 
 export const zWorkbookErrorResponse = z.object({
   message: z.string(),

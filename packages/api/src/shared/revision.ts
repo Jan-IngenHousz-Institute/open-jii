@@ -1,3 +1,4 @@
+import type { OpenAPIMeta } from "@orpc/openapi";
 import { z } from "zod";
 
 export const zRowRevision = z
@@ -33,3 +34,34 @@ export function withoutUnsupportedWriteOptions<S extends z.ZodObject>(schema: S)
     return value;
   }, schema);
 }
+
+export const changeRequired = "Provide at least one editable field besides expectedRevision.";
+
+export function hasChanges(body: object) {
+  return Object.entries(body).some(
+    ([key, value]) => key !== "id" && key !== "expectedRevision" && value !== undefined,
+  );
+}
+
+// Refinements are not part of generated JSON Schema. Use the actual HTTP body
+// fields after oRPC extracts the path parameters.
+export const requireEdit: OpenAPIMeta["spec"] = (operation) => {
+  const request = operation.requestBody;
+  if (!request || !("content" in request)) throw new Error("Missing edit body");
+  const media = request.content["application/json"];
+  const schema = "schema" in media ? media.schema : undefined;
+  if (!schema || typeof schema !== "object" || !("properties" in schema) || !schema.properties)
+    throw new Error("Missing edit fields");
+  const fields = Object.keys(schema.properties).filter((key) => key !== "expectedRevision");
+  schema.anyOf = fields.map((field) => ({ required: [field] }));
+  request.required = true;
+  request.description = changeRequired;
+  return operation;
+};
+
+export const editError = {
+  BAD_REQUEST: {
+    message: changeRequired,
+    data: z.object({ issues: z.array(z.object({ message: z.literal(changeRequired) })).min(1) }),
+  },
+};

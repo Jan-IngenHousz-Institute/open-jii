@@ -10,3 +10,7 @@ export function isQuery(procedure: AnyProcedureContract) {
   const { meta } = procedure["~orpc"];
   return getOpenAPIMeta(procedure)?.method === "GET" || ("query" in meta && meta.query === true);
 }
+
+export function isDelegable(procedure: AnyProcedureContract) {
+  return isPublished(procedure) && !("nonDelegable" in procedure["~orpc"].meta);
+}

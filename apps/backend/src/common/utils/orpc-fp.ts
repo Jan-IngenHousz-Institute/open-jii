@@ -1,7 +1,7 @@
 import type { Logger } from "@nestjs/common";
 import { ORPCError } from "@orpc/server";
 
-import { ProtocolValidationError } from "./fp-utils";
+import { MissingWorkbookSourceError, ProtocolValidationError } from "./fp-utils";
 import type { AppError, Failure } from "./fp-utils";
 
 const ORPC_CODE_BY_STATUS: Record<number, string> = {
@@ -34,7 +34,7 @@ export function throwOrpcError(
   }
 
   const code =
-    error.code === "stale_source"
+    error.code === "stale_source" || error instanceof MissingWorkbookSourceError
       ? error.code
       : (ORPC_CODE_BY_STATUS[error.statusCode] ?? "INTERNAL_SERVER_ERROR");
   throw Object.assign(
@@ -42,13 +42,16 @@ export function throwOrpcError(
       message: error.message,
       // What was logged rides along for the error report. oRPC never sends a cause to the client.
       cause: logObject,
-      data: {
-        code: error.code,
-        ...(error instanceof ProtocolValidationError ? { issues: error.issues } : {}),
-        ...(process.env.NODE_ENV !== "production" && error.details
-          ? { details: error.details }
-          : {}),
-      },
+      data:
+        error instanceof MissingWorkbookSourceError
+          ? error.source
+          : {
+              code: error.code,
+              ...(error instanceof ProtocolValidationError ? { issues: error.issues } : {}),
+              ...(process.env.NODE_ENV !== "production" && error.details
+                ? { details: error.details }
+                : {}),
+            },
     }),
     { status: error.statusCode },
   );

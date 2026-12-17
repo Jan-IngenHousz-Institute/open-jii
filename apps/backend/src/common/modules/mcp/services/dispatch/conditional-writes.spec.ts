@@ -9,6 +9,7 @@ import { AttachWorkbookUseCase } from "../../../../../experiments/application/us
 import { CreateExperimentUseCase } from "../../../../../experiments/application/use-cases/create-experiment/create-experiment";
 import { ExperimentJoinRequestRepository } from "../../../../../experiments/core/repositories/experiment-join-request.repository";
 import { ExperimentRepository } from "../../../../../experiments/core/repositories/experiment.repository";
+import { CreateProtocolUseCase } from "../../../../../protocols/application/use-cases/create-protocol/create-protocol";
 import { useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import { connectWriteClient } from "../../../../../test/mcp/test-write-client";
 import { AppError, failure, assertSuccess } from "../../../../utils/fp-utils";
@@ -231,7 +232,52 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     }
   });
 
+  it.each([400, 409])("keeps an ambiguous protocol %i pending after a commit", async (status) => {
+    const create = app.module.get(CreateProtocolUseCase);
+    const execute = create.execute.bind(create) as CreateProtocolUseCase["execute"];
+    const spy = vi.spyOn(create, "execute").mockImplementationOnce(async (...args) => {
+      assertSuccess(await execute(...args));
+      return failure(status === 400 ? AppError.badRequest() : AppError.conflict());
+    });
+    try {
+      const request = {
+        name: "call_operation",
+        arguments: {
+          name: "protocols.createProtocol",
+          input: { name: "Committed", family: "generic", code: [{}] },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      };
+      const result = await connection.client.callTool(request);
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("outcome unknown");
+      const replay = await connection.client.callTool(request);
+      expect(replay.isError).toBe(true);
+      expect(JSON.stringify(replay.content)).toContain("idempotency_conflict");
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(await receipts()).toMatchObject([{ outcome: "pending" }]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("recognizes missing protocol code as a validation refusal", async () => {
+    await checkRefusal(
+      "protocols.createProtocol",
+      { name: "Missing code", family: "generic", code: null },
+      "BAD_REQUEST",
+      "protocol code",
+    );
+  });
+
+  const creates = {
+    "macros.createMacro": contract.macros.createMacro,
+    "protocols.createProtocol": contract.protocols.createProtocol,
+    "experiments.createExperiment": contract.experiments.createExperiment,
+  };
+
   const operations = {
+    "experiments.updateExperiment": contract.experiments.updateExperiment,
     "macros.updateMacro": contract.macros.updateMacro,
     "protocols.updateProtocol": contract.protocols.updateProtocol,
     "workbooks.updateWorkbook": contract.workbooks.updateWorkbook,
@@ -395,7 +441,30 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     await refused(name, { ...input, id: other.id }, 403);
   });
 
-  async function checkConflict(name: string, input: Input, code: "stale_source" | "CONFLICT") {
+  it("identifies the missing source and cell through both tools without publishing", async () => {
+    const protocolId = crypto.randomUUID();
+    const { id } = await app.createWorkbook({
+      name: "Missing source",
+      createdBy: userId,
+      cells: [
+        { id: "ref", type: "protocol", payload: { protocolId, version: 1 }, isCollapsed: false },
+      ],
+    });
+    await checkRefusal(
+      "workbooks.publishWorkbookVersion",
+      { id, expectedRevision: "1" },
+      "missing_workbook_source",
+      "Missing protocol " + protocolId + " in cell 1",
+    );
+    expect(await app.database.select().from(workbookVersions)).toHaveLength(0);
+  });
+
+  async function checkRefusal(
+    name: string,
+    input: Record<string, unknown>,
+    code: "stale_source" | "CONFLICT" | "BAD_REQUEST" | "missing_workbook_source",
+    guidance?: string,
+  ) {
     app.afterEach();
     const keyed = {
       name: "call_operation",
@@ -405,6 +474,7 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
       const result = await connection.client.callTool(request);
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain(code);
+      if (guidance) expect(JSON.stringify(result.content)).toContain(guidance);
       expect(JSON.stringify(result.content)).not.toContain("outcome unknown");
     }
     const replay = await connection.client.callTool(keyed);
@@ -412,6 +482,88 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     expect(JSON.stringify(replay.content)).toContain("idempotency_conflict");
     expect(await receipts()).toMatchObject([{ outcome: "failed" }, { outcome: "failed" }]);
   }
+
+  it.each(["macros.updateMacro", "protocols.updateProtocol", "workbooks.updateWorkbook"] as const)(
+    "rejects a revision without changes on %s",
+    async (operation) => {
+      const row = { name: "Original", createdBy: userId };
+      const target =
+        operation === "macros.updateMacro"
+          ? await app.createMacro(row)
+          : operation === "protocols.updateProtocol"
+            ? await app.createProtocol(row)
+            : await app.createWorkbook(row);
+      const input = { id: target.id, expectedRevision: "1" };
+      const response = await web(operation, input).expect(400);
+      expect(response.body).toMatchObject({
+        defined: true,
+        code: "BAD_REQUEST",
+        data: {
+          issues: [{ message: "Provide at least one editable field besides expectedRevision." }],
+        },
+      });
+      await checkRefusal(operation, input, "BAD_REQUEST", "editable field");
+      const current = await app
+        .get(app.resolveOrpcPath(operations[operation], { id: input.id }))
+        .withAuth(userId, connection.email)
+        .expect(200);
+      expect(current.body).toMatchObject({ name: row.name, revision: "1" });
+    },
+  );
+
+  it.each([
+    ["macros.createMacro", { language: "python", code: "MQ==" }],
+    ["protocols.createProtocol", { family: "generic", code: [{}] }],
+    ["experiments.createExperiment", { visibility: "private" }],
+  ] as const)("records a duplicate name as a refusal on %s", async (operation, fields) => {
+    const name = "Taken";
+    const row = { name, createdBy: userId };
+    if (operation === "macros.createMacro") await app.createMacro(row);
+    else if (operation === "protocols.createProtocol") await app.createProtocol(row);
+    else await app.createExperiment({ name, userId });
+    const input = { name, ...fields };
+    const prechecked = operation === "experiments.createExperiment";
+    const code = prechecked ? "BAD_REQUEST" : "CONFLICT";
+    const path = app.resolveOrpcPath(creates[operation]);
+    const response = await app
+      .post(path)
+      .withAuth(userId, connection.email)
+      .send(input)
+      .expect(prechecked ? 400 : 409);
+    expect(response.body).toMatchObject({
+      defined: true,
+      code,
+      data: { code: prechecked ? "EXPERIMENT_NAME_TAKEN" : "REPOSITORY_DUPLICATE" },
+    });
+    await checkRefusal(operation, input, code, "different name");
+  });
+
+  it.each([
+    "macros.updateMacro",
+    "protocols.updateProtocol",
+    "experiments.updateExperiment",
+  ] as const)("refuses a rename to a taken name on %s", async (operation) => {
+    const create = async (name: string) => {
+      const row = { name, createdBy: userId };
+      if (operation === "macros.updateMacro") return app.createMacro(row);
+      if (operation === "protocols.updateProtocol") return app.createProtocol(row);
+      return (await app.createExperiment({ name, userId })).experiment;
+    };
+    const { id } = await create("Original");
+    const { name } = await create("Taken");
+    const response = await web(operation, { id, name }).expect(409);
+    expect(response.body).toMatchObject({
+      defined: true,
+      code: "CONFLICT",
+      data: { code: "REPOSITORY_DUPLICATE" },
+    });
+    await checkRefusal(operation, { id, name }, "CONFLICT", "different name");
+    const current = await app
+      .get(app.resolveOrpcPath(operations[operation], { id }))
+      .withAuth(userId, connection.email)
+      .expect(200);
+    expect(current.body).toMatchObject({ name: "Original" });
+  });
 
   it.each(["attachWorkbook", "detachWorkbook", "upgradeWorkbookVersion"] as const)(
     "reports a concurrent experiment pin change on %s",
@@ -444,7 +596,7 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
       const body: Record<string, string> = operation === "attachWorkbook" ? { workbookId } : {};
       const web = await app.post(path).withAuth(userId, connection.email).send(body).expect(409);
       expect(web.body).toMatchObject({ defined: true, code: "stale_source", status: 409 });
-      await checkConflict("experiments." + operation, { id, ...body }, "stale_source");
+      await checkRefusal("experiments." + operation, { id, ...body }, "stale_source");
       expect(writes).toHaveBeenCalledTimes(3);
       const saved = await repo.findOne(id);
       assertSuccess(saved);
@@ -480,7 +632,7 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
         .withAuth(userId, connection.email)
         .expect(409);
       expect(web.body).toMatchObject({ defined: true, code: "CONFLICT", status: 409 });
-      await checkConflict("experiments." + operation, input, "CONFLICT");
+      await checkRefusal("experiments." + operation, input, "CONFLICT");
       const saved = await find(input.requestId);
       assertSuccess(saved);
       expect(saved.value?.status).toBe(cancel ? "rejected" : "cancelled");

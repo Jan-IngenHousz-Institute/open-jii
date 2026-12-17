@@ -358,7 +358,7 @@
     "activityEmpty": "Geen wijzigingen in de afgelopen 90 dagen.",
     "newer": "Nieuwer",
     "older": "Ouder",
-    "disconnectConfirm": "Je hebt <app/> gekoppeld op {{date}}. Zodra je de app ontkoppelt, kan deze geen nieuwe wijzigingen meer starten. Een al verzonden wijziging kan nog worden voltooid. Als ‘Recente wijzigingen’ aangeeft dat het resultaat onbekend is, controleer dan het item voordat je het opnieuw probeert. Eerdere wijzigingen blijven behouden. De basisleestoegang stopt binnen 15 minuten. Eerder verstrekte tijdelijke cloudtoegangsgegevens voor apparaten kunnen geldig blijven tot ze verlopen.",
+    "disconnectConfirm": "Je hebt <app/> gekoppeld op {{date}}. Zodra je de app ontkoppelt, kan deze geen nieuwe wijzigingen meer starten. Een al verzonden wijziging kan nog worden voltooid. Als ‘Recente wijzigingen’ aangeeft dat het resultaat onbekend is, controleer dan het item voordat je het opnieuw probeert. Eerdere wijzigingen blijven behouden. De basisleestoegang stopt binnen 15 minuten.",
     "outcomes": {
       "pending": "Uitkomst onbekend",
       "partial": "Gedeeltelijk voltooid",

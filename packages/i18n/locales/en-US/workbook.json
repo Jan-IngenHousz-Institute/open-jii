@@ -32,6 +32,8 @@
     "publishVersionUpToDate": "The latest version already matches the draft.",
     "versionPublished": "Version {{version}} published. Experiments on older versions can now upgrade.",
     "unsavedProtocols": "Save or correct the unsaved protocol edits before publishing.",
+    "missingMacro": "Cell {{cell}} uses a missing macro. Replace or remove the cell in the workbook draft before publishing.",
+    "missingProtocol": "Cell {{cell}} uses a missing protocol. Replace or remove the cell in the workbook draft before publishing.",
     "publishVersionFailed": "Could not publish a version",
     "publishVersionConfirmTitle": "Publish version {{version}}?",
     "publishVersionConfirmBody": "This freezes the current draft as version {{version}}. Each experiment keeps its current version. Admins of experiments on older versions can receive a notification if they have access to this workbook.",

@@ -94,10 +94,14 @@ test("keeps a German sign-in on the German app consent page", async ({ page, bas
     returned.pathname = "/de-DE/oauth/consent";
     await expect(page).toHaveURL(returned.href);
     await expect(page.getByRole("heading", { name: `${appName} verbinden` })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
-      /Wenn Sie zustimmen, kann Research Notebook .*Ergebnisse lesen.*Entwurf im Editor/,
-      "Bleibt auch nach Ihrer Abmeldung verbunden",
-    ]);
+    const consent = page.getByRole("main");
+    const permissions = consent.getByRole("listitem");
+    await expect(permissions).toHaveCount(2);
+    await expect(permissions.first()).toContainText(
+      `Wenn Sie zustimmen, kann ${appName} alles lesen, was Sie in openJII öffnen können, einschließlich privater Experimente, Messdaten`,
+    );
+    await expect(permissions.last()).toHaveText("Bleibt auch nach Ihrer Abmeldung verbunden");
+    await expect(consent.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Switch language" })).toHaveCount(0);
 
     await page.waitForLoadState("networkidle");

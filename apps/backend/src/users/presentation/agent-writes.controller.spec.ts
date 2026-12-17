@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { agentWrites, eq, oauthClients, oauthConsents } from "@repo/database";
 
-import { TestHarness } from "../test/test-harness";
+import { TestHarness } from "../../test/test-harness";
 
 describe("Connected app activity", () => {
   const app = TestHarness.App;

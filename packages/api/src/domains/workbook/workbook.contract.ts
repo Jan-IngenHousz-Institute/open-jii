@@ -4,12 +4,15 @@ import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
 import {
+  editError,
+  requireEdit,
   staleSourceError,
   withoutUnsupportedWriteOptions,
   zRowRevision,
 } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
+  missingWorkbookSourceError,
   zWorkbookVersion,
   zWorkbookVersionIdPathParam,
   zWorkbookVersionList,
@@ -52,9 +55,20 @@ export const workbookContract = {
     .input(withoutUnsupportedWriteOptions(zCreateWorkbookRequestBody))
     .output(zWorkbook),
   updateWorkbook: oc
-    .errors(staleSourceError)
-    .meta(openapi({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 }))
-    .input(withoutUnsupportedWriteOptions(zWorkbookIdPathParam.merge(zUpdateWorkbookRequestBody)))
+    .errors({ ...editError, ...staleSourceError })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/workbooks/{id}",
+        successStatus: 200,
+        spec: requireEdit,
+      }),
+    )
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateWorkbookRequestBody.safeExtend(zWorkbookIdPathParam.shape),
+      ),
+    )
     .output(zWorkbook),
   deleteWorkbook: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/workbooks/{id}", successStatus: 204 }))
@@ -74,7 +88,7 @@ export const workbookContract = {
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
   publishWorkbookVersion: oc
-    .errors(staleSourceError)
+    .errors({ ...staleSourceError, ...missingWorkbookSourceError })
     .meta(openapi({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(
       withoutUnsupportedWriteOptions(
