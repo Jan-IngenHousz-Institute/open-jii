@@ -34354,6 +34354,179 @@
         }
       }
     },
+    "/api/v1/ror/organizations": {
+      "get": {
+        "operationId": "organizations.searchRorOrganizations",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "description": "Name, identifier or ror.org address to search for"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rorId": {
+                            "type": "string",
+                            "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                            "description": "Bare ROR identifier, such as 04qw24q55"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "\"City, Country\" of the first place ROR lists"
+                          }
+                        },
+                        "required": [
+                          "rorId",
+                          "name",
+                          "location"
+                        ]
+                      },
+                      "description": "At most ten active records"
+                    }
+                  },
+                  "required": [
+                    "organizations"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ror/organizations/{rorId}": {
+      "get": {
+        "operationId": "organizations.getRorOrganization",
+        "parameters": [
+          {
+            "name": "rorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+              "description": "Bare ROR identifier, such as 04qw24q55"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rorId": {
+                      "type": "string",
+                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                      "description": "Bare ROR identifier, such as 04qw24q55"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "\"City, Country\" of the first place ROR lists"
+                    },
+                    "fill": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "research_institute",
+                                "non_profit",
+                                "private_company",
+                                "government_agency",
+                                "university"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "website": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "location",
+                        "website"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rorId",
+                    "name",
+                    "location",
+                    "fill"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{id}/ror": {
       "put": {
         "operationId": "organizations.linkOrganizationRor",
@@ -37169,179 +37342,6 @@
                     {
                       "not": {}
                     }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ror/organizations": {
-      "get": {
-        "operationId": "ror.searchRorOrganizations",
-        "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 200,
-              "description": "Name, identifier or ror.org address to search for"
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "organizations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "rorId": {
-                            "type": "string",
-                            "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
-                            "description": "Bare ROR identifier, such as 04qw24q55"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "location": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "\"City, Country\" of the first place ROR lists"
-                          }
-                        },
-                        "required": [
-                          "rorId",
-                          "name",
-                          "location"
-                        ]
-                      },
-                      "description": "At most ten active records"
-                    }
-                  },
-                  "required": [
-                    "organizations"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ror/organizations/{rorId}": {
-      "get": {
-        "operationId": "ror.getRorOrganization",
-        "parameters": [
-          {
-            "name": "rorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
-              "description": "Bare ROR identifier, such as 04qw24q55"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rorId": {
-                      "type": "string",
-                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
-                      "description": "Bare ROR identifier, such as 04qw24q55"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "location": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "\"City, Country\" of the first place ROR lists"
-                    },
-                    "fill": {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "anyOf": [
-                            {
-                              "enum": [
-                                "research_institute",
-                                "non_profit",
-                                "private_company",
-                                "government_agency",
-                                "university"
-                              ],
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "location": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "website": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "location",
-                        "website"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "rorId",
-                    "name",
-                    "location",
-                    "fill"
                   ]
                 }
               }

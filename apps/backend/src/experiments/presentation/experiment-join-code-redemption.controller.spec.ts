@@ -186,7 +186,7 @@ describe("ExperimentJoinCodeRedemptionController", () => {
   });
 
   describe("next to another feature on the same per-person guard", () => {
-    const searchPath = () => testApp.resolveOrpcPath(contract.ror.searchRorOrganizations);
+    const searchPath = () => testApp.resolveOrpcPath(contract.organizations.searchRorOrganizations);
 
     beforeEach(async () => {
       await testApp.module.get<Cache>(ROR_CACHE).clear();

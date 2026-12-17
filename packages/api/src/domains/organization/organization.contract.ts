@@ -15,13 +15,17 @@ import {
   zOrganizationResources,
   zOrganizationTeamGrantList,
   zOrganizationTeamList,
+  zRorIdPathParam,
+  zRorOrganization,
+  zRorSearchQuery,
+  zRorSearchResults,
   zSetOrganizationProfileDisplayBody,
 } from "./organization.schema.ts";
 
 /**
- * Reads over the Better Auth organization models. Nobody is put on a roster from
- * here; the writes are the caller's own profile-display choice on a membership and
- * an owner's ROR link.
+ * Reads over the Better Auth organization models and the Research Organization
+ * Registry. Nobody is put on a roster from here; the writes are the caller's own
+ * profile-display choice on a membership and an owner's ROR link.
  *
  * Joining an organization is always an invitation the recipient holds, whether or not
  * they already have an account — nobody joins an organization they did not ask to
@@ -106,6 +110,23 @@ export const organizationContract = {
     })
     .input(zOrganizationIdPathParam)
     .output(zOrganizationDeletionBlockers),
+  /**
+   * Active ROR records only, at most ten, for any signed-in person. Throttled per person.
+   * Answers are cached, so a record can lag ROR by up to a day. 503 when ROR cannot be
+   * reached.
+   */
+  searchRorOrganizations: oc
+    .route({ method: "GET", path: "/api/v1/ror/organizations", successStatus: 200 })
+    .input(zRorSearchQuery)
+    .output(zRorSearchResults),
+  /**
+   * One ROR record by its identifier, whatever its status, for any signed-in person; 404
+   * when ROR does not know it. Cached like the search, and 503 when ROR cannot be reached.
+   */
+  getRorOrganization: oc
+    .route({ method: "GET", path: "/api/v1/ror/organizations/{rorId}", successStatus: 200 })
+    .input(zRorIdPathParam)
+    .output(zRorOrganization),
   /**
    * Links the organization to a ROR record and copies the named fields from it, in one
    * write. Owner only. The record is read from ROR first, so only an identifier ROR lists

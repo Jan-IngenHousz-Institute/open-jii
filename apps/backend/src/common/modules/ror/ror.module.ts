@@ -14,4 +14,4 @@ import { RorOrganizationsService } from "./services/organizations/organizations.
   ],
   exports: [RorAdapter],
 })
-export class RorAdapterModule {}
+export class RorModule {}

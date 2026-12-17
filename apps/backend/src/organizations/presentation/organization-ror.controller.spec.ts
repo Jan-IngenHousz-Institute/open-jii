@@ -6,6 +6,8 @@ import { contract } from "@repo/api/contract";
 import type {
   OrganizationDirectory,
   OrganizationProfile,
+  RorOrganization,
+  RorSearchResults,
 } from "@repo/api/domains/organization/organization.schema";
 import { eq, organizations } from "@repo/database";
 
@@ -45,8 +47,11 @@ const BEFORE = {
   website: "https://lab.example.org/",
 };
 
-describe("OrganizationController ROR link", () => {
+describe("OrganizationRorController", () => {
   const testApp = TestHarness.App;
+  const searchPath = () => testApp.resolveOrpcPath(contract.organizations.searchRorOrganizations);
+  const recordPath = (rorId: string) =>
+    testApp.resolveOrpcPath(contract.organizations.getRorOrganization, { rorId });
   const linkPath = (id: string) =>
     testApp.resolveOrpcPath(contract.organizations.linkOrganizationRor, { id });
   const unlinkPath = (id: string) =>
@@ -116,6 +121,133 @@ describe("OrganizationController ROR link", () => {
       .withAuth(userId)
       .send({ shown: SHOWN, ...body });
   }
+
+  describe("searchRorOrganizations", () => {
+    it("refuses a signed-out caller", async () => {
+      await testApp
+        .get(searchPath())
+        .query({ query: "Wageningen" })
+        .withoutAuth()
+        .expect(StatusCodes.UNAUTHORIZED);
+    });
+
+    it("serves a signed-in person", async () => {
+      nock(ROR)
+        .get("/v2/organizations")
+        .query(true)
+        .reply(200, { items: [rorRecord()] });
+
+      const response: SuperTestResponse<RorSearchResults> = await testApp
+        .get(searchPath())
+        .query({ query: "Wageningen" })
+        .withAuth(outsiderId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.organizations).toEqual([
+        {
+          rorId: ROR_ID,
+          name: "Wageningen University & Research",
+          location: "Wageningen, The Netherlands",
+        },
+      ]);
+    });
+
+    it("needs two characters", async () => {
+      await testApp
+        .get(searchPath())
+        .query({ query: " W " })
+        .withAuth(outsiderId)
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("answers 503 when ROR cannot be reached", async () => {
+      nock(ROR).get("/v2/organizations").query(true).reply(502);
+
+      await testApp
+        .get(searchPath())
+        .query({ query: "Wageningen" })
+        .withAuth(outsiderId)
+        .expect(StatusCodes.SERVICE_UNAVAILABLE);
+    });
+
+    it("allows thirty searches a minute per person, then returns 429", async () => {
+      // One cached answer, so the throttle is all that changes between requests.
+      nock(ROR).get("/v2/organizations").query(true).reply(200, { items: [] });
+      const otherId = await testApp.createTestUser({ email: "other-searcher@example.com" });
+
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i++) {
+        const response = await testApp
+          .get(searchPath())
+          .query({ query: "Wageningen" })
+          .withAuth(outsiderId);
+        statuses.push(response.status);
+      }
+
+      expect(statuses.slice(0, 30)).toEqual(Array<number>(30).fill(StatusCodes.OK));
+      expect(statuses[30]).toBe(StatusCodes.TOO_MANY_REQUESTS);
+      await testApp
+        .get(searchPath())
+        .query({ query: "Wageningen" })
+        .withAuth(otherId)
+        .expect(StatusCodes.OK);
+    });
+  });
+
+  describe("getRorOrganization", () => {
+    it("refuses a signed-out caller", async () => {
+      await testApp.get(recordPath(ROR_ID)).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
+    });
+
+    it("serves one record to a signed-in person", async () => {
+      stubRecord();
+
+      const response: SuperTestResponse<RorOrganization> = await testApp
+        .get(recordPath(ROR_ID))
+        .withAuth(outsiderId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.name).toBe("Wageningen University & Research");
+      expect(response.body.fill).toEqual(SHOWN);
+    });
+
+    it("answers 404 for a record ROR does not know", async () => {
+      nock(ROR)
+        .get("/v2/organizations/000000000")
+        .reply(404, { errors: ["does not exist"] });
+
+      await testApp.get(recordPath("000000000")).withAuth(outsiderId).expect(StatusCodes.NOT_FOUND);
+    });
+
+    it("allows thirty record reads a minute per person, then returns 429", async () => {
+      // Read once from ROR and then from the cache, so the throttle is all that changes.
+      stubRecord();
+      const otherId = await testApp.createTestUser({ email: "other-reader@example.com" });
+
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i++) {
+        const response = await testApp.get(recordPath(ROR_ID)).withAuth(outsiderId);
+        statuses.push(response.status);
+      }
+
+      expect(statuses.slice(0, 30)).toEqual(Array<number>(30).fill(StatusCodes.OK));
+      expect(statuses[30]).toBe(StatusCodes.TOO_MANY_REQUESTS);
+      await testApp.get(recordPath(ROR_ID)).withAuth(otherId).expect(StatusCodes.OK);
+    });
+
+    it("refuses an identifier that is not one", async () => {
+      await testApp.get(recordPath("wur")).withAuth(outsiderId).expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("answers 503 when ROR cannot be reached", async () => {
+      nock(ROR).get(`/v2/organizations/${ROR_ID}`).reply(500);
+
+      await testApp
+        .get(recordPath(ROR_ID))
+        .withAuth(outsiderId)
+        .expect(StatusCodes.SERVICE_UNAVAILABLE);
+    });
+  });
 
   describe("linkOrganizationRor", () => {
     it("lets an owner link, and the profile and the directory row carry the identifier", async () => {
@@ -334,18 +466,14 @@ describe("OrganizationController ROR link", () => {
           items: [rorRecord({ links: [{ type: "website", value: WEBSITE_B }] })],
         });
       const search = (query: string) =>
-        testApp
-          .get(testApp.resolveOrpcPath(contract.ror.searchRorOrganizations))
-          .query({ query })
-          .withAuth(ownerId)
-          .expect(StatusCodes.OK);
+        testApp.get(searchPath()).query({ query }).withAuth(ownerId).expect(StatusCodes.OK);
 
       await search("wagen");
       await search("wageningen");
       // Served from the cache, as the first answer.
       await search("wagen");
       const read: SuperTestResponse<{ fill: typeof SHOWN }> = await testApp
-        .get(testApp.resolveOrpcPath(contract.ror.getRorOrganization, { rorId: ROR_ID }))
+        .get(recordPath(ROR_ID))
         .withAuth(ownerId)
         .expect(StatusCodes.OK);
 
