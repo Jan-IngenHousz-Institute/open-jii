@@ -10,8 +10,11 @@ import { describe, expect, it, vi } from "vitest";
 import { FRESH_FOR_MS } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
-import type { OrganizationProfile } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization, RorSearchItem } from "@repo/api/domains/ror/ror.schema";
+import type {
+  OrganizationProfile,
+  RorOrganization,
+  RorSearchItem,
+} from "@repo/api/domains/organization/organization.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationRorFillDialog } from "./organization-ror-fill-dialog";
@@ -50,7 +53,7 @@ function openDialog(
   const organization = createOrganizationProfile({ id: "org-1", ...saved });
   const onClose = vi.fn();
   const onLinked = vi.fn();
-  const readSpy = server.mount(contract.ror.getRorOrganization, read);
+  const readSpy = server.mount(contract.organizations.getRorOrganization, read);
   render(
     <OrganizationRorFillDialog
       organization={organization}
@@ -410,7 +413,7 @@ describe("<OrganizationRorFillDialog />", () => {
       fill: { ...before.fill, website: "https://changed.example.org/" },
     });
     const recordKey = withPrincipal(
-      orpc.ror.getRorOrganization.queryKey({ input: { rorId: "04qw24q55" } }),
+      orpc.organizations.getRorOrganization.queryKey({ input: { rorId: "04qw24q55" } }),
       undefined,
     );
     /**
@@ -419,7 +422,7 @@ describe("<OrganizationRorFillDialog />", () => {
      */
     const refetchInBackground = (queryClient: QueryClient) =>
       act(async () => {
-        await queryClient.refetchQueries({ queryKey: orpc.ror.getRorOrganization.key() });
+        await queryClient.refetchQueries({ queryKey: orpc.organizations.getRorOrganization.key() });
         // Observers hear of it on a later tick; give any that would re-render the time to.
         await new Promise((resolve) => setTimeout(resolve, 50));
       });

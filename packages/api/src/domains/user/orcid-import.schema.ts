@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zRorId } from "../ror/ror-id.schema.ts";
+import { zRorId } from "../../shared/ror-id.ts";
 import {
   PROFILE_AFFILIATION_MAX_LENGTH,
   PROFILE_EXPECTED_ITEMS_MAX,

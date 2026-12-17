@@ -1,11 +1,11 @@
 import { usePrincipal } from "@/components/auth/principal-context";
+import { isRorUnavailable } from "@/hooks/organization/ror-error";
 import { withPrincipal } from "@/hooks/principal-query-key";
-import { isRorUnavailable } from "@/hooks/ror/ror-error";
 import { useDebounce } from "@/hooks/useDebounce";
 import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 
-import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/organization/organization.schema";
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -28,9 +28,12 @@ export function useRorSearch(term: string): RorSearchState & { retry: () => void
   const isAsked = debouncedTerm.length >= MIN_QUERY_LENGTH;
 
   const query = useQuery(
-    orpc.ror.searchRorOrganizations.queryOptions({
+    orpc.organizations.searchRorOrganizations.queryOptions({
       input,
-      queryKey: withPrincipal(orpc.ror.searchRorOrganizations.queryKey({ input }), userId),
+      queryKey: withPrincipal(
+        orpc.organizations.searchRorOrganizations.queryKey({ input }),
+        userId,
+      ),
       retry: false,
       enabled: isAsked && !isSessionPending,
     }),

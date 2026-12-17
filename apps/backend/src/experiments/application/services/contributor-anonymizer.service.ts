@@ -6,9 +6,8 @@ import { WellKnownColumnTypes } from "@repo/api/domains/experiment/data/experime
 const NO_ANNOTATIONS = "[]";
 
 /**
- * Per-experiment anonymization policy: rewrite CONTRIBUTOR struct values to
- * deterministic pseudonyms before result rows leave the API boundary. Every
- * read path routes through `anonymizeRows`, so callers can't leak names.
+ * Per-experiment anonymization policy for contributors, annotation authors,
+ * and device owners before results leave the API boundary.
  */
 @Injectable()
 export class ContributorAnonymizerService {
@@ -49,7 +48,12 @@ export class ContributorAnonymizerService {
     const annotationColumns = columns.filter(
       (c) => c.type_text === WellKnownColumnTypes.ANNOTATIONS,
     );
-    if (contributorColumns.length === 0 && annotationColumns.length === 0) {
+    const deviceColumns = columns.filter((c) => c.type_text === WellKnownColumnTypes.DEVICE);
+    if (
+      contributorColumns.length === 0 &&
+      annotationColumns.length === 0 &&
+      deviceColumns.length === 0
+    ) {
       return rows;
     }
 
@@ -75,6 +79,13 @@ export class ContributorAnonymizerService {
           unreadable += 1;
         }
         next[col.name] = authors ?? NO_ANNOTATIONS;
+      }
+      for (const col of deviceColumns) {
+        const v = row[col.name];
+        if (v == null) continue;
+        const device = this.anonymizeDevice(v, experiment.id);
+        if (device === undefined) unreadable += 1;
+        next[col.name] = device ?? null;
       }
       return next;
     });
@@ -118,6 +129,21 @@ export class ContributorAnonymizerService {
     );
   }
 
+  private anonymizeDevice(cell: string, experimentId: string): string | undefined {
+    let device: unknown;
+    try {
+      device = JSON.parse(cell);
+    } catch {
+      return undefined;
+    }
+    if (typeof device !== "object" || device === null || Array.isArray(device)) return undefined;
+    if ("owner" in device && typeof device.owner === "string") {
+      return JSON.stringify({ ...device, owner: this.pseudonymFor(experimentId, device.owner) });
+    }
+    if ("owner" in device && device.owner !== null) return undefined;
+    return cell;
+  }
+
   /**
    * Pseudonymise contributor structs surfaced by the distinct-values filter
    * picker, at full parity with `anonymizeRows` (id + name + avatar). The
@@ -133,6 +159,19 @@ export class ContributorAnonymizerService {
   ): (string | number)[] {
     if (!experiment.anonymizeContributors) {
       return values;
+    }
+    if (columnType === WellKnownColumnTypes.DEVICE) {
+      let unreadable = 0;
+      const anonymized = values.flatMap<string | number>((value) => {
+        if (typeof value !== "string") return [value];
+        const device = this.anonymizeDevice(value, experiment.id);
+        if (device !== undefined) return [device];
+        if (!value.trimStart().startsWith("{")) return [value];
+        unreadable += 1;
+        return [];
+      });
+      this.warnUnreadable(experiment.id, unreadable);
+      return anonymized;
     }
     // A distinct annotations cell names its platform authors as a row's cell does.
     if (columnType === WellKnownColumnTypes.ANNOTATIONS) {
@@ -171,7 +210,7 @@ export class ContributorAnonymizerService {
     }
 
     this.logger.warn({
-      msg: "Could not read the annotations in some cells of an anonymised experiment; they show none",
+      msg: "Could not read some annotation or device cells in an anonymised experiment; they show none",
       operation: "anonymizeContributors",
       experimentId,
       cells,
