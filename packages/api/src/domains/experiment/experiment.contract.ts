@@ -53,7 +53,15 @@ export const experimentContract = {
     .input(zExperimentIdPathParam)
     .output(zExperimentAccess),
   updateExperiment: oc
-    .meta(openapi({ method: "PATCH", path: "/api/v1/experiments/{id}", successStatus: 200 }))
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/experiments/{id}",
+        successStatus: 200,
+        description:
+          "Update experiment details. To replace locations, use PUT /api/v1/experiments/{id}/locations with manage access.",
+      }),
+    )
     .input(zExperimentIdPathParam.and(zUpdateExperimentBody))
     .output(zExperiment),
   // Publish (monotonic private→public, gated on `manage`). Separate from the

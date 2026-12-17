@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
+import { hasChanges, staleSource } from "../../../../common/utils/revision";
 import { UpdateWorkbookDto, WorkbookDto } from "../../../core/models/workbook.model";
 import { WorkbookRepository } from "../../../core/repositories/workbook.repository";
 
@@ -37,6 +38,8 @@ export class UpdateWorkbookUseCase {
       return failure(AppError.notFound(`Workbook with ID ${id} not found`));
     }
 
+    if (!hasChanges(data)) return failure(AppError.badRequest("Provide at least one change."));
+
     const updateResult = await this.workbookRepository.update(id, data);
 
     if (updateResult.isFailure()) {
@@ -44,6 +47,7 @@ export class UpdateWorkbookUseCase {
     }
 
     if (updateResult.value.length === 0) {
+      if (data.expectedRevision !== undefined) return failure(staleSource());
       this.logger.error({
         msg: "Failed to update workbook",
         errorCode: ErrorCodes.WORKBOOK_UPDATE_FAILED,

@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../../shared/revision.ts";
 import {
   zAttachWorkbookBody,
   zAttachWorkbookResponse,
@@ -10,6 +11,7 @@ import { zExperiment, zExperimentIdPathParam } from "../experiment.schema.ts";
 
 export const experimentWorkbooksContract = {
   attachWorkbook: oc
+    .errors(staleSourceError)
     .meta(
       openapi({
         method: "POST",
@@ -20,6 +22,7 @@ export const experimentWorkbooksContract = {
     .input(zExperimentIdPathParam.merge(zAttachWorkbookBody))
     .output(zAttachWorkbookResponse),
   detachWorkbook: oc
+    .errors(staleSourceError)
     .meta(
       openapi({
         method: "POST",
@@ -30,6 +33,7 @@ export const experimentWorkbooksContract = {
     .input(zExperimentIdPathParam)
     .output(zExperiment.omit({ anonymizeContributors: true })),
   upgradeWorkbookVersion: oc
+    .errors(staleSourceError)
     .meta(
       openapi({
         method: "POST",
@@ -40,6 +44,7 @@ export const experimentWorkbooksContract = {
     .input(zExperimentIdPathParam)
     .output(zAttachWorkbookResponse),
   setWorkbookVersion: oc
+    .errors(staleSourceError)
     .meta(
       openapi({
         method: "POST",
@@ -47,6 +52,6 @@ export const experimentWorkbooksContract = {
         successStatus: 200,
       }),
     )
-    .input(zExperimentIdPathParam.merge(zSetWorkbookVersionBody))
+    .input(withoutUnsupportedWriteOptions(zExperimentIdPathParam.merge(zSetWorkbookVersionBody)))
     .output(zAttachWorkbookResponse),
 };

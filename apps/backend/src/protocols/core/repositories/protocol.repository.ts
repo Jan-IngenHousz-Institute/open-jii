@@ -36,6 +36,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { expectedRevision } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -331,17 +332,19 @@ export class ProtocolRepository {
     updateProtocolDto: UpdateProtocolDto,
     expected?: { family: typeof protocols.$inferSelect.family; codeText: string },
   ): Promise<Result<ProtocolDto[]>> {
+    const { expectedRevision: revision, ...changes } = updateProtocolDto;
     return tryCatch(async () => {
       const results = await this.database
         .update(protocols)
         .set({
-          ...updateProtocolDto,
+          ...changes,
           code:
             updateProtocolDto.code === undefined ? sql`${protocols.code}` : updateProtocolDto.code,
         })
         .where(
           and(
             eq(protocols.id, id),
+            expectedRevision(protocols.revision, revision),
             expected ? eq(protocols.family, expected.family) : undefined,
             expected ? sql`${protocols.code} = ${expected.codeText}::jsonb` : undefined,
           ),

@@ -74,6 +74,7 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     userId: string,
     mayRead: () => Promise<boolean>,
     signal?: AbortSignal,
+    onEnd?: () => void,
   ): Result<AsyncGenerator<ExperimentTablesChange, void>> {
     const isUserAtCap = (this.streamsPerUser.get(userId) ?? 0) >= MAX_STREAMS_PER_USER;
     if (isUserAtCap) {
@@ -95,6 +96,7 @@ export class ExperimentTableChangesService implements OnModuleDestroy {
     let wake: () => void = () => undefined;
     const listener: Listener = (update) => {
       const isEnding = pending !== undefined && "ended" in pending;
+      if ("ended" in update) onEnd?.();
       if (!isEnding) {
         pending = update;
       }

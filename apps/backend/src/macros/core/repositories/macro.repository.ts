@@ -35,6 +35,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { expectedRevision } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -341,14 +342,15 @@ export class MacroRepository {
   }
 
   async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
+    const { expectedRevision: expected, ...changes } = data;
     return tryCatch(async () => {
       // The filename is based on the macro ID hash and should not change during updates
       const results = await this.database
         .update(macros)
         .set({
-          ...data,
+          ...changes,
         })
-        .where(eq(macros.id, id))
+        .where(and(eq(macros.id, id), expectedRevision(macros.revision, expected)))
         .returning(macroColumns);
 
       // Best-effort cache invalidation — must not mask a successful write

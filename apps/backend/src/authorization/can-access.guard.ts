@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { ResourceAction } from "@repo/auth/access";
 import type { ResourceType } from "@repo/database";
 
+import { markGuardRefusal } from "../common/config/agent-requests";
 import { AuthorizationService } from "./authorization.service";
 import { McpCaller } from "./mcp-caller";
 
@@ -87,6 +88,7 @@ export class CanAccessGuard implements CanActivate {
     const userId = request.session?.user?.id;
     if (!userId) {
       // Should be unreachable behind the global AuthGuard, but fail closed.
+      markGuardRefusal(request);
       throw new ForbiddenException("Unauthorized");
     }
 
@@ -112,12 +114,17 @@ export class CanAccessGuard implements CanActivate {
       });
       throw new ForbiddenException("Forbidden");
     }
-    await this.decide(userId, meta, candidateId);
+    await this.decide(userId, meta, candidateId, request);
     return true;
   }
 
   /** The access decision `canActivate` enforces, for callers that learn the resource at run time. */
-  async decide(userId: string, meta: CanAccessMetadata, candidateId: unknown): Promise<void> {
+  async decide(
+    userId: string,
+    meta: CanAccessMetadata,
+    candidateId: unknown,
+    request?: Request,
+  ): Promise<void> {
     const param = meta.param ?? "id";
     const parsed = z.string().guid().safeParse(candidateId);
     if (!parsed.success) {
@@ -132,6 +139,7 @@ export class CanAccessGuard implements CanActivate {
     });
 
     if (!decision.allow) {
+      if (request) markGuardRefusal(request);
       this.logger.warn({
         msg: "Access denied",
         operation: "canAccess",

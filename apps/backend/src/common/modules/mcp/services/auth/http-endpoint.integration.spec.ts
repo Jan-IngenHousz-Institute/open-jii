@@ -6,7 +6,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { request } from "node:http";
 import type { IncomingMessage } from "node:http";
 
-import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { MCP_SCOPES, mcpIssuer, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 import { eq, jwks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -68,18 +68,18 @@ describe("MCP HTTP endpoint", () => {
       },
     );
     expect(resourceMetadata?.resource).toBe(mcpResource);
-    expect(resourceMetadata?.scopes_supported).toEqual([scope]);
+    expect(resourceMetadata?.scopes_supported).toEqual(mcpScopesSupported);
     expect(authorizationServerMetadata?.issuer).toBe(mcpIssuer);
     expect(authorizationServerMetadata?.scopes_supported).toContain(scope);
   });
 
-  it("publishes bearer header authentication and only the read scope at both discovery addresses", async () => {
+  it("publishes bearer header authentication and the configured scopes at both discovery addresses", async () => {
     for (const path of [resourceMetadataPath, MCP_RESOURCE_METADATA_PATH]) {
       const response = await app.get(path).expect(200).expect("Cache-Control", "no-store");
       expect(response.body).toMatchObject({
         resource: mcpResource,
         authorization_servers: [mcpIssuer],
-        scopes_supported: [MCP_SCOPES.read],
+        scopes_supported: mcpScopesSupported,
         bearer_methods_supported: ["header"],
       });
       expect(response.body).not.toHaveProperty("dpop_signing_alg_values_supported");

@@ -33,8 +33,12 @@ export function throwOrpcError(
     logger.warn(logObject);
   }
 
+  const code =
+    error.code === "stale_source"
+      ? error.code
+      : (ORPC_CODE_BY_STATUS[error.statusCode] ?? "INTERNAL_SERVER_ERROR");
   throw Object.assign(
-    new ORPCError(ORPC_CODE_BY_STATUS[error.statusCode] ?? "INTERNAL_SERVER_ERROR", {
+    new ORPCError(code, {
       message: error.message,
       // What was logged rides along for the error report. oRPC never sends a cause to the client.
       cause: logObject,

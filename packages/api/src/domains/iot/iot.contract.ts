@@ -3,7 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zDeviceExperimentList,
   zDeviceFirmwareHistory,
@@ -65,7 +65,7 @@ export const iotContract = {
   // Fleet-scoped warehouse facts for the devices overview. The static path
   // segment must be registered before GET /devices/{deviceId} so it can never
   // be read as a device id.
-  getIotFleetMonitoring: firstPartyOnly("device-state")
+  getIotFleetMonitoring: excludedFromBasicReads("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
@@ -83,7 +83,7 @@ export const iotContract = {
     .output(zIotDeviceDetail),
   // Pipeline-computed last data arrival; served apart from the device detail so
   // list/detail never wait on the SQL warehouse.
-  getIotDeviceActivity: firstPartyOnly("device-state")
+  getIotDeviceActivity: excludedFromBasicReads("device-state")
     .meta(
       openapi({ method: "GET", path: "/api/v1/devices/{deviceId}/activity", successStatus: 200 }),
     )
@@ -92,7 +92,7 @@ export const iotContract = {
   // One warehouse scan for the reported version, split out of the monitoring
   // fan-out so a caller that only needs firmware does not pay for sessions,
   // throughput, battery and measurements too.
-  getDeviceFirmwareHistory: firstPartyOnly("device-state")
+  getDeviceFirmwareHistory: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -190,7 +190,7 @@ export const iotContract = {
   // The same resource through the warehouse's eyes: what the device's stored
   // rows claim it fed, windowed. Separate from the binding list above so a
   // cheap relationship read never waits on a warehouse scan.
-  listDeviceObservedExperiments: firstPartyOnly("device-state")
+  listDeviceObservedExperiments: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",

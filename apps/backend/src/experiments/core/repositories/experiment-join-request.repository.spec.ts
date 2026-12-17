@@ -205,6 +205,58 @@ describe("ExperimentJoinRequestRepository", () => {
   });
 
   describe("markDecided", () => {
+    it.each(["rejected", "cancelled"] as const)(
+      "lets approval or %s claim a request exactly once across two connections",
+      async (status) => {
+        const secondary = createSecondaryDatabase();
+        try {
+          const concurrent = new ExperimentJoinRequestRepository(secondary.database);
+          const { experiment } = await testApp.createExperiment({
+            name: "One decision",
+            userId: adminUserId,
+            visibility: "public",
+          });
+          const request = await repository.create(experiment.id, requesterUserId, undefined);
+          assertSuccess(request);
+          const requestId = request.value.id;
+          const actor = status === "cancelled" ? requesterUserId : adminUserId;
+          const [approval, closure] = await Promise.all([
+            repository.approve(requestId, requesterUserId, experiment.id, adminUserId),
+            concurrent.markDecided(requestId, status, actor),
+          ]);
+          assertSuccess(approval);
+          assertSuccess(closure);
+          const approved = approval.value.outcome === "approved";
+          if (approved) expect(closure.value).toBeNull();
+          else expect(closure.value).toMatchObject({ status, decidedBy: actor });
+
+          const duplicate = await concurrent.markDecided(requestId, status, actor);
+          assertSuccess(duplicate);
+          expect(duplicate.value).toBeNull();
+          const persisted = await repository.findById(requestId);
+          assertSuccess(persisted);
+          expect(persisted.value).toMatchObject({
+            status: approved ? "approved" : status,
+            decidedBy: approved ? adminUserId : actor,
+          });
+          const grants = await testApp.database
+            .select({ id: resourceGrants.id })
+            .from(resourceGrants)
+            .where(
+              and(
+                eq(resourceGrants.resourceType, "experiment"),
+                eq(resourceGrants.resourceId, experiment.id),
+                eq(resourceGrants.granteeType, "user"),
+                eq(resourceGrants.granteeId, requesterUserId),
+              ),
+            );
+          expect(grants).toHaveLength(approved ? 1 : 0);
+        } finally {
+          await secondary.close();
+        }
+      },
+    );
+
     it("transitions a pending request to rejected", async () => {
       const { experiment } = await testApp.createExperiment({
         name: "To-reject experiment",
@@ -221,8 +273,8 @@ describe("ExperimentJoinRequestRepository", () => {
         adminUserId,
       );
       assertSuccess(rejectResult);
-      expect(rejectResult.value.status).toBe("rejected");
-      expect(rejectResult.value.decidedBy).toBe(adminUserId);
+      expect(rejectResult.value?.status).toBe("rejected");
+      expect(rejectResult.value?.decidedBy).toBe(adminUserId);
     });
   });
 

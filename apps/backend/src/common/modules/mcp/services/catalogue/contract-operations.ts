@@ -1,20 +1,35 @@
 import type { AnyProcedureContract, RouterContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { walkProcedureContractsSync } from "@orpc/server";
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
+import { zBasicRead } from "@repo/api/shared/basic-read";
 
 export interface ContractOperation {
   name: string;
   keys: string[];
   procedure: AnyProcedureContract;
+  description: string;
 }
 
 /** Traverse the same router as OpenAPI. A nested namespace is part of the operation id. */
 export function contractOperations(router: RouterContract = contract): ContractOperation[] {
   const operations: ContractOperation[] = [];
   walkProcedureContractsSync(router, (procedure, keys) => {
-    operations.push({ keys, name: keys.join("."), procedure });
+    const { method, path, summary, description } = getOpenAPIMeta(procedure) ?? {};
+    const meta = procedure["~orpc"].meta;
+    const basic = zBasicRead.safeParse("basicRead" in meta ? meta.basicRead : undefined);
+    const label = keys[keys.length - 1].replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    operations.push({
+      keys,
+      name: keys.join("."),
+      procedure,
+      description:
+        basic.success && (!basic.data.projection || basic.data.projection === "legacy")
+          ? basic.data.description
+          : [summary ?? label, description ?? `${method} ${path}`].join(". "),
+    });
   });
   return operations;
 }

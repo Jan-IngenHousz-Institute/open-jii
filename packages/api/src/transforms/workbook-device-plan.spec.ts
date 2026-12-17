@@ -41,6 +41,26 @@ const cells = [
 ];
 
 describe("compileDevicePlan", () => {
+  it.each([
+    ["aBc", "abc"],
+    ["abc", "ABC"],
+  ])("resolves %s from a pin keyed by %s", (suffix, key) => {
+    const protocolId = PROTOCOL_ID.slice(0, -3) + suffix;
+    const plan = compileDevicePlan(
+      [
+        {
+          id: "original",
+          type: "protocol",
+          payload: { protocolId, version: 1 },
+          isCollapsed: false,
+        },
+      ],
+      { protocols: { [PROTOCOL_ID.slice(0, -3) + key]: { code: CODE } }, macros: {} },
+    );
+    expect(plan.missingProtocolIds).toEqual([]);
+    expect(plan.procedures).toMatchObject([{ protocolId, code: CODE }]);
+  });
+
   it("projects actionable cells in order and drops the rest", () => {
     const plan = compileDevicePlan(cells, snapshots);
 

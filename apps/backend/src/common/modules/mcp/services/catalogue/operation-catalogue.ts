@@ -1,4 +1,6 @@
+import type { McpServer } from "@modelcontextprotocol/server";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { McpServing } from "@nestjs/mcp";
 import { getRouterContract } from "@orpc/contract";
 import type { RouterContract } from "@orpc/contract";
 import { getOpenAPIMeta } from "@orpc/openapi";
@@ -7,7 +9,9 @@ import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
 import type { MeasurementProjection } from "@repo/api/shared/basic-read";
+import { isPublished } from "@repo/api/shared/publication";
 
+import type { apiGrant } from "../auth/api-grant";
 import { MCP_READ_BINDINGS } from "../auth/mcp-tokens";
 import type { OperationPrincipal } from "../auth/operation-principal";
 import {
@@ -20,7 +24,18 @@ import { contractOperations, publishSchema } from "./contract-operations";
 import type { ContractOperation } from "./contract-operations";
 import { operationToolName } from "./operation-name";
 import { portableInput, UnsupportedInputShape } from "./portable-input";
+import { publishedOperations } from "./published-api";
+import type { PublishedOperation } from "./published-api";
 import { protectedFields, readPolicy } from "./read-policy";
+
+export interface StreamTool {
+  name: string;
+  register(
+    server: McpServer,
+    serving: McpServing,
+    grant: Awaited<ReturnType<typeof apiGrant>>,
+  ): void;
+}
 
 /** The most reads one find_operation call returns, so a broad search cannot pull in every schema. */
 export const MAX_OPERATION_MATCHES = 10;
@@ -69,6 +84,8 @@ export function assessRead(
   router: RouterContract,
 ): EnrolledRead | string {
   const { name, keys, procedure } = entry;
+  if (!isPublished(procedure)) return "Unpublished operation";
+  if ("excludedFromBasicReads" in procedure["~orpc"].meta) return "Excluded from basic reads";
   const decision = readPolicy(entry);
   if (typeof decision === "string") return decision;
   const { description } = decision;
@@ -168,7 +185,7 @@ function words(value: string): string[] {
  */
 export function findOperations(
   query: string,
-  operations: readonly EnrolledRead[],
+  operations: readonly (EnrolledRead | PublishedOperation)[],
   limit = MAX_OPERATION_MATCHES,
 ) {
   const exact = operations.find(({ name }) => name === query.trim());
@@ -200,6 +217,7 @@ export function findOperations(
     description: operation.description,
     inputSchema: operation.inputSchema,
     outputSchema: operation.outputSchema,
+    ...("requiredScope" in operation ? { requiredScope: operation.requiredScope } : {}),
   }));
 }
 
@@ -211,6 +229,12 @@ export class OperationCatalogue {
   private readonly names = new Map<string, string>();
   private readonly methods = new Map<string, string>();
   private readonly entries = contractOperations();
+  readonly api = publishedOperations(contract, this.entries);
+  private readonly byApiName = new Map(this.api.map((op) => [op.name, op]));
+  stream?: StreamTool;
+  published(name: string) {
+    return this.byApiName.get(name);
+  }
 
   constructor(
     @Inject(MCP_READ_BINDINGS) private readonly bindings: ReadonlyMap<string, boolean>,
@@ -232,9 +256,13 @@ export class OperationCatalogue {
     for (const read of candidates) {
       if ("run" in read || this.bindings.get(read.template)) this.byName.set(read.name, read);
     }
-    for (const op of this.reads) {
+    for (const op of [...this.reads, ...this.api]) {
       this.names.set(operationToolName(op.name), op.name);
       this.methods.set(op.name, "method" in op ? op.method : "GET");
+    }
+    if (this.stream) {
+      this.names.set(operationToolName(this.stream.name), this.stream.name);
+      this.methods.set(this.stream.name, "GET");
     }
   }
   get reads(): readonly EnrolledRead[] {
@@ -249,8 +277,11 @@ export class OperationCatalogue {
   method(name: string) {
     return this.methods.get(name);
   }
-  find(query: string) {
-    return findOperations(query, this.reads);
+  find(query: string, grant?: { write: boolean }) {
+    return findOperations(
+      query,
+      grant ? this.api.filter((op) => grant.write || !op.mutation) : this.reads,
+    );
   }
   read(name: string) {
     return lookupRead(name, this.byName);

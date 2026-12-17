@@ -381,6 +381,36 @@ describe("McpCalls at boot", () => {
     ).rejects.toThrow(/has no validateToolInput, validateToolOutput; written for/);
   });
 
+  it("refuses a projection provider added after the catalogue is ready", () => {
+    const reads = catalogue();
+    reads.initialize();
+    expect(() => reads.registerProjection(vi.fn())).toThrow("already initialized");
+  });
+
+  it("registers generated basic reads before accepting requests", async () => {
+    const server = new McpServer({ name: "probe", version: "0" });
+    vi.spyOn(server, "registerTool").mockImplementation(() => {
+      throw new Error("Cannot register generated definition");
+    });
+    const reads = app.module.get(OperationCatalogue).reads;
+    await expect(
+      new McpCalls(
+        registry,
+        serving(() => server),
+        catalogue(),
+      ).install({ catalogue: reads, call: vi.fn() }, vi.fn()),
+    ).rejects.toThrow("Cannot register generated definition");
+  });
+
+  it("stops the boot when the SDK cannot list authorized tools", async () => {
+    const build = () => new McpServer({ name: "probe", version: "0" });
+    await expect(
+      new McpCalls(registry, serving(build), catalogue()).install(
+        { catalogue: [], call: vi.fn() },
+        vi.fn(),
+      ),
+    ).rejects.toThrow(/has no tools\/list handler/);
+  });
   it("stops the boot when a server the factory builds lacks a handler the record wraps", async () => {
     const withToolsOnly = () => {
       const server = new McpServer({ name: "probe", version: "0" });

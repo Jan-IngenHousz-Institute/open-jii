@@ -675,7 +675,12 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
-    expect(client.scopes).not.toContain("openjii:write");
+    expect(client.scopes?.slice().sort()).toEqual([
+      "offline_access",
+      "openid",
+      "openjii:read",
+      "profile",
+    ]);
   });
 
   it("removes a closed account's app approvals, stored tokens and unused codes", async () => {

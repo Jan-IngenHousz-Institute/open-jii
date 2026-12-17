@@ -1,16 +1,14 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import { checkProtocol } from "@repo/api/domains/protocol/protocol-validator";
-import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
-import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
-import { MacroRepository } from "../../../../macros/core/repositories/macro.repository";
+import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
+import { staleSource } from "../../../../common/utils/revision";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
-import { ProtocolRepository } from "../../../../protocols/core/repositories/protocol.repository";
 import { SharingRepository } from "../../../../sharing/core/repositories/sharing.repository";
+import { workbookReferences } from "../../../core/models/workbook-version.model";
 import type { WorkbookVersionDto } from "../../../core/models/workbook-version.model";
 import type { WorkbookDto } from "../../../core/models/workbook.model";
 import { WorkbookVersionRepository } from "../../../core/repositories/workbook-version.repository";
@@ -23,18 +21,15 @@ export class PublishVersionUseCase {
   constructor(
     private readonly workbookRepository: WorkbookRepository,
     private readonly workbookVersionRepository: WorkbookVersionRepository,
-    private readonly protocolRepository: ProtocolRepository,
-    private readonly macroRepository: MacroRepository,
     private readonly authz: AuthorizationService,
     private readonly sharingRepository: SharingRepository,
     private readonly notifications: NotificationDispatchService,
   ) {}
 
-  // Always mints a new version. Callers gate via IsWorkbookUpgradableUseCase; reuse the latest if undrifted.
   async execute(
     workbookId: string,
     userId: string,
-    options?: { forExperimentId?: string },
+    options?: { forExperimentId?: string; expectedRevision?: string; reuseLatest?: boolean },
   ): Promise<Result<WorkbookVersionDto>> {
     const workbookResult = await this.workbookRepository.findById(workbookId);
     if (workbookResult.isFailure()) return workbookResult;
@@ -75,23 +70,20 @@ export class PublishVersionUseCase {
       );
     }
 
-    const latestResult = await this.workbookVersionRepository.getLatestVersion(workbookId);
-    if (latestResult.isFailure()) return latestResult;
-    const nextVersion = latestResult.value ? latestResult.value.version + 1 : 1;
+    if (
+      options?.expectedRevision !== undefined &&
+      workbookResult.value.revision !== options.expectedRevision
+    )
+      return failure(staleSource());
 
-    const cells = workbook.cells as WorkbookCell[];
-    const protocolIds = [
-      ...new Set(cells.flatMap((c) => (c.type === "protocol" ? [c.payload.protocolId] : []))),
-    ];
-    const macroIds = [
-      ...new Set(cells.flatMap((c) => (c.type === "macro" ? [c.payload.macroId] : []))),
-    ];
+    if (!workbook.revision) return failure(staleSource());
+
+    const { protocols: protocolIds, macros: macroIds } = workbookReferences(workbook.cells);
 
     // A version snapshots the full code of every referenced protocol/macro, and the
     // snapshot is later readable through the workbook. Cells can name arbitrary
     // UUIDs, so without this a caller could exfiltrate a private macro/protocol's
-    // code just by referencing it. A dangling ref (`not-found`) is tolerated —
-    // nothing to snapshot, nothing to leak.
+    // code just by referencing it. A missing reference can only reuse an intact pin.
     //
     // Run in parallel: the checks are independent and read-only, and a large
     // workbook would otherwise serialize hundreds of multi-query authorizations.
@@ -108,51 +100,20 @@ export class PublishVersionUseCase {
       ),
     ]);
     const denied = refChecks.find((r) => !r.decision.allow && r.decision.reason !== "not-found");
-    if (denied) {
-      return failure(
-        AppError.forbidden(
-          `Cannot publish: no read access to referenced ${denied.kind} ${denied.id}`,
-        ),
-      );
-    }
-
-    const [protocolsResult, macrosResult] = await Promise.all([
-      this.protocolRepository.findByIds(protocolIds),
-      this.macroRepository.findScriptsByIds(macroIds),
-    ]);
-    if (protocolsResult.isFailure()) return protocolsResult;
-    if (macrosResult.isFailure()) return macrosResult;
-
-    const entitySnapshots: EntitySnapshots = { protocols: {}, macros: {} };
-    for (const [id, p] of protocolsResult.value) {
-      const checked = checkProtocol(p.code, p.family);
-      if (checked.issues.length)
-        this.logger.warn({
-          operation: "publishVersion",
-          profile: checked.plan?.profile,
-          rules: checked.issues.map((i) => i.rule),
-        });
-      entitySnapshots.protocols[id] = { code: p.code, family: p.family };
-    }
-    for (const [id, m] of macrosResult.value) {
-      entitySnapshots.macros[id] = { code: m.code, language: m.language };
-    }
-
-    this.logger.log({
-      msg: "Publishing new workbook version",
-      operation: "publishVersion",
-      workbookId,
-      version: nextVersion,
-    });
-
-    const createResult = await this.workbookVersionRepository.create({
-      workbookId,
-      version: nextVersion,
-      cells: workbook.cells,
-      metadata: workbook.metadata,
-      entitySnapshots,
-      createdBy: userId,
-    });
+    const createResult = await this.workbookVersionRepository.create(
+      {
+        workbookId,
+        cells: workbook.cells,
+        metadata: workbook.metadata,
+        createdBy: userId,
+      },
+      {
+        revision: workbook.revision,
+        reuseLatest: options?.reuseLatest ?? false,
+        notFound: refChecks.filter((r) => !r.decision.allow && r.decision.reason === "not-found"),
+        denied,
+      },
+    );
 
     if (createResult.isFailure()) {
       this.logger.error({
@@ -160,19 +121,25 @@ export class PublishVersionUseCase {
         errorCode: ErrorCodes.WORKBOOK_VERSION_CREATE_FAILED,
         operation: "publishVersion",
         workbookId,
-        version: nextVersion,
       });
       return createResult;
     }
 
-    await this.notifyExperimentsBehind(
-      workbook,
-      createResult.value,
-      userId,
-      options?.forExperimentId,
-    );
-
-    return createResult;
+    const { version, created } = createResult.value;
+    if (created) {
+      for (const p of Object.values(version.entitySnapshots.protocols)) {
+        if (!p.family) continue;
+        const checked = checkProtocol(p.code, p.family);
+        if (checked.issues.length)
+          this.logger.warn({
+            operation: "publishVersion",
+            profile: checked.plan?.profile,
+            rules: checked.issues.map((i) => i.rule),
+          });
+      }
+      await this.notifyExperimentsBehind(workbook, version, userId, options?.forExperimentId);
+    }
+    return success(version);
   }
 
   /**

@@ -16,6 +16,8 @@ import {
 } from "@repo/api/domains/experiment/data/bounded-measurements.schema";
 import type { MeasurementProjection } from "@repo/api/shared/basic-read";
 
+import { McpCaller } from "../../authorization/mcp-caller";
+import { McpCalls } from "../../common/modules/mcp/services/calls/mcp-calls";
 import { publishSchema } from "../../common/modules/mcp/services/catalogue/contract-operations";
 import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
 import type {
@@ -24,8 +26,11 @@ import type {
 } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
 import { OperationGuidance } from "../../common/modules/mcp/services/dispatch/operation-guidance";
 import type { Result } from "../../common/utils/fp-utils";
+import { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
 import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
+import { WatchExperimentTablesUseCase } from "../application/use-cases/experiment-data/watch-experiment-tables";
 import { measurementResult } from "./measurement-result";
+import { registerTableWatch } from "./table-watch";
 
 // A bounded measurement has no dispatch URL. Only the measurement service may execute it.
 const bounds =
@@ -103,8 +108,27 @@ export class MeasurementTools implements OnModuleInit {
   constructor(
     private readonly catalogue: OperationCatalogue,
     private readonly reader: ReadAgentExperimentDataUseCase,
+    private readonly caller: McpCaller,
+    private readonly calls: McpCalls,
+    private readonly dataSource: ExperimentDataSourceService,
+    private readonly watch: WatchExperimentTablesUseCase,
   ) {}
   onModuleInit() {
     this.catalogue.registerProjection(measurementProjection(this.reader));
+    this.catalogue.stream = {
+      name: "experiments.watchExperimentTables",
+      register: (server, serving, grant) =>
+        registerTableWatch(
+          server,
+          serving,
+          {
+            calls: this.calls,
+            caller: this.caller,
+            dataSource: this.dataSource,
+            watch: this.watch,
+          },
+          grant,
+        ),
+    };
   }
 }

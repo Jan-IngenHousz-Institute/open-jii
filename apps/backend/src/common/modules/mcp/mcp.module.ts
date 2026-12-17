@@ -2,7 +2,7 @@ import { Global, Module } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule, OnApplicationBootstrap } from "@nestjs/common";
 import { McpModule } from "@nestjs/mcp";
 
-import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 
 import { configureOperationLogs } from "../../config/agent-log-fields";
 import { SkipSessionLookup } from "../../guards/session.guard";
@@ -47,14 +47,14 @@ class McpSigningModule {}
           verifier,
           resource: mcpResource,
           authorizationServers: [mcpIssuer],
-          scopesSupported: MCP_READ_SCOPES,
+          scopesSupported: mcpScopesSupported,
           requiredScopes: MCP_READ_SCOPES,
           resourceName: "openJII",
         },
       }),
     }),
   ],
-  exports: [OperationCatalogue],
+  exports: [OperationCatalogue, McpCalls],
   providers: [OperationCatalogue, McpCalls, InternalOperationDispatch, OperationTools],
 })
 export class OpenJiiMcpModule implements NestModule, OnApplicationBootstrap {

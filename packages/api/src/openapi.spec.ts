@@ -18,6 +18,10 @@ it("keeps every browser route, operation id and success status aligned with the 
       if (!route?.path || !route.method) throw new Error(`Missing HTTP route for ${id}`);
       const method = route.method.toLowerCase();
       const item = document.paths?.[route.path];
+      if (group === contract.agentChanges) {
+        expect(item ?? {}, id).not.toHaveProperty(method);
+        continue;
+      }
       expect(item, id).toHaveProperty([method, "operationId"], id);
       expect(item, id).toHaveProperty([method, "responses", String(route.successStatus)]);
     }
@@ -51,6 +55,11 @@ it("documents protocol validation issues for both creating and editing", async (
     "properties.data.properties.issues.items.required",
     ["rule", "path"],
   );
+  expect(update?.responses?.["409"]).toHaveProperty(
+    ["content", "application/json", "schema", "oneOf"],
+    expect.arrayContaining([{ $ref: "#/components/schemas/StaleSource" }]),
+  );
+  expect(components?.schemas?.StaleSource).toHaveProperty("properties.code.const", "stale_source");
 });
 
 describe("OpenAPI tables listing", () => {
@@ -173,4 +182,24 @@ describe("OpenAPI resource search", () => {
       ]),
     );
   });
+});
+
+describe("agent change OpenAPI visibility", () => {
+  it("keeps browser-only procedures out of the public reference", async () => {
+    const { paths } = await generateOpenApiDocument();
+    for (const procedure of Object.values(contract.agentChanges)) {
+      const { method, path } = getOpenAPIMeta(procedure) ?? {};
+      if (!method || !path) throw new Error("Missing agent change route");
+      const operations = paths?.[path] ?? {};
+      expect(operations).not.toHaveProperty(method.toLowerCase());
+    }
+  });
+});
+
+it("documents conditional edits and keeps create keys exclusive to MCP", async () => {
+  const spec = JSON.stringify(await generateOpenApiDocument());
+  for (const key of ["expectedRevision", "expectedVersionId", "stale_source", "revision"])
+    expect(spec.includes(JSON.stringify(key)), key).toBe(true);
+  for (const key of ["idempotencyKey", "idempotency_conflict"])
+    expect(spec.includes(JSON.stringify(key)), key).toBe(false);
 });

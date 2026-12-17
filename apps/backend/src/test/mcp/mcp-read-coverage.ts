@@ -24,9 +24,11 @@ export function readCoverage(
       if (typeof candidate === "string") {
         const meta: unknown = procedure["~orpc"].meta;
         const disclosure =
-          meta && typeof meta === "object" && "disclosure" in meta ? meta.disclosure : undefined;
+          meta && typeof meta === "object" && "excludedFromBasicReads" in meta
+            ? meta.excludedFromBasicReads
+            : undefined;
         const reason =
-          candidate === "First-party disclosure" && typeof disclosure === "string"
+          candidate === "Excluded from basic reads" && typeof disclosure === "string"
             ? `${candidate} (${disclosure})`
             : candidate;
         return {

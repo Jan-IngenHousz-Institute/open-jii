@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateJoinCodeBody,
@@ -38,7 +38,7 @@ export const experimentJoinCodesContract = {
     )
     .input(zExperimentIdPathParam)
     .output(z.void()),
-  resolveJoinCode: firstPartyOnly("access-link")
+  resolveJoinCode: excludedFromBasicReads("access-link")
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiment-join-codes/{code}", successStatus: 200 }),
     )

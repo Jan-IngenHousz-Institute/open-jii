@@ -8,7 +8,7 @@ import { onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { basicRead } from "@repo/api/shared/basic-read";
-import { MCP_SCOPES } from "@repo/mcp/tool-registry";
+import { API_READ, MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 import { buildReadCatalogue } from "./operation-catalogue";
 import { operationToolName } from "./operation-name";
@@ -214,4 +214,15 @@ it.each([413, 504])("provides safe narrowing guidance for read status %i", async
   expect(reply.isError).toBe(true);
   expect(JSON.stringify(reply.content)).toContain("Narrow the request");
   expect(JSON.stringify(reply)).not.toContain("provider-secret");
+});
+
+it("cancels the registration grant lookup with the serving HTTP request", async () => {
+  const registrar = createOperationRegistrar({ catalogue, call: vi.fn() });
+  const serving = setup("reader");
+  serving.authInfo?.scopes.push(API_READ);
+  const closed = new Error("Request closed");
+  const requestInfo = new Request("http://localhost/mcp", { signal: AbortSignal.abort(closed) });
+  const server = new McpServer({ name: "local", version: "1" });
+  onTestFinished(() => server.close());
+  await expect(registrar.register(server, { ...serving, requestInfo })).rejects.toBe(closed);
 });
