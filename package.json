@@ -68,7 +68,7 @@
     "prettier-plugin-tailwindcss": "0.6.12",
     "turbo": "2.11.13",
     "typescript": "catalog:",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vitest": "catalog:testing"
   },
   "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975",
