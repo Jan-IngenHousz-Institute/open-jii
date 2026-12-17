@@ -29,6 +29,7 @@ describe("ExperimentDataExportsController", () => {
       experimentId: readableExperimentId,
       tableName: "raw_data",
       format: "csv",
+      anonymizeContributors: false,
       status: "completed",
       rowCount: 2500,
       totalBytes: 4_000_000_000,
@@ -152,6 +153,7 @@ describe("ExperimentDataExportsController", () => {
       expect(getExportDownloadLinksUseCase.execute).toHaveBeenCalledWith(
         readableExperimentId,
         exportId,
+        testUserId,
       );
     });
 

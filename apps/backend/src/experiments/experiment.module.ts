@@ -37,6 +37,7 @@ import { ExperimentDataSourceService } from "./application/services/experiment-d
 import { ExperimentStoreReadsService } from "./application/services/experiment-store-reads.service";
 import { ExperimentTableChangesService } from "./application/services/experiment-table-changes.service";
 import { ExperimentWarehouseReadsService } from "./application/services/experiment-warehouse-reads.service";
+import { ExportAnonymityPolicy } from "./application/services/export-anonymity-policy.service";
 import { ExportRunReconcilerService } from "./application/services/export-run-reconciler.service";
 import { MetadataSheetsOutboxService } from "./application/services/metadata-sheets-outbox.service";
 import { MultipartUploadService } from "./application/services/multipart-upload.service";
@@ -271,6 +272,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
     ExperimentDataOutboxMetricsService,
     AnnotationMergerService,
     ExportRunReconcilerService,
+    ExportAnonymityPolicy,
     ContributorAnonymizerService,
     ExperimentDataSourceService,
     NumberAnswersService,
