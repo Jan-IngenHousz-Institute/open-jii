@@ -4,7 +4,7 @@ import { isAxiosError } from "axios";
 import type { AxiosError } from "axios";
 import type { Cache } from "cache-manager";
 
-import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
+import type { RorSearchItem } from "@repo/api/domains/organization/organization.schema";
 
 import { getAxiosErrorMessage } from "../../../../utils/axios-error";
 import { ErrorCodes } from "../../../../utils/error-codes";

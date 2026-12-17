@@ -4,7 +4,7 @@ import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-thro
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { RorAdapter } from "../common/modules/ror/ror.adapter";
-import { RorAdapterModule } from "../common/modules/ror/ror.module";
+import { RorModule } from "../common/modules/ror/ror.module";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { IotModule } from "../iot/iot.module";
 import { MacroModule } from "../macros/macro.module";
@@ -15,6 +15,7 @@ import { UserModule } from "../users/user.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { GetOrganizationDeletionBlockersUseCase } from "./application/use-cases/get-organization-deletion-blockers/get-organization-deletion-blockers";
 import { GetOrganizationUseCase } from "./application/use-cases/get-organization/get-organization";
+import { GetRorOrganizationUseCase } from "./application/use-cases/get-ror-organization/get-ror-organization";
 import { CancelMyOrganizationJoinRequestUseCase } from "./application/use-cases/join-requests/cancel-my-organization-join-request";
 import { DecideOrganizationJoinRequestUseCase } from "./application/use-cases/join-requests/decide-organization-join-request";
 import { ListOrganizationJoinRequestsUseCase } from "./application/use-cases/join-requests/list-organization-join-requests";
@@ -31,6 +32,7 @@ import { NotifyOrganizationInvitationAcceptedUseCase } from "./application/use-c
 import { NotifyOrganizationInviteeUseCase } from "./application/use-cases/notify-organization-invitee/notify-organization-invitee";
 import { NotifyOrganizationMemberRemovedUseCase } from "./application/use-cases/notify-organization-member-removed/notify-organization-member-removed";
 import { NotifyOrganizationRoleChangedUseCase } from "./application/use-cases/notify-organization-role-changed/notify-organization-role-changed";
+import { SearchRorOrganizationsUseCase } from "./application/use-cases/search-ror-organizations/search-ror-organizations";
 import { SetOrganizationProfileDisplayUseCase } from "./application/use-cases/set-organization-profile-display/set-organization-profile-display";
 import { UnlinkOrganizationRorUseCase } from "./application/use-cases/unlink-organization-ror/unlink-organization-ror";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
@@ -39,12 +41,14 @@ import { OrganizationJoinRequestRepository } from "./core/repositories/organizat
 import { OrganizationRepository } from "./core/repositories/organization.repository";
 import { OrganizationAuthHook } from "./presentation/hooks/organization-auth.hook";
 import { OrganizationJoinRequestsController } from "./presentation/organization-join-requests.controller";
+import { OrganizationRorController } from "./presentation/organization-ror.controller";
 import { OrganizationController } from "./presentation/organization.controller";
 
 /**
  * Reads over the Better Auth organization models plus the join-request domain, the
  * two writes on the member model that Better Auth has no path for (approving a join
- * request and admitting a registered user outright), and the ROR link. Everything else — the
+ * request and admitting a registered user outright), and ROR: searching it, reading a
+ * record and linking one. Everything else — the
  * invitation lifecycle above all — is reached from the web through
  * `authClient.organization.*`; the hook class holds the shields that Better Auth's
  * own organization hooks do not fire for.
@@ -63,9 +67,13 @@ import { OrganizationController } from "./presentation/organization.controller";
     IotModule,
     SharingModule,
     UserModule,
-    RorAdapterModule,
+    RorModule,
   ],
-  controllers: [OrganizationController, OrganizationJoinRequestsController],
+  controllers: [
+    OrganizationController,
+    OrganizationJoinRequestsController,
+    OrganizationRorController,
+  ],
   providers: [
     OrganizationRepository,
     OrganizationJoinRequestRepository,
@@ -82,6 +90,8 @@ import { OrganizationController } from "./presentation/organization.controller";
     SetOrganizationProfileDisplayUseCase,
     GetOrganizationUseCase,
     GetOrganizationDeletionBlockersUseCase,
+    SearchRorOrganizationsUseCase,
+    GetRorOrganizationUseCase,
     LinkOrganizationRorUseCase,
     UnlinkOrganizationRorUseCase,
     ListOrganizationResourcesUseCase,

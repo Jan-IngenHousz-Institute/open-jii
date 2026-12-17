@@ -211,10 +211,10 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
     mockSession({ id: "user-1" });
     mountProfile(SAVED);
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
-    server.mount(contract.ror.searchRorOrganizations, {
+    server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [createRorOrganization()] },
     });
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
     const link = server.mount(contract.organizations.linkOrganizationRor, {
       body: createOrganizationProfile({
         id: "org-1",
@@ -268,7 +268,7 @@ describe("<OrganizationSettingsSurface /> after a ROR fill", () => {
     mockSession({ id: "user-1" });
     mountProfile({ ...SAVED, rorId: "04qw24q55" });
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
     server.mount(contract.organizations.unlinkOrganizationRor, {
       status: 200,
       body: createOrganizationProfile({ id: "org-1", name: "Greenhouse Lab", ...SAVED }),
@@ -325,7 +325,7 @@ describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
     });
     server.mount(contract.organizations.getOrganization, { body: () => current });
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
     let release = () => undefined as void;
     update().mockReturnValueOnce(
       new Promise((resolve) => {
@@ -345,7 +345,7 @@ describe("<OrganizationSettingsSurface /> while a Save is in flight", () => {
   }
 
   it("holds back the ROR search until the Save settles", async () => {
-    const search = server.mount(contract.ror.searchRorOrganizations, {
+    const search = server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [createRorOrganization()] },
     });
     const link = server.mount(contract.organizations.linkOrganizationRor, {
@@ -420,8 +420,8 @@ describe("<OrganizationSettingsSurface /> with unsaved changes to the profile", 
     };
     server.mount(contract.organizations.getOrganization, { body: () => held.current });
     server.mount(contract.organizations.listOrganizationResources, { body: { resources: [] } });
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
-    const search = server.mount(contract.ror.searchRorOrganizations, {
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
+    const search = server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [createRorOrganization()] },
     });
     const { container } = render(<OrganizationSettingsSurface organizationId="org-1" />);

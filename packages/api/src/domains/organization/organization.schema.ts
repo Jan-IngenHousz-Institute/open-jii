@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 import { zListFilter, zListSort, zResourceScope } from "../../shared/listing.ts";
+import { zRorId } from "../../shared/ror-id.ts";
 import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zDeviceType } from "../iot/iot.schema.ts";
 import { zMacroLanguage } from "../macro/macro.schema.ts";
 import { zSensorFamily } from "../protocol/protocol.schema.ts";
-import { zRorId } from "../ror/ror-id.schema.ts";
 import { zGrantRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 
 /** Mirrors the `organization_type` enum; organizations may leave it unset. */
@@ -352,6 +352,35 @@ export const zLinkOrganizationRorBody = z.object({
   ),
 });
 
+/** One search result: enough to recognise the record, not what a link would copy. */
+export const zRorSearchItem = z.object({
+  rorId: zRorId,
+  name: z.string(),
+  location: z.string().nullable().describe('"City, Country" of the first place ROR lists'),
+});
+
+/** One ROR record as openJII shows it, with what linking may copy, in openJII's terms. */
+export const zRorOrganization = zRorSearchItem.extend({
+  fill: zOrganizationRorFill,
+});
+
+export const zRorSearchQuery = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2)
+    .max(200)
+    .describe("Name, identifier or ror.org address to search for"),
+});
+
+export const zRorSearchResults = z.object({
+  organizations: z.array(zRorSearchItem).describe("At most ten active records"),
+});
+
+export const zRorIdPathParam = z.object({
+  rorId: zRorId,
+});
+
 /**
  * Path params for the share-gated team picker. {@link zSharingResourceType} itself
  * rather than a copy of its values, so it mirrors the sharing contract by construction.
@@ -369,6 +398,10 @@ export type OrganizationDirectoryQuery = z.infer<typeof zOrganizationDirectoryQu
 export type OrganizationRorFillField = z.infer<typeof zOrganizationRorFillField>;
 export type OrganizationRorFill = z.infer<typeof zOrganizationRorFill>;
 export type LinkOrganizationRorBody = z.infer<typeof zLinkOrganizationRorBody>;
+export type RorSearchItem = z.infer<typeof zRorSearchItem>;
+export type RorOrganization = z.infer<typeof zRorOrganization>;
+export type RorSearchQuery = z.infer<typeof zRorSearchQuery>;
+export type RorSearchResults = z.infer<typeof zRorSearchResults>;
 export type OrganizationDirectoryEntry = z.infer<typeof zOrganizationDirectoryEntry>;
 export type OrganizationDirectory = z.infer<typeof zOrganizationDirectory>;
 export type OrganizationProfile = z.infer<typeof zOrganizationProfile>;

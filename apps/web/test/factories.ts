@@ -70,13 +70,13 @@ import type {
   OrganizationResource,
   OrganizationTeam,
   OrganizationTeamGrant,
+  RorOrganization,
 } from "@repo/api/domains/organization/organization.schema";
 import type {
   Protocol,
   ProtocolDetail,
   ProtocolMacroEntry,
 } from "@repo/api/domains/protocol/protocol.schema";
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
 import type {
   GranteeUserDto,
