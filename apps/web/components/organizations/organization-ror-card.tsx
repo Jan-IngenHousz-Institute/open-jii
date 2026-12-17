@@ -1,8 +1,8 @@
 "use client";
 
+import { useRorOrganization } from "@/hooks/organization/useRorOrganization/useRorOrganization";
+import { useRorSearch } from "@/hooks/organization/useRorSearch/useRorSearch";
 import { useUnlinkOrganizationRor } from "@/hooks/organization/useUnlinkOrganizationRor/useUnlinkOrganizationRor";
-import { useRorOrganization } from "@/hooks/ror/useRorOrganization/useRorOrganization";
-import { useRorSearch } from "@/hooks/ror/useRorSearch/useRorSearch";
 import { ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -11,8 +11,8 @@ import type { RefObject } from "react";
 import type {
   OrganizationProfile,
   OrganizationRorFillField,
+  RorSearchItem,
 } from "@repo/api/domains/organization/organization.schema";
-import type { RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";

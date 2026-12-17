@@ -2,18 +2,19 @@
 
 import type { FieldChoice } from "@/components/shared/field-choice-table/field-choice-row";
 import { FieldChoiceTable } from "@/components/shared/field-choice-table/field-choice-table";
+import { isRorRecordChanged, isRorUnavailable } from "@/hooks/organization/ror-error";
 import { useLinkOrganizationRor } from "@/hooks/organization/useLinkOrganizationRor/useLinkOrganizationRor";
-import { isRorRecordChanged, isRorUnavailable } from "@/hooks/ror/ror-error";
-import { useRorOrganization } from "@/hooks/ror/useRorOrganization/useRorOrganization";
+import { useRorOrganization } from "@/hooks/organization/useRorOrganization/useRorOrganization";
 import { useState } from "react";
 
 import type {
   OrganizationProfile,
   OrganizationRorFillField,
   OrganizationType,
+  RorOrganization,
+  RorSearchItem,
 } from "@repo/api/domains/organization/organization.schema";
 import { zOrganizationRorFillField } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization, RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";

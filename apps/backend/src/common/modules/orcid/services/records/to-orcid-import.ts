@@ -1,4 +1,3 @@
-import { zRorId } from "@repo/api/domains/ror/ror-id.schema";
 import { COUNTRY_CODES } from "@repo/api/domains/user/country-codes";
 import type { CountryCode } from "@repo/api/domains/user/country-codes";
 import type {
@@ -18,6 +17,7 @@ import {
   zProfileLink,
 } from "@repo/api/domains/user/user.schema";
 import type { ProfileLink } from "@repo/api/domains/user/user.schema";
+import { zRorId } from "@repo/api/shared/ror-id";
 
 import type {
   OrcidEmploymentSummary,
