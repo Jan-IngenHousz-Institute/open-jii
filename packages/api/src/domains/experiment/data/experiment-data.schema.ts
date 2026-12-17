@@ -517,7 +517,18 @@ function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(n
 const experimentDataQueryNumbers = experimentDataReadNumbers(() => z.coerce.number());
 const readFilterDescription = `A read accepts at most ${MAX_READ_FILTERS} filters and ${DISTINCT_VALUES_MAX_LIMIT} values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.`;
 
+export const zExperimentTimedLists = z.object({
+  columns: z.array(z.string().min(1)).min(1).max(20),
+  includeRows: z.boolean(),
+});
+export type ExperimentTimedLists = z.infer<typeof zExperimentTimedLists>;
+
+export const READING_SERIES = "__openjii_reading_series";
+export const READING_TIME = "__openjii_reading_time";
+export const READING_VALUE = "__openjii_reading_value";
+
 export const zExperimentDataQuery = z.object({
+  timedLists: jsonQuerySchema(zExperimentTimedLists).optional(),
   page: experimentDataQueryNumbers.page,
   pageSize: experimentDataQueryNumbers.pageSize,
   tableName: zExperimentTableNameInput.describe(
@@ -556,6 +567,7 @@ export const zExperimentDataQuery = z.object({
 
 /** The read zExperimentDataQuery takes, as a JSON body: the same fields, as JSON values. */
 export const zExperimentDataReadBody = zExperimentDataQuery.extend({
+  timedLists: zExperimentTimedLists.optional(),
   ...experimentDataReadNumbers(() => z.number()),
   filters: zExperimentDataFilters
     .optional()

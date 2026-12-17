@@ -10,7 +10,10 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentAggregationFunction } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
-import { filterColumnsForRole } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
+import {
+  isPairedTraceType,
+  filterColumnsForRole,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import type {
   ExperimentChartType,
   ExperimentSeriesTraceType,
@@ -111,6 +114,7 @@ export function YAxisShelf({
   const orientation = useWatch({ control: form.control, name: "config.orientation" });
 
   const ySources = dataSourcesByRole(sources, "y");
+  const hasTimedLists = sources.some((source) => source.timedList);
   const colorSources = dataSourcesByRole(sources, "color");
   const isColorMapped = colorSources.length > 0 && Boolean(colorSources[0].source.columnName);
   const xColumnName = firstDataSourceByRole(sources, "x")?.source.columnName ?? "";
@@ -180,7 +184,18 @@ export function YAxisShelf({
 
   const handleColumnChange = (value: string, seriesIndex: number) => {
     const yEntry = ySources[seriesIndex];
-    const label = defaultSeriesName(value, yEntry.source.aggregate);
+    const isTimedList =
+      (chartType === "line" || chartType === "scatter") &&
+      isPairedTraceType(columns.find((column) => column.name === value)?.type_text ?? "");
+    form.setValue(
+      `dataConfig.dataSources.${yEntry.index}.timedList`,
+      isTimedList ? true : undefined,
+      { shouldDirty: true },
+    );
+    if (isTimedList) {
+      setDataSourceAggregate(form, yEntry.index, undefined, xColumnName);
+    }
+    const label = defaultSeriesName(value, isTimedList ? undefined : yEntry.source.aggregate);
     if (seriesIndex === 0) {
       form.setValue("config.yAxisTitle", label);
       // Only the first Y series defines the axis; others just add traces.
@@ -196,6 +211,8 @@ export function YAxisShelf({
       );
     }
     form.setValue(`dataConfig.dataSources.${yEntry.index}.alias`, label);
+
+    if (isTimedList) return;
 
     // If aggregation is active elsewhere, a new Y without an aggregate would
     // silently drop from SQL projection — default to AVG to keep it visible.
@@ -369,7 +386,9 @@ export function YAxisShelf({
               aggregateValue={aggregateValue}
               columns={
                 chartType
-                  ? filterColumnsForRole(columns, chartType, "y", entry.source.aggregate)
+                  ? filterColumnsForRole(columns, chartType, "y", entry.source.aggregate).filter(
+                      (column) => !groupByActive || !isPairedTraceType(column.type_text),
+                    )
                   : columns
               }
               allowAggregateWithoutColumn={chartType !== undefined}
@@ -382,7 +401,7 @@ export function YAxisShelf({
               showCartesianControls={showCartesianControls && !horizontalBars}
               showErrorColumn={showErrorColumn}
               showSeriesColor={showSeriesColor}
-              hideAggregate={hideAggregate}
+              hideAggregate={hideAggregate || hasTimedLists}
               isColorMapped={isColorMapped}
               defaultTraceType={defaultTraceType}
               onColumnChange={handleColumnChange}

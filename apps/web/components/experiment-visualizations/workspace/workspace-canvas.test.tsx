@@ -40,6 +40,45 @@ function Harness({ formDefaults = defaults() }: { formDefaults?: ChartFormValues
 }
 
 describe("WorkspaceCanvas", () => {
+  it("reads expanded list points in the editor preview", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [],
+            rows: [
+              {
+                __openjii_reading_series: "burst",
+                __openjii_reading_time: 1,
+                __openjii_reading_value: 10,
+              },
+            ],
+            totalRows: 45,
+            truncated: true,
+          },
+        }),
+      ],
+    });
+    render(
+      <Harness
+        formDefaults={defaults({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "burst", role: "y", timedList: true },
+            ],
+          },
+        })}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId("chart")).toBeInTheDocument());
+    expect(zExperimentDataReadBody.parse(spy.calls[0]?.body).timedLists).toEqual({
+      columns: ["burst"],
+      includeRows: false,
+    });
+    expect(screen.getByText("charts.truncated")).toBeInTheDocument();
+  });
+
   it("shows the no-table placeholder when no tableName is selected", () => {
     render(
       <Harness

@@ -315,6 +315,7 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
+      "timedListHint": "Each reading uses its own time (t) and value (v). Filters select rows before readings are expanded.",
       "xAxis": "X axis",
       "xAxisNone": "None",
       "xAxisNoneHelp": "X synthesised from row index.",

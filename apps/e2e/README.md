@@ -86,3 +86,65 @@ data; a project that needs other shapes adds its own tables beside them.
 
 HTML reports are written below `playwright-report`. Failed runs retain screenshots and videos below
 `test-results`, and CI retries capture traces there; both directories are ignored by Git.
+
+## Timed list chart QA
+
+OJD-2758 has a browser suite against the real API and ClickHouse, plus four
+capture shots. Use a disposable local stack with migrations and `db:seed`
+applied. Enable `store-experiment-reads` for the seed identity on the backend.
+The store reader needs the standard grants and experiment row policies.
+
+Set `E2E_DATABASE_URL` to that stack's `openjii_local` database and
+`E2E_STORE_URL` to its ClickHouse HTTP URL. The fixture refuses non-loopback
+stores and uses `E2E_STORE_USER` / `E2E_STORE_PASSWORD`, defaulting to
+`openjii_admin` / `local`. `E2E_BASE_URL` and `E2E_API_URL` select the web and API.
+These settings must point to the same stack. The fixture only replaces its three
+named QA datasets in the seed user's first active seeded experiment.
+
+```sh
+pnpm --filter @repo/e2e exec tsx scripts/seed-timed-list-qa.ts
+pnpm --filter @repo/e2e exec playwright test --project setup
+pnpm --filter @repo/e2e exec playwright test specs/timed-list-charts.spec.ts --project chromium --no-deps
+pnpm --filter @repo/e2e capture-docs-media --only timed-list-line,timed-list-scatter,timed-list-dashboard,timed-list-truncation
+```
+
+The fixture gives cohorts A and B three parent rows each. Each row has a scalar
+baseline, three `burst` points at `row_time - 1`, `row_time`, and `row_time + 1`,
+and two `other` points at `row_time + 0.5` and `row_time + 1.5`. The reference
+dataset matches by device name and timestamp. With cohort A selected, the four
+series contain 9, 3, 3, and 6 points; reference values are all 34. Cohort B's
+reference is 38. The cap dataset has one row with 100,001 readings.
+
+The suite verifies picking and saving lists, both chart types, matched scalar
+values, chart and dashboard filters, legacy saves and the expanded cap notice.
+It skips when `E2E_STORE_URL` is unset, so the regular browser suite does not
+require this extra store fixture. Captures stay staged for human review.
+
+### Authorized private traces
+
+For an explicitly authorized production-data check, keep the export outside Git.
+`E2E_PRIVATE_TIMED_READINGS` accepts a JSON array of 200 measurements, each an array
+of numeric `{t, v}` pairs with no other fields. Use a mode-0600 file in a mode-0700
+folder under `/tmp`. The helper removes the common time origin and loads only the
+`private_timed_qa` dataset of the disposable seeded experiment. It generates local
+row metadata; production identifiers are never needed.
+
+Use the same loopback stack settings as above. The private suite verifies the
+expanded API count, exact plotted time/value pairs, scalar context, screen
+reduction, Show every point, zoom and reload for line and scatter. A parent filter
+also checks one complete longest burst. It prints only
+counts and boolean results, and disables browser recordings and failure captures.
+It skips unless both private input and local store settings are provided.
+
+```sh
+pnpm --filter @repo/e2e exec playwright test specs/private-timed-list-charts.spec.ts --project chromium --no-deps --reporter list --output "$PRIVATE_RESULTS"
+pnpm --filter @repo/e2e capture-docs-media --only timed-list-ambit-line,timed-list-ambit-scatter,timed-list-ambit-burst
+```
+
+Set `PRIVATE_RESULTS` and `OPENJII_CAPTURE_STAGING_DIR` to private temporary
+folders outside Git before running these commands. The capture helper requires
+mode-0700 temporary staging. Inspect every image for identifying metadata before
+sharing it. Publish only permitted sanitized images to the PR's separate asset
+branch. Never commit the sample, warehouse configuration, browser state or raw
+request/response files. The committed synthetic cap fixture remains the check for
+100,001 points; do not describe it as a production sample.

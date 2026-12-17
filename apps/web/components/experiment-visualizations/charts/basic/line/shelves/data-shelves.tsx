@@ -26,6 +26,7 @@ function LineYShelf({ form, columns }: ChartPanelProps) {
     <YAxisShelf
       form={form}
       columns={yColumns}
+      chartType="line"
       showCartesianControls
       defaultTraceType="line"
       showErrorColumn

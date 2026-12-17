@@ -13,7 +13,7 @@ import {
   useDashboardSharedRead,
 } from "../../../experiment-dashboards/dashboard-shared-reads-context";
 import type { OwnRead } from "../../../experiment-dashboards/dashboard-shared-reads-context";
-import { dataSourcesByRole, readColumnsOf } from "../data/data-sources";
+import { dataSourcesByRole, readColumnsOf, timedListsOf } from "../data/data-sources";
 import { sortRowsByColumn } from "../data/row-order";
 import { useProvidedReadTruncation } from "../provided-read-context";
 
@@ -51,6 +51,7 @@ export function useChartData(
 ): UseChartDataResult {
   const dataConfig = visualization.dataConfig;
   const columns = readColumnsOf(dataConfig.dataSources);
+  const timedLists = timedListsOf(dataConfig.dataSources);
 
   // Keep color/facet columns through aggregation so the renderer can pivot.
   const colorColumn = dataSourcesByRole(dataConfig.dataSources, "color")[0]?.source.columnName;
@@ -69,6 +70,7 @@ export function useChartData(
   const own: OwnRead = {
     tableName: dataConfig.tableName,
     join: dataConfig.join,
+    timedLists,
     columns,
     filters: mergedFilters,
     aggregation: dataConfig.aggregation,
@@ -108,6 +110,7 @@ export function useChartData(
     {
       tableName: dataConfig.tableName,
       join: dataConfig.join,
+      timedLists,
       columns,
       filters: mergedFilters,
       aggregation: dataConfig.aggregation,
