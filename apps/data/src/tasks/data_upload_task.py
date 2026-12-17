@@ -244,27 +244,30 @@ def _sample_text(local_path: str) -> tuple[str, str, bool]:
 
 
 def _sample_rows(text: str, truncated: bool, delimiter: str) -> list[list[str]]:
-    rows = [row for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter) if row]
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+    # pandas skips blank lines, whitespace-only ones included.
+    rows = [row for row in reader if len(row) > 1 or "".join(row).strip()]
     # A sample cut mid-file ends in a partial row.
     return rows[:-1] if truncated else rows
 
 
 def _sniff_delimiter(text: str, truncated: bool) -> str:
-    """The candidate that splits every sampled row into the same, largest number of fields."""
-    # The widest split wins, so semicolons inside a comma file's quoted fields lose to the comma.
-    # Comma goes last on a tie: where semicolons or tabs separate fields, it is the decimal mark.
-    best, best_width = ",", 1
+    """The first candidate that splits every sampled row evenly and leaves the fewest quotes in its fields."""
+    # Quotes left in a field mean the file is not quoted around that delimiter.
+    # Comma goes last: where semicolons or tabs separate fields, it is the decimal mark.
+    stray_quotes = {}
     for candidate in ("\t", ";", "|", ","):
-        widths = {len(row) for row in _sample_rows(text, truncated, candidate)}
-        if len(widths) == 1 and (width := widths.pop()) > best_width:
-            best, best_width = candidate, width
-    return best
+        rows = _sample_rows(text, truncated, candidate)
+        widths = {len(row) for row in rows}
+        if len(widths) == 1 and widths.pop() > 1:
+            stray_quotes[candidate] = sum(field.count('"') for row in rows for field in row)
+    return min(stray_quotes, key=stray_quotes.get, default=",")
 
 
 def _sniff_decimal(rows: list[list[str]]) -> str:
     cells = [cell.strip() for row in rows for cell in row]
-    has_comma_decimals = any(re.fullmatch(r"[+-]?\d+,\d+", cell) for cell in cells)
-    has_point_decimals = any(re.fullmatch(r"[+-]?\d+\.\d+", cell) for cell in cells)
+    has_comma_decimals = any(re.fullmatch(r"[+-]?\d+,\d+(?:[eE][+-]?\d+)?", cell) for cell in cells)
+    has_point_decimals = any(re.fullmatch(r"[+-]?\d+\.\d+(?:[eE][+-]?\d+)?", cell) for cell in cells)
     return "," if has_comma_decimals and not has_point_decimals else "."
 
 
@@ -277,6 +280,8 @@ def _read_delimited_file(local_path: str, delimiter: str | None = None) -> pd.Da
     try:
         return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
     except UnicodeDecodeError:
+        if encoding != "utf-8-sig":
+            raise
         # The sample read as UTF-8, but a byte further into the file does not.
         return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding="cp1252")
 

@@ -635,6 +635,79 @@ def test_a_point_in_a_numeric_header_does_not_decide_the_decimal_mark(tmp_path) 
     assert frame.to_dict(orient="records") == [{"plot": "A1", "400.5": 0.12, "401.0": 0.13}]
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            'plot,"tags;notes"\nA1,"dry;windy"\n',
+            [{"plot": "A1", "tags;notes": "dry;windy"}],
+        ),
+        (
+            'plot,height,"tags;notes;extra"\nA1,1.5,"dry;windy;hot"\nA2,2.5,"wet;dark;cold"\n',
+            [
+                {"plot": "A1", "height": 1.5, "tags;notes;extra": "dry;windy;hot"},
+                {"plot": "A2", "height": 2.5, "tags;notes;extra": "wet;dark;cold"},
+            ],
+        ),
+    ],
+)
+def test_quoted_semicolons_that_split_as_evenly_as_the_commas_stay_in_their_field(
+    tmp_path, text, expected
+) -> None:
+    (tmp_path / "plots.csv").write_text(text)
+
+    payloads, rejected = _parse_tabular_files([str(tmp_path / "plots.csv")], _read_delimited_file)
+
+    assert [_strict_loads(payload) for payload in payloads] == expected
+    assert rejected == []
+
+
+def test_decimal_comma_spectra_with_decimal_comma_headers_keep_their_columns(tmp_path) -> None:
+    (tmp_path / "spectra.csv").write_text("400,5;401,0\n0,12;0,13\n0,15;0,16\n")
+
+    payloads, rejected = _parse_tabular_files([str(tmp_path / "spectra.csv")], _read_delimited_file)
+
+    assert [_strict_loads(payload) for payload in payloads] == [
+        {"400,5": 0.12, "401,0": 0.13},
+        {"400,5": 0.15, "401,0": 0.16},
+    ]
+    assert rejected == []
+
+
+def test_a_truncated_utf16_file_is_rejected_rather_than_read_as_windows_1252(tmp_path) -> None:
+    text = "plot\theight\n" + "".join(f"A{row}\t{row},5\n" for row in range(6000))
+    (tmp_path / "plots.csv").write_bytes(text.encode("utf-16")[:-1])
+
+    payloads, rejected = _parse_tabular_files([str(tmp_path / "plots.csv")], _read_delimited_file)
+
+    assert payloads == []
+    assert rejected == [{"name": "plots.csv", "reason": "unparseable"}]
+
+
+def test_a_whitespace_only_line_does_not_hide_the_delimiter(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_text("plot;height\nA1;1,5\n   \nA2;2,5\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 1.5}, {"plot": "A2", "height": 2.5}]
+
+
+def test_decimal_commas_in_scientific_notation_read_as_numbers(tmp_path) -> None:
+    (tmp_path / "plots.csv").write_text("plot;height\nA1;1,5E-3\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.csv")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "height": 0.0015}]
+
+
+def test_point_decimals_in_scientific_notation_keep_a_mixed_tsv_on_the_point(tmp_path) -> None:
+    (tmp_path / "plots.tsv").write_text("plot\tcover\theight\nA1\t1,5\t2.5E-3\n")
+
+    frame = _read_delimited_file(tmp_path / "plots.tsv", delimiter="\t")
+
+    assert frame.to_dict(orient="records") == [{"plot": "A1", "cover": "1,5", "height": 0.0025}]
+
+
 def _read_parquet_files(spark: SparkSession, paths: list[str]) -> tuple[DataFrame | None, list[dict]]:
     namespace: dict[str, Any] = {
         "spark": spark,
