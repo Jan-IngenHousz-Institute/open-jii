@@ -119,6 +119,7 @@ def is_part_file(name: str) -> bool:
 # Identifying by the full type signature mirrors the API's `WellKnownColumnTypes.CONTRIBUTOR`
 # check, so a generic struct named "contributor" wouldn't get rewritten.
 CONTRIBUTOR_STRUCT_FIELDS = ("id", "name", "avatar")
+DEVICE_STRUCT_FIELDS = ("id", "serial_number", "owner", "status", "device_type")
 
 
 def _is_contributor_field(field) -> bool:
@@ -127,6 +128,16 @@ def _is_contributor_field(field) -> bool:
         return False
     field_names = tuple(f.name for f in field.dataType.fields)
     if field_names != CONTRIBUTOR_STRUCT_FIELDS:
+        return False
+    return all(isinstance(f.dataType, StringType) for f in field.dataType.fields)
+
+
+def _is_device_field(field) -> bool:
+    """Match the well-known DEVICE struct shape exactly."""
+    if not isinstance(field.dataType, StructType):
+        return False
+    field_names = tuple(f.name for f in field.dataType.fields)
+    if field_names != DEVICE_STRUCT_FIELDS:
         return False
     return all(isinstance(f.dataType, StringType) for f in field.dataType.fields)
 
@@ -147,7 +158,7 @@ def _anonymize_annotation(annotation: Column, experiment_id: str) -> Column:
 
 
 def anonymize_contributors(df: DataFrame, experiment_id: str) -> DataFrame:
-    """Use the same per-experiment pseudonym for contributors and annotation authors."""
+    """Use per-experiment pseudonyms for contributors, device owners and annotation authors."""
     contributor_fields = [f for f in df.schema.fields if _is_contributor_field(f)]
     for field in contributor_fields:
         col_name = field.name
@@ -164,6 +175,20 @@ def anonymize_contributors(df: DataFrame, experiment_id: str) -> DataFrame:
             ).otherwise(col(col_name)),
         )
         log(f"Anonymised contributor column: {col_name}")
+
+    device_fields = [f for f in df.schema.fields if _is_device_field(f)]
+    for field in device_fields:
+        col_name = field.name
+        device = col(col_name)
+        owner = device.getField("owner")
+        df = df.withColumn(
+            col_name,
+            when(
+                device.isNotNull() & owner.isNotNull(),
+                device.withField("owner", _contributor_pseudonym(experiment_id, owner)),
+            ).otherwise(device),
+        )
+        log(f"Anonymised device owner column: {col_name}")
 
     for col_name in ("annotations", "payload_annotations"):
         if col_name in df.columns:
