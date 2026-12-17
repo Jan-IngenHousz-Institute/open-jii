@@ -19,7 +19,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { indexedDetectors } from "~/lib/multispeq/scheduled-figure";
 import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
 import { presentDevice, resolveDevicePrimaryLabel } from "~/util/device-presentation";
 
@@ -30,6 +29,7 @@ import type {
 } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
 import { useTranslation } from "@repo/i18n";
+import { matchesProfile } from "@repo/multispeq-protocol/schedule";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
@@ -107,14 +107,14 @@ function DataTabs({
   protocolLoading,
   timing,
   hostMs,
-  verified,
+  device,
 }: {
   data: unknown;
   protocolCode?: unknown;
   protocolLoading?: boolean;
   timing?: OutputCellType["timing"];
   hostMs?: number;
-  verified?: boolean;
+  device?: OutputDeviceResult;
 }) {
   const { t } = useTranslation("workbook");
   const { style, toggleStyle } = useJsonFormatStyle();
@@ -153,47 +153,36 @@ function DataTabs({
   }, []);
   // Long workbooks can have many large runs. Decode only when a chart is opened.
   const inspectRun = showing || visited || currentTab === "timing";
+  const verified = matchesProfile({
+    firmwareVersion: device?.firmware,
+    raw: { device_version: device?.hardware },
+  });
   const series = useMemo(
-    () => (timing && inspectRun ? scheduledSeries(data, timing, !!verified) : undefined),
+    () => (timing && inspectRun ? scheduledSeries(data, timing, verified) : undefined),
     [timing, data, verified, inspectRun],
-  );
-  const indexed = useMemo(
-    () => (timing && series ? indexedDetectors(data, timing, series) : undefined),
-    [timing, series, data],
   );
   const tab =
     (currentTab === "timing" && !timing) || (showing && !showTimeseries) ? "table" : currentTab;
+  const tabs = [
+    { value: "table", label: t("output.tabTable") },
+    { value: "timeseries", label: t("output.tabTimeseries"), hidden: !showTimeseries },
+    { value: "timing", label: t("output.tabTiming"), hidden: !timing },
+    { value: "json", label: t("output.tabJson") },
+  ];
   return (
     <Tabs value={tab} onValueChange={onTabChange} className="w-full">
       <TabsList className="border-border bg-muted h-auto min-h-8 max-w-full flex-wrap rounded-lg border p-0.5">
-        <TabsTrigger
-          value="table"
-          className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
-        >
-          {t("output.tabTable")}
-        </TabsTrigger>
-        {showTimeseries && (
-          <TabsTrigger
-            value="timeseries"
-            className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
-          >
-            {t("output.tabTimeseries")}
-          </TabsTrigger>
-        )}
-        {timing && (
-          <TabsTrigger
-            value="timing"
-            className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
-          >
-            {t("output.tabTiming")}
-          </TabsTrigger>
-        )}
-        <TabsTrigger
-          value="json"
-          className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
-        >
-          {t("output.tabJson")}
-        </TabsTrigger>
+        {tabs
+          .filter(({ hidden }) => !hidden)
+          .map(({ value, label }) => (
+            <TabsTrigger
+              key={value}
+              value={value}
+              className="data-[state=active]:shadow-xs text-muted-foreground data-[state=active]:bg-card rounded-md px-3 py-1 text-xs font-medium"
+            >
+              {label}
+            </TabsTrigger>
+          ))}
       </TabsList>
       <TabsContent value="table" className="mt-2">
         {renderDataTable(data, { onChartClick, noDataLabel: t("output.noData") })}
@@ -215,31 +204,21 @@ function DataTabs({
           className="mt-2"
         >
           <OutputCellTimeseries
-            indexed={indexed}
             data={data}
             series={series}
             hasMultispeq={hasMultispeq}
             hostMs={hostMs}
             ambitTraces={ambitTraces}
             protocolCode={protocolCode}
-            timing={timing}
-            verified={verified}
             loading={protocolLoading}
             emptyLabel={t("output.timeseriesEmpty")}
             errorLabel={t("output.timeseriesError")}
           />
         </TabsContent>
       )}
-      {timing && (
+      {series && (
         <TabsContent value="timing">
-          <ScheduledPlot
-            detailsOnly={!!series && !series.detectors.length && !indexed}
-            timing={timing}
-            data={data}
-            verified={!!verified}
-            hostMs={hostMs}
-            series={series}
-          />
+          <ScheduledPlot detailsOnly={!series.figure} series={series} hostMs={hostMs} />
         </TabsContent>
       )}
       <TabsContent value="json" className="mt-2">
@@ -321,13 +300,11 @@ function DeviceResultBlock({
   protocolCode,
   protocolLoading,
   timing,
-  verified,
 }: {
   result: OutputDeviceResult;
   protocolCode?: unknown;
   protocolLoading?: boolean;
   timing?: OutputCellType["timing"];
-  verified?: boolean;
 }) {
   const failed = result.error != null;
 
@@ -360,7 +337,7 @@ function DeviceResultBlock({
           data={result.data}
           protocolCode={protocolCode}
           timing={timing}
-          verified={verified}
+          device={result}
           protocolLoading={protocolLoading}
         />
       )}
@@ -509,7 +486,6 @@ export function OutputCellComponent({
                       protocolCode={protocolCode}
                       protocolLoading={loadingProtocol}
                       timing={cell.timing}
-                      verified={result.hardware === "2" && result.firmware === "3.211"}
                     />
                   </LayoutSection>
                 ))}
@@ -534,10 +510,7 @@ export function OutputCellComponent({
                   protocolCode={protocolCode}
                   protocolLoading={loadingProtocol}
                   timing={cell.timing}
-                  verified={
-                    cell.deviceResults?.[0]?.hardware === "2" &&
-                    cell.deviceResults[0].firmware === "3.211"
-                  }
+                  device={cell.deviceResults?.[0]}
                 />
               )}
 

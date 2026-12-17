@@ -1,10 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { PlotlyChart } from "~/components/charts/plotly-chart";
 import { useIsDarkTheme } from "~/hooks/useIsDarkTheme";
-import type { deviceTiming } from "~/lib/multispeq/scheduled-series";
-import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
+import type { deviceTiming, ScheduledSeries } from "~/lib/multispeq/scheduled-series";
 
-import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import type { PlotData } from "@repo/ui/components/charts/types";
@@ -18,18 +16,12 @@ import { Timeline } from "../../protocol-timeline";
 import { ResizablePlot } from "./resizable-plot";
 
 export function ScheduledPlot({
-  data,
-  timing,
-  verified,
   hostMs,
   series,
   detailsOnly = false,
 }: {
   detailsOnly?: boolean;
-  data: unknown;
-  timing: RunTiming;
-  series?: ReturnType<typeof scheduledSeries>;
-  verified: boolean;
+  series: ScheduledSeries;
   hostMs?: number;
 }) {
   const { t } = useTranslation("iot");
@@ -38,11 +30,19 @@ export function ScheduledPlot({
   const background = readThemeColor("--card");
   const axis = { gridcolor: chartGridColor(), zeroline: false };
   const [byIndex, setByIndex] = useState(false);
-  const { matched, positions, ledTrace, values, clock, unmatched, channels, plan, comparable } =
-    useMemo(
-      () => series ?? scheduledSeries(data, timing, verified),
-      [data, timing, verified, series],
-    );
+  const {
+    matched,
+    positions,
+    ledTrace,
+    values,
+    clock,
+    unmatched,
+    channels,
+    plan,
+    comparable,
+    verified,
+    profile,
+  } = series;
   const summary = (
     <MeasuredTiming
       clock={clock}
@@ -61,7 +61,7 @@ export function ScheduledPlot({
   const status = (
     <>
       <span>
-        {values.length} · data_raw · {timing.profile}
+        {values.length} · data_raw · {profile}
       </span>
       {!matched && (
         <span role="status">

@@ -1,5 +1,6 @@
 import { render, screen, userEvent } from "@/test/test-utils";
 import { expect, it, vi } from "vitest";
+import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
 
 import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
@@ -43,7 +44,7 @@ it("draws alternating LED slots including detector-free light and dark gaps afte
       pulsed_lights_brightness: [[80, 0, 80]],
     },
   ];
-  render(<ScheduledPlot data={data} timing={{ ...timing, code }} verified />);
+  render(<ScheduledPlot series={scheduledSeries(data, { ...timing, code }, true)} />);
   expect(screen.getByText("iot.preview.ledHold")).toBeVisible();
   const traces: unknown = JSON.parse(screen.getByTestId("axes").dataset.traces ?? "[]");
   expect(traces).toMatchObject([
@@ -59,9 +60,9 @@ it("draws alternating LED slots including detector-free light and dark gaps afte
 
 it("omits the LED axis key on an unverified device and when switching to sample order", async () => {
   const user = userEvent.setup();
-  const { rerender } = render(<ScheduledPlot data={data} timing={timing} verified={false} />);
+  const { rerender } = render(<ScheduledPlot series={scheduledSeries(data, timing, false)} />);
   expect(screen.getByTestId("axes")).toHaveTextContent(/^yaxis$/);
-  rerender(<ScheduledPlot data={data} timing={timing} verified />);
+  rerender(<ScheduledPlot series={scheduledSeries(data, timing, true)} />);
   expect(screen.getByTestId("axes")).toHaveTextContent(/^yaxis,yaxis2$/);
   await user.click(screen.getByRole("button", { name: "iot.preview.index" }));
   expect(screen.getByTestId("axes")).toHaveTextContent(/^yaxis$/);
@@ -72,7 +73,7 @@ it("omits the LED axis key on an unverified device and when switching to sample 
 it("shows a clock-only measurement without inventing a trace", () => {
   const code = [{ e_time: 0 }, { protocols_pre_delay: 12 }, { e_time: 0 }];
   const set = [{ e_time: [0, 32] }, {}, { e_time: [0, 49] }];
-  render(<ScheduledPlot data={{ set }} timing={{ ...timing, code }} verified />);
+  render(<ScheduledPlot series={scheduledSeries({ set }, { ...timing, code }, true)} />);
   expect(screen.queryByTestId("axes")).toBeNull();
   expect(screen.getByRole("table")).toHaveTextContent("12 ms17 ms");
   expect(screen.getByText("output.timeseriesEmpty")).toBeVisible();
@@ -94,18 +95,20 @@ it("compares only matching intervals while keeping partially scheduled readings 
   const measured = {
     set: [{ label: "Start", e_time: [0, 231] }, data.set[0], { label: "End", e_time: [0, 350] }],
   };
-  const { rerender } = render(<ScheduledPlot data={measured} timing={run} verified hostMs={155} />);
+  const { rerender } = render(
+    <ScheduledPlot series={scheduledSeries(measured, run, true)} hostMs={155} />,
+  );
   expect(screen.getByTestId("axes")).toHaveTextContent(/^yaxis$/);
   expect(screen.getByRole("table")).toHaveTextContent("iot.preview.partial");
   expect(screen.getByRole("table")).toHaveTextContent("2 ms119 ms");
   expect(screen.getByText("155 ms")).toBeVisible();
-  rerender(<ScheduledPlot data={measured} timing={run} verified={false} />);
+  rerender(<ScheduledPlot series={scheduledSeries(measured, run, false)} />);
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(screen.getByText("119 ms")).toBeVisible();
 });
 
 it("keeps host elapsed time separate when e_time was never requested", () => {
-  render(<ScheduledPlot data={data} timing={timing} verified hostMs={33} />);
+  render(<ScheduledPlot series={scheduledSeries(data, timing, true)} hostMs={33} />);
   expect(screen.getByText("33 ms")).toBeVisible();
   expect(screen.getByText("iot.preview.noSpan")).toBeVisible();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();

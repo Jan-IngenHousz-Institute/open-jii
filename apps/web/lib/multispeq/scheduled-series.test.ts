@@ -24,6 +24,76 @@ const code = [
   },
 ];
 const timing = { model: MODEL, profile: PROFILE, code, revision: "2" };
+const probe = {
+  ...code[0]._protocol_set_[0],
+  label: "P",
+  pulses: [2],
+  pulse_distance: [1000],
+  detectors: [["@s0"]],
+};
+const row = { label: "P", data_raw: [10, 20] };
+
+function repeatRun(rows: unknown[], condition: object = {}) {
+  const header = {
+    set_repeats: 2,
+    v_arrays: [[1, 2]],
+    _protocol_set_: [{ ...probe, ...condition }],
+  };
+  return scheduledSeries({ set: rows }, { ...timing, code: [header] }, false);
+}
+
+it("resolves @s by set repeat when firmware omits s from measured rows", () => {
+  const complete = repeatRun([row, row]);
+  expect(complete.figure?.outputs.map((sample) => sample.detector)).toEqual([1, 1, 2, 2]);
+  expect(complete.positions).toEqual([]);
+  expect(complete.figure?.inputs).toEqual([]);
+});
+
+it.each([{ do_when: [2] }, { do_once: 2 }])(
+  "preserves repeat order across a firmware skip for %j",
+  (condition) => {
+    const skipped = repeatRun([{ s: 0 }, row], condition);
+    expect(skipped.figure?.outputs.map((sample) => sample.detector)).toEqual([2, 2]);
+  },
+);
+
+it("keeps raw values when records are truncated or imported repeat tags conflict", () => {
+  for (const rows of [
+    [row],
+    [{ ...row, s: 1 }],
+    [
+      { ...row, s: 1 },
+      { ...row, s: 0 },
+    ],
+  ]) {
+    const run = repeatRun(rows);
+    expect(run.figure).toBeUndefined();
+    expect(run.values).toEqual(rows.flatMap((r) => r.data_raw));
+  }
+});
+
+it.each([2, 100_001])("counts %i dark slots when recovering a missing pulse interval", (dark) => {
+  const block = {
+    ...probe,
+    pulses: [dark, 2],
+    detectors: [[0], [1]],
+    pulsed_lights: [[0], [3]],
+    pulse_length: [[0], [30]],
+    pulsed_lights_brightness: [[0], [80]],
+    nonpulsed_lights_brightness: [[0], [80]],
+  };
+  const run = scheduledSeries(
+    { set: [row] },
+    { ...timing, code: [{ _protocol_set_: [block] }] },
+    false,
+  );
+  expect(run.values).toEqual([10, 20]);
+  expect(run.positions).toEqual([]);
+  expect(run.figure?.outputs.map((sample) => sample.value)).toEqual(
+    dark === 2 ? [10, 20] : undefined,
+  );
+});
+
 it("bounds the total LED slots across trains even without detector samples", () => {
   const block = {
     ...code[0]._protocol_set_[0],
@@ -49,7 +119,7 @@ it("distinguishes unnamed occurrences without leading spaces in the legend", () 
   const rows = set.slice(0, 2).map(({ data_raw }) => ({ data_raw }));
   const series = scheduledSeries({ set: rows }, { ...timing, code: [block, block] }, true);
   expect(series.matched).toBe(true);
-  expect([...new Set(series.detectors.map((d) => d.sub_protocol))]).toEqual(["#1", "#2"]);
+  expect([...new Set(series.figure?.outputs.map((d) => d.sub_protocol))]).toEqual(["#1", "#2"]);
 });
 
 it("retains the input, profile, version and firmware with the output", () => {

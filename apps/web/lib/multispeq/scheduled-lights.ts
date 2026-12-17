@@ -1,16 +1,6 @@
-import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
-import type { Span } from "@repo/multispeq-protocol/schedule";
+import type { Schedule, Span } from "@repo/multispeq-protocol/schedule";
 
-import { extractMeasurement } from "./detect";
-import type {
-  InputRecord,
-  OutputRecord,
-  MeasurementTimeseries,
-  ProtocolJson,
-  ProtocolSetEntry,
-} from "./pipeline";
-import { measurementToTimeseries } from "./pipeline";
-import type { scheduledSeries } from "./scheduled-series";
+import type { InputRecord, ProtocolJson, ProtocolSetEntry } from "./pipeline";
 
 // The schedule resolves the pulsed channels. It leaves the brightness and
 // nonpulsed LED fields on the source block. Use the same positions for them.
@@ -44,21 +34,23 @@ function preBrightness(block: ProtocolSetEntry, step: Span): unknown {
   return Array.isArray(levels) ? (levels[index] ?? levels.at(-1)) : levels;
 }
 
-export function scheduledFigure(
-  series: ReturnType<typeof scheduledSeries>,
-  timing: RunTiming,
-): MeasurementTimeseries | null {
-  if (!series.matched || !Array.isArray(timing.code)) return null;
-  const header = timing.code[0] as ProtocolJson;
-  const blocks = header._protocol_set_ ?? (timing.code as ProtocolSetEntry[]);
+export function scheduledLights(
+  plan: Schedule,
+  code: ProtocolJson[],
+  labels: string[],
+  rows: Record<string, unknown>[],
+): InputRecord[] {
+  const header = code[0];
+  const blocks = header._protocol_set_ ?? (code as ProtocolSetEntry[]);
   const inputs: InputRecord[] = [];
   let ambient: number | undefined;
   let held: InputRecord[] = [];
-  for (const [i, occurrence] of series.plan.records.entries()) {
-    const { label, pi } = series.records[i];
+  for (const [i, occurrence] of plan.records.entries()) {
+    const label = labels[i];
+    const pi: unknown[] | undefined = Array.isArray(rows[i].pi) ? rows[i].pi : undefined;
     const recorded = typeof pi?.[1] === "number" && Number.isFinite(pi[1]) ? pi[1] : undefined;
     ambient ??= recorded;
-    for (const step of series.plan.steps.slice(occurrence.first, occurrence.end)) {
+    for (const step of plan.steps.slice(occurrence.first, occurrence.end)) {
       if (step.startUs === null || (step.kind !== "pulse" && step.kind !== "illumination"))
         continue;
       const start = step.startUs;
@@ -105,48 +97,5 @@ export function scheduledFigure(
       );
     }
   }
-  return {
-    outputs: series.detectors,
-    inputs,
-    totalDurationUs: series.plan.totalUs,
-    unmatchedRecords: 0,
-  };
-}
-
-// A missing pulse interval (as in RIDES) can leave the sample order intact.
-// Reuse the original decoder only for channel identities, never for a clock.
-// Require every reading to match and keep the raw plot on any ambiguity.
-export function indexedDetectors(
-  data: unknown,
-  timing: RunTiming,
-  series: ReturnType<typeof scheduledSeries>,
-): OutputRecord[] | undefined {
-  if (
-    series.matched ||
-    !series.values.length ||
-    series.values.length > 100_000 ||
-    !Array.isArray(timing.code) ||
-    timing.code.length !== 1 ||
-    series.plan.issues.some(
-      (issue) =>
-        issue.rule !== "multispeq.clamp" &&
-        issue.rule !== "multispeq.device" &&
-        !(issue.rule === "multispeq.field.missing" && issue.path.includes("/pulse_distance/")),
-    )
-  )
-    return;
-  const header = timing.code[0] as ProtocolJson | null;
-  const measurement = extractMeasurement(data);
-  if (!header?._protocol_set_ || !measurement) return;
-  try {
-    const { outputs, unmatchedRecords } = measurementToTimeseries(measurement, header);
-    if (
-      !unmatchedRecords &&
-      outputs.length === series.values.length &&
-      outputs.every((record, i) => record.light > 0 && record.value === series.values[i])
-    )
-      return outputs;
-  } catch {
-    // A saved protocol can predate validation.
-  }
+  return inputs;
 }

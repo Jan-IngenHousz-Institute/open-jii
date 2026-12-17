@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 
 import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
-import { scheduledFigure } from "./scheduled-figure";
 import { scheduledSeries } from "./scheduled-series";
 
 const probe = {
@@ -30,7 +29,7 @@ function run(block: object, samples: number, header: object = {}, pi?: number[])
   }));
   const series = scheduledSeries({ set }, timing, true);
   expect(series.matched).toBe(true);
-  const figure = scheduledFigure(series, timing);
+  const { figure } = series;
   if (!figure) throw new Error("Missing scheduled figure");
   return figure;
 }

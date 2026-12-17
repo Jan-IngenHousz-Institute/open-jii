@@ -223,6 +223,36 @@ describe("OutputCellComponent", () => {
       expect(useProtocolMock).toHaveBeenCalledWith("", false);
     });
 
+    it.each([
+      ["a phase over the slot limit", 100_001, 1, 0],
+      ["a missing earlier repeat", 2, 2, 1],
+    ] as const)("keeps raw readings for %s", async (_, dark, repeats, repeat) => {
+      const row = { label: "P", s: repeat, data_raw: [10, 20] };
+      const cell = scheduledOutput("2.345");
+      cell.data = { set: [row] };
+      if (!cell.timing) throw new Error("Missing timing");
+      cell.timing.code = [
+        {
+          set_repeats: repeats,
+          v_arrays: [[1, 2]],
+          _protocol_set_: [
+            {
+              label: "P",
+              pulses: [dark, 2],
+              pulse_distance: [1000, 1000],
+              detectors: [[0], ["@s0"]],
+              pulsed_lights: [[0], [3]],
+              pulse_length: [[0], [30]],
+              pulsed_lights_brightness: [[0], [80]],
+            },
+          ],
+        },
+      ];
+      render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} />);
+      await userEvent.setup().click(tab("Timeseries"));
+      expect(screen.getByTestId("series-data_raw")).toHaveTextContent("10,20");
+    });
+
     it("preserves normalized channels in sample order when a pulse interval is missing", async () => {
       const user = userEvent.setup();
       const data = { set: [{ label: "PAM", data_raw: [10, 90, 30, 80, 20, 85] }] };
