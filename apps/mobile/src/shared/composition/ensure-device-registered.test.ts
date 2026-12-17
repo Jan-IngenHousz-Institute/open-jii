@@ -50,7 +50,9 @@ describe("ensureDeviceRegistered", () => {
   });
 
   it("treats an ownership conflict as registered and keeps the local identity", async () => {
-    mockEnsureMobileDevice.mockRejectedValue(new ORPCError("CONFLICT", { status: 409 }));
+    mockEnsureMobileDevice.mockRejectedValue(
+      Object.assign(new ORPCError("CONFLICT"), { status: 409 }),
+    );
 
     await ensureDeviceRegistered();
 
@@ -60,7 +62,9 @@ describe("ensureDeviceRegistered", () => {
   });
 
   it("skips silently while the device registry flag is off, and backs off", async () => {
-    mockEnsureMobileDevice.mockRejectedValue(new ORPCError("FORBIDDEN", { status: 403 }));
+    mockEnsureMobileDevice.mockRejectedValue(
+      Object.assign(new ORPCError("FORBIDDEN"), { status: 403 }),
+    );
 
     await expect(ensureDeviceRegistered()).resolves.toBeUndefined();
 

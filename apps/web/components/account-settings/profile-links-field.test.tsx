@@ -165,7 +165,6 @@ describe("ProfileLinksField", () => {
   it("closes onto the stored list, focus on the opener, when a save is refused for a list changed elsewhere", async () => {
     const group: ProfileLink = { label: "Group", url: "https://group.example.org" };
     const changedElsewhere = new ORPCError("CONFLICT", {
-      status: 409,
       message: "The list was changed since this edit started",
       data: { code: "CONFLICT" },
     });

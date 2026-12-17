@@ -1,5 +1,6 @@
-import { Controller, Logger, Req } from "@nestjs/common";
-import { Implement, implement } from "@orpc/nest";
+import { Controller, Logger, Req, UseInterceptors } from "@nestjs/common";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 import { AuthService, Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 import { fromNodeHeaders } from "better-auth/node";
@@ -9,6 +10,7 @@ import { experimentDataContract } from "@repo/api/domains/experiment/data/experi
 import type { ExperimentDataQuery } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
+import { explicitMessageEvents } from "../../common/utils/openapi-stream";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { ExperimentDataSourceService } from "../application/services/experiment-data-source.service";
 import { GetDistinctColumnValuesUseCase } from "../application/use-cases/experiment-data/get-distinct-column-values";
@@ -51,6 +53,7 @@ export class ExperimentDataController {
 
   @CanAccess({ resource: "experiment", action: "read" })
   @Implement(experimentDataContract.watchExperimentTables)
+  @UseInterceptors(explicitMessageEvents)
   watchExperimentTables(@Session() session: UserSession, @Req() request: Request) {
     const headers = fromNodeHeaders(request.headers);
     // A key signs its request in with a session whose id is the key's own.

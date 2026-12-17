@@ -1,17 +1,26 @@
 import { createORPCClient } from "@orpc/client";
-import type { ContractRouterClient } from "@orpc/contract";
-import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import type { RouterContractClient } from "@orpc/contract";
+import { OpenAPILink } from "@orpc/openapi/fetch";
 import { cookies } from "next/headers";
 import { env } from "~/env";
 
 import { contract } from "@repo/api/contract";
+import { decodeOpenAPIError, rejectOpenAPIRedirect } from "@repo/api/shared/openapi-error";
 
 /** A client that sends exactly this `Cookie` header, or none when it is empty. */
 export function createOrpcClientWithCookie(
   cookieHeader: string,
-): ContractRouterClient<typeof contract> {
+  { prefetch = false }: { prefetch?: boolean } = {},
+): RouterContractClient<typeof contract> {
   const link = new OpenAPILink(contract, {
-    url: env.NEXT_PUBLIC_API_URL,
+    errorResponseBodyDecoder: decodeOpenAPIError,
+    fetch: (url, init) => {
+      // Next only sees init.signal when deciding whether GETs can share a response.
+      // PrefetchedQueries races a timer but never cancels its own TanStack reads.
+      const signal = prefetch && init.method === "GET" ? undefined : init.signal;
+      return fetch(url, { ...init, signal, redirect: "manual" }).then(rejectOpenAPIRedirect);
+    },
+    origin: env.NEXT_PUBLIC_API_URL,
     headers: () => (cookieHeader ? { cookie: cookieHeader } : {}),
   });
   return createORPCClient(link);
@@ -27,14 +36,16 @@ export function createOrpcClientWithCookie(
  * duration of the request. Importing `next/headers` also keeps this module out
  * of client bundles, so the authenticated path can never leak to the browser.
  */
-export async function createServerOrpcClient(): Promise<ContractRouterClient<typeof contract>> {
-  return createOrpcClientWithCookie((await cookies()).toString());
+export async function createServerOrpcClient(options?: {
+  prefetch?: boolean;
+}): Promise<RouterContractClient<typeof contract>> {
+  return createOrpcClientWithCookie((await cookies()).toString(), options);
 }
 
 /**
  * A client that carries no session at all. For data that goes into a page every
  * visitor shares: it never reads the request, so the page can be cached.
  */
-export function createAnonymousServerOrpcClient(): ContractRouterClient<typeof contract> {
+export function createAnonymousServerOrpcClient(): RouterContractClient<typeof contract> {
   return createOrpcClientWithCookie("");
 }

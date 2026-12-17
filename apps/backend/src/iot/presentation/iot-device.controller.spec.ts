@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { Logger } from "@nestjs/common";
-import type { AnyContractProcedure } from "@orpc/contract";
+import type { AnyProcedureContract } from "@orpc/contract";
 import { StatusCodes } from "http-status-codes";
 import type { MockInstance } from "vitest";
 
@@ -869,7 +869,7 @@ describe("IotDeviceController", () => {
 
     interface DevicePageRead {
       name: string;
-      route: AnyContractProcedure;
+      route: AnyProcedureContract;
       query: Record<string, string>;
       read: keyof DeviceReads;
     }

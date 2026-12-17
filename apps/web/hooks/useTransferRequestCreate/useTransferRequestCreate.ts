@@ -25,7 +25,7 @@ export const useTransferRequestCreate = (props?: TransferRequestCreateProps) => 
 
         // Get the current transfer requests
         const previousRequests = queryClient.getQueryData(
-          orpc.experiments.listTransferRequests.queryKey({ input: {} }),
+          orpc.experiments.listTransferRequests.queryKey(),
         );
 
         // Return the previous requests to use in case of error
@@ -35,7 +35,7 @@ export const useTransferRequestCreate = (props?: TransferRequestCreateProps) => 
         // If there was an error, revert to the previous state
         if (context?.previousRequests) {
           queryClient.setQueryData(
-            orpc.experiments.listTransferRequests.queryKey({ input: {} }),
+            orpc.experiments.listTransferRequests.queryKey(),
             context.previousRequests,
           );
         }

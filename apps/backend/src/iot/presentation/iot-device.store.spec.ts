@@ -1,4 +1,4 @@
-import type { AnyContractProcedure } from "@orpc/contract";
+import type { AnyProcedureContract } from "@orpc/contract";
 import { StatusCodes } from "http-status-codes";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -45,7 +45,7 @@ describe("A device's page, read from the serving store's device views", () => {
   let deviceId: string;
   let experimentId: string;
 
-  function read(route: AnyContractProcedure, userId: string, status: StatusCodes) {
+  function read(route: AnyProcedureContract, userId: string, status: StatusCodes) {
     const path = testApp.resolveOrpcPath(route, { deviceId });
     return testApp.get(path).withAuth(userId).query(RANGE).expect(status);
   }

@@ -22,7 +22,7 @@ export interface ResourceListView<S extends ListFilterShape, T extends ListSortI
 }
 
 /** The data a query's options produce: what `select` returns, else what `queryFn` resolves to. */
-type QueryData<Q> = Q extends { select: (data: never) => infer Selected }
+type QueryData<Q> = Q extends { select?: (data: never) => infer Selected }
   ? Selected
   : QueryFnData<Q>;
 
@@ -103,8 +103,13 @@ export function useResourceList<
     QueryFnData<Q>,
     Error,
     ListResponse<Item>,
-    QueryKey
-  > = options.query({ search: debouncedSearch, page, sort: url.sort, filters: url.filters });
+    Q["queryKey"]
+  > = options.query({
+    search: debouncedSearch,
+    page,
+    sort: url.sort,
+    filters: url.filters,
+  });
   const query = useQuery({
     placeholderData: keepPreviousData,
     ...queryOptions,

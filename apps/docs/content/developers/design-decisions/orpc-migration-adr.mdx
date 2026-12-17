@@ -112,3 +112,27 @@ have been removed from the current implementation.
 Use the generated [REST API reference](/api/rest) for the current public
 contract and [Architecture & Pipeline](/developers/architecture) for surrounding
 system boundaries.
+
+## Rolling out oRPC v2
+
+The workspace pins oRPC 2.0.0-beta.55. The REST paths still use `/api/v1`.
+Changing the transport library does not change the public API version.
+
+1. Regenerate the API reference with `pnpm --filter docs sync-specs`.
+   Review the method, path, parameters and success status of each changed
+   operation. A 204 response has no JSON body.
+2. Roll out the backend first. Check a successful request, a denied request
+   and a table change stream with an installed client and the new client.
+   Keep the server's HTTP status in the error body for 1.15 clients. The
+   v2 client removes it before decoding only when it matches the HTTP response.
+   The table stream also includes an explicit `event: message` so older web
+   tabs receive updates.
+3. Release web and mobile after those checks pass. Keep the compatibility
+   handlers while older clients are supported. Add custom error codes to
+   `packages/api/src/shared/openapi-status.ts` so Nest and the OpenAPI
+   generator agree on HTTP status.
+
+For rollback, restore the previous web build and backend together. Keep the
+REST paths and error shapes stable for devices that already updated. Recheck
+sign-in, the device registration error and a table change before resuming
+the rollout.

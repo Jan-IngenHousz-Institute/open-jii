@@ -1,3 +1,6 @@
+import { ProcedureContract } from "@orpc/contract";
+import type { AnyProcedureContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,37 +12,14 @@ import { contract } from "./contract.ts";
 // surface is well-formed: no missing routes, bad method/status, or (method, path)
 // collisions (all breaking API changes), without hand-maintaining a route table.
 
-interface OrpcRoute {
-  method?: string;
-  path?: string;
-  successStatus?: number;
-}
-
-interface ContractProcedure {
-  "~orpc": {
-    route?: OrpcRoute;
-    inputSchema?: unknown;
-    outputSchema?: unknown;
-  };
-}
-
 const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const SUCCESS_STATUSES = new Set([200, 201, 202, 204]);
 
-function isProcedure(value: unknown): value is ContractProcedure {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "~orpc" in value &&
-    typeof (value as ContractProcedure)["~orpc"] === "object"
-  );
-}
-
-function collectProcedures(): { key: string; procedure: ContractProcedure }[] {
-  const out: { key: string; procedure: ContractProcedure }[] = [];
+function collectProcedures(): { key: string; procedure: AnyProcedureContract }[] {
+  const out: { key: string; procedure: AnyProcedureContract }[] = [];
   for (const [domain, group] of Object.entries(contract)) {
-    for (const [name, value] of Object.entries(group as Record<string, unknown>)) {
-      if (isProcedure(value)) {
+    for (const [name, value] of Object.entries(group)) {
+      if (value instanceof ProcedureContract) {
         out.push({ key: `${domain}.${name}`, procedure: value });
       }
     }
@@ -71,7 +51,7 @@ describe("orpc contract surface", () => {
   });
 
   describe.each(procedures)("$key", ({ procedure }) => {
-    const route = procedure["~orpc"].route ?? {};
+    const route = getOpenAPIMeta(procedure) ?? {};
 
     it("has a valid HTTP method", () => {
       expect(HTTP_METHODS.has(route.method ?? "")).toBe(true);
@@ -87,7 +67,7 @@ describe("orpc contract surface", () => {
     });
 
     it("declares an output schema", () => {
-      expect(procedure["~orpc"].outputSchema).toBeDefined();
+      expect(procedure["~orpc"].outputSchemas?.length).toBeGreaterThan(0);
     });
 
     it("balances its path-param braces", () => {
@@ -101,7 +81,7 @@ describe("orpc contract surface", () => {
     const seen = new Map<string, string>();
     const collisions: string[] = [];
     for (const { key, procedure } of procedures) {
-      const { method, path } = procedure["~orpc"].route ?? {};
+      const { method, path } = getOpenAPIMeta(procedure) ?? {};
       const id = `${method} ${path}`;
       const prev = seen.get(id);
       if (prev) {
@@ -116,7 +96,7 @@ describe("orpc contract surface", () => {
   it("prefixes non-health routes under /api/v1", () => {
     const offenders = procedures
       .filter(({ procedure }) => {
-        const path = procedure["~orpc"].route?.path ?? "";
+        const path = getOpenAPIMeta(procedure)?.path ?? "";
         return !path.startsWith("/api/v1/") && !path.startsWith("/health");
       })
       .map(({ key }) => key);
@@ -153,7 +133,7 @@ describe("backend WAF read paths", () => {
   it.each(["dev", "prod", "dr"])("in %s, match the reads and no other route", (environment) => {
     const pattern = readPathRegex(environment);
     const matched = procedures
-      .map(({ procedure }) => procedure["~orpc"].route ?? {})
+      .map(({ procedure }) => getOpenAPIMeta(procedure) ?? {})
       .filter(({ path }) => pattern.test((path ?? "").replace(/\{\w+\}/g, UUID)))
       .map(({ method, path }) => `${method} ${path}`);
 

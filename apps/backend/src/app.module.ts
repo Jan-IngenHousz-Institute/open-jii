@@ -4,8 +4,9 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { ORPCError, ORPCModule } from "@orpc/nest";
-import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
+import { ORPCModule } from "@orpc/nest";
+import { ORPCError } from "@orpc/server";
+import { RethrowHandlerPlugin } from "@orpc/server/plugins";
 import { LoggerModule } from "nestjs-pino";
 
 import { AuthorizationModule } from "./authorization/authorization.module";
@@ -31,6 +32,7 @@ import { ErrorContextInterceptor } from "./common/modules/analytics/services/err
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
 import { OrpcErrorInterceptor } from "./common/modules/analytics/services/errors/orpc-error.interceptor";
 import { backendAuthModule } from "./common/modules/auth/auth.module";
+import { legacyOpenAPI } from "./common/utils/openapi-compat";
 import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
@@ -76,7 +78,8 @@ import { WorkbookModule } from "./workbooks/workbook.module";
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],
       useFactory: (errors: OrpcErrorInterceptor) => ({
-        interceptors: [errors.intercept],
+        clientInterceptors: [errors.intercept],
+        ...legacyOpenAPI,
         plugins: [new RethrowHandlerPlugin({ filter: (error) => !(error instanceof ORPCError) })],
       }),
     }),

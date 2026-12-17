@@ -2,6 +2,7 @@ import { Catch, HttpException, Logger } from "@nestjs/common";
 import type { ArgumentsHost } from "@nestjs/common";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { McpExecutionContext } from "@nestjs/mcp";
+import { ORPCHttpException } from "@orpc/nest";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
@@ -13,8 +14,8 @@ import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
 import { ErrorReporterService } from "./error-reporter.service";
 
 /**
- * Reports server errors that reach Nest, then responds as Nest would. These are the errors the
- * oRPC rethrow plugin hands over, and those from guards and the routes outside oRPC.
+ * Respond through Nest for HTTP errors. The oRPC interceptor handles its own server errors,
+ * leaving this filter to report unexpected failures from guards and other routes.
  */
 @Catch()
 export class ErrorReportingFilter extends BaseExceptionFilter {
@@ -57,7 +58,12 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
       throw exception;
     }
 
-    if (host.getType() === "http" && this.reporter.isServerError(exception)) {
+    // The oRPC interceptor reports only server errors. Client refusals need no report.
+    if (
+      host.getType() === "http" &&
+      !(exception instanceof ORPCHttpException) &&
+      this.reporter.isServerError(exception)
+    ) {
       const request = host.switchToHttp().getRequest<Request>();
       // A filter runs after the request's context has closed, so the user is passed on.
       this.reporter.report(

@@ -1,11 +1,11 @@
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createRouterUtils } from "@orpc/tanstack-query";
 import {
   HydrationBoundary,
   QueryClient,
   defaultShouldDehydrateQuery,
   dehydrate,
 } from "@tanstack/react-query";
-import type { DefaultError, FetchQueryOptions, QueryKey } from "@tanstack/react-query";
+import type { AnyDataTag, DefaultError, FetchQueryOptions, QueryKey } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { QueryUtils } from "~/lib/orpc";
 import { createServerOrpcClient } from "~/lib/server-orpc";
@@ -14,7 +14,12 @@ import { createServerOrpcClient } from "~/lib/server-orpc";
 // fetches itself, as it would without this.
 const PREFETCH_BUDGET_MS = 1000;
 
-type PrefetchOptions = FetchQueryOptions<unknown, DefaultError, unknown, QueryKey>;
+export type PrefetchOptions = FetchQueryOptions<
+  unknown,
+  DefaultError,
+  unknown,
+  QueryKey & AnyDataTag
+>;
 
 interface PrefetchedQueriesProps {
   queries: (utils: QueryUtils) => PrefetchOptions[];
@@ -30,7 +35,7 @@ interface PrefetchedQueriesProps {
  */
 export async function PrefetchedQueries({ queries, embedWhen, children }: PrefetchedQueriesProps) {
   const queryClient = new QueryClient();
-  const utils = createTanstackQueryUtils(await createServerOrpcClient());
+  const utils = createRouterUtils(await createServerOrpcClient({ prefetch: true }));
   const prefetches = Promise.all(
     queries(utils).map((options) => queryClient.prefetchQuery(options)),
   );
@@ -45,6 +50,8 @@ export async function PrefetchedQueries({ queries, embedWhen, children }: Prefet
   clearTimeout(budget);
 
   const state = dehydrate(queryClient, {
+    // Detailed oRPC responses contain null-prototype headers that React cannot serialize.
+    serializeData: (data: unknown) => structuredClone(data),
     shouldDehydrateQuery: (query) =>
       defaultShouldDehydrateQuery(query) && (embedWhen?.(query.state.data) ?? true),
   });

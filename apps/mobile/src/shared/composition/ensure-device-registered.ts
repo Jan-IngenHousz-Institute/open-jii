@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/client";
 import * as ExpoDevice from "expo-device";
 import { getApiClient } from "~/shared/api/client";
 import { createLogger } from "~/shared/observability/logger";
@@ -8,6 +7,8 @@ import {
   whenDeviceIdentityLoaded,
 } from "~/shared/stores/device-identity-store";
 import { getEnvName } from "~/shared/stores/environment-store";
+
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 const log = createLogger("device-identity");
 
@@ -59,7 +60,7 @@ export async function ensureDeviceRegistered(options?: { throttle?: boolean }): 
         .setRegistered(envName, { thingName: device.thingName, deviceId: device.id });
       state.lastRunAt = Date.now();
     } catch (err) {
-      if (err instanceof ORPCError && err.status === 409) {
+      if (getOpenAPIError(err)?.status === 409) {
         // A shared or handed-over phone already registered by someone else:
         // keep publishing under the phone's stable thing name, never rotate.
         log.info("Phone already registered by another user; keeping local identity");
@@ -67,7 +68,7 @@ export async function ensureDeviceRegistered(options?: { throttle?: boolean }): 
         return;
       }
 
-      if (err instanceof ORPCError && err.status === 403) {
+      if (getOpenAPIError(err)?.status === 403) {
         // Feature flag off for this user: a resolved answer, so the throttle
         // applies; without it every foreground fires a doomed call.
         log.debug("Device registry disabled; skipping registration");

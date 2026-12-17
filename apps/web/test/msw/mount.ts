@@ -8,7 +8,8 @@
  *
  * No factory knowledge; tests provide the exact body they want.
  */
-import type { AnyContractProcedure } from "@orpc/contract";
+import type { AnyProcedureContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { http, HttpResponse, delay as mswDelay } from "msw";
 import type { SetupServer } from "msw/node";
 
@@ -27,12 +28,12 @@ const listViews = new Map([
 
 /**
  * Mount function keyed off an oRPC contract procedure (method/path/status come
- * from `procedure["~orpc"].route`). `body` is intentionally `unknown`: many
+ * from `getOpenAPIMeta(procedure)`). `body` is intentionally `unknown`: many
  * tests respond with error envelopes or partial fixtures that don't match the
  * procedure's success output schema, so the contract output type isn't a useful
  * constraint here.
  */
-export type MountFn = <T extends AnyContractProcedure>(
+export type MountFn = <T extends AnyProcedureContract>(
   endpoint: T,
   options?: {
     /** HTTP status. Defaults to the procedure's `successStatus`. */
@@ -94,17 +95,6 @@ export interface RequestSpy {
 
 type HttpMethod = "get" | "post" | "patch" | "put" | "delete";
 
-/** Runtime view of the route metadata an oRPC contract procedure carries. */
-interface RouteCarrier {
-  "~orpc": {
-    route: {
-      method?: string;
-      path?: string;
-      successStatus?: number;
-    };
-  };
-}
-
 function statusForMethod(method: HttpMethod): number {
   if (method === "post") return 201;
   if (method === "delete") return 204;
@@ -117,7 +107,7 @@ function statusForMethod(method: HttpMethod): number {
  */
 export function createMount(server: SetupServer): MountFn {
   function mount(
-    endpoint: RouteCarrier,
+    endpoint: AnyProcedureContract,
     options: {
       body?: unknown;
       headers?: Record<string, string>;
@@ -126,10 +116,11 @@ export function createMount(server: SetupServer): MountFn {
       unblock?: Promise<unknown>;
     } = {},
   ): RequestSpy {
-    const route = endpoint["~orpc"].route;
+    const route = getOpenAPIMeta(endpoint);
+    if (!route?.path) throw new Error("Cannot mount a procedure without an OpenAPI path.");
     const method = (route.method ?? "GET").toLowerCase() as HttpMethod;
     // oRPC paths use `{param}`; MSW expects `:param`.
-    const path = (route.path ?? "").replace(/\{(\w+)\}/g, ":$1");
+    const path = route.path.replace(/\{(\w+)\}/g, ":$1");
     const url = `${API_URL}${path}`;
 
     const spy: RequestSpy = {

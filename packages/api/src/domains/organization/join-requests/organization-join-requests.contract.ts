@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { zOrganizationIdPathParam } from "../organization.schema.ts";
@@ -22,33 +23,45 @@ export const organizationJoinRequestsContract = {
    * existing pending request rather than colliding on the partial unique index.
    */
   createOrganizationJoinRequest: oc
-    .route({
-      method: "POST",
-      path: "/api/v1/organizations/{id}/join-requests",
-      successStatus: 201,
-    })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/organizations/{id}/join-requests",
+        successStatus: 201,
+      }),
+    )
     .input(zOrganizationIdPathParam.and(zCreateOrganizationJoinRequestBody))
     .output(zOrganizationJoinRequest),
   /** Owners and admins: pending requests first, then the decided history. */
   listOrganizationJoinRequests: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}/join-requests", successStatus: 200 })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/organizations/{id}/join-requests",
+        successStatus: 200,
+      }),
+    )
     .input(zOrganizationIdPathParam)
     .output(zOrganizationJoinRequestList),
   /** Withdraw one's own pending request. */
   cancelMyOrganizationJoinRequest: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/organizations/{id}/join-requests/me",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/organizations/{id}/join-requests/me",
+        successStatus: 204,
+      }),
+    )
     .input(zOrganizationIdPathParam)
     .output(z.void()),
   decideOrganizationJoinRequest: oc
-    .route({
-      method: "PATCH",
-      path: "/api/v1/organizations/{id}/join-requests/{requestId}",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/organizations/{id}/join-requests/{requestId}",
+        successStatus: 200,
+      }),
+    )
     .input(zOrganizationJoinRequestPathParam.merge(zDecideOrganizationJoinRequestBody))
     .output(zOrganizationJoinRequest),
 };

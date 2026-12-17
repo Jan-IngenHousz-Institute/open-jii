@@ -2,11 +2,11 @@
 
 import { useResubscribeEmailByToken } from "@/hooks/notifications/useResubscribeEmailByToken/useResubscribeEmailByToken";
 import { useUnsubscribeEmailByToken } from "@/hooks/notifications/useUnsubscribeEmailByToken/useUnsubscribeEmailByToken";
-import { getOrpcError } from "@/lib/orpc";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
@@ -29,7 +29,7 @@ export function UnsubscribeContent({ token, locale }: UnsubscribeContentProps) {
 
   // Once Undo is pressed, the card reports on it rather than on the unsubscribe.
   const latest = resubscribe.isIdle ? unsubscribe : resubscribe;
-  const isLinkRefused = getOrpcError(latest.error)?.status === 400;
+  const isLinkRefused = getOpenAPIError(latest.error)?.status === 400;
   const isUnsubscribed = unsubscribe.isSuccess && resubscribe.isIdle;
 
   const settingsPath = `/${locale}/platform/account/notifications`;

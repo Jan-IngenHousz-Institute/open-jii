@@ -283,7 +283,6 @@ describe("RegistrationForm", () => {
   it("shows forgotten-email guidance when the subscription is rejected as forgotten", async () => {
     mockSubscribeNewsletter.mockRejectedValueOnce(
       new ORPCError("BAD_REQUEST", {
-        status: 400,
         message: "forgotten",
         data: { code: "MAILCHIMP_FORGOTTEN_EMAIL" },
       }),
