@@ -193,20 +193,41 @@ vi.mock("@repo/i18n", () => ({
                                     },
                                   ),
                                 ].join(":")
-                              : key.startsWith("organizations.ror.") && options
+                              : (key.startsWith("settings.OrcidImport.") ||
+                                    key.startsWith("settings.OrcidIdCard.")) &&
+                                  options
                                 ? [
                                     key,
-                                    ...["count", "name", "organization", "field"].flatMap(
-                                      (name) => {
-                                        const value = options[name];
-                                        return typeof value === "string" ||
-                                          typeof value === "number"
-                                          ? [String(value)]
-                                          : [];
-                                      },
-                                    ),
+                                    ...[
+                                      "count",
+                                      "field",
+                                      "max",
+                                      "country",
+                                      "labels",
+                                      "items",
+                                      "date",
+                                      "name",
+                                    ].flatMap((name) => {
+                                      const value = options[name];
+                                      return typeof value === "string" || typeof value === "number"
+                                        ? [String(value)]
+                                        : [];
+                                    }),
                                   ].join(":")
-                                : key,
+                                : key.startsWith("organizations.ror.") && options
+                                  ? [
+                                      key,
+                                      ...["count", "name", "organization", "field"].flatMap(
+                                        (name) => {
+                                          const value = options[name];
+                                          return typeof value === "string" ||
+                                            typeof value === "number"
+                                            ? [String(value)]
+                                            : [];
+                                        },
+                                      ),
+                                    ].join(":")
+                                  : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

@@ -23,6 +23,14 @@ export const getAnonymizedPosition = (): SQL<string | null> =>
 export const getAnonymizedAffiliation = (): SQL<string | null> =>
   sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.affiliation} ELSE NULL END`;
 
+export const getAnonymizedAffiliationRor = (): SQL<string | null> =>
+  sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.affiliationRor} ELSE NULL END`;
+
+export const getAnonymizedOrcidImportedAt = (): SQL<Date | null> =>
+  sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.orcidImportedAt} ELSE NULL END`.mapWith(
+    profiles.orcidImportedAt,
+  );
+
 export const getAnonymizedCountry = (): SQL<string | null> =>
   sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.country} ELSE NULL END`;
 

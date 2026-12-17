@@ -37,6 +37,40 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeAll(deleteAccount);
 test.afterAll(deleteAccount);
 
+test("verification code fits the login card on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto(`/${locale}/login`, { waitUntil: "networkidle" });
+  await dismissCookieBanner(page);
+
+  await page.getByPlaceholder("Enter your email...").fill("e2e-registration-narrow@openjii.local");
+  await page.getByRole("button", { name: "Continue with Email" }).click();
+
+  const otp = page.locator("[data-input-otp-container]");
+  await expect(page.locator('input[autocomplete="one-time-code"]')).toBeVisible();
+  await expect(otp).toBeVisible();
+  const card = otp.locator(
+    "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' bg-card ')][1]",
+  );
+  const slots = otp.locator(":scope > div:first-child > div");
+  await expect(slots).toHaveCount(6);
+  const firstSlot = await slots.first().boundingBox();
+  const lastSlot = await slots.last().boundingBox();
+  const cardBox = await card.boundingBox();
+  if (!firstSlot || !lastSlot || !cardBox)
+    throw new Error("OTP slots or login card have no bounding box");
+  const padding = await card.evaluate((element) => ({
+    left: parseFloat(getComputedStyle(element).paddingLeft),
+    right: parseFloat(getComputedStyle(element).paddingRight),
+  }));
+
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  expect(firstSlot.x).toBeGreaterThanOrEqual(cardBox.x + padding.left - 0.5);
+  expect(lastSlot.x + lastSlot.width).toBeLessThanOrEqual(
+    cardBox.x + cardBox.width - padding.right + 0.5,
+  );
+});
+
 test("a new account lands on home once after registering", async ({ page }) => {
   await page.goto(`/${locale}/login`, { waitUntil: "networkidle" });
   await dismissCookieBanner(page);
