@@ -906,6 +906,10 @@
       "review": {
         "hint": "Goedkeuren past de berekende blokken toe op het record van dit apparaat. De hardware wordt pas in de volgende stap beschreven.",
         "computeFailed": "Het script heeft geen coëfficiënten opgeleverd.",
+        "nothingToApprove": "Geen enkel blok heeft coëfficiënten opgeleverd, dus er valt niets goed te keuren. Elk blok hieronder vermeldt waarom.",
+        "previousFromUnit": "het exemplaar had",
+        "caution": "Meer dan 20% verschoven van {{before}} naar {{after}}",
+        "cautionEntry": "Waarde {{index}} is meer dan 20% verschoven van {{before}} naar {{after}}",
         "approve": "Goedkeuren",
         "reject": "Afwijzen",
         "approveFailed": "Deze run kon niet worden goedgekeurd.",

@@ -2,7 +2,9 @@
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { StatusTone } from "@/components/shared/status-badge";
-import { Check, ChevronDown, X } from "lucide-react";
+import { describeReason } from "@/util/apiError";
+import { Check, ChevronDown, TriangleAlert, X } from "lucide-react";
+import { z } from "zod";
 
 import type {
   CalibrationBlock,
@@ -19,8 +21,13 @@ import { cn } from "@repo/ui/lib/utils";
 
 import { CalibrationBlockChart } from "./calibration-block-chart";
 import { CalibrationResidualChart } from "./calibration-residual-chart";
+import { coefficientMoves } from "./coefficient-caution";
+import type { CoefficientMove } from "./coefficient-caution";
 import { formatCoefficientValue } from "./format-coefficient-value";
 import { residualReport } from "./residual-data";
+
+/** A fit script's codes run beside its reasons, one per failed check, in the same order. */
+const zReasonCodes = z.array(z.object({ code: z.string(), values: z.unknown() }));
 
 const BLOCK_STATUS_TONE: Record<CalibrationBlockStatus, StatusTone> = {
   computed: "published",
@@ -28,15 +35,22 @@ const BLOCK_STATUS_TONE: Record<CalibrationBlockStatus, StatusTone> = {
   skipped: "archived",
 };
 
+/** What a block's coefficients are compared with, and where that record came from. */
+export interface PreviousCoefficients {
+  coefficients: Record<string, number | number[]> | undefined;
+  source: "platform" | "unit";
+}
+
 interface CalibrationBlockCardProps {
   name: string;
   block: CalibrationBlock;
   /**
-   * What these coefficients are held against: the ones in force at review time, whose
-   * own absence is worth showing, or null on a session read back from the record, where
-   * what the run replaced is no longer knowable.
+   * What these coefficients are held against: the ones in force at review time, or the ones
+   * the unit reported holding when the platform has none, whose own absence is worth
+   * showing; or null on a session read back from the record, where what the run replaced
+   * is no longer knowable.
    */
-  previous: { coefficients: Record<string, number | number[]> | undefined } | null;
+  previous: PreviousCoefficients | null;
   /** The bounds the definition declared, so a value can be read against what it is allowed. */
   spec?: CalibrationOutputSchema["blocks"][string];
 }
@@ -55,6 +69,8 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
   const isPassed = quality?.passed === true;
   const hasVerdict = typeof quality?.passed === "boolean";
   const reasons = Array.isArray(quality?.reasons) ? quality.reasons.map(String) : [];
+  const reasonCodes = zReasonCodes.safeParse(quality?.reason_codes);
+  const codes = reasonCodes.success ? reasonCodes.data : [];
   const r2 = typeof quality?.r2 === "number" ? quality.r2 : null;
   const nrmse = typeof quality?.nrmse === "number" ? quality.nrmse : null;
   // Which reading made the fit poor, named by the setpoint that produced it. The index is
@@ -67,6 +83,10 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
     Number.isFinite(worstFraction) &&
     (typeof worstStimulus === "number" || typeof worstStimulus === "string");
   const hasComparison = previous !== null;
+  const previousLabel =
+    previous?.source === "unit"
+      ? t("iot.calibration.review.previousFromUnit")
+      : t("iot.calibration.review.previousLabel");
   const residuals = residualReport(block);
 
   /** What a coefficient is allowed to be, beside what it turned out to be. */
@@ -81,6 +101,30 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
           min: bounds.min ?? "-∞",
           max: bounds.max ?? "∞",
         })}
+      </dd>
+    );
+  }
+
+  /** A coded reason reads as its sentence; a plain one, or one whose code is unknown, as written. */
+  function reasonText(reason: string, index: number): string {
+    const coded = codes.at(index);
+    return (coded && describeReason(coded.code, coded.values, t)) ?? reason;
+  }
+
+  function renderMove(move: CoefficientMove) {
+    const values = {
+      before: formatCoefficientValue(move.before),
+      after: formatCoefficientValue(move.after),
+    };
+    return (
+      <dd
+        key={move.index ?? "value"}
+        className="text-status-stale-foreground flex items-start gap-1 text-xs"
+      >
+        <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+        {move.index === null
+          ? t("iot.calibration.review.caution", values)
+          : t("iot.calibration.review.cautionEntry", { ...values, index: move.index })}
       </dd>
     );
   }
@@ -108,12 +152,12 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
               t("iot.calibration.review.unchanged")
             ) : (
               <>
-                {t("iot.calibration.review.previousLabel")}{" "}
-                <span className="font-mono">{formattedBefore}</span>
+                {previousLabel} <span className="font-mono">{formattedBefore}</span>
               </>
             )}
           </dd>
         )}
+        {coefficientMoves(value, before).map(renderMove)}
       </div>
     );
   }
@@ -158,8 +202,8 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
     }
     return (
       <ul className="text-destructive list-disc space-y-0.5 pl-4 text-xs">
-        {reasons.map((reason) => (
-          <li key={reason}>{reason}</li>
+        {reasons.map((reason, index) => (
+          <li key={reason}>{reasonText(reason, index)}</li>
         ))}
       </ul>
     );

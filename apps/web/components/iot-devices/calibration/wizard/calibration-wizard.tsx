@@ -14,9 +14,10 @@ import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/use
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
+import { useUnitCoefficients } from "@/hooks/iot/useUnitCoefficients/useUnitCoefficients";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
-import { describeApiError } from "@/util/apiError";
+import { describeApiError, describeOutputSchemaChecks } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -190,6 +191,7 @@ export function CalibrationWizard({
   const hasDefinition = definition.data !== undefined;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
+  const unitCoefficients = useUnitCoefficients(connection?.driver, writableFamily);
   // A write-only session never measures anything, so its rail is the two phases it has.
   const phases = isWriteOnly ? PHASE_ORDER.filter((name) => name !== "measure") : PHASE_ORDER;
   const phaseIndex = phases.indexOf(PHASE_OF[step]);
@@ -310,8 +312,17 @@ export function CalibrationWizard({
       const calibration = await approveRun.mutateAsync({ runId: run.id });
       setApplied(calibration);
       setStep("write");
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      // A refusal by the output schema names each check it failed; anything else stays generic.
+      const checks = describeOutputSchemaChecks(error, t);
+      const isSchemaRefusal = checks.length > 0;
+      toast({
+        title: isSchemaRefusal
+          ? describeApiError(error, t).text
+          : t("iot.calibration.review.approveFailed"),
+        description: isSchemaRefusal ? checks.join(" ") : undefined,
+        variant: "destructive",
+      });
     }
   }
 
@@ -695,6 +706,7 @@ export function CalibrationWizard({
         payload={payload}
         active={active.data ?? null}
         outputSchema={definition.data?.outputSchema}
+        unitCoefficients={unitCoefficients}
       />
     );
   }

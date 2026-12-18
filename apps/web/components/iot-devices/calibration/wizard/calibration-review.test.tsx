@@ -238,6 +238,54 @@ describe("CalibrationReview", () => {
     expect(screen.getByText("iot.calibration.block.rejected")).toBeInTheDocument();
   });
 
+  // Two lines, one of them an English message in monospace, told an operator neither what
+  // happened nor what to do; the blocks below already say why each one failed.
+  it("says in one sentence that there is nothing to approve when no block computed", () => {
+    renderReview({
+      run: createCalibrationRun({
+        status: "compute_failed",
+        errorMessage: "No block produced coefficients",
+        blocks: {
+          par: { status: "rejected", reason: "at least three calibration points are required" },
+        },
+      }),
+    });
+
+    expect(screen.getByText("iot.calibration.review.nothingToApprove")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.review.computeFailed")).toBeNull();
+    expect(screen.queryByText("No block produced coefficients")).toBeNull();
+  });
+
+  it("compares with what the unit held when the platform has no earlier calibration", () => {
+    renderReview({ unitCoefficients: { par: { slope: 0.91, intercept: -1.08 } } });
+
+    expect(screen.getByText("0.91")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.review.previousFromUnit")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.review.unchanged")).toBeInTheDocument();
+  });
+
+  it("compares with the platform's record over what the unit held", () => {
+    renderReview({
+      unitCoefficients: { par: { slope: 0.5, intercept: 0 } },
+      active: createActiveDeviceCalibration({
+        blocks: {
+          par: {
+            coefficients: { slope: 0.91, intercept: -0.5 },
+            calibrationId: "33333333-3333-4333-8333-333333333333",
+            runId: "44444444-4444-4444-8444-444444444444",
+            validFrom: "2026-09-01T10:05:00.000Z",
+            writtenToDeviceAt: null,
+            writeResult: null,
+          },
+        },
+      }),
+    });
+
+    expect(screen.getByText("0.91")).toBeInTheDocument();
+    expect(screen.queryByText("0.5")).toBeNull();
+    expect(screen.queryByText("iot.calibration.review.previousFromUnit")).toBeNull();
+  });
+
   it("shows a rejected block's reason without coefficients", () => {
     renderReview({
       run: createCalibrationRun({
