@@ -1268,7 +1268,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
       {
         Effect   = "Allow"
         Action   = ["dynamodb:DescribeTable"]
-        Resource = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/open-jii-${var.environment}-opennext-cache"
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/open-jii-${var.environment}-*"
       },
       {
         Effect   = "Allow"
