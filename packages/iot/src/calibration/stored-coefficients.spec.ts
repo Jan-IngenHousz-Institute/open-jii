@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AmbitDriver } from "../driver/ambit/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
-import { readStoredCoefficients } from "./stored-coefficients.ts";
+import { STORED_READ_TIMEOUT_MS, readStoredCoefficients } from "./stored-coefficients.ts";
 
 function fakeConsole(replies: Record<string, string>): MockTransport & { sent: string[] } {
   const transport = createMockTransport();
@@ -42,13 +43,24 @@ describe("readStoredCoefficients", () => {
     expect(await readStoredCoefficients(driver, "minipar")).toEqual({});
   });
 
-  // Any driver will do: the family alone decides that nothing is sent.
-  it("sends nothing for a family that cannot report its values without a reboot", async () => {
-    const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
-    const transport = fakeConsole({});
-    driver.initialize(transport);
+  it("sends nothing to an Ambit, which reports its values only in a boot dump", async () => {
+    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    const transport = fakeConsole({ hello: "NEW Bench Ready\n" });
+    await driver.initialize(transport);
+    const sentOnConnect = transport.sent.length;
 
     expect(await readStoredCoefficients(driver, "ambit")).toEqual({});
-    expect(transport.sent).toEqual([]);
+    expect(transport.sent).toHaveLength(sentOnConnect);
+  });
+
+  it("gives up on a unit that stays silent after its own short timeout", async () => {
+    const driver = new MiniParDriver({ timeoutMs: 10_000, protocolTimeoutMs: 10_000 });
+    const transport = createMockTransport();
+    vi.mocked(transport.send).mockResolvedValue(undefined);
+    driver.initialize(transport);
+    const started = Date.now();
+
+    expect(await readStoredCoefficients(driver, "minipar")).toEqual({});
+    expect(Date.now() - started).toBeLessThan(STORED_READ_TIMEOUT_MS + 500);
   });
 });

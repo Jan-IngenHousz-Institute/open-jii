@@ -3,6 +3,12 @@ import type { IDeviceDriver } from "../driver/driver-base.ts";
 import { CALIBRATION_WRITERS } from "./write-back.ts";
 import type { CoefficientValue } from "./write-back.ts";
 
+/**
+ * The driver serialises its commands, so a unit that stays silent holds every later command
+ * for this long; it is short of the family's default because nothing waits on the answer.
+ */
+export const STORED_READ_TIMEOUT_MS = 1_000;
+
 export type StoredCoefficients = Record<string, Record<string, CoefficientValue>>;
 
 /**
@@ -27,7 +33,7 @@ export async function readStoredCoefficients(
     const readback = CALIBRATION_WRITERS[family]?.blocks[block]?.readback;
     if (readback === undefined) continue;
 
-    const result = await driver.execute(readback.command);
+    const result = await driver.execute(readback.command, { timeoutMs: STORED_READ_TIMEOUT_MS });
     const parsed = result.success ? readback.parse(result.data) : null;
     if (parsed === null) continue;
 
