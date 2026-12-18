@@ -117,20 +117,22 @@ jobs:
           allowed: ${{ inputs.allow_deletions }}
 
       # Moving objects in from another root must change none of them, and pull request plans cannot
-      # read account objects to show an import, so a plan that imports may change nothing else. The
+      # read account objects to show an import, so an imported object that would also change stops
+      # the plan. Other resources may change beside the imports: pull request plans show those. The
       # JSON holds sensitive values, so it comes from the real binary, not the wrapper that copies
       # stdout into step outputs, and is deleted after.
-      - name: Check an import changes nothing else
+      - name: Check an import changes nothing
         working-directory: infrastructure/foundation/${{ inputs.environment }}
         run: |
           TOFU=$(command -v tofu-bin || command -v tofu)
           JSON="$RUNNER_TEMP/tfplan.json"
           "$TOFU" show -json "$RUNNER_TEMP/tfplan" > "$JSON"
           imports=$(jq '[.resource_changes[]? | select(.change.importing)] | length' "$JSON")
-          others=$(jq '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length' "$JSON")
+          changed=$(jq -r '[.resource_changes[]? | select(.change.importing and .change.actions != ["no-op"]) | .address] | join(", ")' "$JSON")
+          others=$(jq '[.resource_changes[]? | select((.change.importing | not) and .change.actions != ["no-op"])] | length' "$JSON")
           rm -f "$JSON"
-          if (( imports > 0 && others > 0 )); then
-            echo "::error::This plan imports ${imports} objects and also changes ${others}. Import first, with nothing else to change."
+          if [[ -n "$changed" ]]; then
+            echo "::error::These imports would also change: ${changed}. Make the configuration match the object, so the import changes nothing."
             exit 1
           fi
           echo "Imports: ${imports}, other changes: ${others}"
