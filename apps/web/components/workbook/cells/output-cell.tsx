@@ -101,8 +101,25 @@ function isQuestionAnswer(data: unknown): data is { answer: string } {
   );
 }
 
+interface PinnedChart {
+  data: number[];
+  columnName: string;
+}
+
+/**
+ * The workbook's own tab and pinned chart for one result. The owner keeps it
+ * above the collapsible body so collapsing and expanding does not reset it.
+ */
+function useInlineSelection() {
+  const [tab, setTab] = useState("table");
+  const [pinned, setPinned] = useState<PinnedChart | null>(null);
+  return { tab, setTab, pinned, setPinned };
+}
+type InlineSelection = ReturnType<typeof useInlineSelection>;
+
 function DataTabs({
   data,
+  inline,
   protocolCode,
   protocolLoading,
   timing,
@@ -110,6 +127,7 @@ function DataTabs({
   device,
 }: {
   data: unknown;
+  inline: InlineSelection;
   protocolCode?: unknown;
   protocolLoading?: boolean;
   timing?: OutputCellType["timing"];
@@ -130,7 +148,7 @@ function DataTabs({
   const { copy, copied } = useCopyToClipboard();
   const focused = view === "both" || view === "output";
   const paired = usePairedTabs();
-  const [inlineTab, setInlineTab] = useState("table");
+  const { tab: inlineTab, setTab: setInlineTab, pinned: pinnedChart, setPinned } = inline;
   const [focusedTab, setFocusedTab] = useState<string>();
   // Each opening of View output starts fresh on the plot, as the guide says.
   const [wasPaired, setWasPaired] = useState(paired);
@@ -139,18 +157,13 @@ function DataTabs({
     setFocusedTab(undefined);
   }
   const currentTab = paired ? (focusedTab ?? (showTimeseries ? "timeseries" : "table")) : inlineTab;
-  const [pinnedChart, setPinnedChart] = useState<{ data: number[]; columnName: string } | null>(
-    null,
-  );
   const onChartClick: ChartClickHandler = (values, columnName) => {
-    setPinnedChart((prev) =>
-      prev?.columnName === columnName ? null : { data: values, columnName },
-    );
+    setPinned((prev) => (prev?.columnName === columnName ? null : { data: values, columnName }));
   };
   const onTabChange = (next: string) => {
     if (paired) setFocusedTab(next);
     else setInlineTab(next);
-    if (next !== "table") setPinnedChart(null);
+    if (next !== "table") setPinned(null);
   };
   const showing = currentTab === "timeseries";
   const [visited, setVisited] = useState(false);
@@ -197,7 +210,7 @@ function DataTabs({
             key={pinnedChart.columnName}
             data={pinnedChart.data}
             columnName={pinnedChart.columnName}
-            onClose={() => setPinnedChart(null)}
+            onClose={() => setPinned(null)}
           />
         )}
       </TabsContent>
@@ -313,6 +326,7 @@ function DeviceResultBlock({
   timing?: OutputCellType["timing"];
 }) {
   const failed = result.error != null;
+  const inline = useInlineSelection();
 
   return (
     <div
@@ -341,6 +355,7 @@ function DeviceResultBlock({
       ) : (
         <DataTabs
           data={result.data}
+          inline={inline}
           protocolCode={protocolCode}
           timing={timing}
           device={result}
@@ -365,6 +380,8 @@ export function OutputCellComponent({
   // Read-only viewers can still collapse the cell for their own view, but their toggle should not
   // mutate persisted state. Keep a local override; fall back to the cell's persisted flag.
   const [localCollapsed, setLocalCollapsed] = useState<boolean | null>(null);
+  // Lives above the collapsible body, unlike DataTabs, so collapse keeps it.
+  const inline = useInlineSelection();
   const view = useBlockView();
   const focused = view === "output" || view === "both";
   const isCollapsed =
@@ -512,6 +529,7 @@ export function OutputCellComponent({
               !isQuestionAnswer(cell.data) && (
                 <DataTabs
                   data={cell.data}
+                  inline={inline}
                   hostMs={cell.executionTime}
                   protocolCode={protocolCode}
                   protocolLoading={loadingProtocol}

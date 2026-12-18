@@ -748,6 +748,27 @@ describe("OutputCellComponent", () => {
     expect(screen.getByTitle("output.expand")).toBeInTheDocument();
   });
 
+  it("keeps the selected tab and pinned chart when the output is collapsed and expanded", async () => {
+    const user = userEvent.setup();
+    const cell = createOutputCell({ data: { spectrum: [10, 20, 30] } });
+    render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} readOnly />);
+    const toggle = async () => {
+      await user.click(screen.getByTitle("output.collapse"));
+      await user.click(screen.getByTitle("output.expand"));
+    };
+
+    await user.click(screen.getByTestId("sparkline-spectrum"));
+    await toggle();
+    expect(screen.getByTestId("series-spectrum")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "output.tabJson" }));
+    await toggle();
+    expect(screen.getByRole("tab", { name: "output.tabJson" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("renders an array of objects with primitive rows without throwing", () => {
     const cell = createOutputCell({
       data: [{ time: 1, value: 42 }, "broken-row", null, { time: 2, value: 84 }],
