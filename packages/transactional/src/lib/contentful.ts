@@ -28,6 +28,7 @@ export type CmsEmailType =
   | "organization-role-changed"
   | "organization-membership-removed"
   | "calibration-run-awaiting-approval-notification"
+  | "calibration-run-awaiting-approval-unnamed-notification"
   | "calibration-run-approved-notification"
   | "calibration-run-rejected-notification"
   | "data-export-failed-notification"

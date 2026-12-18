@@ -61,7 +61,7 @@ export class EmailAdapter implements UsersEmailPort, HealthEmailPort {
   async sendCalibrationRunAwaitingApprovalNotification(input: {
     deviceId: string;
     deviceName: string;
-    definitionName: string;
+    definitionName?: string;
     actor: string;
     email: string;
     unsubscribe?: NotificationEmailUnsubscribe;

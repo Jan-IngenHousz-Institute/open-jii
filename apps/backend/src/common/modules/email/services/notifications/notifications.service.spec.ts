@@ -514,6 +514,35 @@ describe("NotificationsService", () => {
       },
     );
 
+    // A manager who cannot open the calibration still has to approve the run, so the
+    // email reaches them without the calibration's name.
+    it("sends the waiting run without a name to a manager who cannot open the calibration", async () => {
+      const mockRender = spyOnProtected(
+        service,
+        "renderCalibrationRunAwaitingApprovalNotificationEmail",
+      ).mockResolvedValue({ html: MOCK_HTML_CONTENT, text: MOCK_TEXT_CONTENT });
+      const mockSendMail = vi.fn().mockReturnValue({
+        messageId: "test-message-id",
+        accepted: [MOCK_EMAIL],
+        rejected: [],
+        pending: [],
+      });
+      mockCreateTransport.mockReturnValue({ sendMail: mockSendMail });
+      const { definitionName: _name, ...nameless } = input;
+
+      const result = await service.sendCalibrationRunAwaitingApprovalNotification(nameless);
+
+      assertSuccess(result);
+      expect(mockRender).toHaveBeenCalledWith(
+        expect.not.objectContaining({ definitionName: expect.anything() as unknown }),
+      );
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: "A calibration of Greenhouse 3 MiniPAR is waiting for approval",
+        }),
+      );
+    });
+
     it.each([
       [
         "sendCalibrationRunAwaitingApprovalNotification",

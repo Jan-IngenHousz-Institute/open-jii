@@ -53,6 +53,19 @@ function passkeyAdded(params: Record<string, string>): Notification {
   };
 }
 
+function calibrationAwaiting(params: Record<string, string>): Notification {
+  return {
+    id: "00000000-0000-4000-8000-000000000001",
+    type: "calibration_run_awaiting_approval",
+    category: "devices_and_calibration",
+    actor: { id: "00000000-0000-4000-8000-0000000000aa", name: "Ada Lovelace" },
+    resource: { type: "device", id: "00000000-0000-4000-8000-0000000000cc" },
+    params: { deviceName: "Greenhouse 3 MiniPAR", ...params },
+    readAt: null,
+    createdAt: "2026-12-18T09:00:00.000Z",
+  };
+}
+
 async function renderRow(notification: Notification, layout: "feed" | "rail" = "feed") {
   const { createInstance } = await vi.importActual<typeof translations>("@repo/i18n");
   const i18n = createInstance();
@@ -214,6 +227,22 @@ describe("NotificationRow", () => {
     await renderRow(passkeyAdded({}));
 
     expect(screen.getByText("A new passkey was added to your account")).toBeInTheDocument();
+  });
+
+  it("names the calibration of a waiting run", async () => {
+    await renderRow(calibrationAwaiting({ definitionName: "PAR sweep" }));
+
+    expect(
+      screen.getByText("A PAR sweep calibration of Greenhouse 3 MiniPAR is waiting for approval"),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the calibration's name out for a manager who cannot open it", async () => {
+    await renderRow(calibrationAwaiting({}));
+
+    expect(
+      screen.getByText("A calibration of Greenhouse 3 MiniPAR is waiting for approval"),
+    ).toBeInTheDocument();
   });
 
   it("names both addresses of a change and opens Security", async () => {
