@@ -42,6 +42,7 @@ interface MockPlotlyTrace {
   name?: string;
   y?: number[];
   x?: number[];
+  marker?: { color?: string; symbol?: string };
 }
 
 vi.mock("@/components/charts/plotly-chart", async (importOriginal) => {
@@ -179,10 +180,17 @@ describe("OutputCellComponent", () => {
       ];
       render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} />);
       await userEvent.setup().click(tab("Timeseries"));
-      expect(JSON.parse(screen.getByTestId("plotly-chart").dataset.traces ?? "[]")).toMatchObject([
+      const traces = JSON.parse(
+        screen.getByTestId("plotly-chart").dataset.traces ?? "[]",
+      ) as MockPlotlyTrace[];
+      expect(traces).toMatchObject([
         { name: "590 nm (amber, body) · D1 [10-30]", y: [0, 1] },
         { name: "590 nm (amber, body) · D2 [100-200]", y: [1, 0] },
       ]);
+      // Same LED, same hue: the detectors interleave, so only the marker tells them apart.
+      const [d1, d2] = traces.map((trace) => trace.marker);
+      expect(d1?.color).toBe(d2?.color);
+      expect(d1?.symbol).not.toBe(d2?.symbol);
     });
 
     it("uses scheduled slots with the original normalized Plotly traces, keeping the plot mounted across tabs", async () => {

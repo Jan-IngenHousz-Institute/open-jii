@@ -67,24 +67,38 @@ interface SeriesGroup {
   subProtocol: string | undefined;
   light: number;
   detector?: number;
+  /** Position among the detectors that share this LED; picks the marker shape. */
+  channel: number;
   records: OutputRecord[];
   x: number[];
 }
 
+// Detectors on the same LED share its hue and fire in alternate slots, so their
+// points interleave. A distinct shape per detector keeps them apart.
+const DETECTOR_SYMBOLS = ["circle", "x", "diamond-open", "triangle-up-open"];
+
 function groupOutputs(outputs: OutputRecord[], indexed: boolean): SeriesGroup[] {
   const groups = new Map<string, SeriesGroup>();
-  const firstChannel = new Map<string, SeriesGroup>();
+  const channels = new Map<string, SeriesGroup[]>();
   for (const [i, r] of outputs.entries()) {
     const led = `${r.sub_protocol ?? ""}::${r.light}`;
     const key = `${led}::${r.detector}`;
     let group = groups.get(key);
     if (!group) {
-      group = { subProtocol: r.sub_protocol, light: r.light, records: [], x: [] };
-      const first = firstChannel.get(led);
-      if (first) {
-        first.detector = first.records[0].detector;
+      const shared = channels.get(led) ?? [];
+      group = {
+        subProtocol: r.sub_protocol,
+        light: r.light,
+        channel: shared.length,
+        records: [],
+        x: [],
+      };
+      if (shared.length) {
+        shared[0].detector = shared[0].records[0].detector;
         group.detector = r.detector;
-      } else firstChannel.set(led, group);
+      }
+      shared.push(group);
+      channels.set(led, shared);
       groups.set(key, group);
     }
     group.records.push(r);
@@ -121,7 +135,16 @@ function buildDetectorTraces(groups: SeriesGroup[], indexed: boolean): Partial<P
       y,
       name,
       yaxis: "y",
-      marker: { size: 3, color, opacity: 0.7 },
+      marker:
+        g.detector === undefined
+          ? { size: 3, color, opacity: 0.7 }
+          : {
+              // Shapes need a little more room than dots to be told apart.
+              size: 5,
+              color,
+              opacity: 0.7,
+              symbol: DETECTOR_SYMBOLS[g.channel % DETECTOR_SYMBOLS.length],
+            },
       // Indexed runs have no light legend. Let detector entries wrap across
       // the available width instead of stacking them in one scrollable group.
       ...(!indexed && { legendgroup: "detectors", legendgrouptitle: { text: "Detectors" } }),
