@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { zRorId } from "../../shared/ror-id.ts";
 import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 import { COUNTRY_CODES } from "./country-codes.ts";
@@ -132,6 +133,22 @@ export const zCreateUserProfileBody = z.object({
 
 export const zCreateUserProfileResponse = z.object({});
 
+export const zSetAffiliationFromRorBody = z.object({
+  rorId: zRorId,
+  shownName: z
+    .string()
+    .min(1)
+    .max(PROFILE_EXPECTED_TEXT_MAX)
+    .describe(
+      "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different",
+    ),
+});
+
+export const zSetAffiliationFromRorResponse = z.object({
+  affiliation: z.string().describe("ROR's name for the record, as stored"),
+  affiliationRor: zRorId,
+});
+
 export const zUserProfile = z.object({
   userId: z.string().guid(),
   firstName: z.string(),
@@ -248,6 +265,8 @@ export type ProfileFields = Required<
   >
 >;
 export type CreateUserProfileResponse = z.infer<typeof zCreateUserProfileResponse>;
+export type SetAffiliationFromRorBody = z.infer<typeof zSetAffiliationFromRorBody>;
+export type SetAffiliationFromRorResponse = z.infer<typeof zSetAffiliationFromRorResponse>;
 export type WebhookAuthHeader = z.infer<typeof zWebhookAuthHeader>;
 export type UserMetadata = z.infer<typeof zUserMetadata>;
 export type WebhookSuccessResponse = z.infer<typeof zWebhookSuccessResponse>;

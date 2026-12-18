@@ -24,7 +24,7 @@ export const createUserProfileSchema = createInsertSchema(profiles)
     userId: true,
     createdAt: true,
     whatsNewLastSeenAt: true,
-    // Written only by an ORCID import, through its own parameter.
+    // Written only by an ORCID import or a ROR pick, through the save's trusted parameter.
     affiliationRor: true,
     orcidImportedAt: true,
   })
@@ -92,14 +92,22 @@ export const EMPTY_PROFILE_FIELDS: Readonly<ProfileFieldsDto> = {
 };
 
 /**
- * An ORCID import: the columns only it writes, which a profile save body cannot reach, and the
- * iD of the connection its record was read through.
+ * An ORCID import: the columns it writes that a profile save body cannot reach, and the iD of
+ * the connection its record was read through.
  */
 export interface OrcidImport {
   orcidId: string;
   orcidImportedAt: Date;
   affiliationRor?: string | null;
 }
+
+/** A ROR pick: the identifier of the record the affiliation text was just read from. */
+export interface RorPick {
+  rorId: string;
+}
+
+/** A write whose values the backend read itself, which may set columns a save body cannot. */
+export type TrustedProfileWrite = OrcidImport | RorPick;
 
 export type UserProfileWithFieldsDto = UserProfileDto & ProfileFieldsDto;
 // What the profile route returns: `orcidId` and the profile fields are filled only for the owner.

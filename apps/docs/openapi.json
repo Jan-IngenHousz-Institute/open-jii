@@ -40242,6 +40242,66 @@
         }
       }
     },
+    "/api/v1/users/me/affiliation": {
+      "put": {
+        "operationId": "users.setAffiliationFromRor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rorId": {
+                    "type": "string",
+                    "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                    "description": "Bare ROR identifier, such as 04qw24q55"
+                  },
+                  "shownName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different"
+                  }
+                },
+                "required": [
+                  "rorId",
+                  "shownName"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "affiliation": {
+                      "type": "string",
+                      "description": "ROR's name for the record, as stored"
+                    },
+                    "affiliationRor": {
+                      "type": "string",
+                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                      "description": "Bare ROR identifier, such as 04qw24q55"
+                    }
+                  },
+                  "required": [
+                    "affiliation",
+                    "affiliationRor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}/deletion-blockers": {
       "get": {
         "operationId": "users.getDeletionBlockers",
