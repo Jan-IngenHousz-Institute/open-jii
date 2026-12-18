@@ -191,7 +191,10 @@ export function CalibrationWizard({
   const hasDefinition = definition.data !== undefined;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
-  const unitCoefficients = useUnitCoefficients(connection?.driver, writableFamily);
+  // A write-only session and a sitting never reach a Review, so they do not ask the unit.
+  const isReviewed = !isWriteOnly && !isSitting;
+  // Asked as the family it identified as, which can differ from the one the wizard opened for.
+  const unitCoefficients = useUnitCoefficients(isReviewed ? connection : undefined);
   // A write-only session never measures anything, so its rail is the two phases it has.
   const phases = isWriteOnly ? PHASE_ORDER.filter((name) => name !== "measure") : PHASE_ORDER;
   const phaseIndex = phases.indexOf(PHASE_OF[step]);

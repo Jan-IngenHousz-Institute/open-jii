@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import type { IDeviceDriver, SensorFamily, StoredCoefficients } from "@repo/iot";
 import { readStoredCoefficients } from "@repo/iot";
 
+/** The unit on the port, by its own driver and the family it identified as. */
+interface ConnectedUnit {
+  driver: IDeviceDriver;
+  family: SensorFamily;
+}
+
 interface HeldCoefficients {
   driver: IDeviceDriver;
   coefficients: StoredCoefficients;
@@ -15,13 +21,14 @@ interface HeldCoefficients {
  * not answer, holds nothing here, so the Review compares with the platform's record alone.
  */
 export function useUnitCoefficients(
-  driver: IDeviceDriver | undefined,
-  family: SensorFamily | null,
+  unit: ConnectedUnit | undefined,
 ): StoredCoefficients | undefined {
   const [held, setHeld] = useState<HeldCoefficients | null>(null);
+  const driver = unit?.driver;
+  const family = unit?.family;
 
   useEffect(() => {
-    if (driver === undefined || family === null) return;
+    if (driver === undefined || family === undefined) return;
 
     let isCurrent = true;
     readStoredCoefficients(driver, family)
