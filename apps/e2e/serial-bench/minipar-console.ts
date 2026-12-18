@@ -61,6 +61,19 @@ function repeatCount(cmd: string): number {
   return count < 1 ? 1 : count;
 }
 
+/** The BME280 setters the firmware matches by prefix. */
+const BME_SETTERS = [
+  "bme_set_temp_enable",
+  "bme_set_press_enable",
+  "bme_set_hum_enable",
+  "bme_set_temp_oversample",
+  "bme_set_press_oversample",
+  "bme_set_hum_oversample",
+  "bme_set_iir",
+  "bme_set_continuous",
+  "bme_set_temp_comp",
+];
+
 interface ConsoleCommand {
   matches: (cmd: string) => boolean;
   run: (cmd: string) => string;
@@ -121,7 +134,11 @@ export class MiniParConsole implements SimulatedUnit {
     { matches: (cmd) => cmd.startsWith("get_spec_coeff"), run: (cmd) => this.getSpecCoeff(cmd) },
     {
       matches: (cmd) =>
-        cmd.startsWith("bme_") ||
+        cmd === "bme_status" ||
+        BME_SETTERS.some((setter) => cmd.startsWith(setter)) ||
+        cmd === "bme_get_temp_comp" ||
+        cmd === "bme_get_tph" ||
+        cmd.startsWith("bme_get_tph,") ||
         cmd === "tph" ||
         cmd.startsWith("tph,") ||
         cmd.startsWith("delay_ms") ||

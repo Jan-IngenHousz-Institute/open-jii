@@ -166,4 +166,27 @@ describe("MiniParConsole", () => {
     expect(() => unit.receive("spec_set_gain,4\n")).toThrow(/does not answer/);
     expect(() => unit.receive('[{"set":[{"label":"par"}]}]\n')).toThrow(/JSON protocol/);
   });
+
+  it.each([
+    "bme_status",
+    "bme_set_iir,4",
+    "bme_set_temp_comp,-1.5",
+    "bme_get_temp_comp",
+    "bme_get_tph",
+    "bme_get_tph,3",
+    "tph,2",
+  ])("fails loudly on the BME280 command %s, which the firmware knows", (cmd) => {
+    const { unit } = unitOnBench();
+
+    expect(() => unit.receive(`${cmd}\n`)).toThrow(/does not answer/);
+  });
+
+  it.each(["bme_reset", "bme_get_tphx", "bme_get_temp_comp,1", "bme_status_x"])(
+    "answers the BME280-like %s as an unknown command, as the firmware does",
+    (cmd) => {
+      const { unit } = unitOnBench();
+
+      expect(unit.receive(`${cmd}\n`)).toBe("error:unknown_command\r\n");
+    },
+  );
 });
