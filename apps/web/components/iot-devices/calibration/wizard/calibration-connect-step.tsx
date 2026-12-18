@@ -23,6 +23,8 @@ interface CalibrationConnectStepProps {
   connection: IotDeviceConnection | undefined;
   /** Whether the unit that answered is the device this session is for. */
   unit: UnitIdentity | undefined;
+  /** A session opened only to write starts no run, so a wrong unit is refused in a write's words. */
+  isWriteOnly?: boolean;
   isConnecting: boolean;
   error: string | null;
   rig: CalibrationRig;
@@ -46,6 +48,7 @@ export function CalibrationConnectStep({
   family,
   connection,
   unit,
+  isWriteOnly = false,
   isConnecting,
   error,
   rig,
@@ -123,10 +126,13 @@ export function CalibrationConnectStep({
       return null;
     }
     if (unit.kind === "mismatch") {
+      const wrongUnitKey = isWriteOnly
+        ? "iot.calibration.write.wrongUnit"
+        : "iot.calibration.connect.wrongUnit";
       return (
         <Alert variant="destructive">
           <AlertDescription>
-            {t("iot.calibration.connect.wrongUnit", {
+            {t(wrongUnitKey, {
               reported: unit.reported,
               expected: unit.expected,
             })}

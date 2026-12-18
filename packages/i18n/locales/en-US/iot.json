@@ -820,7 +820,9 @@
         "writtenAt": "Written {{date}}",
         "verificationTitle": "Check with the new coefficients",
         "writeToDevice": "Write to device",
-        "skippedTitle": "Steps the bench skipped"
+        "skippedTitle": "Steps the bench skipped",
+        "writtenSerial": "The written unit reported serial",
+        "writtenSerialNone": "The written unit reported no serial."
       },
       "cta": {
         "calibrate": "Calibrate",
@@ -950,7 +952,18 @@
         "retryReport": "Record the write again",
         "finishUnrecorded": "Finish without recording",
         "reconnect": "Reconnect the device",
-        "pending": "not written yet"
+        "pending": "not written yet",
+        "registeredAs": "Registered as",
+        "unitReports": "The unit on the port reports",
+        "unitReportsNone": "The unit on the port reports no serial.",
+        "wrongUnit": "The unit on the port reports serial {{reported}}, but these coefficients belong to the device registered as {{expected}}. Connect that device to write them.",
+        "confirm": {
+          "title": "Write to {{name}}?",
+          "serial": "Serial {{serial}}",
+          "body": "This writes the approved coefficients to the unit on the port. Check that it is this device before you write.",
+          "unchecked": "The platform cannot read a {{family}}'s serial yet, so it cannot check the unit on the port.",
+          "action": "Write"
+        }
       },
       "done": {
         "close": "Close",

@@ -1567,6 +1567,7 @@ export function createDeviceCalibration(
     validFrom: "2026-09-01T10:05:00.000Z",
     supersededAt: null,
     writtenToDeviceAt: null,
+    writtenSerial: null,
     writeResults: null,
     verification: null,
     createdAt: "2026-09-01T10:05:00.000Z",

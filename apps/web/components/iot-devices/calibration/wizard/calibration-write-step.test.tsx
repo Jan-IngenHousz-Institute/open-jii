@@ -12,6 +12,8 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     error: null,
     reportError: null,
     isDisconnected: false,
+    registeredSerial: "A4:CF:12:AA:93:B0",
+    unit: undefined,
     verifyEvents: [],
     isVerifying: false,
     verification: null,
@@ -165,5 +167,48 @@ describe("CalibrationWriteStep", () => {
     renderStep({ isDisconnected: true, results: { par: { verified: true } } });
 
     expect(screen.queryByText("iot.calibration.write.disconnected")).toBeNull();
+  });
+
+  describe("the unit on the port", () => {
+    it("names the serial it reports beside the registered one", () => {
+      renderStep({ unit: { kind: "match", serial: "a4cf12aa93b0" } });
+
+      expect(screen.getByText("iot.calibration.write.registeredAs")).toBeInTheDocument();
+      expect(screen.getByText("A4:CF:12:AA:93:B0")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.unitReports")).toBeInTheDocument();
+      expect(screen.getByText("a4cf12aa93b0")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
+    });
+
+    it("says when the unit reports no serial", () => {
+      renderStep({ unit: { kind: "unnamed" } });
+
+      expect(screen.getByText("iot.calibration.write.unitReportsNone")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
+    });
+
+    it("refuses a unit that reports another serial, naming both", () => {
+      renderStep({
+        unit: { kind: "mismatch", reported: "A4:CF:12:AA:93:B1", expected: "A4:CF:12:AA:93:B0" },
+      });
+
+      expect(screen.getByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
+      expect(screen.getByText("A4:CF:12:AA:93:B1")).toBeInTheDocument();
+    });
+
+    it("says nothing about the unit with no port open", () => {
+      renderStep({ unit: undefined });
+
+      expect(screen.queryByText("iot.calibration.write.registeredAs")).toBeNull();
+    });
+
+    it("stops naming it once the write has happened", () => {
+      renderStep({
+        unit: { kind: "match", serial: "a4cf12aa93b0" },
+        results: { par: { verified: true } },
+      });
+
+      expect(screen.queryByText("iot.calibration.write.registeredAs")).toBeNull();
+    });
   });
 });

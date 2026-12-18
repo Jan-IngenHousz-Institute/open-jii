@@ -820,7 +820,9 @@
         "writtenAt": "Geschreven op {{date}}",
         "verificationTitle": "Controle met de nieuwe coëfficiënten",
         "writeToDevice": "Naar het apparaat schrijven",
-        "skippedTitle": "Stappen die de opstelling heeft overgeslagen"
+        "skippedTitle": "Stappen die de opstelling heeft overgeslagen",
+        "writtenSerial": "Het beschreven exemplaar meldde serienummer",
+        "writtenSerialNone": "Het beschreven exemplaar meldde geen serienummer."
       },
       "cta": {
         "calibrate": "Kalibreren",
@@ -950,7 +952,18 @@
         "retryReport": "Het schrijven opnieuw vastleggen",
         "finishUnrecorded": "Afronden zonder vastleggen",
         "reconnect": "Apparaat opnieuw verbinden",
-        "pending": "nog niet geschreven"
+        "pending": "nog niet geschreven",
+        "registeredAs": "Geregistreerd als",
+        "unitReports": "Het exemplaar op de poort meldt",
+        "unitReportsNone": "Het exemplaar op de poort meldt geen serienummer.",
+        "wrongUnit": "Het exemplaar op de poort meldt serienummer {{reported}}, maar deze coëfficiënten horen bij het apparaat dat geregistreerd staat als {{expected}}. Sluit dat apparaat aan om ze te schrijven.",
+        "confirm": {
+          "title": "Naar {{name}} schrijven?",
+          "serial": "Serienummer {{serial}}",
+          "body": "Hiermee worden de goedgekeurde coëfficiënten naar het exemplaar op de poort geschreven. Controleer of het dit apparaat is voordat u schrijft.",
+          "unchecked": "Het platform kan het serienummer van een {{family}} nog niet lezen, dus het kan het exemplaar op de poort niet controleren.",
+          "action": "Schrijven"
+        }
       },
       "done": {
         "close": "Sluiten",

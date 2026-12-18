@@ -59,12 +59,13 @@ const CONNECTION = {
   driver: new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 }),
 } as const;
 
-function renderConnected(unit: UnitIdentity) {
+function renderConnected(unit: UnitIdentity, isWriteOnly = false) {
   render(
     <CalibrationConnectStep
       family="minipar"
       connection={{ ...CONNECTION }}
       unit={unit}
+      isWriteOnly={isWriteOnly}
       isConnecting={false}
       error={null}
       rig={stubRig([role()])}
@@ -279,6 +280,17 @@ describe("CalibrationConnectStep", () => {
 
       expect(screen.getByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.connect.unitConfirmed")).toBeNull();
+    });
+
+    // No run starts in a session opened only to write, so the run's wording would mislead.
+    it("refuses another unit in a write's words in a session opened to write", () => {
+      renderConnected(
+        { kind: "mismatch", reported: "A4:CF:12:AA:93:B0", expected: "A4:CF:12:AA:93:B1" },
+        true,
+      );
+
+      expect(screen.getByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
     });
 
     // MiniPAR firmware names no unit, and an Ambit's MAC is not in its connect handshake,
