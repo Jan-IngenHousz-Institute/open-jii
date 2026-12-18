@@ -102,6 +102,16 @@ describe("zExperimentChartDataConfig", () => {
     expect(zExperimentChartDataConfig.safeParse(dataConfig).success).toBe(true);
     expect(zExperimentChartDataConfigForWrite.safeParse(dataConfig).success).toBe(false);
   });
+
+  it("reads a chart saved with an ordered aggregate and no order column but refuses to save one", () => {
+    const dataConfig = {
+      tableName: "raw_data",
+      dataSources: [{ ...source, aggregate: "previous" as const }],
+    };
+
+    expect(zExperimentChartDataConfig.safeParse(dataConfig).success).toBe(true);
+    expect(zExperimentChartDataConfigForWrite.safeParse(dataConfig).success).toBe(false);
+  });
 });
 
 describe("zExperimentVisualization + CRUD", () => {
