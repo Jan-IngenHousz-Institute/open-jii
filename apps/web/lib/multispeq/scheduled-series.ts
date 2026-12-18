@@ -175,17 +175,23 @@ function alignRows(rows: Record<string, unknown>[], records: Occurrence[]) {
 }
 
 function occurrenceLabels(records: Occurrence[]) {
-  // The original Plotly view normalizes each occurrence independently.
+  // The original Plotly view normalizes each occurrence independently, so a
+  // generated suffix must never reuse a label that another block already has.
   const counts = new Map<string, number>();
   for (const { label, samples } of records) {
     if (samples) counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  const seen = new Map<string, number>();
+  const used = new Set(records.map(({ label }) => label));
+  const next = new Map<string, number>();
   return records.map(({ label, samples }) => {
     if (!samples || (counts.get(label) ?? 0) < 2) return label;
-    const index = seen.get(label) ?? 0;
-    seen.set(label, index + 1);
-    return label ? `${label} #${index}` : `#${index + 1}`;
+    let index = next.get(label) ?? 0;
+    let name: string;
+    do name = label ? `${label} #${index++}` : `#${++index}`;
+    while (used.has(name));
+    next.set(label, index);
+    used.add(name);
+    return name;
   });
 }
 

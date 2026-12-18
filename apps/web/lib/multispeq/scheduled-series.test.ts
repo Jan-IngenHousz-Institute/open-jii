@@ -1,7 +1,7 @@
+import { createRunTiming } from "@/test/factories";
 import { expect, it } from "vitest";
 
 import { zOutputCell } from "@repo/api/domains/workbook/workbook-cells.schema";
-import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 import { deviceTiming, scheduledSeries } from "./scheduled-series";
 
@@ -23,7 +23,7 @@ const code = [
     ],
   },
 ];
-const timing = { model: MODEL, profile: PROFILE, code, revision: "2" };
+const timing = createRunTiming({ code, revision: "2" });
 const probe = {
   ...code[0]._protocol_set_[0],
   label: "P",
@@ -120,6 +120,24 @@ it("distinguishes unnamed occurrences without leading spaces in the legend", () 
   const series = scheduledSeries({ set: rows }, { ...timing, code: [block, block] }, true);
   expect(series.matched).toBe(true);
   expect([...new Set(series.figure?.outputs.map((d) => d.sub_protocol))]).toEqual(["#1", "#2"]);
+});
+
+it("skips generated occurrence labels that another block already uses", () => {
+  const block = (label: string) => ({
+    ...code[0]._protocol_set_[0],
+    label,
+    pulses: [2],
+    pulse_distance: [1000],
+  });
+  const blocks = [block("P"), block("P #0"), block("P")];
+  const rows = blocks.map(({ label }, i) => ({ label, data_raw: [i * 100, i * 100 + 10] }));
+  const series = scheduledSeries({ set: rows }, { ...timing, code: blocks }, true);
+  expect(series.matched).toBe(true);
+  expect([...new Set(series.figure?.outputs.map((d) => d.sub_protocol))]).toEqual([
+    "P #1",
+    "P #0",
+    "P #2",
+  ]);
 });
 
 it("retains the input, profile, version and firmware with the output", () => {
