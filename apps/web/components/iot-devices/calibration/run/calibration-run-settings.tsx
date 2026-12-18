@@ -3,7 +3,7 @@
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 
 import type { CalibrationRunParams } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { useTranslation } from "@repo/i18n";
+import { useTranslation } from "@repo/i18n/client";
 
 /** The values the caller started the run with, which the fit script read, shown as submitted. */
 export function CalibrationRunSettings({ settings }: { settings: CalibrationRunParams }) {
