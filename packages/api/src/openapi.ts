@@ -25,6 +25,7 @@ import {
 } from "./domains/protocol/protocol.schema.ts";
 import { zWorkbookList, zWorkbookListResponse } from "./domains/workbook/workbook.schema.ts";
 import { openAPIErrorStatuses } from "./shared/openapi-status.ts";
+import { isPublished } from "./shared/publication.ts";
 
 // Name shared components locally, without modifying metadata on the application schemas.
 const schemas = {
@@ -62,6 +63,7 @@ const generator = new OpenAPIGenerator({
 
 export async function generateOpenApiDocument(): Promise<OpenAPIDocument<"3.1.1">> {
   const openApiDocument = await generator.generate(contract, {
+    filter: isPublished,
     errorStatuses: openAPIErrorStatuses,
     version: "3.1.1",
     base: {

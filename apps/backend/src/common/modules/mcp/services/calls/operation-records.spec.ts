@@ -1,5 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { BadGatewayException, GatewayTimeoutException } from "@nestjs/common";
+import {
+  BadGatewayException,
+  BadRequestException,
+  GatewayTimeoutException,
+  ForbiddenException,
+} from "@nestjs/common";
 import { MCP_MODULE_OPTIONS, McpRegistry } from "@nestjs/mcp";
 import type { McpModuleOptions } from "@nestjs/mcp";
 import { once } from "node:events";
@@ -12,22 +17,26 @@ import type * as AuthServer from "@repo/auth/server";
 import { workbookVersions } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { CanAccessGuard } from "../authorization/can-access.guard";
+import { CanAccessGuard } from "../../../../../authorization/can-access.guard";
+import { McpCaller } from "../../../../../authorization/mcp-caller";
+import { ReadAgentExperimentDataUseCase } from "../../../../../experiments/application/use-cases/experiment-data/read-agent-experiment-data";
+import { ProtocolRepository } from "../../../../../protocols/core/repositories/protocol.repository";
+import { startPostHogFlagReceiver } from "../../../../../test/posthog-flag-receiver";
+import { TestHarness } from "../../../../../test/test-harness";
 import {
   AGENT_LOG_FIELDS,
   agentLogFields,
   WITHHELD_MESSAGE,
-} from "../common/config/agent-log-fields";
-import { ProtocolRepository } from "../protocols/core/repositories/protocol.repository";
-import { startPostHogFlagReceiver } from "../test/posthog-flag-receiver";
-import { TestHarness } from "../test/test-harness";
+} from "../../../../config/agent-log-fields";
+import { ErrorReporterService } from "../../../analytics/services/errors/error-reporter.service";
+import { MCP_PATH } from "../auth/mcp-routes";
+import { operationToolName } from "../catalogue/operation-name";
 import {
   InternalOperationDispatch,
   OPERATION_CANCELLED_STATUS,
-} from "./internal-operation-dispatch";
-import { McpCaller } from "./mcp-caller";
-import { MCP_CALL_MESSAGE } from "./mcp-calls";
-import { MCP_PATH } from "./mcp-routes";
+  ReportedOperationFailure,
+} from "../dispatch/internal-operation-dispatch";
+import { MCP_CALL_MESSAGE } from "./call-log";
 
 const app = TestHarness.App;
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
@@ -257,6 +266,62 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
       }
     });
 
+    describe.each(["direct", "compatibility"])("%s tool reports", (surface) => {
+      const marker = "private-provider-diagnostic";
+      it.each([
+        ["bounded read", new BadGatewayException(marker), 502, true],
+        ["timeout", new GatewayTimeoutException(marker), 504, true],
+        ["already reported", new ReportedOperationFailure(marker), 502, false],
+        ["refusal", new ForbiddenException(marker), 403, false],
+        ["bad input", new BadRequestException(marker), 400, false],
+      ] as const)(
+        "sanitizes %s without duplicate reports",
+        async (kind, error, status, shouldReport) => {
+          const client = await connect(await app.createTestUser(), revision);
+          const report = vi
+            .spyOn(ErrorReporterService.prototype, "report")
+            .mockImplementation(() => undefined);
+          const bounded = kind === "bounded read";
+          const name = bounded ? "experiments.getExperimentData" : "protocols.listProtocols";
+          const input = bounded
+            ? { id: crypto.randomUUID(), tableName: "private-table-marker", page: 1, pageSize: 1 }
+            : {};
+          const tool =
+            surface === "direct" ? operationToolName(name) : TOOL_REGISTRY.call_operation.name;
+          if (bounded)
+            vi.spyOn(app.module.get(ReadAgentExperimentDataUseCase), "query").mockRejectedValueOnce(
+              error,
+            );
+          else
+            vi.spyOn(app.module.get(InternalOperationDispatch), "get").mockRejectedValueOnce(error);
+          try {
+            const answer = await client.callTool({
+              name: tool,
+              arguments: surface === "direct" ? input : { name, input },
+            });
+            expect(answer.isError).toBe(true);
+            expect(report).toHaveBeenCalledTimes(shouldReport ? 1 : 0);
+            const failures = lines().filter((line) => line.msg === "MCP request failed");
+            expect(failures).toHaveLength(status >= 500 ? 1 : 0);
+            if (shouldReport) {
+              const [reported, details] = report.mock.calls[0];
+              const { id } = z.object({ id: z.string() }).parse(records()[0]?.req);
+              expect(reported).toMatchObject({ message: "MCP call failed" });
+              expect(details).toMatchObject({ tool, status, route: MCP_PATH, request_id: id });
+              expect(String((reported as Error).stack)).not.toContain(marker);
+            }
+            expect(JSON.stringify(answer)).not.toContain(marker);
+            expect(JSON.stringify([report.mock.calls, written])).not.toMatch(
+              /private-provider-diagnostic|private-table-marker/,
+            );
+          } finally {
+            report.mockRestore();
+            await client.close();
+          }
+        },
+      );
+    });
+
     const diagnostic = crypto.randomUUID();
     it.each([
       ["a timeout", new GatewayTimeoutException(diagnostic), 504],
@@ -406,9 +471,14 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
 
     // A 2025 client cancels with a notification that a stateless server serves apart from the call,
     // so that call ends as its read does. A 2026 request is aborted.
-    it.each(["client cancellation", "connection drop"] as const)(
-      "records a %s without reporting a server failure",
-      async (kind) => {
+    it.each([
+      ["client cancellation", false],
+      ["connection drop", false],
+      ["client cancellation", true],
+      ["connection drop", true],
+    ] as const)(
+      "records a %s without reporting a server failure (native tool %s)",
+      async (kind, direct) => {
         const userId = await app.createTestUser();
         const protocols = app.module.get(ProtocolRepository);
         const findAll = protocols.findAll.bind(protocols) as ProtocolRepository["findAll"];
@@ -424,10 +494,12 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
         const serverCancelled = revision === "modern" || kind === "connection drop";
         try {
           const call = client.callTool(
-            {
-              name: TOOL_REGISTRY.call_operation.name,
-              arguments: { name: "protocols.listProtocols", input: {} },
-            },
+            direct
+              ? { name: "protocols_listProtocols", arguments: {} }
+              : {
+                  name: TOOL_REGISTRY.call_operation.name,
+                  arguments: { name: "protocols.listProtocols", input: {} },
+                },
             { signal: cancel.signal },
           );
           await vi.waitFor(() => expect(reached).toHaveBeenCalled());
@@ -451,7 +523,7 @@ describe.each(Object.keys(REVISIONS) as Revision[])(
 
         expect(records()).toEqual([
           expect.objectContaining({
-            tool: TOOL_REGISTRY.call_operation.name,
+            tool: direct ? "protocols_listProtocols" : TOOL_REGISTRY.call_operation.name,
             operation: "protocols.listProtocols",
             userId,
             ...(serverCancelled

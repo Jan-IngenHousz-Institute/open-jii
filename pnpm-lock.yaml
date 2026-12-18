@@ -278,6 +278,9 @@ catalogs:
     '@orpc/contract':
       specifier: 2.0.0-beta.55
       version: 2.0.0-beta.55
+    '@orpc/mcp':
+      specifier: 2.0.0-beta.55
+      version: 2.0.0-beta.55
     '@orpc/nest':
       specifier: 2.0.0-beta.55
       version: 2.0.0-beta.55
@@ -469,6 +472,9 @@ importers:
       '@orpc/contract':
         specifier: catalog:orpc
         version: 2.0.0-beta.55
+      '@orpc/mcp':
+        specifier: catalog:orpc
+        version: 2.0.0-beta.55(@modelcontextprotocol/server@2.4.0)
       '@orpc/nest':
         specifier: catalog:orpc
         version: 2.0.0-beta.55(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(express@5.3.0(supports-color@8.1.1))(rxjs@7.8.2)
@@ -5684,6 +5690,11 @@ packages:
 
   '@orpc/json-schema@2.0.0-beta.55':
     resolution: {integrity: sha512-TtYRfrPOdtm5mLdVpFkCcGo2TEqPIxNYfHPZBg2lC60/SU9gFLmjIOTdXsWIYXW2t8/B6DDSBkR3NvnNBCEKEg==}
+
+  '@orpc/mcp@2.0.0-beta.55':
+    resolution: {integrity: sha512-OtaBp+Vqsx83wpUITERg8Ww8JrnR1YTqtnnUJsWwPEX/eutIyVi7JQchQDMLNCXuLOcm4/0HTqa1Xh1usQy9fA==}
+    peerDependencies:
+      '@modelcontextprotocol/server': '>=2.0.0'
 
   '@orpc/nest@2.0.0-beta.55':
     resolution: {integrity: sha512-tRATYHhKLlNuX6jtGcc118IH/GHmkNTjDz0XC6dNLaD5Gtqb6KfLKjMbGFgW4plCxo+UYS8owKsBCib2mTE+0w==}
@@ -20820,6 +20831,23 @@ snapshots:
     transitivePeerDependencies:
       - crossws
       - fastify
+
+  '@orpc/mcp@2.0.0-beta.55(@modelcontextprotocol/server@2.4.0)':
+    dependencies:
+      '@modelcontextprotocol/server': 2.4.0
+      '@orpc/client': 2.0.0-beta.55
+      '@orpc/contract': 2.0.0-beta.55
+      '@orpc/json-schema': 2.0.0-beta.55
+      '@orpc/openapi': 2.0.0-beta.55
+      '@orpc/server': 2.0.0-beta.55
+      '@orpc/shared': 2.0.0-beta.55
+      '@standard-server/core': 0.16.0
+    transitivePeerDependencies:
+      - '@scalar/api-reference'
+      - '@types/swagger-ui'
+      - crossws
+      - fastify
+      - swagger-ui
 
   '@orpc/nest@2.0.0-beta.55(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(express@5.3.0(supports-color@8.1.1))(rxjs@7.8.2)':
     dependencies:

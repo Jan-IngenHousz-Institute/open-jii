@@ -2,13 +2,14 @@ import { HttpException, Injectable, UnauthorizedException } from "@nestjs/common
 import type { McpContext } from "@nestjs/mcp";
 import { z } from "zod";
 
+import type { McpIdentity } from "../common/modules/mcp/services/auth/mcp-tokens";
 import type { AppError, Failure } from "../common/utils/fp-utils";
 import { UserRepository } from "../users/core/repositories/user.repository";
 
 const userIdSchema = z.guid();
 
 @Injectable()
-export class McpCaller {
+export class McpCaller implements McpIdentity {
   constructor(private readonly users: UserRepository) {}
 
   async resolve(context: Pick<McpContext, "authInfo">) {

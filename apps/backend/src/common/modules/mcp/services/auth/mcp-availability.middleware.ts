@@ -13,8 +13,8 @@ import { ServerResponse } from "node:http";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 
-import { runAsAgent } from "../common/config/agent-requests";
-import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
+import { runAsAgent } from "../../../../config/agent-requests";
+import { AnalyticsAdapter } from "../../../analytics/analytics.adapter";
 import { BetterAuthTokenVerifier } from "./better-auth-token.verifier";
 import { isSingleBearerAuthorization } from "./mcp-authorization-header";
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";

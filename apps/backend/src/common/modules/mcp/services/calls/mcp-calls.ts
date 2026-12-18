@@ -6,37 +6,20 @@ import {
 } from "@modelcontextprotocol/server";
 import type { AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { HttpException, Injectable, Logger } from "@nestjs/common";
-import type { OnApplicationBootstrap } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
 import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
-import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { agentCaller, agentLogClientId } from "../common/config/agent-requests";
-import { OPERATION_CANCELLED_STATUS } from "./internal-operation-dispatch";
-import { ENROLLED_OPERATIONS } from "./operation-catalogue";
-
-export const MCP_CALL_MESSAGE = "MCP call";
-
-/** Stands for a tool or address the server does not serve, instead of the name the agent sent. */
-export const UNKNOWN_TARGET = "unknown";
-
-export const MCP_CALL_OUTCOMES = ["succeeded", "refused", "failed"] as const;
-export const MCP_CALL_REASONS = [
-  "unauthorized",
-  "forbidden",
-  "insufficient_scope",
-  "not_found",
-  "invalid_argument",
-  "cancelled",
-  "conflict",
-  "rejected",
-  "invalid_result",
-  "error",
-] as const;
+import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
+import { OperationCatalogue } from "../catalogue/operation-catalogue";
+import { createOperationRegistrar } from "../catalogue/orpc-registrar";
+import { OPERATION_CANCELLED_STATUS } from "../dispatch/internal-operation-dispatch";
+import type { OperationTools } from "../dispatch/operation-tools";
+import { MCP_CALL_MESSAGE, MCP_CALL_OUTCOMES, MCP_CALL_REASONS, UNKNOWN_TARGET } from "./call-log";
 
 export type McpCallOutcome = (typeof MCP_CALL_OUTCOMES)[number];
 export type McpCallReason = (typeof MCP_CALL_REASONS)[number];
@@ -160,12 +143,12 @@ interface Call {
  * unknown tools, argument and result checks, scope refusals and cancellation. Each registry handler
  * is wrapped too, only to note the status of a Nest exception the SDK's answer no longer carries.
  * Those are private parts of both libraries, so the boot builds one server and stops the app when
- * any of them is missing, naming the versions the wrap was written for. The unauthenticated
+ * any of them is missing, naming the versions the wrap was written for. The basic read
  * probe needs both tool and resource handlers. A factory with tools only, or a filter that hides
  * resources from the probe, will fail this check.
  */
 @Injectable()
-export class McpCalls implements OnApplicationBootstrap {
+export class McpCalls {
   private readonly logger = new Logger(McpCalls.name);
   private readonly calls = new AsyncLocalStorage<Call>();
   private readonly tools = new Set<string>();
@@ -174,9 +157,17 @@ export class McpCalls implements OnApplicationBootstrap {
   constructor(
     private readonly registry: McpRegistry,
     private readonly modules: ModulesContainer,
+    private readonly catalogue: OperationCatalogue,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async install(
+    operations: Pick<OperationTools, "call" | "catalogue">,
+    report: (error: unknown, tool: string, request: unknown) => void,
+  ): Promise<void> {
+    const registrar = createOperationRegistrar(operations, (error, tool, request) => {
+      this.note(settle(error));
+      report(error, tool, request);
+    });
     for (const tool of this.registry.tools) {
       this.tools.add(tool.name);
       tool.handler = this.noting(tool.handler);
@@ -198,8 +189,19 @@ export class McpCalls implements OnApplicationBootstrap {
     const original = factory.create;
     const create = (serving: McpServing) => Reflect.apply(original, factory, [serving]);
     // A library upgrade that moved what the wrap reaches stops the boot here, not every call later.
-    this.watch(await create({ era: "modern", transport: "http" }));
-    factory.create = async (serving) => this.watch(await create(serving));
+    const probe: McpServing = {
+      era: "modern",
+      transport: "http",
+      authInfo: { token: "", clientId: "startup", scopes: [MCP_SCOPES.read] },
+    };
+    const server = await create(probe);
+    await registrar.register(server, probe);
+    this.watch(server);
+    factory.create = async (serving) => {
+      const server = await create(serving);
+      await registrar.register(server, serving);
+      return this.watch(server);
+    };
   }
 
   private factory(): ServerFactory {
@@ -313,6 +315,7 @@ export class McpCalls implements OnApplicationBootstrap {
     const target = this.targetOf(method, request.params);
     const caller = this.callerOf(ctx.http?.authInfo);
     const call: Call = {};
+    if ("tool" in target) call.operation = this.catalogue.toolOperation(target.tool);
     if ("tool" in target && target.tool === UNKNOWN_TARGET) {
       call.settled = { outcome: "refused", reason: "not_found" };
     }
@@ -332,7 +335,7 @@ export class McpCalls implements OnApplicationBootstrap {
     };
     const cancel = () =>
       inRequest(() => {
-        call.operation ??= cancelledOperation(target, request);
+        call.operation ??= cancelledOperation(target, request, this.catalogue);
         finish({ outcome: "refused", reason: "cancelled" });
       });
     for (const signal of signals) {
@@ -358,7 +361,13 @@ export class McpCalls implements OnApplicationBootstrap {
   private targetOf(method: Method, params: Record<string, unknown> | undefined): McpCallTarget {
     if (method === "tools/call") {
       const name = params?.name;
-      return { tool: typeof name === "string" && this.tools.has(name) ? name : UNKNOWN_TARGET };
+      return {
+        tool:
+          typeof name === "string" &&
+          (this.tools.has(name) || this.catalogue.toolOperation(name) !== undefined)
+            ? name
+            : UNKNOWN_TARGET,
+      };
     }
     const raw = params?.uri;
     const uri = typeof raw === "string" ? URL.parse(raw)?.href : undefined;
@@ -404,11 +413,15 @@ const SUCCEEDED: Settled = { outcome: "succeeded" };
 const FAILED: Settled = { outcome: "failed", reason: "error" };
 
 // A disconnect can precede the handler. Keep only a name found in the catalogue.
-function cancelledOperation(target: McpCallTarget, request: DispatchRequest): string | undefined {
+function cancelledOperation(
+  target: McpCallTarget,
+  request: DispatchRequest,
+  catalogue: OperationCatalogue,
+): string | undefined {
   if (!("tool" in target) || target.tool !== TOOL_REGISTRY.call_operation.name) return undefined;
   const args = request.params?.arguments;
   if (typeof args !== "object" || args === null || !("name" in args)) return undefined;
-  return ENROLLED_OPERATIONS.find((read) => read.name === args.name)?.name;
+  return typeof args.name === "string" && catalogue.method(args.name) ? args.name : undefined;
 }
 
 function isErrorResult(answer: unknown): boolean {

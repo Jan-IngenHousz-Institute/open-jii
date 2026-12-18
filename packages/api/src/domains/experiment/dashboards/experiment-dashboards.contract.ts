@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentDashboardBody,
@@ -15,7 +16,9 @@ import {
 } from "./experiment-dashboards.schema.ts";
 
 export const experimentDashboardsContract = {
-  listExperimentDashboards: oc
+  listExperimentDashboards: basicRead(
+    "Browse dashboards for an experiment. Use limit and offset to page through layouts and widgets.",
+  )
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiments/{id}/dashboards", successStatus: 200 }),
     )
@@ -27,7 +30,9 @@ export const experimentDashboardsContract = {
     )
     .input(zExperimentIdPathParam.merge(zCreateExperimentDashboardBody))
     .output(zCreateExperimentDashboardResponse),
-  getExperimentDashboard: oc
+  getExperimentDashboard: basicRead(
+    "Inspect one dashboard’s layout and widgets using the experiment ID and dashboardId.",
+  )
     .meta(
       openapi({
         method: "GET",

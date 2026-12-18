@@ -2,6 +2,8 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../../shared/disclosure.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
 import {
@@ -27,7 +29,9 @@ import {
 export const iotCalibrationContract = {
   // A name is a label, as it is for a protocol or a workbook, not a key: two definitions
   // may share one. Versioning is not designed yet, so `version` stays at 1.
-  listCalibrationDefinitions: oc
+  listCalibrationDefinitions: basicRead(
+    "Browse calibration definitions and versions available to you. Filter by device family when needed.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-definitions", successStatus: 200 }))
     .input(zListCalibrationDefinitionsQuery)
     .output(zCalibrationDefinitionList),
@@ -97,7 +101,7 @@ export const iotCalibrationContract = {
     )
     .input(zCreateExternalCalibrationRunBody)
     .output(zCalibrationRun),
-  listDeviceCalibrationRuns: oc
+  listDeviceCalibrationRuns: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -107,7 +111,7 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zCalibrationRunList),
-  getCalibrationRun: oc
+  getCalibrationRun: firstPartyOnly("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-runs/{runId}", successStatus: 200 }))
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRunDetail),
@@ -134,7 +138,7 @@ export const iotCalibrationContract = {
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRun),
 
-  getActiveDeviceCalibration: oc
+  getActiveDeviceCalibration: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -144,7 +148,7 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zActiveDeviceCalibration.nullable()),
-  listDeviceCalibrations: oc
+  listDeviceCalibrations: firstPartyOnly("device-state")
     .meta(
       openapi({
         method: "GET",

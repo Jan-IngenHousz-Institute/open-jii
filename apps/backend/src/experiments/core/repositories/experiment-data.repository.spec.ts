@@ -19,6 +19,7 @@ import {
   assertFailure,
 } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
+import { privateRead } from "../../../common/utils/private-read";
 import { TestHarness } from "../../../test/test-harness";
 import { AnnotationMergerService } from "../../application/services/annotation-merger.service";
 import { ContributorAnonymizerService } from "../../application/services/contributor-anonymizer.service";
@@ -2148,9 +2149,10 @@ describe("ExperimentDataRepository", () => {
      * the order it started.
      */
     const answer = (
-      ids: string[],
+      ids: (string | null)[],
       rows: (string | null)[][],
       failOn: (sql: string) => boolean = () => false,
+      truncated = false,
     ) => {
       const statements: string[] = [];
       vi.spyOn(databricksPort, "executeSqlQuery").mockImplementation((_schema, sql) => {
@@ -2166,14 +2168,17 @@ describe("ExperimentDataRepository", () => {
         }
         if (sql.startsWith("SELECT `id`\n")) {
           return Promise.resolve(
-            success(
-              table(
+            success({
+              ...table(
                 [idColumn],
                 ids.map((id) => [id]),
               ),
-            ),
+              truncated,
+            }),
           );
         }
+        if (sql.includes("> 0.5"))
+          return Promise.resolve(success(table([idColumn, phi2Column], [["7", "0.9"]])));
         return Promise.resolve(success(table([idColumn, phi2Column], [["1", "0.5"]])));
       });
       return statements;
@@ -2192,6 +2197,42 @@ describe("ExperimentDataRepository", () => {
         ...extra,
       });
     };
+
+    it.each([
+      { reason: "a clipped ID query", ids: ["1"], truncated: true, status: 400 },
+      { reason: "a missing ID", ids: ["1", null], truncated: false, status: 409 },
+      { reason: "a missing payload", ids: ["1", "2"], truncated: false, status: 409 },
+    ])("refuses to infer a final basic page from $reason", async ({ ids, truncated, status }) => {
+      answer(ids, [["1", "0.1"]], undefined, truncated);
+      const result = await privateRead.run(new AbortController().signal, () =>
+        readPage(largeMacroTable),
+      );
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(status);
+      if (truncated) expect(result.error.code).toBe(ErrorCodes.PAGE_TOO_LARGE);
+      // Ordinary API reads retain the native response.
+      const native = await readPage(largeMacroTable);
+      assertSuccess(native);
+      expect(native.value[0].data?.rows).toHaveLength(1);
+    });
+
+    it.each([["7"], ["7", "7"]].map((ids) => ({ ids })))(
+      "replays the filtered basic page when a payload ID is ambiguous ($ids)",
+      async ({ ids }) => {
+        const statements = answer(ids, [
+          ["7", "0.1"],
+          ["7", "0.9"],
+        ]);
+        const extra = { filters: [{ column: "phi2", operator: "greater_than", value: 0.5 }] };
+        const result = await privateRead.run(new AbortController().signal, () =>
+          readPage(largeMacroTable, extra),
+        );
+        assertSuccess(result);
+        expect(statements.at(-1)).toContain("> 0.5");
+        expect(statements.at(-1)).toContain("ORDER BY `timestamp` DESC");
+        expect(result.value[0].data?.rows).toEqual([{ id: "7", phi2: "0.9" }]);
+      },
+    );
 
     it("picks a large table's page by id, then reads only those rows, in the picked order", async () => {
       const statements = answer(

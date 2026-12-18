@@ -22,8 +22,8 @@ import { eq, macros, protocols, sql, workbooks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { ErrorReporterService } from "../../common/modules/analytics/services/errors/error-reporter.service";
+import { MCP_PATH } from "../../common/modules/mcp/services/auth/mcp-routes";
 import { assertSuccess } from "../../common/utils/fp-utils";
-import { MCP_PATH } from "../../mcp/mcp-routes";
 import { startPostHogFlagReceiver } from "../../test/posthog-flag-receiver";
 import { TestHarness } from "../../test/test-harness";
 import { DeleteUserUseCase } from "../../users/application/use-cases/delete-user/delete-user";

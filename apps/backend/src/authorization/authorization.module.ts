@@ -1,11 +1,14 @@
 import { Global, Module } from "@nestjs/common";
 
-import { McpCaller } from "../mcp/mcp-caller";
+import { McpIdentity } from "../common/modules/mcp/services/auth/mcp-tokens";
+import { MCP_READ_BINDINGS } from "../common/modules/mcp/services/auth/mcp-tokens";
 import { UserRepositoryModule } from "../users/core/repositories/user-repository.module";
 import { AuthorizationService } from "./authorization.service";
 import { CanAccessGuard } from "./can-access.guard";
 import { CanCreateInOrgGuard } from "./can-create-in-org.guard";
 import { EmailVisibilityService } from "./email-visibility.service";
+import { McpCaller } from "./mcp-caller";
+import { readBindingsProvider } from "./native-read-bindings";
 
 /**
  * Provides the single authorization entry point (org-scoped, per-resource) and
@@ -16,6 +19,8 @@ import { EmailVisibilityService } from "./email-visibility.service";
 @Module({
   imports: [UserRepositoryModule],
   providers: [
+    readBindingsProvider,
+    { provide: McpIdentity, useExisting: McpCaller },
     AuthorizationService,
     CanAccessGuard,
     CanCreateInOrgGuard,
@@ -23,6 +28,8 @@ import { EmailVisibilityService } from "./email-visibility.service";
     McpCaller,
   ],
   exports: [
+    MCP_READ_BINDINGS,
+    McpIdentity,
     AuthorizationService,
     CanAccessGuard,
     CanCreateInOrgGuard,

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
 import { auth } from "@repo/auth/server";
 
-import { clientIdDigestPrefix } from "../common/config/agent-requests";
+import { clientIdDigestPrefix } from "../../../../config/agent-requests";
 
 type AuthInfo = NonNullable<Awaited<ReturnType<McpTokenVerifier["verifyAccessToken"]>>>;
 

@@ -1,9 +1,12 @@
 import type { IncomingMessage } from "node:http";
 
-import { markBridgedOperation } from "../common/config/agent-requests";
-import type { McpCaller } from "./mcp-caller";
+import { markBridgedOperation } from "../../../../config/agent-requests";
 
-export type OperationPrincipal = Awaited<ReturnType<McpCaller["resolve"]>>;
+export interface OperationPrincipal {
+  id: string;
+  name: string;
+  email: string;
+}
 
 // Only the loopback receiver in InternalOperationDispatch writes here, so no request that arrives on
 // the public listener can carry a researcher.

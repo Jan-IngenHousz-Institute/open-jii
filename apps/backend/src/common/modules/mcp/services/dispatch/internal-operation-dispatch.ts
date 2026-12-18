@@ -18,10 +18,10 @@ import type { AddressInfo } from "node:net";
 import { addAbortSignal } from "node:stream";
 import { z } from "zod";
 
-import { runAsAgent } from "../common/config/agent-requests";
-import type { BridgedRequest } from "../common/config/agent-requests";
-import { bindOperationPrincipal } from "./operation-principal";
-import type { OperationPrincipal } from "./operation-principal";
+import { runAsAgent } from "../../../../config/agent-requests";
+import type { BridgedRequest } from "../../../../config/agent-requests";
+import { bindOperationPrincipal } from "../auth/operation-principal";
+import type { OperationPrincipal } from "../auth/operation-principal";
 
 /** How long one read may run inside the backend, answer included. */
 export const OPERATION_TIMEOUT_MS = 10_000;
@@ -34,6 +34,9 @@ export interface OperationLimits {
 }
 export const OPERATION_LIMITS = Symbol("operation-limits");
 export const OPERATION_CANCELLED_STATUS = 499;
+
+/** Only a matched REST route's own 4xx refusal is part of the legacy read contract. */
+export class NativeReadRefusal extends HttpException {}
 
 export class OperationCancelledException extends HttpException {
   constructor() {
@@ -243,7 +246,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     const unmatched =
       status === 404 && refusal.success && refusal.data.message.startsWith("Cannot GET /");
     if (status >= 400 && status < 500 && refusal.success && !unmatched) {
-      throw new HttpException(refusal.data.message, status);
+      throw new NativeReadRefusal(refusal.data.message, status);
     }
     if (status >= 500 && bridge?.reportedStatus === status) {
       throw new ReportedOperationFailure(NO_ANSWER);

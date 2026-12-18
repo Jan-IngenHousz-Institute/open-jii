@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import {
   zCreateExperimentMetadataBody,
   zExperimentMetadata,
@@ -11,7 +12,9 @@ import {
 } from "./experiment-metadata.schema.ts";
 
 export const experimentMetadataContract = {
-  listExperimentMetadata: oc
+  listExperimentMetadata: basicRead(
+    "Read the metadata entries attached to an experiment, including when each entry was last updated.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}/metadata", successStatus: 200 }))
     .input(zExperimentMetadataExperimentPathParam)
     .output(z.array(zExperimentMetadata)),

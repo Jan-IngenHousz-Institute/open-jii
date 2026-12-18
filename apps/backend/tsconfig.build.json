@@ -3,5 +3,13 @@
   "compilerOptions": {
     "rootDir": "src"
   },
-  "exclude": ["node_modules", "test", "dist", "**/*spec.ts", "vitest.config.mts", "scripts"]
+  "exclude": [
+    "node_modules",
+    "test",
+    "src/mcp/testing",
+    "dist",
+    "**/*spec.ts",
+    "vitest.config.mts",
+    "scripts"
+  ]
 }

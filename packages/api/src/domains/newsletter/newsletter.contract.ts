@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zNewsletterStatusResponse,
   zNewsletterSubscribeBody,
@@ -12,7 +13,7 @@ export const newsletterContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/newsletter/subscribe", successStatus: 200 }))
     .input(zNewsletterSubscribeBody)
     .output(zNewsletterSubscribeResponse),
-  getStatus: oc
+  getStatus: firstPartyOnly("account")
     .meta(openapi({ method: "GET", path: "/api/v1/newsletter/status", successStatus: 200 }))
     .output(zNewsletterStatusResponse),
   subscribeDirect: oc

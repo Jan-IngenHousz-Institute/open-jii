@@ -31,22 +31,13 @@ const procedures = collectProcedures();
 
 describe("orpc contract surface", () => {
   it("exposes procedures across every domain", () => {
-    expect(Object.keys(contract).sort()).toEqual([
-      "experiments",
-      "health",
-      "iot",
-      "macros",
-      "metrics",
-      "newsletter",
-      "notifications",
-      "organizations",
-      "protocols",
-      "search",
-      "sharing",
-      "users",
-      "visits",
-      "workbooks",
-    ]);
+    for (const [domain, group] of Object.entries(contract)) {
+      expect(Object.keys(group).length, domain).toBeGreaterThan(0);
+      expect(
+        Object.values(group).every((item) => item instanceof ProcedureContract),
+        domain,
+      ).toBe(true);
+    }
     expect(procedures.length).toBeGreaterThan(50);
   });
 

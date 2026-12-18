@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zWorkbookVersion,
@@ -19,7 +20,10 @@ import {
 } from "./workbook.schema.ts";
 
 export const workbookContract = {
-  listWorkbooks: oc
+  listWorkbooks: basicRead(
+    'List workbooks with the legacy filters. Prefer search_globalSearch with view="workbook". Pass search as query, keep an existing scope or replace filter="my" with scope="related", omit filter and read results from data.',
+    "legacy",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -32,7 +36,9 @@ export const workbookContract = {
     )
     .input(zWorkbookFilterQuery)
     .output(zWorkbookListResponse),
-  getWorkbook: oc
+  getWorkbook: basicRead(
+    "Read the current workbook by ID, including cells and metadata. For a published snapshot use workbooks_getWorkbookVersion.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/workbooks/{id}", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookDetail),
@@ -55,7 +61,9 @@ export const workbookContract = {
     )
     .input(zWorkbookIdPathParam.merge(zSetVisibilityBody))
     .output(zSetVisibilityResponse),
-  listWorkbookVersions: oc
+  listWorkbookVersions: basicRead(
+    "List published workbook versions and their creation dates. Use an entry’s ID as versionId to read that snapshot.",
+  )
     .meta(openapi({ method: "GET", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
@@ -63,7 +71,9 @@ export const workbookContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersion),
-  getWorkbookVersion: oc
+  getWorkbookVersion: basicRead(
+    "Read a published snapshot using the workbook ID and versionId. Inspect its cells, metadata and any saved protocol or macro snapshots.",
+  )
     .meta(
       openapi({
         method: "GET",

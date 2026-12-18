@@ -2,6 +2,7 @@ import { asyncIteratorObject, oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentDataQuery,
@@ -16,7 +17,9 @@ import {
 } from "./experiment-data.schema.ts";
 
 export const experimentDataContract = {
-  getExperimentTables: oc
+  getExperimentTables: basicRead(
+    "Find an experiment’s table identifiers, sort columns and estimated row counts. Use an identifier as tableName when reading measurements.",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -37,7 +40,10 @@ export const experimentDataContract = {
     )
     .input(zExperimentIdPathParam)
     .output(asyncIteratorObject(zExperimentTablesEvent)),
-  getExperimentData: oc
+  getExperimentData: basicRead(
+    "Read a page of measurements or aggregate one experiment table. Encode filters, join and aggregation as JSON strings. For structured input use experiments_queryExperimentData.",
+    "query",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -50,7 +56,10 @@ export const experimentDataContract = {
     .input(zExperimentIdPathParam.and(zExperimentDataQuery))
     .output(zExperimentDataResponse),
   // Detailed, so the experiment read is always the one in the path, which the access guard checked.
-  queryExperimentData: oc
+  queryExperimentData: basicRead(
+    "Query measurements with the experiment ID in params.id and the table, filters, join or aggregation in body. Use this for long filters or structured input.",
+    "query",
+  )
     .meta(
       openapi({
         method: "POST",
@@ -63,7 +72,10 @@ export const experimentDataContract = {
     )
     .input(z.object({ params: zExperimentIdPathParam, body: zExperimentDataReadBody }))
     .output(zExperimentDataResponse),
-  getDistinctColumnValues: oc
+  getDistinctColumnValues: basicRead(
+    "List distinct values in a table column to choose filter values. Check truncated before treating the list as complete.",
+    "distinct",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -73,7 +85,10 @@ export const experimentDataContract = {
     )
     .input(zExperimentIdPathParam.and(zExperimentDistinctValuesQuery))
     .output(zExperimentDistinctValuesResponse),
-  getExperimentTableColumns: oc
+  getExperimentTableColumns: basicRead(
+    "Inspect names and types before querying a measurement table. For a joined table, encode join as a JSON string.",
+    "columns",
+  )
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiments/{id}/data/columns", successStatus: 200 }),
     )

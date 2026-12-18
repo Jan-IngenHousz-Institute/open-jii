@@ -1,7 +1,7 @@
-import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import { listTerm } from "../../shared/listing.ts";
 import {
   zExperimentFilterQuery,
@@ -51,18 +51,39 @@ const workbooks = listView(
 const devices = listView("device", zIotDeviceFilterQuery, zIotDeviceListResponse);
 const organizations = listView("organization", zOrganizationDirectoryQuery, zOrganizationDirectory);
 
-export const zSearchInput = z.discriminatedUnion("view", [
+// The device list includes certificate metadata. Global device matches only expose
+// the same summary that the existing search tool returns.
+const sharedInputs = [
   zGlobalSearchQuery,
   experiments.input,
   protocols.input,
   macros.input,
   workbooks.input,
+] as const;
+const sharedOutputs = [
+  experiments.output,
+  protocols.output,
+  macros.output,
+  workbooks.output,
+] as const;
+export const zAgentSearchInput = z.discriminatedUnion("view", [
+  ...sharedInputs,
+  organizations.input,
+]);
+export const zAgentSearchOutput = z.union([
+  zGlobalSearchResponse,
+  z.discriminatedUnion("view", [...sharedOutputs, organizations.output]),
+]);
+export const zSearchInput = z.discriminatedUnion("view", [
+  ...sharedInputs,
   devices.input,
   organizations.input,
 ]);
 
 export const searchContract = {
-  globalSearch: oc
+  globalSearch: basicRead(
+    "Search across resources by query, or set view to experiment, protocol, macro, workbook or organization to browse and filter one collection. Read collection results from data.",
+  )
     .meta(
       openapi({
         method: "GET",
@@ -76,14 +97,7 @@ export const searchContract = {
     .output(
       z.union([
         zGlobalSearchResponse,
-        z.discriminatedUnion("view", [
-          experiments.output,
-          protocols.output,
-          macros.output,
-          workbooks.output,
-          devices.output,
-          organizations.output,
-        ]),
+        z.discriminatedUnion("view", [...sharedOutputs, devices.output, organizations.output]),
       ]),
     ),
 };

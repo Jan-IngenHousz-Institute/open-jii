@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import {
   zCollaboratorGrantPathParams,
   zCollaboratorsPathParams,
@@ -96,7 +97,9 @@ export const sharingContract = {
    * `/organizations/{id}`, and a literal segment inside somebody else's collection
    * resolves by controller registration order, which nothing here can guarantee.
    */
-  searchGranteeOrganizations: oc
+  searchGranteeOrganizations: basicRead(
+    "Find organizations eligible to receive access by searching their names. Use the returned organization ID to identify a match.",
+  )
     .meta(
       openapi({
         method: "GET",

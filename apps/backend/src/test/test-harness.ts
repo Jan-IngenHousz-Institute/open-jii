@@ -98,6 +98,7 @@ type AdapterKey = keyof typeof ADAPTERS;
 export interface TestSetupOptions {
   mock?: Partial<Record<AdapterKey, boolean>>;
   useProductionBodyParser?: boolean;
+  controllers?: ModuleMetadata["controllers"];
   /**
    * Writes the app's log lines here as the deployed backend's pino would, at every level, instead
    * of dropping them.
@@ -152,6 +153,7 @@ export class TestHarness {
 
       const moduleBuilder = Test.createTestingModule({
         imports: this._imports,
+        controllers: options.controllers,
       });
 
       // The outbox loop is silenced for every spec: its schedule and its nudge would

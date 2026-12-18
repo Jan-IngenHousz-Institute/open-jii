@@ -48,6 +48,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@orpc/client": "catalog:orpc",
     "@orpc/contract": "catalog:orpc",
+    "@orpc/mcp": "catalog:orpc",
     "@orpc/nest": "catalog:orpc",
     "@orpc/openapi": "catalog:orpc",
     "@orpc/server": "catalog:orpc",
