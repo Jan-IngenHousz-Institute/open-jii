@@ -123,6 +123,25 @@ export type ReasonCode = keyof typeof REASON_CODES;
 
 export type ReasonCodeDetails<C extends ReasonCode> = z.infer<(typeof REASON_CODES)[C]>;
 
+/**
+ * The fit checks that carry the value they found. A fit that could not compute the value
+ * sends null, and the check then reads as a sentence of its own rather than one with a gap.
+ */
+export const FIT_VALUE_CHECKS = [
+  "FIT_ILL_CONDITIONED",
+  "FIT_COEFFICIENT_OUT_OF_RANGE",
+  "FIT_R2_BELOW_MIN",
+  "FIT_NRMSE_ABOVE_MAX",
+  "FIT_RESIDUAL_ABOVE_MAX",
+  "FIT_INTERCEPT_ABOVE_MAX",
+] satisfies ReasonCode[];
+
+export type FitValueCheck = (typeof FIT_VALUE_CHECKS)[number];
+
+export function isFitValueCheck(code: string): code is FitValueCheck {
+  return FIT_VALUE_CHECKS.some((check) => check === code);
+}
+
 export function isReasonCode(code: string): code is ReasonCode {
   return Object.keys(REASON_CODES).includes(code);
 }

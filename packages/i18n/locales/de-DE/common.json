@@ -1146,7 +1146,14 @@
     "reset": "Zurücksetzen"
   },
   "errors": {
-    "notComputed": "nicht berechnet",
+    "reasonNotComputed": {
+      "FIT_ILL_CONDITIONED": "Die Konditionszahl der Kanalmesswerte konnte nicht berechnet werden.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "{{coefficient}} konnte nicht berechnet werden.",
+      "FIT_R2_BELOW_MIN": "R² konnte nicht berechnet werden.",
+      "FIT_NRMSE_ABOVE_MAX": "Der normalisierte RMSE konnte nicht berechnet werden.",
+      "FIT_RESIDUAL_ABOVE_MAX": "Das größte Residuum konnte nicht berechnet werden.",
+      "FIT_INTERCEPT_ABOVE_MAX": "Der Achsenabschnitt der freien Anpassung konnte nicht berechnet werden."
+    },
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
       "OUTPUT_SCHEMA_FAILED": "Die berechneten Koeffizienten erfüllen das Ausgabeschema der Kalibrierung nicht.",

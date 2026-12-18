@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   REASON_CODES,
+  isFitValueCheck,
   isReasonCode,
   zFitCoefficientOutOfRangeDetails,
   zOutputSchemaFailedDetails,
@@ -86,5 +87,16 @@ describe("isReasonCode", () => {
   it("refuses an unlisted code and a name every object inherits", () => {
     expect(isReasonCode("BAD_REQUEST")).toBe(false);
     expect(isReasonCode("toString")).toBe(false);
+  });
+});
+
+describe("isFitValueCheck", () => {
+  it("accepts a fit check that carries the value it found", () => {
+    expect(isFitValueCheck("FIT_R2_BELOW_MIN")).toBe(true);
+  });
+
+  it("refuses a fit check without a value and an output schema check", () => {
+    expect(isFitValueCheck("FIT_NO_SPAN")).toBe(false);
+    expect(isFitValueCheck("COEFFICIENT_ABOVE_MAX")).toBe(false);
   });
 });

@@ -1146,7 +1146,14 @@
     "reset": "Reset"
   },
   "errors": {
-    "notComputed": "not computed",
+    "reasonNotComputed": {
+      "FIT_ILL_CONDITIONED": "The condition number of the channel readings could not be computed.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "{{coefficient}} could not be computed.",
+      "FIT_R2_BELOW_MIN": "R² could not be computed.",
+      "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE could not be computed.",
+      "FIT_RESIDUAL_ABOVE_MAX": "The largest residual could not be computed.",
+      "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept could not be computed."
+    },
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
       "OUTPUT_SCHEMA_FAILED": "The computed coefficients fail the calibration's output schema.",

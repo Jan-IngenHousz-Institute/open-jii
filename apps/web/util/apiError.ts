@@ -1,7 +1,12 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
-import { REASON_CODES, isReasonCode, zOutputSchemaFailedDetails } from "@repo/api/shared/errors";
+import {
+  REASON_CODES,
+  isFitValueCheck,
+  isReasonCode,
+  zOutputSchemaFailedDetails,
+} from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -65,6 +70,9 @@ export function parseApiError(
 
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
+// Likewise a fit check that carries a value, for the sentence it reads as without one.
+type NotComputedSentenceKey =
+  `errors.reasonNotComputed.${keyof (typeof enCommon)["errors"]["reasonNotComputed"]}`;
 
 /** A sentence the app wrote for a reason code, or the server's own message. */
 export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
@@ -72,16 +80,17 @@ export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message";
 type Translate = ReturnType<typeof useTranslation>["t"];
 
 /**
- * A value as its sentence prints it. A sandbox sends a number it could not compute as null,
- * and an unbounded side of a range as null too.
+ * A value as its sentence prints it: a whole number exactly, any other to six significant
+ * digits, and an unbounded side of a range, which a sandbox sends as null, as infinity.
  */
-function formatReasonValue(name: string, value: unknown, t: Translate): string | null {
+function formatReasonValue(name: string, value: unknown): string | null {
   if (typeof value === "string") return value;
-  if (typeof value === "number") return Number(value.toPrecision(6)).toString();
-  if (value !== null) return null;
-  if (name === "min") return "-∞";
-  if (name === "max") return "∞";
-  return t("errors.notComputed");
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? value.toString() : Number(value.toPrecision(6)).toString();
+  }
+  if (value === null && name === "min") return "-∞";
+  if (value === null && name === "max") return "∞";
+  return null;
 }
 
 /**
@@ -97,9 +106,16 @@ export function describeReason(code: string, values: unknown, t: Translate): str
 
   const formatted: Record<string, string> = {};
   for (const [name, value] of Object.entries(parsed.data)) {
-    const text = formatReasonValue(name, value, t);
+    const text = formatReasonValue(name, value);
     if (text !== null) formatted[name] = text;
   }
+
+  const isNotComputed = "value" in parsed.data && parsed.data.value === null;
+  if (isFitValueCheck(code) && isNotComputed) {
+    const key: NotComputedSentenceKey = `errors.reasonNotComputed.${code}`;
+    return t(key, formatted);
+  }
+
   const key: ReasonSentenceKey = `errors.reason.${code}`;
   return t(key, formatted);
 }

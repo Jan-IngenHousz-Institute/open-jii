@@ -1146,7 +1146,14 @@
     "reset": "Herstellen"
   },
   "errors": {
-    "notComputed": "niet berekend",
+    "reasonNotComputed": {
+      "FIT_ILL_CONDITIONED": "Het conditiegetal van de kanaalmetingen kon niet worden berekend.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "{{coefficient}} kon niet worden berekend.",
+      "FIT_R2_BELOW_MIN": "R² kon niet worden berekend.",
+      "FIT_NRMSE_ABOVE_MAX": "De genormaliseerde RMSE kon niet worden berekend.",
+      "FIT_RESIDUAL_ABOVE_MAX": "Het grootste residu kon niet worden berekend.",
+      "FIT_INTERCEPT_ABOVE_MAX": "Het snijpunt van de vrije fit kon niet worden berekend."
+    },
     "reason": {
       "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
       "OUTPUT_SCHEMA_FAILED": "De berekende coëfficiënten voldoen niet aan het uitvoerschema van de kalibratie.",

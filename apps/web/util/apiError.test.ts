@@ -3,7 +3,7 @@ import { ORPCError } from "@orpc/client";
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
 
-import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import { FIT_VALUE_CHECKS, REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
 import { useTranslation } from "@repo/i18n";
 import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
@@ -173,6 +173,19 @@ describe("reason code sentences", () => {
   });
 });
 
+describe("sentences for a value the fit could not compute", () => {
+  const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
+
+  it.each(Object.entries(bundles))("reads every value check whole in %s", (_, bundle) => {
+    for (const code of FIT_VALUE_CHECKS) {
+      const sentence = bundle.errors.reasonNotComputed[code];
+
+      expect(sentence).toBeTruthy();
+      expect(sentence).not.toContain("{{value}}");
+    }
+  });
+});
+
 describe("describeReason", () => {
   function translate() {
     return renderHook(() => useTranslation()).result.current.t;
@@ -186,11 +199,31 @@ describe("describeReason", () => {
     );
   });
 
-  it("prints an unbounded side as infinity and a value the fit could not compute in words", () => {
-    const values = { coefficient: "intercept", value: null, min: null, max: 5 };
+  it("prints an unbounded side of a range as infinity", () => {
+    const values = { coefficient: "intercept", value: 120, min: null, max: 5 };
 
     expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate())).toBe(
-      "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:intercept:errors.notComputed:-∞:5",
+      "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:intercept:120:-∞:5",
+    );
+  });
+
+  it("reads a value the fit could not compute as a sentence of its own", () => {
+    const r2 = { value: null, min: 0.99 };
+    const slope = { coefficient: "slope", value: null, min: 0.1, max: 10 };
+
+    expect(describeReason("FIT_R2_BELOW_MIN", r2, translate())).toBe(
+      "errors.reasonNotComputed.FIT_R2_BELOW_MIN:0.99",
+    );
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", slope, translate())).toBe(
+      "errors.reasonNotComputed.FIT_COEFFICIENT_OUT_OF_RANGE:slope:0.1:10",
+    );
+  });
+
+  it("prints a whole number exactly beside a bound one apart", () => {
+    const values = { coefficient: "baseline.channels[2]", value: 16_777_216, max: 16_777_215 };
+
+    expect(describeReason("COEFFICIENT_ABOVE_MAX", values, translate())).toBe(
+      "errors.reason.COEFFICIENT_ABOVE_MAX:baseline.channels[2]:16777216:16777215",
     );
   });
 
