@@ -352,7 +352,7 @@ describe("IotCalibrationRunController", () => {
     let editor: string;
 
     async function grant(
-      resourceType: "device" | "experiment",
+      resourceType: "device" | "experiment" | "calibration_definition",
       resourceId: string,
       granteeId: string,
       role: "viewer" | "admin",
@@ -372,6 +372,8 @@ describe("IotCalibrationRunController", () => {
       editor = await testApp.createTestUser({ name: "Eddie Editor" });
       await grant("device", deviceId, viewer, "viewer");
       await grant("device", deviceId, editor, "admin");
+      await grant("calibration_definition", definitionId, viewer, "viewer");
+      await grant("calibration_definition", definitionId, editor, "viewer");
     });
 
     it("refuses a Can view grantee a run (403) and records a Can edit grantee's (201)", async () => {
