@@ -1,7 +1,8 @@
 import { listQueryKeys } from "@/hooks/list-query-keys";
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -26,7 +27,7 @@ export function useWorkbookCreate(options: UseWorkbookCreateOptions = {}) {
       },
       onError: (...args) => {
         const [error] = args;
-        const contractError = getOrpcError(error);
+        const contractError = getOpenAPIError(error);
 
         if (!contractError) {
           toast({ description: t("common.errors.serverError"), variant: "destructive" });

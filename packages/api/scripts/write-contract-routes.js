@@ -1,7 +1,7 @@
 // Writes a routes-only copy of the contract for the browser. The oRPC client
 // needs each procedure's route, not its schemas, which would otherwise ship zod
 // and every schema in the API to every page.
-import { minifyContractRouter } from "@orpc/contract";
+import { minifyRouterContract } from "@orpc/contract";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -20,13 +20,13 @@ function writeIfChanged(file, lines) {
 }
 
 writeIfChanged("contract-routes.js", [
-  `export const contractRoutes = ${JSON.stringify(minifyContractRouter(contract))};`,
+  `export const contractRoutes = ${JSON.stringify(minifyRouterContract(contract))};`,
   "",
 ]);
 
 writeIfChanged("contract-routes.d.ts", [
-  'import type { AnyContractRouter } from "@orpc/contract";',
+  'import type { RouterContract } from "@orpc/contract";',
   "",
-  "export declare const contractRoutes: AnyContractRouter;",
+  "export declare const contractRoutes: RouterContract;",
   "",
 ]);

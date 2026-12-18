@@ -1,3 +1,6 @@
+import { getProcedureContractOrThrow } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
+
 import { contract } from "@repo/api/contract";
 
 import {
@@ -24,12 +27,8 @@ describe("operation catalogue", () => {
   it("enrols the seven first reads, each a GET route of the contract", () => {
     expect(ENROLLED_OPERATIONS.map(({ name }) => name)).toEqual(FIRST_READS);
     for (const { name } of ENROLLED_OPERATIONS) {
-      const [domain, procedure] = name.split(".");
-      const routes = contract[domain as keyof typeof contract] as Record<
-        string,
-        { "~orpc": { route: { method?: string } } }
-      >;
-      expect(routes[procedure]["~orpc"].route.method, name).toBe("GET");
+      const route = getProcedureContractOrThrow(contract, name.split("."));
+      expect(getOpenAPIMeta(route)?.method, name).toBe("GET");
     }
   });
 

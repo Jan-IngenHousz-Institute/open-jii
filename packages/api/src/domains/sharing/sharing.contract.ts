@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import {
@@ -27,27 +28,33 @@ import {
  */
 export const sharingContract = {
   listGrants: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/{resourceType}/{id}/collaborators",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/{resourceType}/{id}/collaborators",
+        successStatus: 200,
+      }),
+    )
     .input(zCollaboratorsPathParams)
     .output(zResourceGrantList),
   createGrant: oc
-    .route({
-      method: "POST",
-      path: "/api/v1/{resourceType}/{id}/collaborators",
-      successStatus: 201,
-    })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/{resourceType}/{id}/collaborators",
+        successStatus: 201,
+      }),
+    )
     .input(zCollaboratorsPathParams.merge(zCreateCollaboratorBody))
     .output(zResourceGrantList),
   updateGrant: oc
-    .route({
-      method: "PATCH",
-      path: "/api/v1/{resourceType}/{id}/collaborators/{grantId}",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/{resourceType}/{id}/collaborators/{grantId}",
+        successStatus: 200,
+      }),
+    )
     .input(zCollaboratorGrantPathParams.merge(zUpdateCollaboratorBody))
     .output(zResourceGrantList),
   /**
@@ -60,19 +67,23 @@ export const sharingContract = {
    * Declared before `revokeGrant` so `me` is matched ahead of `{grantId}`.
    */
   leaveResource: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/{resourceType}/{id}/collaborators/me",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/{resourceType}/{id}/collaborators/me",
+        successStatus: 204,
+      }),
+    )
     .input(zCollaboratorsPathParams)
     .output(z.void()),
   revokeGrant: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/{resourceType}/{id}/collaborators/{grantId}",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/{resourceType}/{id}/collaborators/{grantId}",
+        successStatus: 204,
+      }),
+    )
     .input(zCollaboratorGrantPathParams)
     .output(z.void()),
   /**
@@ -86,11 +97,13 @@ export const sharingContract = {
    * resolves by controller registration order, which nothing here can guarantee.
    */
   searchGranteeOrganizations: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/grantee-organizations",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/grantee-organizations",
+        successStatus: 200,
+      }),
+    )
     .input(zSearchGranteeOrganizationsQuery)
     .output(zGranteeOrganizationList),
   /**
@@ -103,11 +116,13 @@ export const sharingContract = {
    * nothing scopes to a resource. Here `can(share)` already gates the answer.
    */
   searchGranteeUsers: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/{resourceType}/{id}/grantee-users",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/{resourceType}/{id}/grantee-users",
+        successStatus: 200,
+      }),
+    )
     .input(zSearchGranteeUsersQuery)
     .output(zGranteeUserList),
 };

@@ -1,6 +1,7 @@
 import { Controller, Logger, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import { Implement, implement } from "@orpc/nest";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 import { notificationContract } from "@repo/api/domains/notification/notification.contract";

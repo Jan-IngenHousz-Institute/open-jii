@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
 import {
   zExperimentProjectTransferWebhookPayload,
@@ -7,7 +8,9 @@ import {
 
 export const experimentProjectTransferWebhookContract = {
   projectTransfer: oc
-    .route({ method: "POST", path: "/api/v1/webhooks/project-transfer", successStatus: 201 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/webhooks/project-transfer", successStatus: 201 }),
+    )
     .input(zExperimentProjectTransferWebhookPayload)
     .output(zExperimentProjectTransferWebhookResponse),
 };

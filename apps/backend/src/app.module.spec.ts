@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { BaseExceptionFilter } from "@nestjs/core";
+import { ORPCHttpException } from "@orpc/nest";
 import { APIError } from "better-auth/api";
 import { StatusCodes } from "http-status-codes";
 
@@ -201,16 +202,19 @@ describe("AppModule", () => {
         StatusCodes.NOT_FOUND,
       );
 
-      expect(response.headers["content-type"]).toBe("application/json");
+      expect(response.headers["content-type"]).toBe("application/json; charset=utf-8");
       expect(response.body).toMatchObject({ code: "NOT_FOUND", status: StatusCodes.NOT_FOUND });
       expect(reports).not.toHaveBeenCalled();
-      expect(filtered).not.toHaveBeenCalled();
+      expect(filtered).toHaveBeenCalledExactlyOnceWith(
+        expect.any(ORPCHttpException),
+        expect.anything(),
+      );
     });
 
     it("answers a route with content as before", async () => {
       const response = await listRecentlyOpened().expect(StatusCodes.OK);
 
-      expect(response.headers["content-type"]).toBe("application/json");
+      expect(response.headers["content-type"]).toBe("application/json; charset=utf-8");
       expect(response.body).toEqual({ items: [], types: [] });
       expect(reports).not.toHaveBeenCalled();
       expect(filtered).not.toHaveBeenCalled();

@@ -1,7 +1,8 @@
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 
 import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 /**
  * Published firmware releases for a family, as the platform sees them.
@@ -15,7 +16,7 @@ export const useIotFirmwareReleases = (family: FirmwareFamily, options?: { enabl
       retry(failureCount, error) {
         // A family with no repository configured settles at 404; retrying a
         // configuration gap only delays the answer.
-        if (getOrpcError(error)?.status === 404) {
+        if (getOpenAPIError(error)?.status === 404) {
           return false;
         }
         return failureCount < 2;

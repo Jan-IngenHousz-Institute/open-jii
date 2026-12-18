@@ -1,9 +1,9 @@
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 
 import type { contract } from "../../contract.ts";
 import { listTerm, resolveListScope } from "../../shared/listing.ts";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = RouterContractClient<typeof contract>;
 type Search = Client["search"]["globalSearch"];
 
 function listQuery<T extends Parameters<typeof resolveListScope>[0] & { search?: string }>(

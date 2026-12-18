@@ -1,7 +1,9 @@
 import { usePrincipal } from "@/components/auth/principal-context";
 import { withPrincipal } from "@/hooks/principal-query-key";
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
+
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 /** Cache key for the current user's pending request, scoped to that user. */
 export function myJoinRequestQueryKey(userId: string | undefined, experimentId: string) {
@@ -26,7 +28,7 @@ export const useMyJoinRequest = (experimentId: string, enabled = true) => {
       queryKey: myJoinRequestQueryKey(userId, experimentId),
       enabled: !!experimentId && enabled && !isSessionPending,
       retry(failureCount, error) {
-        if (getOrpcError(error)?.status === 404) {
+        if (getOpenAPIError(error)?.status === 404) {
           return false;
         }
         return failureCount < 2;

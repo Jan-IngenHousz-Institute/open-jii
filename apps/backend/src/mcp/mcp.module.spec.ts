@@ -5,7 +5,7 @@ import { HttpAdapterHost } from "@nestjs/core";
 import { McpRegistry } from "@nestjs/mcp";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { createORPCClient } from "@orpc/client";
-import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import { OpenAPILink } from "@orpc/openapi/fetch";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
@@ -173,7 +173,7 @@ describe("MCP HTTP endpoint", () => {
       };
       const rejected = () => app.post(MCP_PATH).set(headers).type("application/json");
       const body = `${" ".repeat(4 * 1024 * 1024 - 1)}{}`;
-      const missing = await expectChallenge(rejected().send(body));
+      const missing = await expectChallenge(rejected().send("{"));
       expect(missing.body).toEqual({ error: "invalid_token", error_description: "Invalid token" });
       expect(missing.get("WWW-Authenticate")).toBe(
         'Bearer error="invalid_token", error_description="Invalid token", ' +
@@ -187,41 +187,39 @@ describe("MCP HTTP endpoint", () => {
       expect(invalid.get("WWW-Authenticate")).toBe(missing.get("WWW-Authenticate"));
 
       const noScope = await tokenFor(crypto.randomUUID(), { scope: "openid" });
-      await rejected()
-        .set("Authorization", `Bearer ${noScope}`)
-        .send(body)
-        .expect(403)
-        .expect("WWW-Authenticate", /error="insufficient_scope"/);
+      const url = new URL(MCP_PATH, await app.application.getUrl());
+      // Let the server refuse the declared oversized body before any bytes arrive.
+      // Uploading it races the server's Connection: close on an early refusal.
+      for (const [token, status, code] of [
+        [undefined, 401, "invalid_token"],
+        [noScope, 403, "insufficient_scope"],
+      ] as const) {
+        const response = await new Promise<IncomingMessage>((resolve, reject) => {
+          const pending = request(
+            url,
+            {
+              method: "POST",
+              headers: {
+                ...headers,
+                ...(token && { Authorization: `Bearer ${token}` }),
+                "Content-Type": "application/json",
+                "Content-Length": body.length,
+              },
+              signal: AbortSignal.timeout(2_000),
+              agent: false,
+            },
+            resolve,
+          );
+          pending.once("error", reject);
+          pending.flushHeaders();
+        });
+        response.resume();
+        expect(response.statusCode).toBe(status);
+        expect(response.headers["www-authenticate"]).toContain(`error="${code}"`);
+      }
 
       const token = await tokenFor(crypto.randomUUID());
       await rejected().set("Authorization", `Bearer ${token}`).send(body).expect(413);
-
-      const url = new URL(MCP_PATH, await app.application.getUrl());
-      await new Promise<void>((resolve, reject) => {
-        const pending = request(
-          url,
-          {
-            method: "POST",
-            headers: {
-              ...headers,
-              "Content-Type": "application/json",
-              "Content-Length": body.length,
-            },
-            signal: AbortSignal.timeout(2_000),
-            agent: false,
-          },
-          (response) => {
-            response.resume();
-            if (response.statusCode !== 401) {
-              reject(new Error(`Expected 401 without a body, got ${response.statusCode}`));
-              return;
-            }
-            resolve();
-          },
-        );
-        pending.on("error", reject);
-        pending.flushHeaders();
-      });
     },
   );
 
@@ -1215,9 +1213,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       Record<string, Record<string, (input: unknown) => Promise<unknown>>>
     >(
       new OpenAPILink(contract, {
-        url: "http://web.invalid",
+        origin: "http://web.invalid",
         fetch: (request) => {
-          requested = new URL(request.url);
+          requested = new URL(request);
           return Promise.resolve(Response.json(null));
         },
       }),
@@ -1657,8 +1655,9 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       const find = (query: string) =>
         client.callTool({ name: TOOL_REGISTRY.find_operation.name, arguments: { query } });
       const exact = await find("workbooks.listWorkbooks");
-      const { inputSchema } = contract.workbooks.listWorkbooks["~orpc"];
-      if (!inputSchema) throw new Error("Missing workbook list input schema");
+      const inputSchema = contract.workbooks.listWorkbooks["~orpc"].inputSchemas?.[0];
+      if (!(inputSchema instanceof z.ZodObject))
+        throw new Error("Missing workbook list input schema");
       expect(exact.isError).not.toBe(true);
       expect(exact.structuredContent).toEqual({
         operations: [

@@ -1,11 +1,7 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
-import { getContractRouter, isContractProcedure } from "@orpc/contract";
-import {
-  StandardBracketNotationSerializer,
-  StandardOpenAPIJsonSerializer,
-  StandardOpenAPISerializer,
-  StandardOpenapiLinkCodec,
-} from "@orpc/openapi-client/standard";
+import { getRouterContract, ProcedureContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
+import { OpenAPILinkCodec } from "@orpc/openapi/standard";
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
@@ -28,11 +24,7 @@ type ProcedureName<D extends Domain> = keyof (typeof contract)[D] & string;
 
 // The web client's own encoder (OpenAPILink), so the backend parses a dispatched read exactly as it
 // parses the web's request for the same input.
-const serializer = new StandardOpenAPISerializer(
-  new StandardOpenAPIJsonSerializer(),
-  new StandardBracketNotationSerializer({ maxBracketNotationArrayIndex: 4294967294 }),
-);
-const codec = new StandardOpenapiLinkCodec(contract, serializer, { url: "http://127.0.0.1" });
+const codec = new OpenAPILinkCodec(contract);
 
 export function enrol<D extends Domain>(
   domain: D,
@@ -40,13 +32,13 @@ export function enrol<D extends Domain>(
   description: string,
 ): Operation {
   const name = `${domain}.${procedureName}`;
-  const procedure = getContractRouter(contract, [domain, procedureName]);
-  if (!isContractProcedure(procedure)) {
+  const procedure = getRouterContract(contract, [domain, procedureName]);
+  if (!(procedure instanceof ProcedureContract)) {
     throw new Error(`${name} is not a contract procedure.`);
   }
-  const { route } = procedure["~orpc"];
-  const inputSchema: unknown = procedure["~orpc"].inputSchema;
-  if (route.method !== "GET" || !route.path || !(inputSchema instanceof z.ZodObject)) {
+  const route = getOpenAPIMeta(procedure);
+  const inputSchema: unknown = procedure["~orpc"].inputSchemas?.[0];
+  if (route?.method !== "GET" || !route.path || !(inputSchema instanceof z.ZodObject)) {
     throw new Error(`${name}: only a GET route with an object input can be enrolled.`);
   }
   const template = route.path;
@@ -80,7 +72,10 @@ export function enrol<D extends Domain>(
       const parsed = inputSchema.safeParse(input);
       if (!parsed.success) throw invalid(parsed.error);
       // Only the parsed value is sent, so a field the contract does not name never reaches the route.
-      const { url } = await codec.encode([domain, procedureName], parsed.data, { context: {} });
+      const request = await codec.encodeInput(parsed.data, [domain, procedureName], {
+        context: {},
+      });
+      const url = new URL(request.url, "http://127.0.0.1");
       if (!pathPattern.test(url.pathname)) {
         throw new BadRequestException(`Invalid input for ${name}.`);
       }

@@ -5,7 +5,9 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host";
 import { Test } from "@nestjs/testing";
 import { oc } from "@orpc/contract";
-import { Implement, implement, ORPCError, ORPCModule } from "@orpc/nest";
+import { Implement, ORPCModule } from "@orpc/nest";
+import { openapi } from "@orpc/openapi";
+import { implement, ORPCError } from "@orpc/server";
 import { PostHog } from "posthog-node";
 import { from, lastValueFrom } from "rxjs";
 import type { App } from "supertest/types";
@@ -83,7 +85,7 @@ describe("ErrorContextInterceptor", () => {
 
 // The same wiring as the app: a global guard, this interceptor, and oRPC reporting through its own.
 describe("ErrorContextInterceptor, through a real oRPC route", () => {
-  const failing = oc.route({ method: "GET", path: "/failing" });
+  const failing = oc.meta(openapi({ method: "GET", path: "/failing" }));
 
   @Controller()
   class FailingController {
@@ -129,7 +131,7 @@ describe("ErrorContextInterceptor, through a real oRPC route", () => {
     vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ORPCModule.forRoot({ interceptors: [new OrpcErrorInterceptor(recorder).intercept] }),
+        ORPCModule.forRoot({ clientInterceptors: [new OrpcErrorInterceptor(recorder).intercept] }),
       ],
       controllers: [FailingController],
       providers: [

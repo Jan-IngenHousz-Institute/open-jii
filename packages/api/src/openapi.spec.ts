@@ -1,11 +1,62 @@
+import { getProcedureContractOrThrow, minifyRouterContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { describe, expect, it } from "vitest";
 
+import { contract } from "./contract.ts";
 import { generateOpenApiDocument } from "./openapi.ts";
+
+it("keeps every browser route, operation id and success status aligned with the API", async () => {
+  const document = await generateOpenApiDocument();
+  const routes = minifyRouterContract(contract);
+  expect(document.openapi).toBe("3.1.1");
+  for (const [domain, group] of Object.entries(contract)) {
+    for (const name of Object.keys(group)) {
+      const id = `${domain}.${name}`;
+      const browser = getProcedureContractOrThrow(routes, [domain, name]);
+      const route = getOpenAPIMeta(getProcedureContractOrThrow(contract, [domain, name]));
+      expect(getOpenAPIMeta(browser), id).toEqual(route);
+      if (!route?.path || !route.method) throw new Error(`Missing HTTP route for ${id}`);
+      const method = route.method.toLowerCase();
+      const item = document.paths?.[route.path];
+      expect(item, id).toHaveProperty([method, "operationId"], id);
+      expect(item, id).toHaveProperty([method, "responses", String(route.successStatus)]);
+    }
+  }
+  expect(document.paths?.["/api/v1/experiments/{id}"]?.delete?.requestBody).toBeUndefined();
+  expect(document.components?.schemas?.JsonValue).toEqual({ description: "Any JSON value." });
+});
+
+it("documents protocol validation issues for both creating and editing", async () => {
+  const { paths, components } = await generateOpenApiDocument();
+  const create = paths?.["/api/v1/protocols"]?.post;
+  const update = paths?.["/api/v1/protocols/{id}"]?.patch;
+  for (const operation of [create, update]) {
+    expect(operation?.responses?.["400"]).toHaveProperty(
+      ["content", "application/json", "schema", "oneOf"],
+      expect.arrayContaining([
+        { $ref: "#/components/schemas/BadRequest" },
+        { $ref: "#/components/schemas/UndefinedError" },
+      ]),
+    );
+  }
+  for (const [name, status] of [
+    ["BadRequest", { const: 400 }],
+    ["UndefinedError", { type: "number" }],
+  ] as const) {
+    const schema = components?.schemas?.[name];
+    expect(schema).toHaveProperty("properties.status", status);
+    expect(schema).toHaveProperty("required", expect.arrayContaining(["status"]));
+  }
+  expect(components?.schemas?.BadRequest).toHaveProperty(
+    "properties.data.properties.issues.items.required",
+    ["rule", "path"],
+  );
+});
 
 describe("OpenAPI tables listing", () => {
   it("keeps the tables as the body and names the answering source in a header", async () => {
     const document = await generateOpenApiDocument();
-    const ok = document.paths?.["/api/v1/experiments/{id}/tables"]?.get?.responses["200"];
+    const ok = document.paths?.["/api/v1/experiments/{id}/tables"]?.get?.responses?.["200"];
 
     expect(ok).toMatchObject({
       headers: {
@@ -22,7 +73,7 @@ describe("OpenAPI tables listing", () => {
 describe("OpenAPI tables change stream", () => {
   it("documents the experiment's table changes as server-sent events", async () => {
     const document = await generateOpenApiDocument();
-    const ok = document.paths?.["/api/v1/experiments/{id}/tables/changes"]?.get?.responses["200"];
+    const ok = document.paths?.["/api/v1/experiments/{id}/tables/changes"]?.get?.responses?.["200"];
 
     expect(JSON.stringify(ok)).toContain("text/event-stream");
     expect(JSON.stringify(ok)).toContain("heartbeat");
@@ -33,18 +84,32 @@ describe("OpenAPI rolling-window schema", () => {
   it("retains required preset constraints inside dashboard table filters", async () => {
     const document = await generateOpenApiDocument();
     expect(document.components?.schemas?.ExperimentRelativeTimeWindow).toEqual({
-      anyOf: [
+      oneOf: [
         {
           type: "object",
-          properties: { last: { anyOf: [{ const: 1 }, { const: 24 }] }, unit: { const: "hours" } },
+          properties: {
+            last: {
+              anyOf: [
+                { type: "number", const: 1 },
+                { type: "number", const: 24 },
+              ],
+            },
+            unit: { type: "string", const: "hours" },
+          },
           required: ["last", "unit"],
           additionalProperties: false,
         },
         {
           type: "object",
           properties: {
-            last: { anyOf: [{ const: 7 }, { const: 30 }, { const: 90 }] },
-            unit: { const: "days" },
+            last: {
+              anyOf: [
+                { type: "number", const: 7 },
+                { type: "number", const: 30 },
+                { type: "number", const: 90 },
+              ],
+            },
+            unit: { type: "string", const: "days" },
           },
           required: ["last", "unit"],
           additionalProperties: false,
@@ -61,7 +126,7 @@ describe("OpenAPI rolling-window schema", () => {
     for (const path of [
       "/api/v1/experiments/{id}/dashboards",
       "/api/v1/experiments/{id}/dashboards/{dashboardId}",
-    ]) {
+    ] as const) {
       expect(JSON.stringify(document.paths?.[path])).toContain(
         '"$ref":"#/components/schemas/ExperimentDataFilterValue"',
       );
@@ -72,7 +137,7 @@ describe("OpenAPI rolling-window schema", () => {
 describe("OpenAPI resource search", () => {
   it("uses the same response shapes for browsing and searching each listing", async () => {
     const { paths } = await generateOpenApiDocument();
-    const response = (name: string) => paths?.["/api/v1/" + name]?.get?.responses["200"];
+    const response = (name: string) => paths?.[`/api/v1/${name}`]?.get?.responses?.["200"];
     const search = JSON.stringify(response("search"));
     for (const [view, name] of [
       ["experiments", "ExperimentListResponse"],
@@ -88,13 +153,19 @@ describe("OpenAPI resource search", () => {
     }
 
     for (const list of ["experiments", "protocols", "macros", "workbooks"]) {
-      expect(paths?.["/api/v1/" + list]?.get?.parameters).toContainEqual(
+      expect(paths?.[`/api/v1/${list}`]?.get?.parameters).toContainEqual(
         expect.objectContaining({ name: "filter" }),
       );
     }
     const parameters = paths?.["/api/v1/search"]?.get?.parameters;
+    for (const name of ["types", "excludeTypes"]) {
+      expect(parameters).toContainEqual(
+        expect.objectContaining({ name, style: "deepObject", explode: true }),
+      );
+    }
     expect(parameters).not.toContainEqual(expect.objectContaining({ name: "filter" }));
-    expect(parameters).toEqual(
+    // OpenAPI defaults query parameters to optional if "required" is absent.
+    expect(parameters?.map((parameter) => ({ required: false, ...parameter }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: "query", required: false }),
         expect.objectContaining({ name: "view", required: false }),

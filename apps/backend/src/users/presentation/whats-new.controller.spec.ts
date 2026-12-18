@@ -92,11 +92,10 @@ describe("WhatsNewController", () => {
   });
 
   describe("markWhatsNewSeen", () => {
-    it("should stamp the last-seen timestamp and return it", async () => {
+    it("should stamp and return the last-seen timestamp without a request body", async () => {
       const response: SuperTestResponse<WhatsNewSeenResponse> = await testApp
         .post(testApp.resolveOrpcPath(contract.users.markWhatsNewSeen))
         .withAuth(testUserId)
-        .send({})
         .expect(StatusCodes.OK);
 
       expect(response.body.lastSeenAt).toEqual(expect.any(String));
@@ -109,6 +108,15 @@ describe("WhatsNewController", () => {
       expect(profs.length).toBe(1);
       expect(profs[0].whatsNewLastSeenAt).not.toBeNull();
       expect(profs[0].whatsNewLastSeenAt?.toISOString()).toBe(response.body.lastSeenAt);
+    });
+
+    it.each(["null", "[]", "{"])("rejects malformed or non-object input %s", async (body) => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.users.markWhatsNewSeen))
+        .withAuth(testUserId)
+        .set("Content-Type", "application/json")
+        .send(body)
+        .expect(StatusCodes.BAD_REQUEST);
     });
 
     it("should return the new timestamp on subsequent getWhatsNewSeen calls", async () => {

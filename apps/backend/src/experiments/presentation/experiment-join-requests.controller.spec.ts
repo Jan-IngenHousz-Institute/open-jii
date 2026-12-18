@@ -26,7 +26,7 @@ describe("ExperimentJoinRequestsController", () => {
   let emailAdapter: EmailAdapter;
 
   beforeAll(async () => {
-    await testApp.setup();
+    await testApp.setup({ useProductionBodyParser: true });
   });
 
   beforeEach(async () => {
@@ -56,6 +56,45 @@ describe("ExperimentJoinRequestsController", () => {
   });
 
   describe("createJoinRequest", () => {
+    it.each([
+      ["array", [{ message: "lost" }], true, 400, null],
+      ["array without Content-Type", [{ message: "lost" }], false, 400, null],
+      ["object", { message: "keep" }, true, 201, "keep"],
+      ["object without Content-Type", { message: "keep" }, false, 201, "keep"],
+      ["empty object", {}, true, 201, null],
+      ["absent body", undefined, false, 201, null],
+    ] as const)("handles %s on a compact path", async (_, body, json, status, message) => {
+      const { experiment } = await testApp.createExperiment({
+        name: "Wire check",
+        userId: adminUserId,
+        visibility: "public",
+      });
+      const path = testApp.resolveOrpcPath(contract.experiments.createJoinRequest, {
+        id: experiment.id,
+      });
+      const req = testApp.post(path).withAuth(requesterUserId);
+      if (body !== undefined) req.send(JSON.stringify(body));
+      if (json) req.set("Content-Type", "application/json");
+      else req.unset("Content-Type");
+      const response = await req;
+      const pending = await testApp.module
+        .get(ExperimentJoinRequestRepository)
+        .findPendingByExperimentAndUser(experiment.id, requesterUserId);
+      if (!pending.isSuccess()) throw pending.error;
+      const deliveries = await queuedDeliveriesFor(testApp.database, adminUserId);
+      expect({
+        status: response.status,
+        created: pending.value !== null,
+        message: pending.value?.message ?? null,
+        notifications: deliveries.length,
+      }).toEqual({
+        status,
+        created: status === 201,
+        message,
+        notifications: status === 201 ? 1 : 0,
+      });
+    });
+
     it("creates a pending request on a public experiment and queues the admins' email", async () => {
       const { experiment } = await testApp.createExperiment({
         name: "Public exp",

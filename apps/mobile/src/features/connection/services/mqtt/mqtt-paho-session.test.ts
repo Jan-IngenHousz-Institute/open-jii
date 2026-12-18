@@ -154,10 +154,10 @@ describe("createPahoSessionFactory", () => {
     it("treats a refused credentials request as a CredentialError", async () => {
       const { createPahoSessionFactory } = await loadModule();
       const refusals = [
-        new ORPCError("BAD_REQUEST", { status: 400 }),
-        new ORPCError("UNAUTHORIZED", { status: 401 }),
-        new ORPCError("FORBIDDEN", { status: 403 }),
-        new ORPCError("NOT_FOUND", { status: 404 }),
+        Object.assign(new ORPCError("BAD_REQUEST"), { status: 400 }),
+        Object.assign(new ORPCError("UNAUTHORIZED"), { status: 401 }),
+        Object.assign(new ORPCError("FORBIDDEN"), { status: 403 }),
+        Object.assign(new ORPCError("NOT_FOUND"), { status: 404 }),
         { status: 401, message: "Unauthorized" },
       ];
 
@@ -178,9 +178,9 @@ describe("createPahoSessionFactory", () => {
         new Error("fetch failed: java.net.UnknownHostException: Unable to resolve host"),
         // A captive portal answers 200 with HTML, so the credential fields come back missing.
         new Error("Missing one or more required AWS credential fields."),
-        new ORPCError("REQUEST_TIMEOUT", { status: 408 }),
-        new ORPCError("TOO_MANY_REQUESTS", { status: 429 }),
-        new ORPCError("SERVICE_UNAVAILABLE", { status: 503 }),
+        Object.assign(new ORPCError("REQUEST_TIMEOUT"), { status: 408 }),
+        Object.assign(new ORPCError("TOO_MANY_REQUESTS"), { status: 429 }),
+        Object.assign(new ORPCError("SERVICE_UNAVAILABLE"), { status: 503 }),
       ];
 
       for (const failure of failures) {

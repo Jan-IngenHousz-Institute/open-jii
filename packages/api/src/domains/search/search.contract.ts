@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { listTerm } from "../../shared/listing.ts";
@@ -62,13 +63,15 @@ export const zSearchInput = z.discriminatedUnion("view", [
 
 export const searchContract = {
   globalSearch: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/search",
-      successStatus: 200,
-      description:
-        "Set view to browse a list with its own filters and sorting. An omitted or blank query returns the unsearched list. Omit view or use global for ranked matches across types, which require a nonblank query. Only global results use limit, types and excludeTypes.",
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/search",
+        successStatus: 200,
+        description:
+          "Set view to browse a list with its own filters and sorting. An omitted or blank query returns the unsearched list. Omit view or use global for ranked matches across types, which require a nonblank query. Only global results use limit, types and excludeTypes.",
+      }),
+    )
     .input(zSearchInput)
     .output(
       z.union([

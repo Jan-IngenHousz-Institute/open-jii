@@ -40,6 +40,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@orpc/client": "catalog:orpc",
     "@orpc/contract": "catalog:orpc",
     "@orpc/openapi": "catalog:orpc",
     "@orpc/zod": "catalog:orpc",

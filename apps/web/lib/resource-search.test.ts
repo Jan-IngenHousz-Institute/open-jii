@@ -8,7 +8,7 @@ import {
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { renderHook } from "@/test/test-utils";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createRouterUtils } from "@orpc/tanstack-query";
 import { QueryClient, dehydrate, hydrate } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -79,7 +79,7 @@ describe("resource search over HTTP", () => {
       sort: [{ field: "name" as const, direction: "asc" as const }],
     };
     const serverCache = new QueryClient();
-    await serverCache.fetchQuery(experimentsListQuery(createTanstackQueryUtils(client), input));
+    await serverCache.fetchQuery(experimentsListQuery(createRouterUtils(client), input));
     const browser = new QueryClient();
     hydrate(browser, dehydrate(serverCache));
     const query = experimentsListQuery(orpc, input);
