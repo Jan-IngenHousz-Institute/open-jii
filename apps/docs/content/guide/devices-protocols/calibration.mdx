@@ -95,8 +95,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    serial stops the run; a unit that reports no serial cannot be checked, so make
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one. An
-   Ambit reports its serial when its port opens; a MiniPAR does not yet.
+   asks **Which device is this?** when the firmware does not report one. Before
+   anything is written, the wizard also asks an Ambit for its serial; a MiniPAR
+   cannot report one yet.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -112,9 +113,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    **Reject** applies nothing and keeps the run on record. Only a run that
    produced coefficients can be approved. Approving does not touch the hardware.
 5. **Write.** The step shows the serial the device is registered as and the
-   serial the unit on the port reports. A unit that reports another serial
-   cannot be written: the step names both serials and offers **Disconnect**, so
-   you can put the right unit on the port and select **Reconnect the device**.
+   serial the unit on the port reports, which it asks an Ambit for. A unit that
+   reports another serial cannot be written: the step names both serials and
+   offers **Disconnect**, so you can put the right unit on the port and select
+   **Reconnect the device**.
    **Write to device** first asks you to confirm, naming the device and its
    serial; check that the unit on the port is that device, then select
    **Write**. For a unit that reports no serial, such as a MiniPAR, the
