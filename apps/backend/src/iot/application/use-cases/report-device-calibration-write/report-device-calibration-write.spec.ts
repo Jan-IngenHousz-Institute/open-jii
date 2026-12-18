@@ -124,6 +124,13 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     expect(result.error.code).toBe("UNIT_MISMATCH");
     expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
     expect(result.error.details).toEqual({ deviceSerial, reportedSerial: "a4cf12aa93b1" });
+
+    const stored = await testApp.module
+      .get(IotCalibrationRunRepository)
+      .findCalibrationById(calibrationId);
+    assertSuccess(stored);
+    expect(stored.value?.writtenToDeviceAt).toBeNull();
+    expect(stored.value?.writtenSerial).toBeNull();
   });
 
   it("accepts the unit's own identifier however its separators were written", async () => {
@@ -137,6 +144,30 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     );
 
     assertSuccess(result);
+  });
+
+  it("stores the serial the written unit reported", async () => {
+    const result = await useCase.execute(
+      {
+        calibrationId,
+        writeResults: { par: { verified: true } },
+        reportedSerial: "a4cf12aa93b0",
+      },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value.writtenSerial).toBe("a4cf12aa93b0");
+  });
+
+  it("stores no serial for a unit that reported none", async () => {
+    const result = await useCase.execute(
+      { calibrationId, writeResults: { par: { verified: true } } },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value.writtenSerial).toBeNull();
   });
 
   // A readback mismatch rolls the gain back at the bench; the record has to be

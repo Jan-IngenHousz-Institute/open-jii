@@ -1704,6 +1704,8 @@ export const deviceCalibrations = pgTable(
       .notNull(),
     supersededAt: timestamp("superseded_at"),
     writtenToDeviceAt: timestamp("written_to_device_at"),
+    // Fixed by the same report as written_to_device_at.
+    writtenSerial: text("written_serial"),
     // One verdict per block: a session can confirm one gain and fail another,
     // and a block that failed part way through stays partly written.
     writeResults: jsonb("write_results"),

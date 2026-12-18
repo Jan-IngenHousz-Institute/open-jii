@@ -87,6 +87,7 @@ export class ReportDeviceCalibrationWriteUseCase {
       writeResults,
       postInfo,
       verification,
+      reportedSerial,
     );
     if (updated.isFailure()) {
       return failure(updated.error);
