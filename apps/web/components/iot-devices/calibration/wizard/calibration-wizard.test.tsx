@@ -14,13 +14,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ITransportAdapter } from "@repo/iot";
-import { KIPRIM_COMMANDS, KiprimDcSource, MiniParDriver, MicroPythonParReference } from "@repo/iot";
+import type * as IotModule from "@repo/iot";
+import {
+  KIPRIM_COMMANDS,
+  KiprimDcSource,
+  MiniParDriver,
+  MicroPythonParReference,
+  readSerialOverInfo,
+} from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationWizard } from "./calibration-wizard";
 
 vi.mock("@/hooks/iot/useIotConnections/useIotConnections", () => ({
   useIotConnections: vi.fn(),
+}));
+
+// An Ambit's INFO reply is the package's to parse; here only what the unit answers matters.
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<typeof IotModule>()),
+  readSerialOverInfo: vi.fn(),
 }));
 
 const mockOpenSerialPort = vi.fn<() => Promise<ITransportAdapter>>();
@@ -1318,6 +1331,67 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(
         screen.getByRole("button", { name: "iot.calibration.connect.disconnect" }),
       ).toBeInTheDocument();
+    });
+
+    describe("an Ambit, which names its serial only when asked", () => {
+      const AMBIT_CALIBRATION = createDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: { par: { coefficients: { spec: 1.19 } } },
+      });
+
+      function attachAmbit() {
+        const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+        mountConnections({
+          connections: [
+            {
+              id: "conn-ambit",
+              label: "Ambit",
+              family: "ambit",
+              identity: { family: "ambit", raw: {} },
+              driver,
+            },
+          ],
+        });
+        return driver;
+      }
+
+      function renderAmbitWriteSession() {
+        render(
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="ambit"
+            serialNumber={SERIAL}
+            writeSession={{ calibration: AMBIT_CALIBRATION, definitionId: DEFINITION_ID }}
+            onClose={vi.fn()}
+          />,
+        );
+      }
+
+      it("asks the unit for its serial and writes the one that reports the device's", async () => {
+        const driver = attachAmbit();
+        vi.mocked(readSerialOverInfo).mockResolvedValue("a4cf12aa93b0");
+        renderAmbitWriteSession();
+
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        expect(readSerialOverInfo).toHaveBeenCalledWith(driver, "ambit");
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+        expect(await screen.findByText("iot.calibration.write.unitReports")).toHaveTextContent(
+          "a4cf12aa93b0",
+        );
+        expect(screen.getByRole("button", { name: "iot.calibration.write.action" })).toBeEnabled();
+      });
+
+      it("refuses an Ambit that answers with another serial", async () => {
+        attachAmbit();
+        vi.mocked(readSerialOverInfo).mockResolvedValue(OTHER_SERIAL);
+        renderAmbitWriteSession();
+
+        expect(await screen.findByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      });
     });
 
     it("keeps Continue disabled in a session opened to write while another unit is on the port", async () => {

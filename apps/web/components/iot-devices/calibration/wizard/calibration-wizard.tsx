@@ -36,7 +36,13 @@ import type {
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { IDeviceDriver } from "@repo/iot";
-import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
+import {
+  canReadSerialOverInfo,
+  canWriteCalibration,
+  isSensorFamily,
+  readSerialOverInfo,
+  writeCalibrationBlocks,
+} from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { WizardStepIndicator } from "@repo/ui/components/wizard-step-indicator";
@@ -157,6 +163,11 @@ export function CalibrationWizard({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   // The unit that took the write, so a retried report names it and not the unit on the port now.
   const [writtenSerial, setWrittenSerial] = useState<string | undefined>(undefined);
+  // What a unit whose handshake named no serial answered when asked, per connection.
+  const [askedSerial, setAskedSerial] = useState<{
+    connectionId: string;
+    serial: string | undefined;
+  } | null>(null);
   const [reportError, setReportError] = useState<ApiErrorText | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [verification, setVerification] = useState<CalibrationRunPayload | null>(null);
@@ -226,12 +237,31 @@ export function CalibrationWizard({
     : undefined;
   const targetSerial = isSitting ? appliedDevice?.serialNumber : serialNumber;
   const targetName = (isSitting ? appliedDevice?.name : deviceName) ?? targetSerial;
+  // A family that names no serial when its port opens but answers INFO is asked once a write
+  // is in view, and nothing is written until it has answered.
+  const askConnection =
+    applied !== null &&
+    connection !== undefined &&
+    connection.identity.deviceId === undefined &&
+    writableFamily !== null &&
+    canReadSerialOverInfo(writableFamily)
+      ? connection
+      : undefined;
+  const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
+  const isAskingSerial = askConnection !== undefined && !isAnswered;
+  const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
-    connection === undefined
-      ? undefined
-      : identifyUnit(connection.identity.deviceId, targetSerial ?? null);
+    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
+
+  useEffect(() => {
+    if (askConnection === undefined || isAnswered || writableFamily === null) return;
+    const { id, driver } = askConnection;
+    void readSerialOverInfo(driver, writableFamily)
+      .catch(() => undefined)
+      .then((serial) => setAskedSerial({ connectionId: id, serial }));
+  }, [askConnection, isAnswered, writableFamily]);
 
   async function submitRun(readings: CalibrationRunPayload, notRun: SkippedSeriesList) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
@@ -571,7 +601,7 @@ export function CalibrationWizard({
         <CalibrationConnectStep
           family={family}
           connection={connection}
-          unit={capture.unit}
+          unit={isWriteOnly ? writeUnit : capture.unit}
           isWriteOnly={isWriteOnly}
           isConnecting={capture.isConnecting}
           error={capture.connectError}
@@ -602,7 +632,7 @@ export function CalibrationWizard({
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
               isWriteOnly
-                ? connection === undefined || isWrongUnit
+                ? connection === undefined || isAskingSerial || isWrongUnit
                 : !capture.canStart || runDeviceId === null
             }
           >
@@ -818,7 +848,11 @@ export function CalibrationWizard({
 
   function renderWriteAction() {
     return (
-      <Button type="button" onClick={() => setIsConfirmOpen(true)} disabled={isWriting}>
+      <Button
+        type="button"
+        onClick={() => setIsConfirmOpen(true)}
+        disabled={isWriting || isAskingSerial}
+      >
         {isWriting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {isWriting ? t("iot.calibration.write.writing") : t("iot.calibration.write.action")}
       </Button>
