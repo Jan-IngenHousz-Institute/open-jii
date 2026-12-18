@@ -79,7 +79,7 @@ function usePrincipalSource() {
  * loaded; until then the server's answer stands in, and outside the platform
  * there is nothing to stand in, so queries wait for the session as before. From
  * the start of a sign-out nobody is, since the session still names the user
- * until Better Auth refetches it.
+ * until Better Auth's refetch answers.
  */
 export function usePrincipal(): Principal {
   const { session, isPending, serverPrincipal } = usePrincipalSource();
