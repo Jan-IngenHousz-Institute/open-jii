@@ -31,7 +31,7 @@ import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
 import { AddCellButton } from "./add-cell-button";
-import { BlockLayout, OutlineContext } from "./block-layout";
+import { BlockLayout, OutlineContext, WorkbookRunContext } from "./block-layout";
 import { CellRenderer } from "./cell-renderer";
 import { LayoutScope, useLayoutFlag, useLayoutPreferences } from "./layout-preferences";
 import { ResizeHandle } from "./resize-handle";
@@ -422,6 +422,11 @@ export function WorkbookEditor({
     () => ({ collapsed: sidebarCollapsed, toggle: toggleSidebar }),
     [sidebarCollapsed, toggleSidebar],
   );
+  // Matches the header: only someone who can run the workbook can stop it.
+  const run = useMemo(
+    () => (isRunningAll && !readOnly && onStopExecution ? { stop: onStopExecution } : null),
+    [isRunningAll, readOnly, onStopExecution],
+  );
   const cellRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const sensors = useSensors(
@@ -647,84 +652,88 @@ export function WorkbookEditor({
       )}
 
       <LayoutScope.Provider value={scope}>
-        <OutlineContext.Provider value={outline}>
-          <div className="flex">
-            <div className="min-w-0 flex-1 space-y-0">
-              <WorkbookCellsProvider cells={cells}>
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  modifiers={DRAG_MODIFIERS}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-                    {groups.slice(0, mountedGroups).map((group) => (
-                      <SortableCellGroup
-                        key={group.id}
-                        {...group}
-                        cellNumber={executionCounts[group.source.id]}
-                        executionStates={executionStates}
-                        sensorFamily={sensorFamily}
-                        readOnly={readOnly}
-                        entitySnapshots={entitySnapshots}
-                        onRunCell={onRunCell ? handleRunCell : undefined}
-                        promptedQuestionId={promptedQuestionId}
-                        onQuestionAnswered={onQuestionAnswered ? handleQuestionAnswered : undefined}
-                        registerRef={registerRef}
-                        onSelect={setActiveCellId}
-                        onAdd={handleAdd}
-                        onAddCell={handleAddCell}
-                        onUpdate={handleUpdate}
-                        onDelete={handleDelete}
-                      />
-                    ))}
-                  </SortableContext>
-                </DndContext>
+        <WorkbookRunContext.Provider value={run}>
+          <OutlineContext.Provider value={outline}>
+            <div className="flex">
+              <div className="min-w-0 flex-1 space-y-0">
+                <WorkbookCellsProvider cells={cells}>
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    modifiers={DRAG_MODIFIERS}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+                      {groups.slice(0, mountedGroups).map((group) => (
+                        <SortableCellGroup
+                          key={group.id}
+                          {...group}
+                          cellNumber={executionCounts[group.source.id]}
+                          executionStates={executionStates}
+                          sensorFamily={sensorFamily}
+                          readOnly={readOnly}
+                          entitySnapshots={entitySnapshots}
+                          onRunCell={onRunCell ? handleRunCell : undefined}
+                          promptedQuestionId={promptedQuestionId}
+                          onQuestionAnswered={
+                            onQuestionAnswered ? handleQuestionAnswered : undefined
+                          }
+                          registerRef={registerRef}
+                          onSelect={setActiveCellId}
+                          onAdd={handleAdd}
+                          onAddCell={handleAddCell}
+                          onUpdate={handleUpdate}
+                          onDelete={handleDelete}
+                        />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
 
-                {!readOnly && (
-                  <div className="flex items-stretch gap-1 pt-6">
-                    <div className="w-10 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <AddCellButton
-                        onAdd={(type) => handleAdd(type, cells.length)}
-                        onAddCell={(cell) => handleAddCell(cell, cells.length)}
-                        sensorFamily={sensorFamily}
-                        variant="bottom"
-                      />
+                  {!readOnly && (
+                    <div className="flex items-stretch gap-1 pt-6">
+                      <div className="w-10 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <AddCellButton
+                          onAdd={(type) => handleAdd(type, cells.length)}
+                          onAddCell={(cell) => handleAddCell(cell, cells.length)}
+                          sensorFamily={sensorFamily}
+                          variant="bottom"
+                        />
+                      </div>
                     </div>
-                  </div>
-                )}
-              </WorkbookCellsProvider>
-            </div>
+                  )}
+                </WorkbookCellsProvider>
+              </div>
 
-            {!sidebarCollapsed && (
-              <ResizeHandle
-                label={t("layout.outline")}
-                variable="--outline-width"
-                axis="x"
-                side="after"
-                min={200}
-                max={520}
-                className="sticky top-[120px] hidden h-[calc(100dvh-120px)] xl:flex"
-              />
-            )}
-            <div
-              className="sticky top-[120px] hidden max-h-[calc(100vh-120px)] shrink-0 xl:block"
-              style={{
-                width: sidebarCollapsed ? undefined : "min(var(--outline-width, 300px), 38%)",
-              }}
-            >
-              <WorkbookSidebar
-                cells={cells}
-                activeCellId={activeCellId}
-                onCellClick={handleSidebarCellClick}
-                onReorder={readOnly ? undefined : handleReorder}
-                collapsed={sidebarCollapsed}
-                onToggleCollapsed={outline.toggle}
-              />
+              {!sidebarCollapsed && (
+                <ResizeHandle
+                  label={t("layout.outline")}
+                  variable="--outline-width"
+                  axis="x"
+                  side="after"
+                  min={200}
+                  max={520}
+                  className="sticky top-[120px] hidden h-[calc(100dvh-120px)] xl:flex"
+                />
+              )}
+              <div
+                className="sticky top-[120px] hidden max-h-[calc(100vh-120px)] shrink-0 xl:block"
+                style={{
+                  width: sidebarCollapsed ? undefined : "min(var(--outline-width, 300px), 38%)",
+                }}
+              >
+                <WorkbookSidebar
+                  cells={cells}
+                  activeCellId={activeCellId}
+                  onCellClick={handleSidebarCellClick}
+                  onReorder={readOnly ? undefined : handleReorder}
+                  collapsed={sidebarCollapsed}
+                  onToggleCollapsed={outline.toggle}
+                />
+              </div>
             </div>
-          </div>
-        </OutlineContext.Provider>
+          </OutlineContext.Provider>
+        </WorkbookRunContext.Provider>
       </LayoutScope.Provider>
     </div>
   );

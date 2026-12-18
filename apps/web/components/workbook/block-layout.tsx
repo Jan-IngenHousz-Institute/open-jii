@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns2, Maximize, Minimize, PanelsTopLeft } from "lucide-react";
+import { Columns2, Maximize, Minimize, PanelsTopLeft, Square } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,6 +14,9 @@ import { ResizeHandle } from "./resize-handle";
 export const OutlineContext = createContext<{ collapsed: boolean; toggle: () => void } | null>(
   null,
 );
+// Set while Run all is in progress for someone who may stop it. Fullscreen
+// makes the workbook header inert, so the block offers its own Stop.
+export const WorkbookRunContext = createContext<{ stop: () => void } | null>(null);
 type View = "workbook" | "source" | "both" | "output";
 
 const BlockContext = createContext<{
@@ -37,12 +40,16 @@ export function usePairedTabs() {
 export function BlockActions({ output = false }: { output?: boolean }) {
   const block = useContext(BlockContext);
   const outline = useContext(OutlineContext);
+  const run = useContext(WorkbookRunContext);
   const { t } = useTranslation("workbook");
+  const { t: tIot } = useTranslation("iot");
   if (!block) return null;
   const { view, change, hasOutput } = block;
   const full = view !== "workbook";
   const paired = view === "both";
   const expand = output && paired;
+  // One toolbar per fullscreen view carries Exit, and Stop beside it.
+  const exit = full && (output ? view === "output" : view !== "output");
   const label = t(full && !expand ? "layout.exit" : "layout.fullscreen");
   const widthLabel = t(outline?.collapsed ? "layout.restore" : "layout.widen");
   return (
@@ -80,13 +87,24 @@ export function BlockActions({ output = false }: { output?: boolean }) {
           {t("layout.both")}
         </Button>
       )}
+      {exit && run && (
+        <Button
+          type="button"
+          variant="destructive"
+          className="h-7 gap-1 px-2 text-xs"
+          onClick={run.stop}
+        >
+          <Square className="size-3.5 fill-current" />
+          {tIot("iot.workbookBar.stop")}
+        </Button>
+      )}
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
         title={label}
         aria-label={label}
-        data-block-exit={(full && (output ? view === "output" : view !== "output")) || undefined}
+        data-block-exit={exit || undefined}
         onClick={(e) =>
           change(full && !expand ? "workbook" : output ? "output" : "source", e.currentTarget)
         }

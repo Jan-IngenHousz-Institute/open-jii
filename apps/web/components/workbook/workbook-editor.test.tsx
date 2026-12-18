@@ -143,6 +143,33 @@ describe("WorkbookEditor — fullscreen", () => {
     expect(onCellsChange).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { name: "running", isRunningAll: true, readOnly: false, shown: true },
+    { name: "idle", isRunningAll: false, readOnly: false, shown: false },
+    { name: "read-only", isRunningAll: true, readOnly: true, shown: false },
+  ])("offers Stop inside a fullscreen block only when $name allows it", async (state) => {
+    const user = userEvent.setup();
+    const onStopExecution = vi.fn();
+    renderEditor({
+      cells: [createMarkdownCell()],
+      isRunningAll: state.isRunningAll,
+      readOnly: state.readOnly,
+      onStopExecution,
+    });
+    await user.click(screen.getByRole("button", { name: "layout.fullscreen" }));
+    const dialog = screen.getByRole("dialog", { name: "layout.fullscreen" });
+    const stop = within(dialog).queryByRole("button", { name: "iot.workbookBar.stop" });
+    if (!state.shown) {
+      expect(stop).not.toBeInTheDocument();
+      return;
+    }
+    assertExists(stop, "Stop button not found in fullscreen block");
+    await user.click(stop);
+    expect(onStopExecution).toHaveBeenCalledOnce();
+    // Stopping does not leave fullscreen; the operator decides when to exit.
+    expect(dialog).toBeInTheDocument();
+  });
+
   it("leaves toast actions available and isolates new siblings until fullscreen closes", async () => {
     const user = userEvent.setup();
     const sheet = (more: boolean) => (

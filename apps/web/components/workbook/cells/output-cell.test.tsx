@@ -9,7 +9,7 @@ import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { formatJson } from "~/lib/json-format";
 
-import { BlockActions, BlockLayout } from "../block-layout";
+import { BlockActions, BlockLayout, WorkbookRunContext } from "../block-layout";
 import { OutputCellComponent } from "./output-cell";
 
 const useProtocolMock = vi.hoisted(() => vi.fn());
@@ -154,6 +154,31 @@ describe("OutputCellComponent", () => {
       // The tab picked inside View output does not carry over to the next opening.
       await user.click(open);
       expect(tab("Timeseries")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("shows one Stop beside the exit while a run is going in View output", async () => {
+      const user = userEvent.setup();
+      const stop = vi.fn();
+      render(
+        <WorkbookRunContext.Provider value={{ stop }}>
+          <BlockLayout
+            id="sample"
+            outputOnly={false}
+            source={<BlockActions />}
+            output={
+              <OutputCellComponent
+                cell={scheduledOutput("3.211")}
+                onUpdate={onUpdate}
+                onDelete={onDelete}
+              />
+            }
+          />
+        </WorkbookRunContext.Provider>,
+      );
+      expect(screen.queryByRole("button", { name: "iot.workbookBar.stop" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "layout.showOutput" }));
+      await user.click(screen.getByRole("button", { name: "iot.workbookBar.stop" }));
+      expect(stop).toHaveBeenCalledOnce();
     });
 
     it("opens the raw timing plot from the default table", async () => {
