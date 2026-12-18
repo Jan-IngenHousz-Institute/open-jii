@@ -137,6 +137,19 @@ describe("the simulated serial ports", () => {
     expect(bench.failedDeliveries).toEqual(["shouter: Execution context was destroyed"]);
   });
 
+  it("keeps the reason a unit could not answer, and still throws it", () => {
+    const { bench } = wiredBench();
+    bench.plug({
+      id: "mute",
+      receive: () => {
+        throw new Error("The simulated mute does not answer this yet");
+      },
+    });
+
+    expect(() => bench.write("mute", "par\n")).toThrow(/does not answer/);
+    expect(bench.unitErrors).toEqual(["mute: The simulated mute does not answer this yet"]);
+  });
+
   it("unplugging fires disconnect at the port and fails its reader", async () => {
     const { bench, serial } = wiredBench();
     bench.choose("shouter");

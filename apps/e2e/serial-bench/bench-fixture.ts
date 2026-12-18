@@ -40,6 +40,7 @@ export const test = base.extend<{ serialBench: SerialBench }>({
   serialBench: async ({ page }, use) => {
     const bench = await attachSerialBench(page);
     await use(bench);
+    expect(bench.unitErrors, "writes a simulated unit could not answer").toEqual([]);
     expect(bench.failedDeliveries, "replies that never reached the page").toEqual([]);
   },
 });

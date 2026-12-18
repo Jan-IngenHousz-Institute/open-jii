@@ -23,6 +23,9 @@ const CHUNK_GAP_MS = 3;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 /** The Node side of the simulated serial ports: which units are plugged in and what they say. */
 export class SerialBench {
   private readonly units = new Map<string, SimulatedUnit>();
@@ -31,6 +34,7 @@ export class SerialBench {
   private chosen: string | null = null;
   private delivery: Promise<void> = Promise.resolve();
   private readonly failures: string[] = [];
+  private readonly errors: string[] = [];
 
   constructor(private readonly link: PageLink) {}
 
@@ -71,6 +75,11 @@ export class SerialBench {
     return [...this.failures];
   }
 
+  /** Writes a simulated unit could not answer, each with the reason it gave. */
+  get unitErrors(): readonly string[] {
+    return [...this.errors];
+  }
+
   requestPort(): string | null {
     const chosen = this.chosen;
     this.chosen = null;
@@ -84,15 +93,20 @@ export class SerialBench {
     }
 
     this.record(portId, "toUnit", text);
-    const reply = unit.receive(text);
+    let reply: string;
+    try {
+      reply = unit.receive(text);
+    } catch (error) {
+      // Thrown into the page it only errors the port's stream, so the reason is kept here.
+      this.errors.push(`${portId}: ${messageOf(error)}`);
+      throw error;
+    }
     if (reply.length > 0) {
       // One failed delivery is recorded, and the replies queued after it still go out.
       this.delivery = this.delivery
         .then(() => this.send(portId, reply))
         .catch((error: unknown) => {
-          this.failures.push(
-            `${portId}: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          this.failures.push(`${portId}: ${messageOf(error)}`);
         });
     }
   }
