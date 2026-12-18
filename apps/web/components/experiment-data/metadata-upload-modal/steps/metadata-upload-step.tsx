@@ -28,12 +28,18 @@ export function MetadataUploadStep({ experimentId, onClose }: MetadataUploadStep
   const questionOptions = useMemo<QuestionOption[]>(() => {
     const nodes = flowData?.graph.nodes;
     if (!nodes) return [];
-    return nodes
+    const questions = nodes
       .filter((node: { type: string }) => node.type === "question")
       .map((node: { name: string }) => ({
         id: sanitizeQuestionLabel(node.name),
         name: node.name,
       }));
+
+    // The pipeline names apart the columns of questions whose labels share a key, so that key
+    // matches none of them.
+    const hasOwnKey = (question: QuestionOption) =>
+      questions.filter((other) => other.id === question.id).length === 1;
+    return questions.filter(hasOwnKey);
   }, [flowData]);
 
   const reservedQuestionLabels = useMemo(
