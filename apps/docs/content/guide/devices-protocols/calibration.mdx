@@ -70,7 +70,8 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    serial stops the run; a unit that reports no serial cannot be checked, so make
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one.
+   asks **Which device is this?** when the firmware does not report one. An
+   Ambit reports its serial when its port opens; a MiniPAR does not yet.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -85,10 +86,18 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    earlier ones for the same block.
    **Reject** applies nothing and keeps the run on record. Only a run that
    produced coefficients can be approved. Approving does not touch the hardware.
-5. **Write.** **Write to device** writes each approved block and confirms it by
-   reading it back. A block that is not confirmed may have reached the device in
-   part, so run the calibration again before trusting the device. **Finish
-   without writing** leaves the coefficients approved on record only.
+5. **Write.** The step shows the serial the device is registered as and the
+   serial the unit on the port reports. A unit that reports another serial
+   cannot be written: the step names both serials and offers **Disconnect**, so
+   you can put the right unit on the port and select **Reconnect the device**.
+   **Write to device** first asks you to confirm, naming the device and its
+   serial; check that the unit on the port is that device, then select
+   **Write**. For a unit that reports no serial, such as a MiniPAR, the
+   confirmation says the platform could not check it. **Write** writes each
+   approved block and confirms it by reading it back. A block that is not
+   confirmed may have reached the device in part, so run the calibration again
+   before trusting the device. **Finish without writing** leaves the
+   coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and confirmed on the
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
@@ -109,7 +118,11 @@ Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the review and any write.
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but never written offers **Write to
-device**, so you can write it later from the bench.
+device**, so you can write it later from the bench. That session runs the same
+serial check: **Continue** stays disabled while the unit on the port reports another
+serial, and the write asks you to confirm. Under **Written to the device**, a
+written session shows the serial the written unit reported, or that it reported
+none.
 
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
