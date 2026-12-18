@@ -15,10 +15,7 @@ export interface DeviceActionRule {
   readonly orgRolesWaivedWhenUnheld?: true;
 }
 
-/**
- * Which access each device action needs. Every device route, the use cases that
- * check access inside, and the web's controls read their row from here.
- */
+/** The level each device action needs. `read` is Can view and `manage` is Can edit. */
 export const DEVICE_ACTION_ACCESS = {
   viewDetails: { access: "read" },
   viewMonitoring: { access: "read" },
