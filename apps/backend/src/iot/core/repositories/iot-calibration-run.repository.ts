@@ -246,15 +246,19 @@ export class IotCalibrationRunRepository {
     writeResults: CalibrationWriteResults,
     postInfo?: Record<string, unknown>,
     verification?: CalibrationRunPayload,
+    reportedSerial?: string,
   ): Promise<Result<DeviceCalibrationDto>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        // The first report fixes when the coefficients reached the device; a later
-        // report refreshes everything else, including whether a check is on record.
+        // The first report fixes when the coefficients reached the device and which unit
+        // took them; a later report refreshes everything else, including whether a check
+        // is on record. The serial follows the time rather than its own null, so a first
+        // report from a unit that named none is not later credited to one that did.
         const rows = await tx
           .update(deviceCalibrations)
           .set({
             writtenToDeviceAt: sql`coalesce(${deviceCalibrations.writtenToDeviceAt}, (now() AT TIME ZONE 'UTC'))`,
+            writtenSerial: sql`case when ${deviceCalibrations.writtenToDeviceAt} is null then ${reportedSerial ?? null}::text else ${deviceCalibrations.writtenSerial} end`,
             writeResults,
             verification: verification ?? null,
           })

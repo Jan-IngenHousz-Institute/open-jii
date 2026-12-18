@@ -8,6 +8,7 @@ import {
   zCalibrationOutputSchema,
   zCalibrationRunPayload,
   zCreateCalibrationRunBody,
+  zDeviceCalibration,
   zFirmwareVersion,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
@@ -344,5 +345,36 @@ describe("zReportDeviceCalibrationWriteBody", () => {
       writeResults: {},
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("zDeviceCalibration", () => {
+  const calibration = {
+    id: "33333333-3333-4333-8333-333333333333",
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    runId: "44444444-4444-4444-8444-444444444444",
+    blocks: { par: { coefficients: { slope: 0.96, intercept: -1.08 } } },
+    approvedBy: "55555555-5555-4555-8555-555555555555",
+    validFrom: "2026-09-01T10:05:00.000Z",
+    supersededAt: null,
+    writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+    writeResults: { par: { verified: true } },
+    verification: null,
+    createdAt: "2026-09-01T10:05:00.000Z",
+    updatedAt: "2026-09-01T10:06:00.000Z",
+  };
+
+  it("carries the serial the written unit reported", () => {
+    const result = zDeviceCalibration.safeParse({ ...calibration, writtenSerial: "a4cf12aa93b0" });
+    expect(result.data?.writtenSerial).toBe("a4cf12aa93b0");
+  });
+
+  it("carries null for a unit that reported none", () => {
+    const result = zDeviceCalibration.safeParse({ ...calibration, writtenSerial: null });
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses a calibration that leaves the field out", () => {
+    expect(zDeviceCalibration.safeParse(calibration).success).toBe(false);
   });
 });
