@@ -1,11 +1,13 @@
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import type { SearchParamsType } from "@/util/searchParams";
 import { getFirstSearchParam } from "@/util/searchParams";
+import { notFound } from "next/navigation";
 import { AuthBackground } from "~/components/auth/auth-background";
 import { AuthHeroSection } from "~/components/auth/auth-hero-section";
 import { LoginForm } from "~/components/auth/login-form";
 import { TermsAndConditionsDialog } from "~/components/auth/terms-and-conditions-dialog";
 
+import { isKnownLocale } from "@repo/i18n/config";
 import { Toaster } from "@repo/ui/components/toaster";
 
 export default async function LoginPage(props: {
@@ -13,6 +15,10 @@ export default async function LoginPage(props: {
   searchParams: SearchParamsType;
 }) {
   const { locale } = await props.params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const searchParams = await props.searchParams;
   const { callbackUrl } = searchParams;
 

@@ -1,5 +1,6 @@
 import { createSession } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
+import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
 
@@ -44,6 +45,16 @@ describe("LoginPage", () => {
     expect(screen.getByRole("region", { name: /auth hero/i })).toBeInTheDocument();
     expect(screen.getByAltText(/login background/i)).toBeInTheDocument();
     expect(screen.getByTestId("toaster")).toBeInTheDocument();
+  });
+
+  it("renders not found for an unknown locale", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      LoginPage({ params: Promise.resolve({ locale: "api" }), searchParams: Promise.resolve({}) }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
   });
 
   it("forwards callbackUrl to the login form", async () => {

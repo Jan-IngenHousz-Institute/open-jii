@@ -20,8 +20,10 @@ import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queri
 import { fetchWebReleaseNotes } from "@/components/whats-new/fetch-release-notes";
 import { notificationsListQuery } from "@/hooks/notifications/useNotifications/notifications-list-query";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { auth } from "~/app/actions/auth";
 
+import { isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 const WHATS_NEW_ENTRIES = 2;
@@ -43,6 +45,10 @@ export async function generateMetadata({ params }: PlatformPageProps): Promise<M
  */
 export default async function PlatformHome({ params }: PlatformPageProps) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const [session, releaseNotes] = await Promise.all([auth(), fetchWebReleaseNotes(locale)]);
   const userId = session?.user.id;
 

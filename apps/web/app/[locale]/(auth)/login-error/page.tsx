@@ -4,11 +4,17 @@ import { AuthBackground } from "~/components/auth/auth-background";
 import { AuthHeroSection } from "~/components/auth/auth-hero-section";
 import { ErrorContent } from "~/components/auth/error-content";
 
+import { isKnownLocale } from "@repo/i18n/config";
+
 export default async function AuthErrorPage(props: {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ error?: string; error_description?: string }>;
 }) {
   const { locale } = await props.params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const searchParams = await props.searchParams;
 
   // Show 404 if error parameter is not present in URL at all

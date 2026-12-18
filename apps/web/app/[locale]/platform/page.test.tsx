@@ -1,4 +1,5 @@
 import { render, screen } from "@/test/test-utils";
+import { notFound } from "next/navigation";
 import { describe, it, expect, vi } from "vitest";
 import { orpc } from "~/lib/orpc";
 
@@ -69,6 +70,16 @@ const renderHome = async () => render(await Page({ params: Promise.resolve({ loc
 const textOf = (element: Element | undefined) => element?.textContent ?? "";
 
 describe("PlatformHome", () => {
+  it("renders not found for an unknown locale", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(Page({ params: Promise.resolve({ locale: "api" }) })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+  });
+
   it("lets the shell own the heading and puts the notice and Get started above the columns", async () => {
     const { container } = await renderHome();
 
