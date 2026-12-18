@@ -313,6 +313,33 @@ it("keeps all readings on index for a complete but unverified schedule", () => {
   expect(series.values).toHaveLength(40);
 });
 
+it("gives a clean unverified plan the indexed chart whether or not blocks sit in _protocol_set_", () => {
+  const block = {
+    ...probe,
+    pulsed_lights: [[3, 3]],
+    detectors: [[1, 2]],
+    pulse_length: [[30, 30]],
+    pulsed_lights_brightness: [[80, 80]],
+  };
+  // Firmware 3.211 runs a bare protocol as a one-block _protocol_set_ but leaves
+  // out the "set" wrapper in its reply (shapes recorded from a cabled device).
+  const p = { label: "P", data_raw: [10, 200, 30, 100] };
+  const channels = (code: unknown[], data: unknown) =>
+    scheduledSeries(data, { ...timing, code }, false).figure?.outputs.map(
+      ({ sub_protocol, detector, value }) => [sub_protocol, detector, value],
+    );
+  const wrapped = channels([{ _protocol_set_: [block] }], {
+    sample: [{ protocol_id: "", set: [p] }],
+  });
+  expect(wrapped).toEqual([
+    ["P", 1, 10],
+    ["P", 2, 200],
+    ["P", 1, 30],
+    ["P", 2, 100],
+  ]);
+  expect(channels([block], { sample: [{ protocol_id: "", ...p }] })).toEqual(wrapped);
+});
+
 it("treats a flat sequence as one set and preserves independent clock evidence on mismatches", () => {
   const run = {
     ...timing,

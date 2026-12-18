@@ -121,13 +121,15 @@ function clockOnlyIssue({ rule }: Schedule["issues"][number]) {
 }
 
 function indexedSchedule(code: unknown, plan: Schedule) {
+  // A clean plan gives the channel order however the blocks are written.
+  const issues = plan.issues.filter((issue) => !clockOnlyIssue(issue));
+  if (!issues.length) return plan;
+
+  // Only the missing-interval recovery below needs the _protocol_set_ shape.
   if (!Array.isArray(code) || code.length !== 1) return;
   const header = record(code[0]);
   const blocks: unknown = header._protocol_set_;
   if (!Array.isArray(blocks)) return;
-
-  const issues = plan.issues.filter((issue) => !clockOnlyIssue(issue));
-  if (!issues.length) return plan;
   if (
     issues.some(
       ({ rule, path }) => rule !== "multispeq.field.missing" || !path.includes("/pulse_distance/"),

@@ -285,11 +285,15 @@ describe("OutputCellComponent", () => {
     });
 
     it.each([
-      ["2.345", [10, 20, 30]],
-      ["3.211", [10, 20]],
+      // Unverified firmware: the plan still gives the channel order, not the time,
+      // and Timing draws its raw plot beside the hidden, still-mounted Timeseries.
+      ["2.345", [10, 20, 30], [0, 0.5, 1], 2],
+      // Misaligned readings: nothing to assign, so the raw values stay and Timing
+      // shows its details only.
+      ["3.211", [10, 20], [10, 20], 1],
     ] as const)(
-      "keeps sample indices for unverified or misaligned readings (%s)",
-      async (firmware, readings) => {
+      "plots unverified or misaligned readings on sample index (%s)",
+      async (firmware, readings, y, charts) => {
         render(
           <OutputCellComponent
             cell={scheduledOutput(firmware, [...readings])}
@@ -299,13 +303,13 @@ describe("OutputCellComponent", () => {
         );
         await userEvent.setup().click(tab("Timeseries"));
         expect(tab("Timing")).toBeInTheDocument();
-        const traces = JSON.parse(
-          screen.getByTestId("plotly-chart").getAttribute("data-traces") ?? "[]",
-        ) as MockPlotlyTrace[];
-        expect(traces[0]).toMatchObject({ x: readings.map((_, i) => i + 1), y: readings });
+        const plot = screen.getByTestId("plotly-chart");
+        const traces = JSON.parse(plot.dataset.traces ?? "[]") as MockPlotlyTrace[];
+        expect(traces[0]).toMatchObject({ x: readings.map((_, i) => i + 1), y });
+        expect(plot.dataset.layout).toContain("iot.preview.index");
         await userEvent.setup().click(tab("Timing"));
         expect(screen.getByRole("status")).toBeInTheDocument();
-        expect(screen.getAllByTestId("plotly-chart")).toHaveLength(1);
+        expect(screen.getAllByTestId("plotly-chart")).toHaveLength(charts);
       },
     );
   });
