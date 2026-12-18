@@ -250,7 +250,12 @@ export type {
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
 export { SENSOR_FAMILIES, isSensorFamily } from "./core/families.ts";
 export type { IdentifiedDevice, IdentifyDeviceOptions } from "./core/identify-device.ts";
-export { identifyDevice, createConnectorForFamily } from "./core/identify-device.ts";
+export {
+  identifyDevice,
+  createConnectorForFamily,
+  canReadSerialOverInfo,
+  readSerialOverInfo,
+} from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
 export type { Logger } from "./utils/logger/logger.ts";
