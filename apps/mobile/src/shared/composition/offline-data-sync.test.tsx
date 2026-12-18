@@ -1,8 +1,10 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { dehydrate, onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { render, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 
 import { OfflineDataSync, useOfflineDataSync } from "./offline-data-sync";
 
@@ -141,7 +143,37 @@ describe("switching accounts without a sign-out", () => {
 
     await waitFor(() => expect(client.getQueryData(LIST)).toBeUndefined());
   });
+
+  it("waits for the open measurement to load from disk before clearing it", async () => {
+    mount(new QueryClient()).unmount();
+    useMeasurementFlowStore.setState({ experimentId: "previous-account-trial" });
+    const release = holdNextRead();
+    void useMeasurementFlowStore.persist.rehydrate();
+
+    signInAs("user-2");
+    mount(new QueryClient());
+    release();
+    await waitFor(() => expect(useMeasurementFlowStore.persist.hasHydrated()).toBe(true));
+
+    await waitFor(() => expect(useMeasurementFlowStore.getState().experimentId).toBeUndefined());
+  });
 });
+
+// Returns what was on disk when the read began, as a slow read on a phone does.
+function holdNextRead() {
+  let release: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const getItem = vi.mocked(AsyncStorage.getItem);
+  const read = getItem.getMockImplementation();
+  getItem.mockImplementationOnce(async (key: string) => {
+    const value = (await read?.(key)) ?? null;
+    await held;
+    return value;
+  });
+  return () => release();
+}
 
 describe("OfflineDataSync", () => {
   it("mounts the sync hook as a render-free service", () => {

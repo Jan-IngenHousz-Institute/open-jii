@@ -23,7 +23,11 @@ export async function prefetchOfflineData(
   userId?: string,
   options?: { throttle?: boolean; restart?: boolean },
 ): Promise<void> {
-  if (options?.restart && inFlight) await inFlight;
+  if (options?.restart) {
+    if (inFlight) await inFlight;
+    // The previous account's success must not hold back this account's retries.
+    lastRunAt = 0;
+  }
   if (inFlight) return inFlight;
   if (options?.throttle && Date.now() - lastRunAt < MIN_RERUN_INTERVAL_MS) return;
 

@@ -62,4 +62,16 @@ describe("prefetchOfflineData", () => {
 
     expect(listRelated).toHaveBeenCalledTimes(2);
   });
+
+  it("retries a partial refill for the next account without waiting out the previous run", async () => {
+    const client = new QueryClient();
+    await prefetchOfflineData(client);
+    await client.resetQueries();
+    listRelated.mockResolvedValueOnce([{ id: "experiment-without-workbook" }]);
+
+    await prefetchOfflineData(client, undefined, { restart: true });
+    await prefetchOfflineData(client, undefined, { throttle: true });
+
+    expect(listRelated).toHaveBeenCalledTimes(3);
+  });
 });

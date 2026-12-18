@@ -1,9 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
-import * as SecureStore from "expo-secure-store";
 import { teardownFlow } from "~/features/measurement-flow/services/flow-actions";
 import { prefetchOfflineData } from "~/shared/composition/prefetch-offline-data";
-
-const OWNER_KEY = "openjii_offline_data_owner";
+import { offlineDataOwner, recordOfflineDataOwner } from "~/shared/ui/offline-data-owner";
 
 /**
  * Saved lists carry no account in their keys, so an expired session would leave
@@ -11,7 +9,7 @@ const OWNER_KEY = "openjii_offline_data_owner";
  * older build and is kept, so upgrading offline does not empty the app.
  */
 export function claimOfflineData(queryClient: QueryClient, userId: string): void {
-  const owner = SecureStore.getItem(OWNER_KEY);
+  const owner = offlineDataOwner();
   if (owner === userId) return;
 
   if (owner) {
@@ -20,5 +18,5 @@ export function claimOfflineData(queryClient: QueryClient, userId: string): void
     void prefetchOfflineData(queryClient, userId, { restart: true });
   }
 
-  SecureStore.setItem(OWNER_KEY, userId);
+  recordOfflineDataOwner(userId);
 }

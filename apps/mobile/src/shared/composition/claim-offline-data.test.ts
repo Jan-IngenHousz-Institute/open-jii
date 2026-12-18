@@ -1,5 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  persistQueryClientRestore,
+  persistQueryClientSubscribe,
+} from "@tanstack/react-query-persist-client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ownedPersister } from "~/shared/ui/offline-data-owner";
 
 import { claimOfflineData } from "./claim-offline-data";
 
@@ -80,5 +87,77 @@ describe("claimOfflineData", () => {
     claimOfflineData(client, "other");
 
     expect(client.getQueryData(LIST)).toEqual([{ name: "Own trial" }]);
+  });
+});
+
+describe("claimOfflineData across a restart", () => {
+  const KEY = "offline-cache";
+
+  function savedCache() {
+    return ownedPersister(createAsyncStoragePersister({ storage: AsyncStorage, key: KEY }));
+  }
+
+  function saveAsYouGo(client: QueryClient) {
+    persistQueryClientSubscribe({ queryClient: client, persister: savedCache() });
+  }
+
+  async function restart() {
+    const restored = new QueryClient();
+    await persistQueryClientRestore({ queryClient: restored, persister: savedCache() });
+    return restored;
+  }
+
+  // The persister writes at most once a second.
+  async function nextSave() {
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    await AsyncStorage.removeItem(KEY);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("drops the previous account's save when the app stops before the cleared list is written", async () => {
+    claimOfflineData(new QueryClient(), "owner");
+    const client = new QueryClient();
+    saveAsYouGo(client);
+    client.setQueryData(LIST, ROWS);
+    await nextSave();
+
+    claimOfflineData(client, "other");
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(await AsyncStorage.getItem(KEY)).toContain("Private trial");
+    expect((await restart()).getQueryData(LIST)).toBeUndefined();
+    expect(await AsyncStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("restores what the new account saved", async () => {
+    claimOfflineData(new QueryClient(), "owner");
+    const client = new QueryClient();
+    saveAsYouGo(client);
+    client.setQueryData(LIST, ROWS);
+    await nextSave();
+
+    claimOfflineData(client, "other");
+    client.setQueryData(LIST, [{ name: "Own trial" }]);
+    await nextSave();
+
+    expect((await restart()).getQueryData(LIST)).toEqual([{ name: "Own trial" }]);
+  });
+
+  it("restores a save from a build that never recorded an account", async () => {
+    const client = new QueryClient();
+    saveAsYouGo(client);
+    client.setQueryData(LIST, ROWS);
+    await nextSave();
+
+    claimOfflineData(client, "owner");
+
+    expect((await restart()).getQueryData(LIST)).toEqual(ROWS);
   });
 });
