@@ -12,7 +12,7 @@ declare global {
 }
 
 /** Installs the simulated serial ports in the page and returns the Node side that drives them. */
-export async function attachSerialBench(page: Page): Promise<SerialBench> {
+async function attachSerialBench(page: Page): Promise<SerialBench> {
   const bench = new SerialBench({
     deliver: (portId, chunk) =>
       page.evaluate(({ id, text }) => window.serialBench?.deliver(id, text), {
