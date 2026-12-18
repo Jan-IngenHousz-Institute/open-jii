@@ -1,8 +1,7 @@
+import { createRunTiming } from "@/test/factories";
 import { render, screen, userEvent } from "@/test/test-utils";
 import { expect, it, vi } from "vitest";
 import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
-
-import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 import { ScheduledPlot } from "./scheduled-plot";
 
@@ -16,27 +15,21 @@ vi.mock("~/components/charts/plotly-chart", () => ({
   ),
 }));
 
-const timing = {
-  model: MODEL,
-  profile: PROFILE,
-  revision: "1",
-  code: [
-    {
-      pulses: [2],
-      pulse_distance: [1000],
-      pulsed_lights: [[3]],
-      detectors: [[1]],
-      pulse_length: [[30]],
-      pulsed_lights_brightness: [[80]],
-    },
-  ],
+const block = {
+  pulses: [2],
+  pulse_distance: [1000],
+  pulsed_lights: [[3]],
+  detectors: [[1]],
+  pulse_length: [[30]],
+  pulsed_lights_brightness: [[80]],
 };
+const timing = createRunTiming({ code: [block] });
 const data = { set: [{ data_raw: [5, 6] }] };
 
 it("draws alternating LED slots including detector-free light and dark gaps after pre-illumination", () => {
   const code = [
     {
-      ...timing.code[0],
+      ...block,
       pre_illumination: [2, 50, 5],
       pulsed_lights: [[3, 0, 4]],
       detectors: [[1, 0, 0]],
@@ -86,7 +79,7 @@ it("compares only matching intervals while keeping partially scheduled readings 
       {
         _protocol_set_: [
           { label: "Start", e_time: 0 },
-          { ...timing.code[0], environmental: [["thp"]] },
+          { ...block, environmental: [["thp"]] },
           { label: "End", e_time: 0 },
         ],
       },

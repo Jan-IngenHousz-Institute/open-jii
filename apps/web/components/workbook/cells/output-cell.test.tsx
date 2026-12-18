@@ -3,12 +3,11 @@ import {
   createCommandCell,
   createOutputCell,
   createProtocolCell,
+  createRunTiming,
 } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { formatJson } from "~/lib/json-format";
-
-import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 import { BlockActions, BlockLayout } from "../block-layout";
 import { OutputCellComponent } from "./output-cell";
@@ -111,23 +110,7 @@ describe("OutputCellComponent", () => {
       return createOutputCell({
         data,
         deviceResults: [{ deviceId: "d", deviceLabel: "Probe", hardware: "2", firmware, data }],
-        timing: {
-          model: MODEL,
-          profile: PROFILE,
-          revision: "1",
-          code: [
-            {
-              pulses: [3],
-              pulse_distance: [1000],
-              pulsed_lights: [[3]],
-              detectors: [[1]],
-              pulse_length: [[30]],
-              pulsed_lights_brightness: [[80]],
-              nonpulsed_lights: [[2]],
-              nonpulsed_lights_brightness: [[120]],
-            },
-          ],
-        },
+        timing: createRunTiming(),
       });
     }
     const tab = (name: string) => screen.getByRole("tab", { name: "output.tab" + name });
@@ -259,9 +242,7 @@ describe("OutputCellComponent", () => {
       const cell = createOutputCell({
         data,
         deviceResults: [{ deviceId: "d", hardware: "2", firmware: "2.345", data }],
-        timing: {
-          model: MODEL,
-          profile: PROFILE,
+        timing: createRunTiming({
           revision: "2",
           code: [
             {
@@ -280,7 +261,7 @@ describe("OutputCellComponent", () => {
               ],
             },
           ],
-        },
+        }),
       });
       render(<OutputCellComponent cell={cell} onUpdate={onUpdate} onDelete={onDelete} />);
       await user.click(tab("Timeseries"));

@@ -1,6 +1,5 @@
+import { createRunTiming } from "@/test/factories";
 import { expect, it } from "vitest";
-
-import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 import { scheduledSeries } from "./scheduled-series";
 
@@ -16,12 +15,9 @@ const probe = {
   nonpulsed_lights_brightness: [[120]],
 };
 function run(block: object, samples: number, header: object = {}, pi?: number[]) {
-  const timing = {
-    model: MODEL,
-    profile: PROFILE,
-    revision: "1",
+  const timing = createRunTiming({
     code: [{ ...header, _protocol_set_: [{ ...probe, ...block }] }],
-  };
+  });
   const set = Array.from({ length: samples }, (_, i) => ({
     label: "PAM",
     data_raw: [1000 + i * 4000, 1100 + i * 4000],
