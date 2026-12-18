@@ -317,6 +317,62 @@ describe("IotCalibrationRunController", () => {
         .send({ writeResults: { led: { verified: true } } })
         .expect(StatusCodes.BAD_REQUEST);
     });
+
+    // The calibration starts private, so a colleague who manages the device but was never
+    // given the calibration cannot record a write against its procedure.
+    describe("a Can edit grantee on the device", () => {
+      let grantee: string;
+      let calibrationId: string;
+
+      const reportWrite = () =>
+        testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, { calibrationId }),
+          )
+          .withAuth(grantee)
+          .send({ writeResults: { par: { verified: true } } });
+
+      beforeEach(async () => {
+        grantee = await testApp.createTestUser({ name: "Cora Colleague" });
+        await testApp.addResourceGrant({
+          resourceType: "device",
+          resourceId: deviceId,
+          granteeType: "user",
+          granteeId: grantee,
+          role: "admin",
+        });
+        const run = await createRun(definitionId);
+        calibrationId = (await approveRun(run.body.id)).body.id;
+      });
+
+      it("is refused the write report without read on the calibration (403)", async () => {
+        await reportWrite().expect(StatusCodes.FORBIDDEN);
+
+        const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(history.body).toEqual([
+          expect.objectContaining({ id: calibrationId, writtenToDeviceAt: null }),
+        ]);
+      });
+
+      it("records the write once the calibration is shared with them (200)", async () => {
+        await testApp.addResourceGrant({
+          resourceType: "calibration_definition",
+          resourceId: definitionId,
+          granteeType: "user",
+          granteeId: grantee,
+          role: "viewer",
+        });
+
+        const response: SuperTestResponse<DeviceCalibration> = await reportWrite().expect(
+          StatusCodes.OK,
+        );
+
+        expect(response.body.writtenToDeviceAt).not.toBeNull();
+      });
+    });
   });
 
   // Hidden until PostHog targets someone: the gate sits in front of every handler, so a
