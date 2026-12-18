@@ -160,9 +160,9 @@ variable "file_upload_routes" {
 
   validation {
     condition = alltrue([
-      for route in var.file_upload_routes : startswith(route.path_regex, "^") && endswith(route.path_regex, "$")
+      for route in var.file_upload_routes : startswith(route.path_regex, "^") && endswith(route.path_regex, "$") && !strcontains(route.path_regex, "|")
     ])
-    error_message = "path_regex must start with ^ and end with $, so it cannot match a longer path."
+    error_message = "path_regex must start with ^, end with $ and hold no |: an alternation can match paths outside the anchors, so list each route on its own."
   }
 
   validation {

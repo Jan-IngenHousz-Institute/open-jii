@@ -119,6 +119,18 @@ run "an_unanchored_path_regex_is_refused" {
   expect_failures = [var.file_upload_routes]
 }
 
+run "an_alternation_is_refused" {
+  command = plan
+
+  variables {
+    file_upload_routes = [
+      { method = "POST", path_regex = "^/api/v1/experiments/[0-9a-fA-F-]{36}/data/uploads$|/files$" },
+    ]
+  }
+
+  expect_failures = [var.file_upload_routes]
+}
+
 run "a_capturing_group_is_refused" {
   command = plan
 
