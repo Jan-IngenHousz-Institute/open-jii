@@ -124,7 +124,7 @@ describe("orpc-fp", () => {
 
         const thrown = captureOrpcError(() => throwOrpcError(error, logger));
 
-        expect(thrown.status).toBe(StatusCodes.BAD_REQUEST);
+        expect(errorStatus(thrown)).toBe(StatusCodes.BAD_REQUEST);
         expect(thrown.data).toEqual({ code: "UNIT_MISMATCH", details: serials });
       });
 
@@ -146,7 +146,7 @@ describe("orpc-fp", () => {
 
         const thrown = captureOrpcError(() => throwOrpcError(error, logger));
 
-        expect(thrown.status).toBe(StatusCodes.BAD_REQUEST);
+        expect(errorStatus(thrown)).toBe(StatusCodes.BAD_REQUEST);
         expect(thrown.data).toEqual({ code: "UNIT_MISMATCH" });
         expect(errorSpy).toHaveBeenCalledWith(
           expect.objectContaining({ errorCode: "UNIT_MISMATCH" }),
