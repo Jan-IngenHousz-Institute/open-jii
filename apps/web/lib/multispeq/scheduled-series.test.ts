@@ -1,7 +1,7 @@
+import { createRunTiming } from "@/test/factories";
 import { expect, it } from "vitest";
 
 import { zOutputCell } from "@repo/api/domains/workbook/workbook-cells.schema";
-import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 import { deviceTiming, scheduledSeries } from "./scheduled-series";
 
@@ -23,7 +23,77 @@ const code = [
     ],
   },
 ];
-const timing = { model: MODEL, profile: PROFILE, code, revision: "2" };
+const timing = createRunTiming({ code, revision: "2" });
+const probe = {
+  ...code[0]._protocol_set_[0],
+  label: "P",
+  pulses: [2],
+  pulse_distance: [1000],
+  detectors: [["@s0"]],
+};
+const row = { label: "P", data_raw: [10, 20] };
+
+function repeatRun(rows: unknown[], condition: object = {}) {
+  const header = {
+    set_repeats: 2,
+    v_arrays: [[1, 2]],
+    _protocol_set_: [{ ...probe, ...condition }],
+  };
+  return scheduledSeries({ set: rows }, { ...timing, code: [header] }, false);
+}
+
+it("resolves @s by set repeat when firmware omits s from measured rows", () => {
+  const complete = repeatRun([row, row]);
+  expect(complete.figure?.outputs.map((sample) => sample.detector)).toEqual([1, 1, 2, 2]);
+  expect(complete.positions).toEqual([]);
+  expect(complete.figure?.inputs).toEqual([]);
+});
+
+it.each([{ do_when: [2] }, { do_once: 2 }])(
+  "preserves repeat order across a firmware skip for %j",
+  (condition) => {
+    const skipped = repeatRun([{ s: 0 }, row], condition);
+    expect(skipped.figure?.outputs.map((sample) => sample.detector)).toEqual([2, 2]);
+  },
+);
+
+it("keeps raw values when records are truncated or imported repeat tags conflict", () => {
+  for (const rows of [
+    [row],
+    [{ ...row, s: 1 }],
+    [
+      { ...row, s: 1 },
+      { ...row, s: 0 },
+    ],
+  ]) {
+    const run = repeatRun(rows);
+    expect(run.figure).toBeUndefined();
+    expect(run.values).toEqual(rows.flatMap((r) => r.data_raw));
+  }
+});
+
+it.each([2, 100_001])("counts %i dark slots when recovering a missing pulse interval", (dark) => {
+  const block = {
+    ...probe,
+    pulses: [dark, 2],
+    detectors: [[0], [1]],
+    pulsed_lights: [[0], [3]],
+    pulse_length: [[0], [30]],
+    pulsed_lights_brightness: [[0], [80]],
+    nonpulsed_lights_brightness: [[0], [80]],
+  };
+  const run = scheduledSeries(
+    { set: [row] },
+    { ...timing, code: [{ _protocol_set_: [block] }] },
+    false,
+  );
+  expect(run.values).toEqual([10, 20]);
+  expect(run.positions).toEqual([]);
+  expect(run.figure?.outputs.map((sample) => sample.value)).toEqual(
+    dark === 2 ? [10, 20] : undefined,
+  );
+});
+
 it("bounds the total LED slots across trains even without detector samples", () => {
   const block = {
     ...code[0]._protocol_set_[0],
@@ -44,6 +114,32 @@ const set = [12, 15, 0, 9].map((e_time) => ({
   data_raw: Array.from({ length: 10 }, (_, i) => i),
   e_time,
 }));
+it("distinguishes unnamed occurrences without leading spaces in the legend", () => {
+  const block = { ...code[0]._protocol_set_[0], label: "", pulse_distance: [1000] };
+  const rows = set.slice(0, 2).map(({ data_raw }) => ({ data_raw }));
+  const series = scheduledSeries({ set: rows }, { ...timing, code: [block, block] }, true);
+  expect(series.matched).toBe(true);
+  expect([...new Set(series.figure?.outputs.map((d) => d.sub_protocol))]).toEqual(["#1", "#2"]);
+});
+
+it("skips generated occurrence labels that another block already uses", () => {
+  const block = (label: string) => ({
+    ...code[0]._protocol_set_[0],
+    label,
+    pulses: [2],
+    pulse_distance: [1000],
+  });
+  const blocks = [block("P"), block("P #0"), block("P")];
+  const rows = blocks.map(({ label }, i) => ({ label, data_raw: [i * 100, i * 100 + 10] }));
+  const series = scheduledSeries({ set: rows }, { ...timing, code: blocks }, true);
+  expect(series.matched).toBe(true);
+  expect([...new Set(series.figure?.outputs.map((d) => d.sub_protocol))]).toEqual([
+    "P #1",
+    "P #0",
+    "P #2",
+  ]);
+});
+
 it("retains the input, profile, version and firmware with the output", () => {
   const deviceResults = [{ deviceId: "a", hardware: "2", firmware: "3.211" }];
   const output = zOutputCell.parse({
@@ -215,6 +311,33 @@ it("keeps all readings on index for a complete but unverified schedule", () => {
   const series = scheduledSeries({ set }, timing, false);
   expect(series.positions).toEqual([]);
   expect(series.values).toHaveLength(40);
+});
+
+it("gives a clean unverified plan the indexed chart whether or not blocks sit in _protocol_set_", () => {
+  const block = {
+    ...probe,
+    pulsed_lights: [[3, 3]],
+    detectors: [[1, 2]],
+    pulse_length: [[30, 30]],
+    pulsed_lights_brightness: [[80, 80]],
+  };
+  // Firmware 3.211 runs a bare protocol as a one-block _protocol_set_ but leaves
+  // out the "set" wrapper in its reply (shapes recorded from a cabled device).
+  const p = { label: "P", data_raw: [10, 200, 30, 100] };
+  const channels = (code: unknown[], data: unknown) =>
+    scheduledSeries(data, { ...timing, code }, false).figure?.outputs.map(
+      ({ sub_protocol, detector, value }) => [sub_protocol, detector, value],
+    );
+  const wrapped = channels([{ _protocol_set_: [block] }], {
+    sample: [{ protocol_id: "", set: [p] }],
+  });
+  expect(wrapped).toEqual([
+    ["P", 1, 10],
+    ["P", 2, 200],
+    ["P", 1, 30],
+    ["P", 2, 100],
+  ]);
+  expect(channels([block], { sample: [{ protocol_id: "", ...p }] })).toEqual(wrapped);
 });
 
 it("treats a flat sequence as one set and preserves independent clock evidence on mismatches", () => {

@@ -2,7 +2,7 @@
 
 import { usePrincipal } from "@/components/auth/principal-context";
 import { storeRorWrite } from "@/hooks/organization/organization-ror-cache";
-import { isRorRecordChanged, isRorUnavailable } from "@/hooks/ror/ror-error";
+import { isRorRecordChanged, isRorUnavailable } from "@/hooks/organization/ror-error";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 

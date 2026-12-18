@@ -3,4 +3,6 @@
 /** @type {import('expo/fingerprint').Config} */
 module.exports = {
   sourceSkips: ["ExpoConfigVersions", "PackageJsonAndroidAndIosScriptsIfNotContainRun"],
+  // pnpm patches change native code without changing the package version.
+  nativeModuleSourceType: "files",
 };

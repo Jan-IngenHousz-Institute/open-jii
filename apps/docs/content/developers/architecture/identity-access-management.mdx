@@ -124,8 +124,8 @@ organization's ID and name and your role.
   refused if the item changed after the first part, so parts from two versions
   never join.
 - `find_operation` searches the available API reads by name or description.
-  It returns up to ten matches with their names, descriptions and input
-  schemas. An exact name returns just that read.
+  It returns up to ten matches with names, descriptions, input schemas and
+  output schemas. An exact name returns just that read.
 - `call_operation` runs one of those reads with its exact name and an input
   object that fits its schema. The web API checks your access and the tool
   returns the response in `result`.
@@ -158,9 +158,14 @@ cannot recall copies they already hold.
    a list of column names in `columns` or narrow the results with `filters`.
    Copy each column name exactly as listed, including spaces and commas.
    For example, `["plot,id"]` selects one column and `["plot", "id"]` selects two.
-3. Check `totalRows` for the number of matching rows. If `nextPage` is a number,
-   repeat the request with `page` set to that number. Keep the same `pageSize`
-   and filters. A null `nextPage` means there are no more pages.
+3. Repeat the request with `page` set to `nextPage` until `nextPage` is null.
+   Keep the same filters, sort order and `pageSize`. A full page always points
+   to another page, which may be empty. If you reduce `pageSize`, restart at page 1.
+
+Use `totalRows` and `totalPages` as estimates. The `totalsSource` field tells you
+whether they come from potentially cached table metadata (`tableMetadata`) or
+a separate count (`separateQuery`). Each request reads live data, so changes
+between requests can cause repeated or missing rows.
 
 The default and maximum page size is 100 rows. If the read times out after
 30 seconds, try a smaller `pageSize`. For example, to read ten measurement
@@ -185,7 +190,32 @@ fails, the backend uses the default and waits up to 10 seconds before trying aga
 
 #### Which API reads can a connected app run?
 
-The app can use `call_operation` for seven read-only operations.
+An authenticated `tools/list` includes the eight existing tools and a separate
+tool for each eligible API read. For example, call
+`workbooks_listWorkbookVersions` with `{ "id": "<workbook UUID>" }` as its
+arguments. The answer is under `result`, including when the read returns an
+array. Clients using `find_operation` and `call_operation` keep the dotted ID
+`workbooks.listWorkbookVersions` and pass the same arguments under `input`.
+
+Basic access includes only reads explicitly marked with `basicRead` in the API
+contract. Tests compare that set with a separately reviewed list.
+Each call checks your current access. Search for a read first to see
+its exact inputs and the fields it can return. Examples include the following.
+
+- `search.globalSearch` finds work and returns device summaries. Full device
+  records, credentials and private account activity stay outside the catalogue.
+- `experiments.getExperimentData` and `experiments.queryExperimentData`
+  query measurements. Both check that all requested tables are listed for
+  you, including any joined table. Results contain only the selected columns.
+  With basic read access, follow `nextPage` as for `read_experiment_rows`.
+  For aggregates, check `data.truncated` instead.
+  Before returning a page, the backend rechecks access and compares the
+  listed table schemas. Warehouse metadata can stay cached between checks.
+  When a serving-store query falls back to the warehouse, the comparison
+  still uses the store listing. In either case, a recent warehouse schema
+  change may take time to appear.
+- `experiments.listExperimentDashboards` lists dashboards for an experiment.
+  `experiments.getExperimentDashboard` opens one in that experiment.
 
 - `protocols.listProtocols`, `macros.listMacros` and `workbooks.listWorkbooks`
   list items you can open. They include the creator's display name when the
@@ -199,9 +229,13 @@ A published workbook version includes the protocol and macro code saved when
 it was published. Anyone who can read that version can read the saved code,
 even if they cannot open the original protocol or macro.
 
-The encoded request path, including the query string, can be at most 8,192
-bytes. The tool waits up to ten seconds for the API and accepts responses up
-to 1 MiB.
+For HTTP reads, the encoded path and query string can be at most 8,192 bytes.
+The tool waits up to ten seconds for the API. Basic measurement queries run
+directly in the backend with a 30-second measurement deadline. Both paths limit answers to 1 MiB. The deadline limits how long the tool waits for a response.
+Closing the HTTP request stops that wait. Shared metadata loads can continue,
+and Databricks has its own deadline for cancelling statements. A retry can
+overlap earlier work. On stateless 2025 clients, a separate cancellation
+notification may leave the original request open until it finishes or times out.
 
 If `protocols.listProtocols`, `macros.listMacros` or `workbooks.listWorkbooks`
 returns too much data, narrow the results with `search` or request a smaller

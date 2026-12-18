@@ -1,5 +1,6 @@
 "use client";
 
+import { OrganizationRorChip } from "@/components/organizations/organization-ror-chip";
 import { SettingsCard } from "@/components/shared/settings-card";
 import { BriefcaseBusiness, Landmark, UserRound } from "lucide-react";
 
@@ -19,7 +20,7 @@ import { ResearchInterestsField } from "./research-interests-field";
 
 // The page always holds the name; only the request body may leave it out.
 export type EditableProfile = CreateUserProfileBody &
-  ProfileFields & { firstName: string; lastName: string };
+  ProfileFields & { firstName: string; lastName: string; affiliationRor: string | null };
 
 export type ProfileFieldsUpdate = Pick<
   CreateUserProfileBody,
@@ -81,6 +82,14 @@ export function ProfileInformationCard({
           onSave={(affiliation) => onSaveFields({ affiliation })}
           isPending={isPending}
           readOnly={readOnly}
+          adornment={
+            profile.affiliationRor && profile.affiliation ? (
+              <OrganizationRorChip
+                rorId={profile.affiliationRor}
+                organizationName={profile.affiliation}
+              />
+            ) : undefined
+          }
         />
         <ProfileCountryField
           value={profile.country}

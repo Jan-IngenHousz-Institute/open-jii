@@ -10,13 +10,22 @@ export function orcidRecordUrl(orcidId: string) {
 }
 
 /** ORCID's iD icon as ORCID publishes it, with fixed fills so it reads the same in both themes. */
-export function OrcidIdIcon({ size = 24, title }: { size?: number; title?: string }) {
+export function OrcidIdIcon({
+  size = 24,
+  title,
+  inline = false,
+}: {
+  size?: number | string;
+  title?: string;
+  /** Sits on a line of text, at the text's size. */
+  inline?: boolean;
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 72 72"
       style={{ width: size, height: size }}
-      className="shrink-0"
+      className={inline ? "me-1 inline-block align-[-0.15em]" : "shrink-0"}
       {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
     >
       <g stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
@@ -40,8 +49,11 @@ export function OrcidIdIcon({ size = 24, title }: { size?: number; title?: strin
   );
 }
 
-/** The full record URL as the link text, so the accessible name includes it. */
-export function OrcidIdLink({ orcidId }: { orcidId: string }) {
+/**
+ * The full record URL as the link text, so the accessible name includes it. `inline` is the form
+ * for inside a sentence: the icon and address on the text's own line, at its size.
+ */
+export function OrcidIdLink({ orcidId, inline = false }: { orcidId: string; inline?: boolean }) {
   const { t } = useTranslation("account");
   const url = orcidRecordUrl(orcidId);
 
@@ -50,9 +62,16 @@ export function OrcidIdLink({ orcidId }: { orcidId: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary wrap-anywhere inline-flex min-w-0 items-center gap-2 text-sm underline underline-offset-2"
+      className={
+        inline
+          ? "text-primary wrap-anywhere underline underline-offset-2"
+          : "text-primary wrap-anywhere inline-flex min-w-0 items-center gap-2 text-sm underline underline-offset-2"
+      }
     >
-      <OrcidIdIcon title={t("settings.OrcidIdCard.iconLabel")} />
+      <OrcidIdIcon
+        title={t("settings.OrcidIdCard.iconLabel")}
+        {...(inline ? { size: "1.15em", inline: true } : {})}
+      />
       {url}
     </a>
   );

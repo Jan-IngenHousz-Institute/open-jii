@@ -1,5 +1,6 @@
 import { Controller, Logger } from "@nestjs/common";
-import { Implement, implement } from "@orpc/nest";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 import { metricsContract } from "@repo/api/domains/metrics/metrics.contract";

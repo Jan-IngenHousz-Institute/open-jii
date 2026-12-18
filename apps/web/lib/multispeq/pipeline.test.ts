@@ -108,6 +108,18 @@ describe("predictDataRawLength", () => {
 });
 
 describe("outputRecords", () => {
+  it("advances across dark phases and stops when the legacy readings run out", () => {
+    const records = outputRecords([10, 20], {
+      pulses: [1_000_000_000, 1_000_000_000],
+      pulse_distance: [1000, 1000],
+      detectors: [[0], [1]],
+      pulsed_lights: [[0], [3]],
+    });
+    expect(records.map((record) => record.timestamp_us)).toEqual([
+      1_000_000_001_000, 1_000_000_002_000,
+    ]);
+  });
+
   it("decodes a single phase with 1 detector and N pulses, advancing time by pulse_distance", () => {
     const dataRaw = [100, 200, 300];
     const records = outputRecords(dataRaw, {

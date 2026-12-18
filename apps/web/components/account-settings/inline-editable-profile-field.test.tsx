@@ -179,6 +179,22 @@ describe("InlineEditableProfileField", () => {
       await waitFor(() => expect(onSave).toHaveBeenCalledWith("updated bio"));
     });
 
+    it("shows a multiline value's paragraphs, and saves nothing when reopened unchanged", async () => {
+      const user = userEvent.setup();
+      const bio = "First paragraph.\r\n\r\nSecond paragraph.";
+      const { onSave } = renderField({ value: bio, multiline: true });
+
+      const shown = screen.getByText(/First paragraph\./);
+      expect(shown).toHaveClass("whitespace-pre-line");
+      expect(shown.textContent).toBe(bio);
+
+      await user.click(screen.getByRole("button"));
+      await user.click(screen.getByRole("button", { name: "settings.save" }));
+
+      await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
     it("disables the inputs and actions while pending", async () => {
       const user = userEvent.setup();
       renderField({ value: "x", isPending: true });

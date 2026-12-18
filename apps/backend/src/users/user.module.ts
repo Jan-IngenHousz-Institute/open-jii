@@ -1,12 +1,16 @@
 import { forwardRef, Module } from "@nestjs/common";
 
+import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-throttler.guard";
 import { DatabricksAdapter } from "../common/modules/databricks/databricks.adapter";
 import { DatabricksModule } from "../common/modules/databricks/databricks.module";
 import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
+import { OrcidAdapter } from "../common/modules/orcid/orcid.adapter";
+import { OrcidModule } from "../common/modules/orcid/orcid.module";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
+import { SaveUserProfileService } from "./application/services/save-user-profile/save-user-profile";
 import { AcceptPendingInvitationsUseCase } from "./application/use-cases/accept-pending-invitations/accept-pending-invitations";
 import { CarryEmailChangeUseCase } from "./application/use-cases/carry-email-change/carry-email-change";
 import { CreateInvitationUseCase } from "./application/use-cases/create-invitation/create-invitation";
@@ -14,9 +18,11 @@ import { CreateUserProfileUseCase } from "./application/use-cases/create-user-pr
 import { DeleteUserUseCase } from "./application/use-cases/delete-user/delete-user";
 import { GetDeletionBlockersUseCase } from "./application/use-cases/get-deletion-blockers/get-deletion-blockers";
 import { GetInvitationsUseCase } from "./application/use-cases/get-invitations/get-invitations";
+import { GetOrcidImportUseCase } from "./application/use-cases/get-orcid-import/get-orcid-import";
 import { GetUserProfileUseCase } from "./application/use-cases/get-user-profile/get-user-profile";
 import { GetUserUseCase } from "./application/use-cases/get-user/get-user";
 import { GetWhatsNewSeenUseCase } from "./application/use-cases/get-whats-new-seen/get-whats-new-seen";
+import { ImportFromOrcidUseCase } from "./application/use-cases/import-from-orcid/import-from-orcid";
 import { MarkWhatsNewSeenUseCase } from "./application/use-cases/mark-whats-new-seen/mark-whats-new-seen";
 import { NotifyAppConnectionUseCase } from "./application/use-cases/notify-app-connection/notify-app-connection";
 import { NotifyCredentialAddedUseCase } from "./application/use-cases/notify-credential-added/notify-credential-added";
@@ -26,6 +32,7 @@ import { RevokeInvitationUseCase } from "./application/use-cases/revoke-invitati
 import { SearchUsersUseCase } from "./application/use-cases/search-users/search-users";
 import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
+import { ORCID_PORT } from "./core/ports/orcid.port";
 import { AppConnectionRepository } from "./core/repositories/app-connection.repository";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepositoryModule } from "./core/repositories/user-repository.module";
@@ -45,6 +52,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     EmailModule,
     NewsletterQueueModule,
     NotificationModule,
+    OrcidModule,
     UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
@@ -63,6 +71,13 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
       provide: EMAIL_PORT,
       useExisting: EmailAdapter,
     },
+    {
+      provide: ORCID_PORT,
+      useExisting: OrcidAdapter,
+    },
+
+    SaveUserProfileService,
+    SignedInUserThrottlerGuard,
 
     // Use case providers
     DeleteUserUseCase,
@@ -82,6 +97,8 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     CreateInvitationUseCase,
     GetInvitationsUseCase,
     RevokeInvitationUseCase,
+    GetOrcidImportUseCase,
+    ImportFromOrcidUseCase,
 
     // Auth hooks
     UserAuthHook,

@@ -65,7 +65,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("opens the dropdown on typing and asks for two characters", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.ror.searchRorOrganizations, {
+    const spy = server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [] },
     });
     const { card } = renderCard();
@@ -79,7 +79,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("says it is loading inside the dropdown while ROR answers", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { delay: "infinite" });
+    server.mount(contract.organizations.searchRorOrganizations, { delay: "infinite" });
     const { card } = renderCard();
 
     await user.type(searchBox(card), "wagen");
@@ -89,7 +89,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("lists what ROR finds in the dropdown, each row with its name and place", async () => {
     const user = userEvent.setup();
-    const spy = server.mount(contract.ror.searchRorOrganizations, {
+    const spy = server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [createRorOrganization(), MARINE] },
     });
     const { card, container } = renderCard();
@@ -114,8 +114,10 @@ describe("<OrganizationRorCard />", () => {
 
   it("opens the fill dialog for the row picked and closes the dropdown", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
-    server.mount(contract.ror.getRorOrganization, { body: MARINE });
+    server.mount(contract.organizations.searchRorOrganizations, {
+      body: { organizations: [MARINE] },
+    });
+    server.mount(contract.organizations.getRorOrganization, { body: MARINE });
     const { card } = renderCard();
 
     await user.type(searchBox(card), "marine");
@@ -134,7 +136,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("says nothing matches inside the dropdown when ROR finds nothing", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [] } });
+    server.mount(contract.organizations.searchRorOrganizations, { body: { organizations: [] } });
     const { card, container } = renderCard();
 
     await user.type(searchBox(card), "photosynthesis lab wageningen");
@@ -145,7 +147,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("says ROR cannot be reached inside the dropdown, keeps the box, and Try again asks again", async () => {
     const user = userEvent.setup();
-    const unreachable = server.mount(contract.ror.searchRorOrganizations, UNREACHABLE);
+    const unreachable = server.mount(contract.organizations.searchRorOrganizations, UNREACHABLE);
     const { card } = renderCard();
 
     await user.type(searchBox(card), "wagen");
@@ -158,7 +160,7 @@ describe("<OrganizationRorCard />", () => {
     expect(card.queryByRole("alert")).toBeNull();
     const asked = unreachable.callCount;
 
-    const recovered = server.mount(contract.ror.searchRorOrganizations, {
+    const recovered = server.mount(contract.organizations.searchRorOrganizations, {
       body: { organizations: [createRorOrganization()] },
     });
     await user.click(within(dropdown()).getByRole("button", { name: "errors.tryAgain" }));
@@ -176,7 +178,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("shows the stock failed line for a refusal other than ROR being down", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { status: 429 });
+    server.mount(contract.organizations.searchRorOrganizations, { status: 429 });
     const { card } = renderCard();
 
     await user.type(searchBox(card), "wagen");
@@ -187,7 +189,7 @@ describe("<OrganizationRorCard />", () => {
   });
 
   it("shows the linked record's name, place and address, and no search", async () => {
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
     const { card } = renderCard({ rorId: "04qw24q55" });
 
     expect(await card.findByText("Wageningen University & Research")).toBeInTheDocument();
@@ -200,7 +202,7 @@ describe("<OrganizationRorCard />", () => {
   });
 
   it("keeps the address when ROR cannot be reached for the linked record", async () => {
-    server.mount(contract.ror.getRorOrganization, UNREACHABLE);
+    server.mount(contract.organizations.getRorOrganization, UNREACHABLE);
     const { card } = renderCard({ rorId: "04qw24q55" });
 
     expect(await card.findByText("organizations.ror.nameUnavailable")).toBeInTheDocument();
@@ -212,7 +214,7 @@ describe("<OrganizationRorCard />", () => {
 
   it("removes the link at once, with no confirmation", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.getRorOrganization, { body: createRorOrganization() });
+    server.mount(contract.organizations.getRorOrganization, { body: createRorOrganization() });
     const spy = server.mount(contract.organizations.unlinkOrganizationRor, {
       status: 200,
       body: createOrganizationProfile({ id: "org-1", rorId: null }),
@@ -232,8 +234,10 @@ describe("<OrganizationRorCard />", () => {
   describe("focus after the dialog", () => {
     /** Opens the dialog for Marine Research by keyboard, as a person without a mouse would. */
     async function openDialog(user: ReturnType<typeof userEvent.setup>) {
-      server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
-      server.mount(contract.ror.getRorOrganization, { body: MARINE });
+      server.mount(contract.organizations.searchRorOrganizations, {
+        body: { organizations: [MARINE] },
+      });
+      server.mount(contract.organizations.getRorOrganization, { body: MARINE });
       const { card } = renderCard();
       await user.type(searchBox(card), "marine");
       (
@@ -324,7 +328,9 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
 
   it("lets no result be picked from a dropdown already open", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
+    server.mount(contract.organizations.searchRorOrganizations, {
+      body: { organizations: [MARINE] },
+    });
     const { card, setDisabled } = renderSwitchable();
     await user.type(searchBox(card), "marine");
     const row = await within(dropdown()).findByRole(
@@ -343,8 +349,10 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
 
   it("keeps an open fill dialog open with its link buttons disabled, until the save ends", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
-    server.mount(contract.ror.getRorOrganization, { body: MARINE });
+    server.mount(contract.organizations.searchRorOrganizations, {
+      body: { organizations: [MARINE] },
+    });
+    server.mount(contract.organizations.getRorOrganization, { body: MARINE });
     const link = server.mount(contract.organizations.linkOrganizationRor, {
       body: createOrganizationProfile({ id: "org-1", rorId: MARINE.rorId }),
     });
@@ -374,8 +382,10 @@ describe("<OrganizationRorCard /> while the profile saves", () => {
 
   it("keeps focus in the card when the dialog closes while the save runs", async () => {
     const user = userEvent.setup();
-    server.mount(contract.ror.searchRorOrganizations, { body: { organizations: [MARINE] } });
-    server.mount(contract.ror.getRorOrganization, { body: MARINE });
+    server.mount(contract.organizations.searchRorOrganizations, {
+      body: { organizations: [MARINE] },
+    });
+    server.mount(contract.organizations.getRorOrganization, { body: MARINE });
     const { card, setDisabled } = renderSwitchable();
     await user.type(searchBox(card), "marine");
     await user.click(

@@ -10,6 +10,7 @@ import {
 } from "@repo/api/transforms/numeric-filter-token";
 
 import type { StoreMetadataSheet } from "../../../../../experiments/core/ports/serving-store.port";
+import { aggregationOutputName } from "../../../databricks/services/query-builder/aggregation-output";
 import type { NamedOutput } from "../../../databricks/services/query-builder/expressions/aggregation";
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
 import {
@@ -661,7 +662,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     const instant = this.instantOf(this.escapeIdentifier(column));
     return {
       sql: `toDateTime64(dateTrunc('${unit}', ${instant}), 6, 'UTC')`,
-      alias: `${column}_${unit}`,
+      alias: aggregationOutputName({ column, timeBucket: unit }),
     };
   }
 
@@ -675,7 +676,10 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       bucket.scale === "time" ? `toUnixTimestamp64Milli(${this.instantOf(escaped)})` : escaped;
     // A contributor's or device's field, which no row type names, is text.
     const division = new SparkWidthBucket(this.rowTypes.get(column) ?? "STRING", bucket);
-    return { sql: division.sql(position), alias: alias ?? `${column}_bucket` };
+    return {
+      sql: division.sql(position),
+      alias: aggregationOutputName({ column, widthBucket: bucket, alias }),
+    };
   }
 
   buildAggregateExpression(agg: AggregateExpression): { sql: string; alias: string } {

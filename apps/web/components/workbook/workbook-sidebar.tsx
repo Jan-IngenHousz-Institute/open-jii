@@ -190,7 +190,7 @@ function SidebarRow({
         </div>
 
         {/* Type + subtitle */}
-        <div className="flex min-w-0 flex-col" style={{ gap: 2, maxWidth: 160 }}>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1">
             {Icon && <Icon className="size-3.5 shrink-0" style={{ color }} aria-hidden="true" />}
             <span
@@ -280,7 +280,7 @@ export function WorkbookSidebar({
   }
 
   return (
-    <div className="w-[300px] pt-6">
+    <div className="w-full pt-6">
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between">
         <span className="text-muted-foreground text-[13px] font-normal leading-[21px]">

@@ -4,8 +4,9 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { ORPCError, ORPCModule } from "@orpc/nest";
-import { experimental_RethrowHandlerPlugin as RethrowHandlerPlugin } from "@orpc/server/plugins";
+import { ORPCModule } from "@orpc/nest";
+import { ORPCError } from "@orpc/server";
+import { RethrowHandlerPlugin } from "@orpc/server/plugins";
 import { LoggerModule } from "nestjs-pino";
 
 import { AuthorizationModule } from "./authorization/authorization.module";
@@ -21,6 +22,7 @@ import githubConfig from "./common/config/github.config";
 import healthConfig from "./common/config/health.config";
 import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
+import orcidConfig from "./common/config/orcid.config";
 import servingStoreConfig from "./common/config/serving-store.config";
 import { DatabaseModule } from "./common/database/database.module";
 import { SessionGuard } from "./common/guards/session.guard";
@@ -30,19 +32,20 @@ import { ErrorContextInterceptor } from "./common/modules/analytics/services/err
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
 import { OrpcErrorInterceptor } from "./common/modules/analytics/services/errors/orpc-error.interceptor";
 import { backendAuthModule } from "./common/modules/auth/auth.module";
+import { OpenJiiMcpModule } from "./common/modules/mcp/mcp.module";
+import { legacyOpenAPI } from "./common/utils/openapi-compat";
 import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
 import { MacroModule } from "./macros/macro.module";
-import { OpenJiiMcpModule } from "./mcp/mcp.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { NewsletterModule } from "./newsletter/newsletter.module";
 import { NotificationModule } from "./notifications/notification.module";
 import { OrganizationModule } from "./organizations/organization.module";
 import { ProtocolModule } from "./protocols/protocol.module";
-import { RorModule } from "./ror/ror.module";
 import { SearchModule } from "./search/search.module";
 import { SharingModule } from "./sharing/sharing.module";
+import { UserToolsModule } from "./users/user-tools.module";
 import { UserModule } from "./users/user.module";
 import { VisibilityModule } from "./visibility/visibility.module";
 import { VisitModule } from "./visits/visit.module";
@@ -62,6 +65,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
         notificationConfig,
         analyticsConfig,
         githubConfig,
+        orcidConfig,
         healthConfig,
         servingStoreConfig,
         corsConfig,
@@ -75,7 +79,8 @@ import { WorkbookModule } from "./workbooks/workbook.module";
       imports: [AnalyticsModule],
       inject: [OrpcErrorInterceptor],
       useFactory: (errors: OrpcErrorInterceptor) => ({
-        interceptors: [errors.intercept],
+        clientInterceptors: [errors.intercept],
+        ...legacyOpenAPI,
         plugins: [new RethrowHandlerPlugin({ filter: (error) => !(error instanceof ORPCError) })],
       }),
     }),
@@ -92,10 +97,10 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     NotificationModule,
     OrganizationModule,
     ProtocolModule,
-    RorModule,
     SearchModule,
     SharingModule,
     UserModule,
+    UserToolsModule,
     VisitModule,
     WorkbookModule,
     HealthModule,

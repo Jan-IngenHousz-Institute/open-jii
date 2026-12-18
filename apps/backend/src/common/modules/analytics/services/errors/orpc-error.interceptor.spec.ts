@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { ORPCError } from "@orpc/nest";
+import { openapi } from "@orpc/openapi";
+import { ORPCError } from "@orpc/server";
 import { createProcedureClient, os } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -25,7 +26,7 @@ const reporter = new RecordingReporter(
   ),
 );
 const interceptor = new OrpcErrorInterceptor(reporter);
-const route = os.route({ method: "GET", path: "/api/v1/experiments/{id}" });
+const route = os.meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}" }));
 
 function clientFor(handler: () => unknown, output: z.ZodTypeAny = z.unknown()) {
   return createProcedureClient(route.output(output).handler(handler), {
@@ -73,7 +74,6 @@ describe("OrpcErrorInterceptor", () => {
 
   it("fingerprints an AppError by its code, since they all throw from one line", async () => {
     const failure = new ORPCError("INTERNAL_SERVER_ERROR", {
-      status: 500,
       message: "Failed to execute SQL query",
       data: { code: "DATABRICKS_SQL_FAILED" },
     });
@@ -92,7 +92,6 @@ describe("OrpcErrorInterceptor", () => {
 
   it("reports where throwOrpcError logged from, but keeps its details in the log", async () => {
     const failure = new ORPCError("INTERNAL_SERVER_ERROR", {
-      status: 500,
       message: "Failed to execute SQL query",
       data: { code: "DATABRICKS_SQL_FAILED" },
       cause: {
@@ -118,7 +117,7 @@ describe("OrpcErrorInterceptor", () => {
   });
 
   it("leaves 4xx errors alone, since the caller made the mistake", async () => {
-    const missing = new ORPCError("NOT_FOUND", { status: 404, message: "missing" });
+    const missing = new ORPCError("NOT_FOUND", { message: "missing" });
 
     await expect(
       clientFor(() => {

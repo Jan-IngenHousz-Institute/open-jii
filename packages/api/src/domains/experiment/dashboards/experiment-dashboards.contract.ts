@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentDashboardBody,
@@ -14,36 +16,50 @@ import {
 } from "./experiment-dashboards.schema.ts";
 
 export const experimentDashboardsContract = {
-  listExperimentDashboards: oc
-    .route({ method: "GET", path: "/api/v1/experiments/{id}/dashboards", successStatus: 200 })
+  listExperimentDashboards: basicRead(
+    "Browse dashboards for an experiment. Use limit and offset to page through layouts and widgets.",
+  )
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/experiments/{id}/dashboards", successStatus: 200 }),
+    )
     .input(zExperimentIdPathParam.merge(zListExperimentDashboardsQuery))
     .output(zExperimentDashboardList),
   createExperimentDashboard: oc
-    .route({ method: "POST", path: "/api/v1/experiments/{id}/dashboards", successStatus: 201 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/experiments/{id}/dashboards", successStatus: 201 }),
+    )
     .input(zExperimentIdPathParam.merge(zCreateExperimentDashboardBody))
     .output(zCreateExperimentDashboardResponse),
-  getExperimentDashboard: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
-      successStatus: 200,
-    })
+  getExperimentDashboard: basicRead(
+    "Inspect one dashboard’s layout and widgets using the experiment ID and dashboardId.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentDashboardPathParam)
     .output(zExperimentDashboard),
   updateExperimentDashboard: oc
-    .route({
-      method: "PATCH",
-      path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentDashboardPathParam.merge(zUpdateExperimentDashboardBody))
     .output(zUpdateExperimentDashboardResponse),
   deleteExperimentDashboard: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
+        successStatus: 204,
+      }),
+    )
     .input(zExperimentDashboardPathParam)
     .output(z.void()),
 };

@@ -2,24 +2,23 @@ import { Catch, HttpException, Logger } from "@nestjs/common";
 import type { ArgumentsHost } from "@nestjs/common";
 import { BaseExceptionFilter, HttpAdapterHost } from "@nestjs/core";
 import { McpExecutionContext } from "@nestjs/mcp";
+import { ORPCHttpException } from "@orpc/nest";
 import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
-import { ReportedOperationFailure } from "../../../../../mcp/internal-operation-dispatch";
-import { MCP_PATH } from "../../../../../mcp/mcp-routes";
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
 import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
 import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
+import { MCP_PATH } from "../../../mcp/services/auth/mcp-routes";
+import { ReportedOperationFailure } from "../../../mcp/services/dispatch/internal-operation-dispatch";
 import { ErrorReporterService } from "./error-reporter.service";
 
 /**
- * Reports server errors that reach Nest, then responds as Nest would. These are the errors the
- * oRPC rethrow plugin hands over, and those from guards and the routes outside oRPC.
+ * Respond through Nest for HTTP errors. The oRPC interceptor handles its own server errors,
+ * leaving this filter to report unexpected failures from guards and other routes.
  */
 @Catch()
 export class ErrorReportingFilter extends BaseExceptionFilter {
-  private readonly mcpLogger = new Logger(ErrorReportingFilter.name);
-
   constructor(
     adapterHost: HttpAdapterHost,
     private readonly reporter: ErrorReporterService,
@@ -29,35 +28,23 @@ export class ErrorReportingFilter extends BaseExceptionFilter {
 
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType<string>() === "mcp") {
-      if (this.reporter.isServerError(exception)) {
-        const call = McpExecutionContext.create(host);
-        const name = call.getName();
-        const kind = call.getKind() === "resource" ? "resource" : "tool";
-        const request: unknown = call.getRequest();
-        const requestId =
-          typeof request === "object" && request !== null
-            ? this.reporter.requestIdOf(request)
-            : undefined;
-        const errorCode = errorCodeOf(exception);
-        const details = agentLogFields({
-          route: MCP_PATH,
-          status: exception instanceof HttpException ? exception.getStatus() : 500,
-          [kind]: name,
-          clientId: agentLogClientId(agentCaller()),
-          errorCode,
-        });
-        this.mcpLogger.error({ msg: "MCP request failed", ...details });
-        if (!(exception instanceof ReportedOperationFailure)) {
-          this.reporter.report(withoutMessage(exception), {
-            ...details,
-            ...(isRequestId(requestId) && { request_id: requestId }),
-          });
-        }
-      }
+      const call = McpExecutionContext.create(host);
+      reportMcpFailure(
+        this.reporter,
+        exception,
+        call.getKind() === "resource" ? "resource" : "tool",
+        call.getName(),
+        call.getRequest(),
+      );
       throw exception;
     }
 
-    if (host.getType() === "http" && this.reporter.isServerError(exception)) {
+    // The oRPC interceptor reports only server errors. Client refusals need no report.
+    if (
+      host.getType() === "http" &&
+      !(exception instanceof ORPCHttpException) &&
+      this.reporter.isServerError(exception)
+    ) {
       const request = host.switchToHttp().getRequest<Request>();
       // A filter runs after the request's context has closed, so the user is passed on.
       this.reporter.report(
@@ -113,4 +100,34 @@ function withoutMessage(exception: unknown): Error {
     ...frames.filter((line) => FRAME.test(line)),
   ].join("\n");
   return reported;
+}
+
+const mcpLogger = new Logger(ErrorReportingFilter.name);
+
+// Generated oRPC tools translate exceptions before Nest can run its filter.
+export function reportMcpFailure(
+  reporter: ErrorReporterService,
+  exception: unknown,
+  kind: "tool" | "resource",
+  name: string | undefined,
+  request: unknown,
+): void {
+  if (!reporter.isServerError(exception)) return;
+  const requestId =
+    typeof request === "object" && request !== null ? reporter.requestIdOf(request) : undefined;
+  const errorCode = errorCodeOf(exception);
+  const details = agentLogFields({
+    route: MCP_PATH,
+    status: exception instanceof HttpException ? exception.getStatus() : 500,
+    [kind]: name,
+    clientId: agentLogClientId(agentCaller()),
+    errorCode,
+  });
+  mcpLogger.error({ msg: "MCP request failed", ...details });
+  if (!(exception instanceof ReportedOperationFailure)) {
+    reporter.report(withoutMessage(exception), {
+      ...details,
+      ...(isRequestId(requestId) && { request_id: requestId }),
+    });
+  }
 }

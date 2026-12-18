@@ -208,6 +208,7 @@ export function WorkbookDraftEditor({
   return (
     <WorkbookScope.Provider value={id}>
       <WorkbookEditor
+        workbookId={id}
         cells={cells}
         onCellsChange={handleCellsChange}
         readOnly={!canEdit}

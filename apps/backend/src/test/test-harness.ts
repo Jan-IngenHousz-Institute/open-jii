@@ -5,7 +5,8 @@ import type { INestApplication, ModuleMetadata, Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
-import type { AnyContractProcedure } from "@orpc/contract";
+import type { AnyProcedureContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { config } from "dotenv";
 import { Logger as PinoNestLogger, PARAMS_PROVIDER_TOKEN } from "nestjs-pino";
 import nock from "nock";
@@ -97,6 +98,7 @@ type AdapterKey = keyof typeof ADAPTERS;
 export interface TestSetupOptions {
   mock?: Partial<Record<AdapterKey, boolean>>;
   useProductionBodyParser?: boolean;
+  controllers?: ModuleMetadata["controllers"];
   /**
    * Writes the app's log lines here as the deployed backend's pino would, at every level, instead
    * of dropping them.
@@ -151,6 +153,7 @@ export class TestHarness {
 
       const moduleBuilder = Test.createTestingModule({
         imports: this._imports,
+        controllers: options.controllers,
       });
 
       // The outbox loop is silenced for every spec: its schedule and its nudge would
@@ -961,10 +964,10 @@ export class TestHarness {
    * Resolve an oRPC contract procedure's route into a request path.
    */
   public resolveOrpcPath(
-    procedure: AnyContractProcedure,
+    procedure: AnyProcedureContract,
     params: Record<string, string> = {},
   ): string {
-    const { path } = procedure["~orpc"].route;
+    const path = getOpenAPIMeta(procedure)?.path;
 
     if (path === undefined) {
       throw new Error("oRPC procedure has no route path.");

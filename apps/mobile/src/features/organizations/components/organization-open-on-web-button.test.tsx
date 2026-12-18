@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   mockShowAlert.mockClear();
   canOpenURL = vi.spyOn(Linking, "canOpenURL").mockResolvedValue(true);
-  openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+  openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   canOpenURL.mockClear();
   openURL.mockClear();
 });

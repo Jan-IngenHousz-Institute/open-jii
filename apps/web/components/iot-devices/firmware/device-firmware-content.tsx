@@ -10,7 +10,6 @@ import { useDeviceFirmwareHistory } from "@/hooks/iot/useDeviceFirmwareHistory/u
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIotFirmwareReleases";
 import { useLocale } from "@/hooks/useLocale";
-import { getOrpcError } from "@/lib/orpc";
 import {
   hasManagedFirmware,
   isSameFirmwareVersion,
@@ -20,6 +19,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, HelpCircle } from "lucide-reac
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
@@ -68,7 +68,7 @@ export default function DeviceFirmwarePage() {
   // A family with no repository configured yet is a gap, not a fault: the
   // backend answers 404 for it, and "we publish nothing here yet" is the
   // honest thing to show rather than a generic failure.
-  const hasNoFirmwareLine = getOrpcError(error)?.status === 404;
+  const hasNoFirmwareLine = getOpenAPIError(error)?.status === 404;
 
   // Families without a JII firmware line have no tab; a direct visit leaves.
   const detailPath = `/${locale}/platform/devices/${deviceId}`;

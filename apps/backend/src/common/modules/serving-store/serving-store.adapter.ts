@@ -78,6 +78,9 @@ const WHOLE_HISTORY: DeviceWindow = {
   to: "2299-12-31T23:59:59.999999Z",
 };
 
+/** The days of rows read beside the hourly totals, so a refresh that stalls for a while hides none. */
+const LIVE_ACTIVITY_DAYS = 7;
+
 const TABLE_TYPES: Record<string, ExperimentTableType> = {
   static: "static",
   macro: "macro",
@@ -895,22 +898,53 @@ export class ServingStoreAdapter
     );
   }
 
-  /** Each device's last data in every experiment, as gold's device_last_activity dates it. */
+  /**
+   * Each device's last data in every experiment, as gold's device_last_activity dates it: its rows
+   * of the last days, else the hourly totals when they date it before those days, since a fleet's
+   * whole history is most of the table. The totals never decide inside the window, where a capture
+   * sent again through another client may have left the device since they were counted. A capture
+   * older than those days that arrives late counts from the next refresh. Only devices neither part
+   * knows are read whole, and those have few rows or none.
+   */
   async getDevicesLastActivity(thingNames: string[]): Promise<Result<Map<string, string | null>>> {
     if (thingNames.length === 0) {
       return success(new Map());
     }
-    const result = await this.boundQuery(
+    const recent = { from: this.daysAgo(LIVE_ACTIVITY_DAYS), to: WHOLE_HISTORY.to };
+    const known = await this.lastActivity(
       [
-        "SELECT client_id, max(timestamp)",
-        `FROM device_measurements(${this.devicesWindowArguments(thingNames, WHOLE_HISTORY)})`,
-        "GROUP BY client_id",
+        "SELECT client_id, max(last_data_at) FROM (",
+        "  SELECT client_id, last_measurement_at AS last_data_at FROM metrics_client_totals",
+        `  WHERE client_id IN (${this.textList(thingNames)}) AND last_measurement_at < ${this.time(recent.from)}`,
+        "  UNION ALL",
+        `  ${this.newestRows(thingNames, recent)}`,
+        ") GROUP BY client_id",
       ].join("\n"),
     );
+    if (known.isFailure()) {
+      return known;
+    }
+
+    const unknown = thingNames.filter((name) => !known.value.has(name));
+    if (unknown.length === 0) {
+      return known;
+    }
+    const whole = await this.lastActivity(this.newestRows(unknown, WHOLE_HISTORY));
+    if (whole.isFailure()) {
+      return whole;
+    }
+    return success(new Map([...known.value, ...whole.value]));
+  }
+
+  private newestRows(thingNames: string[], window: DeviceWindow): string {
+    return `SELECT client_id, max(timestamp) FROM device_measurements(${this.devicesWindowArguments(thingNames, window)}) GROUP BY client_id`;
+  }
+
+  private async lastActivity(sql: string): Promise<Result<Map<string, string | null>>> {
+    const result = await this.boundQuery(sql);
     if (result.isFailure()) {
       return result;
     }
-
     return success(
       new Map(
         result.value.rows.map(([clientId, lastDataAt]) => [
@@ -1449,8 +1483,16 @@ export class ServingStoreAdapter
   }
 
   private devicesArgument(clientIds: string[]): string {
+    return `devices = [${this.textList(clientIds)}]`;
+  }
+
+  private textList(values: string[]): string {
     const builder = new StoreQueryBuilder();
-    return `devices = [${clientIds.map((id) => builder.escapeValue(id)).join(", ")}]`;
+    return values.map((value) => builder.escapeValue(value)).join(", ");
+  }
+
+  private daysAgo(days: number): string {
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   }
 
   /** A device view looks the devices' rows up in the window before it reads them. */
@@ -1464,8 +1506,7 @@ export class ServingStoreAdapter
   }
 
   private experimentList(experimentIds: string[]): string {
-    const builder = new StoreQueryBuilder();
-    return `[${experimentIds.map((id) => builder.escapeValue(id)).join(", ")}]`;
+    return `[${this.textList(experimentIds)}]`;
   }
 
   /** As charts truncate: toStartOfHour would wrap a time before 1970 into DateTime's range. */

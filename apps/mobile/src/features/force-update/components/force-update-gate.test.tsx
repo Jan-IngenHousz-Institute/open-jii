@@ -97,7 +97,7 @@ describe("ForceUpdateGate", () => {
   });
 
   it("opens the CTA url when the update button is pressed", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     mockGateResult.value = {
       status: "gated",
       gated: true,

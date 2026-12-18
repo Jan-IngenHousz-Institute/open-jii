@@ -51,11 +51,27 @@ jobs:
             *) echo "::error::Unknown environment '$TARGET_ENV'"; exit 1 ;;
           esac
 
+      # The ref input can name any commit. The run checks out its own commit, whose action resolves
+      # the ref, and checks out the requested commit only once that passes, so a refused commit runs
+      # none of its code, not even in the steps that run after a failure.
+      - name: Check out the run's own commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the commit to deploy
+        id: commit
+        uses: ./.github/actions/resolve-deploy-commit
+        with:
+          environment: ${{ inputs.environment }}
+          ref: ${{ inputs.ref }}
+          token: ${{ github.token }}
+
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ steps.commit.outputs.ref }}
           persist-credentials: false
 
       - name: Get Checked Out SHA

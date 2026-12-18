@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentVisualizationBody,
@@ -14,36 +16,58 @@ import {
 } from "./experiment-visualizations.schema.ts";
 
 export const experimentVisualizationsContract = {
-  listExperimentVisualizations: oc
-    .route({ method: "GET", path: "/api/v1/experiments/{id}/visualizations", successStatus: 200 })
+  listExperimentVisualizations: basicRead(
+    "Find charts for an experiment. Filter by chartFamily to narrow the list and use limit and offset for paging.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/experiments/{id}/visualizations",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentIdPathParam.merge(zListExperimentVisualizationsQuery))
     .output(zExperimentVisualizationList),
   createExperimentVisualization: oc
-    .route({ method: "POST", path: "/api/v1/experiments/{id}/visualizations", successStatus: 201 })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/experiments/{id}/visualizations",
+        successStatus: 201,
+      }),
+    )
     .input(zExperimentIdPathParam.and(zCreateExperimentVisualizationBody))
     .output(zCreateExperimentVisualizationResponse),
-  getExperimentVisualization: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
-      successStatus: 200,
-    })
+  getExperimentVisualization: basicRead(
+    "Read a chart’s configuration and data selection using the experiment ID and visualizationId.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentVisualizationPathParam)
     .output(zExperimentVisualization),
   updateExperimentVisualization: oc
-    .route({
-      method: "PATCH",
-      path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentVisualizationPathParam.and(zUpdateExperimentVisualizationBody))
     .output(zUpdateExperimentVisualizationResponse),
   deleteExperimentVisualization: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/experiments/{id}/visualizations/{visualizationId}",
+        successStatus: 204,
+      }),
+    )
     .input(zExperimentVisualizationPathParam)
     .output(z.void()),
 };

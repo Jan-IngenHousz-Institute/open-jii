@@ -1,5 +1,7 @@
-import type { OrganizationType } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type {
+  OrganizationType,
+  RorOrganization,
+} from "@repo/api/domains/organization/organization.schema";
 
 import type { RorRecordPayload } from "./organizations.types";
 

@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 export const zHealthTimeResponse = z.object({
@@ -11,6 +12,6 @@ export type HealthTimeResponse = z.infer<typeof zHealthTimeResponse>;
 
 export const healthContract = {
   getTime: oc
-    .route({ method: "GET", path: "/health/time", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/health/time", successStatus: 200 }))
     .output(zHealthTimeResponse),
 };

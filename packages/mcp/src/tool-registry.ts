@@ -137,7 +137,7 @@ export const TOOL_REGISTRY = {
     title: "Find an openJII API read",
     description:
       "Searches the openJII API reads you can run with call_operation and returns up to ten " +
-      "matches, each with its name, description and input schema. Pass words for what you need, " +
+      "matches with names, descriptions and input and output schemas. Pass words for what you need, " +
       'such as "macros compatible with a protocol", or a read\'s exact name to get that read ' +
       "alone. Use it for what the other tools do not cover, such as listing protocols, macros or " +
       "workbooks, or reading a workbook's published versions.",
@@ -158,8 +158,8 @@ export const TOOL_REGISTRY = {
     description:
       "Runs one openJII API read as you, by the exact name find_operation returned and with " +
       "input that fits the input schema it returned, and returns the read's answer as result. " +
-      "You get the answer or refusal the openJII web app would get. A read that takes too long " +
-      "or answers with too much is stopped with a message; narrow the request, for example with " +
+      "The same access rules apply as in the web app. Data queries return only listed tables and columns. A read that takes too long " +
+      "or answers with too much is stopped. Narrow the request, for example with " +
       "a search term or a page, and try again.",
     scopes: [MCP_SCOPES.read],
     annotations: {
@@ -193,7 +193,7 @@ export const TOOL_REGISTRY = {
     title: "Read experiment rows",
     description:
       "Reads up to 100 rows from a table listed by list_experiment_tables, newest first. " +
-      "Use columns or filters to narrow the read. The result gives totalRows and nextPage. " +
+      "Use columns or filters to narrow the read. Totals may be stale. A full final page leads to an empty page. " +
       "While nextPage is not null, repeat the same request with page set to nextPage.",
     scopes: [MCP_SCOPES.read],
     annotations: {

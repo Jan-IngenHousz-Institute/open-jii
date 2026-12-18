@@ -74,4 +74,21 @@ describe("<OrcidIdLink />", () => {
     expect(icon.querySelector('path[fill="#A6CE39"]')).toBeInTheDocument();
     expect(icon.querySelector('g[fill="#FFFFFF"]')).toBeInTheDocument();
   });
+
+  it("has an inline form that sits on its sentence's line at the text's size", () => {
+    const { container } = render(<OrcidIdLink orcidId={orcidId} inline />);
+    const link = within(container).getByRole("link");
+    const icon = within(link).getByRole("img", { name: "settings.OrcidIdCard.iconLabel" });
+
+    expect(link).not.toHaveClass("inline-flex", "text-sm");
+    expect([icon.style.width, icon.style.height]).toEqual(["1.15em", "1.15em"]);
+    expect(icon).toHaveClass("inline-block");
+    expect(link).toHaveAccessibleName(`settings.OrcidIdCard.iconLabel ${recordUrl}`);
+  });
+
+  it("keeps the card's form by default", () => {
+    const { container } = render(<OrcidIdLink orcidId={orcidId} />);
+
+    expect(within(container).getByRole("link")).toHaveClass("inline-flex", "text-sm");
+  });
 });

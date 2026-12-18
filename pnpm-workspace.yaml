@@ -61,6 +61,7 @@ patchedDependencies:
   react-native-usb-serialport-for-android: patches/react-native-usb-serialport-for-android.patch
   "@better-auth/expo@1.7.30": patches/@better-auth__expo@1.7.30.patch
   react-native-bluetooth-classic@1.73.0-rc.13: patches/react-native-bluetooth-classic@1.73.0-rc.13.patch
+  react-native-css@3.0.7: patches/react-native-css@3.0.7.patch
 
 catalog:
   axios: 1.20.0
@@ -81,24 +82,24 @@ catalog:
 
 catalogs:
   orpc:
-    "@orpc/client": 1.15.1
-    "@orpc/contract": 1.15.1
-    "@orpc/nest": 1.15.1
-    "@orpc/openapi": 1.15.1
-    "@orpc/openapi-client": 1.15.1
-    "@orpc/server": 1.15.1
-    "@orpc/tanstack-query": 1.15.1
-    "@orpc/zod": 1.15.1
+    "@orpc/client": 2.0.0-beta.55
+    "@orpc/contract": 2.0.0-beta.55
+    "@orpc/mcp": 2.0.0-beta.55
+    "@orpc/nest": 2.0.0-beta.55
+    "@orpc/openapi": 2.0.0-beta.55
+    "@orpc/server": 2.0.0-beta.55
+    "@orpc/tanstack-query": 2.0.0-beta.55
+    "@orpc/zod": 2.0.0-beta.55
   react19:
-    react: 19.2.3
-    react-dom: 19.2.3
-    "@types/react": 19.2.14
-    "@types/react-dom": 19.2.3
+    react: 19.3.0
+    react-dom: 19.3.0
+    "@types/react": 19.3.3
+    "@types/react-dom": 19.3.0
   react-query:
-    "@tanstack/react-query": 5.95.2
-    "@tanstack/react-query-devtools": 5.95.2
-    "@tanstack/query-async-storage-persister": 5.95.2
-    "@tanstack/react-query-persist-client": 5.95.2
+    "@tanstack/react-query": 5.108.7
+    "@tanstack/react-query-devtools": 5.108.7
+    "@tanstack/query-async-storage-persister": 5.108.7
+    "@tanstack/react-query-persist-client": 5.108.7
   testing:
     vitest: 4.1.12
     jsdom: 26.1.0

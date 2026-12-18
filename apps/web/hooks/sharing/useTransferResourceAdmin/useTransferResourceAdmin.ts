@@ -1,7 +1,8 @@
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { parseApiError } from "@/util/apiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -32,7 +33,7 @@ export const useTransferResourceAdmin = (options?: UseTransferResourceAdminOptio
         options?.onSuccess?.(...args);
       },
       onError: (error, ...rest) => {
-        const orpcError = getOrpcError(error);
+        const orpcError = getOpenAPIError(error);
         toast({
           description:
             parseApiError(error)?.message ?? t("dangerZone.delete.blockers.transferError"),

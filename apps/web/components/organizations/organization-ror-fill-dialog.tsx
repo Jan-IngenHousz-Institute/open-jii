@@ -1,22 +1,23 @@
 "use client";
 
+import type { FieldChoice } from "@/components/shared/field-choice-table/field-choice-row";
+import { FieldChoiceTable } from "@/components/shared/field-choice-table/field-choice-table";
+import { isRorRecordChanged, isRorUnavailable } from "@/hooks/organization/ror-error";
 import { useLinkOrganizationRor } from "@/hooks/organization/useLinkOrganizationRor/useLinkOrganizationRor";
-import { isRorRecordChanged, isRorUnavailable } from "@/hooks/ror/ror-error";
-import { useRorOrganization } from "@/hooks/ror/useRorOrganization/useRorOrganization";
+import { useRorOrganization } from "@/hooks/organization/useRorOrganization/useRorOrganization";
 import { useState } from "react";
 
 import type {
   OrganizationProfile,
   OrganizationRorFillField,
   OrganizationType,
+  RorOrganization,
+  RorSearchItem,
 } from "@repo/api/domains/organization/organization.schema";
 import { zOrganizationRorFillField } from "@repo/api/domains/organization/organization.schema";
-import type { RorOrganization, RorSearchItem } from "@repo/api/domains/ror/ror.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   Dialog,
   DialogBody,
@@ -27,14 +28,6 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { Spinner } from "@repo/ui/components/spinner";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/ui/components/table";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { organizationTypeLabelKey } from "./organization-labels";
@@ -78,11 +71,6 @@ function recordView({
   if (!hasShownRecord && error) return { status: "failed", error };
   if (record) return { status: "ready", record };
   return { status: "reading" };
-}
-
-// Addresses break anywhere so the three columns fit a phone; other values break between words.
-function valueCellClass(field: OrganizationRorFillField): string {
-  return field === "website" ? "wrap-anywhere whitespace-normal" : "whitespace-normal";
 }
 
 function rorFillRows(
@@ -254,10 +242,6 @@ function FillChoice({
   onSubmit: (fill: OrganizationRorFillField[]) => void;
 }) {
   const { t } = useTranslation();
-  const rows = rorFillRows(organization, record);
-  const [ticked, setTicked] = useState<OrganizationRorFillField[]>(() =>
-    rows.filter((row) => row.isTickedByDefault).map((row) => row.field),
-  );
 
   const fieldLabel = (field: OrganizationRorFillField) => {
     switch (field) {
@@ -284,90 +268,65 @@ function FillChoice({
     }
   };
 
-  return (
-    <>
-      <DialogBody className="space-y-4">
-        {hasChanged ? (
-          <Alert>
-            <AlertDescription>{t("organizations.ror.dialog.changed")}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10" />
-              <TableHead>{t("organizations.ror.dialog.field")}</TableHead>
-              <TableHead className="whitespace-normal">
-                {t("organizations.ror.dialog.current")}
-              </TableHead>
-              <TableHead className="whitespace-normal">
-                {t("organizations.ror.dialog.fromRor")}
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.field}>
-                <TableCell>
-                  <Checkbox
-                    aria-label={t("organizations.ror.dialog.fillField", {
-                      field: fieldLabel(row.field),
-                    })}
-                    checked={ticked.includes(row.field)}
-                    disabled={row.blocked !== null || isPending}
-                    onCheckedChange={(checked) =>
-                      setTicked((current) =>
-                        checked === true
-                          ? [...current, row.field]
-                          : current.filter((field) => field !== row.field),
-                      )
-                    }
-                  />
-                </TableCell>
-                <TableCell>{fieldLabel(row.field)}</TableCell>
-                <TableCell className={valueCellClass(row.field)}>
-                  {valueLabel(row.field, row.current)}
-                </TableCell>
-                <TableCell className={valueCellClass(row.field)}>
-                  {row.fromRor === null ? (
-                    blockedLabel(row.blocked)
-                  ) : (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {valueLabel(row.field, row.fromRor)}
-                      {row.blocked === "alreadyMatches" ? (
-                        <Badge variant="outline">
-                          {t("organizations.ror.dialog.alreadyMatches")}
-                        </Badge>
-                      ) : null}
-                    </span>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </DialogBody>
+  const choices = rorFillRows(organization, record).map(
+    (row): FieldChoice<OrganizationRorFillField> => ({
+      key: row.field,
+      label: fieldLabel(row.field),
+      current: valueLabel(row.field, row.current),
+      incoming:
+        row.fromRor === null ? blockedLabel(row.blocked) : valueLabel(row.field, row.fromRor),
+      state:
+        row.blocked === null
+          ? "tickable"
+          : row.blocked === "alreadyMatches"
+            ? "matches"
+            : "blocked",
+      startsTicked: row.isTickedByDefault,
+    }),
+  );
 
-      <DialogFooter>
-        <Button variant="ghost" onClick={onCancel} disabled={isPending}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          variant={ticked.length > 0 ? "outline" : "default"}
-          onClick={() => onSubmit([])}
-          disabled={isPending || disabled}
-        >
-          {t("organizations.ror.dialog.linkOnly")}
-        </Button>
-        {ticked.length > 0 ? (
-          <Button
-            onClick={() => onSubmit(FILL_FIELDS.filter((field) => ticked.includes(field)))}
-            disabled={isPending || disabled}
-          >
-            {t("organizations.ror.dialog.linkAndFill", { count: ticked.length })}
-          </Button>
-        ) : null}
-      </DialogFooter>
-    </>
+  return (
+    <FieldChoiceTable
+      choices={() => choices}
+      headings={{
+        field: t("organizations.ror.dialog.field"),
+        current: t("organizations.ror.dialog.current"),
+        incoming: t("organizations.ror.dialog.fromRor"),
+      }}
+      tickLabel={(field) => t("organizations.ror.dialog.fillField", { field })}
+      alreadyMatches={t("organizations.ror.dialog.alreadyMatches")}
+      disabled={isPending}
+    >
+      {({ table, selected }) => (
+        <>
+          <DialogBody className="space-y-4">
+            {hasChanged ? (
+              <Alert>
+                <AlertDescription>{t("organizations.ror.dialog.changed")}</AlertDescription>
+              </Alert>
+            ) : null}
+            {table}
+          </DialogBody>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={onCancel} disabled={isPending}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant={selected.length > 0 ? "outline" : "default"}
+              onClick={() => onSubmit([])}
+              disabled={isPending || disabled}
+            >
+              {t("organizations.ror.dialog.linkOnly")}
+            </Button>
+            {selected.length > 0 ? (
+              <Button onClick={() => onSubmit(selected)} disabled={isPending || disabled}>
+                {t("organizations.ror.dialog.linkAndFill", { count: selected.length })}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </>
+      )}
+    </FieldChoiceTable>
   );
 }

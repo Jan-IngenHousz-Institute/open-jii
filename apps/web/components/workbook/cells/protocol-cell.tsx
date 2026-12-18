@@ -52,6 +52,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CellTitle } from "../cell-title";
 import { CellWrapper } from "../cell-wrapper";
+import { ProtocolPanels, useInspectorVisibility } from "../protocol-panels";
 import { WorkbookCodeEditor } from "../workbook-code-editor";
 import { useWorkbookEntitySaved } from "../workbook-entity-saved-context";
 
@@ -133,7 +134,8 @@ export function ProtocolCellComponent({
     () => (repairing ? readDraft(repair.text, family, strict) : sharedDraft),
     [repairing, repair, family, strict, sharedDraft],
   );
-  const { inspector, editorProps } = useInspector(
+  const visibility = useInspectorVisibility(draft?.issues.length);
+  const { inspector, editorProps, checkPanel, timeline } = useInspector(
     draft,
     family,
     !isEditable && (!repairing || isForking),
@@ -282,6 +284,28 @@ export function ProtocolCellComponent({
     sharedDraft?.value !== undefined &&
     (sharedDraft.plan?.canRun ?? runnable(sharedDraft.value, family));
 
+  const editor =
+    localCode != null ? (
+      <WorkbookCodeEditor
+        resizable={family !== "multispeq"}
+        fill={family === "multispeq"}
+        className="min-w-0 overflow-hidden"
+        key={repairing ? "repair" : "source"}
+        {...editorProps}
+        value={localCode}
+        onChange={
+          isEditable
+            ? (v) => change(v)
+            : repairing && !isForking
+              ? (v) => setRepair({ key, text: v })
+              : undefined
+        }
+        language="json"
+        minHeight={isEditable ? "120px" : "80px"}
+        maxHeight={isEditable ? "500px" : "400px"}
+        readOnly={!isEditable && (!repairing || isForking)}
+      />
+    ) : null;
   return (
     <CellWrapper
       icon={<Microscope className="h-3.5 w-3.5" />}
@@ -363,6 +387,7 @@ export function ProtocolCellComponent({
           </div>
         ) : undefined
       }
+      layoutActions={family === "multispeq" ? visibility.toggle : undefined}
       headerActions={
         <div className="flex items-center gap-1">
           <DocsHelpLink
@@ -431,34 +456,16 @@ export function ProtocolCellComponent({
               </Button>
             </div>
           )}
-          <div className="@container">
-            <div
-              className={
-                family === "multispeq"
-                  ? "@3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] grid items-start gap-3"
-                  : undefined
-              }
-            >
-              <WorkbookCodeEditor
-                className="min-w-0 overflow-hidden"
-                key={repairing ? "repair" : "source"}
-                {...editorProps}
-                value={localCode}
-                onChange={
-                  isEditable
-                    ? (v) => change(v)
-                    : repairing && !isForking
-                      ? (v) => setRepair({ key, text: v })
-                      : undefined
-                }
-                language="json"
-                minHeight={isEditable ? "120px" : "80px"}
-                maxHeight={isEditable ? "500px" : "400px"}
-                readOnly={!isEditable && (!repairing || isForking)}
-              />
-              <div className="min-w-0">{inspector}</div>
-            </div>
-          </div>
+          {family === "multispeq" ? (
+            <ProtocolPanels checks={checkPanel} timeline={timeline} hidden={visibility.hidden}>
+              {editor}
+            </ProtocolPanels>
+          ) : (
+            <>
+              {editor}
+              {inspector}
+            </>
+          )}
         </>
       ) : (
         <p className="text-muted-foreground px-3 py-4 text-xs">Could not load protocol code</p>

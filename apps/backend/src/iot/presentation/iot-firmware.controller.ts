@@ -1,5 +1,6 @@
 import { Controller, Logger } from "@nestjs/common";
-import { Implement, implement } from "@orpc/nest";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 
 import { iotFirmwareContract } from "@repo/api/domains/iot/firmware/iot-firmware.contract";
 

@@ -1,15 +1,16 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { ORPCError } from "@orpc/nest";
 import type { ORPCModuleConfig } from "@orpc/nest";
+import { getOpenAPIMeta } from "@orpc/openapi";
+import { ORPCError } from "@orpc/server";
 
+import { errorStatus } from "../../../../utils/openapi-compat";
 import { ErrorReporterService } from "./error-reporter.service";
 
-type ClientInterceptor = NonNullable<ORPCModuleConfig["interceptors"]>[number];
+type ClientInterceptor = NonNullable<ORPCModuleConfig["clientInterceptors"]>[number];
 
 /**
- * Logs and reports 5xx ORPCErrors. oRPC serializes them straight to the response (the rethrow
- * plugin only forwards non-oRPC errors to Nest), so without this, server errors raised inside the
- * pipeline, most notably output-validation failures, reach neither the logs nor PostHog.
+ * Report oRPC server errors here while the procedure and validation issues are available.
+ * Nest receives the HTTP exception later and must avoid reporting it twice.
  */
 @Injectable()
 export class OrpcErrorInterceptor {
@@ -23,9 +24,9 @@ export class OrpcErrorInterceptor {
       const result: unknown = await options.next();
       return result;
     } catch (error) {
-      if (error instanceof ORPCError && error.status >= 500) {
+      if (error instanceof ORPCError && errorStatus(error) >= 500) {
         // The contract's route pattern, not the requested path, so one bug is one issue.
-        const { method, path } = options.procedure["~orpc"].route;
+        const { method, path } = getOpenAPIMeta(options.procedure) ?? {};
         const issues = this.issuesOf(error.cause);
         const code = this.appErrorCodeOf(error.data) ?? String(error.code);
 
@@ -39,7 +40,7 @@ export class OrpcErrorInterceptor {
           route: path,
           orpc_code: String(error.code),
           error_code: code,
-          status: error.status,
+          status: errorStatus(error),
           ...(issues === undefined ? {} : { issues: JSON.stringify(issues).slice(0, 2000) }),
           ...this.loggedFieldsOf(error.cause),
           $exception_fingerprint: `orpc:${code}:${method ?? "?"} ${path ?? "?"}`,
