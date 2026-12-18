@@ -58,9 +58,7 @@ describe("validateCalibrationBlocks", () => {
       { code: "COEFFICIENT_ABOVE_MAX", values: { coefficient: "par.spec", value: 250, max: 100 } },
       { code: "COEFFICIENT_UNDECLARED", values: { coefficient: "par.stray" } },
     ]);
-    expect(reasons[0].message).toBe(
-      "Coefficient 'par.spec' is 250, above the allowed maximum 100",
-    );
+    expect(reasons[0].message).toBe("Coefficient 'par.spec' is 250, above the allowed maximum 100");
   });
 
   it("flags non-finite numbers and wrong-length arrays", () => {
@@ -201,12 +199,12 @@ describe("validateCalibrationBlocks", () => {
       expect(
         checks(
           validateCalibrationBlocks(
-          {
-            spec: {
-              status: "computed",
-              coefficients: { channel_coefficients: [Number.NaN, -2, 1.5] },
+            {
+              spec: {
+                status: "computed",
+                coefficients: { channel_coefficients: [Number.NaN, -2, 1.5] },
+              },
             },
-          },
             SPECTRAL_SCHEMA,
           ),
         ),

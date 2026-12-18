@@ -342,7 +342,8 @@ def assess_linear_fit(
         _reject(
             reasons,
             reason_codes,
-            f"intercept {intercept:.6g} must be finite and within [{intercept_min}, {intercept_max}]",
+            f"intercept {intercept:.6g} must be finite and within "
+            f"[{intercept_min}, {intercept_max}]",
             "FIT_COEFFICIENT_OUT_OF_RANGE",
             coefficient="intercept",
             value=intercept,
@@ -526,7 +527,8 @@ def assess_multilinear_fit(
         _reject(
             reasons,
             reason_codes,
-            f"intercept {intercept:.6g} must be finite and within [{intercept_min}, {intercept_max}]",
+            f"intercept {intercept:.6g} must be finite and within "
+            f"[{intercept_min}, {intercept_max}]",
             "FIT_COEFFICIENT_OUT_OF_RANGE",
             coefficient="intercept",
             value=intercept,

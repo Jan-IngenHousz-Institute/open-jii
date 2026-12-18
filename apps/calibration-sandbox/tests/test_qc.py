@@ -411,7 +411,9 @@ class ReasonCodeTest(unittest.TestCase):
         self.assertEqual(entry["values"]["value"], record["coefficients"][1])
 
     def test_conditioning_gives_the_condition_number(self):
-        rows = [[row[0], row[1], 2.0 * row[0] + 0.01 * index] for index, row in enumerate(SPECTRAL_ROWS)]
+        rows = [
+            [row[0], row[1], 2.0 * row[0] + 0.01 * index] for index, row in enumerate(SPECTRAL_ROWS)
+        ]
         record = assess_multilinear_fit(rows, SPECTRAL_Y)
         by_code = {entry["code"]: entry["values"] for entry in record["reason_codes"]}
 

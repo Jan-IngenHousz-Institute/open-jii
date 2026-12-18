@@ -50,7 +50,10 @@ describe("zOutputSchemaFailedDetails", () => {
 
     expect(result.success && result.data).toEqual({
       checks: [
-        { code: "COEFFICIENT_ABOVE_MAX", values: { coefficient: "par.slope", value: 24.5, max: 10 } },
+        {
+          code: "COEFFICIENT_ABOVE_MAX",
+          values: { coefficient: "par.slope", value: 24.5, max: 10 },
+        },
         { code: "SCHEMA_BLOCK_MISSING", values: { block: "baseline" } },
       ],
     });
