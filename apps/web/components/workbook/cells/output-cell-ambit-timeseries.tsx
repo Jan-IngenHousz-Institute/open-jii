@@ -6,11 +6,14 @@ import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { deriveFluorescence } from "@/lib/ambit/fluorescence";
 import { decodeAmbitTraces } from "@/lib/ambit/timeseries";
 import type { AmbitSeries } from "@/lib/ambit/timeseries";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Card } from "@repo/ui/components/card";
 import { readThemeColor } from "@repo/ui/components/charts/utils";
+
+import { LayoutSection } from "../layout-preferences";
+import { ResizablePlot } from "./resizable-plot";
 
 const CHANNEL_KEYS = {
   fluorescence: "output.ambitChannels.fluorescence",
@@ -53,42 +56,44 @@ function AmbitSeriesChart({ series }: { series: AmbitSeries }) {
           {t("output.ambitReadings", { count: series.values.length })}
         </span>
       </div>
-      <Card padding="none" className="h-[320px] w-full overflow-hidden">
-        <PlotlyChart
-          data={[
-            {
-              type: "scattergl",
-              mode: "lines+markers",
-              name,
-              x: series.time,
-              y: series.values,
-              connectgaps: false,
-              marker: { size: 3 },
-              line: { width: 1.5 },
-            },
-          ]}
-          layout={{
-            autosize: true,
-            margin: { l: 85, r: 25, t: 25, b: 65 },
-            xaxis: {
-              title: { text: t("output.timeseriesXAxis") },
-              autorange: true,
-              zeroline: false,
-            },
-            yaxis: { title: { text: axis }, autorange: true, zeroline: false },
-            showlegend: false,
-            hovermode: "closest",
-            plot_bgcolor: readThemeColor("--card") ?? "transparent",
-            paper_bgcolor: readThemeColor("--card") ?? "transparent",
-            font: { color: readThemeColor("--foreground") ?? undefined },
-          }}
-          config={{
-            responsive: true,
-            displaylogo: false,
-            toImageButtonOptions: { format: "png", filename: `ambit-${series.name}` },
-          }}
-        />
-      </Card>
+      <ResizablePlot id={"ambit-" + series.name} height={320}>
+        <Card padding="none" className="h-full w-full overflow-hidden">
+          <PlotlyChart
+            data={[
+              {
+                type: "scattergl",
+                mode: "lines+markers",
+                name,
+                x: series.time,
+                y: series.values,
+                connectgaps: false,
+                marker: { size: 3 },
+                line: { width: 1.5 },
+              },
+            ]}
+            layout={{
+              autosize: true,
+              margin: { l: 85, r: 25, t: 25, b: 65 },
+              xaxis: {
+                title: { text: t("output.timeseriesXAxis") },
+                autorange: true,
+                zeroline: false,
+              },
+              yaxis: { title: { text: axis }, autorange: true, zeroline: false },
+              showlegend: false,
+              hovermode: "closest",
+              plot_bgcolor: readThemeColor("--card") ?? "transparent",
+              paper_bgcolor: readThemeColor("--card") ?? "transparent",
+              font: { color: readThemeColor("--foreground") ?? undefined },
+            }}
+            config={{
+              responsive: true,
+              displaylogo: false,
+              toImageButtonOptions: { format: "png", filename: `ambit-${series.name}` },
+            }}
+          />
+        </Card>
+      </ResizablePlot>
     </div>
   );
 }
@@ -116,7 +121,11 @@ function RawChannels({ series, initiallyOpen }: { series: AmbitSeries[]; initial
   );
 }
 
-export function OutputCellAmbitTimeseries({ data }: { data: unknown }) {
+export const OutputCellAmbitTimeseries = memo(function OutputCellAmbitTimeseries({
+  data,
+}: {
+  data: unknown;
+}) {
   const { t } = useTranslation("workbook");
   useIsDarkTheme();
   const traces = useMemo(() => decodeAmbitTraces(data), [data]);
@@ -127,48 +136,48 @@ export function OutputCellAmbitTimeseries({ data }: { data: unknown }) {
         const optical = trace.series.filter((series) => series.unit === "count");
         const environmental = trace.series.filter((series) => series.unit !== "count");
         return (
-          <section
-            key={index}
-            className="space-y-4"
-            aria-label={`${t("output.ambitTrace")} ${trace.label}`}
-          >
-            <h4 className="text-sm font-medium">
-              {t("output.ambitTrace")} {trace.label}
-            </h4>
-            {trace.problems.map((problem, i) => (
-              <InsetPanel key={i} className="text-muted-foreground text-xs">
-                {problem.series && <span className="font-medium">{problem.series}: </span>}
-                {t(`output.ambitProblems.${problem.reason}`)}
-              </InsetPanel>
-            ))}
-            {fluorescence.status === "available" ? (
-              <>
-                <AmbitSeriesChart series={fluorescence.series} />
-                <p className="text-muted-foreground text-xs">{t("output.ambitRatioExplanation")}</p>
-                {fluorescence.filledReferences > 0 && (
-                  <InsetPanel className="text-muted-foreground text-xs">
-                    {t("output.ambitReferenceFilled", { count: fluorescence.filledReferences })}
-                  </InsetPanel>
-                )}
-              </>
-            ) : optical.length > 0 ? (
-              <InsetPanel className="text-muted-foreground text-xs">
-                {t(`output.ambitRatioUnavailable.${fluorescence.status}`)}
-              </InsetPanel>
-            ) : null}
-            {environmental.map((series) => (
-              <AmbitSeriesChart key={series.name} series={series} />
-            ))}
-            {optical.length > 0 && (
-              <RawChannels
-                key={fluorescence.status}
-                series={optical}
-                initiallyOpen={fluorescence.status !== "available"}
-              />
-            )}
-          </section>
+          <LayoutSection id={"trace-" + index} key={index}>
+            <section className="space-y-4" aria-label={`${t("output.ambitTrace")} ${trace.label}`}>
+              <h4 className="text-sm font-medium">
+                {t("output.ambitTrace")} {trace.label}
+              </h4>
+              {trace.problems.map((problem, i) => (
+                <InsetPanel key={i} className="text-muted-foreground text-xs">
+                  {problem.series && <span className="font-medium">{problem.series}: </span>}
+                  {t(`output.ambitProblems.${problem.reason}`)}
+                </InsetPanel>
+              ))}
+              {fluorescence.status === "available" ? (
+                <>
+                  <AmbitSeriesChart series={fluorescence.series} />
+                  <p className="text-muted-foreground text-xs">
+                    {t("output.ambitRatioExplanation")}
+                  </p>
+                  {fluorescence.filledReferences > 0 && (
+                    <InsetPanel className="text-muted-foreground text-xs">
+                      {t("output.ambitReferenceFilled", { count: fluorescence.filledReferences })}
+                    </InsetPanel>
+                  )}
+                </>
+              ) : optical.length > 0 ? (
+                <InsetPanel className="text-muted-foreground text-xs">
+                  {t(`output.ambitRatioUnavailable.${fluorescence.status}`)}
+                </InsetPanel>
+              ) : null}
+              {environmental.map((series) => (
+                <AmbitSeriesChart key={series.name} series={series} />
+              ))}
+              {optical.length > 0 && (
+                <RawChannels
+                  key={fluorescence.status}
+                  series={optical}
+                  initiallyOpen={fluorescence.status !== "available"}
+                />
+              )}
+            </section>
+          </LayoutSection>
         );
       })}
     </div>
   );
-}
+});

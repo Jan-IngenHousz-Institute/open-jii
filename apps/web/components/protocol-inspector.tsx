@@ -118,53 +118,56 @@ export function useInspector(
             </div>
           );
         });
+  const checkPanel = (
+    <div
+      aria-live="polite"
+      className="bg-card max-h-[var(--check-limit,12rem)] shrink-0 space-y-1 overflow-y-auto px-3 py-2 text-xs"
+    >
+      {family === "multispeq" && checks && (
+        <label className="float-right ml-3 flex items-center gap-1.5 font-medium">
+          <input
+            type="checkbox"
+            className="accent-primary"
+            checked={checks.strict}
+            disabled={!checks.setStrict}
+            onChange={(e) => checks.setStrict?.(e.target.checked)}
+          />
+          {tr(checks.setStrict ? "strict" : "strictRequired")}
+        </label>
+      )}
+      {draft &&
+      draft.issues.length > 2 &&
+      draft.issues.every((i) => i.key === "clamp" || i.key === "device") ? (
+        <details>
+          <summary className="text-status-stale-foreground cursor-pointer font-medium">
+            {tr("deviceWaits")} ({draft.issues.length})
+          </summary>
+          {findings}
+        </details>
+      ) : typeof findings === "string" ? (
+        <span>{findings}</span>
+      ) : (
+        findings
+      )}
+      {draft && undo?.text === draft.text && (
+        <button
+          type="button"
+          className="text-primary ml-2 underline"
+          onClick={() => {
+            jump(undo.range, undo.old);
+            setUndo(undefined);
+          }}
+        >
+          {tr("undo")}
+        </button>
+      )}
+    </div>
+  );
   const inspector = (
     <>
-      <div
-        aria-live="polite"
-        className="bg-card max-h-48 shrink-0 space-y-1 overflow-y-auto px-3 py-2 text-xs"
-      >
-        {family === "multispeq" && checks && (
-          <label className="float-right ml-3 flex items-center gap-1.5 font-medium">
-            <input
-              type="checkbox"
-              className="accent-primary"
-              checked={checks.strict}
-              disabled={!checks.setStrict}
-              onChange={(e) => checks.setStrict?.(e.target.checked)}
-            />
-            {tr(checks.setStrict ? "strict" : "strictRequired")}
-          </label>
-        )}
-        {draft &&
-        draft.issues.length > 2 &&
-        draft.issues.every((i) => i.key === "clamp" || i.key === "device") ? (
-          <details>
-            <summary className="text-status-stale-foreground cursor-pointer font-medium">
-              {tr("deviceWaits")} ({draft.issues.length})
-            </summary>
-            {findings}
-          </details>
-        ) : typeof findings === "string" ? (
-          <span>{findings}</span>
-        ) : (
-          findings
-        )}
-        {draft && undo?.text === draft.text && (
-          <button
-            type="button"
-            className="text-primary ml-2 underline"
-            onClick={() => {
-              jump(undo.range, undo.old);
-              setUndo(undefined);
-            }}
-          >
-            {tr("undo")}
-          </button>
-        )}
-      </div>
+      {checkPanel}
       {slot ? createPortal(timeline, slot) : timeline}
     </>
   );
-  return { editorProps, inspector };
+  return { editorProps, inspector, checkPanel, timeline };
 }

@@ -1,10 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { PlotlyChart } from "~/components/charts/plotly-chart";
 import { useIsDarkTheme } from "~/hooks/useIsDarkTheme";
-import type { deviceTiming } from "~/lib/multispeq/scheduled-series";
-import { scheduledSeries } from "~/lib/multispeq/scheduled-series";
+import type { deviceTiming, ScheduledSeries } from "~/lib/multispeq/scheduled-series";
 
-import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import type { PlotData } from "@repo/ui/components/charts/types";
@@ -15,16 +13,15 @@ import {
 } from "@repo/ui/components/charts/utils";
 
 import { Timeline } from "../../protocol-timeline";
+import { ResizablePlot } from "./resizable-plot";
 
 export function ScheduledPlot({
-  data,
-  timing,
-  verified,
   hostMs,
+  series,
+  detailsOnly = false,
 }: {
-  data: unknown;
-  timing: RunTiming;
-  verified: boolean;
+  detailsOnly?: boolean;
+  series: ScheduledSeries;
   hostMs?: number;
 }) {
   const { t } = useTranslation("iot");
@@ -33,8 +30,19 @@ export function ScheduledPlot({
   const background = readThemeColor("--card");
   const axis = { gridcolor: chartGridColor(), zeroline: false };
   const [byIndex, setByIndex] = useState(false);
-  const { matched, positions, ledTrace, values, clock, unmatched, channels, plan, comparable } =
-    useMemo(() => scheduledSeries(data, timing, verified), [data, timing, verified]);
+  const {
+    matched,
+    positions,
+    ledTrace,
+    values,
+    clock,
+    unmatched,
+    channels,
+    plan,
+    comparable,
+    verified,
+    profile,
+  } = series;
   const summary = (
     <MeasuredTiming
       clock={clock}
@@ -49,6 +57,35 @@ export function ScheduledPlot({
         {summary}
         <p className="text-muted-foreground text-xs">{tWorkbook("output.timeseriesEmpty")}</p>
       </>
+    );
+  const status = (
+    <>
+      <span>
+        {values.length} · data_raw · {profile}
+      </span>
+      {!matched && (
+        <span role="status">
+          {verified ? t("iot.preview.indexOnly") : t("iot.preview.unverified")}
+          {unmatched > 0 && ` ${t("iot.preview.unmatched")} · ${unmatched}`}
+        </span>
+      )}
+    </>
+  );
+  const timeline = comparable && plan.records.length > 0 && (
+    <details>
+      <summary className="cursor-pointer text-sm">{t("iot.preview.title")}</summary>
+      <Timeline plan={plan} />
+    </details>
+  );
+  // If Timeseries already shows the raw samples, keep Timing focused on
+  // the measured intervals and the reason a time axis isn't available.
+  if (detailsOnly)
+    return (
+      <div className="space-y-2 text-xs">
+        {summary}
+        <div className="flex flex-wrap gap-2">{status}</div>
+        {timeline}
+      </div>
     );
   const timed = matched && !byIndex;
   const title = timed ? t("iot.preview.inferred") + " (ms)" : t("iot.preview.index");
@@ -95,57 +132,46 @@ export function ScheduledPlot({
         >
           {t("iot.preview.index")}
         </Button>
-        <span>
-          {values.length} · data_raw · {timing.profile}
-        </span>
-        {!matched && (
-          <span role="status">
-            {verified ? t("iot.preview.indexOnly") : t("iot.preview.unverified")}
-            {unmatched > 0 && ` ${t("iot.preview.unmatched")} · ${unmatched}`}
-          </span>
-        )}
+        {status}
       </div>
       {timed && plan.illuminationUs > 0 && (
         <p className="text-muted-foreground text-xs">{t("iot.preview.ledHold")}</p>
       )}
-      <div className="h-96">
-        <PlotlyChart
-          data={traces}
-          layout={{
-            autosize: true,
-            paper_bgcolor: background,
-            plot_bgcolor: background,
-            font: { color: readThemeColor("--foreground") },
-            showlegend: false,
-            margin: { l: 60, t: 16, r: 25, b: 54 },
-            xaxis: {
-              ...axis,
-              anchor: timed ? "y2" : "y",
-              automargin: true,
-              title: { text: title, standoff: 14 },
-              range: timed ? [0, plan.totalUs / 1000] : undefined,
-            },
-            yaxis: { ...axis, title: { text: "data_raw" }, domain: timed ? [0.26, 1] : [0, 1] },
-            // Plotly enumerates axis keys and reads their anchors, even for undefined values.
-            ...(timed && {
-              yaxis2: {
+      <ResizablePlot id="timing" height={384}>
+        <div className="h-full">
+          <PlotlyChart
+            data={traces}
+            layout={{
+              autosize: true,
+              paper_bgcolor: background,
+              plot_bgcolor: background,
+              font: { color: readThemeColor("--foreground") },
+              showlegend: false,
+              margin: { l: 60, t: 16, r: 25, b: 54 },
+              xaxis: {
                 ...axis,
-                title: { text: "LED" },
-                domain: [0, 0.16],
-                dtick: 1,
-                anchor: "x",
+                anchor: timed ? "y2" : "y",
+                automargin: true,
+                title: { text: title, standoff: 14 },
+                range: timed ? [0, plan.totalUs / 1000] : undefined,
               },
-            }),
-          }}
-          config={{ responsive: true, displaylogo: false }}
-        />
-      </div>
-      {comparable && plan.records.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm">{t("iot.preview.title")}</summary>
-          <Timeline plan={plan} />
-        </details>
-      )}
+              yaxis: { ...axis, title: { text: "data_raw" }, domain: timed ? [0.26, 1] : [0, 1] },
+              // Plotly enumerates axis keys and reads their anchors, even for undefined values.
+              ...(timed && {
+                yaxis2: {
+                  ...axis,
+                  title: { text: "LED" },
+                  domain: [0, 0.16],
+                  dtick: 1,
+                  anchor: "x",
+                },
+              }),
+            }}
+            config={{ responsive: true, displaylogo: false }}
+          />
+        </div>
+      </ResizablePlot>
+      {timeline}
     </div>
   );
 }

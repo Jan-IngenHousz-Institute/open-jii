@@ -113,7 +113,27 @@
       "mobile": "Mobile"
     }
   },
+  "layout": {
+    "fullscreen": "Fullscreen",
+    "exit": "Exit fullscreen",
+    "widen": "Widen cell",
+    "restore": "Restore width",
+    "showOutput": "View output",
+    "hideOutput": "Hide output",
+    "both": "Code and output",
+    "inspector": "Inspector",
+    "jsonHeight": "Resize JSON height",
+    "editorHeight": "Resize editor height",
+    "editorWidth": "Resize editor width",
+    "codeInspector": "Resize code and inspector",
+    "codeOutput": "Resize code and output",
+    "validation": "Resize validation and timing",
+    "timeline": "Resize timing preview",
+    "outline": "Resize workbook outline",
+    "chartHeight": "Resize chart height"
+  },
   "output": {
+    "tabTiming": "Timing",
     "label": "Output",
     "expand": "Expand output",
     "collapse": "Collapse output",

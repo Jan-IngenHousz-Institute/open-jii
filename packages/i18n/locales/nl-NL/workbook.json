@@ -108,7 +108,27 @@
       "mobile": "Mobiel"
     }
   },
+  "layout": {
+    "fullscreen": "Volledig scherm",
+    "exit": "Volledig scherm verlaten",
+    "widen": "Cel verbreden",
+    "restore": "Breedte herstellen",
+    "showOutput": "Uitvoer tonen",
+    "hideOutput": "Uitvoer verbergen",
+    "both": "Code en uitvoer",
+    "inspector": "Inspectie",
+    "jsonHeight": "Hoogte van JSON-weergave aanpassen",
+    "editorHeight": "Hoogte van editor aanpassen",
+    "editorWidth": "Breedte van editor aanpassen",
+    "codeInspector": "Breedte van code en inspectie aanpassen",
+    "codeOutput": "Hoogte van code en uitvoer aanpassen",
+    "validation": "Hoogte van validatie en timing aanpassen",
+    "timeline": "Hoogte van tijdlijn aanpassen",
+    "outline": "Breedte van blokkenlijst aanpassen",
+    "chartHeight": "Grafiekhoogte aanpassen"
+  },
   "output": {
+    "tabTiming": "Timing",
     "label": "Uitvoer",
     "expand": "Uitvoer uitvouwen",
     "collapse": "Uitvoer samenvouwen",

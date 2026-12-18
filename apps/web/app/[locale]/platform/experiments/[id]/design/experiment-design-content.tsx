@@ -210,6 +210,7 @@ export default function ExperimentDesignPage({ params }: ExperimentDesignPagePro
               </WorkbookEntitySavedProvider>
             ) : (
               <WorkbookEditor
+                workbookId={workbookId}
                 cells={versionedCells}
                 entitySnapshots={pinnedVersionData?.entitySnapshots}
                 onCellsChange={() => undefined}

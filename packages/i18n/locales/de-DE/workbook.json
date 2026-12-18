@@ -108,7 +108,27 @@
       "mobile": "Mobil"
     }
   },
+  "layout": {
+    "fullscreen": "Vollbild",
+    "exit": "Vollbild verlassen",
+    "widen": "Zelle verbreitern",
+    "restore": "Breite wiederherstellen",
+    "showOutput": "Ausgabe anzeigen",
+    "hideOutput": "Ausgabe ausblenden",
+    "both": "Code und Ausgabe",
+    "inspector": "Prüfbereich",
+    "jsonHeight": "Höhe der JSON-Ansicht ändern",
+    "editorHeight": "Editorhöhe ändern",
+    "editorWidth": "Editorbreite ändern",
+    "codeInspector": "Breite von Code und Prüfbereich ändern",
+    "codeOutput": "Höhe von Code und Ausgabe ändern",
+    "validation": "Höhe von Prüfung und Zeitplan ändern",
+    "timeline": "Zeitvorschau anpassen",
+    "outline": "Breite der Blockliste ändern",
+    "chartHeight": "Diagrammhöhe ändern"
+  },
   "output": {
+    "tabTiming": "Zeitplan",
     "label": "Ausgabe",
     "expand": "Ausgabe ausklappen",
     "collapse": "Ausgabe einklappen",

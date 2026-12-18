@@ -2,6 +2,9 @@ import type { RunTiming } from "@repo/api/domains/workbook/workbook-cells.schema
 import type { Occurrence, Schedule } from "@repo/multispeq-protocol/schedule";
 import { MODEL, PROFILE, schedule } from "@repo/multispeq-protocol/schedule";
 
+import type { MeasurementTimeseries, OutputRecord, ProtocolJson } from "./pipeline";
+import { scheduledLights } from "./scheduled-lights";
+
 interface DeviceTiming {
   markers: (number | null)[];
   spanMs?: number;
@@ -36,10 +39,7 @@ function measurement(data: unknown) {
       return Array.isArray(row.set) ? row.set.map(record) : [row];
     })
     // Firmware emits only the zero-based repeat index for a skipped block.
-    .filter(
-      (row) =>
-        !(Object.keys(row).length === 1 && Number.isSafeInteger(row.s) && Number(row.s) >= 0),
-    );
+    .filter((row) => !(counter(row.s) && Object.keys(row).length === 1));
   return { rows, multipleSets };
 }
 
@@ -108,12 +108,143 @@ export function deviceTiming(data: unknown): DeviceTiming {
   return clockFor(measurement(data));
 }
 
+const MAX_SLOTS = 100_000;
+
+// A detector-free pulse still costs a slot. Check the entire schedule before
+// expanding a single pulse, whether the x axis uses time or sample order.
+function withinPlotBudget(plan: Schedule) {
+  return plan.steps.reduce((n, step) => n + step.pulses * step.lights.length, 0) <= MAX_SLOTS;
+}
+
+function clockOnlyIssue({ rule }: Schedule["issues"][number]) {
+  return rule === "multispeq.clamp" || rule === "multispeq.device";
+}
+
+function indexedSchedule(code: unknown, plan: Schedule) {
+  // A clean plan gives the channel order however the blocks are written.
+  const issues = plan.issues.filter((issue) => !clockOnlyIssue(issue));
+  if (!issues.length) return plan;
+
+  // Only the missing-interval recovery below needs the _protocol_set_ shape.
+  if (!Array.isArray(code) || code.length !== 1) return;
+  const header = record(code[0]);
+  const blocks: unknown = header._protocol_set_;
+  if (!Array.isArray(blocks)) return;
+  if (
+    issues.some(
+      ({ rule, path }) => rule !== "multispeq.field.missing" || !path.includes("/pulse_distance/"),
+    )
+  )
+    return;
+
+  // RIDES 2.0 omits the last PAM interval. The scheduler skips that pulse
+  // train entirely. Use unit spacing to recover its channel order only.
+  // Never expose this copy to the clock, light overlays or timing preview.
+  const order = schedule([
+    {
+      ...header,
+      _protocol_set_: blocks.map((value: unknown) => {
+        const block = record(value);
+        if (!Array.isArray(block.pulses)) return block;
+        return { ...block, pulse_distance: block.pulses.map(() => 1) };
+      }),
+    },
+  ]);
+  if (order.issues.every(clockOnlyIssue)) return order;
+}
+
+function alignRows(rows: Record<string, unknown>[], records: Occurrence[]) {
+  const values: number[] = [];
+  let unmatched = Math.abs(rows.length - records.length);
+  rows.forEach((row, i) => {
+    const readings: unknown[] = Array.isArray(row.data_raw) ? row.data_raw : [];
+    const expected = records.at(i);
+    for (const v of readings) if (typeof v === "number" && Number.isFinite(v)) values.push(v);
+    if (!expected) return;
+    if (
+      (row.label ?? "") !== expected.label ||
+      // Firmware skips were removed by measurement(). Some imported rows
+      // also carry a repeat tag, which must agree with the schedule.
+      ("s" in row && row.s !== expected.repeat) ||
+      readings.length !== expected.samples ||
+      !readings.every(Number.isFinite) ||
+      (!Array.isArray(row.data_raw) && row.data_raw !== undefined)
+    ) {
+      unmatched++;
+    }
+  });
+  return { values, unmatched };
+}
+
+function occurrenceLabels(records: Occurrence[]) {
+  // The original Plotly view normalizes each occurrence independently, so a
+  // generated suffix must never reuse a label that another block already has.
+  const counts = new Map<string, number>();
+  for (const { label, samples } of records) {
+    if (samples) counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const used = new Set(records.map(({ label }) => label));
+  const next = new Map<string, number>();
+  return records.map(({ label, samples }) => {
+    if (!samples || (counts.get(label) ?? 0) < 2) return label;
+    let index = next.get(label) ?? 0;
+    let name: string;
+    do name = label ? `${label} #${index++}` : `#${++index}`;
+    while (used.has(name));
+    next.set(label, index);
+    used.add(name);
+    return name;
+  });
+}
+
+function plotSamples(plan: Schedule, values: number[], timed: boolean) {
+  const ledTrace = { x: [] as number[], y: [] as number[] };
+  function light(led: number, startUs: number, durationUs: number) {
+    if (led <= 0) return;
+    ledTrace.x.push(startUs / 1000, (startUs + durationUs) / 1000, NaN);
+    ledTrace.y.push(led, led, NaN);
+  }
+  const positions: number[] = [];
+  const channels: string[] = [];
+  const outputs: OutputRecord[] = [];
+  const labels = occurrenceLabels(plan.records);
+  plan.records.forEach((expected, i) => {
+    for (const step of plan.steps.slice(expected.first, expected.end)) {
+      const start = timed ? step.startUs : null;
+      if (start !== null && step.kind === "illumination")
+        for (const led of step.lights) light(led, start, step.durationUs);
+      if (step.kind !== "pulse") continue;
+      if (start !== null && step.lights.length === 1) light(step.lights[0], start, step.durationUs);
+      for (let p = 0; p < step.pulses; p++)
+        step.lights.forEach((led, k) => {
+          const slot =
+            start === null ? NaN : start + (p * step.lights.length + k) * step.intervalUs;
+          if (start !== null && step.lights.length > 1) light(led, slot, step.intervalUs);
+          if (led <= 0 || step.detectors[k] <= 0) return;
+          const timestamp_us = slot + step.intervalUs / 2;
+          outputs.push({
+            sub_protocol: labels[i],
+            phase_index: step.cycle,
+            pulse_index: p,
+            detector: step.detectors[k],
+            light: led,
+            timestamp_us,
+            value: values[outputs.length],
+          });
+          if (!timed) return;
+          positions.push(timestamp_us / 1000);
+          channels.push("LED " + led + " · D" + step.detectors[k]);
+        });
+    }
+  });
+  return { outputs, labels, ledTrace, positions, channels };
+}
+
 export function scheduledSeries(data: unknown, timing: RunTiming, verified: boolean) {
   const plan = schedule(timing.code);
   const input = measurement(data);
   const { rows } = input;
-  const comparable =
-    verified &&
+  const supported =
     timing.model === MODEL &&
     timing.profile === PROFILE &&
     Array.isArray(timing.code) &&
@@ -123,65 +254,43 @@ export function scheduledSeries(data: unknown, timing: RunTiming, verified: bool
     !plan.issues.some(
       (issue) => issue.rule === "multispeq.limit" || issue.rule === "multispeq.layout",
     );
-  // Bound the entire plot, including dark slots and LEDs without a detector.
-  const slots = plan.steps.reduce((n, step) => n + step.pulses * step.lights.length, 0);
-  const timed = comparable && !plan.partial && plan.issues.length === 0 && slots <= 100_000;
-  const ledTrace = { x: [] as number[], y: [] as number[] };
-  function light(led: number, startUs: number, durationUs: number) {
-    if (led <= 0) return;
-    ledTrace.x.push(startUs / 1000, (startUs + durationUs) / 1000, NaN);
-    ledTrace.y.push(led, led, NaN);
-  }
-  const values: number[] = [],
-    positions: number[] = [],
-    channels: string[] = [];
-  let unmatched = Math.abs(rows.length - plan.records.length);
-  rows.forEach((row, i) => {
-    const readings: unknown[] = Array.isArray(row.data_raw) ? row.data_raw : [];
-    const expected = plan.records[i];
-    for (const v of readings) if (typeof v === "number" && Number.isFinite(v)) values.push(v);
-    if (i >= plan.records.length) return;
-    if (
-      (row.label ?? "") !== expected.label ||
-      ("s" in row && row.s !== expected.repeat) ||
-      readings.length !== expected.samples ||
-      !readings.every(Number.isFinite) ||
-      (!Array.isArray(row.data_raw) && row.data_raw !== undefined)
-    ) {
-      unmatched++;
-      return;
-    }
-    if (!timed) return;
-    for (const step of plan.steps.slice(expected.first, expected.end)) {
-      const start = step.startUs;
-      if (start === null) continue;
-      if (step.kind === "illumination")
-        for (const led of step.lights) light(led, start, step.durationUs);
-      if (step.kind !== "pulse") continue;
-      if (step.lights.length === 1) light(step.lights[0], start, step.durationUs);
-      for (let p = 0; p < step.pulses; p++)
-        step.lights.forEach((led, k) => {
-          const slot = start + (p * step.lights.length + k) * step.intervalUs;
-          if (step.lights.length > 1) light(led, slot, step.intervalUs);
-          if (led <= 0 || step.detectors[k] <= 0) return;
-          positions.push((slot + step.intervalUs / 2) / 1000);
-          channels.push("LED " + led + " · D" + step.detectors[k]);
-        });
-    }
-  });
-  const aligned = comparable && unmatched === 0;
-  const clock = clockFor(input, aligned ? plan : undefined);
-  const matched = timed && unmatched === 0 && values.length === positions.length;
+  const timed = supported && verified && !plan.partial && !plan.issues.length;
+  const order = supported ? (timed ? plan : indexedSchedule(timing.code, plan)) : undefined;
+  const { values, unmatched } = alignRows(rows, (order ?? plan).records);
+  const comparable = supported && verified && !unmatched && (!order || order === plan);
+  const clock = clockFor(input, comparable ? plan : undefined);
+  const samples =
+    order && !unmatched && withinPlotBudget(order) ? plotSamples(order, values, timed) : undefined;
+  const aligned = samples?.outputs.length === values.length;
+  const matched = timed && aligned;
+  const figure: MeasurementTimeseries | undefined =
+    aligned && values.length
+      ? {
+          outputs: samples.outputs,
+          inputs: matched
+            ? scheduledLights(plan, timing.code as ProtocolJson[], samples.labels, rows)
+            : [],
+          totalDurationUs: matched ? plan.totalUs : 0,
+          unmatchedRecords: 0,
+        }
+      : undefined;
+
   return {
     matched,
-    comparable: aligned,
+    figure,
+    verified,
+    profile: timing.profile,
+    revision: timing.revision,
+    comparable,
     values,
-    positions,
-    ledTrace,
+    positions: samples?.positions ?? [],
+    ledTrace: samples?.ledTrace ?? { x: [], y: [] },
+    channels: samples?.channels ?? [],
     markers: clock.markers,
     clock,
-    channels,
     unmatched,
     plan,
   };
 }
+
+export type ScheduledSeries = ReturnType<typeof scheduledSeries>;

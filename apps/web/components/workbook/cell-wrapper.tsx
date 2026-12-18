@@ -26,6 +26,8 @@ import {
 } from "@repo/ui/components/tooltip";
 import { cn } from "@repo/ui/lib/utils";
 
+import { BlockActions, useBlockView } from "./block-layout";
+
 type ExecutionStatus = "idle" | "running" | "completed" | "error";
 
 function formatElapsed(ms: number): string {
@@ -69,6 +71,7 @@ interface CellWrapperProps {
   runDisabledReason?: string;
   headerBadges?: ReactNode;
   headerActions?: ReactNode;
+  layoutActions?: ReactNode;
   forceActionsVisible?: boolean;
   deleteIcon?: ReactNode;
   deleteLabel?: string;
@@ -93,6 +96,7 @@ export function CellWrapper({
   runDisabledReason,
   headerBadges,
   headerActions,
+  layoutActions,
   forceActionsVisible = false,
   deleteIcon,
   deleteLabel,
@@ -109,7 +113,8 @@ export function CellWrapper({
   // backend), so a cell whose host stores it stays open for them. One that keeps
   // the state here folds for anyone, which is how a read-only document is read.
   const isPersisted = onToggleCollapse !== undefined;
-  const canFold = !readOnly || !isPersisted;
+  const focused = useBlockView() !== "workbook";
+  const canFold = !focused && (!readOnly || !isPersisted);
   const collapsed = !canFold ? false : isPersisted ? isCollapsed : localCollapsed;
 
   const handleToggle = () => {
@@ -135,7 +140,7 @@ export function CellWrapper({
         />
 
         <div
-          className={`flex items-center gap-2 border-r border-t px-4 py-2 ${collapsed ? "rounded-lg border-b" : "rounded-t-lg"}`}
+          className={`flex flex-wrap items-center gap-2 border-r border-t px-4 py-2 ${collapsed ? "rounded-lg border-b" : "rounded-t-lg"}`}
           style={{
             backgroundColor: `color-mix(in srgb, ${accentColor} 4%, transparent)`,
             borderColor: "var(--border)",
@@ -183,7 +188,7 @@ export function CellWrapper({
 
           {headerBadges && <div className="flex shrink-0 items-center">{headerBadges}</div>}
 
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
             <div
               className={
                 forceActionsVisible
@@ -213,6 +218,8 @@ export function CellWrapper({
               )}
             </div>
 
+            {layoutActions}
+            <BlockActions />
             {executionStatus === "running" && (
               <div className="flex items-center gap-1.5">
                 <Loader2 className="text-status-published-foreground h-3.5 w-3.5 animate-spin" />

@@ -121,6 +121,124 @@ describe("createDefaultCell", () => {
   });
 });
 
+describe("WorkbookEditor — fullscreen", () => {
+  it.each([
+    createMarkdownCell(),
+    createProtocolCell(),
+    createMacroCell(),
+    createDefaultCell("command"),
+    createQuestionCell(),
+    createBranchCell(),
+    createOutputCell({ producedBy: "absent", data: { result: 30 } }),
+  ])("opens a standalone $type block without modifying the workbook", async (cell) => {
+    const user = userEvent.setup();
+    const { onCellsChange } = renderEditor({ cells: [cell], readOnly: true });
+    const open = screen.getByRole("button", { name: "layout.fullscreen" });
+    await user.click(open);
+    const dialog = screen.getByRole("dialog", { name: "layout.fullscreen" });
+    expect(within(dialog).getByRole("button", { name: "layout.exit" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(open).toHaveFocus();
+    expect(screen.queryByRole("dialog", { name: "layout.fullscreen" })).not.toBeInTheDocument();
+    expect(onCellsChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "running", isRunningAll: true, readOnly: false, shown: true },
+    { name: "idle", isRunningAll: false, readOnly: false, shown: false },
+    { name: "read-only", isRunningAll: true, readOnly: true, shown: false },
+  ])("offers Stop inside a fullscreen block only when $name allows it", async (state) => {
+    const user = userEvent.setup();
+    const onStopExecution = vi.fn();
+    renderEditor({
+      cells: [createMarkdownCell()],
+      isRunningAll: state.isRunningAll,
+      readOnly: state.readOnly,
+      onStopExecution,
+    });
+    await user.click(screen.getByRole("button", { name: "layout.fullscreen" }));
+    const dialog = screen.getByRole("dialog", { name: "layout.fullscreen" });
+    const stop = within(dialog).queryByRole("button", { name: "iot.workbookBar.stop" });
+    if (!state.shown) {
+      expect(stop).not.toBeInTheDocument();
+      return;
+    }
+    assertExists(stop, "Stop button not found in fullscreen block");
+    await user.click(stop);
+    expect(onStopExecution).toHaveBeenCalledOnce();
+    // Stopping does not leave fullscreen; the operator decides when to exit.
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it("leaves toast actions available and isolates new siblings until fullscreen closes", async () => {
+    const user = userEvent.setup();
+    const sheet = (more: boolean) => (
+      <div>
+        <WorkbookEditor
+          cells={[
+            createMarkdownCell({ id: "first" }),
+            ...(more ? [createMarkdownCell({ id: "later" })] : []),
+          ]}
+          onCellsChange={vi.fn()}
+          readOnly
+        />
+        <div data-testid="notifications">
+          <ol data-toast-viewport="" />
+        </div>
+      </div>
+    );
+    const { rerender } = render(sheet(false));
+    await user.click(screen.getByRole("button", { name: "layout.fullscreen" }));
+    rerender(sheet(true));
+    const later = screen.getByRole("button", { name: "layout.fullscreen" });
+    const hasInertParent = () => {
+      for (let node: HTMLElement | null = later; node; node = node.parentElement) {
+        if (node.inert) return true;
+      }
+      return false;
+    };
+    await waitFor(() => expect(hasInertParent()).toBe(true));
+    expect(screen.getByTestId("notifications").inert).toBeFalsy();
+    await user.keyboard("{Escape}");
+    expect(hasInertParent()).toBe(false);
+  });
+
+  it("temporarily expands a folded cell and restores it without saving edits", async () => {
+    const user = userEvent.setup();
+    const { onCellsChange } = renderEditor({
+      cells: [createMarkdownCell({ isCollapsed: true, content: "Field notes" })],
+    });
+    const open = screen.getByRole("button", { name: "layout.fullscreen" });
+    await user.click(open);
+    const dialog = screen.getByRole("dialog", { name: "layout.fullscreen" });
+    expect(within(dialog).getByRole("button", { name: "layout.exit" })).toHaveFocus();
+    expect(within(dialog).queryByRole("button", { name: "Collapse cell" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Expand cell" })).toBeInTheDocument();
+    expect(open).toHaveFocus();
+    expect(onCellsChange).not.toHaveBeenCalled();
+  });
+
+  it("allows read-only users to switch between source, paired and output views", async () => {
+    const user = userEvent.setup();
+    const source = createMacroCell();
+    const output = createOutputCell({ producedBy: source.id, data: { result: 30 } });
+    const { onCellsChange } = renderEditor({ cells: [source, output], readOnly: true });
+    const button = (name: string) => screen.getByRole("button", { name: "layout." + name });
+    expect(screen.getAllByRole("button", { name: "layout.fullscreen" })).toHaveLength(2);
+    await user.click(button("showOutput"));
+    expect(screen.getByRole("separator", { name: "layout.codeOutput" })).toBeInTheDocument();
+    await user.click(button("fullscreen"));
+    await user.click(button("both"));
+    await user.click(button("hideOutput"));
+    expect(screen.queryByRole("separator", { name: "layout.codeOutput" })).not.toBeInTheDocument();
+    await user.click(button("exit"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onCellsChange).not.toHaveBeenCalled();
+  });
+});
+
 describe("WorkbookEditor — empty state", () => {
   it("shows the empty workbook prompt and add buttons when not readOnly", () => {
     renderEditor();
