@@ -222,7 +222,8 @@ secret.
 Each key allows 100 requests. Its count goes back to zero only once a full
 minute has passed since the key's last allowed request, so this is not a budget
 of 100 requests every minute. A script that calls steadily, even once every few
-seconds, has its 101st request refused, and stays refused until it pauses.
+seconds, has its 101st request refused, and is refused until a minute has
+passed since its 100th.
 
 A refused request answers `429 Too Many Requests` with a `Retry-After` header
 that gives the wait in seconds. Refused requests do not restart the minute, so
@@ -230,6 +231,8 @@ waiting that long and sending the request again works. A script that makes more
 than 100 requests should do this on every call.
 
 ### Read an experiment's data from a notebook
+
+{/* NEEDS-LIVE-CHECK: run read_pages and read_export on dev with a personal API key against a table of at least 1,380 rows, and confirm Retry-After reaches the notebook through CloudFront. */}
 
 This Python recipe reads one table of an experiment with the `requests`
 library. It takes the key from the `OPENJII_API_KEY` environment variable, so
@@ -242,13 +245,17 @@ missing:
 
 - `read_pages` reads up to 1,000 rows per request, sorted by a column you name.
   Pages read without a sort have no fixed order, so they can repeat or skip
-  rows. It stops if a page before the last comes back short, or if it ends
-  with fewer rows than the table reported.
-- `read_export` starts an NDJSON export, checks on it every 10 seconds, and
-  downloads its files once it completes. It stops if the export fails or
-  expires, or if the files do not hold the number of rows the export counted.
+  rows. It reads until a page comes back short rather than trusting the
+  table's row count, which can lag behind data that arrived in the last few
+  minutes, and stops if it ends with fewer rows than that count.
+- `read_export` starts an NDJSON export, checks on it every 10 seconds for up
+  to an hour, and downloads its files once it completes. It stops if the export
+  fails, expires or is still running after that hour, or if the files do not
+  hold the number of rows the export counted.
 
-Neither returns part of a table. For a large table, the export spends far fewer
+Neither returns part of a table. Any other refusal stops the recipe with the
+server's message, such as a page too large for one response, which asks for a
+smaller `page_size`. For a large table, the export spends far fewer
 requests: one to start it, one per check, and one for its download links.
 
 ```python
@@ -261,6 +268,7 @@ import requests
 
 BASE_URL = "https://api.openjii.org/api/v1"
 MAX_RETRIES = 3
+EXPORT_DEADLINE_SECONDS = 3600
 
 session = requests.Session()
 session.headers["x-api-key"] = os.environ["OPENJII_API_KEY"]
@@ -277,35 +285,38 @@ def call(method, path, **kwargs):
 
     if response.status_code in (401, 403):
         raise PermissionError(f"Access denied: {response.status_code} {response.text}")
-    response.raise_for_status()
+    if not response.ok:
+        raise RuntimeError(f"{method} {path} failed: {response.status_code} {response.text}")
     return response.json()
 
 
 def read_pages(experiment_id, table, order_by, page_size=1000):
-    rows, page, total_pages, total_rows = [], 1, 1, 0
-    while page <= total_pages:
+    rows, page = [], 1
+    while True:
         # The read answers a list holding the one table asked for.
         [result] = call(
             "GET",
             f"/experiments/{experiment_id}/data",
             params={"tableName": table, "orderBy": order_by, "page": page, "pageSize": page_size},
         )
-        total_pages, total_rows = result["totalPages"], result["totalRows"]
         page_rows = result["data"]["rows"]
-        if page < total_pages and len(page_rows) < page_size:
-            raise RuntimeError(f"Page {page} of {total_pages} came back short")
         rows += page_rows
+        if len(page_rows) < page_size:
+            break
         page += 1
 
-    if len(rows) < total_rows:
-        raise RuntimeError(f"Read {len(rows)} of {total_rows} rows")
+    if len(rows) < result["totalRows"]:
+        raise RuntimeError(f"Read {len(rows)} of {result['totalRows']} rows")
     return rows
 
 
 def read_export(experiment_id, table):
     exports = f"/experiments/{experiment_id}/data/exports"
     export = call("POST", exports, json={"tableName": table, "format": "ndjson"})
+    deadline = time.monotonic() + EXPORT_DEADLINE_SECONDS
     while export["status"] in ("queued", "pending", "running"):
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"Export still {export['status']} after an hour")
         time.sleep(10)
         listed = call("GET", exports, params={"tableName": table})["exports"]
         export = next(e for e in listed if e["exportId"] == export["exportId"])
