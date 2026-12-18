@@ -176,6 +176,9 @@ export type {
   WriteCalibrationOptions,
 } from "./calibration/write-back.ts";
 
+export { readStoredCoefficients } from "./calibration/stored-coefficients.ts";
+export type { StoredCoefficients } from "./calibration/stored-coefficients.ts";
+
 // Capture procedures: the declared steps a calibration runs at a bench.
 export {
   runCaptureProcedure,

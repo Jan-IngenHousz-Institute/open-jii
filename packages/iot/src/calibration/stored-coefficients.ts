@@ -1,0 +1,42 @@
+import type { SensorFamily } from "../core/families.ts";
+import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { CALIBRATION_WRITERS } from "./write-back.ts";
+import type { CoefficientValue } from "./write-back.ts";
+
+export type StoredCoefficients = Record<string, Record<string, CoefficientValue>>;
+
+/**
+ * The blocks a unit reports its stored values for without a side effect. An Ambit's are only
+ * in its boot dump, which costs a reboot, so that family reads nothing here.
+ */
+const REPORTED_BLOCKS: Partial<Record<SensorFamily, readonly string[]>> = {
+  minipar: ["par"],
+};
+
+/**
+ * What the unit holds for each block it can report, by the same command and parser the
+ * write-back reads it back with. A block whose reply does not parse is left out.
+ */
+export async function readStoredCoefficients(
+  driver: IDeviceDriver,
+  family: SensorFamily,
+): Promise<StoredCoefficients> {
+  const stored: StoredCoefficients = {};
+
+  for (const block of REPORTED_BLOCKS[family] ?? []) {
+    const readback = CALIBRATION_WRITERS[family]?.blocks[block]?.readback;
+    if (readback === undefined) continue;
+
+    const result = await driver.execute(readback.command);
+    const parsed = result.success ? readback.parse(result.data) : null;
+    if (parsed === null) continue;
+
+    const coefficients: Record<string, CoefficientValue> = {};
+    for (const [name, value] of Object.entries(parsed)) {
+      if (value !== undefined) coefficients[name] = value;
+    }
+    stored[block] = coefficients;
+  }
+
+  return stored;
+}
