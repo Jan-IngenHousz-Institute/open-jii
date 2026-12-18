@@ -367,9 +367,13 @@ the matrix instead; a configurable per-organization dial is deferred.
 A device uses two of the five actions. The product calls `read` **Can view** and
 `manage` **Can edit**, and no device action needs `contribute`. Which action
 needs which level is the constant `DEVICE_ACTION_ACCESS` in
-`packages/api/src/domains/iot/device-actions.ts`. Every device route passes its
-row's level to `@CanAccess`, and the use cases that check device access inside
-read the same rows. The web asks `allowsDeviceAction`, which shows a control for
+`packages/api/src/domains/iot/device-actions.ts`. Apart from three kinds of
+route, every route that acts on one device passes its row's level to
+`@CanAccess`, and the use cases that check device access inside read the same
+rows. The three read no row on purpose: the collaborator routes check `share` in
+their use cases, removing a device from a group needs `contribute` on the group,
+and detaching one from an experiment is decided by access to the experiment.
+The web asks `allowsDeviceAction`, which shows a control for
 a `manage` row only when the caller's capabilities carry `canManage`. It accepts
 only the actions whose row needs no organization role, because capabilities
 carry none.
@@ -380,7 +384,7 @@ carry none.
 | Onboard, retire, reinstate, delete                                            | `onboard`, `retire`, `reinstate`, `delete`                                       | `manage` |                                                           |
 | Put in a device group                                                         | `addToGroup`                                                                     | `manage` |                                                           |
 | Issue, rotate or revoke the certificate                                       | `manageCredentials`                                                              | `manage` |                                                           |
-| Calibrate, approve, reject, record a write                                    | `calibrate`, `approveCalibration`, `rejectCalibration`, `writeCalibration`       | `manage` | `read` on the calibration, to calibrate                   |
+| Calibrate, approve, reject, record a write                                    | `calibrate`, `approveCalibration`, `rejectCalibration`, `writeCalibration`       | `manage` | `read` on the calibration, to calibrate or record a write |
 | Check a unit's firmware and configuration, write a configuration over a cable | `checkUnit`, `writeConfiguration`                                                | `manage` |                                                           |
 | Flash at the bench, install firmware from the phone                           | `flashAtBench`, `installFirmwareFromPhone`                                       | `manage` |                                                           |
 | Request or approve an over-the-air delivery                                   | `deliverOverTheAir`                                                              | `manage` | `owner` or `admin` in the holding organization            |
