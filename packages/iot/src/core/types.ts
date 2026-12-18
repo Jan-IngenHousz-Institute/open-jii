@@ -11,7 +11,7 @@ export type TransportType = "bluetooth-classic" | "ble" | "usb" | "web-bluetooth
  * Each driver declares which _abstract_ transport categories it supports.
  * Platform layers (web, React Native) map these to concrete adapters:
  *
- *   "bluetooth"  → Web Bluetooth (BLE)  / RN BLE / RN Bluetooth Classic
+ *   "bluetooth"  → Web Bluetooth (BLE)  / RN Bluetooth Classic
  *   "serial"     → Web Serial           / RN USB Serial
  *
  * This keeps the driver package platform-free while giving consumers
