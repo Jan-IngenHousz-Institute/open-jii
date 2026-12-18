@@ -140,7 +140,6 @@ describe("CalibrationRunDetail", () => {
     expect(screen.getByText("5.678")).toBeInTheDocument();
   });
 
-  // A reviewer approving a fit sees the inputs the script was given beside it.
   it("shows the settings the run was started with", async () => {
     server.mount(contract.iot.getCalibrationRun, {
       body: createCalibrationRunDetail({

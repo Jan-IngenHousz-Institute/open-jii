@@ -14,7 +14,6 @@ describe("CalibrationRunSettings", () => {
     expect(screen.getByText("1500")).toBeInTheDocument();
   });
 
-  // The fit read these exact values, so a reviewer checking it needs them unrounded.
   it("shows a number with every digit it was submitted with", () => {
     render(<CalibrationRunSettings settings={{ lamp_output: 1523.456789 }} />);
 
