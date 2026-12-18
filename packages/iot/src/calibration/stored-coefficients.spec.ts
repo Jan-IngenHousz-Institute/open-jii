@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AMBIT_COMMANDS } from "../driver/ambit/commands.ts";
-import { AmbitDriver } from "../driver/ambit/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
@@ -44,12 +42,13 @@ describe("readStoredCoefficients", () => {
     expect(await readStoredCoefficients(driver, "minipar")).toEqual({});
   });
 
-  it("does not reboot a family that cannot report its values any other way", async () => {
-    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+  // Any driver will do: the family alone decides that nothing is sent.
+  it("sends nothing for a family that cannot report its values without a reboot", async () => {
+    const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
     const transport = fakeConsole({});
     driver.initialize(transport);
 
     expect(await readStoredCoefficients(driver, "ambit")).toEqual({});
-    expect(transport.sent).not.toContain(AMBIT_COMMANDS.REBOOT);
+    expect(transport.sent).toEqual([]);
   });
 });
