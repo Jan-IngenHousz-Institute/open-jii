@@ -165,6 +165,19 @@ describe("RorOrganizationsService", () => {
       expect(result.error.code).toBe("ROR_UNAVAILABLE");
     });
 
+    it("logs a failed search without the text that was searched for", async () => {
+      const error = vi.spyOn(Logger.prototype, "error");
+      nock(ROR).get(SEARCH_PATH).query(true).reply(502);
+
+      await service.search("Nyankpala Farmers' Research Group");
+
+      const failed = error.mock.calls.find(
+        ([entry]) => (entry as { msg?: string }).msg === "ROR search failed",
+      );
+      expect(failed).toBeDefined();
+      expect(JSON.stringify(failed)).not.toMatch(/nyankpala/i);
+    });
+
     it("treats a timeout as unreachable", async () => {
       service.requestTimeoutMs = 50;
       nock(ROR).get(SEARCH_PATH).query(true).delay(500).reply(200, { items: [] });
