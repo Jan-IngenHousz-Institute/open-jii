@@ -81,9 +81,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    gates passed** or **Quality gates failed**. R² and NRMSE appear when the
    script supplies those numbers with the verdict. A chart appears when the
    result includes usable fitted-point data or vector coefficients.
-   Each failed check names the value it found beside its rule, such as a slope
-   of 24.5 outside 0.1 to 10, or an R² of 0.95 below the required 0.99. A reason
-   the calibration's own script writes shows as the script wrote it.
+   Each failed check names the value it found beside its rule. A block's own
+   quality checks show on its card, such as a slope of 24.5 outside 0.1 to 10,
+   or an R² of 0.95 below the required 0.99. A reason the calibration's own
+   script writes shows as the script wrote it. When a coefficient falls outside
+   the bounds the procedure declares, the run does not compute: the Review step
+   says the script did not produce coefficients and names each coefficient with
+   the value it reached and the bound it crossed, such as a slope of 24.5 above
+   the allowed maximum 10.
    Under each coefficient is its earlier value: the calibration on the platform
    for that block, or, when the platform has none, what the unit reported
    holding when it connected. Today only a MiniPAR reports its PAR
@@ -94,9 +99,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    shows the caution for almost any change. A caution never stops you
    approving.
    **Approve** applies the computed coefficients to the device's record,
-   replacing any earlier ones for the same block. If the coefficients fall
-   outside the bounds the procedure declares, approval is refused and the page
-   lists each check that failed.
+   replacing any earlier ones for the same block. If the procedure's bounds
+   changed after the run computed and its coefficients now fall outside them,
+   approval is refused and the page lists each check that failed, with the
+   value it found.
    **Reject** applies nothing and keeps the run on record. Only a run that
    produced coefficients can be approved: when no block did, the Review step says
    there is nothing to approve, and each block's card says why. Approving does
