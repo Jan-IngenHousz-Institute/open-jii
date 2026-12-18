@@ -53,9 +53,11 @@ bench and each simulated instrument, written from the instrument's firmware. The
 They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
 it, and the calibration sandbox that computes the fit. Prepare the database as above.
 
-Sign in first, while PostHog is still unset. Once PostHog points at the flag server, the sign-in
-setup fails its browser error check on the analytics calls the flag server does not answer. With
-`pnpm dev:fb` running, write the seed user's session to `.auth/seed.json`:
+Sign in first, while both keys are still the example value `phc_0000`, which both applications read
+as PostHog switched off. With any other web key the browser's analytics client starts and sends
+through `/ingest` to hosted PostHog, which fails a placeholder key, and the sign-in setup fails its
+browser error check on those calls. With `pnpm dev:fb` running, write the seed user's session to
+`.auth/seed.json`:
 
 ```sh
 pnpm --filter @repo/e2e exec playwright test --project setup
@@ -70,10 +72,10 @@ pnpm --filter calibration-sandbox dev   # computes the fit, at http://localhost:
 
 Point both applications at the flag server: set `POSTHOG_KEY` and `POSTHOG_HOST` in
 `apps/backend/.env`, and `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` in
-`apps/web/.env`. Each host is `http://127.0.0.1:3399`, and each key can be any placeholder, such as
-`phc_local`. The backend reaches the sandbox through `AWS_LAMBDA_CALIBRATION_SANDBOX_ENDPOINT`,
-whose local value `apps/calibration-sandbox/README.md` gives. `E2E_FLAG_SERVER_PORT` moves the flag
-server to another port. Start `pnpm dev:fb` again.
+`apps/web/.env`. Each host is `http://127.0.0.1:3399`, and each key can be any placeholder other
+than `phc_0000`, such as `phc_local`. The backend reaches the sandbox through
+`AWS_LAMBDA_CALIBRATION_SANDBOX_ENDPOINT`, whose local value `apps/calibration-sandbox/README.md`
+gives. `E2E_FLAG_SERVER_PORT` moves the flag server to another port. Start `pnpm dev:fb` again.
 
 Run the calibration specs one at a time, with the session from the first step and without the
 sign-in setup:
