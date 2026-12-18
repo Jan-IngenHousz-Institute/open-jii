@@ -168,4 +168,12 @@ run "loopback_redirects_stay_counted_beside_file_upload_routes" {
     ])
     error_message = "BlockCoreBodyRule must not block GenericRFI_Body while loopback redirects are counted on every route."
   }
+
+  assert {
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "BlockCoreBodyRule" && length(rule.action[0].block) == 1
+    ]) == 1
+    error_message = "BlockCoreBodyRule must still block while loopback redirects are counted on every route."
+  }
 }
