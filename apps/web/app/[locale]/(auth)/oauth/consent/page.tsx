@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import z from "zod";
 import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-consent";
 import { AuthBackground } from "~/components/auth/auth-background";
@@ -7,6 +7,8 @@ import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
 import { getOAuthConsentRequest, getVerifiedOAuthApp } from "~/lib/oauth-consent";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
+
+import { isKnownLocale } from "@repo/i18n/config";
 
 async function consentContent({
   locale,
@@ -66,6 +68,10 @@ export default async function OAuthConsentPage({
   searchParams: SearchParamsType;
 }) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const query = await searchParams;
   return (
     <>

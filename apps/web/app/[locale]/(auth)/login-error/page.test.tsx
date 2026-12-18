@@ -31,6 +31,19 @@ describe("LoginErrorPage", () => {
     return render(ui);
   };
 
+  it("renders not found for an unknown locale", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      LoginErrorPage({
+        params: Promise.resolve({ locale: "api" }),
+        searchParams: Promise.resolve({ error: "OAuthError" }),
+      }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+  });
+
   it("calls notFound when no error param is present", async () => {
     await LoginErrorPage({
       params: Promise.resolve({ locale: "en-US" }),

@@ -1,5 +1,5 @@
 import { render, screen } from "@/test/test-utils";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
 
@@ -16,6 +16,19 @@ describe("VerifyRequestPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(auth).mockResolvedValue(null);
+  });
+
+  it("renders not found for an unknown locale", async () => {
+    vi.mocked(notFound).mockImplementationOnce(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    await expect(
+      VerifyRequestPage({
+        params: Promise.resolve({ locale: "api" }),
+        searchParams: Promise.resolve({ provider: "email" }),
+      }),
+    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
   });
 
   it("redirects to home when no provider param", async () => {

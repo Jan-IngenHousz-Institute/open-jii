@@ -1,10 +1,11 @@
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import type { SearchParamsType } from "@/util/searchParams";
 import { MailCheck } from "lucide-react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AuthBackground } from "~/components/auth/auth-background";
 import { AuthHeroSection } from "~/components/auth/auth-hero-section";
 
+import { isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 export default async function VerifyRequestPage(props: {
@@ -12,6 +13,10 @@ export default async function VerifyRequestPage(props: {
   searchParams: SearchParamsType;
 }) {
   const { locale } = await props.params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const { t } = await initTranslations({
     locale,
     namespaces: ["common"],
