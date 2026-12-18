@@ -19,6 +19,9 @@ const TRUTH: MiniParTruth = {
   ],
 };
 
+/** The line the seed records the unit as holding, written and verified, so par and par_raw differ. */
+const HELD_LINE = { slope: 0.96, intercept: -1.08 };
+
 /** What the operator sets up at each point of the seeded sweep, in PAR. */
 const LIGHT_AT = new Map([
   ["a first light level", 400],
@@ -40,7 +43,7 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
   serialBench,
 }) => {
   const model = new BenchModel(2880);
-  const unit = new MiniParConsole("minipar-01", model.miniParSensor(TRUTH));
+  const unit = new MiniParConsole("minipar-01", model.miniParSensor(TRUTH), HELD_LINE);
   serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
 

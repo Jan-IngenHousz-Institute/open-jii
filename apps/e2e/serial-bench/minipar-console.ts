@@ -74,6 +74,12 @@ const BME_SETTERS = [
   "bme_set_temp_comp",
 ];
 
+/** The line the firmware keeps in flash: par = slope * par_raw + intercept. */
+export interface ParLine {
+  slope: number;
+  intercept: number;
+}
+
 interface ConsoleCommand {
   matches: (cmd: string) => boolean;
   run: (cmd: string) => string;
@@ -83,8 +89,8 @@ interface ConsoleCommand {
 export class MiniParConsole implements SimulatedUnit {
   private rx = "";
   private mode: "unknown" | "line" | "json" = "unknown";
-  private slope = f32(1);
-  private intercept = f32(0);
+  private slope: number;
+  private intercept: number;
   private name = "NoName";
   private readonly parCoefficients: number[];
 
@@ -149,16 +155,19 @@ export class MiniParConsole implements SimulatedUnit {
 
   /**
    * The unit stores the channel coefficients its sensor was built with, as if an earlier
-   * spectral calibration had written them, and the firmware's default line of slope 1 and
-   * intercept 0.
+   * spectral calibration had written them, and the line it holds when plugged in, which the
+   * firmware reloads from flash at boot. Without one it holds the firmware's default line.
    */
   constructor(
     readonly id: string,
     private readonly sensor: SpectralSensor,
+    heldLine: ParLine = { slope: 1, intercept: 0 },
   ) {
     this.parCoefficients = Array.from({ length: STORED_CHANNELS }, (_, index) =>
       f32(sensor.truth.channelCoefficients[index] ?? 0),
     );
+    this.slope = f32(heldLine.slope);
+    this.intercept = f32(heldLine.intercept);
   }
 
   /** What the unit holds now, at the float precision it stores. */

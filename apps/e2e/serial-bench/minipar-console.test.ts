@@ -160,6 +160,24 @@ describe("MiniParConsole", () => {
     );
   });
 
+  it("reads its PAR through the line it holds when plugged in, which par_raw leaves out", () => {
+    const bench = new BenchModel(11);
+    const unit = new MiniParConsole("minipar", bench.miniParSensor(TRUTH), {
+      slope: 0.96,
+      intercept: -1.08,
+    });
+    bench.setLight(400);
+
+    const parRaw = Number(lineOf(unit.receive("par_raw\n")));
+    const par = Number(lineOf(unit.receive("par\n")));
+
+    expect(par).toBeLessThan(parRaw - 10);
+    expect(par).toBeCloseTo(0.96 * parRaw - 1.08, 0);
+    expect(lineOf(unit.receive("get_cal_par\n"))).toBe("slope=0.960000,intercept=-1.080000");
+    expect(unit.stored.slope).toBe(Math.fround(0.96));
+    expect(unit.stored.intercept).toBe(Math.fround(-1.08));
+  });
+
   it("fails loudly on a command the firmware knows but the simulator does not answer", () => {
     const { unit } = unitOnBench();
 
