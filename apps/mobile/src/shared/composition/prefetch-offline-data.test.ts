@@ -63,6 +63,21 @@ describe("prefetchOfflineData", () => {
     expect(listRelated).toHaveBeenCalledTimes(2);
   });
 
+  it("gives each of two waiting restarts its own run", async () => {
+    const client = new QueryClient();
+    const release = holdNextList();
+
+    const first = prefetchOfflineData(client);
+    const restarts = [
+      prefetchOfflineData(client, undefined, { restart: true }),
+      prefetchOfflineData(client, undefined, { restart: true }),
+    ];
+    release();
+    await Promise.all([first, ...restarts]);
+
+    expect(listRelated).toHaveBeenCalledTimes(3);
+  });
+
   it("retries a partial refill for the next account without waiting out the previous run", async () => {
     const client = new QueryClient();
     await prefetchOfflineData(client);

@@ -25,6 +25,7 @@ vi.mock("~/shared/composition/prefetch-offline-data", () => ({ prefetchOfflineDa
 
 const LIST = ["experiments", "related"];
 const ROWS = [{ name: "Private trial" }];
+const UPDATE_RULE = ["contentful", "force-update", "en-US"];
 
 function clientWithSavedList() {
   const client = new QueryClient();
@@ -56,6 +57,16 @@ describe("claimOfflineData", () => {
     claimOfflineData(client, "other");
 
     expect(prefetchOfflineData).toHaveBeenCalledExactlyOnceWith(client, "other", { restart: true });
+  });
+
+  it("keeps content that is the same for every account", () => {
+    claimOfflineData(new QueryClient(), "owner");
+    const client = clientWithSavedList();
+    client.setQueryData(UPDATE_RULE, { minimumVersion: "2.0.0" });
+
+    claimOfflineData(client, "other");
+
+    expect(client.getQueryData(UPDATE_RULE)).toEqual({ minimumVersion: "2.0.0" });
   });
 
   it("keeps saved data when the same account signs in again", () => {

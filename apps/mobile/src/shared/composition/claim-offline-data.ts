@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 import { teardownFlow } from "~/features/measurement-flow/services/flow-actions";
 import { prefetchOfflineData } from "~/shared/composition/prefetch-offline-data";
 import { offlineDataOwner, recordOfflineDataOwner } from "~/shared/ui/offline-data-owner";
@@ -14,9 +14,15 @@ export function claimOfflineData(queryClient: QueryClient, userId: string): void
 
   if (owner) {
     teardownFlow();
-    void queryClient.resetQueries();
+    void queryClient.resetQueries({ predicate: isAccountData });
     void prefetchOfflineData(queryClient, userId, { restart: true });
   }
 
   recordOfflineDataOwner(userId);
+}
+
+// CMS content, such as the update rule the app must still enforce offline, is the
+// same for every account.
+function isAccountData(query: Query): boolean {
+  return query.queryKey[0] !== "contentful";
 }

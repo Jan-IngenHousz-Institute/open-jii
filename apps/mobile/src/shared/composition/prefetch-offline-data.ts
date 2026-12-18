@@ -16,7 +16,7 @@ const MIN_RERUN_INTERVAL_MS = 2 * 60 * 1000;
  * Prefetches all experiment data needed for offline use. Called after login and
  * (throttled) on foreground/reconnect so a precache left incomplete while
  * offline heals without a re-login. Concurrent calls share the in-flight run;
- * a restart waits it out instead, since a cache reset may have cancelled it.
+ * a restart waits until none is running, since a cache reset may have cancelled it.
  */
 export async function prefetchOfflineData(
   queryClient: QueryClient,
@@ -24,7 +24,7 @@ export async function prefetchOfflineData(
   options?: { throttle?: boolean; restart?: boolean },
 ): Promise<void> {
   if (options?.restart) {
-    if (inFlight) await inFlight;
+    while (inFlight) await inFlight;
     // The previous account's success must not hold back this account's retries.
     lastRunAt = 0;
   }
