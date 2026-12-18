@@ -172,6 +172,18 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    it("returns 400 for an external run with more run settings than the cap", async () => {
+      const params = Object.fromEntries(
+        Array.from({ length: 65 }, (_, index) => [`setting_${index}`, index]),
+      );
+
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createExternalCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, blocks: COMPUTED.blocks, params })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
     it("returns 404 for a run nobody recorded", async () => {
       const runId = crypto.randomUUID();
 

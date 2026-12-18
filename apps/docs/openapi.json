@@ -26733,7 +26733,9 @@
                   "params": {
                     "type": "object",
                     "propertyNames": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
                     },
                     "additionalProperties": {
                       "anyOf": [
@@ -27498,7 +27500,9 @@
                   "params": {
                     "type": "object",
                     "propertyNames": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
                     },
                     "additionalProperties": {
                       "anyOf": [

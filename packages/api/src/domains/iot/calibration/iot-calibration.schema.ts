@@ -294,11 +294,10 @@ export const zCalibrationRun = z.object({
 
 export const zCalibrationRunList = z.array(zCalibrationRun);
 
+const zCalibrationRunParamValue = z.union([z.number(), z.string().max(512), z.boolean()]);
+
 /** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
-export const zCalibrationRunParams = z.record(
-  z.string(),
-  z.union([z.number(), z.string().max(512), z.boolean()]),
-);
+export const zCalibrationRunParams = z.record(z.string(), zCalibrationRunParamValue);
 
 /**
  * One run with the readings and run settings it was computed from. They are what a fit can
@@ -310,10 +309,26 @@ export const zCalibrationRunDetail = zCalibrationRun.extend({
   params: zCalibrationRunParams.nullable(),
 });
 
+const RUN_PARAMS_MAX_KEYS = 64;
+const RUN_PARAMS_MAX_BYTES = 16_384;
+
+/**
+ * Run settings as a caller sends them. The caps sit here rather than on `zCalibrationRunParams`,
+ * which parses stored rows, so a row stored before a cap changed still reads back.
+ */
+const zCalibrationRunParamsInput = z
+  .record(z.string().min(1).max(64), zCalibrationRunParamValue)
+  .refine((params) => Object.keys(params).length <= RUN_PARAMS_MAX_KEYS, {
+    message: `At most ${RUN_PARAMS_MAX_KEYS} run settings`,
+  })
+  .refine((params) => JSON.stringify(params).length <= RUN_PARAMS_MAX_BYTES, {
+    message: `Run settings must serialise to at most ${RUN_PARAMS_MAX_BYTES} bytes`,
+  });
+
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   payload: zCalibrationRunPayload,
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
   // Absent for a family whose firmware names no unit, which the record then says.
@@ -337,7 +352,7 @@ export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   blocks: zCalibrationBlocks,
   payload: zCalibrationRunPayload.optional(),
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   postInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),

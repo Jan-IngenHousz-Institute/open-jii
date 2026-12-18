@@ -6,8 +6,10 @@ import {
   MAX_SERIES_CELL_TEXT,
   zCalibrationBlocks,
   zCalibrationOutputSchema,
+  zCalibrationRunParams,
   zCalibrationRunPayload,
   zCreateCalibrationRunBody,
+  zCreateExternalCalibrationRunBody,
   zFirmwareVersion,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
@@ -309,6 +311,82 @@ describe("zCreateCalibrationRunBody", () => {
       skippedSeries: [{ series: "led_sweep", reason: 'instrument "emit_ref" is not connected' }],
     });
     expect(result.success).toBe(true);
+  });
+
+  it("carries run settings as numbers, text and true or false", () => {
+    const result = zCreateCalibrationRunBody.safeParse({
+      ...body({}),
+      params: { lamp_output: 1523.456789, fixture_id: "FX-07", dark_corrected: true },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses run settings beyond the size cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses more run settings than the cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 65 }, (_, index) => [`setting_${index}`, index]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses a run setting with an empty or overlong name", () => {
+    const empty = zCreateCalibrationRunBody.safeParse({ ...body({}), params: { "": 1 } });
+    const overlong = zCreateCalibrationRunBody.safeParse({
+      ...body({}),
+      params: { ["x".repeat(65)]: 1 },
+    });
+
+    expect(empty.success).toBe(false);
+    expect(overlong.success).toBe(false);
+  });
+});
+
+describe("zCreateExternalCalibrationRunBody", () => {
+  const body = (params: Record<string, unknown>) => ({
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    definitionId: "22222222-2222-4222-8222-222222222222",
+    blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+    params,
+  });
+
+  it("carries run settings an external bench sends", () => {
+    const result = zCreateExternalCalibrationRunBody.safeParse(body({ fixture_id: "FX-07" }));
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses run settings beyond the size cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    const result = zCreateExternalCalibrationRunBody.safeParse(body(params));
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses a run setting with an overlong name", () => {
+    const result = zCreateExternalCalibrationRunBody.safeParse(body({ ["x".repeat(65)]: 1 }));
+    expect(result.success).toBe(false);
+  });
+});
+
+// Stored rows are parsed with the read shape; a cap there would fail every read of an older run.
+describe("zCalibrationRunParams", () => {
+  it("reads back stored run settings of any size", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 65 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    expect(zCalibrationRunParams.safeParse(params).success).toBe(true);
   });
 });
 
