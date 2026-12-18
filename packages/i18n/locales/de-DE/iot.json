@@ -819,7 +819,9 @@
         "writtenAt": "Geschrieben am {{date}}",
         "verificationTitle": "Prüfung mit den neuen Koeffizienten",
         "writeToDevice": "Auf das Gerät schreiben",
-        "skippedTitle": "Vom Messplatz übersprungene Schritte"
+        "skippedTitle": "Vom Messplatz übersprungene Schritte",
+        "writtenSerial": "Das beschriebene Gerät meldete die Seriennummer",
+        "writtenSerialNone": "Das beschriebene Gerät meldete keine Seriennummer."
       },
       "cta": {
         "calibrate": "Kalibrieren",
@@ -948,7 +950,18 @@
         "retryReport": "Schreibvorgang erneut aufzeichnen",
         "finishUnrecorded": "Ohne Aufzeichnung beenden",
         "reconnect": "Gerät erneut verbinden",
-        "pending": "noch nicht geschrieben"
+        "pending": "noch nicht geschrieben",
+        "registeredAs": "Registriert als",
+        "unitReports": "Das Gerät am Port meldet",
+        "unitReportsNone": "Das Gerät am Port meldet keine Seriennummer.",
+        "wrongUnit": "Das Gerät am Port meldet die Seriennummer {{reported}}, diese Koeffizienten gehören aber zu dem Gerät, das als {{expected}} registriert ist. Schließen Sie dieses Gerät an, um sie zu schreiben.",
+        "confirm": {
+          "title": "Auf {{name}} schreiben?",
+          "serial": "Seriennummer {{serial}}",
+          "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
+          "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
+          "action": "Schreiben"
+        }
       },
       "done": {
         "close": "Schließen",

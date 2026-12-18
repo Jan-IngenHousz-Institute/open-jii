@@ -62,6 +62,7 @@ export default function DeviceCalibrationContent() {
 
   const canManage = device.capabilities.canManage;
   const serialNumber = device.serialNumber;
+  const deviceName = device.name;
 
   function closeWizard() {
     setIsWizardOpen(false);
@@ -79,6 +80,7 @@ export default function DeviceCalibrationContent() {
         deviceId={deviceId}
         family={family}
         serialNumber={serialNumber}
+        deviceName={deviceName}
         writeSession={writeSession ?? undefined}
         onClose={closeWizard}
       />

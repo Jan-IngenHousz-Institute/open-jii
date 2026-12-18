@@ -44,7 +44,7 @@ export type UnitIdentity =
   | { kind: "match"; serial: string }
   | { kind: "mismatch"; reported: string; expected: string };
 
-function identifyUnit(reported: string | undefined, expected: string | null): UnitIdentity {
+export function identifyUnit(reported: string | undefined, expected: string | null): UnitIdentity {
   if (reported === undefined || reported.trim() === "") {
     return { kind: "unnamed" };
   }
@@ -56,6 +56,19 @@ function identifyUnit(reported: string | undefined, expected: string | null): Un
   return serialsMatch(reported, expected)
     ? { kind: "match", serial: reported }
     : { kind: "mismatch", reported, expected };
+}
+
+/** What the unit called itself, whether or not that matched; nothing for a unit that named none. */
+export function reportedSerialOf(unit: UnitIdentity | undefined): string | undefined {
+  switch (unit?.kind) {
+    case "reported":
+    case "match":
+      return unit.serial;
+    case "mismatch":
+      return unit.reported;
+    default:
+      return undefined;
+  }
 }
 
 function messageOf(error: unknown): string {
