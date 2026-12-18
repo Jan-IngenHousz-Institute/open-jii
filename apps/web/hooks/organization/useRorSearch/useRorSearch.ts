@@ -19,11 +19,11 @@ export type RorSearchState =
 
 /**
  * ROR search for what is typed, asked once the text has two characters and typing has
- * paused. Not retried: the backend already backs off a failed query.
+ * paused for `pauseMs`. Not retried: the backend already backs off a failed query.
  */
-export function useRorSearch(term: string): RorSearchState & { retry: () => void } {
+export function useRorSearch(term: string, pauseMs = 300): RorSearchState & { retry: () => void } {
   const { userId, isPending: isSessionPending } = usePrincipal();
-  const [debouncedTerm, isDebounced] = useDebounce(term.trim());
+  const [debouncedTerm, isDebounced] = useDebounce(term.trim(), pauseMs);
   const input = { query: debouncedTerm };
   const isAsked = debouncedTerm.length >= MIN_QUERY_LENGTH;
 

@@ -1,0 +1,9 @@
+import type { RorRecord } from "../../../common/modules/ror/services/organizations/organizations.types";
+import type { Result } from "../../../common/utils/fp-utils";
+
+export const ROR_PORT = Symbol("USERS_ROR_PORT");
+
+export interface RorPort {
+  /** Any status; failure is 404 for an identifier ROR does not know, 503 when unreachable. */
+  getOrganization(rorId: string): Promise<Result<RorRecord>>;
+}

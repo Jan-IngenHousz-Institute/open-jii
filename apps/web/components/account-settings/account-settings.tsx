@@ -2,9 +2,13 @@
 
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { useGetUserProfile } from "~/hooks/profile/useGetUserProfile/useGetUserProfile";
+import { useSetAffiliationFromRor } from "~/hooks/profile/useSetAffiliationFromRor/useSetAffiliationFromRor";
 import { parseApiError } from "~/util/apiError";
 
-import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
+import type {
+  CreateUserProfileBody,
+  SetAffiliationFromRorBody,
+} from "@repo/api/domains/user/user.schema";
 import { zProfileCountry } from "@repo/api/domains/user/user.schema";
 import type { User } from "@repo/auth/types";
 import { useTranslation } from "@repo/i18n";
@@ -101,6 +105,9 @@ function AccountSettingsContent({
       toast({ description: t("settings.saved") });
     },
   });
+  // Its own toasts; the pick shares the save's pending state, so no other editor saves meanwhile.
+  const { mutateAsync: setAffiliationFromRor, isPending: isPicking } = useSetAffiliationFromRor();
+  const isSaving = isPending || isPicking;
 
   // Each save sends only the fields it changed, so it leaves the others as another save stored
   // them. Interests and links go as whole lists with the list the edit started from, and the
@@ -152,6 +159,10 @@ function AccountSettingsContent({
     await saveProfile(fields);
   };
 
+  const pickAffiliation = async (pick: SetAffiliationFromRorBody) => {
+    await setAffiliationFromRor(pick);
+  };
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       {/* Turning read-only remounts the cards that hold editors, so none stays open with a draft. */}
@@ -161,7 +172,7 @@ function AccountSettingsContent({
         email={email}
         onSaveName={saveName}
         onSaveAvatarUrl={saveAvatarUrl}
-        isPending={isPending}
+        isPending={isSaving}
         readOnly={readOnly}
       />
       <ProfileInformationCard
@@ -169,7 +180,8 @@ function AccountSettingsContent({
         profile={profile}
         onSaveBio={saveBio}
         onSaveFields={saveFields}
-        isPending={isPending}
+        onPickAffiliation={pickAffiliation}
+        isPending={isSaving}
         readOnly={readOnly}
       />
       <MemberOfCard readOnly={readOnly} />

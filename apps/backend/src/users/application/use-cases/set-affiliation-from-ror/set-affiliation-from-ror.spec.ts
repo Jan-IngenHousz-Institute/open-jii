@@ -1,0 +1,155 @@
+import { StatusCodes } from "http-status-codes";
+
+import { eq, profiles } from "@repo/database";
+
+import type { RorRecord } from "../../../../common/modules/ror/services/organizations/organizations.types";
+import { ErrorCodes } from "../../../../common/utils/error-codes";
+import {
+  AppError,
+  assertFailure,
+  assertSuccess,
+  failure,
+  success,
+} from "../../../../common/utils/fp-utils";
+import { TestHarness } from "../../../../test/test-harness";
+import { ROR_PORT } from "../../../core/ports/ror.port";
+import type { RorPort } from "../../../core/ports/ror.port";
+import { SetAffiliationFromRorUseCase } from "./set-affiliation-from-ror";
+
+const ROR_ID = "00cb23x68";
+const NAME = "Kwame Nkrumah University of Science and Technology";
+
+function record(overrides: { name?: string; status?: string } = {}): RorRecord {
+  return {
+    organization: {
+      rorId: ROR_ID,
+      name: overrides.name ?? NAME,
+      location: "Kumasi, Ghana",
+      fill: { type: "university", location: "Kumasi, Ghana", website: "https://www.knust.edu.gh/" },
+    },
+    status: overrides.status ?? "active",
+  };
+}
+
+describe("SetAffiliationFromRorUseCase", () => {
+  const testApp = TestHarness.App;
+  let useCase: SetAffiliationFromRorUseCase;
+  let port: RorPort;
+  let userId: string;
+
+  const offer = (read: RorRecord = record()) =>
+    vi.spyOn(port, "getOrganization").mockResolvedValue(success(read));
+
+  const row = async () => {
+    const [stored] = await testApp.database
+      .select({ affiliation: profiles.affiliation, affiliationRor: profiles.affiliationRor })
+      .from(profiles)
+      .where(eq(profiles.userId, userId));
+    return stored;
+  };
+
+  beforeAll(async () => {
+    await testApp.setup();
+  });
+
+  beforeEach(async () => {
+    await testApp.beforeEach();
+    useCase = testApp.module.get(SetAffiliationFromRorUseCase);
+    port = testApp.module.get<RorPort>(ROR_PORT);
+    userId = await testApp.createTestUser({});
+    await testApp.database
+      .update(profiles)
+      .set({ affiliation: "Typed by hand" })
+      .where(eq(profiles.userId, userId));
+  });
+
+  afterEach(() => {
+    testApp.afterEach();
+  });
+
+  afterAll(async () => {
+    await testApp.teardown();
+  });
+
+  it("writes ROR's name and the identifier from its own read of an active record", async () => {
+    const read = offer();
+
+    const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: NAME });
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ affiliation: NAME, affiliationRor: ROR_ID });
+    expect(read).toHaveBeenCalledWith(ROR_ID);
+    expect(await row()).toEqual({ affiliation: NAME, affiliationRor: ROR_ID });
+  });
+
+  it("takes a name exactly as long as an affiliation holds", async () => {
+    const name = "x".repeat(200);
+    offer(record({ name }));
+
+    const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: name });
+
+    assertSuccess(result);
+    expect(await row()).toEqual({ affiliation: name, affiliationRor: ROR_ID });
+  });
+
+  it.each(["inactive", "withdrawn"])(
+    "refuses a record that is %s and writes nothing",
+    async (status) => {
+      offer(record({ status }));
+
+      const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: NAME });
+
+      assertFailure(result);
+      expect(result.error).toMatchObject({
+        statusCode: StatusCodes.BAD_REQUEST,
+        code: ErrorCodes.ROR_RECORD_NOT_ACTIVE,
+      });
+      expect(await row()).toEqual({ affiliation: "Typed by hand", affiliationRor: null });
+    },
+  );
+
+  it.each([
+    [
+      "not found",
+      AppError.notFound("ROR has no such record", ErrorCodes.ROR_RECORD_NOT_FOUND),
+      StatusCodes.NOT_FOUND,
+    ],
+    [
+      "unavailable",
+      AppError.unavailable("ROR could not be reached", ErrorCodes.ROR_UNAVAILABLE),
+      StatusCodes.SERVICE_UNAVAILABLE,
+    ],
+  ])("passes a %s read through and writes nothing", async (_, error, statusCode) => {
+    vi.spyOn(port, "getOrganization").mockResolvedValue(failure(error));
+
+    const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: NAME });
+
+    assertFailure(result);
+    expect(result.error).toMatchObject({ statusCode, code: error.code });
+    expect(await row()).toEqual({ affiliation: "Typed by hand", affiliationRor: null });
+  });
+
+  it("refuses with 409 a name other than the one the caller was shown, and writes nothing", async () => {
+    offer(record({ name: "KNUST" }));
+
+    const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: NAME });
+
+    assertFailure(result);
+    expect(result.error).toMatchObject({
+      statusCode: StatusCodes.CONFLICT,
+      code: ErrorCodes.ROR_RECORD_CHANGED,
+    });
+    expect(await row()).toEqual({ affiliation: "Typed by hand", affiliationRor: null });
+  });
+
+  it("refuses a name longer than an affiliation holds, and writes nothing", async () => {
+    const name = "x".repeat(201);
+    offer(record({ name }));
+
+    const result = await useCase.execute(userId, { rorId: ROR_ID, shownName: name });
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+    expect(await row()).toEqual({ affiliation: "Typed by hand", affiliationRor: null });
+  });
+});

@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { Check, Pencil, X } from "lucide-react";
-import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactNode } from "react";
+import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 
@@ -10,6 +10,7 @@ import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Card } from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
+import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 import { Textarea } from "@repo/ui/components/textarea";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -24,8 +25,29 @@ interface BaseProps {
   icon?: LucideIcon;
   emphasized?: boolean;
   readOnly?: boolean;
-  /** Shown beside the value and outside the line that opens the editor, such as a link. */
-  adornment?: ReactNode;
+  /**
+   * Shown beside the value and outside the line that opens the editor, such as a link. `null`
+   * keeps a place for one that may come, so the line is not rebuilt when it does.
+   */
+  adornment?: ReactNode | null;
+  /** Drawn under the box while it is edited, in a popover anchored to it. */
+  suggestions?: (editor: FieldSuggestions) => ReactNode;
+}
+
+/** What a field's suggestions need to draw and act while its editor is open. */
+export interface FieldSuggestions {
+  /** What the box holds. */
+  text: string;
+  /** Whether the person has typed since the editor opened. */
+  hasTyped: boolean;
+  anchorRef: RefObject<HTMLInputElement | null>;
+  /** For the list's popover content, so an Escape that closes the list leaves the editor open. */
+  onEscapeKeyDown: (event: Event) => void;
+  /** Saves the typed text, as Enter and the tick do. */
+  save: () => void;
+  /** Closes the editor and puts focus back on the line. */
+  finish: () => void;
+  isPending: boolean;
 }
 
 type InlineEditableProfileFieldProps = BaseProps &
@@ -50,14 +72,21 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     emphasized = false,
     readOnly = false,
     adornment,
+    suggestions,
   } = props;
   const { t } = useTranslation("account");
   const inputId = useId();
   const errorId = useId();
   const openerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // The Escape that closed an open list, which the box then leaves alone.
+  const listEscape = useRef<Event | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editedValue, setEditedValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [hasTyped, setHasTyped] = useState(false);
+  const [isListOpen, setIsListOpen] = useState(false);
   const returnFocus = useRef(false);
   const isEmpty = !value?.trim();
   const displayValue = isEmpty ? emptyValue : value;
@@ -69,15 +98,23 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     }
   }, [isEditing]);
 
+  // A save turns the box off, which takes its focus; a failed one gives it back.
+  useEffect(() => {
+    if (isEditing && !isPending) (multiline ? textareaRef : inputRef).current?.focus();
+  }, [isEditing, isPending, multiline]);
+
   const startEditing = () => {
     setEditedValue(value ?? "");
     setError(null);
+    setHasTyped(false);
+    setIsListOpen(false);
     setIsEditing(true);
   };
 
   const closeEditor = (focusOpener: boolean) => {
     setEditedValue("");
     setError(null);
+    setIsListOpen(false);
     returnFocus.current = focusOpener;
     setIsEditing(false);
   };
@@ -122,13 +159,22 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
 
   // Only focus leaving the editor closes it; moving between the text and its buttons does not.
   const handleBlur = (event: FocusEvent) => {
+    // Turning the box off while a save runs takes its focus; that is not leaving.
+    if (isPending) return;
     if (event.currentTarget.contains(event.relatedTarget)) return;
     closeEditor(false);
   };
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     setEditedValue(event.target.value);
+    setHasTyped(true);
     setError(null);
+    if (suggestions) setIsListOpen(event.target.value.length > 0);
+  };
+
+  const handleListEscape = (event: Event) => {
+    // A list already closing still hears Escape while it animates out.
+    if (isListOpen) listEscape.current = event;
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -138,7 +184,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
       event.preventDefault();
       void saveValue();
     }
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && event.nativeEvent !== listEscape.current) {
       event.preventDefault();
       closeEditor(true);
     }
@@ -178,6 +224,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     <Textarea
       id={inputId}
       value={editedValue}
+      ref={textareaRef}
       onChange={(event) => setEditedValue(event.target.value)}
       placeholder={placeholder}
       disabled={isPending}
@@ -187,6 +234,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   ) : (
     <Input
       id={inputId}
+      ref={inputRef}
       value={editedValue}
       onChange={handleInputChange}
       placeholder={placeholder ?? (Icon ? emptyValue : undefined)}
@@ -198,6 +246,28 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     />
   );
 
+  const body =
+    suggestions && !multiline ? (
+      <Popover open={isListOpen} onOpenChange={setIsListOpen}>
+        <PopoverAnchor asChild>{field}</PopoverAnchor>
+        {errorLine}
+        {suggestions({
+          text: editedValue,
+          hasTyped,
+          anchorRef: inputRef,
+          onEscapeKeyDown: handleListEscape,
+          save: () => void saveValue(),
+          finish: () => closeEditor(true),
+          isPending,
+        })}
+      </Popover>
+    ) : (
+      <>
+        {field}
+        {errorLine}
+      </>
+    );
+
   if (isEditing && Icon) {
     return (
       <Card className="gap-0 p-3" onBlur={handleBlur}>
@@ -207,8 +277,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
             <label htmlFor={inputId} className="sr-only">
               {label}
             </label>
-            {field}
-            {errorLine}
+            {body}
           </div>
           <div className="flex shrink-0 gap-2">{actions}</div>
         </div>
@@ -223,8 +292,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
           {label}
         </label>
         <div className="mt-2 space-y-2">
-          {field}
-          {errorLine}
+          {body}
           <div className="flex justify-end gap-2">{actions}</div>
         </div>
       </Card>
@@ -296,12 +364,12 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     </Button>
   );
 
-  if (!adornment) return line;
+  if (adornment === undefined) return line;
 
   return (
     <div className="flex items-center gap-2">
-      <div className="min-w-0">{line}</div>
-      <div className="shrink-0">{adornment}</div>
+      <div className={adornment ? "min-w-0" : "min-w-0 flex-1"}>{line}</div>
+      {adornment ? <div className="shrink-0">{adornment}</div> : null}
     </div>
   );
 }

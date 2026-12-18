@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { BriefcaseBusiness } from "lucide-react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { zProfilePosition } from "@repo/api/domains/user/user.schema";
+import { PopoverContent } from "@repo/ui/components/popover";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
 
@@ -435,5 +437,189 @@ describe("InlineEditableProfileField with an icon and a schema", () => {
       expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();
       expect(onSave).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("InlineEditableProfileField with suggestions", () => {
+  /** A stand-in list: what the field hands it, and buttons for its two actions. */
+  function setup(onSave = vi.fn().mockResolvedValue(undefined)) {
+    render(
+      <InlineEditableProfileField
+        icon={BriefcaseBusiness}
+        label="Position"
+        value="Lab manager"
+        emptyValue="Add your position"
+        schema={zProfilePosition}
+        maxLength={120}
+        onSave={onSave}
+        suggestions={(editor) => (
+          <PopoverContent
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onEscapeKeyDown={editor.onEscapeKeyDown}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <p>{`Suggested for ${editor.text}${editor.hasTyped ? ", typed" : ""}`}</p>
+            <button type="button" onClick={editor.save}>
+              keep
+            </button>
+            <button type="button" onClick={editor.finish}>
+              done
+            </button>
+          </PopoverContent>
+        )}
+      />,
+    );
+    return { onSave, user: userEvent.setup() };
+  }
+
+  const list = () => screen.queryByRole("dialog");
+  const openList = () => screen.getByRole("dialog");
+  const box = () => screen.getByLabelText("Position");
+
+  it("opens its list when the person types, handing it the text", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    expect(list()).toBeNull();
+
+    await user.type(box(), "s");
+
+    expect(within(openList()).getByText("Suggested for Lab managers, typed")).toBeVisible();
+  });
+
+  it("closes the list on the first Escape and the editor on the second", async () => {
+    const { user, onSave } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.type(box(), "s");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(list()).toBeNull());
+    expect(box()).toHaveValue("Lab managers");
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Position")).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("stays open for a press in the list", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.type(box(), "s");
+
+    await user.click(screen.getByText("Suggested for Lab managers, typed"));
+
+    expect(box()).toHaveFocus();
+    expect(list()).toBeVisible();
+  });
+
+  it("saves the typed text when the list asks, and closes onto the line when it finishes", async () => {
+    const { user, onSave } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.type(box(), "s");
+
+    await user.click(screen.getByRole("button", { name: "keep" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("Lab managers"));
+    await waitFor(() => expect(screen.queryByLabelText("Position")).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.type(box(), "s");
+    await user.click(screen.getByRole("button", { name: "done" }));
+
+    expect(screen.queryByLabelText("Position")).toBeNull();
+    expect(screen.getByRole("button", { name: /Lab manager/ })).toHaveFocus();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no list without the prop", async () => {
+    const user = userEvent.setup();
+    renderField({ value: "Loves plants" });
+
+    await user.click(screen.getByRole("button"));
+    await user.type(screen.getByRole("textbox"), "s");
+
+    expect(list()).toBeNull();
+  });
+});
+
+describe("InlineEditableProfileField when a save fails while its box is off", () => {
+  /** A page's save: pending until the test lets it fail. */
+  function Page({ multiline }: { multiline: boolean }) {
+    const [isPending, setIsPending] = useState(false);
+    const onSave = () => {
+      setIsPending(true);
+      return new Promise<void>((_, reject) => {
+        failSave = () => {
+          setIsPending(false);
+          reject(new Error("offline"));
+        };
+      });
+    };
+    return (
+      <InlineEditableProfileField
+        label="Bio"
+        value="old"
+        emptyValue="Not set"
+        onSave={onSave}
+        isPending={isPending}
+        multiline={multiline}
+      />
+    );
+  }
+  let failSave = () => undefined as void;
+
+  it.each([
+    ["a single-line field", false],
+    ["a multi-line field", true],
+  ])("keeps %s open with the text, and focuses the box again", async (_, multiline) => {
+    const user = userEvent.setup();
+    render(<Page multiline={multiline} />);
+    await user.click(screen.getByRole("button"));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "typed");
+    await user.click(screen.getByRole("button", { name: "settings.save" }));
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeDisabled());
+
+    // A browser takes focus from a box that is turned off; here it goes somewhere outside.
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    act(() => elsewhere.focus());
+    elsewhere.remove();
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+    await act(async () => {
+      failSave();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+    expect(screen.getByRole("textbox")).toHaveValue("typed");
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+});
+
+describe("InlineEditableProfileField line with an adornment", () => {
+  const field = (adornment?: React.ReactNode) => (
+    <InlineEditableProfileField
+      label="Affiliation"
+      value="KNUST"
+      emptyValue="Not set"
+      onSave={vi.fn()}
+      adornment={adornment}
+    />
+  );
+
+  it("is the line alone when no adornment is passed", () => {
+    const { container } = render(field());
+
+    expect(container.firstElementChild).toBe(screen.getByRole("button"));
+  });
+
+  it("keeps the focused line, the same element, when an adornment arrives in its place", () => {
+    const { rerender } = render(field(null));
+    const opener = screen.getByRole("button");
+    act(() => opener.focus());
+
+    rerender(field(<a href="https://ror.org/00cb23x68">ROR</a>));
+
+    expect(screen.getByRole("link", { name: "ROR" })).toBeVisible();
+    expect(screen.getByRole("button")).toBe(opener);
+    expect(opener).toHaveFocus();
   });
 });

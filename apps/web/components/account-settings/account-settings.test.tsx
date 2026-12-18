@@ -78,14 +78,22 @@ vi.mock("./profile-information-card", () => ({
     profile,
     onSaveBio,
     onSaveFields,
+    onPickAffiliation,
+    isPending,
     readOnly,
   }: {
     profile: EditableProfile;
     onSaveBio: (bio: string) => Promise<void>;
     onSaveFields: (fields: ProfileFieldsUpdate) => Promise<void>;
+    onPickAffiliation: (pick: { rorId: string; shownName: string }) => Promise<void>;
+    isPending?: boolean;
     readOnly?: boolean;
   }) => (
-    <div data-testid="profile-information-card" data-readonly={String(!!readOnly)}>
+    <div
+      data-testid="profile-information-card"
+      data-readonly={String(!!readOnly)}
+      data-pending={String(!!isPending)}
+    >
       {/* Stands in for an open editor's draft, which lives in the card's own state. */}
       <input aria-label="draft" />
       <span data-testid="firstName">{profile.firstName}</span>
@@ -106,6 +114,16 @@ vi.mock("./profile-information-card", () => ({
       </button>
       <button type="button" onClick={() => onSaveBio("Updated bio").catch(saveRejected)}>
         save-bio
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onPickAffiliation({ rorId: "00cb23x68", shownName: "Kwame Nkrumah University" }).catch(
+            saveRejected,
+          )
+        }
+      >
+        pick-affiliation
       </button>
       {Object.entries(fieldEdits).map(([field, value]) => (
         <button
@@ -258,6 +276,21 @@ describe("<AccountSettings />", () => {
 
     await waitFor(() => expect(spy.called).toBe(true));
     expect(spy.body).toEqual({ [field]: value });
+  });
+
+  it("sends a pick, and holds every editor of the card off while it runs", async () => {
+    mountGetProfile();
+    const pick = server.mount(contract.users.setAffiliationFromRor, { delay: "infinite" });
+    const user = userEvent.setup();
+    render(<AccountSettings user={signedInUser} />);
+    const card = await screen.findByTestId("profile-information-card");
+    expect(card).toHaveAttribute("data-pending", "false");
+
+    await user.click(within(card).getByRole("button", { name: "pick-affiliation" }));
+
+    await waitFor(() => expect(pick.called).toBe(true));
+    expect(pick.body).toEqual({ rorId: "00cb23x68", shownName: "Kwame Nkrumah University" });
+    await waitFor(() => expect(card).toHaveAttribute("data-pending", "true"));
   });
 
   /** A profile the server keeps: each save is merged into it, and the next read returns it. */

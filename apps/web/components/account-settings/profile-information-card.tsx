@@ -4,7 +4,11 @@ import { OrganizationRorChip } from "@/components/organizations/organization-ror
 import { SettingsCard } from "@/components/shared/settings-card";
 import { BriefcaseBusiness, Landmark, UserRound } from "lucide-react";
 
-import type { CreateUserProfileBody, ProfileFields } from "@repo/api/domains/user/user.schema";
+import type {
+  CreateUserProfileBody,
+  ProfileFields,
+  SetAffiliationFromRorBody,
+} from "@repo/api/domains/user/user.schema";
 import {
   PROFILE_AFFILIATION_MAX_LENGTH,
   PROFILE_POSITION_MAX_LENGTH,
@@ -14,6 +18,7 @@ import {
 import { useTranslation } from "@repo/i18n";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
+import { ProfileAffiliationSuggestions } from "./profile-affiliation-suggestions";
 import { ProfileCountryField } from "./profile-country-field";
 import { ProfileLinksField } from "./profile-links-field";
 import { ResearchInterestsField } from "./research-interests-field";
@@ -31,6 +36,7 @@ interface ProfileInformationCardProps {
   profile: EditableProfile;
   onSaveBio: (bio: string) => Promise<void>;
   onSaveFields: (fields: ProfileFieldsUpdate) => Promise<void>;
+  onPickAffiliation: (pick: SetAffiliationFromRorBody) => Promise<void>;
   isPending?: boolean;
   /** A deactivated account sees its profile but cannot change it. */
   readOnly?: boolean;
@@ -40,6 +46,7 @@ export function ProfileInformationCard({
   profile,
   onSaveBio,
   onSaveFields,
+  onPickAffiliation,
   isPending = false,
   readOnly = false,
 }: ProfileInformationCardProps) {
@@ -88,8 +95,15 @@ export function ProfileInformationCard({
                 rorId={profile.affiliationRor}
                 organizationName={profile.affiliation}
               />
-            ) : undefined
+            ) : null
           }
+          suggestions={(editor) => (
+            <ProfileAffiliationSuggestions
+              {...editor}
+              stored={profile.affiliation}
+              onPick={onPickAffiliation}
+            />
+          )}
         />
         <ProfileCountryField
           value={profile.country}
