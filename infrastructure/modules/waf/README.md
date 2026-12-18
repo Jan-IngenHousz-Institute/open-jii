@@ -11,7 +11,7 @@ Creates a WAFv2 Web ACL for CloudFront distributions with common security rules.
 - Substitution of selected header values in web ACL outputs
 - Optional geo-blocking by country code
 - Large body bypass for specific routes (e.g., file upload endpoints)
-- On file upload routes, the core rule set's body rules for scripts, file paths, remote files and the metadata address only count, and a label rule blocks on them everywhere else
+- On file upload routes, the core rule set's body rules for scripts, file paths, remote files and the metadata address only count, and a label rule blocks on them everywhere else. Such a block logs `BlockCoreBodyRule` as its terminating rule; the core rule that matched shows only in the request's labels
 - CloudWatch logging with configurable retention
 
 ## Usage
