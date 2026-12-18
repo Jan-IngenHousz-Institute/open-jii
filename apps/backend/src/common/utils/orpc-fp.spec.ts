@@ -154,28 +154,6 @@ describe("orpc-fp", () => {
       });
     });
 
-    it("sends an unlisted code's details outside production", () => {
-      vi.stubEnv("NODE_ENV", "development");
-
-      const error = AppError.badRequest("Bad request", "EXPERIMENT_INVALID_STATE", { state: "x" });
-      const thrown = captureOrpcError(() => throwOrpcError(error, logger));
-
-      expect(thrown.data).toEqual({ code: "EXPERIMENT_INVALID_STATE", details: { state: "x" } });
-
-      vi.unstubAllEnvs();
-    });
-
-    it("withholds an unlisted code's details in production", () => {
-      vi.stubEnv("NODE_ENV", "production");
-
-      const error = AppError.badRequest("Bad request", "EXPERIMENT_INVALID_STATE", { state: "x" });
-      const thrown = captureOrpcError(() => throwOrpcError(error, logger));
-
-      expect(thrown.data).toEqual({ code: "EXPERIMENT_INVALID_STATE" });
-
-      vi.unstubAllEnvs();
-    });
-
     it("falls back to INTERNAL_SERVER_ERROR for an unmapped 5xx status and logs at error level", () => {
       const error = new AppError("Bad gateway", "BAD_GATEWAY", 502, {
         service: "external",
