@@ -217,7 +217,7 @@ export const zExperimentFlowNode = z.object({
     .optional(),
 });
 
-export const zExperimentFlowNodeInput = zExperimentFlowNode.extend({
+const zExperimentFlowNodeInput = zExperimentFlowNode.extend({
   name: z
     .string()
     .min(1, "Node label is required")
@@ -232,7 +232,7 @@ export const zExperimentFlowEdge = z.object({
   sourceHandle: z.string().max(64).optional().nullable(),
 });
 
-export const zExperimentFlowEdgeInput = zExperimentFlowEdge.extend({
+const zExperimentFlowEdgeInput = zExperimentFlowEdge.extend({
   label: z.string().max(64, "Edge label must be 64 characters or less").optional().nullable(),
 });
 

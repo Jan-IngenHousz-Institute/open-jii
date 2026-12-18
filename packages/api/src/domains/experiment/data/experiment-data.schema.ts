@@ -251,8 +251,10 @@ export const zExperimentDataFilter = z
     }
   });
 
-// A filter as a saved chart holds it. A chart saved before a rule existed, or with a filter left
-// unfinished, still has to load; zExperimentDataFilter carries the rules a save meets.
+/**
+ * A filter in a saved chart as reads return it. A chart stored with a filter the save rules now
+ * refuse still has to load, so this keeps only the shape; zExperimentDataFilter carries the rules.
+ */
 export const zExperimentDataStoredFilter = z.object({
   column: z.string(),
   operator: zExperimentDataFilterOperator,
@@ -488,8 +490,8 @@ export type ExperimentDataFlagged = z.infer<typeof zExperimentDataFlagged>;
 
 /**
  * A filter as a read applies it, its in list no longer than one page of the column's distinct
- * values. Saved charts and dashboards keep the looser zExperimentDataFilter, so one saved with a
- * longer list still loads.
+ * values. Dashboards keep the looser zExperimentDataFilter and saved charts load through
+ * zExperimentDataStoredFilter, so one saved with a longer list still loads.
  */
 export const zExperimentDataReadFilter = zExperimentDataFilter.superRefine((filter, ctx) => {
   const isLongList = Array.isArray(filter.value) && filter.value.length > DISTINCT_VALUES_MAX_LIMIT;

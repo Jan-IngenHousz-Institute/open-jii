@@ -60,7 +60,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
       return makeNode(
         cell.id,
         "measurement",
-        // Never empty: zFlowNode.name requires a min length of 1.
+        // Never empty: zExperimentFlowNodeInput requires a label.
         label.length > 0 ? label : "Command",
         { command: { format: cell.payload.format, content: cell.payload.content } },
         isStart,
