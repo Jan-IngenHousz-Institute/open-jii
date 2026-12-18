@@ -12,13 +12,13 @@ import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-hos
 import { db } from "@repo/database";
 
 import { assertSuccess } from "../common/utils/fp-utils";
-import { McpCaller } from "../mcp/mcp-caller";
 import { TestHarness } from "../test/test-harness";
 import { DeleteUserUseCase } from "../users/application/use-cases/delete-user/delete-user";
 import { UserRepository } from "../users/core/repositories/user.repository";
 import type { AuthorizationService } from "./authorization.service";
 import type { CanAccessMetadata } from "./can-access.guard";
 import { CAN_ACCESS_KEY, CanAccessGuard } from "./can-access.guard";
+import { McpCaller } from "./mcp-caller";
 
 describe("CanAccessGuard", () => {
   let reflector: Reflector;

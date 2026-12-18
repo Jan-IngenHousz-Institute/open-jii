@@ -151,6 +151,7 @@ import { ExperimentVisualizationsController } from "./presentation/experiment-vi
 import { ExperimentWorkbooksController } from "./presentation/experiment-workbooks.controller";
 import { ExperimentController } from "./presentation/experiment.controller";
 import { ExperimentTools } from "./presentation/experiment.tools";
+import { MeasurementTools } from "./presentation/measurement-operations";
 import { ProjectTransferRequestsController } from "./presentation/project-transfer-requests.controller";
 import { ProjectTransferWebhookController } from "./presentation/project-transfer-webhook.controller";
 
@@ -283,6 +284,7 @@ import { ProjectTransferWebhookController } from "./presentation/project-transfe
 
     // General experiment use cases
     ExperimentTools,
+    MeasurementTools,
     CreateExperimentUseCase,
     GetExperimentUseCase,
     GetExperimentAccessUseCase,

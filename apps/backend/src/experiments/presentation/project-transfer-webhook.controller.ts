@@ -1,5 +1,6 @@
 import { Controller, Logger, UseGuards } from "@nestjs/common";
-import { Implement, implement } from "@orpc/nest";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 import { experimentProjectTransferWebhookContract } from "@repo/api/domains/experiment/project-transfer-webhook/experiment-project-transfer-webhook.contract";

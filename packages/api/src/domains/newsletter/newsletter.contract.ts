@@ -1,5 +1,7 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zNewsletterStatusResponse,
   zNewsletterSubscribeBody,
@@ -8,16 +10,18 @@ import {
 
 export const newsletterContract = {
   subscribe: oc
-    .route({ method: "POST", path: "/api/v1/newsletter/subscribe", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/newsletter/subscribe", successStatus: 200 }))
     .input(zNewsletterSubscribeBody)
     .output(zNewsletterSubscribeResponse),
-  getStatus: oc
-    .route({ method: "GET", path: "/api/v1/newsletter/status", successStatus: 200 })
+  getStatus: firstPartyOnly("account")
+    .meta(openapi({ method: "GET", path: "/api/v1/newsletter/status", successStatus: 200 }))
     .output(zNewsletterStatusResponse),
   subscribeDirect: oc
-    .route({ method: "POST", path: "/api/v1/newsletter/subscription", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/newsletter/subscription", successStatus: 200 }))
     .output(zNewsletterStatusResponse),
   unsubscribe: oc
-    .route({ method: "DELETE", path: "/api/v1/newsletter/subscription", successStatus: 200 })
+    .meta(
+      openapi({ method: "DELETE", path: "/api/v1/newsletter/subscription", successStatus: 200 }),
+    )
     .output(zNewsletterStatusResponse),
 };

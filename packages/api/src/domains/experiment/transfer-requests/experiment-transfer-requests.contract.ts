@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
 import {
   zExperimentCreateTransferRequestBody,
@@ -8,10 +9,10 @@ import {
 
 export const experimentTransferRequestsContract = {
   createTransferRequest: oc
-    .route({ method: "POST", path: "/api/v1/transfer-requests", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/api/v1/transfer-requests", successStatus: 201 }))
     .input(zExperimentCreateTransferRequestBody)
     .output(zExperimentTransferRequest),
   listTransferRequests: oc
-    .route({ method: "GET", path: "/api/v1/transfer-requests", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/transfer-requests", successStatus: 200 }))
     .output(zExperimentTransferRequestList),
 };

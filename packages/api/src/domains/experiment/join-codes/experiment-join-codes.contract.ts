@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { firstPartyOnly } from "../../../shared/disclosure.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateJoinCodeBody,
@@ -18,28 +20,38 @@ import {
  */
 export const experimentJoinCodesContract = {
   getJoinCode: oc
-    .route({ method: "GET", path: "/api/v1/experiments/{id}/join-code", successStatus: 200 })
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/experiments/{id}/join-code", successStatus: 200 }),
+    )
     .input(zExperimentIdPathParam)
     .output(zExperimentJoinCodeResponse),
   createJoinCode: oc
-    .route({ method: "POST", path: "/api/v1/experiments/{id}/join-code", successStatus: 201 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/experiments/{id}/join-code", successStatus: 201 }),
+    )
     .input(zExperimentIdPathParam.and(zCreateJoinCodeBody))
     .output(zExperimentJoinCode),
   // 204 whether or not anything was active: revoking twice is not an error.
   revokeJoinCode: oc
-    .route({ method: "DELETE", path: "/api/v1/experiments/{id}/join-code", successStatus: 204 })
+    .meta(
+      openapi({ method: "DELETE", path: "/api/v1/experiments/{id}/join-code", successStatus: 204 }),
+    )
     .input(zExperimentIdPathParam)
     .output(z.void()),
-  resolveJoinCode: oc
-    .route({ method: "GET", path: "/api/v1/experiment-join-codes/{code}", successStatus: 200 })
+  resolveJoinCode: firstPartyOnly("access-link")
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/experiment-join-codes/{code}", successStatus: 200 }),
+    )
     .input(zJoinCodePathParam)
     .output(zJoinCodePreview),
   redeemJoinCode: oc
-    .route({
-      method: "POST",
-      path: "/api/v1/experiment-join-codes/{code}/redeem",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/experiment-join-codes/{code}/redeem",
+        successStatus: 200,
+      }),
+    )
     .input(zJoinCodePathParam)
     .output(zRedeemJoinCodeResponse),
 };

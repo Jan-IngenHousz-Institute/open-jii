@@ -2,12 +2,12 @@
 
 import { useMacro } from "@/hooks/macro/useMacro/useMacro";
 import { useProtocol } from "@/hooks/protocol/useProtocol/useProtocol";
-import { getOrpcError } from "@/lib/orpc";
 import { decodeBase64 } from "@/util/base64";
 import { formatDate } from "@/util/date";
 import { useEffect, useRef } from "react";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
 
@@ -98,7 +98,7 @@ export function ProtocolDiffRow({ id, oldCode, fallbackName, onResolved }: RowPr
   const exists = !!body;
   // A 404 means the protocol was genuinely deleted (removed); any other error
   // (5xx, network) is transient and must not be reported as "removed".
-  const notFound = getOrpcError(query.error)?.status === 404;
+  const notFound = getOpenAPIError(query.error)?.status === 404;
   const loadFailed = !!query.error && !notFound;
 
   const reported = useRef(false);
@@ -142,7 +142,7 @@ export function MacroDiffRow({ id, oldCode, fallbackName, onResolved }: RowProps
   const exists = !!body;
   // A 404 means the macro was genuinely deleted (removed); any other error
   // (5xx, network) is transient and must not be reported as "removed".
-  const notFound = getOrpcError(error)?.status === 404;
+  const notFound = getOpenAPIError(error)?.status === 404;
   const loadFailed = !!error && !notFound;
 
   const reported = useRef(false);

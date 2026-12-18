@@ -1,5 +1,5 @@
 import type { QueryUtils } from "@/lib/orpc";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createRouterUtils } from "@orpc/tanstack-query";
 import type { z } from "zod";
 
 import type { ExperimentFilterQuery } from "@repo/api/domains/experiment/experiment.schema";
@@ -14,7 +14,7 @@ import type { ListFilterShape, ListSortItem } from "./useListUrlState";
 import type { ResourceListView } from "./useResourceList";
 
 export function listQueries(utils: QueryUtils) {
-  return createTanstackQueryUtils(resourceLists(utils.search.globalSearch.call));
+  return createRouterUtils(resourceLists(utils.search.globalSearch.call));
 }
 
 /** Leaving sort unset lets the server rank a search and choose the browse order otherwise. */

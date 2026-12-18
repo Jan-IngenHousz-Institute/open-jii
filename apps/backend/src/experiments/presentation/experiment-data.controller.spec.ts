@@ -153,6 +153,7 @@ describe("ExperimentDataController", () => {
         .expect(200);
 
       expect(response.headers["content-type"]).toContain("text/event-stream");
+      expect(response.text).toContain("event: message\ndata: ");
       const sent = response.text
         .split("\n")
         .filter((line) => line.startsWith("data: "))

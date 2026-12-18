@@ -1,17 +1,17 @@
-import { ORPCError } from "@orpc/client";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createRouterUtils } from "@orpc/tanstack-query";
 import { orpc } from "~/shared/api/orpc";
 
 import { resourceLists } from "@repo/api/domains/search/resource-search";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 // A preview update may arrive before the API. Earlier servers either require a
 // keyword or ignore the view and return global matches. Only those need a retry.
-export const lists = createTanstackQueryUtils(
+export const lists = createRouterUtils(
   resourceLists(async (input, options) => {
     const result = await orpc.search.globalSearch.call(input, options).catch((error: unknown) => {
       // Before list views, global search rejected experiment keywords over 200 characters.
       const legacyLength = input.view === "experiment" && input.query && input.query.length > 200;
-      if (!(error instanceof ORPCError) || error.status !== 400 || (input.query && !legacyLength)) {
+      if (getOpenAPIError(error)?.status !== 400 || (input.query && !legacyLength)) {
         throw error;
       }
     });

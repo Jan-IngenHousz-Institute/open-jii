@@ -57,7 +57,12 @@ export async function orpcFetch(
         headers.set("Cookie", requestCookie);
       }
 
-      return await fetch(request.clone(), { signal: controller.signal, headers });
+      // React Native's Request can drop redirect, so pass it directly on every send.
+      return await fetch(request.clone(), {
+        signal: controller.signal,
+        headers,
+        redirect: "manual",
+      });
     } finally {
       clearTimeout(timeoutId);
     }

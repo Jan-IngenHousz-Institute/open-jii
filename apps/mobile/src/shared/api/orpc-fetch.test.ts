@@ -218,6 +218,7 @@ describe("orpcFetch", () => {
     expect(result.status).toBe(200);
     expect(mockRefreshSession).toHaveBeenCalledTimes(1);
     expect(mockFetch).toHaveBeenCalledTimes(2);
+    for (const [, init] of mockFetch.mock.calls) expect(init).toMatchObject({ redirect: "manual" });
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 

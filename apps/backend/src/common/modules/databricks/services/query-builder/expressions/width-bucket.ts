@@ -1,3 +1,4 @@
+import { aggregationOutputName } from "../aggregation-output";
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type { WidthBucket } from "../query-builder.types";
 
@@ -17,6 +18,6 @@ export function buildWidthBucketExpression(
 
   return {
     sql: `FLOOR((${position} - ${String(bucket.origin)}) / ${String(bucket.width)})`,
-    alias: alias ?? `${column}_bucket`,
+    alias: aggregationOutputName({ column, widthBucket: bucket, alias }),
   };
 }

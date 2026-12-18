@@ -1,5 +1,7 @@
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
+
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 /**
  * Hook to fetch the flow for a specific experiment
@@ -12,7 +14,7 @@ export const useExperimentFlow = (experimentId: string) => {
       input: { id: experimentId },
       enabled: !!experimentId,
       retry(failureCount, error) {
-        if (getOrpcError(error)?.status === 404) {
+        if (getOpenAPIError(error)?.status === 404) {
           return false; // no retries for missing flow
         }
         return failureCount < 2;

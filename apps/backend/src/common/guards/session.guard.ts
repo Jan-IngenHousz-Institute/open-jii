@@ -4,7 +4,7 @@ import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@thallesp/nestjs-better-auth";
 import type { IncomingMessage } from "node:http";
 
-import { operationPrincipal } from "../../mcp/operation-principal";
+import { operationPrincipal } from "../modules/mcp/services/auth/operation-principal";
 
 const SKIP_SESSION_LOOKUP = Symbol("skip-session-lookup");
 

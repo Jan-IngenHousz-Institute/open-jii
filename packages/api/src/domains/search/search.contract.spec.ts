@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
 
-import { zSearchInput } from "./search.contract.ts";
+import { zAgentSearchInput, zAgentSearchOutput, zSearchInput } from "./search.contract.ts";
 import { zSearchToolInput } from "./search.tools.schema.ts";
 
 type Input = z.input<typeof zSearchInput>;
@@ -10,6 +10,15 @@ type SortField<V extends Input["view"]> = NonNullable<
 >[number]["field"];
 
 describe("resource search views", () => {
+  it("keeps the full device list inside the web API", () => {
+    const devices = { view: "device", status: "registered" };
+    expect(zSearchInput.safeParse(devices).success).toBe(true);
+    expect(zAgentSearchInput.safeParse(devices).success).toBe(false);
+    expect(zAgentSearchOutput.safeParse({ view: "device", data: [] }).success).toBe(false);
+    const global = { query: "sensor", types: ["device"] };
+    expect(zAgentSearchInput.parse(global)).toEqual(zSearchInput.parse(global));
+  });
+
   it("narrows sort options by view at compile time", () => {
     expectTypeOf<SortField<"global">>().toEqualTypeOf<"name">();
     expectTypeOf<SortField<"macro">>().toEqualTypeOf<

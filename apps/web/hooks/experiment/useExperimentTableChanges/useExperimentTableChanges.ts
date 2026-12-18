@@ -1,4 +1,4 @@
-import { getOrpcError, orpc, orpcClient } from "@/lib/orpc";
+import { orpc, orpcClient } from "@/lib/orpc";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -8,6 +8,7 @@ import type {
   ExperimentTablesListing,
   ExperimentTableVersion,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 const RECONNECT_MS = 10_000;
 const MAX_RECONNECT_MS = 2 * 60_000;
@@ -101,7 +102,7 @@ async function followTableChanges(
         onEvent(event);
       }
     } catch (error) {
-      const isRefused = REFUSED_STATUSES.has(getOrpcError(error)?.status ?? 0);
+      const isRefused = REFUSED_STATUSES.has(getOpenAPIError(error)?.status ?? 0);
       if (isRefused) {
         if (!isStopped()) {
           onDrop();

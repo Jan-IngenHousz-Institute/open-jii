@@ -1533,8 +1533,17 @@ export class ExperimentDataRepository {
       return idsResult;
     }
 
+    // Basic measurement reads use page length to decide whether to continue.
+    const requireCompletePage = !!privateRead.getStore();
+    if (requireCompletePage && idsResult.value.truncated) return this.pageTooLarge();
     const ids = idsResult.value.rows.flatMap(([id]) => (id === null ? [] : [id]));
-    if (ids.length === 0) {
+    if (
+      requireCompletePage &&
+      (ids.length !== idsResult.value.rows.length || ids.some((id) => !id))
+    )
+      return failure(AppError.conflict("Page contains a missing row ID"));
+    const uniqueIds = new Set(ids);
+    if (ids.length === 0 || (requireCompletePage && uniqueIds.size !== ids.length)) {
       return this.singleStatementPage(experimentId, shape, read, page);
     }
 
@@ -1543,7 +1552,7 @@ export class ExperimentDataRepository {
     // ids pass 2^53, which a JavaScript number cannot hold.
     const rowsQuery = await this.buildQuery(experimentId, shape, {
       columns: page.columns,
-      filters: [{ column: ROW_ID, operator: "in", value: [...new Set(ids)] }],
+      filters: [{ column: ROW_ID, operator: "in", value: [...uniqueIds] }],
     });
     if (rowsQuery.isFailure()) {
       return rowsQuery;
@@ -1557,7 +1566,18 @@ export class ExperimentDataRepository {
       return rowsResult;
     }
 
-    return success(this.orderByIds(ids, rowsResult.value, read));
+    // The payload lookup omits the page predicate. With extra matches, ID alone
+    // cannot tell which row satisfied the filter or belonged on this page.
+    if (
+      requireCompletePage &&
+      !rowsResult.value.truncated &&
+      rowsResult.value.rows.length > ids.length
+    )
+      return this.singleStatementPage(experimentId, shape, read, page);
+    const ordered = this.orderByIds(ids, rowsResult.value, read);
+    if (requireCompletePage && !ordered.truncated && ordered.rows.length !== ids.length)
+      return failure(AppError.conflict("Page changed during the read"));
+    return success(ordered);
   }
 
   private async singleStatementPage(
@@ -1610,7 +1630,7 @@ export class ExperimentDataRepository {
   }
 
   /** A page the warehouse cut at its byte limit would come back short, and paging on would skip rows. */
-  private pageTooLarge(): Result<TableDataDto[]> {
+  private pageTooLarge(): Result<never> {
     return failure(AppError.badRequest(PAGE_TOO_LARGE_MESSAGE, ErrorCodes.PAGE_TOO_LARGE));
   }
 

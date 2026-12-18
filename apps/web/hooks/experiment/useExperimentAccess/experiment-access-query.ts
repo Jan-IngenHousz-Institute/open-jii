@@ -1,14 +1,16 @@
 import { withPrincipal } from "@/hooks/principal-query-key";
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import type { QueryUtils } from "@/lib/orpc";
 import { shouldRetryQuery } from "@/util/query-retry";
 import { hashKey } from "@tanstack/react-query";
 import type { QueryClient, QueryFunctionContext, QueryKey } from "@tanstack/react-query";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
+
 const confirmedReadDenials = new WeakMap<QueryClient, Set<string>>();
 
 export function isExperimentReadDenied(error: unknown) {
-  const status = getOrpcError(error)?.status;
+  const status = getOpenAPIError(error)?.status;
   return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
@@ -39,7 +41,7 @@ export function experimentAccessQuery(
   const key = hashKey(options.queryKey);
   return {
     ...options,
-    async queryFn(context: QueryFunctionContext) {
+    async queryFn(context: QueryFunctionContext<typeof options.queryKey>) {
       const { client, signal } = context;
       try {
         const access = await options.queryFn(context);

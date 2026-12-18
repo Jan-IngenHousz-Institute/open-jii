@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../../shared/basic-read.ts";
 import {
   zCreateExperimentMetadataBody,
   zExperimentMetadata,
@@ -10,28 +12,36 @@ import {
 } from "./experiment-metadata.schema.ts";
 
 export const experimentMetadataContract = {
-  listExperimentMetadata: oc
-    .route({ method: "GET", path: "/api/v1/experiments/{id}/metadata", successStatus: 200 })
+  listExperimentMetadata: basicRead(
+    "Read the metadata entries attached to an experiment, including when each entry was last updated.",
+  )
+    .meta(openapi({ method: "GET", path: "/api/v1/experiments/{id}/metadata", successStatus: 200 }))
     .input(zExperimentMetadataExperimentPathParam)
     .output(z.array(zExperimentMetadata)),
   createExperimentMetadata: oc
-    .route({ method: "POST", path: "/api/v1/experiments/{id}/metadata", successStatus: 201 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/experiments/{id}/metadata", successStatus: 201 }),
+    )
     .input(zExperimentMetadataExperimentPathParam.merge(zCreateExperimentMetadataBody))
     .output(zExperimentMetadata),
   updateExperimentMetadata: oc
-    .route({
-      method: "PUT",
-      path: "/api/v1/experiments/{id}/metadata/{metadataId}",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "PUT",
+        path: "/api/v1/experiments/{id}/metadata/{metadataId}",
+        successStatus: 200,
+      }),
+    )
     .input(zExperimentMetadataPathParam.merge(zUpdateExperimentMetadataBody))
     .output(zExperimentMetadata),
   deleteExperimentMetadata: oc
-    .route({
-      method: "DELETE",
-      path: "/api/v1/experiments/{id}/metadata/{metadataId}",
-      successStatus: 204,
-    })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/experiments/{id}/metadata/{metadataId}",
+        successStatus: 204,
+      }),
+    )
     .input(zExperimentMetadataPathParam)
     .output(z.void()),
 };

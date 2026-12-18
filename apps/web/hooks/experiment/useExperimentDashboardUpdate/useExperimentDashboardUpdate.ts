@@ -1,9 +1,10 @@
 import { usePrincipalSession } from "@/components/auth/principal-context";
 import { isCurrentSession } from "@/hooks/auth/is-current-session";
-import { getOrpcError, orpc, orpcClient } from "@/lib/orpc";
+import { orpc, orpcClient } from "@/lib/orpc";
 import { CancelledError, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { ExperimentDashboard } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 import { experimentAccessQueryKey } from "../useExperimentAccess/experiment-access-query";
 import { experimentDashboardQuery } from "../useExperimentDashboard/useExperimentDashboard";
@@ -33,7 +34,7 @@ export const useExperimentDashboardUpdate = (props: ExperimentDashboardUpdatePro
         props.onSuccess?.(data);
       },
       onError: async (error) => {
-        if (getOrpcError(error)?.status !== 403 || !(await isCurrentSession(sessionId))) return;
+        if (getOpenAPIError(error)?.status !== 403 || !(await isCurrentSession(sessionId))) return;
         await queryClient.invalidateQueries({
           queryKey: experimentAccessQueryKey(userId, props.experimentId),
           exact: true,

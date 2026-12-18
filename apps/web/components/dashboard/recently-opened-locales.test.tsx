@@ -64,7 +64,9 @@ describe("Recently opened translations", () => {
 
   it("renders Dutch rows with type chips, roles and opened dates", async () => {
     server.mount(contract.experiments.listHomeExperiments, { body: { experiments: [] } });
+    const visits = Promise.withResolvers<void>();
     server.mount(contract.visits.listRecentlyOpened, {
+      unblock: visits.promise,
       body: {
         items: [
           createRecentlyOpenedResource({
@@ -81,7 +83,8 @@ describe("Recently opened translations", () => {
     await renderDutch();
 
     await screen.findByRole("heading", { name: "Recent geopend" });
-    expect(screen.getByRole("radio", { name: "Alle" })).toBeInTheDocument();
+    visits.resolve();
+    expect(await screen.findByRole("radio", { name: "Alle" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Werkmappen" })).toBeInTheDocument();
     expect(screen.getByText("Versie 2")).toBeInTheDocument();
     expect(screen.getByText("Lid")).toBeInTheDocument();

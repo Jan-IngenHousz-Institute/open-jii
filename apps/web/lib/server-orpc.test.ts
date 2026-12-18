@@ -1,4 +1,3 @@
-import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,22 +7,23 @@ import {
 } from "./server-orpc";
 
 interface CapturedLinkOptions {
-  url: string;
+  origin: string;
   headers: () => Record<string, string>;
 }
 
 // Capture every `new OpenAPILink(contract, options)` so we can assert exactly
 // how the request is authenticated, without performing any real transport.
-const linkConstructions = vi.hoisted(
-  () => [] as { contract: unknown; options: CapturedLinkOptions }[],
-);
+const linkConstructions = vi.hoisted(() => [] as { options: CapturedLinkOptions }[]);
 
-vi.mock("@orpc/openapi-client/fetch", () => ({
-  // Constructable (invoked via `new OpenAPILink(...)`), so use a function expression.
-  OpenAPILink: vi.fn(function (this: unknown, contract: unknown, options: unknown) {
-    linkConstructions.push({ contract, options: options as CapturedLinkOptions });
-    return { __openApiLink: true };
-  }),
+vi.mock("@orpc/openapi/fetch", () => ({
+  OpenAPILink: class {
+    constructor(
+      _contract: unknown,
+      readonly options: CapturedLinkOptions,
+    ) {
+      linkConstructions.push(this);
+    }
+  },
 }));
 
 vi.mock("@orpc/client", () => ({
@@ -67,12 +67,12 @@ describe("createServerOrpcClient auth boundary", () => {
 
     await createServerOrpcClient();
 
-    expect(OpenAPILink).toHaveBeenCalledTimes(1);
+    expect(linkConstructions).toHaveLength(1);
     const headers = latestHeaders();
     // Exactly the verbatim incoming cookie: nothing more.
     expect(headers).toEqual({ cookie: "session=secret-token; theme=dark" });
     // The cookie value is not smuggled into the request URL either.
-    expect(latestOptions().url).not.toContain("secret-token");
+    expect(latestOptions().origin).not.toContain("secret-token");
   });
 
   it("omits the cookie header entirely when the request has no cookies", async () => {
@@ -99,7 +99,8 @@ describe("createServerOrpcClient auth boundary", () => {
 
     // A new link (and thus a fresh cookie read) on every call: the authenticated
     // client is not memoized across requests.
-    expect(OpenAPILink).toHaveBeenCalledTimes(2);
+    expect(linkConstructions).toHaveLength(2);
+    expect(linkConstructions[0]).not.toBe(linkConstructions[1]);
 
     for (const spy of logSpies) {
       for (const call of spy.mock.calls) {

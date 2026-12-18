@@ -12,7 +12,7 @@ import type {
   StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
 import { createORPCClient } from "@orpc/client";
-import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import { OpenAPILink } from "@orpc/openapi/fetch";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -454,9 +454,9 @@ async function webPath(name: string, input: Record<string, unknown>) {
     Record<string, Record<string, (input: unknown) => Promise<unknown>>>
   >(
     new OpenAPILink(contract, {
-      url: "http://web.invalid",
+      origin: "http://web.invalid",
       fetch: (request) => {
-        requested = new URL(request.url);
+        requested = new URL(request);
         return Promise.resolve(Response.json(null));
       },
     }),

@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zImportFromOrcidBody,
   zImportFromOrcidResponse,
@@ -26,19 +28,19 @@ import {
 
 export const userContract = {
   searchUsers: oc
-    .route({ method: "GET", path: "/api/v1/users/search", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/users/search", successStatus: 200 }))
     .input(zSearchUsersQuery)
     .output(zUserSearchResultList),
   getUser: oc
-    .route({ method: "GET", path: "/api/v1/users/{id}", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/users/{id}", successStatus: 200 }))
     .input(zUserIdPathParam)
     .output(zUser),
   createUserProfile: oc
-    .route({ method: "POST", path: "/api/v1/users/profile", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/api/v1/users/profile", successStatus: 201 }))
     .input(zCreateUserProfileBody)
     .output(zCreateUserProfileResponse),
-  getUserProfile: oc
-    .route({ method: "GET", path: "/api/v1/users/{id}/profile", successStatus: 200 })
+  getUserProfile: firstPartyOnly("account")
+    .meta(openapi({ method: "GET", path: "/api/v1/users/{id}/profile", successStatus: 200 }))
     .input(zUserIdPathParam)
     .output(zUserProfileResponse),
   /**
@@ -47,7 +49,7 @@ export const userContract = {
    * reached.
    */
   getOrcidImport: oc
-    .route({ method: "GET", path: "/api/v1/users/me/orcid-import", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/users/me/orcid-import", successStatus: 200 }))
     .output(zOrcidImportPreview),
   /**
    * Copies the named fields from the caller's ORCID record, read again here. The values come
@@ -55,34 +57,38 @@ export const userContract = {
    * caller did not see.
    */
   importFromOrcid: oc
-    .route({ method: "POST", path: "/api/v1/users/me/orcid-import", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/users/me/orcid-import", successStatus: 200 }))
     .input(zImportFromOrcidBody)
     .output(zImportFromOrcidResponse),
   deleteUser: oc
-    .route({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 })
+    .meta(openapi({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 }))
     .input(zUserIdPathParam)
     .output(z.void()),
-  getDeletionBlockers: oc
-    .route({ method: "GET", path: "/api/v1/users/{id}/deletion-blockers", successStatus: 200 })
+  getDeletionBlockers: firstPartyOnly("administration")
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/users/{id}/deletion-blockers", successStatus: 200 }),
+    )
     .input(zUserIdPathParam)
     .output(zDeletionBlockersResponse),
   createInvitation: oc
-    .route({ method: "POST", path: "/api/v1/invitations", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/api/v1/invitations", successStatus: 201 }))
     .input(zCreateInvitationBody)
     .output(zInvitation),
   listInvitations: oc
-    .route({ method: "GET", path: "/api/v1/invitations", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/invitations", successStatus: 200 }))
     .input(zListInvitationsQuery)
     .output(zInvitationList),
   revokeInvitation: oc
-    .route({ method: "DELETE", path: "/api/v1/invitations/{invitationId}", successStatus: 204 })
+    .meta(
+      openapi({ method: "DELETE", path: "/api/v1/invitations/{invitationId}", successStatus: 204 }),
+    )
     .input(zInvitationIdPathParam)
     .output(z.void()),
-  getWhatsNewSeen: oc
-    .route({ method: "GET", path: "/api/v1/whats-new/seen", successStatus: 200 })
+  getWhatsNewSeen: firstPartyOnly("account")
+    .meta(openapi({ method: "GET", path: "/api/v1/whats-new/seen", successStatus: 200 }))
     .output(zWhatsNewSeenResponse),
   markWhatsNewSeen: oc
-    .route({ method: "POST", path: "/api/v1/whats-new/seen", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/whats-new/seen", successStatus: 200 }))
     .input(zMarkWhatsNewSeenBody)
     .output(zWhatsNewSeenResponse),
 };

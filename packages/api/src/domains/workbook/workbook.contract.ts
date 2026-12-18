@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zWorkbookVersion,
@@ -18,52 +20,67 @@ import {
 } from "./workbook.schema.ts";
 
 export const workbookContract = {
-  listWorkbooks: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/workbooks",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=workbook. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
-    })
+  listWorkbooks: basicRead(
+    'List workbooks with the legacy filters. Prefer search_globalSearch with view="workbook". Pass search as query, keep an existing scope or replace filter="my" with scope="related", omit filter and read results from data.',
+    "legacy",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/workbooks",
+        successStatus: 200,
+        deprecated: true,
+        description:
+          "Use GET /api/v1/search?view=workbook. Replace filter=my with scope=related. If you already set scope, keep its value and remove filter. Keep all other filters, sorting and pagination. Rename search to query and read the list or page from data. This collection GET will be retired after mobile upgrades.",
+      }),
+    )
     .input(zWorkbookFilterQuery)
     .output(zWorkbookListResponse),
-  getWorkbook: oc
-    .route({ method: "GET", path: "/api/v1/workbooks/{id}", successStatus: 200 })
+  getWorkbook: basicRead(
+    "Read the current workbook by ID, including cells and metadata. For a published snapshot use workbooks_getWorkbookVersion.",
+  )
+    .meta(openapi({ method: "GET", path: "/api/v1/workbooks/{id}", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookDetail),
   createWorkbook: oc
-    .route({ method: "POST", path: "/api/v1/workbooks", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/api/v1/workbooks", successStatus: 201 }))
     .input(zCreateWorkbookRequestBody)
     .output(zWorkbook),
   updateWorkbook: oc
-    .route({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 })
+    .meta(openapi({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 }))
     .input(zWorkbookIdPathParam.merge(zUpdateWorkbookRequestBody))
     .output(zWorkbook),
   deleteWorkbook: oc
-    .route({ method: "DELETE", path: "/api/v1/workbooks/{id}", successStatus: 204 })
+    .meta(openapi({ method: "DELETE", path: "/api/v1/workbooks/{id}", successStatus: 204 }))
     .input(zWorkbookIdPathParam)
     .output(z.void()),
   // Publish (monotonic private→public, gated on `manage`).
   setVisibility: oc
-    .route({ method: "PATCH", path: "/api/v1/workbooks/{id}/visibility", successStatus: 200 })
+    .meta(
+      openapi({ method: "PATCH", path: "/api/v1/workbooks/{id}/visibility", successStatus: 200 }),
+    )
     .input(zWorkbookIdPathParam.merge(zSetVisibilityBody))
     .output(zSetVisibilityResponse),
-  listWorkbookVersions: oc
-    .route({ method: "GET", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 })
+  listWorkbookVersions: basicRead(
+    "List published workbook versions and their creation dates. Use an entry’s ID as versionId to read that snapshot.",
+  )
+    .meta(openapi({ method: "GET", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
   publishWorkbookVersion: oc
-    .route({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersion),
-  getWorkbookVersion: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/workbooks/{id}/versions/{versionId}",
-      successStatus: 200,
-    })
+  getWorkbookVersion: basicRead(
+    "Read a published snapshot using the workbook ID and versionId. Inspect its cells, metadata and any saved protocol or macro snapshots.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/workbooks/{id}/versions/{versionId}",
+        successStatus: 200,
+      }),
+    )
     .input(zWorkbookVersionIdPathParam)
     .output(zWorkbookVersion),
 };

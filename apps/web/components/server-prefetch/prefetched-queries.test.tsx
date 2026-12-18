@@ -6,11 +6,16 @@ import { listQueries } from "~/hooks/resource-list-queries";
 import { PrefetchedQueries } from "./prefetched-queries";
 
 const listExperiments = vi.hoisted(() => vi.fn());
+const getExperimentTables = vi.hoisted(() => vi.fn());
 const getWorkbook = vi.hoisted(() => vi.fn());
 
 vi.mock("~/lib/server-orpc", () => ({
   createServerOrpcClient: () =>
-    Promise.resolve({ search: { globalSearch: listExperiments }, workbooks: { getWorkbook } }),
+    Promise.resolve({
+      experiments: { getExperimentTables },
+      search: { globalSearch: listExperiments },
+      workbooks: { getWorkbook },
+    }),
 }));
 
 function embeddedKeys(element: unknown): unknown[] {
@@ -42,6 +47,24 @@ describe("PrefetchedQueries", () => {
       expect.anything(),
     );
     expect(JSON.stringify(embeddedKeys(element))).toContain("listExperiments");
+  });
+
+  it("embeds detailed table headers as plain objects for React Server Components", async () => {
+    const headers = Object.create(null) as Record<string, string>;
+    headers["x-data-source"] = "store";
+    getExperimentTables.mockResolvedValue({ body: [], headers });
+
+    const element = await PrefetchedQueries({
+      queries: (utils) => [
+        utils.experiments.getExperimentTables.queryOptions({ input: { id: "sample" } }),
+      ],
+      children: null,
+    });
+
+    if (!isValidElement<{ state: DehydratedState }>(element)) throw new Error("Missing boundary");
+    const listing = element.props.state.queries[0]?.state.data;
+    expect(listing).toEqual({ body: [], headers: { "x-data-source": "store" } });
+    expect(Object.getPrototypeOf((listing as { headers: object }).headers)).toBe(Object.prototype);
   });
 
   it("clears its one-second budget when the fetches finish first", async () => {

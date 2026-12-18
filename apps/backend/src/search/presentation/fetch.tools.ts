@@ -13,7 +13,7 @@ import {
 import type { FetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
+import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
 import { FetchItemUseCase } from "../application/use-cases/fetch-item/fetch-item";
 import type { FetchItemInput } from "../application/use-cases/fetch-item/fetch-item";
 

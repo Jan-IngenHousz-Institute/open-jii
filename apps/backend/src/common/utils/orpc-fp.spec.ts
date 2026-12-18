@@ -1,9 +1,10 @@
 import { Logger } from "@nestjs/common";
-import { ORPCError } from "@orpc/nest";
+import { ORPCError } from "@orpc/server";
 import { StatusCodes } from "http-status-codes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProtocolValidationError, AppError, assertFailure, failure } from "./fp-utils";
+import { errorStatus } from "./openapi-compat";
 import { throwOrpcError, throwOrpcFailure } from "./orpc-fp";
 
 // Bare `instanceof ORPCError` widens both generics to `any`; a guard keeps `code`/`data` typed.
@@ -46,7 +47,7 @@ describe("orpc-fp", () => {
       const error = captureOrpcError(() =>
         throwOrpcError(new ProtocolValidationError(issues), logger),
       );
-      expect(error.status).toBe(400);
+      expect(errorStatus(error)).toBe(400);
       expect(error.data).toEqual({ code: "BAD_REQUEST", issues });
     } finally {
       vi.unstubAllEnvs();
@@ -59,7 +60,7 @@ describe("orpc-fp", () => {
       const thrown = captureOrpcError(() => throwOrpcError(error, logger));
 
       expect(thrown.code).toBe("INTERNAL_SERVER_ERROR");
-      expect(thrown.status).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
+      expect(errorStatus(thrown)).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
       expect(thrown.message).toBe("Server error");
       expect(thrown.data).toEqual({ code: "SERVER_ERROR", details: { detail: "test" } });
       expect(errorSpy).toHaveBeenCalled();
@@ -89,7 +90,7 @@ describe("orpc-fp", () => {
       const thrown = captureOrpcError(() => throwOrpcError(error, logger));
 
       expect(thrown.code).toBe("BAD_REQUEST");
-      expect(thrown.status).toBe(StatusCodes.BAD_REQUEST);
+      expect(errorStatus(thrown)).toBe(StatusCodes.BAD_REQUEST);
       expect(thrown.data).toEqual({ code: "BAD_REQUEST", details: { detail: "test" } });
       expect(warnSpy).toHaveBeenCalled();
       expect(errorSpy).not.toHaveBeenCalled();
@@ -115,7 +116,7 @@ describe("orpc-fp", () => {
       const thrown = captureOrpcError(() => throwOrpcError(error, logger));
 
       expect(thrown.code).toBe("INTERNAL_SERVER_ERROR");
-      expect(thrown.status).toBe(502);
+      expect(errorStatus(thrown)).toBe(502);
       expect(errorSpy).toHaveBeenCalled();
       expect(warnSpy).not.toHaveBeenCalled();
     });
@@ -124,7 +125,7 @@ describe("orpc-fp", () => {
       const thrown = captureOrpcError(() => throwOrpcError(AppError.unavailable(), logger));
 
       expect(thrown.code).toBe("SERVICE_UNAVAILABLE");
-      expect(thrown.status).toBe(503);
+      expect(errorStatus(thrown)).toBe(503);
       expect(errorSpy).toHaveBeenCalled();
     });
 
@@ -173,7 +174,7 @@ describe("orpc-fp", () => {
       for (const { error, code, status } of cases) {
         const thrown = captureOrpcError(() => throwOrpcError(error, logger));
         expect(thrown.code).toBe(code);
-        expect(thrown.status).toBe(status);
+        expect(errorStatus(thrown)).toBe(status);
       }
     });
   });
@@ -186,7 +187,7 @@ describe("orpc-fp", () => {
       const thrown = captureOrpcError(() => throwOrpcFailure(result, logger));
 
       expect(thrown.code).toBe("FORBIDDEN");
-      expect(thrown.status).toBe(StatusCodes.FORBIDDEN);
+      expect(errorStatus(thrown)).toBe(StatusCodes.FORBIDDEN);
       expect(thrown.data).toEqual({ code: "FORBIDDEN" });
       expect(warnSpy).toHaveBeenCalled();
     });
