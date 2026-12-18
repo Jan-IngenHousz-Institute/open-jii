@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-import type { IDeviceDriver, SensorFamily, StoredCoefficients } from "@repo/iot";
-import { readStoredCoefficients } from "@repo/iot";
+import type { IDeviceDriver, StoredCoefficients } from "@repo/iot";
+import { isSensorFamily, readStoredCoefficients } from "@repo/iot";
 
 /** The unit on the port, by its own driver and the family it identified as. */
 interface ConnectedUnit {
   driver: IDeviceDriver;
-  family: SensorFamily;
+  family: string;
 }
 
 interface HeldCoefficients {
@@ -25,7 +25,8 @@ export function useUnitCoefficients(
 ): StoredCoefficients | undefined {
   const [held, setHeld] = useState<HeldCoefficients | null>(null);
   const driver = unit?.driver;
-  const family = unit?.family;
+  // The platform registers families the device package has no driver for; those report nothing.
+  const family = unit !== undefined && isSensorFamily(unit.family) ? unit.family : undefined;
 
   useEffect(() => {
     if (driver === undefined || family === undefined) return;

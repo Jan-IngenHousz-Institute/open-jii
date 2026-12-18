@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { IDeviceDriver, SensorFamily, StoredCoefficients } from "@repo/iot";
+import type { IDeviceDriver, StoredCoefficients } from "@repo/iot";
 import { MiniParDriver, readStoredCoefficients } from "@repo/iot";
 
 import { useUnitCoefficients } from "./useUnitCoefficients";
@@ -21,7 +21,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function renderUnit(unit: { driver: IDeviceDriver; family: SensorFamily } | undefined) {
+function renderUnit(unit: { driver: IDeviceDriver; family: string } | undefined) {
   return renderHook(({ current }) => useUnitCoefficients(current), {
     initialProps: { current: unit },
   });
@@ -34,6 +34,13 @@ describe("useUnitCoefficients", () => {
 
   it("asks nothing when no unit is connected", () => {
     const { result } = renderUnit(undefined);
+
+    expect(result.current).toBeUndefined();
+    expect(readStoredCoefficients).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of a family the device package has no driver for", () => {
+    const { result } = renderUnit({ driver: new MiniParDriver(), family: "ambyte" });
 
     expect(result.current).toBeUndefined();
     expect(readStoredCoefficients).not.toHaveBeenCalled();
