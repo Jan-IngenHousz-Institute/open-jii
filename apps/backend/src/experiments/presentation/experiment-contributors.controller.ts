@@ -1,5 +1,6 @@
 import { Controller, Logger } from "@nestjs/common";
-import { Implement, implement } from "@orpc/nest";
+import { Implement } from "@orpc/nest";
+import { implement } from "@orpc/server";
 
 import { experimentContributorsContract } from "@repo/api/domains/experiment/contributors/experiment-contributors.contract";
 

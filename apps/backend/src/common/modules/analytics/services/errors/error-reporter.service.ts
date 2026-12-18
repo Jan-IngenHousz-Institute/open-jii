@@ -1,7 +1,7 @@
 import { INTERNAL_ERROR, ProtocolError } from "@modelcontextprotocol/server";
 import { HttpException, Injectable } from "@nestjs/common";
-import { COMMON_ORPC_ERROR_DEFS } from "@orpc/client";
-import { ORPCError } from "@orpc/nest";
+import { COMMON_ERROR_STATUSES } from "@orpc/client";
+import { ORPCError } from "@orpc/server";
 import { APIError } from "better-auth/api";
 
 import { getPostHogServerClient, reportException } from "@repo/analytics/server";
@@ -15,6 +15,7 @@ import {
   bridgedOperation,
 } from "../../../../config/agent-requests";
 import { classNameOf } from "../../../../utils/error-names";
+import { errorStatus } from "../../../../utils/openapi-compat";
 import { AnalyticsConfigService } from "../config/config.service";
 
 /**
@@ -49,7 +50,7 @@ export class ErrorReporterService {
       const { request } = bridge;
       const code: unknown = error instanceof ORPCError ? error.code : undefined;
       const errorCode =
-        typeof code === "string" && Object.hasOwn(COMMON_ORPC_ERROR_DEFS, code) ? code : undefined;
+        typeof code === "string" && Object.hasOwn(COMMON_ERROR_STATUSES, code) ? code : undefined;
       const details = agentLogFields({
         tool: TOOL_REGISTRY.call_operation.name,
         clientId: agentLogClientId(agentCaller()),
@@ -135,7 +136,7 @@ export class ErrorReporterService {
 
 function httpStatusOf(error: unknown): number {
   if (error instanceof HttpException) return error.getStatus();
-  if (error instanceof ORPCError) return error.status;
+  if (error instanceof ORPCError) return errorStatus(error);
   if (error instanceof APIError) return error.statusCode;
   return 500;
 }

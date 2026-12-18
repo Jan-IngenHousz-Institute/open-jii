@@ -70,13 +70,13 @@ import type {
   OrganizationResource,
   OrganizationTeam,
   OrganizationTeamGrant,
+  RorOrganization,
 } from "@repo/api/domains/organization/organization.schema";
 import type {
   Protocol,
   ProtocolDetail,
   ProtocolMacroEntry,
 } from "@repo/api/domains/protocol/protocol.schema";
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
 import type { SearchResult } from "@repo/api/domains/search/search.schema";
 import type {
   GranteeUserDto,
@@ -101,12 +101,14 @@ import type {
   OutputCell,
   ProtocolCell,
   QuestionCell,
+  RunTiming,
 } from "@repo/api/domains/workbook/workbook-cells.schema";
 import type { WorkbookVersionSummary } from "@repo/api/domains/workbook/workbook-version.schema";
 import type { Workbook, WorkbookDetail } from "@repo/api/domains/workbook/workbook.schema";
 import type { useSession } from "@repo/auth/client";
 import type { Session } from "@repo/auth/types";
 import type { ComponentReleaseNoteFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import { MODEL, PROFILE } from "@repo/multispeq-protocol/schedule";
 
 // ── Experiment ──────────────────────────────────────────────────
 
@@ -1124,6 +1126,28 @@ export function createOutputCell(overrides: Partial<OutputCell> = {}): OutputCel
     type: "output",
     producedBy: `cell-proto-${cellSeq}`,
     isCollapsed: false,
+    ...overrides,
+  };
+}
+
+/** Schedule saved with a MultispeQ run: one three-pulse block on LED 3, detector 1. */
+export function createRunTiming(overrides: Partial<RunTiming> = {}): RunTiming {
+  return {
+    model: MODEL,
+    profile: PROFILE,
+    revision: "1",
+    code: [
+      {
+        pulses: [3],
+        pulse_distance: [1000],
+        pulsed_lights: [[3]],
+        detectors: [[1]],
+        pulse_length: [[30]],
+        pulsed_lights_brightness: [[80]],
+        nonpulsed_lights: [[2]],
+        nonpulsed_lights_brightness: [[120]],
+      },
+    ],
     ...overrides,
   };
 }

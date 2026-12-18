@@ -72,10 +72,39 @@ wider window, or carried in a shared link, still applies while its column is hid
 
 ![The Workbooks overview with the Name column sorted ascending](/img/guide/web/workbooks-list.webp)
 
+## Resize a cell or open it fullscreen
+
+Select **Fullscreen** on any cell, including an output, to work with it on its own.
+An output opens on the tab you were reading. Press **Esc** or select **Exit
+fullscreen** to return to the workbook. While **Run all** is in progress, select
+**Stop** next to the exit button to stop the run without leaving fullscreen.
+
+If the cell has a result, select **View output** to put the code above the result.
+This view starts on **Timeseries** when a chart is available. Drag the divider up
+to give the plot more room or down to see more code. When you exit, the workbook
+still shows the tab you had open.
+
+Drag the bottom edge of a protocol, command, or macro editor to change its height.
+For commands, macros, and protocols without the MultispeQ inspector, drag the
+right edge to change the width.
+
+On a wide screen, **Widen cell** hides the workbook outline. Select **Restore width**
+to bring it back, or drag its divider to change the width.
+
+To resize with the keyboard, focus a divider and press the arrow keys. Hold **Shift**
+for larger steps. Double-click the divider or press **Enter** to reset it. Your
+browser remembers panel sizes for your account and workbook. These changes do
+not edit the workbook or affect other readers.
+
 ## Check a MultispeQ protocol cell
 
 Open the protocol cell in an editable workbook. The timing preview sits
-beside the code, or below it in a narrow cell. You can check the schedule
+beside the code, or below it in a narrow cell. Drag the divider to adjust
+the width of the **Inspector**. Drag the divider inside it to adjust how much
+space the findings and timing preview get. Select **Inspector** to hide or
+show both panels.
+
+You can check the schedule
 without connecting a device. Select a repeat to highlight the field it uses.
 For a reference such as `@s0`, select the `v_arrays` path to see the value
 for that repeat.
@@ -140,9 +169,15 @@ recognizes the data itself, so a protocol labeled **Generic** can still show a
 MultispeQ or Ambit visualization. This also applies to saved results and to each
 device in a run with several devices.
 
-For a new MultispeQ result, the device supplies the readings and the
-[protocol schedule](/guide/devices-protocols/writing-protocols#read-the-timing-preview)
-places them along the time axis. **Scheduled time** places each point in the
+For a MultispeQ result, **Timeseries** shows normalized detector traces when
+the readings can be assigned to channels. The legend gives each trace's original
+range. Drag across the Plotly chart to zoom in and double-click to reset the zoom.
+Use the divider below the chart to change its height.
+
+When the device and readings match the complete
+[protocol schedule](/guide/devices-protocols/writing-protocols#read-the-timing-preview),
+the chart uses scheduled seconds and overlays the programmed light levels.
+Select **Timing** to inspect the raw readings. **Scheduled time** places each point in the
 middle of its calculated pulse interval. The strip below the readings shows
 the programmed LED intervals. When two LEDs alternate, each occupies its own
 slot. An LED can have a slot without a detector reading. Dark slots and
@@ -151,10 +186,13 @@ hold. The device may leave that LED on after the hold ends.
 
 Choose **Sample index** to see the readings in order. The chart uses this
 view automatically when the device version or the match between readings
-and steps is uncertain. **JSON** keeps the original
-values. Older results retain their original timing calculation. A pinned
-workbook uses its saved protocol definition. Inline JSON or YAML command
-outputs use the command stored in the cell.
+and steps is uncertain. If the channels can still be identified, the normalized
+chart uses sample numbers too. If the channels are uncertain, **Timeseries**
+shows the raw readings and **Timing** explains why the time axis is unavailable.
+
+**JSON** keeps the original values. Older results retain their original timing
+calculation. A pinned workbook uses its saved protocol definition. Inline JSON or
+YAML command outputs use the command stored in the cell.
 
 ### Compare calculated and measured time
 

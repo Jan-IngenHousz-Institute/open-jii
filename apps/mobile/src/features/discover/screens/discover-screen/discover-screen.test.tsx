@@ -28,9 +28,9 @@ const { listExperiments, listOrganizations, params, push, setOptions, openSheet 
 const account = vi.hoisted(() => ({ id: "reader-a" }));
 vi.mock("~/features/auth/hooks/use-session", () => ({ useSession: () => ({ user: account }) }));
 vi.mock("~/shared/api/orpc", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { createRouterUtils } = await import("@orpc/tanstack-query");
   return {
-    orpc: createTanstackQueryUtils({
+    orpc: createRouterUtils({
       experiments: { listExperiments: vi.fn<() => Promise<unknown>>() },
       organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
       search: {

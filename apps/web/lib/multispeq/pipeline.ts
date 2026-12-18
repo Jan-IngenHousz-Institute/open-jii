@@ -223,12 +223,17 @@ export function outputRecords(
     // N × K pulses total, advancing time by pulse_distance per emission.
     const total = nPulses * nChannels;
 
-    for (let pulseIdx = 0; pulseIdx < total; pulseIdx++) {
+    // Dark phases can be arbitrarily long even in a two-reading run.
+    if (dets.every((detector) => !detector)) {
+      tUs += Math.max(0, total) * pDist;
+      continue;
+    }
+    for (let pulseIdx = 0; pulseIdx < total && offset < dataRaw.length; pulseIdx++) {
       tUs += pDist;
       const ch = pulseIdx % nChannels;
       const detId = dets[ch] ?? 0;
       const lightId = (ch < lights.length ? lights[ch] : 0) ?? 0;
-      if (detId !== 0 && offset < dataRaw.length) {
+      if (detId !== 0) {
         out.push({
           phase_index: phase,
           pulse_index: pulseIdx,

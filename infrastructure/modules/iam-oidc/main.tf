@@ -1225,13 +1225,9 @@ resource "aws_iam_role" "plan_role" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "plan_role_read_only" {
-  count = length(aws_iam_role.plan_role)
-
-  role       = aws_iam_role.plan_role[0].name
-  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
-}
-
+# A pull request plan skips the refresh, so it reads the state and the data sources and nothing
+# else. The role allows exactly those reads. A data source added later fails its plan with an access
+# error that names the action to add here.
 resource "aws_iam_role_policy" "plan_role_reads" {
   count = length(aws_iam_role.plan_role)
 
@@ -1241,53 +1237,61 @@ resource "aws_iam_role_policy" "plan_role_reads" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      # A plan reads configuration, never data: of the objects, only the two roots' current state.
-      # The saved release plans in the same bucket stay out of reach.
+      # Of the state bucket, only the two roots' current state. The saved release plans in the same
+      # bucket stay out of reach.
       {
-        Effect = "Deny"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::open-jii-terraform-state-${var.environment}"
+      },
+      {
+        Effect = "Allow"
         Action = ["s3:GetObject"]
-        NotResource = [
+        Resource = [
           "arn:aws:s3:::open-jii-terraform-state-${var.environment}/terraform.tfstate",
           "arn:aws:s3:::open-jii-terraform-state-${var.environment}/foundation/terraform.tfstate",
         ]
       },
-      # The state backend reads its checksum from the lock table.
+      # The backend reads the state's checksum from the lock table, and the environment roots read
+      # the table itself through a data source.
       {
-        Effect = "Deny"
+        Effect = "Allow"
         Action = [
-          "dynamodb:BatchGetItem",
+          "dynamodb:DescribeContinuousBackups",
+          "dynamodb:DescribeTable",
+          "dynamodb:DescribeTimeToLive",
           "dynamodb:GetItem",
-          "dynamodb:GetRecords",
-          "dynamodb:PartiQLSelect",
-          "dynamodb:Query",
-          "dynamodb:Scan",
+          "dynamodb:ListTagsOfResource",
         ]
-        NotResource = ["arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/terraform-state-lock"]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/terraform-state-lock"
       },
-      # An image's layers are data too, such as the web build's generated keys. The Lambda code that
-      # GetFunction links to stays readable, because OpenTofu reads every function through it.
       {
-        Effect = "Deny"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole"]
+        Resource = aws_iam_role.oidc_role.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["iam:GetOpenIDConnectProvider"]
+        Resource = aws_iam_openid_connect_provider.github.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:${var.aws_region}::parameter/aws/service/ami-amazon-linux-latest/*"
+      },
+      # These actions name no resource.
+      {
+        Effect = "Allow"
         Action = [
-          "ecr:BatchGetImage",
-          "ecr:GetDownloadUrlForLayer",
-          "kinesis:GetRecords",
-          "kinesis:GetShardIterator",
-          "kinesis:SubscribeToShard",
-          "logs:FilterLogEvents",
-          "logs:GetLogEvents",
-          "logs:GetLogRecord",
-          "logs:GetQueryResults",
-          "logs:StartLiveTail",
-          "logs:StartQuery",
-          "logs:StopQuery",
-          "rds:DownloadCompleteDBLogFile",
-          "rds:DownloadDBLogFilePortion",
-          "s3:GetObjectVersion",
-          "sqs:ReceiveMessage",
+          "ec2:DescribeAvailabilityZones",
+          "ec2:DescribeManagedPrefixLists",
+          "ec2:DescribeSubnets",
+          "ec2:GetManagedPrefixListEntries",
+          "iot:DescribeEndpoint",
         ]
         Resource = "*"
-      }
+      },
     ]
   })
 }

@@ -4,6 +4,7 @@ import { createOrganizationProfile } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +30,7 @@ function mountProfileReads(initial: OrganizationProfile) {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const path = (contract.organizations.getOrganization["~orpc"].route.path ?? "").replace(
+  const path = (getOpenAPIMeta(contract.organizations.getOrganization)?.path ?? "").replace(
     /\{(\w+)\}/g,
     ":$1",
   );

@@ -2,6 +2,7 @@ import { CalibrationFlagProvider } from "@/components/calibrations/calibration-f
 import { CheatsheetDialog } from "@/components/command/cheatsheet-dialog";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
+import { BlockActions, BlockLayout } from "@/components/workbook/block-layout";
 import { render, renderHook, fireEvent, screen, waitFor } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -41,6 +42,34 @@ function key(k: string, init: KeyboardEventInit = {}) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("ShortcutsRoot", () => {
+  it("keeps app shortcuts out of fullscreen workbooks even if the body gains focus", () => {
+    const handler = vi.fn();
+    const { router } = renderShortcuts(
+      <>
+        <ShortcutHint />
+        <BlockLayout id="cell" outputOnly={false} source={<BlockActions />} />
+      </>,
+    );
+    window.addEventListener(COMMAND_PALETTE_OPEN_EVENT, handler);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "layout.fullscreen" }));
+      screen.getByRole("button", { name: "layout.exit" }).blur();
+      key("k", { ctrlKey: true });
+      key("b", { ctrlKey: true });
+      key("g");
+      key("e");
+      expect(handler).not.toHaveBeenCalled();
+      expect(screen.queryByText("shortcuts.toggleSidebar")).not.toBeInTheDocument();
+      expect(router.push).not.toHaveBeenCalled();
+      key("Escape");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      key("k", { ctrlKey: true });
+      expect(handler).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, handler);
+    }
+  });
+
   it("opens the command palette on Ctrl/⌘+K", () => {
     const handler = vi.fn();
     window.addEventListener(COMMAND_PALETTE_OPEN_EVENT, handler);

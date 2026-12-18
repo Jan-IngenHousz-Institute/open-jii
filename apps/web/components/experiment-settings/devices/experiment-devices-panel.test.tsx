@@ -4,6 +4,7 @@ import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -226,7 +227,7 @@ describe("ExperimentDevicesPanel", () => {
           query.search === "Field" ? [observedPhone] : [bound, observedPhone],
         ),
     });
-    const path = (contract.experiments.listExperimentDevices["~orpc"].route.path ?? "").replace(
+    const path = (getOpenAPIMeta(contract.experiments.listExperimentDevices)?.path ?? "").replace(
       /\{(\w+)\}/g,
       ":$1",
     );

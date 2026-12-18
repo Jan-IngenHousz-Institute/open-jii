@@ -11,8 +11,9 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
+import { McpCaller } from "../../authorization/mcp-caller";
 import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
+import { measurementResult } from "./measurement-result";
 
 type CallerContext = Pick<McpContext, "authInfo" | "signal" | "requestInfo">;
 
@@ -37,13 +38,9 @@ export class ExperimentDataTools {
     { id }: z.infer<typeof zListExperimentTablesToolInput>,
     context: CallerContext,
   ) {
-    const result = await this.data.listTables(
-      id,
-      () => this.caller.resolve(context),
-      callerSignal(context),
+    return measurementResult(
+      await this.data.listTables(id, () => this.caller.resolve(context), callerSignal(context)),
     );
-    if (result.isFailure()) throwMcpFailure(result);
-    return result.value;
   }
 
   @Tool({
@@ -55,12 +52,8 @@ export class ExperimentDataTools {
     input: z.infer<typeof zReadExperimentRowsToolInput>,
     context: CallerContext,
   ) {
-    const result = await this.data.readRows(
-      input,
-      () => this.caller.resolve(context),
-      callerSignal(context),
+    return measurementResult(
+      await this.data.readRows(input, () => this.caller.resolve(context), callerSignal(context)),
     );
-    if (result.isFailure()) throwMcpFailure(result);
-    return result.value;
   }
 }

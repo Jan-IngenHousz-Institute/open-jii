@@ -1,4 +1,4 @@
-import type { RorOrganization } from "@repo/api/domains/ror/ror.schema";
+import type { RorOrganization } from "@repo/api/domains/organization/organization.schema";
 
 /** The subset of a ROR v2 organization record this facade reads. */
 export interface RorRecordPayload {

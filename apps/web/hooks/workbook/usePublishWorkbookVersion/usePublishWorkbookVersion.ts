@@ -1,7 +1,8 @@
-import { getOrpcError, orpc } from "@/lib/orpc";
+import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { flushProtocols, UnsavedProtocolEdits } from "~/lib/protocol-code-registry";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -34,7 +35,7 @@ export function usePublishWorkbookVersion(options: UsePublishWorkbookVersionOpti
           description:
             error instanceof UnsavedProtocolEdits
               ? t("workbooks.unsavedProtocols")
-              : getOrpcError(error)
+              : getOpenAPIError(error)
                 ? t("workbooks.publishVersionFailed")
                 : t("common.errors.serverError"),
           variant: "destructive",

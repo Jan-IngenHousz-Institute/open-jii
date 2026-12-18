@@ -11,6 +11,8 @@ import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { CreateProtocolUseCase } from "../application/use-cases/create-protocol/create-protocol";
 import { ListProtocolsUseCase } from "../application/use-cases/list-protocols/list-protocols";
+import { ANALYTICS_PORT } from "../core/ports/analytics.port";
+import type { AnalyticsPort } from "../core/ports/analytics.port";
 import { ProtocolMacroRepository } from "../core/repositories/protocol-macro.repository";
 
 describe("ProtocolController - createProtocol", () => {
@@ -34,6 +36,21 @@ describe("ProtocolController - createProtocol", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+  });
+
+  it("returns strict protocol issues with their JSON paths in the HTTP 400 response", async () => {
+    const analytics = testApp.module.get<AnalyticsPort>(ANALYTICS_PORT);
+    vi.spyOn(analytics, "isFeatureFlagEnabled").mockResolvedValueOnce(false);
+    const response = await testApp
+      .post(testApp.resolveOrpcPath(contract.protocols.createProtocol))
+      .withAuth(testUserId)
+      .send({ name: "Invalid averages", code: [{ averages: 0 }], family: "multispeq" })
+      .expect(StatusCodes.BAD_REQUEST);
+
+    expect(response.body).toMatchObject({
+      code: "BAD_REQUEST",
+      data: { issues: [{ rule: "multispeq.schema", path: "/0/averages" }] },
+    });
   });
 
   it("should return 409 when a protocol with the same name already exists", async () => {

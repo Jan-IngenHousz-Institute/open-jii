@@ -1,5 +1,5 @@
 import { orpc } from "@/lib/orpc";
-import type { UseQueryOptions } from "@tanstack/react-query";
+import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -11,8 +11,10 @@ import { macrosListQuery, protocolsListQuery, workbooksListQuery } from "./resou
 import { useDebounce } from "./useDebounce";
 
 /** Only browse a closed picker when its trigger needs the selected row. */
-function usePickerSearch<T>(
-  query: (search?: string) => UseQueryOptions<ListResponse<T>>,
+function usePickerSearch<T, K extends QueryKey = QueryKey>(
+  query: (
+    search?: string,
+  ) => Pick<UseQueryOptions<ListResponse<T>, Error, ListResponse<T>, K>, "queryKey" | "queryFn">,
   loadWhenClosed: boolean,
 ) {
   const [open, setOpen] = useState(false);

@@ -9,7 +9,7 @@ does not page.
 ## What is recorded
 
 The backend writes exactly one `MCP call` line for each tool call or address read that reached the
-MCP SDK's dispatch (`apps/backend/src/mcp/mcp-calls.ts`). Outside that boundary there is no line:
+MCP SDK's dispatch (`apps/backend/src/common/modules/mcp/services/calls/mcp-calls.ts`). Outside that boundary there is no line:
 
 - A request turned away before dispatch: no token or a bad one (401), a body that is not MCP, or a
   2026-07-28 request whose `Mcp-Name` header does not match its body (400). The backend logs no

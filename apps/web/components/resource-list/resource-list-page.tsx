@@ -1,8 +1,8 @@
 import { ResourceMetricsSummary } from "@/components/metrics/resource-metrics-summary";
 import { PageContainer } from "@/components/page-container";
 import { PrefetchedQueries } from "@/components/server-prefetch/prefetched-queries";
+import type { PrefetchOptions } from "@/components/server-prefetch/prefetched-queries";
 import type { QueryUtils } from "@/lib/orpc";
-import type { FetchQueryOptions } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -28,7 +28,7 @@ interface ResourceListPageProps {
   kind?: ResourceKind;
   params: Awaited<ResourcePageProps["searchParams"]>;
   filter?: "language" | "family" | "status";
-  query: (utils: QueryUtils, input: { page: number }) => FetchQueryOptions;
+  query: (utils: QueryUtils, input: { page: number }) => PrefetchOptions;
 }
 
 /** Prefetch only the default view. The client owns URL parsing for all other views. */

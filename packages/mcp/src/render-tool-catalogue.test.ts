@@ -33,9 +33,9 @@ it("renders the full catalogue for a fixed set of tools", () => {
 
   expect(markdown).toBe(
     [
-      "One line for every tool the platform serves to external agents and to the assistant panel. " +
-        "This page is rendered from the tool registry in `packages/mcp`. A tool is added there by " +
-        "the ticket that builds it, with the name and the description a model reads.",
+      "These compatibility tools come from the registry in `packages/mcp`. " +
+        "Use `tools/list` on the authenticated MCP endpoint for the full list, including " +
+        "API reads such as `workbooks_listWorkbookVersions` that the server derives from oRPC.",
       "## Account",
       "No tool yet.",
       "## Finding work",

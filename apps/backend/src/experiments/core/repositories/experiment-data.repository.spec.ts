@@ -19,6 +19,7 @@ import {
   assertFailure,
 } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
+import { privateRead } from "../../../common/utils/private-read";
 import { TestHarness } from "../../../test/test-harness";
 import { AnnotationMergerService } from "../../application/services/annotation-merger.service";
 import { ContributorAnonymizerService } from "../../application/services/contributor-anonymizer.service";
@@ -1094,6 +1095,12 @@ describe("ExperimentDataRepository", () => {
                 type_text: "STRUCT<id: STRING, name: STRING>",
                 position: 1,
               },
+              {
+                name: "device",
+                type_name: "STRUCT",
+                type_text: WellKnownColumnTypes.DEVICE,
+                position: 2,
+              },
             ],
             rows: [],
             totalRows: 0,
@@ -1153,6 +1160,58 @@ describe("ExperimentDataRepository", () => {
         },
       );
 
+      it.each([
+        ["select", { columns: ["device.owner"] }],
+        ["case-insensitive select", { columns: ["DEVICE.OWNER"] }],
+        ["filter", { filters: [{ column: "device.owner", operator: "equals", value: "u1" }] }],
+        ["sort", { orderBy: "device.owner", page: 1, pageSize: 5 }],
+        ["group", { aggregation: { groupBy: [{ column: "device.owner", alias: "owner" }] } }],
+        [
+          "aggregate",
+          { aggregation: { functions: [{ column: "device.owner", function: "count_distinct" }] } },
+        ],
+        ...(["partitionColumn", "orderColumn", "secondColumn"] as const).map(
+          (field) =>
+            [
+              field,
+              {
+                aggregation: {
+                  functions: [
+                    { column: "device", function: "count" as const, [field]: "device.owner" },
+                  ],
+                },
+              },
+            ] as [string, Partial<Parameters<ExperimentDataRepository["getTableData"]>[0]>],
+        ),
+      ] satisfies [string, Partial<Parameters<ExperimentDataRepository["getTableData"]>[0]>][])(
+        "refuses device owner in %s",
+        async (_case, request) => {
+          const result = await repository.getTableData({
+            ...baseParams,
+            experiment: anonymized,
+            ...request,
+          });
+          assertFailure(result);
+          expect(result.error.statusCode).toBe(400);
+          expect(result.error.message).toContain(
+            "cannot be read; a device's owner shows as the contributor pseudonym in the device column",
+          );
+          expect(databricksPort.executeSqlQuery).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it.each([
+        ["device.owner", { ...mockExperiment, anonymizeContributors: false }],
+        ["device.serial_number", anonymized],
+      ])("allows selecting %s when permitted", async (column, experiment) => {
+        const result = await repository.getTableData({
+          ...baseParams,
+          experiment,
+          columns: [column],
+        });
+        assertSuccess(result);
+      });
+
       it("refuses the distinct values of a contributor's name", async () => {
         const result = await repository.getDistinctColumnValues({
           source: WAREHOUSE,
@@ -1163,6 +1222,20 @@ describe("ExperimentDataRepository", () => {
           limit: 10,
         });
 
+        assertFailure(result);
+        expect(result.error.statusCode).toBe(400);
+        expect(databricksPort.executeSqlQuery).toHaveBeenCalledTimes(1);
+      });
+
+      it("refuses distinct device owner values", async () => {
+        const result = await repository.getDistinctColumnValues({
+          source: WAREHOUSE,
+          experimentId: baseParams.experimentId,
+          experiment: anonymized,
+          tableName: "raw_data",
+          column: "device.owner",
+          limit: 10,
+        });
         assertFailure(result);
         expect(result.error.statusCode).toBe(400);
         expect(databricksPort.executeSqlQuery).toHaveBeenCalledTimes(1);
@@ -2076,9 +2149,10 @@ describe("ExperimentDataRepository", () => {
      * the order it started.
      */
     const answer = (
-      ids: string[],
+      ids: (string | null)[],
       rows: (string | null)[][],
       failOn: (sql: string) => boolean = () => false,
+      truncated = false,
     ) => {
       const statements: string[] = [];
       vi.spyOn(databricksPort, "executeSqlQuery").mockImplementation((_schema, sql) => {
@@ -2094,14 +2168,17 @@ describe("ExperimentDataRepository", () => {
         }
         if (sql.startsWith("SELECT `id`\n")) {
           return Promise.resolve(
-            success(
-              table(
+            success({
+              ...table(
                 [idColumn],
                 ids.map((id) => [id]),
               ),
-            ),
+              truncated,
+            }),
           );
         }
+        if (sql.includes("> 0.5"))
+          return Promise.resolve(success(table([idColumn, phi2Column], [["7", "0.9"]])));
         return Promise.resolve(success(table([idColumn, phi2Column], [["1", "0.5"]])));
       });
       return statements;
@@ -2120,6 +2197,42 @@ describe("ExperimentDataRepository", () => {
         ...extra,
       });
     };
+
+    it.each([
+      { reason: "a clipped ID query", ids: ["1"], truncated: true, status: 400 },
+      { reason: "a missing ID", ids: ["1", null], truncated: false, status: 409 },
+      { reason: "a missing payload", ids: ["1", "2"], truncated: false, status: 409 },
+    ])("refuses to infer a final basic page from $reason", async ({ ids, truncated, status }) => {
+      answer(ids, [["1", "0.1"]], undefined, truncated);
+      const result = await privateRead.run(new AbortController().signal, () =>
+        readPage(largeMacroTable),
+      );
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(status);
+      if (truncated) expect(result.error.code).toBe(ErrorCodes.PAGE_TOO_LARGE);
+      // Ordinary API reads retain the native response.
+      const native = await readPage(largeMacroTable);
+      assertSuccess(native);
+      expect(native.value[0].data?.rows).toHaveLength(1);
+    });
+
+    it.each([["7"], ["7", "7"]].map((ids) => ({ ids })))(
+      "replays the filtered basic page when a payload ID is ambiguous ($ids)",
+      async ({ ids }) => {
+        const statements = answer(ids, [
+          ["7", "0.1"],
+          ["7", "0.9"],
+        ]);
+        const extra = { filters: [{ column: "phi2", operator: "greater_than", value: 0.5 }] };
+        const result = await privateRead.run(new AbortController().signal, () =>
+          readPage(largeMacroTable, extra),
+        );
+        assertSuccess(result);
+        expect(statements.at(-1)).toContain("> 0.5");
+        expect(statements.at(-1)).toContain("ORDER BY `timestamp` DESC");
+        expect(result.value[0].data?.rows).toEqual([{ id: "7", phi2: "0.9" }]);
+      },
+    );
 
     it("picks a large table's page by id, then reads only those rows, in the picked order", async () => {
       const statements = answer(
@@ -3007,6 +3120,7 @@ describe("ExperimentDataRepository", () => {
       column("timestamp", "TIMESTAMP"),
       column("station", "STRING"),
       column("contributor", WellKnownColumnTypes.CONTRIBUTOR),
+      column("device", WellKnownColumnTypes.DEVICE),
     ];
     const metadata = ["raw_data", "weather"].map((identifier) => ({
       identifier,
@@ -3084,6 +3198,59 @@ describe("ExperimentDataRepository", () => {
       });
       expect(databricksPort.getExperimentTableMetadata).toHaveBeenCalledWith(experimentId, {
         includeSchemas: true,
+      });
+    });
+
+    it("refuses a joined device owner before running the data query", async () => {
+      const result = await repository.getTableData({
+        source: WAREHOUSE,
+        experimentId,
+        experiment: { ...mockExperiment, anonymizeContributors: true },
+        tableName: "raw_data",
+        columns: ["second__device.owner"],
+        join,
+      });
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(databricksPort.executeSqlQuery).toHaveBeenCalledTimes(2);
+      expect(databricksPort.executeSqlQuery).not.toHaveBeenCalledWith(expect.anything(), "joined");
+    });
+
+    it("pseudonymizes a joined device owner in warehouse rows", async () => {
+      const device = {
+        id: "d1",
+        serial_number: "s1",
+        owner: "u1",
+        status: "active",
+        device_type: "sensor",
+      };
+      vi.mocked(databricksPort.executeSqlQuery).mockImplementation((_schema, query) =>
+        Promise.resolve(
+          success({
+            columns:
+              query === "joined"
+                ? [column("second__device", WellKnownColumnTypes.DEVICE)]
+                : baseColumns,
+            rows: query === "joined" ? [[JSON.stringify(device)]] : [],
+            totalRows: query === "joined" ? 1 : 0,
+            truncated: false,
+          }),
+        ),
+      );
+      const result = await repository.getTableData({
+        source: WAREHOUSE,
+        experimentId,
+        experiment: { ...mockExperiment, anonymizeContributors: true },
+        tableName: "raw_data",
+        columns: ["second__device"],
+        join,
+      });
+      assertSuccess(result);
+      const cell = result.value[0].data?.rows[0].second__device;
+      expect(typeof cell).toBe("string");
+      expect(JSON.parse(typeof cell === "string" ? cell : "")).toEqual({
+        ...device,
+        owner: new ContributorAnonymizerService().pseudonymFor(experimentId, "u1"),
       });
     });
 

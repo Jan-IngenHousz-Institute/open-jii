@@ -1,5 +1,8 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
+import { basicRead } from "../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zGranteeTeamList,
   zGranteeTeamsPathParams,
@@ -15,13 +18,17 @@ import {
   zOrganizationResources,
   zOrganizationTeamGrantList,
   zOrganizationTeamList,
+  zRorIdPathParam,
+  zRorOrganization,
+  zRorSearchQuery,
+  zRorSearchResults,
   zSetOrganizationProfileDisplayBody,
 } from "./organization.schema.ts";
 
 /**
- * Reads over the Better Auth organization models. Nobody is put on a roster from
- * here; the writes are the caller's own profile-display choice on a membership and
- * an owner's ROR link.
+ * Reads over the Better Auth organization models and the Research Organization
+ * Registry. Nobody is put on a roster from here; the writes are the caller's own
+ * profile-display choice on a membership and an owner's ROR link.
  *
  * Joining an organization is always an invitation the recipient holds, whether or not
  * they already have an account — nobody joins an organization they did not ask to
@@ -44,22 +51,24 @@ export const organizationContract = {
    * unbounded in the number of organizations — an accepted trade.
    */
   listOrganizations: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/organizations",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/organizations",
+        successStatus: 200,
+        deprecated: true,
+        description:
+          "Use GET /api/v1/search?view=organization with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+      }),
+    )
     .input(zOrganizationDirectoryQuery)
     .output(zOrganizationDirectory),
   /**
    * Organizations the caller belongs to, personal workspace included and flagged.
    * Declared on the users domain path because it is a fact about the caller.
    */
-  listMyOrganizations: oc
-    .route({ method: "GET", path: "/api/v1/users/me/organizations", successStatus: 200 })
+  listMyOrganizations: firstPartyOnly("account")
+    .meta(openapi({ method: "GET", path: "/api/v1/users/me/organizations", successStatus: 200 }))
     .output(zMyOrganizationList),
   /**
    * Whether the caller's researcher profile lists one of their organizations. Only
@@ -68,15 +77,19 @@ export const organizationContract = {
    * for a private organization too.
    */
   setOrganizationProfileDisplay: oc
-    .route({ method: "PATCH", path: "/api/v1/users/me/organizations/{id}", successStatus: 200 })
+    .meta(
+      openapi({ method: "PATCH", path: "/api/v1/users/me/organizations/{id}", successStatus: 200 }),
+    )
     .input(zOrganizationIdPathParam.merge(zSetOrganizationProfileDisplayBody))
     .output(zOrganizationProfileDisplay),
   /**
    * A private organization answers 404 rather than 403 for non-members: a 403
    * would confirm that an organization with that id exists.
    */
-  getOrganization: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}", successStatus: 200 })
+  getOrganization: basicRead(
+    "Look up an organization by ID to see its profile, size and your membership status.",
+  )
+    .meta(openapi({ method: "GET", path: "/api/v1/organizations/{id}", successStatus: 200 }))
     .input(zOrganizationIdPathParam)
     .output(zOrganizationProfile),
   /**
@@ -84,13 +97,19 @@ export const organizationContract = {
    * an outsider sees the public rows and a member sees everything they may read.
    * `totals` counts the same access-scoped set the capped rows come from.
    */
-  listOrganizationResources: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}/resources", successStatus: 200 })
+  listOrganizationResources: basicRead(
+    "Browse the resources visible to you in one organization and see their totals.",
+  )
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/organizations/{id}/resources", successStatus: 200 }),
+    )
     .input(zOrganizationIdPathParam)
     .output(zOrganizationResources),
   /** The roster. Members only: who belongs to an organization is not public. */
   listOrganizationMembers: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}/members", successStatus: 200 })
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/organizations/{id}/members", successStatus: 200 }),
+    )
     .input(zOrganizationIdPathParam)
     .output(zOrganizationMembers),
   /**
@@ -98,14 +117,33 @@ export const organizationContract = {
    * Owner-only, because deleting is: it answers the same question the delete guard
    * asks, so the danger zone can refuse up front instead of after a confirmation.
    */
-  getOrganizationDeletionBlockers: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/organizations/{id}/deletion-blockers",
-      successStatus: 200,
-    })
+  getOrganizationDeletionBlockers: firstPartyOnly("administration")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/organizations/{id}/deletion-blockers",
+        successStatus: 200,
+      }),
+    )
     .input(zOrganizationIdPathParam)
     .output(zOrganizationDeletionBlockers),
+  /**
+   * Active ROR records only, at most ten, for any signed-in person. Throttled per person.
+   * Answers are cached, so a record can lag ROR by up to a day. 503 when ROR cannot be
+   * reached.
+   */
+  searchRorOrganizations: firstPartyOnly("external-request")
+    .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations", successStatus: 200 }))
+    .input(zRorSearchQuery)
+    .output(zRorSearchResults),
+  /**
+   * One ROR record by its identifier, whatever its status, for any signed-in person; 404
+   * when ROR does not know it. Cached like the search, and 503 when ROR cannot be reached.
+   */
+  getRorOrganization: firstPartyOnly("external-request")
+    .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations/{rorId}", successStatus: 200 }))
+    .input(zRorIdPathParam)
+    .output(zRorOrganization),
   /**
    * Links the organization to a ROR record and copies the named fields from it, in one
    * write. Owner only. The record is read from ROR first, so only an identifier ROR lists
@@ -114,17 +152,17 @@ export const organizationContract = {
    * from `shown`.
    */
   linkOrganizationRor: oc
-    .route({ method: "PUT", path: "/api/v1/organizations/{id}/ror", successStatus: 200 })
+    .meta(openapi({ method: "PUT", path: "/api/v1/organizations/{id}/ror", successStatus: 200 }))
     .input(zOrganizationIdPathParam.merge(zLinkOrganizationRorBody))
     .output(zOrganizationProfile),
   /** Removes the link and leaves every other field as it is. Owner only. */
   unlinkOrganizationRor: oc
-    .route({ method: "DELETE", path: "/api/v1/organizations/{id}/ror", successStatus: 200 })
+    .meta(openapi({ method: "DELETE", path: "/api/v1/organizations/{id}/ror", successStatus: 200 }))
     .input(zOrganizationIdPathParam)
     .output(zOrganizationProfile),
   /** Teams with their members, for the teams surface. Members only. */
   listOrganizationTeams: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}/teams", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/organizations/{id}/teams", successStatus: 200 }))
     .input(zOrganizationIdPathParam)
     .output(zOrganizationTeamList),
   /**
@@ -135,8 +173,14 @@ export const organizationContract = {
    * callers want it that way — the teams grid needs a count on every card at once,
    * and a team's own page is a filter over the same answer.
    */
-  listOrganizationTeamGrants: oc
-    .route({ method: "GET", path: "/api/v1/organizations/{id}/team-grants", successStatus: 200 })
+  listOrganizationTeamGrants: firstPartyOnly("administration")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/organizations/{id}/team-grants",
+        successStatus: 200,
+      }),
+    )
     .input(zOrganizationIdPathParam)
     .output(zOrganizationTeamGrantList),
   /**
@@ -144,12 +188,16 @@ export const organizationContract = {
    * team can never be granted access outside the organization it belongs to. Gated
    * on `can(share)` like the rest of the sharing surface rather than on membership.
    */
-  listGranteeTeams: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/{resourceType}/{id}/grantee-teams",
-      successStatus: 200,
-    })
+  listGranteeTeams: basicRead(
+    "Find teams eligible to receive access to a resource. Supply its resourceType and ID.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/{resourceType}/{id}/grantee-teams",
+        successStatus: 200,
+      }),
+    )
     .input(zGranteeTeamsPathParams)
     .output(zGranteeTeamList),
 };

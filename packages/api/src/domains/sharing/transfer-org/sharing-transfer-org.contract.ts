@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
 import {
   zTransferResourceBody,
@@ -23,11 +24,13 @@ import {
  */
 export const sharingTransferOrgContract = {
   transferResourceOrganization: oc
-    .route({
-      method: "POST",
-      path: "/api/v1/{resourceType}/{id}/transfer",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/{resourceType}/{id}/transfer",
+        successStatus: 200,
+      }),
+    )
     .input(zTransferResourcePathParams.merge(zTransferResourceBody))
     .output(zTransferResourceResponse),
 };

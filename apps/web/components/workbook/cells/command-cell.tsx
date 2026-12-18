@@ -137,6 +137,7 @@ export function CommandCellComponent({
     >
       <div className="space-y-2">
         <WorkbookCodeEditor
+          resizable
           value={content}
           onChange={readOnly ? undefined : (v) => update({ content: v })}
           language={FORMAT_LANGUAGE[format]}

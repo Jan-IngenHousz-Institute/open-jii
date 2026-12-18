@@ -16,9 +16,13 @@
 # COMMAND ----------
 
 # DBTITLE 1,Imports
+import codecs
+import csv
+import io
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 
@@ -221,12 +225,73 @@ def _process_tabular_upload(label: str, extensions: tuple[str, ...], parser) -> 
     return {"rows_written": len(records), "rejected_files": rejected_files}
 
 
+def _sample_text(local_path: str) -> tuple[str, str, bool]:
+    """The file's encoding, its first 64 KiB as text, and whether the file goes on past them."""
+    with open(local_path, "rb") as file:
+        head = file.read(64 * 1024)
+        truncated = bool(file.read(1))
+
+    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        # Excel's "Unicode text" export.
+        return "utf-16", codecs.getincrementaldecoder("utf-16")().decode(head, final=not truncated), truncated
+
+    try:
+        text = codecs.getincrementaldecoder("utf-8-sig")().decode(head, final=not truncated)
+        return "utf-8-sig", text, truncated
+    except UnicodeDecodeError:
+        # Excel on Windows saves CSV in the system code page unless told to use UTF-8.
+        return "cp1252", head.decode("cp1252"), truncated
+
+
+def _sample_rows(text: str, truncated: bool, delimiter: str) -> list[list[str]]:
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+    # pandas skips blank lines, whitespace-only ones included.
+    rows = [row for row in reader if len(row) > 1 or "".join(row).strip()]
+    # A sample cut mid-file ends in a partial row.
+    return rows[:-1] if truncated else rows
+
+
+def _sniff_delimiter(text: str, truncated: bool) -> str:
+    """The first candidate that splits every sampled row evenly and leaves the fewest quotes in its fields."""
+    # Quotes left in a field mean the file is not quoted around that delimiter.
+    # Comma goes last: where semicolons or tabs separate fields, it is the decimal mark.
+    stray_quotes = {}
+    for candidate in ("\t", ";", "|", ","):
+        rows = _sample_rows(text, truncated, candidate)
+        widths = {len(row) for row in rows}
+        if len(widths) == 1 and widths.pop() > 1:
+            stray_quotes[candidate] = sum(field.count('"') for row in rows for field in row)
+    return min(stray_quotes, key=stray_quotes.get, default=",")
+
+
+def _sniff_decimal(rows: list[list[str]]) -> str:
+    cells = [cell.strip() for row in rows for cell in row]
+    has_comma_decimals = any(re.fullmatch(r"[+-]?\d+,\d+(?:[eE][+-]?\d+)?", cell) for cell in cells)
+    has_point_decimals = any(re.fullmatch(r"[+-]?\d+\.\d+(?:[eE][+-]?\d+)?", cell) for cell in cells)
+    return "," if has_comma_decimals and not has_point_decimals else "."
+
+
+def _read_delimited_file(local_path: str, delimiter: str | None = None) -> pd.DataFrame:
+    """Parse delimited text whose delimiter, decimal mark and encoding follow the locale it was saved in."""
+    encoding, text, truncated = _sample_text(local_path)
+    delimiter = delimiter or _sniff_delimiter(text, truncated)
+    data_rows = _sample_rows(text, truncated, delimiter)[1:]
+    decimal = "." if delimiter == "," else _sniff_decimal(data_rows)
+    try:
+        return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding=encoding)
+    except UnicodeDecodeError:
+        if encoding != "utf-8-sig":
+            raise
+        # The sample read as UTF-8, but a byte further into the file does not.
+        return pd.read_csv(local_path, sep=delimiter, decimal=decimal, encoding="cp1252")
+
+
 def process_csv_upload() -> dict:
-    return _process_tabular_upload("csv", (".csv",), pd.read_csv)
+    return _process_tabular_upload("csv", (".csv",), _read_delimited_file)
 
 
 def process_tsv_upload() -> dict:
-    return _process_tabular_upload("tsv", (".tsv",), lambda p: pd.read_csv(p, sep="\t"))
+    return _process_tabular_upload("tsv", (".tsv",), lambda p: _read_delimited_file(p, delimiter="\t"))
 
 
 def _serialize_parquet_rows(frame: DataFrame) -> DataFrame:

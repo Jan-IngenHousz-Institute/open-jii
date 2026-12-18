@@ -14,9 +14,9 @@ vi.mock("~/features/auth/hooks/use-session", () => ({
   useSession: () => ({ user: { id: "reader-a" } }),
 }));
 vi.mock("~/shared/api/orpc", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { createRouterUtils } = await import("@orpc/tanstack-query");
   return {
-    orpc: createTanstackQueryUtils({
+    orpc: createRouterUtils({
       organizations: { listOrganizations: vi.fn<() => Promise<unknown>>() },
       search: {
         globalSearch: async ({ view, ...input }: { view: string; query?: string }) => ({
@@ -37,6 +37,7 @@ function entry(id: string, membershipStatus: "none" | "pending_request" | "membe
     type: null,
     description: null,
     location: null,
+    rorId: null,
     memberCount: 1,
     resourceCount: 0,
     visibility: "public" as const,

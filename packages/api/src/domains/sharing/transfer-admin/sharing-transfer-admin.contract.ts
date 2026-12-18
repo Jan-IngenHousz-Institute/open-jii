@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
 import {
   zTransferResourceAdminBody,
@@ -13,7 +14,9 @@ import {
  */
 export const sharingTransferAdminContract = {
   transferResourceAdmin: oc
-    .route({ method: "POST", path: "/api/v1/collaborators/transfer-admin", successStatus: 200 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/collaborators/transfer-admin", successStatus: 200 }),
+    )
     .input(zTransferResourceAdminBody)
     .output(zTransferResourceAdminResponse),
 };

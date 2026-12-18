@@ -1,6 +1,9 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
+import { basicRead } from "../../shared/basic-read.ts";
+import { firstPartyOnly } from "../../shared/disclosure.ts";
 import {
   zDeviceExperimentList,
   zDeviceFirmwareHistory,
@@ -31,10 +34,10 @@ import {
 
 export const iotContract = {
   getCredentials: oc
-    .route({ method: "GET", path: "/api/v1/iot/credentials", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/iot/credentials", successStatus: 200 }))
     .output(zIotCredentials),
   getUploadUrl: oc
-    .route({ method: "POST", path: "/api/v1/iot/upload-url", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/iot/upload-url", successStatus: 200 }))
     .input(zIotUploadUrlRequest)
     .output(zIotUploadUrl),
 
@@ -43,85 +46,107 @@ export const iotContract = {
   // or already existed. The path is static, so it cannot collide with the
   // {deviceId} param routes.
   ensureMobileDevice: oc
-    .route({ method: "POST", path: "/api/v1/devices/mobile", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/devices/mobile", successStatus: 200 }))
     .input(zEnsureMobileDeviceBody)
     .output(zIotDevice),
   listIotDevices: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/devices",
-      successStatus: 200,
-      deprecated: true,
-      description:
-        "Use GET /api/v1/search?view=device with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/devices",
+        successStatus: 200,
+        deprecated: true,
+        description:
+          "Use GET /api/v1/search?view=device with the same filters. Send search text as query and read the list from data. This collection GET will be retired after mobile upgrades.",
+      }),
+    )
     .input(zIotDeviceFilterQuery)
     .output(zIotDeviceListResponse),
   // Fleet-scoped warehouse facts for the devices overview. The static path
   // segment must be registered before GET /devices/{deviceId} so it can never
   // be read as a device id.
-  getIotFleetMonitoring: oc
-    .route({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 })
+  getIotFleetMonitoring: firstPartyOnly("device-state")
+    .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
   registerIotDevice: oc
-    .route({ method: "POST", path: "/api/v1/devices", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/api/v1/devices", successStatus: 201 }))
     .input(zRegisterIotDeviceBody)
     .output(zRegisterIotDeviceResponse),
   bulkRegisterIotDevices: oc
-    .route({ method: "POST", path: "/api/v1/devices/bulk", successStatus: 200 })
+    .meta(openapi({ method: "POST", path: "/api/v1/devices/bulk", successStatus: 200 }))
     .input(zBulkRegisterIotDevicesBody)
     .output(zBulkRegisterIotDevicesResult),
   getIotDevice: oc
-    .route({ method: "GET", path: "/api/v1/devices/{deviceId}", successStatus: 200 })
+    .meta(openapi({ method: "GET", path: "/api/v1/devices/{deviceId}", successStatus: 200 }))
     .input(zIotDevicePathParam)
     .output(zIotDeviceDetail),
   // Pipeline-computed last data arrival; served apart from the device detail so
   // list/detail never wait on the SQL warehouse.
-  getIotDeviceActivity: oc
-    .route({ method: "GET", path: "/api/v1/devices/{deviceId}/activity", successStatus: 200 })
+  getIotDeviceActivity: firstPartyOnly("device-state")
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/devices/{deviceId}/activity", successStatus: 200 }),
+    )
     .input(zIotDevicePathParam)
     .output(zIotDeviceActivity),
   // One warehouse scan for the reported version, split out of the monitoring
   // fan-out so a caller that only needs firmware does not pay for sessions,
   // throughput, battery and measurements too.
-  getDeviceFirmwareHistory: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/devices/{deviceId}/firmware-history",
-      successStatus: 200,
-    })
+  getDeviceFirmwareHistory: firstPartyOnly("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/devices/{deviceId}/firmware-history",
+        successStatus: 200,
+      }),
+    )
     .input(zMonitoringRangeQuery)
     .output(zDeviceFirmwareHistory),
   // Monitoring dashboard data (warehouse-backed, range-scoped): one call per
   // range change. Unlike the tile endpoints this fails loudly; the dashboard
   // owns the error state.
   getDeviceMonitoring: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/devices/{deviceId}/monitoring",
-      successStatus: 200,
-    })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/devices/{deviceId}/monitoring",
+        successStatus: 200,
+      }),
+    )
     .input(zMonitoringRangeQuery)
     .output(zDeviceMonitoring),
   deleteIotDevice: oc
-    .route({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 })
+    .meta(openapi({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 }))
     .input(zIotDevicePathParam)
     .output(z.void()),
   issueIotCredentials: oc
-    .route({ method: "POST", path: "/api/v1/devices/{deviceId}/credentials", successStatus: 201 })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/credentials",
+        successStatus: 201,
+      }),
+    )
     .input(zIotDevicePathParam)
     .output(zIssueIotCredentialsResponse),
   rotateIotCredentials: oc
-    .route({
-      method: "POST",
-      path: "/api/v1/devices/{deviceId}/credentials/rotate",
-      successStatus: 201,
-    })
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/credentials/rotate",
+        successStatus: 201,
+      }),
+    )
     .input(zIotDevicePathParam)
     .output(zIssueIotCredentialsResponse),
   revokeIotCredentials: oc
-    .route({ method: "DELETE", path: "/api/v1/devices/{deviceId}/credentials", successStatus: 200 })
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/devices/{deviceId}/credentials",
+        successStatus: 200,
+      }),
+    )
     .input(zIotDevicePathParam)
     .output(zIotDevice),
 
@@ -130,33 +155,49 @@ export const iotContract = {
   // picker. Reinstating returns an instrument as registered, since its
   // certificate is gone, and a phone straight to active.
   retireIotDevice: oc
-    .route({ method: "POST", path: "/api/v1/devices/{deviceId}/retire", successStatus: 200 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/devices/{deviceId}/retire", successStatus: 200 }),
+    )
     .input(zIotDevicePathParam)
     .output(zIotDevice),
   reinstateIotDevice: oc
-    .route({ method: "POST", path: "/api/v1/devices/{deviceId}/reinstate", successStatus: 200 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/devices/{deviceId}/reinstate", successStatus: 200 }),
+    )
     .input(zIotDevicePathParam)
     .output(zIotDevice),
 
   // Onboarding: bind the device to experiments and return the config to hand
   // to the hardware. An empty body re-issues the config without new bindings.
   onboardDevice: oc
-    .route({ method: "POST", path: "/api/v1/devices/{deviceId}/onboard", successStatus: 200 })
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/devices/{deviceId}/onboard", successStatus: 200 }),
+    )
     .input(zIotDevicePathParam.merge(zOnboardDeviceBody))
     .output(zDeviceOnboardingConfig),
-  listDeviceExperiments: oc
-    .route({ method: "GET", path: "/api/v1/devices/{deviceId}/experiments", successStatus: 200 })
+  listDeviceExperiments: basicRead(
+    "Find experiments linked to a device by deviceId, with their status and when each link was added.",
+  )
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/devices/{deviceId}/experiments",
+        successStatus: 200,
+      }),
+    )
     .input(zIotDevicePathParam)
     .output(zDeviceExperimentList),
   // The same resource through the warehouse's eyes: what the device's stored
   // rows claim it fed, windowed. Separate from the binding list above so a
   // cheap relationship read never waits on a warehouse scan.
-  listDeviceObservedExperiments: oc
-    .route({
-      method: "GET",
-      path: "/api/v1/devices/{deviceId}/experiments/observed",
-      successStatus: 200,
-    })
+  listDeviceObservedExperiments: firstPartyOnly("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/devices/{deviceId}/experiments/observed",
+        successStatus: 200,
+      }),
+    )
     .input(zObservedExperimentsQuery)
     .output(zDeviceObservedExperiments),
 };

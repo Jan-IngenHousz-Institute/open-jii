@@ -10,7 +10,7 @@ import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import { zSearchToolInput, zSearchToolOutput } from "@repo/api/domains/search/search.tools.schema";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
-import { McpCaller, throwMcpFailure } from "../../mcp/mcp-caller";
+import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
 import { GlobalSearchUseCase } from "../application/use-cases/global-search/global-search";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
