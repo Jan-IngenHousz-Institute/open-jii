@@ -3,9 +3,10 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
 /**
- * A stand-in for PostHog's flag service that switches the given flags on for every caller.
- * The web server and the backend each decide a flag themselves, so pointing their PostHog
- * host at this is what switches a flag on for both.
+ * A stand-in for PostHog that switches the given flags on for every caller. The web server
+ * and the backend each decide a flag themselves, so pointing their PostHog host at this is
+ * what switches a flag on for both. Every other POST, such as an event batch or a captured
+ * exception, is accepted and dropped.
  */
 export class FlagServer {
   private constructor(
@@ -37,18 +38,18 @@ export class FlagServer {
     response: ServerResponse,
     answer: string,
   ): Promise<void> {
-    const isFlagRequest =
-      request.method === "POST" &&
-      new URL(request.url ?? "/", "http://127.0.0.1").pathname === "/flags/";
-    if (!isFlagRequest) {
+    if (request.method !== "POST") {
       response.writeHead(404).end();
       return;
     }
 
-    // Every caller gets the same flags, so the evaluation request is drained unread.
+    // Every caller gets the same flags, so a request is drained unread.
     request.resume();
     await once(request, "end");
-    response.writeHead(200, { "Content-Type": "application/json" }).end(answer);
+    const isFlagRequest = new URL(request.url ?? "/", "http://127.0.0.1").pathname === "/flags/";
+    response
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(isFlagRequest ? answer : "{}");
   }
 
   close(): Promise<void> {

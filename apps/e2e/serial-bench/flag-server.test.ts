@@ -25,10 +25,19 @@ describe("FlagServer", () => {
     });
   });
 
-  it("answers nothing else", async () => {
+  it("accepts any other POST, as PostHog takes an event batch", async () => {
     server = await FlagServer.start(["iot-devices"]);
 
     const response = await fetch(`${server.origin}/batch/`, { method: "POST", body: "{}" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({});
+  });
+
+  it("answers any other method with 404", async () => {
+    server = await FlagServer.start(["iot-devices"]);
+
+    const response = await fetch(`${server.origin}/flags/`);
 
     expect(response.status).toBe(404);
   });
