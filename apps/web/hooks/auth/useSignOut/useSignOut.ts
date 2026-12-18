@@ -27,9 +27,15 @@ export function useSignOut() {
     mutationFn: async () => {
       departure?.flush();
       setSigningOut?.(true);
-      await authClient.signOut();
+
+      try {
+        const response = await authClient.signOut();
+        if (response.error) throw new Error(response.error.message);
+      } catch (error) {
+        setSigningOut?.(false);
+        throw error;
+      }
     },
-    onError: () => setSigningOut?.(false),
     onSuccess: async () => {
       // Clear session cache
       queryClient.setQueryData(["auth", "session"], null);

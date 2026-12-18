@@ -5,6 +5,7 @@ import { renderHook } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { revalidateAuth as RevalidateAuth } from "~/app/actions/revalidate";
 import { env } from "~/env";
 import type { useLinkedAccounts as UseLinkedAccounts } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import type { usePasskeys as UsePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
@@ -20,6 +21,7 @@ vi.unmock("@repo/auth/client");
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
 
 let principalContext: typeof PrincipalContext;
+let revalidateAuth: typeof RevalidateAuth;
 let useLinkedAccounts: typeof UseLinkedAccounts;
 let usePasskeys: typeof UsePasskeys;
 let useSession: typeof UseSession;
@@ -30,6 +32,7 @@ let useSignOut: typeof UseSignOut;
 beforeEach(async () => {
   vi.resetModules();
   principalContext = await import("./principal-context");
+  ({ revalidateAuth } = await import("~/app/actions/revalidate"));
   ({ useLinkedAccounts } = await import("~/hooks/auth/useLinkedAccounts/useLinkedAccounts"));
   ({ usePasskeys } = await import("~/hooks/auth/usePasskeys/usePasskeys"));
   ({ useSession } = await import("@repo/auth/client"));
@@ -43,12 +46,14 @@ afterEach(() => {
 });
 
 function ServerUser({ children }: { children: ReactNode }) {
-  const { PrincipalProvider } = principalContext;
+  const { BrowserPrincipalProvider, PrincipalProvider } = principalContext;
   return (
     <AllProviders>
-      <PrincipalProvider userId="user-1" sessionId="server-session">
-        {children}
-      </PrincipalProvider>
+      <BrowserPrincipalProvider>
+        <PrincipalProvider userId="user-1" sessionId="server-session">
+          {children}
+        </PrincipalProvider>
+      </BrowserPrincipalProvider>
     </AllProviders>
   );
 }
@@ -119,15 +124,35 @@ describe("usePrincipal during a sign-out", () => {
     expect(accounts).toHaveBeenCalledOnce();
   });
 
-  it("gives the user back when a sign-out fails", async () => {
+  it.each([
+    ["cannot reach the server", () => HttpResponse.error()],
+    ["is refused", () => HttpResponse.json({ message: "Invalid origin" }, { status: 403 })],
+  ])("gives the user back when a sign-out %s", async (_, answer) => {
     serveSession(createSession({ user: { id: "user-1" } }));
     serveReads();
-    server.use(http.post(`${authUrl}/sign-out`, () => HttpResponse.error()));
+    server.use(http.post(`${authUrl}/sign-out`, answer));
     const { result } = renderHook(() => useSignInMethodReads(), { wrapper: ServerUser });
     await waitFor(() => expect(result.current.session.data?.user.id).toBe("user-1"));
 
     await act(() => expect(result.current.signOut.mutateAsync()).rejects.toThrow());
 
     expect(result.current.principal).toEqual({ userId: "user-1", isPending: false });
+  });
+
+  it("keeps asking for nothing when only the clean-up after a sign-out fails", async () => {
+    const session = serveSession(createSession({ user: { id: "user-1" } }));
+    const { passkeys, accounts } = serveReads();
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new Error("Server action failed"));
+    const { result } = renderHook(() => useSignInMethodReads(), { wrapper: ServerUser });
+    await waitFor(() => expect(result.current.session.data?.user.id).toBe("user-1"));
+    await waitFor(() => expect(accounts).toHaveBeenCalledOnce());
+
+    session.hold();
+    await act(() => expect(result.current.signOut.mutateAsync()).rejects.toThrow());
+    await waitFor(() => expect(result.current.session.isRefetching).toBe(true));
+
+    expect(result.current.principal).toEqual({ userId: undefined, isPending: true });
+    expect(passkeys).toHaveBeenCalledOnce();
+    expect(accounts).toHaveBeenCalledOnce();
   });
 });
