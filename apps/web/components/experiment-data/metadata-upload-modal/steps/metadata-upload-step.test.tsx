@@ -746,6 +746,29 @@ describe("MetadataUploadStep", () => {
       expect(screen.getByText("device_id")).toBeInTheDocument();
     });
 
+    it("leaves out questions whose labels share a column key", async () => {
+      mockFlowData = {
+        graph: {
+          nodes: [
+            { id: "1", type: "question", name: "Plot" },
+            { id: "2", type: "question", name: "plot" },
+            { id: "3", type: "question", name: "Location ID" },
+          ],
+        },
+      };
+
+      mockParseClipboard.mockResolvedValue(sampleData);
+      renderStep();
+      goToEditView();
+
+      fireEvent.click(getButton("uploadModal.metadata.pasteClipboard"));
+      await screen.findByTestId("metadata-table");
+
+      expect(screen.getByText("Location ID")).toBeInTheDocument();
+      expect(screen.queryByText("Plot")).not.toBeInTheDocument();
+      expect(screen.queryByText("plot")).not.toBeInTheDocument();
+    });
+
     it("offers measurement columns and enables the target select with zero questions", async () => {
       mockFlowData = { graph: { nodes: [] } };
       mockParseClipboard.mockResolvedValue(sampleData);
