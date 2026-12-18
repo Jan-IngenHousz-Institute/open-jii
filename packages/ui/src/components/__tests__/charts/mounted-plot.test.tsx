@@ -25,6 +25,7 @@ describe("MountedPlot", () => {
       <MountedPlot Plot={lazy.Plot} data={[]} layout={{}} onError={onError} />,
     );
     rerender(<MountedPlot Plot={loaded.Plot} data={[]} layout={{}} onError={onError} />);
+    expect(lazy.errorHandlers).not.toHaveLength(0);
     lazy.errorHandlers.at(-1)?.(new Error("purged draw"));
 
     expect(onError).not.toHaveBeenCalled();

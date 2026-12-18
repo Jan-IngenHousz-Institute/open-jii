@@ -1073,6 +1073,7 @@ describe("PlotlyChart", () => {
       mockPendingDrawError();
 
       const { unmount } = render(<PlotlyChart data={[{ x: [1, 2], y: [1, 2] }]} layout={{}} />);
+      expect(screen.getByTestId("plotly-plot")).toBeInTheDocument();
       unmount();
       act(() => vi.advanceTimersByTime(10));
 
