@@ -28126,6 +28126,33 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "params": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -28147,7 +28174,8 @@
                     "finishedAt",
                     "createdAt",
                     "updatedAt",
-                    "payload"
+                    "payload",
+                    "params"
                   ],
                   "additionalProperties": false
                 }
