@@ -151,6 +151,9 @@ describe("OutputCellComponent", () => {
       await user.keyboard("{Escape}");
       expect(tab("Json")).toHaveAttribute("aria-selected", "true");
       expect(screen.getByTestId("plotly-chart")).toBe(plot);
+      // The tab picked inside View output does not carry over to the next opening.
+      await user.click(open);
+      expect(tab("Timeseries")).toHaveAttribute("aria-selected", "true");
     });
 
     it("opens the raw timing plot from the default table", async () => {

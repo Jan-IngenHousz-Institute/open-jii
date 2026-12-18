@@ -132,6 +132,12 @@ function DataTabs({
   const paired = usePairedTabs();
   const [inlineTab, setInlineTab] = useState("table");
   const [focusedTab, setFocusedTab] = useState<string>();
+  // Each opening of View output starts fresh on the plot, as the guide says.
+  const [wasPaired, setWasPaired] = useState(paired);
+  if (paired !== wasPaired) {
+    setWasPaired(paired);
+    setFocusedTab(undefined);
+  }
   const currentTab = paired ? (focusedTab ?? (showTimeseries ? "timeseries" : "table")) : inlineTab;
   const [pinnedChart, setPinnedChart] = useState<{ data: number[]; columnName: string } | null>(
     null,
