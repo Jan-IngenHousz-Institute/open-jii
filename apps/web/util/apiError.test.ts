@@ -25,7 +25,6 @@ describe("parseApiError", () => {
   it("returns the values beside the code on an ORPCError that carries them", () => {
     const details = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
     const error = new ORPCError("BAD_REQUEST", {
-      status: 400,
       message: "Wrong unit",
       data: { code: "UNIT_MISMATCH", details },
     });
@@ -35,7 +34,6 @@ describe("parseApiError", () => {
 
   it("returns no values on an ORPCError that carries none", () => {
     const error = new ORPCError("NOT_FOUND", {
-      status: 404,
       message: "Experiment not found",
       data: { code: "EXPERIMENT_NOT_FOUND" },
     });
@@ -118,7 +116,6 @@ describe("describeApiError", () => {
 
   function refusal(code: string, details?: unknown) {
     return new ORPCError("BAD_REQUEST", {
-      status: 400,
       message: "Wrong unit",
       data: { code, details },
     });
