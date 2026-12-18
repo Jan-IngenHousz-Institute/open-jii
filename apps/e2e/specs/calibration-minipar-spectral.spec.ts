@@ -4,14 +4,12 @@ import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 import { BENCH_FILTERS } from "../serial-bench/optical-filter.ts";
+import { MINIPAR_SPECTRAL_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
 import { SpectralSweep } from "../serial-bench/spectral-sweep.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({ video: "on" });
 test.setTimeout(180_000);
-
-// A copy made in the library carries the same name with a suffix such as " (copy)".
-const PROCEDURE = /\[Seed\] MiniPAR spectral PAR calibration, manual bench(?! \()/;
 
 const TRUTH: MiniParTruth = {
   slope: 1,
@@ -35,7 +33,7 @@ test("rejects the seeded manual MiniPAR spectral calibration at Review for condi
   const wizard = new CalibrationWizardPage(page);
 
   await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
-  await wizard.start(PROCEDURE);
+  await wizard.start(MINIPAR_SPECTRAL_PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
 
   await wizard.acknowledge(/so both see the same light through the same filter/);

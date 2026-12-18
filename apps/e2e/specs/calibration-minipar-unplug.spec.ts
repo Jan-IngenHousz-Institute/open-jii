@@ -4,6 +4,7 @@ import { BenchModel } from "../serial-bench/bench-model.ts";
 import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
+import { MINIPAR_PAR_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({
@@ -32,8 +33,7 @@ test("unplugging the MiniPAR in the middle of a run stops it and says why", asyn
   const wizard = new CalibrationWizardPage(page);
 
   await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
-  // A copy made in the library carries the same name with a suffix such as " (copy)".
-  await wizard.start(/\[Seed\] MiniPAR PAR calibration, manual bench(?! \()/);
+  await wizard.start(MINIPAR_PAR_PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
   await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
   await wizard.waitForPrompt("Set up a first light level, then wait");

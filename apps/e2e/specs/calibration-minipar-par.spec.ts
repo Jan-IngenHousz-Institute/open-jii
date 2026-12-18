@@ -5,13 +5,11 @@ import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationApi } from "../serial-bench/calibration-api.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
+import { MINIPAR_PAR_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({ video: "on" });
 test.setTimeout(120_000);
-
-// A copy made in the library carries the same name with a suffix such as " (copy)".
-const PROCEDURE = /\[Seed\] MiniPAR PAR calibration, manual bench(?! \()/;
 
 const TRUTH: MiniParTruth = {
   slope: 1.1,
@@ -47,8 +45,8 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
   const wizard = new CalibrationWizardPage(page);
 
   const deviceId = await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
-  const sessionsBefore = await wizard.approvedSessions(PROCEDURE);
-  await wizard.start(PROCEDURE);
+  const sessionsBefore = await wizard.approvedSessions(MINIPAR_PAR_PROCEDURE);
+  await wizard.start(MINIPAR_PAR_PROCEDURE);
   await wizard.connect(serialBench, "minipar-01");
 
   await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
@@ -75,5 +73,5 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
   expect(relativeError(unit.stored.intercept, fit.intercept)).toBeLessThan(WIRE_PRECISION);
 
   await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
-  await expect.poll(() => wizard.approvedSessions(PROCEDURE)).toBe(sessionsBefore + 1);
+  await expect.poll(() => wizard.approvedSessions(MINIPAR_PAR_PROCEDURE)).toBe(sessionsBefore + 1);
 });
