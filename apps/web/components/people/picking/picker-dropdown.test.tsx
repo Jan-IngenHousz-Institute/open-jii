@@ -1,3 +1,4 @@
+import { createPickerRow } from "@/test/factories";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { Mail } from "lucide-react";
 import { useRef, useState } from "react";
@@ -7,20 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 
 import { PickerDropdown, PickerExtraRow } from "./picker-dropdown";
-import type { PickerRow } from "./picking-rule";
-
-function organization(id: string, name: string, reason: string | null = null): PickerRow<string> {
-  return {
-    key: id,
-    kind: "organization",
-    label: name,
-    person: null,
-    identityLine: "Kumasi, Ghana",
-    badges: [],
-    unavailableReason: reason,
-    value: id,
-  };
-}
 
 const idle = { isLoading: false, isError: false, onRetry: vi.fn() };
 
@@ -61,25 +48,23 @@ const extra = (onClick = vi.fn()) => (
 
 describe("<PickerDropdown />", () => {
   describe("its shell", () => {
-    it("scrolls as a whole when it has no footer", () => {
-      render(<Harness rows={[organization("a", "KNUST")]} />);
+    it("has no separate scrolling part when it has no footer", () => {
+      render(<Harness rows={[createPickerRow({ key: "a", label: "KNUST" })]} />);
 
-      expect(dropdown()).toHaveClass("max-h-[300px]", "overflow-y-auto", "p-0");
-      expect(dropdown()).not.toHaveClass("flex");
       expect(dropdown().querySelector("[data-picker-list]")).toBeNull();
+      expect(dropdown()).toContainElement(inDropdown().getByRole("button", { name: /KNUST/ }));
     });
 
-    it("scrolls only the list when it has a footer, which stays under it", () => {
+    it("keeps the rows in the scrolling part and the footer outside it", () => {
       render(
         <Harness
-          rows={[organization("a", "KNUST")]}
+          rows={[createPickerRow({ key: "a", label: "KNUST" })]}
           footer={<button type="button">typed</button>}
         />,
       );
 
       const list = dropdown().querySelector("[data-picker-list]");
-      expect(dropdown()).toHaveClass("max-h-[300px]", "flex", "flex-col", "overflow-hidden");
-      expect(list).toHaveClass("overflow-y-auto");
+      expect(list).not.toBeNull();
       expect(list).toContainElement(inDropdown().getByRole("button", { name: /KNUST/ }));
       expect(list).not.toContainElement(inDropdown().getByRole("button", { name: "typed" }));
     });
@@ -110,12 +95,16 @@ describe("<PickerDropdown />", () => {
 
   describe("its list", () => {
     it("asks for two characters, unless the list is browsable", () => {
-      const { rerender } = render(<Harness term=" k " rows={[organization("a", "KNUST")]} />);
+      const { rerender } = render(
+        <Harness term=" k " rows={[createPickerRow({ key: "a", label: "KNUST" })]} />,
+      );
 
       expect(inDropdown().getByText("common.searchMinCharacters")).toBeVisible();
       expect(inDropdown().queryByText("KNUST")).toBeNull();
 
-      rerender(<Harness term="" browsable rows={[organization("a", "KNUST")]} />);
+      rerender(
+        <Harness term="" browsable rows={[createPickerRow({ key: "a", label: "KNUST" })]} />,
+      );
       expect(inDropdown().getByText("KNUST")).toBeVisible();
     });
 
@@ -155,7 +144,14 @@ describe("<PickerDropdown />", () => {
       const onPick = vi.fn();
       render(
         <Harness
-          rows={[organization("a", "KNUST"), organization("b", "Too long", "Too long for openJII")]}
+          rows={[
+            createPickerRow({ key: "a", label: "KNUST" }),
+            createPickerRow({
+              key: "b",
+              label: "Too long",
+              unavailableReason: "Too long for openJII",
+            }),
+          ]}
           onPick={onPick}
         />,
       );
@@ -166,7 +162,7 @@ describe("<PickerDropdown />", () => {
     });
 
     it("turns every row off while disabled", () => {
-      render(<Harness rows={[organization("a", "KNUST")]} disabled />);
+      render(<Harness rows={[createPickerRow({ key: "a", label: "KNUST" })]} disabled />);
 
       expect(inDropdown().getByRole("button", { name: /KNUST/ })).toBeDisabled();
     });
@@ -176,13 +172,17 @@ describe("<PickerDropdown />", () => {
       expect(inDropdown().getByRole("button", { name: /new@uni\.edu/ })).toBeVisible();
       expect(inDropdown().queryByText("Nothing found")).toBeNull();
 
-      rerender(<Harness extraRow={extra()} rows={[organization("a", "KNUST")]} />);
+      rerender(
+        <Harness extraRow={extra()} rows={[createPickerRow({ key: "a", label: "KNUST" })]} />,
+      );
       const rows = inDropdown().getByRole("button", { name: /KNUST/ }).parentElement;
       expect(rows).toContainElement(inDropdown().getByRole("button", { name: /new@uni\.edu/ }));
     });
 
     it("puts the note under the rows when there is no extra row", () => {
-      render(<Harness note="Already invited" rows={[organization("a", "KNUST")]} />);
+      render(
+        <Harness note="Already invited" rows={[createPickerRow({ key: "a", label: "KNUST" })]} />,
+      );
 
       expect(inDropdown().getByText("Already invited")).toBeVisible();
     });

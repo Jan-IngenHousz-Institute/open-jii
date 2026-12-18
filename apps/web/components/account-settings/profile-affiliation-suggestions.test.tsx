@@ -1,14 +1,17 @@
 import { useCreateUserProfile } from "@/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { useGetUserProfile } from "@/hooks/profile/useGetUserProfile/useGetUserProfile";
 import { useSetAffiliationFromRor } from "@/hooks/profile/useSetAffiliationFromRor/useSetAffiliationFromRor";
-import { createRorOrganization, createUserProfileResponse } from "@/test/factories";
+import {
+  createEditableProfile,
+  createRorOrganization,
+  createUserProfileResponse,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
-import type { EditableProfile } from "./profile-information-card";
 import { ProfileInformationCard } from "./profile-information-card";
 
 // Shorter than the suite's own limit, so a miss names what the dropdown held instead of timing out.
@@ -53,7 +56,10 @@ function Page({ readOnly }: { readOnly: boolean }) {
   };
   return (
     <ProfileInformationCard
-      profile={editable(data.affiliation, data.affiliationRor)}
+      profile={createEditableProfile({
+        affiliation: data.affiliation,
+        affiliationRor: data.affiliationRor,
+      })}
       onSaveBio={(bio) => saveFields({ bio })}
       onSaveFields={saveFields}
       onPickAffiliation={pick}
@@ -62,18 +68,6 @@ function Page({ readOnly }: { readOnly: boolean }) {
     />
   );
 }
-
-const editable = (affiliation: string | null, affiliationRor: string | null): EditableProfile => ({
-  firstName: "Test",
-  lastName: "User",
-  bio: "",
-  position: null,
-  affiliation,
-  affiliationRor,
-  country: null,
-  links: [],
-  researchInterests: [],
-});
 
 const profile = (affiliation: string | null, affiliationRor: string | null = null) =>
   createUserProfileResponse({ affiliation, affiliationRor });
@@ -135,12 +129,17 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
       onPickAffiliation: () => Promise.resolve(),
     };
     const { container, rerender } = render(
-      <ProfileInformationCard profile={editable(NAME, null)} {...props} />,
+      <ProfileInformationCard profile={createEditableProfile({ affiliation: NAME })} {...props} />,
     );
     const opener = within(container).getByRole("button", { name: new RegExp(LABEL) });
     act(() => opener.focus());
 
-    rerender(<ProfileInformationCard profile={editable(NAME, "00cb23x68")} {...props} />);
+    rerender(
+      <ProfileInformationCard
+        profile={createEditableProfile({ affiliation: NAME, affiliationRor: "00cb23x68" })}
+        {...props}
+      />,
+    );
 
     expect(within(container).getByRole("link")).toBeVisible();
     expect(within(container).getByRole("button", { name: new RegExp(LABEL) })).toBe(opener);
