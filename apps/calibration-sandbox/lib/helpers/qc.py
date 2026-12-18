@@ -25,9 +25,10 @@ MAX_REPORTED_RESIDUALS = 200
 
 def _reject(reasons, reason_codes, text, code, **values):
     """Record one failed check twice: the sentence any reader shows as written, and the code
-    with its values that a client turns into its own sentence. Both lists stay in step."""
+    with its values that a client turns into its own sentence. The code keeps the sentence it
+    stands for, so a script that reorders or filters its reasons cannot mismatch the two."""
     reasons.append(text)
-    reason_codes.append({"code": code, "values": values})
+    reason_codes.append({"code": code, "values": values, "reason": text})
 
 
 def _residual_report(residual, y_span, labels=None):

@@ -26,8 +26,10 @@ import type { CoefficientMove } from "./coefficient-caution";
 import { formatCoefficientValue } from "./format-coefficient-value";
 import { residualReport } from "./residual-data";
 
-/** A fit script's codes run beside its reasons, one per failed check, in the same order. */
-const zReasonCodes = z.array(z.object({ code: z.string(), values: z.unknown() }));
+/** A fit script's codes, each with the sentence it stands for in the reasons list. */
+const zReasonCodes = z.array(
+  z.object({ code: z.string(), values: z.unknown(), reason: z.string() }),
+);
 
 const BLOCK_STATUS_TONE: Record<CalibrationBlockStatus, StatusTone> = {
   computed: "published",
@@ -71,6 +73,12 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
   const reasons = Array.isArray(quality?.reasons) ? quality.reasons.map(String) : [];
   const reasonCodes = zReasonCodes.safeParse(quality?.reason_codes);
   const codes = reasonCodes.success ? reasonCodes.data : [];
+  // A script often joins its reasons into the block's reason, which the list already shows.
+  const isReasonRepeated =
+    block.reason !== undefined &&
+    reasons.length > 0 &&
+    block.reason.split("; ").every((part) => reasons.includes(part));
+  const hasOwnReason = block.reason !== undefined && !isReasonRepeated;
   const r2 = typeof quality?.r2 === "number" ? quality.r2 : null;
   const nrmse = typeof quality?.nrmse === "number" ? quality.nrmse : null;
   // Which reading made the fit poor, named by the setpoint that produced it. The index is
@@ -106,8 +114,8 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
   }
 
   /** A coded reason reads as its sentence; a plain one, or one whose code is unknown, as written. */
-  function reasonText(reason: string, index: number): string {
-    const coded = codes.at(index);
+  function reasonText(reason: string): string {
+    const coded = codes.find((entry) => entry.reason === reason);
     return (coded && describeReason(coded.code, coded.values, t)) ?? reason;
   }
 
@@ -202,8 +210,8 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
     }
     return (
       <ul className="text-destructive list-disc space-y-0.5 pl-4 text-xs">
-        {reasons.map((reason, index) => (
-          <li key={reason}>{reasonText(reason, index)}</li>
+        {reasons.map((reason) => (
+          <li key={reason}>{reasonText(reason)}</li>
         ))}
       </ul>
     );
@@ -244,9 +252,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
         </StatusBadge>
       </div>
       {renderVerdict()}
-      {block.reason !== undefined && (
-        <p className="text-muted-foreground text-sm">{block.reason}</p>
-      )}
+      {hasOwnReason && <p className="text-muted-foreground text-sm">{block.reason}</p>}
       {renderReasons()}
       {block.coefficients !== undefined && (
         <dl className="space-y-3">{Object.entries(block.coefficients).map(renderCoefficient)}</dl>

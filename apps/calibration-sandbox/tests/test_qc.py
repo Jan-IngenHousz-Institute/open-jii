@@ -317,7 +317,7 @@ class ReasonCodeTest(unittest.TestCase):
     """Each failed check names the value it found, and carries a code with its values."""
 
     def assert_in_step(self, record):
-        self.assertEqual(len(record["reasons"]), len(record["reason_codes"]))
+        self.assertEqual(record["reasons"], [entry["reason"] for entry in record["reason_codes"]])
 
     def test_passing_fits_give_neither_a_reason_nor_a_code(self):
         for record in (
@@ -332,7 +332,8 @@ class ReasonCodeTest(unittest.TestCase):
         record = assess_linear_fit(LINEAR_X, LINEAR_Y, slope_min=2.0, slope_max=10.0)
 
         self.assert_in_step(record)
-        self.assertIn("slope 0.959993 must be finite and within [2.0, 10.0]", record["reasons"])
+        sentence = "slope 0.959993 must be finite and within [2.0, 10.0]"
+        self.assertIn(sentence, record["reasons"])
         self.assertIn(
             {
                 "code": "FIT_COEFFICIENT_OUT_OF_RANGE",
@@ -342,6 +343,7 @@ class ReasonCodeTest(unittest.TestCase):
                     "min": 2.0,
                     "max": 10.0,
                 },
+                "reason": sentence,
             },
             record["reason_codes"],
         )
@@ -385,7 +387,11 @@ class ReasonCodeTest(unittest.TestCase):
 
         self.assert_in_step(record)
         self.assertIn(
-            {"code": "FIT_TOO_FEW_POINTS", "values": {"points": 4, "required": 5}},
+            {
+                "code": "FIT_TOO_FEW_POINTS",
+                "values": {"points": 4, "required": 5},
+                "reason": "at least 5 calibration points are required for 3 channels, got 4",
+            },
             record["reason_codes"],
         )
 
