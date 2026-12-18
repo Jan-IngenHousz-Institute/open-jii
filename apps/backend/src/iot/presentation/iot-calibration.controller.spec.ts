@@ -7,7 +7,7 @@ import type {
   CalibrationDefinition,
   CalibrationDefinitionSummary,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, eq } from "@repo/database";
+import { and, calibrationDefinitions, eq, organizationMembers } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.adapter.mock";
@@ -303,10 +303,38 @@ describe("IotCalibrationController", () => {
           .expect(StatusCodes.OK);
         expect(listed.body.map((row) => row.id)).toContain(created.body.id);
       });
+
+      // Authorship grants nothing on its own: an author who leaves the owning organization
+      // cannot open it, so the list must not offer it either.
+      it("leaves the list of an author who lost access to it", async () => {
+        const owner = await testApp.createTestUser({ name: "Olga Owner" });
+        const organizationId = await testApp.createOrganization();
+        await testApp.addOrganizationMember(organizationId, owner, "owner");
+        await testApp.addOrganizationMember(organizationId, userId, "admin");
+        const created = await createDefinition({ ...DEFINITION_BODY, organizationId });
+
+        await testApp.database
+          .delete(organizationMembers)
+          .where(
+            and(
+              eq(organizationMembers.organizationId, organizationId),
+              eq(organizationMembers.userId, userId),
+            ),
+          );
+
+        await testApp
+          .get(definitionPath(created.body.id))
+          .withAuth(userId)
+          .expect(StatusCodes.FORBIDDEN);
+        const listed: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+          .get(listPath())
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(listed.body.map((row) => row.id)).not.toContain(created.body.id);
+      });
     });
 
-    // Rows written before create took a visibility kept the column default, and nothing
-    // turns a public definition private.
+    // Rows stored with the column default stay public: nothing turns a public definition private.
     it("keeps a definition stored with the column default public to other users", async () => {
       const stored = await testApp.createCalibrationDefinition({
         name: "Older bench",
