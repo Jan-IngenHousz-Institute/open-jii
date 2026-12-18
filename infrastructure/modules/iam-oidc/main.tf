@@ -1267,6 +1267,11 @@ resource "aws_iam_role_policy" "plan_role_reads" {
       },
       {
         Effect   = "Allow"
+        Action   = ["dynamodb:DescribeTable"]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/open-jii-${var.environment}-opennext-cache"
+      },
+      {
+        Effect   = "Allow"
         Action   = ["iam:GetRole"]
         Resource = aws_iam_role.oidc_role.arn
       },
@@ -1280,7 +1285,8 @@ resource "aws_iam_role_policy" "plan_role_reads" {
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:${var.aws_region}::parameter/aws/service/ami-amazon-linux-latest/*"
       },
-      # These actions name no resource.
+      # These actions name no resource. The provider reads the Kinesis account limits while planning
+      # a stream, to check its shard count, and skips the check without saying so when denied.
       {
         Effect = "Allow"
         Action = [
@@ -1289,6 +1295,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "ec2:DescribeSubnets",
           "ec2:GetManagedPrefixListEntries",
           "iot:DescribeEndpoint",
+          "kinesis:DescribeLimits",
         ]
         Resource = "*"
       },
