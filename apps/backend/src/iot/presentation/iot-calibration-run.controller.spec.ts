@@ -173,6 +173,42 @@ describe("IotCalibrationRunController", () => {
           details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
         });
       });
+
+      it("returns 400 OUTPUT_SCHEMA_FAILED with each check's values for a run past its bounds", async () => {
+        const bounded = await createDefinition({
+          ...DEFINITION_BODY,
+          outputSchema: { blocks: { par: { spec: { type: "number", min: 0.1, max: 10 } } } },
+        });
+        vi.spyOn(testApp.module.get(AwsAdapter), "invokeLambda").mockResolvedValue(
+          success({
+            statusCode: 200,
+            payload: {
+              status: "computed",
+              blocks: { par: { status: "computed", coefficients: { spec: 24.5 } } },
+            },
+          }),
+        );
+        const run = await createRun(bounded.body.id);
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, { runId: run.body.id }))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body.message).toContain("above the allowed maximum");
+        expect(response.body.data).toEqual({
+          code: "OUTPUT_SCHEMA_FAILED",
+          details: {
+            checks: [
+              {
+                code: "COEFFICIENT_ABOVE_MAX",
+                values: { coefficient: "par.spec", value: 24.5, max: 10 },
+              },
+            ],
+          },
+        });
+      });
     });
 
     // An external bench brings its own blocks; the platform records them

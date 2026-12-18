@@ -61,7 +61,11 @@ export class ApproveCalibrationRunUseCase {
     const violations = validateCalibrationBlocks(run.value.blocks, definition.value.outputSchema);
     if (violations.length > 0) {
       return failure(
-        AppError.badRequest(`Run blocks fail the output schema: ${violations.join("; ")}`),
+        AppError.reason(
+          `Run blocks fail the output schema: ${violations.map(({ message }) => message).join("; ")}`,
+          "OUTPUT_SCHEMA_FAILED",
+          { checks: violations },
+        ),
       );
     }
 

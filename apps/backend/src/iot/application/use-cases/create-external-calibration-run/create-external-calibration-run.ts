@@ -85,7 +85,11 @@ export class CreateExternalCalibrationRunUseCase {
     const violations = validateCalibrationBlocks(body.blocks, definition.value.outputSchema);
     if (violations.length > 0) {
       return failure(
-        AppError.badRequest(`Submitted blocks failed validation: ${violations.join("; ")}`),
+        AppError.reason(
+          `Submitted blocks failed validation: ${violations.map(({ message }) => message).join("; ")}`,
+          "OUTPUT_SCHEMA_FAILED",
+          { checks: violations },
+        ),
       );
     }
     if (!hasComputedBlock(body.blocks)) {
