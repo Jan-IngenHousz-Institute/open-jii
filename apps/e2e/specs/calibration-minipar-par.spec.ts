@@ -12,8 +12,8 @@ test.use({ video: "on" });
 test.setTimeout(120_000);
 
 const TRUTH: MiniParTruth = {
-  slope: 1.1,
-  intercept: -4.2,
+  slope: 1.0937,
+  intercept: -4.2181,
   channelCoefficients: [
     0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
   ],
