@@ -961,7 +961,7 @@
           "title": "Write to {{name}}?",
           "serial": "Serial {{serial}}",
           "body": "This writes the approved coefficients to the unit on the port. Check that it is this device before you write.",
-          "unchecked": "The platform cannot read a {{family}}'s serial yet, so it cannot check the unit on the port.",
+          "unchecked": "The platform cannot read this {{family}}'s serial yet, so it cannot check the unit on the port.",
           "action": "Write"
         }
       },
