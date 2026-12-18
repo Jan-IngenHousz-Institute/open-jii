@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationRunDetail } from "./calibration-run-detail";
 
@@ -199,6 +200,57 @@ describe("CalibrationRunDetail", () => {
         expect(approveSpy.called).toBe(true);
       });
       expect(approveSpy.params.runId).toBe(RUN_ID);
+    });
+
+    it("names each failed check when the output schema refuses the approval", async () => {
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: {
+          defined: false,
+          code: "BAD_REQUEST",
+          status: 400,
+          message: "Run blocks fail the output schema",
+          data: {
+            code: "OUTPUT_SCHEMA_FAILED",
+            details: {
+              checks: [
+                {
+                  code: "COEFFICIENT_ABOVE_MAX",
+                  values: { coefficient: "par.slope", value: 24.5, max: 10 },
+                },
+              ],
+            },
+          },
+        },
+      });
+      renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(vi.mocked(toast)).toHaveBeenCalledWith({
+          title: "errors.reason.OUTPUT_SCHEMA_FAILED",
+          description: "errors.reason.COEFFICIENT_ABOVE_MAX:par.slope:24.5:10",
+          variant: "destructive",
+        });
+      });
+    });
+
+    it("says only that approval failed for any other refusal", async () => {
+      server.mount(contract.iot.approveCalibrationRun, { status: 500 });
+      renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(vi.mocked(toast)).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "iot.calibration.review.approveFailed" }),
+        );
+      });
     });
 
     it("rejects it from the record", async () => {
