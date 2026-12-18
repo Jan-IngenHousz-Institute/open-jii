@@ -343,10 +343,18 @@ describe("createConnectorForFamily", () => {
 });
 
 describe("readSerialOverInfo", () => {
-  async function ambitOnPort(info: unknown) {
+  // What Ambit firmware 1.3.0 and later prints for INFO (`cmd_INFO` in src/frontend_json.cpp,
+  // routed by `handle_command` in lib/openjii_proto): one bare line, no frame token.
+  const AMBIT_INFO_REPLY =
+    '{"status":"success","data":{"device_name":"AmbitV003","device_type":"ambit","device_id":"34:85:18:AB:CD:EF","firmware_version":"1.3.0"}}\n';
+  // Before 1.3.0 the same line fell into the envelope writer: an empty set and the frame token.
+  const PRE_1_3_REPLY =
+    '{"device_name":"AmbitV003","device_version":"1","device_battery":0,"device_firmware":"1.2.0","sample":[{"protocol_id":"NaN","set":[]}]}7A1E3AA1\n';
+
+  async function ambitOnPort(infoReply: string) {
     const transport = createMockTransport((payload, reply) => {
       if (payload.startsWith("hello")) reply("NEW AmbitV003 Ready\r\n");
-      if (payload.startsWith('{"command":"INFO"}')) reply(JSON.stringify(info) + "\n");
+      if (payload.startsWith('{"command":"INFO"}')) reply(infoReply);
     });
     const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
     await driver.initialize(transport);
@@ -355,23 +363,28 @@ describe("readSerialOverInfo", () => {
   }
 
   it("asks an Ambit for its serial and reads INFO's device_id", async () => {
-    const { driver, transport } = await ambitOnPort({
-      status: "success",
-      data: { device_type: "ambit", device_id: "34:85:18:AB:CD:EF" },
-    });
+    const { driver, transport } = await ambitOnPort(AMBIT_INFO_REPLY);
 
     await expect(readSerialOverInfo(driver, "ambit")).resolves.toBe("34:85:18:AB:CD:EF");
-    expect(transport.sent.some((payload) => payload.startsWith('{"command":"INFO"}'))).toBe(true);
+    expect(transport.sent).toEqual(['{"command":"INFO"}\n']);
   });
 
-  it("says nothing for an INFO reply without a device_id", async () => {
-    const { driver } = await ambitOnPort({ status: "success", data: { device_type: "ambit" } });
+  it("gets no serial from firmware older than 1.3.0, which answers with an empty envelope", async () => {
+    const { driver } = await ambitOnPort(PRE_1_3_REPLY);
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBeUndefined();
+  });
+
+  it("gets no serial from a unit that refuses INFO", async () => {
+    const { driver } = await ambitOnPort(
+      '{"status":"error","error":"unknown_command","command":"INFO"}\n',
+    );
 
     await expect(readSerialOverInfo(driver, "ambit")).resolves.toBeUndefined();
   });
 
   it("does not ask a family that cannot answer INFO", async () => {
-    const { driver, transport } = await ambitOnPort({ status: "success", data: {} });
+    const { driver, transport } = await ambitOnPort(AMBIT_INFO_REPLY);
 
     await expect(readSerialOverInfo(driver, "minipar")).resolves.toBeUndefined();
     expect(transport.sent).toEqual([]);
