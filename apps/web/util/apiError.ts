@@ -2,7 +2,7 @@ import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
-import type { useTranslation } from "@repo/i18n";
+import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
 const apiError = z.object({
