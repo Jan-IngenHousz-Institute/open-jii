@@ -6,7 +6,7 @@ import { GenericDeviceDriver } from "../driver/generic/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import { MultispeqDriver } from "../driver/multispeq/driver.ts";
 import type { ITransportAdapter } from "../transport/interface.ts";
-import { createConnectorForFamily, identifyDevice } from "./identify-device.ts";
+import { createConnectorForFamily, identifyDevice, readSerialOverInfo } from "./identify-device.ts";
 
 const HELLO = "hello\r\n";
 const INFO = '{"command":"INFO"}\n';
@@ -339,5 +339,41 @@ describe("createConnectorForFamily", () => {
     for (const family of ["multispeq", "ambit", "minipar", "generic"] as const) {
       expect(createConnectorForFamily(family).family).toBe(family);
     }
+  });
+});
+
+describe("readSerialOverInfo", () => {
+  async function ambitOnPort(info: unknown) {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload.startsWith("hello")) reply("NEW AmbitV003 Ready\r\n");
+      if (payload.startsWith('{"command":"INFO"}')) reply(JSON.stringify(info) + "\n");
+    });
+    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    await driver.initialize(transport);
+    transport.sent.length = 0;
+    return { driver, transport };
+  }
+
+  it("asks an Ambit for its serial and reads INFO's device_id", async () => {
+    const { driver, transport } = await ambitOnPort({
+      status: "success",
+      data: { device_type: "ambit", device_id: "34:85:18:AB:CD:EF" },
+    });
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBe("34:85:18:AB:CD:EF");
+    expect(transport.sent.some((payload) => payload.startsWith('{"command":"INFO"}'))).toBe(true);
+  });
+
+  it("says nothing for an INFO reply without a device_id", async () => {
+    const { driver } = await ambitOnPort({ status: "success", data: { device_type: "ambit" } });
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBeUndefined();
+  });
+
+  it("does not ask a family that cannot answer INFO", async () => {
+    const { driver, transport } = await ambitOnPort({ status: "success", data: {} });
+
+    await expect(readSerialOverInfo(driver, "minipar")).resolves.toBeUndefined();
+    expect(transport.sent).toEqual([]);
   });
 });

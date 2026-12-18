@@ -212,6 +212,32 @@ function parseInfoReply(buffer: string): Record<string, unknown> | null {
   return null;
 }
 
+/** Families whose unit names no serial in its hello reply but answers INFO with one as `device_id`. */
+const INFO_SERIAL_FAMILIES: readonly SensorFamily[] = ["ambit"];
+
+export function canReadSerialOverInfo(family: SensorFamily): boolean {
+  return INFO_SERIAL_FAMILIES.includes(family);
+}
+
+/**
+ * Ask the unit on the port for its serial over INFO. Undefined for a family that cannot
+ * answer it, or when the unit does not say.
+ */
+export async function readSerialOverInfo(
+  driver: IDeviceDriver,
+  family: SensorFamily,
+): Promise<string | undefined> {
+  if (!canReadSerialOverInfo(family)) return undefined;
+
+  const result = await driver.execute<unknown>(INFO_PROBE.trim());
+  if (!result.success || typeof result.data !== "string") return undefined;
+
+  const data = parseInfoReply(result.data)?.data;
+  if (data === null || typeof data !== "object" || !("device_id" in data)) return undefined;
+
+  return typeof data.device_id === "string" ? data.device_id : undefined;
+}
+
 /**
  * Best-effort getDeviceIdentity() merged over the probe identity. The probe
  * classification stays the family of record: fallback connectors self-report
