@@ -6,7 +6,7 @@ The release that prepares the Databricks bundle to own the pipelines and jobs do
 
 1. Confirm that the environment's `DATABRICKS_GHA_CLIENT_ID` is the application id of `github-cicd-service-principal-<env>`. The release gives that principal `CAN_MANAGE` on every pipeline and job and `CAN_USE` on the three cluster policies.
 2. Confirm that each of the three pipelines has run an update in the last 60 days, which the migration requires.
-3. On dev, pick a weekday, with the stop in the next section after 07:30 and the Verify steps done before 19:00, Amsterdam time. `Pipeline-Hours-DEV` starts the two pipelines at 07:00 and 07:30, and outside those hours it stops them.
+3. On dev, pick a weekday. Stop Centrum and macro in the next section only once the 07:30 run of `Pipeline-Hours-DEV` has finished and no run or retry of it is pending or active, because inside the hours that job starts any pipeline it finds stopped. Finish the apply, any rerun and the Verify steps before 19:00, Amsterdam time, when the job stops the pipelines.
 
 ## During the release
 
