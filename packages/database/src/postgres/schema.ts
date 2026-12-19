@@ -1721,3 +1721,22 @@ export const deviceCalibrations = pgTable(
     index("device_calibrations_run_id_idx").on(t.runId),
   ],
 );
+
+// Append-only: one row per write report, never updated or deleted by the app.
+export const deviceCalibrationWrites = pgTable(
+  "device_calibration_writes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    calibrationId: uuid("calibration_id")
+      .references(() => deviceCalibrations.id, { onDelete: "cascade" })
+      .notNull(),
+    // Null only on entries backfilled from writes recorded before reports named a person.
+    reportedBy: uuid("reported_by").references(() => users.id),
+    reportedAt: timestamp("reported_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    reportedSerial: text("reported_serial"),
+    results: jsonb("results").notNull(),
+  },
+  (t) => [index("device_calibration_writes_calibration_id_idx").on(t.calibrationId)],
+);
