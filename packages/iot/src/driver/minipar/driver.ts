@@ -23,7 +23,7 @@ import { MINIPAR_FRAMING } from "./config.ts";
 import type { MiniParDriverConfig } from "./config.ts";
 import type { MiniParStreamEvents } from "./interface.ts";
 
-/** Lines a spectrometer command prints before its reply when it re-probes or starts the chip. */
+/** Diagnostic lines the firmware can print ahead of a spectrometer command's reply. */
 const DIAGNOSTIC_LINE = /^\[(?:spectrometer-debug|as7343-init|as7343-debug)\]/;
 
 export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
