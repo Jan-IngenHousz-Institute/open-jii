@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 import type { DeviceOnboardingConfig } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
@@ -105,7 +106,7 @@ export class OnboardIotDeviceGroupUseCase {
     const decision = await this.authorizationService.can(userId, {
       resourceType: "device",
       resourceId: deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.onboard.access,
     });
     if (!decision.allow) {
       return { deviceId, config: null, error: "Only devices you manage can be onboarded" };

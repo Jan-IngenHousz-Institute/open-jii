@@ -106,11 +106,12 @@ describe("DeviceCalibrationContent", () => {
       await screen.findByRole("button", { name: "iot.calibration.cta.calibrate" }),
     );
 
+    expect(screen.queryByText("iot.calibration.editAccessNeeded")).toBeNull();
     expect(await screen.findByText("iot.calibration.choose.hint")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "iot.calibration.cta.calibrate" })).toBeNull();
   });
 
-  it("offers no call to action without manage rights", async () => {
+  it("names the access needed in place of the call to action without Can edit", async () => {
     mountDevice({ capabilities: createCapabilities({ canManage: false }) });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
     server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
@@ -118,6 +119,7 @@ describe("DeviceCalibrationContent", () => {
     render(<DeviceCalibrationContent />);
 
     expect(await screen.findByText("iot.calibration.active.none")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.editAccessNeeded")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "iot.calibration.cta.calibrate" })).toBeNull();
   });
 
