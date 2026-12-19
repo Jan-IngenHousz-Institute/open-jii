@@ -220,17 +220,17 @@ describe("MiniParConsole", () => {
       expect(arrivals.map(({ chunk }) => chunk).join("")).toMatch(/^\d+\.\d{2}\r\n$/);
     });
 
-    it("prints each repeat as it is measured, two integrations after the last", async () => {
+    it("prints each repeat as it is measured, its ';' before the next measurement", async () => {
       const arrivals = await arrivalsOf("par,3\n");
-      const readingStarts = arrivals.filter(
-        ({ chunk }, index) => index === 0 || chunk.startsWith(";"),
-      );
-      const gaps = readingStarts
+      const beforeEachPause = arrivals
         .slice(1)
-        .map(({ at }, index) => at - (readingStarts[index]?.at ?? 0));
+        .map((arrival, index) => ({ arrival, previous: arrivals[index] }))
+        .filter(({ arrival, previous }) => arrival.at - previous.at >= 561)
+        .map(({ previous }) => previous.chunk);
 
-      expect(readingStarts).toHaveLength(3);
-      expect(gaps.every((gap) => gap >= 561)).toBe(true);
+      expect(arrivals[0]?.at).toBeGreaterThanOrEqual(561);
+      expect(beforeEachPause).toHaveLength(2);
+      expect(beforeEachPause.every((chunk) => chunk.endsWith(";"))).toBe(true);
       expect(arrivals.map(({ chunk }) => chunk).join("")).toMatch(
         /^\d+\.\d{2};\d+\.\d{2};\d+\.\d{2}\r\n$/,
       );

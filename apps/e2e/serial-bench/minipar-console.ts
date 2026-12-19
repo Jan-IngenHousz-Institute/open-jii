@@ -235,11 +235,11 @@ export class MiniParConsole implements SimulatedUnit {
     throw new Error(`The simulated MiniPAR does not answer "${cmd}" yet`);
   }
 
-  /** Each reading is printed as soon as it is taken, repeats joined with ';' (printRepeated). */
+  /** Each reading is printed as soon as it is taken; printRepeated prints the ';' before it measures the next. */
   private measured(count: number, printOne: () => string): ReplySegment[] {
     return Array.from({ length: count }, (_, index) => ({
       afterMs: READING_MS,
-      text: `${index > 0 ? ";" : ""}${printOne()}`,
+      text: `${printOne()}${index < count - 1 ? ";" : ""}`,
     }));
   }
 
