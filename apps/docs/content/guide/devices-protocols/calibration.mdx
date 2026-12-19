@@ -96,8 +96,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
    asks **Which device is this?** when the firmware does not report one. Before
-   anything is written, the wizard also asks an Ambit for its serial; a MiniPAR
-   cannot report one yet.
+   anything is written, the wizard also asks an Ambit for its serial, which Ambit
+   firmware 1.3.0 or later reports; the platform cannot read a MiniPAR's serial
+   yet.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -113,14 +114,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    **Reject** applies nothing and keeps the run on record. Only a run that
    produced coefficients can be approved. Approving does not touch the hardware.
 5. **Write.** The step shows the serial the device is registered as and the
-   serial the unit on the port reports, which it asks an Ambit for. A unit that
-   reports another serial cannot be written: the step names both serials and
-   offers **Disconnect**, so you can put the right unit on the port and select
-   **Reconnect the device**.
-   **Write to device** first asks you to confirm, naming the device and its
-   serial; check that the unit on the port is that device, then select
-   **Write**. For a unit that reports no serial, such as a MiniPAR, the
-   confirmation says the platform could not check it. **Write** writes each
+   serial the unit on the port reports, which it asks an Ambit for. An Ambit with
+   firmware older than 1.3.0 does not report it, and the step says so. A unit
+   that reports another serial cannot be written: the step names both serials
+   and offers **Disconnect**, so you can put the right unit on the port and
+   select **Reconnect the device**. **Write to device** first asks you to
+   confirm, naming the device and its serial; check that the unit on the port is
+   that device, then select **Write**. For a MiniPAR, or an Ambit that did not
+   report its serial, the confirmation says the platform could not check it. **Write** writes each
    approved block and confirms it by reading it back. A block that is not
    confirmed may have reached the device in part, so run the calibration again
    before trusting the device. **Finish without writing** leaves the
