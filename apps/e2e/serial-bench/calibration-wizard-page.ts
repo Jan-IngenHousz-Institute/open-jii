@@ -16,7 +16,6 @@ export class CalibrationWizardPage {
   /** Opens the device's Calibration tab, where its bench sessions are listed, and returns the device's id. */
   async openCalibrationTab(deviceName: string): Promise<string> {
     await this.page.goto(`/${locale}/platform/devices`);
-    await this.dismissIfShown("Not now");
 
     // The device overview page logs a hydration error, so the tab is opened by its address.
     const devicePath = await this.page.getByRole("link", { name: deviceName }).getAttribute("href");
@@ -24,7 +23,6 @@ export class CalibrationWizardPage {
       throw new Error(`${deviceName} has no link on the device list`);
     }
     await this.page.goto(`${devicePath}/calibration`);
-    await this.dismissIfShown("Reject all");
 
     return devicePath.slice(devicePath.lastIndexOf("/") + 1);
   }
@@ -118,15 +116,5 @@ export class CalibrationWizardPage {
 
   async continue(): Promise<void> {
     await this.page.getByRole("button", { name: "Continue", exact: true }).click();
-  }
-
-  /** The cookie banner and the passkey prompt arrive a moment after the page does. */
-  private async dismissIfShown(button: string): Promise<void> {
-    const dismiss = this.page.getByRole("button", { name: button });
-    const isShown = await dismiss
-      .waitFor({ state: "visible", timeout: 5_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (isShown) await dismiss.click();
   }
 }

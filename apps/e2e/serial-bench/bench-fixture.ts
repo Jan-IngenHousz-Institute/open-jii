@@ -28,6 +28,14 @@ async function attachSerialBench(page: Page): Promise<SerialBench> {
   });
   await page.addInitScript({ content: serialStandInScript() });
 
+  // The cookie banner and the passkey prompt open over a page a moment after it loads.
+  await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), (button) =>
+    button.click(),
+  );
+  await page.addLocatorHandler(page.getByRole("button", { name: "Not now" }), (button) =>
+    button.click(),
+  );
+
   // With a PostHog key set the browser's analytics client starts, and its calls would fail
   // the browser error check.
   await page.route("**/ingest/**", (route) =>
