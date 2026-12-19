@@ -328,10 +328,12 @@ describe("serialsMatch", () => {
 
 describe("zReportDeviceCalibrationWriteBody", () => {
   const calibrationId = "33333333-3333-4333-8333-333333333333";
+  const writeId = "77777777-7777-4777-8777-777777777777";
 
   it("records what each block's write came to", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
+      writeId,
       writeResults: { par: { verified: true } },
       reportedSerial: "a4cf12aa93b0",
     });
@@ -342,7 +344,17 @@ describe("zReportDeviceCalibrationWriteBody", () => {
   it("refuses a report that confirms no block at all", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
+      writeId,
       writeResults: {},
+    });
+    expect(result.success).toBe(false);
+  });
+
+  // Without it a retried report could not be told from a second write to the unit.
+  it("refuses a report that does not name its write", () => {
+    const result = zReportDeviceCalibrationWriteBody.safeParse({
+      calibrationId,
+      writeResults: { par: { verified: true } },
     });
     expect(result.success).toBe(false);
   });

@@ -654,6 +654,7 @@ submit(blocks)
 
   await db.insert(deviceCalibrationWrites).values({
     calibrationId: benchCalibration.id,
+    writeId: crypto.randomUUID(),
     reportedBy: user.id,
     reportedAt: benchTime,
     results: { par: { verified: true } },

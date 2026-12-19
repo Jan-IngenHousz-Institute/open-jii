@@ -159,6 +159,8 @@ export function CalibrationWizard({
     writeSession?.calibration ?? null,
   );
   const [writeResults, setWriteResults] = useState<CalibrationWriteResults | null>(null);
+  // Names the write to the unit, so every report of it, a retry included, is logged once.
+  const [writeId, setWriteId] = useState<string | null>(null);
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
@@ -396,6 +398,7 @@ export function CalibrationWizard({
 
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
   async function recordWrite(
+    id: string,
     results: CalibrationWriteResults,
     state: Record<string, unknown> | undefined,
     serial: string | undefined,
@@ -408,6 +411,7 @@ export function CalibrationWizard({
       // Matched or not: the backend holds the serial against the device and refuses another unit's.
       await reportWrite.mutateAsync({
         calibrationId: applied.id,
+        writeId: id,
         writeResults: results,
         postInfo: state,
         verification: checked,
@@ -431,6 +435,7 @@ export function CalibrationWizard({
     }
 
     const serial = reportedSerialOf(writeUnit);
+    const id = crypto.randomUUID();
     setWrittenSerial(serial);
     setIsWriting(true);
     setWriteError(null);
@@ -441,15 +446,16 @@ export function CalibrationWizard({
         applied.blocks,
       );
       setWriteResults(results);
+      setWriteId(id);
 
       // Read before the check starts: a check is operator-paced and the tab may not outlive it.
       const state = await readPostWriteInfo(connection.driver);
       setPostInfo(state);
-      const recorded = await recordWrite(results, state, serial);
+      const recorded = await recordWrite(id, results, state, serial);
 
       const checked = await verifyOnDevice(results);
       if (checked && recorded) {
-        await recordWrite(results, state, serial, checked);
+        await recordWrite(id, results, state, serial, checked);
       }
     } catch (error) {
       setWriteError(messageOf(error));
@@ -479,8 +485,8 @@ export function CalibrationWizard({
   }
 
   function retryReport() {
-    if (!writeResults) return;
-    void recordWrite(writeResults, postInfo, writtenSerial, verification ?? undefined);
+    if (!writeResults || writeId === null) return;
+    void recordWrite(writeId, writeResults, postInfo, writtenSerial, verification ?? undefined);
   }
 
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
@@ -1091,6 +1097,7 @@ export function CalibrationWizard({
     setSubmitError(null);
     setApplied(null);
     setWriteResults(null);
+    setWriteId(null);
     setPostInfo(undefined);
     setWriteError(null);
     setWrittenSerial(undefined);

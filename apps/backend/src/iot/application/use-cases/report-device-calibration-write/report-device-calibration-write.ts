@@ -28,7 +28,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     body: ReportDeviceCalibrationWriteBody,
     userId: string,
   ): Promise<Result<DeviceCalibrationDto>> {
-    const { calibrationId, writeResults, postInfo, verification, reportedSerial } = body;
+    const { calibrationId, writeId, writeResults, postInfo, verification, reportedSerial } = body;
     const calibration = await this.runRepository.findCalibrationById(calibrationId);
     if (calibration.isFailure()) {
       return failure(calibration.error);
@@ -96,14 +96,14 @@ export class ReportDeviceCalibrationWriteUseCase {
       }
     }
 
-    const updated = await this.runRepository.markWritten(
-      calibrationId,
-      userId,
+    const updated = await this.runRepository.markWritten(calibrationId, {
+      writeId,
+      reportedBy: userId,
       writeResults,
       postInfo,
       verification,
       reportedSerial,
-    );
+    });
     if (updated.isFailure()) {
       return failure(updated.error);
     }

@@ -425,6 +425,12 @@ export const zDeviceCalibrationPathParam = z.object({
 // Addresses the applied row rather than the device's active calibration, so a concurrent
 // approval cannot get this write recorded on it.
 export const zReportDeviceCalibrationWriteBody = zDeviceCalibrationPathParam.extend({
+  writeId: z
+    .string()
+    .guid()
+    .describe(
+      "Names one write to the unit. Every report of that write, including a retry and the report of its check, sends the same id.",
+    ),
   // A report confirming no block at all would still stamp the calibration as written.
   writeResults: zCalibrationWriteResults.refine((results) => Object.keys(results).length > 0, {
     message: "A write report names at least one block",

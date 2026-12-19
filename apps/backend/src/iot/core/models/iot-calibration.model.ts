@@ -54,7 +54,7 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
 });
 
 export const selectDeviceCalibrationWriteSchema = createSelectSchema(deviceCalibrationWrites)
-  .omit({ calibrationId: true })
+  .omit({ calibrationId: true, writeId: true })
   .extend({ results: zCalibrationWriteResults });
 
 export const selectDeviceCalibrationSchema = createSelectSchema(deviceCalibrations).extend({

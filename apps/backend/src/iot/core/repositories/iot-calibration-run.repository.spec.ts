@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { CalibrationWriteResults } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { deviceCalibrationWrites, deviceCalibrations, eq, sql } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
@@ -88,6 +89,12 @@ describe("IotCalibrationRunRepository", () => {
     assertSuccess(computed);
     return computed.value;
   };
+
+  /** A report of a write the unit had not taken before, unless `writeId` names an earlier one. */
+  const report = (
+    writeResults: CalibrationWriteResults,
+    extra: Partial<Parameters<IotCalibrationRunRepository["markWritten"]>[1]> = {},
+  ) => ({ writeId: crypto.randomUUID(), reportedBy: userId, writeResults, ...extra });
 
   it("persists a run and joins the definition version", async () => {
     const run = await createComputedRun();
@@ -184,13 +191,14 @@ describe("IotCalibrationRunRepository", () => {
     expect(approved.value.writtenToDeviceAt).toBeNull();
     expect(approved.value.writeResults).toBeNull();
 
-    const written = await repository.markWritten(
-      approved.value.id,
-      userId,
+    const firstReport = report(
       { par: { verified: true } },
-      { helloReply: "cal_par_slope=1.19" },
-      { par_check: [{ par: 402.9, par_ref: 402.2 }] },
+      {
+        postInfo: { helloReply: "cal_par_slope=1.19" },
+        verification: { par_check: [{ par: 402.9, par_ref: 402.2 }] },
+      },
     );
+    const written = await repository.markWritten(approved.value.id, firstReport);
     assertSuccess(written);
     expect(written.value.writtenToDeviceAt).not.toBeNull();
     expect(written.value.writeResults).toEqual({ par: { verified: true } });
@@ -198,9 +206,10 @@ describe("IotCalibrationRunRepository", () => {
 
     // The wizard reports the write before the check and again after it; the first
     // report keeps the time the coefficients reached the device.
-    const reported = await repository.markWritten(approved.value.id, userId, {
-      par: { verified: true },
-    });
+    const reported = await repository.markWritten(
+      approved.value.id,
+      report({ par: { verified: true } }, { writeId: firstReport.writeId }),
+    );
     assertSuccess(reported);
     expect(reported.value.writtenToDeviceAt).toEqual(written.value.writtenToDeviceAt);
     expect(reported.value.verification).toBeNull();
@@ -218,22 +227,14 @@ describe("IotCalibrationRunRepository", () => {
 
     const first = await repository.markWritten(
       approved.value.id,
-      userId,
-      { par: { verified: true } },
-      undefined,
-      undefined,
-      "a4cf12aa93b0",
+      report({ par: { verified: true } }, { reportedSerial: "a4cf12aa93b0" }),
     );
     assertSuccess(first);
     expect(first.value.writtenSerial).toBe("a4cf12aa93b0");
 
     const second = await repository.markWritten(
       approved.value.id,
-      userId,
-      { par: { verified: true } },
-      undefined,
-      undefined,
-      "A4:CF:12:AA:93:B0",
+      report({ par: { verified: true } }, { reportedSerial: "A4:CF:12:AA:93:B0" }),
     );
     assertSuccess(second);
     expect(second.value.writtenSerial).toBe("a4cf12aa93b0");
@@ -244,18 +245,17 @@ describe("IotCalibrationRunRepository", () => {
     const approved = await repository.approve(run.id, deviceId, APPLIED, userId);
     assertSuccess(approved);
 
-    const first = await repository.markWritten(approved.value.id, userId, {
-      par: { verified: true },
-    });
+    const first = await repository.markWritten(
+      approved.value.id,
+      report({
+        par: { verified: true },
+      }),
+    );
     assertSuccess(first);
 
     const second = await repository.markWritten(
       approved.value.id,
-      userId,
-      { par: { verified: true } },
-      undefined,
-      undefined,
-      "a4cf12aa93b0",
+      report({ par: { verified: true } }, { reportedSerial: "a4cf12aa93b0" }),
     );
     assertSuccess(second);
     expect(second.value.writtenSerial).toBeNull();
@@ -279,11 +279,10 @@ describe("IotCalibrationRunRepository", () => {
 
       const written = await repository.markWritten(
         approved.id,
-        userId,
-        { par: { verified: true }, led: { verified: true } },
-        undefined,
-        undefined,
-        "a4cf12aa93b0",
+        report(
+          { par: { verified: true }, led: { verified: true } },
+          { reportedSerial: "a4cf12aa93b0" },
+        ),
       );
       assertSuccess(written);
 
@@ -299,10 +298,13 @@ describe("IotCalibrationRunRepository", () => {
     // A reader joining the log to the calibration on that time must find the entry.
     it("stores the written time as exactly the completing entry's time", async () => {
       const approved = await approveTwoBlocks();
-      const written = await repository.markWritten(approved.id, userId, {
-        par: { verified: true },
-        led: { verified: true },
-      });
+      const written = await repository.markWritten(
+        approved.id,
+        report({
+          par: { verified: true },
+          led: { verified: true },
+        }),
+      );
       assertSuccess(written);
 
       const [row] = await testApp.database
@@ -322,10 +324,13 @@ describe("IotCalibrationRunRepository", () => {
     it("leaves a calibration unwritten until every applied block has verified", async () => {
       const approved = await approveTwoBlocks();
 
-      const first = await repository.markWritten(approved.id, userId, {
-        par: { verified: true },
-        led: { verified: false, error: "readback was 1.0000, expected 0.8000" },
-      });
+      const first = await repository.markWritten(
+        approved.id,
+        report({
+          par: { verified: true },
+          led: { verified: false, error: "readback was 1.0000, expected 0.8000" },
+        }),
+      );
       assertSuccess(first);
       expect(first.value.writtenToDeviceAt).toBeNull();
       expect(first.value.writtenSerial).toBeNull();
@@ -333,11 +338,7 @@ describe("IotCalibrationRunRepository", () => {
 
       const second = await repository.markWritten(
         approved.id,
-        userId,
-        { led: { verified: true } },
-        undefined,
-        undefined,
-        "a4cf12aa93b0",
+        report({ led: { verified: true } }, { reportedSerial: "a4cf12aa93b0" }),
       );
       assertSuccess(second);
 
@@ -357,25 +358,20 @@ describe("IotCalibrationRunRepository", () => {
 
       const first = await repository.markWritten(
         approved.id,
-        userId,
-        both,
-        undefined,
-        undefined,
-        "a4cf12aa93b0",
+        report(both, { reportedSerial: "a4cf12aa93b0" }),
       );
       assertSuccess(first);
 
-      const failed = await repository.markWritten(approved.id, userId, {
-        par: { verified: false, error: "timeout" },
-      });
+      const failed = await repository.markWritten(
+        approved.id,
+        report({
+          par: { verified: false, error: "timeout" },
+        }),
+      );
       assertSuccess(failed);
       const again = await repository.markWritten(
         approved.id,
-        userId,
-        both,
-        undefined,
-        undefined,
-        "A4:CF:12:AA:93:B0",
+        report(both, { reportedSerial: "A4:CF:12:AA:93:B0" }),
       );
       assertSuccess(again);
 
@@ -390,10 +386,13 @@ describe("IotCalibrationRunRepository", () => {
       const approved = await approveTwoBlocks();
       await approveTwoBlocks();
 
-      const result = await repository.markWritten(approved.id, userId, {
-        par: { verified: true },
-        led: { verified: true },
-      });
+      const result = await repository.markWritten(
+        approved.id,
+        report({
+          par: { verified: true },
+          led: { verified: true },
+        }),
+      );
 
       assertFailure(result);
       const stored = await repository.findCalibrationById(approved.id);
@@ -411,23 +410,65 @@ describe("IotCalibrationRunRepository", () => {
     it("logs a write and its check as one entry, and a later write as its own", async () => {
       const approved = await approveTwoBlocks();
       const both = { par: { verified: true }, led: { verified: true } };
+      const firstWrite = report(both);
 
-      const written = await repository.markWritten(approved.id, userId, both);
+      const written = await repository.markWritten(approved.id, firstWrite);
       assertSuccess(written);
-      const checked = await repository.markWritten(approved.id, userId, both, undefined, {
-        par_check: [{ par: 402.9 }],
-      });
+      const checked = await repository.markWritten(
+        approved.id,
+        report(both, {
+          writeId: firstWrite.writeId,
+          verification: { par_check: [{ par: 402.9 }] },
+        }),
+      );
       assertSuccess(checked);
 
       expect(checked.value.writes).toEqual(written.value.writes);
       expect(checked.value.verification).toEqual({ par_check: [{ par: 402.9 }] });
       expect(checked.value.writtenToDeviceAt).toEqual(written.value.writtenToDeviceAt);
 
-      const again = await repository.markWritten(approved.id, userId, both);
+      const again = await repository.markWritten(approved.id, report(both));
       assertSuccess(again);
 
       expect(again.value.writes).toHaveLength(2);
       expect(again.value.writes[0]).toEqual(written.value.writes[0]);
+    });
+
+    // A response lost on its way back gets the same report sent again.
+    it("logs one entry for a write reported twice", async () => {
+      const approved = await approveTwoBlocks();
+      const write = report({ par: { verified: true }, led: { verified: false } });
+
+      const first = await repository.markWritten(approved.id, write);
+      assertSuccess(first);
+      const repeated = await repository.markWritten(approved.id, write);
+      assertSuccess(repeated);
+
+      expect(repeated.value.writes).toEqual(first.value.writes);
+    });
+
+    // Whether a report carries check readings says nothing about which write it reports.
+    it("logs a new write whose only report carries its check, and completes the write", async () => {
+      const approved = await approveTwoBlocks();
+      const failed = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true }, led: { verified: false, error: "timeout" } }),
+      );
+      assertSuccess(failed);
+
+      const rewritten = await repository.markWritten(
+        approved.id,
+        report(
+          { par: { verified: true }, led: { verified: true } },
+          { verification: { par_check: [{ par: 402.9 }] }, reportedSerial: "a4cf12aa93b0" },
+        ),
+      );
+      assertSuccess(rewritten);
+
+      expect(rewritten.value.writes).toHaveLength(2);
+      expect(rewritten.value.writtenToDeviceAt).toEqual(rewritten.value.writes[1].reportedAt);
+      expect(rewritten.value.writtenSerial).toBe("a4cf12aa93b0");
+      expect(rewritten.value.blockWrittenAt.led).toEqual(rewritten.value.writes[1].reportedAt);
     });
 
     it("logs a first report that already carries the check's readings", async () => {
@@ -435,10 +476,10 @@ describe("IotCalibrationRunRepository", () => {
 
       const written = await repository.markWritten(
         approved.id,
-        userId,
-        { par: { verified: true }, led: { verified: true } },
-        undefined,
-        { par_check: [{ par: 402.9 }] },
+        report(
+          { par: { verified: true }, led: { verified: true } },
+          { verification: { par_check: [{ par: 402.9 }] } },
+        ),
       );
       assertSuccess(written);
 
@@ -448,10 +489,13 @@ describe("IotCalibrationRunRepository", () => {
 
     it("keeps a superseded calibration's entries", async () => {
       const approved = await approveTwoBlocks();
-      const written = await repository.markWritten(approved.id, userId, {
-        par: { verified: true },
-        led: { verified: true },
-      });
+      const written = await repository.markWritten(
+        approved.id,
+        report({
+          par: { verified: true },
+          led: { verified: true },
+        }),
+      );
       assertSuccess(written);
 
       await approveTwoBlocks();

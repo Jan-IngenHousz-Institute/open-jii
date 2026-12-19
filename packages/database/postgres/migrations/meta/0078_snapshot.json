@@ -1,5 +1,5 @@
 {
-  "id": "233c2485-8752-423e-839d-cb257faac8da",
+  "id": "2fe60668-0661-443e-a083-a7b9dde6133d",
   "prevId": "c0d69409-c808-4c7c-a1e9-6651cd2974dc",
   "version": "7",
   "dialect": "postgresql",
@@ -825,6 +825,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "write_id": {
+          "name": "write_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "reported_by": {
           "name": "reported_by",
           "type": "uuid",
@@ -852,17 +858,23 @@
         }
       },
       "indexes": {
-        "device_calibration_writes_calibration_id_idx": {
-          "name": "device_calibration_writes_calibration_id_idx",
+        "device_calibration_writes_calibration_write_uniq": {
+          "name": "device_calibration_writes_calibration_write_uniq",
           "columns": [
             {
               "expression": "calibration_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "write_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

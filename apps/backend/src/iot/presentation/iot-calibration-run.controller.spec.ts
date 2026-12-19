@@ -185,7 +185,7 @@ describe("IotCalibrationRunController", () => {
             }),
           )
           .withAuth(userId)
-          .send({ writeResults: { par: { verified: true } } })
+          .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } })
           .expect(StatusCodes.CONFLICT);
 
         const history: SuperTestResponse<DeviceCalibration[]> = await testApp
@@ -325,6 +325,7 @@ describe("IotCalibrationRunController", () => {
         )
         .withAuth(userId)
         .send({
+          writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
           postInfo: { helloReply: "MiniPAR 1.03 cal_par_slope=1.19" },
           verification: { par_check: [{ par: 402.9 }] },
@@ -362,6 +363,7 @@ describe("IotCalibrationRunController", () => {
         )
         .withAuth(userId)
         .send({
+          writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
           verification: { par_sweep: [{ par_raw: 1 }] },
         })
@@ -379,7 +381,7 @@ describe("IotCalibrationRunController", () => {
           }),
         )
         .withAuth(userId)
-        .send({ writeResults: { led: { verified: true } } })
+        .send({ writeId: crypto.randomUUID(), writeResults: { led: { verified: true } } })
         .expect(StatusCodes.BAD_REQUEST);
     });
   });
@@ -479,7 +481,7 @@ describe("IotCalibrationRunController", () => {
                 }),
               )
               .withAuth(userId)
-              .send({ writeResults: { par: { verified: true } } }),
+              .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } }),
         },
       ];
 

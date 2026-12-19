@@ -1722,8 +1722,7 @@ export const deviceCalibrations = pgTable(
   ],
 );
 
-// Append-only: one row per write to the unit, never updated or deleted by the app. A report
-// that only brings a write's check readings adds no row.
+// Append-only: one row per write to the unit, never updated or deleted by the app.
 export const deviceCalibrationWrites = pgTable(
   "device_calibration_writes",
   {
@@ -1731,6 +1730,8 @@ export const deviceCalibrationWrites = pgTable(
     calibrationId: uuid("calibration_id")
       .references(() => deviceCalibrations.id, { onDelete: "cascade" })
       .notNull(),
+    // Named by the client, so a retried report of the same write finds its entry.
+    writeId: uuid("write_id").notNull(),
     // Null only on entries backfilled from writes recorded before reports named a person.
     reportedBy: uuid("reported_by").references(() => users.id),
     reportedAt: timestamp("reported_at")
@@ -1739,5 +1740,7 @@ export const deviceCalibrationWrites = pgTable(
     reportedSerial: text("reported_serial"),
     results: jsonb("results").notNull(),
   },
-  (t) => [index("device_calibration_writes_calibration_id_idx").on(t.calibrationId)],
+  (t) => [
+    uniqueIndex("device_calibration_writes_calibration_write_uniq").on(t.calibrationId, t.writeId),
+  ],
 );

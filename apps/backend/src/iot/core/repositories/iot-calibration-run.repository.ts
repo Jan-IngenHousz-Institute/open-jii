@@ -70,6 +70,15 @@ interface RunResultDto {
   errorMessage?: string;
 }
 
+interface WriteReportDto {
+  writeId: string;
+  reportedBy: string;
+  writeResults: CalibrationWriteResults;
+  postInfo?: Record<string, unknown>;
+  verification?: CalibrationRunPayload;
+  reportedSerial?: string;
+}
+
 @Injectable()
 export class IotCalibrationRunRepository {
   constructor(
@@ -253,12 +262,9 @@ export class IotCalibrationRunRepository {
    */
   async markWritten(
     calibrationId: string,
-    reportedBy: string,
-    writeResults: CalibrationWriteResults,
-    postInfo?: Record<string, unknown>,
-    verification?: CalibrationRunPayload,
-    reportedSerial?: string,
+    report: WriteReportDto,
   ): Promise<Result<DeviceCalibrationDto>> {
+    const { writeId, reportedBy, writeResults, postInfo, verification, reportedSerial } = report;
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
         // Locked so two reports arriving together cannot both complete the write, and an
@@ -277,29 +283,31 @@ export class IotCalibrationRunRepository {
           );
         }
 
-        // One physical write is one entry. The report that brings the check's readings
-        // follows the write it checked, which is already logged.
-        const logged =
+        // A write is logged once: a later report of the same write, such as a retry or the
+        // report of its check, leaves its entry as it was.
+        const inserted = await tx
+          .insert(deviceCalibrationWrites)
+          .values({
+            calibrationId,
+            writeId,
+            reportedBy,
+            reportedSerial: reportedSerial ?? null,
+            results: writeResults,
+          })
+          .onConflictDoNothing({
+            target: [deviceCalibrationWrites.calibrationId, deviceCalibrationWrites.writeId],
+          })
+          .returning({ id: deviceCalibrationWrites.id });
+        const isNewWrite = inserted.length > 0;
+        const writes =
           (await this.writesByCalibration(tx, [calibrationId])).get(calibrationId) ?? [];
-        const isCheckOfLoggedWrite = verification !== undefined && logged.length > 0;
-        const writes = isCheckOfLoggedWrite
-          ? logged
-          : [
-              ...logged,
-              await this.logWrite(tx, {
-                calibrationId,
-                reportedBy,
-                reportedSerial: reportedSerial ?? null,
-                results: writeResults,
-              }),
-            ];
 
         const blockWrittenAt = this.blockWrittenAt(
           zAppliedCalibrationBlocks.parse(current.blocks),
           writes,
         );
         const completesWrite =
-          !isCheckOfLoggedWrite &&
+          isNewWrite &&
           current.writtenToDeviceAt === null &&
           Object.values(blockWrittenAt).every((writtenAt) => writtenAt !== null);
 
@@ -371,17 +379,6 @@ export class IotCalibrationRunRepository {
     };
   }
 
-  private async logWrite(
-    tx: DbOrTx,
-    entry: typeof deviceCalibrationWrites.$inferInsert,
-  ): Promise<DeviceCalibrationWriteDto> {
-    const [{ calibrationId: _calibrationId, ...write }] = await tx
-      .insert(deviceCalibrationWrites)
-      .values(entry)
-      .returning();
-    return { ...write, results: zCalibrationWriteResults.parse(write.results) };
-  }
-
   /** One query for the logs of every row, so a device's history costs two reads, not one per row. */
   private async withWrites(
     db: DbOrTx,
@@ -410,7 +407,7 @@ export class IotCalibrationRunRepository {
       .where(inArray(deviceCalibrationWrites.calibrationId, calibrationIds))
       .orderBy(asc(deviceCalibrationWrites.reportedAt));
 
-    for (const { calibrationId, ...write } of rows) {
+    for (const { calibrationId, writeId: _writeId, ...write } of rows) {
       const entries = byCalibration.get(calibrationId) ?? [];
       entries.push({ ...write, results: zCalibrationWriteResults.parse(write.results) });
       byCalibration.set(calibrationId, entries);

@@ -121,9 +121,13 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
       par: { coefficients: { slope: 0.96 } },
       led: { coefficients: { act: 0.24 } },
     });
-    const written = await runRepository.markWritten(calibrationId, userId, {
-      par: { verified: true },
-      led: { verified: false, error: "readback disagreed" },
+    const written = await runRepository.markWritten(calibrationId, {
+      writeId: crypto.randomUUID(),
+      reportedBy: userId,
+      writeResults: {
+        par: { verified: true },
+        led: { verified: false, error: "readback disagreed" },
+      },
     });
     assertSuccess(written);
 
@@ -146,9 +150,10 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
       par: { coefficients: { slope: 0.96 } },
       spec: { coefficients: { channel_coefficients: [1, 2, 3] } },
     });
-    const written = await runRepository.markWritten(older, userId, {
-      par: { verified: true },
-      spec: { verified: false },
+    const written = await runRepository.markWritten(older, {
+      writeId: crypto.randomUUID(),
+      reportedBy: userId,
+      writeResults: { par: { verified: true }, spec: { verified: false } },
     });
     assertSuccess(written);
     const specOnly = await approveRun({ spec: { coefficients: { channel_coefficients: [4, 5] } } });

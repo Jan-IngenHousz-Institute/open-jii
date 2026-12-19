@@ -29337,6 +29337,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "writeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "Names one write to the unit. Every report of that write, including a retry and the report of its check, sends the same id."
+                  },
                   "writeResults": {
                     "type": "object",
                     "propertyNames": {
@@ -29434,6 +29440,7 @@
                   }
                 },
                 "required": [
+                  "writeId",
                   "writeResults"
                 ]
               }
