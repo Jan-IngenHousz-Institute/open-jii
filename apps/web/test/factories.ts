@@ -1551,6 +1551,8 @@ export function createDeviceCalibration(
     writtenToDeviceAt: null,
     writtenSerial: null,
     writeResults: null,
+    writes: [],
+    blockWrittenAt: { par: null },
     verification: null,
     createdAt: "2026-09-01T10:05:00.000Z",
     updatedAt: "2026-09-01T10:05:00.000Z",

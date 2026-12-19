@@ -821,7 +821,15 @@
         "writeToDevice": "Auf das Gerät schreiben",
         "skippedTitle": "Vom Messplatz übersprungene Schritte",
         "writtenSerial": "Das beschriebene Gerät meldete die Seriennummer <serial>{{serial}}</serial>.",
-        "writtenSerialNone": "Das beschriebene Gerät meldete keine Seriennummer."
+        "writtenSerialNone": "Das beschriebene Gerät meldete keine Seriennummer.",
+        "writeIncomplete": "Noch nicht jeder Block ist auf dem Gerät bestätigt, daher gelten diese Koeffizienten noch nicht als geschrieben.",
+        "blockWritten": "geschrieben am {{date}}",
+        "blockUnwritten": "noch nicht geschrieben",
+        "reportsTitle": "Schreibberichte",
+        "reportedAt": "Gemeldet am {{date}}",
+        "reportedBy": "Gemeldet am {{date}} von {{name}}",
+        "reportSerial": "Seriennummer <serial>{{serial}}</serial>",
+        "reportSerialNone": "Keine Seriennummer gemeldet"
       },
       "cta": {
         "calibrate": "Kalibrieren",

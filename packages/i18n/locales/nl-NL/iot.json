@@ -821,7 +821,15 @@
         "writeToDevice": "Naar het apparaat schrijven",
         "skippedTitle": "Stappen die de opstelling heeft overgeslagen",
         "writtenSerial": "Het beschreven exemplaar meldde serienummer <serial>{{serial}}</serial>.",
-        "writtenSerialNone": "Het beschreven exemplaar meldde geen serienummer."
+        "writtenSerialNone": "Het beschreven exemplaar meldde geen serienummer.",
+        "writeIncomplete": "Nog niet elk blok is op het apparaat bevestigd, dus deze coëfficiënten gelden nog niet als geschreven.",
+        "blockWritten": "geschreven op {{date}}",
+        "blockUnwritten": "nog niet geschreven",
+        "reportsTitle": "Schrijfrapporten",
+        "reportedAt": "Gemeld op {{date}}",
+        "reportedBy": "Gemeld op {{date}} door {{name}}",
+        "reportSerial": "Serienummer <serial>{{serial}}</serial>",
+        "reportSerialNone": "Geen serienummer gemeld"
       },
       "cta": {
         "calibrate": "Kalibreren",
