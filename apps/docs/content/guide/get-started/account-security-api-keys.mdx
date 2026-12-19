@@ -232,7 +232,7 @@ than 100 requests should do this on every call.
 
 ### Read an experiment's data from a notebook
 
-{/* NEEDS-LIVE-CHECK: run read_pages and read_export on dev with a personal API key against a table of at least 1,380 rows, and confirm Retry-After reaches the notebook through CloudFront. */}
+{/* NEEDS-LIVE-CHECK: once the backend's Retry-After is on dev, confirm it reaches the notebook through CloudFront. Both reads ran on dev on 2026-12-19 against 3,014 raw_data rows. */}
 
 This Python recipe reads one table of an experiment with the `requests`
 library. It takes the key from the `OPENJII_API_KEY` environment variable, so
@@ -243,9 +243,11 @@ because waiting does not bring back a revoked key or a missing permission.
 There are two ways to read the table, each with its own check that nothing is
 missing:
 
-- `read_pages` reads up to 1,000 rows per request, sorted by a column you name.
-  Pages read without a sort have no fixed order, so they can repeat or skip
-  rows. It reads until a page comes back short rather than trusting the
+- `read_pages` reads 200 rows per request, sorted by a column you name. A
+  MultispeQ row carries its traces, so 1,000 rows of `raw_data` can be more
+  than one response may hold; raise `page_size`, up to 1,000, for a table of
+  small rows. Pages read without a sort have no fixed order, so they can
+  repeat or skip rows. It reads until a page comes back short rather than trusting the
   table's row count, which can lag behind data that arrived in the last few
   minutes, and stops if it ends with fewer rows than that count.
 - `read_export` starts an NDJSON export, checks on it every 10 seconds for up
@@ -290,7 +292,7 @@ def call(method, path, **kwargs):
     return response.json()
 
 
-def read_pages(experiment_id, table, order_by, page_size=1000):
+def read_pages(experiment_id, table, order_by, page_size=200):
     rows, page = [], 1
     while True:
         # The read answers a list holding the one table asked for.
