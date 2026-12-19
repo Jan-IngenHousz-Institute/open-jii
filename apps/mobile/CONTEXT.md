@@ -168,7 +168,7 @@ The two flow stores are persisted at `measurement-flow-storage` (persist `versio
 
 ### Composition root
 
-`shared/composition/` is where singletons are built and features are wired together: `upload.ts` (Transport→Outbox), `app-providers.tsx` (provider pyramid), `app-bootstrap.tsx` (boot effects: outbox bridge, connection lifecycle, rehydration guard, auth-wiring side effect), `auth-wiring.ts` (fetcher 401 seam), `prefetch-offline-data.ts`. The expo-router layer stays thin.
+`shared/composition/` is where singletons are built and features are wired together: `upload.ts` (Transport→Outbox), `app-providers.tsx` (provider pyramid), `app-bootstrap.tsx` (boot effects: outbox bridge, connection lifecycle, rehydration guard, auth-wiring side effect), `auth-wiring.ts` (fetcher 401 seam), `prefetch-offline-data.ts`, `claim-offline-data.ts` (clears saved data when a different account signs in). The expo-router layer stays thin.
 
 ### User-facing strings
 
