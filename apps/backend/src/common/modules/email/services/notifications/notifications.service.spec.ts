@@ -533,8 +533,10 @@ describe("NotificationsService", () => {
       const result = await service.sendCalibrationRunAwaitingApprovalNotification(nameless);
 
       assertSuccess(result);
-      expect(mockRender).toHaveBeenCalledWith(
-        expect.not.objectContaining({ definitionName: expect.anything() as unknown }),
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      const anyName: unknown = expect.any(String);
+      expect(mockRender).not.toHaveBeenCalledWith(
+        expect.objectContaining({ definitionName: anyName }),
       );
       expect(mockSendMail).toHaveBeenCalledWith(
         expect.objectContaining({
