@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { sanitizeQuestionLabel } from "../../../transforms/label-sanitization.ts";
-import { RESERVED_EXPERIMENT_COLUMN_NAMES, zLowercaseId } from "../experiment.schema.ts";
+import { zLowercaseId } from "../experiment.schema.ts";
 
 /** Measurement columns custom metadata may match against directly. */
 export const MATCHABLE_MEASUREMENT_COLUMNS = ["device_id"] as const;
@@ -82,11 +82,10 @@ const zCustomMetadataSheet = z
       }
     }
 
-    // Reserved names: would collide with system columns once `custom_metadata`
-    // is flattened to top-level by an export sink that requires unique columns.
+    // A row keys its cells by column name next to its own `_id`. A name the table already holds
+    // is fine: a read shows the field beside that column.
     blob.columns.forEach((col, idx) => {
-      const canonicalName = col.name.toLowerCase();
-      if (RESERVED_EXPERIMENT_COLUMN_NAMES.has(canonicalName)) {
+      if (col.name.toLowerCase() === "_id") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["columns", idx, "name"],

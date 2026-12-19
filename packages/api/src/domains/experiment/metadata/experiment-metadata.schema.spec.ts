@@ -90,41 +90,30 @@ describe("zExperimentCustomMetadataPayload", () => {
     }
   });
 
-  it.each(["device_id", "workbook_version_id", "workbook_run_id"])(
-    "rejects the reserved system column %s",
+  it.each(["device_id", "Date", "WORKBOOK_RUN_ID"])(
+    "accepts a column named like the table's own column %s",
     (columnName) => {
       const blob = {
         ...validBlob,
-        columns: [{ id: columnName, name: columnName, type: "string" as const }],
-        rows: [{ _id: "row_1", [columnName]: "X" }],
-        identifierColumnId: columnName,
+        columns: [...validBlob.columns, { id: "clash", name: columnName, type: "string" as const }],
+        rows: [{ ...validBlob.rows[0], [columnName]: "X" }],
       };
-      const result = zExperimentCustomMetadataPayload.safeParse(blob);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        const issue = result.error.issues.find((i) => i.path.join(".") === "columns.0.name");
-        expect(issue?.message.toLowerCase()).toContain("reserved");
-      }
+      expect(zExperimentCustomMetadataPayload.safeParse(blob).success).toBe(true);
     },
   );
 
-  it.each(["Workbook_Run_Id", "WORKBOOK_VERSION_ID"])(
-    "rejects the mixed-case reserved system column %s",
-    (columnName) => {
-      const blob = {
-        ...validBlob,
-        columns: [{ id: columnName, name: columnName, type: "string" as const }],
-        rows: [{ _id: "row_1", [columnName]: "X" }],
-        identifierColumnId: columnName,
-      };
-      const result = zExperimentCustomMetadataPayload.safeParse(blob);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        const issue = result.error.issues.find((i) => i.path.join(".") === "columns.0.name");
-        expect(issue?.message.toLowerCase()).toContain("reserved");
-      }
-    },
-  );
+  it.each(["_id", "_ID"])("refuses a column named %s, the key every row holds", (columnName) => {
+    const blob = {
+      ...validBlob,
+      columns: [...validBlob.columns, { id: "clash", name: columnName, type: "string" as const }],
+    };
+    const result = zExperimentCustomMetadataPayload.safeParse(blob);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.error.issues.find((i) => i.path.join(".") === "columns.2.name");
+      expect(issue?.message.toLowerCase()).toContain("reserved");
+    }
+  });
 
   it("rejects identifierColumnId that is not in columns", () => {
     const blob = { ...validBlob, identifierColumnId: "missing" };
@@ -316,14 +305,12 @@ describe("makeCustomMetadataFormSchema (flow collision)", () => {
     const schema = makeCustomMetadataFormSchema(new Set());
     const blob = {
       ...baseBlob,
-      columns: [{ id: "device_id", name: "device_id", type: "string" as const }],
-      rows: [{ _id: "row_1", device_id: "x" }],
-      identifierColumnId: "device_id",
+      columns: [...baseBlob.columns, { id: "clash", name: "_id", type: "string" as const }],
     };
     const result = schema.safeParse(blob);
     expect(result.success).toBe(false);
     if (!result.success) {
-      const issue = result.error.issues.find((i) => i.path.join(".") === "columns.0.name");
+      const issue = result.error.issues.find((i) => i.path.join(".") === "columns.2.name");
       expect(issue?.message.toLowerCase()).toContain("reserved");
     }
   });
