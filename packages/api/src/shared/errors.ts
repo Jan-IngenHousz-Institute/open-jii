@@ -12,6 +12,11 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
+/** The values of a `CALIBRATION_SUPERSEDED` refusal: a later approval on the device replaced it. */
+export const zCalibrationSupersededDetails = z.object({
+  supersededAt: z.string().datetime(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -21,6 +26,7 @@ export const zUnitMismatchDetails = z.object({
  */
 export const REASON_CODES = {
   UNIT_MISMATCH: zUnitMismatchDetails,
+  CALIBRATION_SUPERSEDED: zCalibrationSupersededDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

@@ -1,10 +1,36 @@
 import { describe, expect, it } from "vitest";
 
-import { REASON_CODES, isReasonCode, zUnitMismatchDetails } from "./errors.ts";
+import {
+  REASON_CODES,
+  isReasonCode,
+  zCalibrationSupersededDetails,
+  zUnitMismatchDetails,
+} from "./errors.ts";
 
 describe("REASON_CODES", () => {
   it("lists UNIT_MISMATCH with its values schema", () => {
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+  });
+
+  it("lists CALIBRATION_SUPERSEDED with its values schema", () => {
+    expect(REASON_CODES.CALIBRATION_SUPERSEDED).toBe(zCalibrationSupersededDetails);
+  });
+});
+
+describe("zCalibrationSupersededDetails", () => {
+  it("keeps the time the calibration was superseded and drops any other field", () => {
+    const result = zCalibrationSupersededDetails.safeParse({
+      supersededAt: "2026-09-02T08:00:00.000Z",
+      calibrationId: "c-1",
+    });
+
+    expect(result.success && result.data).toEqual({ supersededAt: "2026-09-02T08:00:00.000Z" });
+  });
+
+  it("refuses values without a time", () => {
+    expect(zCalibrationSupersededDetails.safeParse({ supersededAt: "yesterday" }).success).toBe(
+      false,
+    );
   });
 });
 
