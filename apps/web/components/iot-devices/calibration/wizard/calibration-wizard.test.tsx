@@ -1074,6 +1074,35 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(reportSpy.params.calibrationId).toBe(applied.id);
       expect(device.sent).toContain("get_cal_par");
     });
+
+    // The check after a write is the procedure's own, so a manager who cannot open the
+    // procedure would otherwise write with that check silently left out.
+    it("writes nothing and says why when the procedure cannot be read", async () => {
+      const device = attachMiniPar([]);
+      server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, { body: applied });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.write.procedureUnreadable"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
+      expect(reportSpy.called).toBe(false);
+      expect(device.sent).not.toContain("get_cal_par");
+    });
   });
 
   // A sitting binds the rig once and passes many units through it, so it neither asks which
