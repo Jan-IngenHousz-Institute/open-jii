@@ -236,46 +236,6 @@ const zExperimentFlowEdgeInput = zExperimentFlowEdge.extend({
   label: z.string().max(64, "Edge label must be 64 characters or less").optional().nullable(),
 });
 
-/**
- * Column names that are reserved by the centrum gold tables. Custom-metadata
- * column names must not collide with these, since custom_metadata gets
- * flattened to top-level alongside the system columns.
- *
- * Keep in sync with the Gold table definitions under
- * apps/data/src/pipelines/centrum/gold/.
- */
-export const RESERVED_EXPERIMENT_COLUMN_NAMES: ReadonlySet<string> = new Set([
-  // experiment_raw_data top-level columns
-  "id",
-  "experiment_id",
-  "device_id",
-  "device_name",
-  "device_version",
-  "timestamp",
-  "timezone",
-  "macros",
-  "questions_data",
-  "annotations",
-  "user_id",
-  "data",
-  "output_data",
-  "date",
-  "processed_timestamp",
-  "skip_macro_processing",
-  "custom_metadata",
-  // experiment_macro_data extras
-  "raw_id",
-  "macro_id",
-  "macro_name",
-  "macro_filename",
-  "workbook_version_id",
-  "workbook_run_id",
-  "macro_output",
-  "macro_error",
-  // pipeline-internal
-  "_id",
-]);
-
 // Output schemas use this plain graph: a stored flow must serialize even when it breaks a rule a
 // save applies, or one row turns every read of it into a 500.
 export const zExperimentFlowGraph = z.object({
