@@ -30,6 +30,10 @@ export function useMcpHarness(): {
     ({ auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server"));
     postHog = await startPostHogFlagReceiver(({ distinct_id }) => ({
       [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: true,
+      [FEATURE_FLAGS.PROTOCOL_DELETION]: distinct_id.startsWith("delete-on-"),
+      [FEATURE_FLAGS.MACRO_DELETION]: distinct_id.startsWith("delete-on-"),
+      [FEATURE_FLAGS.WORKBOOK_DELETION]: distinct_id.startsWith("delete-on-"),
+      [FEATURE_FLAGS.EXPERIMENT_DELETION]: distinct_id.startsWith("delete-on-"),
       [FEATURE_FLAGS.CALIBRATION]:
         distinct_id === calibrationEnabledEmail ||
         /^calibrations-enabled-[a-f0-9-]+@example\.com$/.test(distinct_id),

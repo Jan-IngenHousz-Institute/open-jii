@@ -47,8 +47,7 @@ export class UpgradeWorkbookVersionUseCase {
 
       // The route guards the experiment; this reads the workbook's current cells.
       // Without a check here, a revoked grantee could still capture the workbook's
-      // later state via an experiment they manage. Here, not left to the publish step:
-      // reusing the latest version never reaches PublishVersionUseCase.
+      // later state via an experiment they manage.
       const workbookAccess = await this.authz.can(userId, {
         resourceType: "workbook",
         resourceId: experiment.workbookId,
@@ -70,20 +69,13 @@ export class UpgradeWorkbookVersionUseCase {
       if (versionResult.isFailure()) return versionResult;
       const version = versionResult.value;
 
-      const updateResult = await this.experimentRepository.update(experimentId, {
-        workbookVersionId: version.id,
-      });
-
-      if (updateResult.isFailure()) {
-        return updateResult;
-      }
-
-      // Refresh the materialised flow row so mobile reads the new graph.
-      const flowGraph = cellsToFlowGraph(version.cells);
-      const flowResult = await this.flowRepository.upsert(experimentId, flowGraph);
-      if (flowResult.isFailure()) {
-        return flowResult;
-      }
+      const updateResult = await this.experimentRepository.changeWorkbook(
+        experimentId,
+        experiment,
+        { workbookId: experiment.workbookId, workbookVersionId: version.id },
+        (tx) => this.flowRepository.upsert(experimentId, cellsToFlowGraph(version.cells), tx),
+      );
+      if (updateResult.isFailure()) return updateResult;
 
       this.logger.log({
         msg: "Workbook version upgraded on experiment",

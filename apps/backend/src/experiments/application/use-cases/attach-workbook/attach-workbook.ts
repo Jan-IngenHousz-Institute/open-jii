@@ -62,21 +62,13 @@ export class AttachWorkbookUseCase {
       if (versionResult.isFailure()) return versionResult;
       const version = versionResult.value;
 
-      const updateResult = await this.experimentRepository.update(experimentId, {
-        workbookId,
-        workbookVersionId: version.id,
-      });
-
-      if (updateResult.isFailure()) {
-        return updateResult;
-      }
-
-      // Materialise a flow row from the version's cells; mobile still reads from `flows`.
-      const flowGraph = cellsToFlowGraph(version.cells);
-      const flowResult = await this.flowRepository.upsert(experimentId, flowGraph);
-      if (flowResult.isFailure()) {
-        return flowResult;
-      }
+      const updateResult = await this.experimentRepository.changeWorkbook(
+        experimentId,
+        experiment,
+        { workbookId, workbookVersionId: version.id },
+        (tx) => this.flowRepository.upsert(experimentId, cellsToFlowGraph(version.cells), tx),
+      );
+      if (updateResult.isFailure()) return updateResult;
 
       this.logger.log({
         msg: "Workbook attached to experiment",

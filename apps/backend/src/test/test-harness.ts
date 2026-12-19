@@ -33,6 +33,7 @@ import {
   profiles,
   protocols,
   organizations,
+  oauthClients,
   organizationMembers,
   organizationInvitations,
   organizationJoinRequests,
@@ -69,6 +70,7 @@ import { ExportRunReconcilerService } from "../experiments/application/services/
 import { UploadRunReconcilerService } from "../experiments/application/services/upload-run-reconciler.service";
 import { NewsletterQueueWorker } from "../newsletter/application/services/newsletter-queue.worker";
 import { NotificationOutboxWorker } from "../notifications/application/services/notification-outbox.worker";
+import type { CreateWorkbookVersionDto } from "../workbooks/core/models/workbook-version.model";
 import { requestsTo } from "./local-requests";
 import { MockAnalyticsAdapter } from "./mocks/adapters/analytics.adapter.mock";
 import { QuietExperimentDataOutboxWorker } from "./quiet-experiment-data-outbox.worker";
@@ -353,6 +355,8 @@ export class TestHarness {
     await this.database.delete(verifications).execute();
     // Kept when their account goes, so nothing cascades them either.
     await this.database.delete(newsletterOperations).execute();
+    // Test clients can register without an owner, so deleting users leaves them behind.
+    await this.database.delete(oauthClients).execute();
     await this.database.delete(users).execute();
   }
 
@@ -387,11 +391,11 @@ export class TestHarness {
     // Return a function that accepts an optional userId and mock session
     const extendedReq = Object.assign(req, {
       // Used for adding auth headers
-      withAuth: (userId: string) => {
+      withAuth: (userId: string, email?: string) => {
         // Add mock session to request
         req.set("Authorization", `Bearer test-token-for-${userId}`);
         // Mock the Better Auth session
-        this.mockUserSession(userId);
+        this.mockUserSession(userId, {}, email);
         return req;
       },
       // Signs the user in through one of their API keys, as Better Auth's key plugin does: the
@@ -424,6 +428,7 @@ export class TestHarness {
       id = `session-${userId}`,
       token = `test-token-${userId}`,
     }: { id?: string; token?: string } = {},
+    email = "test@example.com",
   ) {
     vi.mocked(auth.api.getSession).mockResolvedValue({
       session: {
@@ -439,7 +444,7 @@ export class TestHarness {
       user: {
         id: userId,
         name: "Test User",
-        email: "test@example.com",
+        email,
         emailVerified: false,
         image: null,
         registered: true,
@@ -920,6 +925,11 @@ export class TestHarness {
       })
       .returning();
     return definition;
+  }
+
+  public async createWorkbookVersion(data: CreateWorkbookVersionDto) {
+    const [version] = await this.database.insert(workbookVersions).values(data).returning();
+    return version;
   }
 
   public async createWorkbook(data: {

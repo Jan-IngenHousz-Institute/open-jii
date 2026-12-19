@@ -54,6 +54,17 @@ describe("MCP signing keys", () => {
     return token;
   }
 
+  it("only forwards a well-formed consent ID from a verified token", async () => {
+    const verifier = new BetterAuthTokenVerifier();
+    const grantId = crypto.randomUUID();
+    const missing = await issueToken({ openjii_grant_id: grantId });
+    expect((await verifier.verifyAccessToken(missing))?.extra?.grantId).toBeUndefined();
+    const signed = await issueToken({ openjii_grant_id: grantId, openjii_grant_version: 1 });
+    expect((await verifier.verifyAccessToken(signed))?.extra?.grantId).toBe(grantId);
+    const invalid = await issueToken({ openjii_grant_id: "unknown" });
+    expect((await verifier.verifyAccessToken(invalid))?.extra?.grantId).toBeUndefined();
+  });
+
   function listTools(token?: string) {
     const request = app
       .post(MCP_PATH)

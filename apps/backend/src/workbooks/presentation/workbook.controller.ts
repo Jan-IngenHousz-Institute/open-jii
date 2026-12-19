@@ -152,7 +152,9 @@ export class WorkbookController {
   @Implement(workbookContract.publishWorkbookVersion)
   publishWorkbookVersion(@Session() session: UserSession) {
     return implement(workbookContract.publishWorkbookVersion).handler(async ({ input }) => {
-      const result = await this.publishIfDriftedUseCase.execute(input.id, session.user.id);
+      const result = await this.publishIfDriftedUseCase.execute(input.id, session.user.id, {
+        expectedRevision: input.expectedRevision,
+      });
 
       if (result.isSuccess()) {
         return formatDates(result.value);

@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import { nameConflict } from "../../shared/errors.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zCreateExperimentBody,
@@ -18,6 +19,13 @@ import {
 
 export const experimentContract = {
   createExperiment: oc
+    .errors({
+      ...nameConflict,
+      BAD_REQUEST: {
+        message: "The experiment name is taken. Choose a different name.",
+        data: z.object({ code: z.literal("EXPERIMENT_NAME_TAKEN") }),
+      },
+    })
     .meta(openapi({ method: "POST", path: "/api/v1/experiments", successStatus: 201 }))
     .input(zCreateExperimentBody)
     .output(zExperiment),
@@ -53,7 +61,16 @@ export const experimentContract = {
     .input(zExperimentIdPathParam)
     .output(zExperimentAccess),
   updateExperiment: oc
-    .meta(openapi({ method: "PATCH", path: "/api/v1/experiments/{id}", successStatus: 200 }))
+    .errors(nameConflict)
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/experiments/{id}",
+        successStatus: 200,
+        description:
+          "Update experiment details. To replace locations, use PUT /api/v1/experiments/{id}/locations with manage access.",
+      }),
+    )
     .input(zExperimentIdPathParam.and(zUpdateExperimentBody))
     .output(zExperiment),
   // Publish (monotonic private→public, gated on `manage`). Separate from the

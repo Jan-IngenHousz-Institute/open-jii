@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zEmailPreferenceByTokenResponse,
   zEmailPreferenceTokenParams,
@@ -15,11 +15,11 @@ import {
 } from "./notification.schema.ts";
 
 export const notificationContract = {
-  listNotifications: firstPartyOnly("account")
+  listNotifications: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/notifications", successStatus: 200 }))
     .input(zListNotificationsQuery)
     .output(zNotificationList),
-  getUnreadNotificationCount: firstPartyOnly("account")
+  getUnreadNotificationCount: excludedFromBasicReads("account")
     .meta(
       openapi({ method: "GET", path: "/api/v1/notifications/unread-count", successStatus: 200 }),
     )
@@ -31,7 +31,7 @@ export const notificationContract = {
   markAllNotificationsRead: oc
     .meta(openapi({ method: "POST", path: "/api/v1/notifications/read-all", successStatus: 200 }))
     .output(zMarkNotificationsReadResponse),
-  getNotificationPreferences: firstPartyOnly("account")
+  getNotificationPreferences: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/notifications/preferences", successStatus: 200 }))
     .output(zNotificationPreferences),
   updateNotificationPreference: oc
