@@ -1148,7 +1148,7 @@
   "errors": {
     "reasonNotComputed": {
       "FIT_ILL_CONDITIONED": "Die Konditionszahl der Kanalmesswerte konnte nicht berechnet werden.",
-      "FIT_COEFFICIENT_OUT_OF_RANGE": "{{coefficient}} konnte nicht berechnet werden.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Koeffizient {{coefficient}} konnte nicht berechnet werden.",
       "FIT_R2_BELOW_MIN": "R² konnte nicht berechnet werden.",
       "FIT_NRMSE_ABOVE_MAX": "Der normalisierte RMSE konnte nicht berechnet werden.",
       "FIT_RESIDUAL_ABOVE_MAX": "Das größte Residuum konnte nicht berechnet werden.",
@@ -1165,8 +1165,8 @@
       "COEFFICIENT_NOT_LIST": "Koeffizient {{coefficient}} muss eine Liste von Werten sein.",
       "COEFFICIENT_WRONG_LENGTH": "Koeffizient {{coefficient}} hat {{length}} Werte, das Ausgabeschema erwartet {{expected}}.",
       "COEFFICIENT_NOT_INTEGER": "Koeffizient {{coefficient}} ist {{value}} und damit keine ganze Zahl.",
-      "COEFFICIENT_BELOW_MIN": "{{coefficient}} {{value}} liegt unter dem zulässigen Minimum von {{min}}.",
-      "COEFFICIENT_ABOVE_MAX": "{{coefficient}} {{value}} liegt über dem zulässigen Maximum von {{max}}.",
+      "COEFFICIENT_BELOW_MIN": "Koeffizient {{coefficient}} ist {{value}} und liegt unter dem zulässigen Minimum von {{min}}.",
+      "COEFFICIENT_ABOVE_MAX": "Koeffizient {{coefficient}} ist {{value}} und liegt über dem zulässigen Maximum von {{max}}.",
       "FIT_TOO_FEW_POINTS": "Die Anpassung hat {{points}} Punkte, braucht aber mindestens {{required}}.",
       "FIT_NOT_FINITE": "Jeder Kalibrierwert muss eine endliche Zahl sein.",
       "FIT_NEGATIVE": "Kalibrierwerte dürfen nicht negativ sein.",
@@ -1175,7 +1175,7 @@
       "FIT_REFERENCE_NOT_MONOTONIC": "Die Referenzmesswerte steigen nicht gleichmäßig mit dem angelegten Reiz.",
       "FIT_COLLINEAR": "Die Kanalmesswerte bewegen sich gemeinsam, daher sind die Koeffizienten nicht eindeutig.",
       "FIT_ILL_CONDITIONED": "Die Kanalmesswerte bewegen sich zu stark gemeinsam: Konditionszahl {{value}}, höchstens {{max}} zulässig.",
-      "FIT_COEFFICIENT_OUT_OF_RANGE": "{{coefficient}} {{value}} liegt außerhalb von {{min}} bis {{max}}.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Koeffizient {{coefficient}} ist {{value}} und liegt außerhalb von {{min}} bis {{max}}.",
       "FIT_R2_BELOW_MIN": "R² {{value}} liegt unter den geforderten {{min}}.",
       "FIT_NRMSE_ABOVE_MAX": "Normalisierter RMSE {{value}} liegt über den zulässigen {{max}}.",
       "FIT_RESIDUAL_ABOVE_MAX": "Das größte Residuum, {{value}} des Messbereichs, liegt über den zulässigen {{max}}.",
