@@ -219,8 +219,7 @@ export class IotCalibrationRunRepository {
         .where(
           and(eq(deviceCalibrations.deviceId, deviceId), isNull(deviceCalibrations.supersededAt)),
         );
-      const [calibration] = await this.withWrites(this.database, rows);
-      return calibration ?? null;
+      return (await this.withWrites(this.database, rows)).at(0) ?? null;
     });
   }
 
@@ -241,8 +240,7 @@ export class IotCalibrationRunRepository {
         .select()
         .from(deviceCalibrations)
         .where(eq(deviceCalibrations.id, calibrationId));
-      const [calibration] = await this.withWrites(this.database, rows);
-      return calibration ?? null;
+      return (await this.withWrites(this.database, rows)).at(0) ?? null;
     });
   }
 
@@ -400,7 +398,8 @@ export class IotCalibrationRunRepository {
     return Object.fromEntries(
       Object.keys(blocks).map((name) => [
         name,
-        writes.find((write) => write.results[name]?.verified === true)?.reportedAt ?? null,
+        writes.find((write) => name in write.results && write.results[name].verified)?.reportedAt ??
+          null,
       ]),
     );
   }
