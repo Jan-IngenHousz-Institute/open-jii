@@ -1514,6 +1514,7 @@ export function createCalibrationRunDetail(
         { stimulus: 2.4, par_raw: 626.2, par_ref: 600 },
       ],
     },
+    params: null,
     ...overrides,
   };
 }

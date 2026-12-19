@@ -140,6 +140,38 @@ describe("CalibrationRunDetail", () => {
     expect(screen.getByText("5.678")).toBeInTheDocument();
   });
 
+  it("shows the settings the run was started with", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        params: { lamp_output: 1500, fixture_id: "FX-07" },
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.run.runSettings")).toBeInTheDocument();
+    expect(screen.getByText("lamp_output")).toBeInTheDocument();
+    expect(screen.getByText("1500")).toBeInTheDocument();
+    expect(screen.getByText("fixture_id")).toBeInTheDocument();
+    expect(screen.getByText("FX-07")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["no settings", null],
+    ["an empty settings object", {}],
+  ])("shows no settings section for a run started with %s", async (_label, params) => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({ id: RUN_ID, deviceId: DEVICE_ID, params }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.runSettings")).toBeNull();
+  });
+
   it("returns to the list", async () => {
     const onBack = renderDetail();
 
