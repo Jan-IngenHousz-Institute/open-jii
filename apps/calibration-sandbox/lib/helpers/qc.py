@@ -516,7 +516,7 @@ def assess_multilinear_fit(
         _reject(
             reasons,
             reason_codes,
-            f"channel coefficient {outside} is {coefficients[outside]:.6g}; every channel "
+            f"channel coefficient {outside} is {coefficients[outside]:.6g}, and every channel "
             f"coefficient must be finite and within [{coefficient_min}, {coefficient_max}]",
             "FIT_COEFFICIENT_OUT_OF_RANGE",
             coefficient=f"coefficients[{outside}]",

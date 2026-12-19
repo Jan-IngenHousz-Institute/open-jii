@@ -191,7 +191,9 @@ class AssessMultilinearFitTest(unittest.TestCase):
             SPECTRAL_ROWS, SPECTRAL_Y, coefficient_min=0.005, coefficient_max=1.0
         )
         self.assertFalse(record["passed"])
-        self.assertTrue(any("channel coefficient" in reason for reason in record["reasons"]))
+        reason = next(reason for reason in record["reasons"] if "channel coefficient" in reason)
+        # A script joins its reasons with "; ", so one reason must not hold that separator itself.
+        self.assertNotIn("; ", reason)
 
     def test_intercept_bounds_gate(self):
         record = assess_multilinear_fit(SPECTRAL_ROWS, SPECTRAL_Y, intercept_min=0.0)
