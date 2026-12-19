@@ -8,6 +8,7 @@ const FIRMWARE = "1.05";
 const MODEL = "AS7341";
 const STORED_CHANNELS = 18;
 const NAME_MAX_CHARS = 19;
+const DEFAULT_NAME = "NoName";
 
 /** The AS7341 as the firmware initialises it: ATIME 100, ASTEP 999, gain register 2 (2x). */
 const ATIME = 100;
@@ -96,7 +97,7 @@ export class MiniParConsole implements SimulatedUnit {
   private mode: "unknown" | "line" | "json" = "unknown";
   private slope: number;
   private intercept: number;
-  private name = "NoName";
+  private name: string;
   private readonly parCoefficients: number[];
 
   /** Firmware order matters: the first command whose test passes runs. */
@@ -165,12 +166,15 @@ export class MiniParConsole implements SimulatedUnit {
    * The unit stores the channel coefficients its sensor was built with, as if an earlier
    * spectral calibration had written them, and the line it holds when plugged in, which the
    * firmware reloads from flash at boot. Without one it holds the firmware's default line.
+   * A bench tells two references apart by the name each was given, which flash keeps too.
    */
   constructor(
     readonly id: string,
     private readonly sensor: SpectralSensor,
     heldLine: ParLine = { slope: 1, intercept: 0 },
+    persistedName = DEFAULT_NAME,
   ) {
+    this.name = persistedName.slice(0, NAME_MAX_CHARS);
     this.parCoefficients = Array.from({ length: STORED_CHANNELS }, (_, index) =>
       f32(sensor.truth.channelCoefficients[index] ?? 0),
     );

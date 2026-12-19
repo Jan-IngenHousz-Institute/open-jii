@@ -77,6 +77,18 @@ describe("MiniParConsole", () => {
     expect(answer(unit, "set_name,Bench unit with a long name\n")).toBe("Bench unit with a l\r\n");
   });
 
+  it("answers the bench's identity probes in their order, naming itself by its persisted name", () => {
+    const bench = new BenchModel(11);
+    const reference = new MiniParConsole("par-ref", bench.miniParSensor(TRUTH), TRUTH, "Par_REF");
+
+    // The lamp supply's probe, then the tool board's, then the reference's own two.
+    expect(answer(reference, "*IDN?\n")).toBe("error:unknown_command\r\n");
+    expect(answer(reference, "*IDN?\n")).toBe("error:unknown_command\r\n");
+    expect(answer(reference, "hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    expect(answer(reference, "get_name\n")).toBe("Par_REF\r\n");
+    expect(reference.stored.name).toBe("Par_REF");
+  });
+
   it("answers an unknown command as the firmware does", () => {
     const { unit } = unitOnBench();
 
