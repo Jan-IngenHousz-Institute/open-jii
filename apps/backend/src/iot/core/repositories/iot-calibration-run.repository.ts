@@ -19,9 +19,11 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   and,
+  asc,
   calibrationDefinitions,
   calibrationRuns,
   desc,
+  deviceCalibrationWrites,
   deviceCalibrations,
   eq,
   getTableColumns,
@@ -30,13 +32,14 @@ import {
   isNull,
   sql,
 } from "@repo/database";
-import type { DatabaseInstance } from "@repo/database";
+import type { DatabaseInstance, DbOrTx } from "@repo/database";
 
 import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import type {
   CalibrationRunSummaryDto,
   CalibrationRunWithVersionDto,
   DeviceCalibrationDto,
+  DeviceCalibrationWriteDto,
 } from "../models/iot-calibration.model";
 
 interface InsertRunDto {
@@ -183,7 +186,7 @@ export class IotCalibrationRunRepository {
           .values({ deviceId, runId, blocks, approvedBy: reviewedBy })
           .returning();
 
-        return this.parseCalibration(inserted[0]);
+        return this.parseCalibration(inserted[0], []);
       });
     });
   }
@@ -216,7 +219,8 @@ export class IotCalibrationRunRepository {
         .where(
           and(eq(deviceCalibrations.deviceId, deviceId), isNull(deviceCalibrations.supersededAt)),
         );
-      return rows.length > 0 ? this.parseCalibration(rows[0]) : null;
+      const [calibration] = await this.withWrites(this.database, rows);
+      return calibration ?? null;
     });
   }
 
@@ -227,7 +231,7 @@ export class IotCalibrationRunRepository {
         .from(deviceCalibrations)
         .where(eq(deviceCalibrations.deviceId, deviceId))
         .orderBy(desc(deviceCalibrations.validFrom));
-      return rows.map((row) => this.parseCalibration(row));
+      return this.withWrites(this.database, rows);
     });
   }
 
@@ -237,12 +241,20 @@ export class IotCalibrationRunRepository {
         .select()
         .from(deviceCalibrations)
         .where(eq(deviceCalibrations.id, calibrationId));
-      return rows.length > 0 ? this.parseCalibration(rows[0]) : null;
+      const [calibration] = await this.withWrites(this.database, rows);
+      return calibration ?? null;
     });
   }
 
+  /**
+   * Logs the report and updates the calibration in one transaction. The calibration counts
+   * as written once every block it applied has verified in some report, and the report that
+   * completes that fixes the written time and serial for good. The calibration's own
+   * results, verification and the run's post-write state follow the latest report.
+   */
   async markWritten(
     calibrationId: string,
+    reportedBy: string,
     writeResults: CalibrationWriteResults,
     postInfo?: Record<string, unknown>,
     verification?: CalibrationRunPayload,
@@ -250,21 +262,46 @@ export class IotCalibrationRunRepository {
   ): Promise<Result<DeviceCalibrationDto>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        // The first report fixes when the coefficients reached the device and which unit
-        // took them; a later report refreshes everything else, including whether a check
-        // is on record. The serial follows the time rather than its own null, so a first
-        // report from a unit that named none is not later credited to one that did.
+        // Locked so two reports arriving together cannot both complete the write.
+        const [current] = await tx
+          .select()
+          .from(deviceCalibrations)
+          .where(eq(deviceCalibrations.id, calibrationId))
+          .for("update");
+
+        const [entry] = await tx
+          .insert(deviceCalibrationWrites)
+          .values({
+            calibrationId,
+            reportedBy,
+            reportedSerial: reportedSerial ?? null,
+            results: writeResults,
+          })
+          .returning();
+
+        const writes =
+          (await this.writesByCalibration(tx, [calibrationId])).get(calibrationId) ?? [];
+        const blockWrittenAt = this.blockWrittenAt(
+          zAppliedCalibrationBlocks.parse(current.blocks),
+          writes,
+        );
+        const completesWrite =
+          current.writtenToDeviceAt === null &&
+          Object.values(blockWrittenAt).every((writtenAt) => writtenAt !== null);
+
         const rows = await tx
           .update(deviceCalibrations)
           .set({
-            writtenToDeviceAt: sql`coalesce(${deviceCalibrations.writtenToDeviceAt}, (now() AT TIME ZONE 'UTC'))`,
-            writtenSerial: sql`case when ${deviceCalibrations.writtenToDeviceAt} is null then ${reportedSerial ?? null}::text else ${deviceCalibrations.writtenSerial} end`,
             writeResults,
             verification: verification ?? null,
+            ...(completesWrite && {
+              writtenToDeviceAt: entry.reportedAt,
+              writtenSerial: entry.reportedSerial,
+            }),
           })
           .where(eq(deviceCalibrations.id, calibrationId))
           .returning();
-        const applied = this.parseCalibration(rows[0]);
+        const applied = this.parseCalibration(rows[0], writes);
 
         if (postInfo) {
           await tx
@@ -319,14 +356,69 @@ export class IotCalibrationRunRepository {
     };
   }
 
-  private parseCalibration(row: typeof deviceCalibrations.$inferSelect): DeviceCalibrationDto {
+  /** One query for the logs of every row, so a device's history costs two reads, not one per row. */
+  private async withWrites(
+    db: DbOrTx,
+    rows: (typeof deviceCalibrations.$inferSelect)[],
+  ): Promise<DeviceCalibrationDto[]> {
+    const writes = await this.writesByCalibration(
+      db,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? []));
+  }
+
+  /** Each calibration's write reports, oldest first. */
+  private async writesByCalibration(
+    db: DbOrTx,
+    calibrationIds: string[],
+  ): Promise<Map<string, DeviceCalibrationWriteDto[]>> {
+    const byCalibration = new Map<string, DeviceCalibrationWriteDto[]>();
+    if (calibrationIds.length === 0) {
+      return byCalibration;
+    }
+
+    const rows = await db
+      .select()
+      .from(deviceCalibrationWrites)
+      .where(inArray(deviceCalibrationWrites.calibrationId, calibrationIds))
+      .orderBy(asc(deviceCalibrationWrites.reportedAt));
+
+    for (const { calibrationId, ...write } of rows) {
+      const entries = byCalibration.get(calibrationId) ?? [];
+      entries.push({ ...write, results: zCalibrationWriteResults.parse(write.results) });
+      byCalibration.set(calibrationId, entries);
+    }
+    return byCalibration;
+  }
+
+  /** A block is written from the first report in which it verified, whatever later reports say. */
+  private blockWrittenAt(
+    blocks: AppliedCalibrationBlocks,
+    writes: DeviceCalibrationWriteDto[],
+  ): Record<string, Date | null> {
+    return Object.fromEntries(
+      Object.keys(blocks).map((name) => [
+        name,
+        writes.find((write) => write.results[name]?.verified === true)?.reportedAt ?? null,
+      ]),
+    );
+  }
+
+  private parseCalibration(
+    row: typeof deviceCalibrations.$inferSelect,
+    writes: DeviceCalibrationWriteDto[],
+  ): DeviceCalibrationDto {
+    const blocks = zAppliedCalibrationBlocks.parse(row.blocks);
     return {
       ...row,
-      blocks: zAppliedCalibrationBlocks.parse(row.blocks),
+      blocks,
       writeResults:
         row.writeResults == null ? null : zCalibrationWriteResults.parse(row.writeResults),
       verification:
         row.verification == null ? null : zCalibrationRunPayload.parse(row.verification),
+      writes,
+      blockWrittenAt: this.blockWrittenAt(blocks, writes),
     };
   }
 

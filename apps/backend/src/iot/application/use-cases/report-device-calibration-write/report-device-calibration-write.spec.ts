@@ -105,6 +105,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(result);
     expect(result.value.writtenToDeviceAt).not.toBeNull();
     expect(result.value.writeResults).toEqual({ par: { verified: true } });
+    expect(result.value.writes.map((write) => write.reportedBy)).toEqual([userId]);
   });
 
   // Two units of one family on a bench: the write must land on the one this record names.
@@ -131,6 +132,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(stored);
     expect(stored.value?.writtenToDeviceAt).toBeNull();
     expect(stored.value?.writtenSerial).toBeNull();
+    expect(stored.value?.writes).toEqual([]);
   });
 
   it("accepts the unit's own identifier however its separators were written", async () => {
@@ -184,6 +186,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(result);
     expect(result.value.writeResults?.par.verified).toBe(false);
     expect(result.value.writeResults?.par.error).toContain("readback");
+    expect(result.value.writtenToDeviceAt).toBeNull();
   });
 
   // The device's state after the write belongs on the run beside the state it

@@ -184,6 +184,7 @@ describe("IotCalibrationRunRepository", () => {
 
     const written = await repository.markWritten(
       approved.value.id,
+      userId,
       { par: { verified: true } },
       { helloReply: "cal_par_slope=1.19" },
       { par_check: [{ par: 402.9, par_ref: 402.2 }] },
@@ -195,7 +196,9 @@ describe("IotCalibrationRunRepository", () => {
 
     // The wizard reports the write before the check and again after it; the first
     // report keeps the time the coefficients reached the device.
-    const reported = await repository.markWritten(approved.value.id, { par: { verified: true } });
+    const reported = await repository.markWritten(approved.value.id, userId, {
+      par: { verified: true },
+    });
     assertSuccess(reported);
     expect(reported.value.writtenToDeviceAt).toEqual(written.value.writtenToDeviceAt);
     expect(reported.value.verification).toBeNull();
@@ -213,6 +216,7 @@ describe("IotCalibrationRunRepository", () => {
 
     const first = await repository.markWritten(
       approved.value.id,
+      userId,
       { par: { verified: true } },
       undefined,
       undefined,
@@ -223,6 +227,7 @@ describe("IotCalibrationRunRepository", () => {
 
     const second = await repository.markWritten(
       approved.value.id,
+      userId,
       { par: { verified: true } },
       undefined,
       undefined,
@@ -237,11 +242,14 @@ describe("IotCalibrationRunRepository", () => {
     const approved = await repository.approve(run.id, deviceId, APPLIED, userId);
     assertSuccess(approved);
 
-    const first = await repository.markWritten(approved.value.id, { par: { verified: true } });
+    const first = await repository.markWritten(approved.value.id, userId, {
+      par: { verified: true },
+    });
     assertSuccess(first);
 
     const second = await repository.markWritten(
       approved.value.id,
+      userId,
       { par: { verified: true } },
       undefined,
       undefined,
@@ -249,5 +257,129 @@ describe("IotCalibrationRunRepository", () => {
     );
     assertSuccess(second);
     expect(second.value.writtenSerial).toBeNull();
+  });
+
+  describe("write log", () => {
+    const TWO_BLOCKS = {
+      par: { coefficients: { spec: 1.19 } },
+      led: { coefficients: { spec: 0.8 } },
+    };
+
+    const approveTwoBlocks = async () => {
+      const run = await createComputedRun();
+      const approved = await repository.approve(run.id, deviceId, TWO_BLOCKS, userId);
+      assertSuccess(approved);
+      return approved.value;
+    };
+
+    it("adds one entry per report with its person, serial and results", async () => {
+      const approved = await approveTwoBlocks();
+
+      const written = await repository.markWritten(
+        approved.id,
+        userId,
+        { par: { verified: true }, led: { verified: true } },
+        undefined,
+        undefined,
+        "a4cf12aa93b0",
+      );
+      assertSuccess(written);
+
+      expect(written.value.writes).toHaveLength(1);
+      expect(written.value.writes[0]).toMatchObject({
+        reportedBy: userId,
+        reportedSerial: "a4cf12aa93b0",
+        results: { par: { verified: true }, led: { verified: true } },
+      });
+      expect(written.value.writes[0].reportedAt).toEqual(written.value.writtenToDeviceAt);
+    });
+
+    it("leaves a calibration unwritten until every applied block has verified", async () => {
+      const approved = await approveTwoBlocks();
+
+      const first = await repository.markWritten(approved.id, userId, {
+        par: { verified: true },
+        led: { verified: false, error: "readback was 1.0000, expected 0.8000" },
+      });
+      assertSuccess(first);
+      expect(first.value.writtenToDeviceAt).toBeNull();
+      expect(first.value.writtenSerial).toBeNull();
+      expect(first.value.blockWrittenAt.led).toBeNull();
+
+      const second = await repository.markWritten(
+        approved.id,
+        userId,
+        { led: { verified: true } },
+        undefined,
+        undefined,
+        "a4cf12aa93b0",
+      );
+      assertSuccess(second);
+
+      const [firstReport, secondReport] = second.value.writes;
+      expect(second.value.writes).toHaveLength(2);
+      expect(second.value.writtenToDeviceAt).toEqual(secondReport.reportedAt);
+      expect(second.value.writtenSerial).toBe("a4cf12aa93b0");
+      expect(second.value.blockWrittenAt).toEqual({
+        par: firstReport.reportedAt,
+        led: secondReport.reportedAt,
+      });
+    });
+
+    it("never moves the written time or serial once every block has verified", async () => {
+      const approved = await approveTwoBlocks();
+      const both = { par: { verified: true }, led: { verified: true } };
+
+      const first = await repository.markWritten(
+        approved.id,
+        userId,
+        both,
+        undefined,
+        undefined,
+        "a4cf12aa93b0",
+      );
+      assertSuccess(first);
+
+      const failed = await repository.markWritten(approved.id, userId, {
+        par: { verified: false, error: "timeout" },
+      });
+      assertSuccess(failed);
+      const again = await repository.markWritten(
+        approved.id,
+        userId,
+        both,
+        undefined,
+        undefined,
+        "A4:CF:12:AA:93:B0",
+      );
+      assertSuccess(again);
+
+      expect(again.value.writes).toHaveLength(3);
+      expect(again.value.writtenToDeviceAt).toEqual(first.value.writtenToDeviceAt);
+      expect(again.value.writtenSerial).toBe("a4cf12aa93b0");
+      expect(again.value.blockWrittenAt).toEqual(first.value.blockWrittenAt);
+    });
+
+    it("keeps a superseded calibration's entries", async () => {
+      const approved = await approveTwoBlocks();
+      const written = await repository.markWritten(approved.id, userId, {
+        par: { verified: true },
+        led: { verified: true },
+      });
+      assertSuccess(written);
+
+      await approveTwoBlocks();
+
+      const superseded = await repository.findCalibrationById(approved.id);
+      assertSuccess(superseded);
+      expect(superseded.value?.supersededAt).not.toBeNull();
+      expect(superseded.value?.writes).toEqual(written.value.writes);
+
+      const history = await repository.listCalibrationsByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value.find((row) => row.id === approved.id)?.writes).toEqual(
+        written.value.writes,
+      );
+    });
   });
 });

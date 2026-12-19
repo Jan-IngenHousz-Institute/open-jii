@@ -84,6 +84,7 @@ export class ReportDeviceCalibrationWriteUseCase {
 
     const updated = await this.runRepository.markWritten(
       calibrationId,
+      userId,
       writeResults,
       postInfo,
       verification,

@@ -307,6 +307,16 @@ describe("IotCalibrationRunController", () => {
       expect(response.body.writtenToDeviceAt).not.toBeNull();
       expect(response.body.writeResults).toEqual({ par: { verified: true } });
       expect(response.body.verification).toEqual({ par_check: [{ par: 402.9 }] });
+      expect(response.body.writes).toEqual([
+        {
+          id: expect.any(String),
+          reportedAt: response.body.writtenToDeviceAt,
+          reportedBy: userId,
+          reportedSerial: null,
+          results: { par: { verified: true } },
+        },
+      ]);
+      expect(response.body.blockWrittenAt).toEqual({ par: response.body.writtenToDeviceAt });
 
       const stored: SuperTestResponse<CalibrationRun> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }))
