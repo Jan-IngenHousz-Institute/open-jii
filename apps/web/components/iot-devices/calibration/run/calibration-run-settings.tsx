@@ -21,7 +21,7 @@ export function CalibrationRunSettings({ settings }: { settings: CalibrationRunP
   function renderSetting([name, value]: (typeof entries)[number]) {
     return (
       <div key={name} className="contents">
-        <dt className="text-muted-foreground">{name}</dt>
+        <dt className="text-muted-foreground break-all">{name}</dt>
         <dd className="whitespace-pre-wrap break-all font-mono text-xs">{formatSetting(value)}</dd>
       </div>
     );
@@ -29,7 +29,7 @@ export function CalibrationRunSettings({ settings }: { settings: CalibrationRunP
 
   return (
     <PanelCard title={t("iot.calibration.run.runSettings")}>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[fit-content(40%)_1fr] gap-x-4 gap-y-1 text-sm">
         {entries.map(renderSetting)}
       </dl>
     </PanelCard>
