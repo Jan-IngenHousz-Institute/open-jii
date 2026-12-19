@@ -1,4 +1,5 @@
 import { Injectable, Inject } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
 import {
@@ -260,12 +261,21 @@ export class IotCalibrationRunRepository {
   ): Promise<Result<DeviceCalibrationDto>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        // Locked so two reports arriving together cannot both complete the write.
+        // Locked so two reports arriving together cannot both complete the write, and an
+        // approval that superseded the row since the caller read it is seen here.
         const [current] = await tx
           .select()
           .from(deviceCalibrations)
           .where(eq(deviceCalibrations.id, calibrationId))
           .for("update");
+        if (current.supersededAt !== null) {
+          throw AppError.reason(
+            "A later approval on this device superseded this calibration",
+            "CALIBRATION_SUPERSEDED",
+            { supersededAt: current.supersededAt.toISOString() },
+            StatusCodes.CONFLICT,
+          );
+        }
 
         const [entry] = await tx
           .insert(deviceCalibrationWrites)

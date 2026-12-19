@@ -1,9 +1,10 @@
 import { faker } from "@faker-js/faker";
+import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { deviceCalibrationWrites, deviceCalibrations, eq, sql } from "@repo/database";
 
-import { assertSuccess } from "../../../common/utils/fp-utils";
+import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import { IotCalibrationDefinitionRepository } from "./iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "./iot-calibration-run.repository";
@@ -382,6 +383,28 @@ describe("IotCalibrationRunRepository", () => {
       expect(again.value.writtenToDeviceAt).toEqual(first.value.writtenToDeviceAt);
       expect(again.value.writtenSerial).toBe("a4cf12aa93b0");
       expect(again.value.blockWrittenAt).toEqual(first.value.blockWrittenAt);
+    });
+
+    // The caller checks before its other lookups; an approval can land in between.
+    it("refuses a report on a calibration superseded before the row was locked", async () => {
+      const approved = await approveTwoBlocks();
+      await approveTwoBlocks();
+
+      const result = await repository.markWritten(approved.id, userId, {
+        par: { verified: true },
+        led: { verified: true },
+      });
+
+      assertFailure(result);
+      const stored = await repository.findCalibrationById(approved.id);
+      assertSuccess(stored);
+      expect(result.error.code).toBe("CALIBRATION_SUPERSEDED");
+      expect(result.error.statusCode).toBe(StatusCodes.CONFLICT);
+      expect(result.error.details).toEqual({
+        supersededAt: stored.value?.supersededAt?.toISOString(),
+      });
+      expect(stored.value?.writes).toEqual([]);
+      expect(stored.value?.writtenToDeviceAt).toBeNull();
     });
 
     it("keeps a superseded calibration's entries", async () => {
