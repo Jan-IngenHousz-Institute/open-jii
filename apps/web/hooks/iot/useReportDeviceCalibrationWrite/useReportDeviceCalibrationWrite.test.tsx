@@ -11,6 +11,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { useReportDeviceCalibrationWrite } from "./useReportDeviceCalibrationWrite";
 
 const CALIBRATION_ID = "44444444-4444-4444-8444-444444444444";
+const WRITE_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("useReportDeviceCalibrationWrite", () => {
   it("records per-block write results against the applied calibration", async () => {
@@ -25,6 +26,7 @@ describe("useReportDeviceCalibrationWrite", () => {
     const { result } = renderHook(() => useReportDeviceCalibrationWrite());
     const calibration = await result.current.mutateAsync({
       calibrationId: CALIBRATION_ID,
+      writeId: WRITE_ID,
       writeResults: { par: { verified: true } },
     });
 
@@ -45,6 +47,7 @@ describe("useReportDeviceCalibrationWrite", () => {
     await expect(
       result.current.mutateAsync({
         calibrationId: CALIBRATION_ID,
+        writeId: WRITE_ID,
         writeResults: { par: { verified: true } },
       }),
     ).rejects.toBeDefined();
