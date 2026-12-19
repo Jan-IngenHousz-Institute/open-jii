@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect } from "../fixtures.ts";
-import { locale } from "../helpers.ts";
+import { dismissCookieBanner, locale } from "../helpers.ts";
 import type { SerialBench } from "./serial-bench.ts";
 
 const PROMPT_TIMEOUT_MS = 30_000;
@@ -17,6 +17,7 @@ export class CalibrationWizardPage {
   /** Opens the device's Calibration tab, where its bench sessions are listed, and returns the device's id. */
   async openCalibrationTab(deviceName: string): Promise<string> {
     await this.page.goto(`/${locale}/platform/devices`);
+    await dismissCookieBanner(this.page);
 
     // The device overview page logs a hydration error, so the tab is opened by its address.
     const devicePath = await this.page.getByRole("link", { name: deviceName }).getAttribute("href");
@@ -63,7 +64,9 @@ export class CalibrationWizardPage {
   /** Waits for an operator prompt in the step panel, where it shows once its step is reached. */
   async waitForPrompt(prompt: string | RegExp): Promise<void> {
     // The scope filters nothing under a label the rail does not carry, so a renamed rail fails here.
-    await expect(this.page.getByRole("complementary", { name: RAIL_LABEL })).toBeVisible();
+    await expect(
+      this.page.getByRole("complementary", { name: RAIL_LABEL, exact: true }),
+    ).toBeVisible();
     const inStepPanel = this.page.getByText(prompt).and(this.page.locator(OUTSIDE_RAIL));
     await expect(inStepPanel.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
   }

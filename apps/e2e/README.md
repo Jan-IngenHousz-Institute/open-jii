@@ -84,6 +84,10 @@ sign-in setup:
 E2E_CALIBRATION=1 pnpm --filter @repo/e2e exec playwright test --project chromium --no-deps specs/calibration-minipar-par.spec.ts
 ```
 
+The sign-in setup answers the passkey prompt only if it opens within five seconds of signing in. If
+a calibration spec then waits out its timeout on the device list with the passkey dialog on screen,
+run `--project setup` again.
+
 `pnpm --filter @repo/e2e test` also runs the unit tests under `serial-bench/`.
 
 ## Documentation media
