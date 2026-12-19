@@ -6,6 +6,8 @@ import type { SerialBench } from "./serial-bench.ts";
 
 const PROMPT_TIMEOUT_MS = 30_000;
 const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
+/** Everything but the session rail, which lists every step's words from the moment a procedure is picked. */
+const OUTSIDE_RAIL = 'xpath=//*[not(ancestor-or-self::aside[@aria-label="Configuration"])]';
 
 /** The calibration wizard as an operator at the bench sees it. */
 export class CalibrationWizardPage {
@@ -59,9 +61,10 @@ export class CalibrationWizardPage {
     await this.continue();
   }
 
-  /** Waits for an operator prompt; the session rail repeats a step's text beside it. */
+  /** Waits for an operator prompt in the step panel, where it shows once its step is reached. */
   async waitForPrompt(prompt: string | RegExp): Promise<void> {
-    await expect(this.page.getByText(prompt).first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
+    const inStepPanel = this.page.getByText(prompt).and(this.page.locator(OUTSIDE_RAIL));
+    await expect(inStepPanel.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
   }
 
   async acknowledge(prompt: string | RegExp): Promise<void> {
