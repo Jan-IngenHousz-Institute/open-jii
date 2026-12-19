@@ -175,16 +175,31 @@ describe("CalibrationWriteStep", () => {
 
       expect(screen.getByText("iot.calibration.write.registeredAs")).toBeInTheDocument();
       expect(screen.getByText("A4:CF:12:AA:93:B0")).toBeInTheDocument();
-      expect(screen.getByText("iot.calibration.write.unitReports")).toBeInTheDocument();
-      expect(screen.getByText("a4cf12aa93b0")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.unitReports")).toHaveTextContent(
+        "a4cf12aa93b0",
+      );
       expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
     });
 
-    it("says when the unit reports no serial", () => {
+    it("says when the platform cannot read the unit's serial", () => {
       renderStep({ unit: { kind: "unnamed" } });
 
       expect(screen.getByText("iot.calibration.write.unitReportsNone")).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
+    });
+
+    it("says it is still asking the unit for its serial", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "asking" });
+
+      expect(screen.getByText("iot.calibration.write.askingSerial")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
+    });
+
+    it("says the unit was asked and did not report its serial", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered" });
+
+      expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
     it("refuses a unit that reports another serial, naming both", () => {

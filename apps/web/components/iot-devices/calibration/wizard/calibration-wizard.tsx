@@ -59,7 +59,9 @@ import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationWizardActions } from "./calibration-wizard-actions";
+import type { UncheckedReason } from "./calibration-write-confirm-dialog";
 import { CalibrationWriteConfirmDialog } from "./calibration-write-confirm-dialog";
+import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
@@ -254,11 +256,20 @@ export function CalibrationWizard({
       : undefined;
   const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
   const isAskingSerial = askConnection !== undefined && !isAnswered;
+  const isUnanswered =
+    askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
     connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
+  const serialAsk: SerialAsk | undefined = isAskingSerial
+    ? "asking"
+    : isUnanswered
+      ? "unanswered"
+      : undefined;
+  // Nothing is said about the unit in a session opened to write until it has been asked.
+  const connectUnit = isWriteOnly ? (isAskingSerial ? undefined : writeUnit) : capture.unit;
 
   useEffect(() => {
     if (askConnection === undefined || isAnswered || writableFamily === null) return;
@@ -606,7 +617,7 @@ export function CalibrationWizard({
         <CalibrationConnectStep
           family={family}
           connection={connection}
-          unit={isWriteOnly ? writeUnit : capture.unit}
+          unit={connectUnit}
           isWriteOnly={isWriteOnly}
           isConnecting={capture.isConnecting}
           error={capture.connectError}
@@ -825,6 +836,7 @@ export function CalibrationWizard({
           isDisconnected={connection === undefined}
           registeredSerial={targetSerial}
           unit={writeUnit}
+          serialAsk={serialAsk}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
@@ -837,16 +849,20 @@ export function CalibrationWizard({
             onOpenChange={setIsConfirmOpen}
             deviceName={targetName}
             serial={targetSerial}
-            uncheckedFamily={
-              isUnitUnchecked && writableFamily !== null
-                ? getSensorFamilyLabel(writableFamily)
-                : undefined
-            }
+            unchecked={uncheckedReason()}
             onConfirm={confirmWrite}
           />
         )}
       </div>
     );
+  }
+
+  function uncheckedReason(): UncheckedReason | undefined {
+    if (isUnanswered) return { reason: "unanswered" };
+    if (isUnitUnchecked && writableFamily !== null) {
+      return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
+    }
+    return undefined;
   }
 
   function confirmWrite() {

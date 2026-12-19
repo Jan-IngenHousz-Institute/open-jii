@@ -6,6 +6,7 @@ import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import { Trans } from "@repo/i18n/client";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 
@@ -52,8 +53,12 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     }
     return (
       <p>
-        {t("iot.calibration.run.writtenSerial")}{" "}
-        <span className="font-mono">{applied.writtenSerial}</span>
+        <Trans
+          t={t}
+          i18nKey="iot.calibration.run.writtenSerial"
+          values={{ serial: applied.writtenSerial }}
+          components={{ serial: <span className="font-mono">{applied.writtenSerial}</span> }}
+        />
       </p>
     );
   }
