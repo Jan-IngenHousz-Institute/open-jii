@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { deviceCalibrationWrites, deviceCalibrations, eq, sql } from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -292,6 +293,29 @@ describe("IotCalibrationRunRepository", () => {
         results: { par: { verified: true }, led: { verified: true } },
       });
       expect(written.value.writes[0].reportedAt).toEqual(written.value.writtenToDeviceAt);
+    });
+
+    // A reader joining the log to the calibration on that time must find the entry.
+    it("stores the written time as exactly the completing entry's time", async () => {
+      const approved = await approveTwoBlocks();
+      const written = await repository.markWritten(approved.id, userId, {
+        par: { verified: true },
+        led: { verified: true },
+      });
+      assertSuccess(written);
+
+      const [row] = await testApp.database
+        .select({
+          isSameTime: sql<boolean>`${deviceCalibrationWrites.reportedAt} = ${deviceCalibrations.writtenToDeviceAt}`,
+        })
+        .from(deviceCalibrationWrites)
+        .innerJoin(
+          deviceCalibrations,
+          eq(deviceCalibrations.id, deviceCalibrationWrites.calibrationId),
+        )
+        .where(eq(deviceCalibrations.id, approved.id));
+
+      expect(row.isSameTime).toBe(true);
     });
 
     it("leaves a calibration unwritten until every applied block has verified", async () => {

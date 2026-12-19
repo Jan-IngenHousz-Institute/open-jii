@@ -292,8 +292,9 @@ export class IotCalibrationRunRepository {
           .set({
             writeResults,
             verification: verification ?? null,
+            // now() is fixed for the transaction, so this is the entry's own reported_at.
             ...(completesWrite && {
-              writtenToDeviceAt: entry.reportedAt,
+              writtenToDeviceAt: sql`(now() AT TIME ZONE 'UTC')`,
               writtenSerial: entry.reportedSerial,
             }),
           })
