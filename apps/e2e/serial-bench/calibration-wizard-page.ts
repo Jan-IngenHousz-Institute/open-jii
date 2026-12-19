@@ -21,7 +21,7 @@ export class CalibrationWizardPage {
     // The device overview page logs a hydration error, so the tab is opened by its address.
     // Reading an attribute runs no locator handler, so the visibility check clears the prompts first.
     const deviceLink = this.page.getByRole("link", { name: deviceName });
-    await expect(deviceLink).toBeVisible();
+    await expect(deviceLink).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
     const devicePath = await deviceLink.getAttribute("href");
     if (devicePath === null) {
       throw new Error(`${deviceName} has no link on the device list`);
