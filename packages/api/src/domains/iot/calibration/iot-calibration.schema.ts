@@ -321,9 +321,13 @@ const zCalibrationRunParamsInput = z
   .refine((params) => Object.keys(params).length <= RUN_PARAMS_MAX_KEYS, {
     message: `At most ${RUN_PARAMS_MAX_KEYS} run settings`,
   })
-  .refine((params) => JSON.stringify(params).length <= RUN_PARAMS_MAX_BYTES, {
-    message: `Run settings must serialise to at most ${RUN_PARAMS_MAX_BYTES} bytes`,
-  });
+  .refine(
+    (params) => new TextEncoder().encode(JSON.stringify(params)).length <= RUN_PARAMS_MAX_BYTES,
+    { message: `Run settings must serialise to at most ${RUN_PARAMS_MAX_BYTES} bytes` },
+  )
+  .describe(
+    `At most ${RUN_PARAMS_MAX_KEYS} settings, serialised to at most ${RUN_PARAMS_MAX_BYTES} bytes of UTF-8 JSON.`,
+  );
 
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),

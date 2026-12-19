@@ -330,6 +330,15 @@ describe("zCreateCalibrationRunBody", () => {
     expect(result.success).toBe(false);
   });
 
+  it("counts the size cap in UTF-8 bytes, not characters", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 16 }, (_, index) => [`s${index}`, "漢".repeat(500)]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
   it("refuses more run settings than the cap", () => {
     const params = Object.fromEntries(
       Array.from({ length: 65 }, (_, index) => [`setting_${index}`, index]),
@@ -367,6 +376,15 @@ describe("zCreateExternalCalibrationRunBody", () => {
   it("refuses run settings beyond the size cap", () => {
     const params = Object.fromEntries(
       Array.from({ length: 40 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    const result = zCreateExternalCalibrationRunBody.safeParse(body(params));
+    expect(result.success).toBe(false);
+  });
+
+  it("counts the size cap in UTF-8 bytes, not characters", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 16 }, (_, index) => [`s${index}`, "漢".repeat(500)]),
     );
 
     const result = zCreateExternalCalibrationRunBody.safeParse(body(params));
