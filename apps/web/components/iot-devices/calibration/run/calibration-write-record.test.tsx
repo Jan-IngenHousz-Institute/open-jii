@@ -95,7 +95,7 @@ describe("CalibrationWriteRecord", () => {
     expect(screen.getAllByText("iot.calibration.write.failed")).toHaveLength(1);
   });
 
-  // The ruling: a block keeps the time of the first report that confirmed it.
+  // A block keeps the time of the first report that confirmed it.
   it("gives a block written in a later report its own time", () => {
     render(
       <CalibrationWriteRecord
