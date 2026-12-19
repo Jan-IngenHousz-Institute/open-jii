@@ -173,6 +173,33 @@ describe("IotCalibrationRunController", () => {
           details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
         });
       });
+
+      it("returns 409 CALIBRATION_SUPERSEDED with its time for a replaced calibration", async () => {
+        const replaced = await approveRun((await createRun(definitionId)).body.id);
+        await approveRun((await createRun(definitionId)).body.id);
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, {
+              calibrationId: replaced.body.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ writeResults: { par: { verified: true } } })
+          .expect(StatusCodes.CONFLICT);
+
+        const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        const supersededAt = history.body.find((row) => row.id === replaced.body.id)?.supersededAt;
+
+        expect(supersededAt).toEqual(expect.any(String));
+        expect(response.body.data).toEqual({
+          code: "CALIBRATION_SUPERSEDED",
+          details: { supersededAt },
+        });
+      });
     });
 
     // An external bench brings its own blocks; the platform records them

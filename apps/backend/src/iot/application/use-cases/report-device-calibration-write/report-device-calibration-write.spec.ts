@@ -35,6 +35,8 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   let useCase: ReportDeviceCalibrationWriteUseCase;
   let userId: string;
   let calibrationId: string;
+  let deviceId: string;
+  let definitionId: string;
   let deviceSerial: string;
 
   beforeAll(async () => {
@@ -51,6 +53,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
       deviceType: "minipar",
       serialNumber: "A4:CF:12:AA:93:B0",
     });
+    deviceId = device.id;
     deviceSerial = device.serialNumber;
     const definition = await testApp.module.get(IotCalibrationDefinitionRepository).create(
       {
@@ -65,11 +68,12 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    definitionId = definition.value[0].id;
 
     const runRepository = testApp.module.get(IotCalibrationRunRepository);
     const run = await runRepository.create({
-      definitionId: definition.value[0].id,
-      deviceId: device.id,
+      definitionId,
+      deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",
@@ -287,6 +291,48 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     );
 
     assertSuccess(result);
+  });
+
+  // The device runs on the approval that replaced this one, so nothing more is written from it.
+  it("refuses a report on a calibration a later approval superseded", async () => {
+    const runRepository = testApp.module.get(IotCalibrationRunRepository);
+    const next = await runRepository.create({
+      definitionId,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(next);
+    assertSuccess(
+      await runRepository.saveResult(next.value.id, {
+        status: "computed",
+        blocks: { par: { status: "computed", coefficients: { spec: 1.2 } } },
+      }),
+    );
+    assertSuccess(
+      await testApp.module.get(ApproveCalibrationRunUseCase).execute(next.value.id, userId),
+    );
+
+    const result = await useCase.execute(
+      {
+        calibrationId,
+        writeResults: { led: { verified: true } },
+        reportedSerial: "a4cf12aa93b1",
+      },
+      userId,
+    );
+
+    assertFailure(result);
+    const stored = await runRepository.findCalibrationById(calibrationId);
+    assertSuccess(stored);
+    expect(result.error.code).toBe("CALIBRATION_SUPERSEDED");
+    expect(result.error.statusCode).toBe(StatusCodes.CONFLICT);
+    expect(result.error.details).toEqual({
+      supersededAt: stored.value?.supersededAt?.toISOString(),
+    });
+    expect(stored.value?.writes).toEqual([]);
+    expect(stored.value?.writtenToDeviceAt).toBeNull();
   });
 
   it("refuses results naming a block this calibration did not apply", async () => {

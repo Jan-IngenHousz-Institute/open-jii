@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -44,6 +45,19 @@ export class ReportDeviceCalibrationWriteUseCase {
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Reporting a write requires device manage rights"));
+    }
+
+    // The device runs on the approval that replaced this one; writing it now would put
+    // coefficients on the unit that its record no longer holds in force.
+    if (applied.supersededAt !== null) {
+      return failure(
+        AppError.reason(
+          "A later approval on this device superseded this calibration",
+          "CALIBRATION_SUPERSEDED",
+          { supersededAt: applied.supersededAt.toISOString() },
+          StatusCodes.CONFLICT,
+        ),
+      );
     }
 
     // The unit that took the write said who it is; a write onto another unit is not this
