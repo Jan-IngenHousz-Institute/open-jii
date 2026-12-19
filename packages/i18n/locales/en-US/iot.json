@@ -820,7 +820,7 @@
         "verificationTitle": "Check with the new coefficients",
         "writeToDevice": "Write to device",
         "skippedTitle": "Steps the bench skipped",
-        "writtenSerial": "The written unit reported serial",
+        "writtenSerial": "The written unit reported serial <serial>{{serial}}</serial>.",
         "writtenSerialNone": "The written unit reported no serial."
       },
       "cta": {
@@ -951,17 +951,20 @@
         "finishUnrecorded": "Finish without recording",
         "reconnect": "Reconnect the device",
         "pending": "not written yet",
-        "registeredAs": "Registered as",
-        "unitReports": "The unit on the port reports",
-        "unitReportsNone": "The unit on the port reports no serial.",
+        "registeredAs": "Registered as <serial>{{serial}}</serial>",
+        "unitReports": "The unit on the port reports serial <serial>{{serial}}</serial>.",
+        "unitReportsNone": "The platform cannot read the serial of the unit on the port.",
         "wrongUnit": "The unit on the port reports serial {{reported}}, but these coefficients belong to the device registered as {{expected}}. Connect that device to write them.",
         "confirm": {
           "title": "Write to {{name}}?",
           "serial": "Serial {{serial}}",
           "body": "This writes the approved coefficients to the unit on the port. Check that it is this device before you write.",
           "unchecked": "The platform cannot read this {{family}}'s serial yet, so it cannot check the unit on the port.",
-          "action": "Write"
-        }
+          "action": "Write",
+          "unanswered": "The unit on the port did not report its serial, so the platform cannot check it. Ambit firmware 1.3.0 or later reports it."
+        },
+        "askingSerial": "Asking the unit on the port for its serial…",
+        "serialUnanswered": "The unit on the port did not report its serial. Ambit firmware 1.3.0 or later reports it."
       },
       "done": {
         "close": "Close",

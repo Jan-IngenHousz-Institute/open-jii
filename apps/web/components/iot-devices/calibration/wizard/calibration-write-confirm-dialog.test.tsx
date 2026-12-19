@@ -31,10 +31,18 @@ describe("CalibrationWriteConfirmDialog", () => {
     expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 
-  it("warns when the family reports no serial to check", () => {
-    renderDialog({ uncheckedFamily: "MiniPAR" });
+  it("warns when the platform cannot read the family's serial", () => {
+    renderDialog({ unchecked: { reason: "unreadable", family: "MiniPAR" } });
 
     expect(screen.getByText("iot.calibration.write.confirm.unchecked")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.write.confirm.unanswered")).toBeNull();
+  });
+
+  it("warns when the unit was asked for its serial and did not answer", () => {
+    renderDialog({ unchecked: { reason: "unanswered" } });
+
+    expect(screen.getByText("iot.calibration.write.confirm.unanswered")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 
   it("writes only on Write", async () => {

@@ -12,14 +12,16 @@ import {
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
 
+/** Why the platform could not hold the unit on the port against the serial. */
+export type UncheckedReason = { reason: "unreadable"; family: string } | { reason: "unanswered" };
+
 interface CalibrationWriteConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   deviceName: string;
   /** The serial the device is registered as, which the operator checks the unit against. */
   serial: string;
-  /** The family's name when its unit reports no serial, so the platform could not check it. */
-  uncheckedFamily?: string;
+  unchecked?: UncheckedReason;
   onConfirm: () => void;
 }
 
@@ -29,10 +31,16 @@ export function CalibrationWriteConfirmDialog({
   onOpenChange,
   deviceName,
   serial,
-  uncheckedFamily,
+  unchecked,
   onConfirm,
 }: CalibrationWriteConfirmDialogProps) {
   const { t } = useTranslation("iot");
+
+  function describeUnchecked(why: UncheckedReason) {
+    return why.reason === "unreadable"
+      ? t("iot.calibration.write.confirm.unchecked", { family: why.family })
+      : t("iot.calibration.write.confirm.unanswered");
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -45,9 +53,9 @@ export function CalibrationWriteConfirmDialog({
             {t("iot.calibration.write.confirm.serial", { serial })}
           </p>
           <AlertDialogDescription>{t("iot.calibration.write.confirm.body")}</AlertDialogDescription>
-          {uncheckedFamily !== undefined && (
+          {unchecked !== undefined && (
             <p className="text-status-stale-foreground text-sm font-medium">
-              {t("iot.calibration.write.confirm.unchecked", { family: uncheckedFamily })}
+              {describeUnchecked(unchecked)}
             </p>
           )}
         </AlertDialogHeader>

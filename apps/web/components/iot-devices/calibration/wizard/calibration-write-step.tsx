@@ -11,12 +11,18 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import { Trans } from "@repo/i18n/client";
 import type { ProcedureProgress } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import { CalibrationCaptureProgress } from "./calibration-capture-progress";
 import { CalibrationWriteBlock } from "./calibration-write-block";
+
+/** Where asking a unit for its serial stands, for a unit whose handshake named none. */
+export type SerialAsk = "asking" | "unanswered";
+
+type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.write.unitReports";
 
 interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
@@ -30,6 +36,7 @@ interface CalibrationWriteStepProps {
   registeredSerial: string | undefined;
   /** The unit on the port, held against the registered serial. */
   unit: UnitIdentity | undefined;
+  serialAsk?: SerialAsk;
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
@@ -46,6 +53,7 @@ export function CalibrationWriteStep({
   isDisconnected,
   registeredSerial,
   unit,
+  serialAsk,
   verifyEvents,
   isVerifying,
   verification,
@@ -70,12 +78,28 @@ export function CalibrationWriteStep({
     return <CalibrationSeriesTable key={series} series={series} rows={rows} />;
   }
 
-  function renderDetail(label: string, value: string | undefined) {
+  function renderSerialLine(i18nKey: SerialLineKey, serial: string) {
     return (
       <p>
-        {label} {value !== undefined && <span className="font-mono">{value}</span>}
+        <Trans
+          t={t}
+          i18nKey={i18nKey}
+          values={{ serial }}
+          components={{ serial: <span className="font-mono">{serial}</span> }}
+        />
       </p>
     );
+  }
+
+  function describeMissingSerial() {
+    switch (serialAsk) {
+      case "asking":
+        return t("iot.calibration.write.askingSerial");
+      case "unanswered":
+        return t("iot.calibration.write.serialUnanswered");
+      default:
+        return t("iot.calibration.write.unitReportsNone");
+    }
   }
 
   // Coefficients go to whatever is on the port, so the step names both serials and refuses
@@ -87,11 +111,12 @@ export function CalibrationWriteStep({
     return (
       <section className="space-y-2">
         <div className="text-muted-foreground space-y-1 text-sm">
-          {renderDetail(t("iot.calibration.write.registeredAs"), registeredSerial)}
+          {registeredSerial !== undefined &&
+            renderSerialLine("iot.calibration.write.registeredAs", registeredSerial)}
           {reported === undefined ? (
-            <p>{t("iot.calibration.write.unitReportsNone")}</p>
+            <p>{describeMissingSerial()}</p>
           ) : (
-            renderDetail(t("iot.calibration.write.unitReports"), reported)
+            renderSerialLine("iot.calibration.write.unitReports", reported)
           )}
         </div>
         {unit.kind === "mismatch" && (

@@ -14,13 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ITransportAdapter } from "@repo/iot";
-import type * as IotModule from "@repo/iot";
 import {
+  AmbitDriver,
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MiniParDriver,
   MicroPythonParReference,
-  readSerialOverInfo,
 } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -28,12 +27,6 @@ import { CalibrationWizard } from "./calibration-wizard";
 
 vi.mock("@/hooks/iot/useIotConnections/useIotConnections", () => ({
   useIotConnections: vi.fn(),
-}));
-
-// An Ambit's INFO reply is the package's to parse; here only what the unit answers matters.
-vi.mock("@repo/iot", async (importOriginal) => ({
-  ...(await importOriginal<typeof IotModule>()),
-  readSerialOverInfo: vi.fn(),
 }));
 
 const mockOpenSerialPort = vi.fn<() => Promise<ITransportAdapter>>();
@@ -90,6 +83,67 @@ function miniparConsole(readings: number[], calibratedPar = 398.1) {
         return "\nBench-7\n";
       default:
         return "error:unknown_command\n";
+    }
+  }
+
+  const transport: ITransportAdapter = {
+    isConnected: () => true,
+    send: (payload) => {
+      const line = payload.trim();
+      sent.push(line);
+      const answer = reply(line);
+      setTimeout(() => deliver?.(answer), 0);
+      return Promise.resolve();
+    },
+    onDataReceived: (callback) => {
+      deliver = callback;
+    },
+    onStatusChanged: () => undefined,
+    disconnect: () => Promise.resolve(),
+  };
+
+  return { transport, sent };
+}
+
+/** What Ambit firmware 1.3.0 and later prints for INFO: one bare line, no frame token. */
+function ambitInfoReply(serial: string) {
+  return `{"status":"success","data":{"device_name":"AmbitV003","device_type":"ambit","device_id":"${serial}","firmware_version":"1.3.0"}}\n`;
+}
+
+/** Before 1.3.0 an INFO line fell into the envelope writer: an empty set and the frame token. */
+const AMBIT_PRE_1_3_INFO_REPLY =
+  '{"device_name":"AmbitV003","device_version":"1","device_battery":0,"device_firmware":"1.2.0","sample":[{"protocol_id":"NaN","set":[]}]}7A1E3AA1\n';
+
+/**
+ * An Ambit console as the firmware behaves: hello wakes it, INFO answers as given, the
+ * gain writer answers nothing and a reboot prints the coefficients the unit now holds.
+ */
+function ambitConsole(infoReply: string) {
+  const sent: string[] = [];
+  const stored = { spec: 1 };
+  let deliver: ((data: string) => void) | undefined;
+
+  function reply(line: string): string {
+    const [command, value] = line.split(",");
+    switch (command) {
+      case "hello":
+        return "NEW AmbitV003 Ready\n";
+      case '{"command":"INFO"}':
+        return infoReply;
+      case "set_spec":
+        stored.spec = Number(value);
+        return "";
+      case "reboot":
+        return [
+          "rst:0x1 boot:0x13",
+          "Calibration: ADPD: 0\t0\t0\t0\t0\t0",
+          `Calibration: Name:AmbitV003 Actinic:1.0000 Spec:${stored.spec.toFixed(4)} Emit:0.9910`,
+          "FW: MAC:A0:B1:C2:D3:E4:F5\tSize:1245184\tDate:Mar  5 2026",
+          "FW: 1.3.0",
+          "",
+        ].join("\n");
+      default:
+        return "BAD COMMAND\n";
     }
   }
 
@@ -1333,18 +1387,22 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       ).toBeInTheDocument();
     });
 
+    // An Ambit's hello names no unit; firmware 1.3.0 and later answers INFO with its MAC.
     describe("an Ambit, which names its serial only when asked", () => {
+      const AMBIT_SERIAL = "34:85:18:AB:CD:EF";
       const AMBIT_CALIBRATION = createDeviceCalibration({
         deviceId: DEVICE_ID,
         blocks: { par: { coefficients: { spec: 1.19 } } },
       });
 
-      function attachAmbit() {
-        const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+      async function attachAmbit(infoReply: string, id = "conn-ambit-1") {
+        const console = ambitConsole(infoReply);
+        const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+        await driver.initialize(console.transport);
         mountConnections({
           connections: [
             {
-              id: "conn-ambit",
+              id,
               label: "Ambit",
               family: "ambit",
               identity: { family: "ambit", raw: {} },
@@ -1352,45 +1410,87 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             },
           ],
         });
-        return driver;
+        return console;
       }
 
-      function renderAmbitWriteSession() {
-        render(
+      function ambitWriteSession() {
+        return (
           <CalibrationWizard
             deviceId={DEVICE_ID}
             family="ambit"
-            serialNumber={SERIAL}
+            serialNumber="348518abcdef"
+            deviceName="Ambit 07"
             writeSession={{ calibration: AMBIT_CALIBRATION, definitionId: DEFINITION_ID }}
             onClose={vi.fn()}
-          />,
+          />
         );
       }
 
-      it("asks the unit for its serial and writes the one that reports the device's", async () => {
-        const driver = attachAmbit();
-        vi.mocked(readSerialOverInfo).mockResolvedValue("a4cf12aa93b0");
-        renderAmbitWriteSession();
-
+      async function continueToWrite() {
         await waitFor(() => {
           expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
         });
-        expect(readSerialOverInfo).toHaveBeenCalledWith(driver, "ambit");
         await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      }
 
+      it("writes an Ambit that reports the device's serial and sends that serial", async () => {
+        const console = await attachAmbit(ambitInfoReply(AMBIT_SERIAL));
+        const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: { ...AMBIT_CALIBRATION, writtenToDeviceAt: "2026-09-02T09:00:00.000Z" },
+        });
+        render(ambitWriteSession());
+
+        await continueToWrite();
         expect(await screen.findByText("iot.calibration.write.unitReports")).toHaveTextContent(
-          "a4cf12aa93b0",
+          AMBIT_SERIAL,
         );
-        expect(screen.getByRole("button", { name: "iot.calibration.write.action" })).toBeEnabled();
+        await writeToDevice();
+
+        await waitFor(() => {
+          expect(reportSpy.called).toBe(true);
+        });
+        expect(reportSpy.body).toMatchObject({ reportedSerial: AMBIT_SERIAL });
+        expect(console.sent).toContain('{"command":"INFO"}');
+        expect(console.sent.some((line) => line.startsWith("set_spec"))).toBe(true);
       });
 
-      it("refuses an Ambit that answers with another serial", async () => {
-        attachAmbit();
-        vi.mocked(readSerialOverInfo).mockResolvedValue(OTHER_SERIAL);
-        renderAmbitWriteSession();
+      it("asks the unit Reconnect opened, and refuses it when it answers another serial", async () => {
+        await attachAmbit(ambitInfoReply(AMBIT_SERIAL));
+        const view = render(ambitWriteSession());
+        await continueToWrite();
+        await screen.findByRole("button", { name: "iot.calibration.write.action" });
 
+        // The cable comes out, and Reconnect opens the port on another unit.
+        mountConnections();
+        view.rerender(ambitWriteSession());
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.write.reconnect" }),
+        );
+        await attachAmbit(ambitInfoReply(OTHER_SERIAL), "conn-ambit-2");
+        view.rerender(ambitWriteSession());
+
+        // The first unit's answer belongs to its own connection, so this one is asked afresh.
+        expect(screen.getByText("iot.calibration.write.askingSerial")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "iot.calibration.write.action" })).toBeDisabled();
         expect(await screen.findByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
+      });
+
+      it("says an Ambit older than firmware 1.3.0 did not report its serial", async () => {
+        await attachAmbit(AMBIT_PRE_1_3_INFO_REPLY);
+        render(ambitWriteSession());
+
+        expect(await screen.findByText("iot.calibration.connect.unnamedUnit")).toBeInTheDocument();
+        await continueToWrite();
+        expect(
+          await screen.findByText("iot.calibration.write.serialUnanswered"),
+        ).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.write.action" }));
+
+        expect(
+          await screen.findByText("iot.calibration.write.confirm.unanswered"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
       });
     });
 

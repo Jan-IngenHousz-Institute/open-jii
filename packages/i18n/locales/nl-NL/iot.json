@@ -820,7 +820,7 @@
         "verificationTitle": "Controle met de nieuwe coëfficiënten",
         "writeToDevice": "Naar het apparaat schrijven",
         "skippedTitle": "Stappen die de opstelling heeft overgeslagen",
-        "writtenSerial": "Het beschreven exemplaar meldde serienummer",
+        "writtenSerial": "Het beschreven exemplaar meldde serienummer <serial>{{serial}}</serial>.",
         "writtenSerialNone": "Het beschreven exemplaar meldde geen serienummer."
       },
       "cta": {
@@ -951,17 +951,20 @@
         "finishUnrecorded": "Afronden zonder vastleggen",
         "reconnect": "Apparaat opnieuw verbinden",
         "pending": "nog niet geschreven",
-        "registeredAs": "Geregistreerd als",
-        "unitReports": "Het exemplaar op de poort meldt",
-        "unitReportsNone": "Het exemplaar op de poort meldt geen serienummer.",
+        "registeredAs": "Geregistreerd als <serial>{{serial}}</serial>",
+        "unitReports": "Het exemplaar op de poort meldt serienummer <serial>{{serial}}</serial>.",
+        "unitReportsNone": "Het platform kan het serienummer van het exemplaar op de poort niet lezen.",
         "wrongUnit": "Het exemplaar op de poort meldt serienummer {{reported}}, maar deze coëfficiënten horen bij het apparaat dat geregistreerd staat als {{expected}}. Sluit dat apparaat aan om ze te schrijven.",
         "confirm": {
           "title": "Naar {{name}} schrijven?",
           "serial": "Serienummer {{serial}}",
           "body": "Hiermee worden de goedgekeurde coëfficiënten naar het exemplaar op de poort geschreven. Controleer of het dit apparaat is voordat u schrijft.",
           "unchecked": "Het platform kan het serienummer van een {{family}} nog niet lezen, dus het kan het exemplaar op de poort niet controleren.",
-          "action": "Schrijven"
-        }
+          "action": "Schrijven",
+          "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren. Ambit-firmware 1.3.0 of nieuwer meldt het wel."
+        },
+        "askingSerial": "Het exemplaar op de poort wordt om zijn serienummer gevraagd…",
+        "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet. Ambit-firmware 1.3.0 of nieuwer meldt het wel."
       },
       "done": {
         "close": "Sluiten",
