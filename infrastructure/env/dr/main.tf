@@ -572,9 +572,6 @@ module "backend_ecs" {
     { name = "EMAIL_FROM", value = "notifications@mail.${var.domain_name}" },
     { name = "DATABRICKS_HOST", value = var.databricks_host },
     { name = "DATABRICKS_CLIENT_ID", value = var.databricks_service_principal_client_id },
-    # Older backend images read the job ids, so a rollback still boots on this task definition.
-    { name = "DATABRICKS_DATA_UPLOAD_JOB_ID", value = var.databricks_data_upload_job_id },
-    { name = "DATABRICKS_DATA_EXPORT_JOB_ID", value = var.databricks_data_export_job_id },
     { name = "DATABRICKS_DATA_UPLOAD_JOB_NAME", value = "Data-Upload-Job-PROD" },
     { name = "DATABRICKS_DATA_EXPORT_JOB_NAME", value = "Data-Export-Job-PROD" },
     { name = "DATABRICKS_WAREHOUSE_ID", value = var.backend_databricks_warehouse_id },
