@@ -125,6 +125,58 @@ describe("MiniParDriver", () => {
     expect(result.error?.message).toBe("MiniPAR replied not_available");
   });
 
+  it("surfaces a plain-text refusal inside a repeated reading as a command error", async () => {
+    driver.initialize(
+      tableTransport({
+        "spec,3\n": "AS7341,1,2,PAR,12.30;error:read_failed;AS7341,1,2,PAR,12.31\r\n",
+      }),
+    );
+
+    const result = await driver.execute("spec,3");
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("MiniPAR replied error:read_failed");
+  });
+
+  it("reads past the diagnostic line the firmware prints before a refusal", async () => {
+    const transport = createMockTransport();
+    vi.mocked(transport.send).mockImplementation(() => {
+      setTimeout(
+        () =>
+          transport.simulateData(
+            "[spectrometer-debug] reason=legacy_cmd_retry attempts=21 ack=1 init_ok=0\r\n",
+          ),
+        0,
+      );
+      setTimeout(
+        () => transport.simulateData('{"spectrometer":{"error":"unsupported_device_at_0x39"}}\r\n'),
+        50,
+      );
+      return Promise.resolve();
+    });
+    driver.initialize(transport);
+
+    const result = await driver.execute("spec");
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("MiniPAR replied unsupported_device_at_0x39");
+  });
+
+  it("reads past the diagnostic line the firmware prints before a reading", async () => {
+    const transport = createMockTransport();
+    vi.mocked(transport.send).mockImplementation(() => {
+      setTimeout(
+        () =>
+          transport.simulateData("[as7343-init] CFG20(0xD6) was=0x0 wrote=0x60 readback=0x60\r\n"),
+        0,
+      );
+      setTimeout(() => transport.simulateData("AS7343,1,2,PAR,12.30\r\n"), 50);
+      return Promise.resolve();
+    });
+    driver.initialize(transport);
+
+    const result = await driver.execute<string>("spec");
+    expect(result).toEqual({ success: true, data: "AS7343,1,2,PAR,12.30" });
+  });
+
   it("returns a JSON reply without an error as data", async () => {
     const reply = '{"spectrometer_coeff":{"channel":0,"value":1.500000}}';
     driver.initialize(tableTransport({ "set_spec_coeff,0,1.5\n": `${reply}\r\n` }));
@@ -185,11 +237,12 @@ describe("MiniParDriver", () => {
     expect(result.error?.message).toBe("Response timeout");
   });
 
-  it("returns a partial LINE reply at the overall timeout", async () => {
-    driver.initialize(tableTransport({ "par\n": "345.61" }));
+  it("fails a LINE reply that has not reached its CRLF by the timeout", async () => {
+    driver.initialize(tableTransport({ "par,20\n": "12.34;56.78;" }));
 
-    const result = await driver.execute<string>("par", { timeoutMs: 60 });
-    expect(result).toEqual({ success: true, data: "345.61" });
+    const result = await driver.execute("par,20", { timeoutMs: 60 });
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("Response timeout");
   });
 
   it("reports a footer-terminated corrupt protocol envelope", async () => {
