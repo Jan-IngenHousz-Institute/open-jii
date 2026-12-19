@@ -1,6 +1,11 @@
 // Follows the Ambit firmware at 18ebf07 (tag v1.4.0): the text console in src/do_command.h and
 // its router in src/ambit-1.ino, PAR in src/src/as7341/spec_meas.cpp, the stored values and boot
 // dump in src/nvs1.cpp and src/calibration_math.h, and INFO in src/frontend_json.cpp.
+//
+// It models a unit that does not reset when its port opens, so it says nothing until written to.
+// Whether a board resets through DTR and RTS on open is hardware. One that does prints the ROM log
+// and its boot dump first; the app's hello probe then ends on that banner and INFO decides the
+// family, a path this console does not cover.
 import type { BenchModel, SpectralSensor } from "./bench-model.ts";
 import { arduinoFloat } from "./minipar-console.ts";
 import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";

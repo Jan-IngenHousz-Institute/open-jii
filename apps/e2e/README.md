@@ -58,7 +58,10 @@ each simulated instrument, written from the instrument's firmware. These specs s
   simulated Ambit connects as the device under test, and two simulated reference MiniPARs, named
   `Par_REF` and `Emit_LED`, connect in the `par_ref` and `emit_ref` roles. The lamp supply has no
   simulator until the source it should follow is named, so the spec ends with the lamp's role still
-  waiting and the run unable to start.
+  waiting and the run unable to start. The simulated Ambit does not reset when its port opens, so
+  the app identifies it by its `hello` line, which names no serial. A unit that resets on open
+  prints its ROM log and boot dump first, which sends the app's identification down the INFO path;
+  no spec covers that case.
 
 They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
 it, and the calibration sandbox that computes the fit. Prepare the database as above.
