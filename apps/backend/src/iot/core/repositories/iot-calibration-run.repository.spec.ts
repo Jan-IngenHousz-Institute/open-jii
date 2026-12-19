@@ -441,10 +441,15 @@ describe("IotCalibrationRunRepository", () => {
 
       const first = await repository.markWritten(approved.id, write);
       assertSuccess(first);
-      const repeated = await repository.markWritten(approved.id, write);
+      const repeated = await repository.markWritten(approved.id, {
+        ...write,
+        writeResults: { par: { verified: true }, led: { verified: true } },
+        reportedSerial: "a4cf12aa93b0",
+      });
       assertSuccess(repeated);
 
       expect(repeated.value.writes).toEqual(first.value.writes);
+      expect(repeated.value.writtenToDeviceAt).toBeNull();
     });
 
     // Whether a report carries check readings says nothing about which write it reports.
