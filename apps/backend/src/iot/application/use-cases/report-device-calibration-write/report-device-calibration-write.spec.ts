@@ -1,3 +1,5 @@
+import { StatusCodes } from "http-status-codes";
+
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
@@ -119,6 +121,9 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertFailure(result);
     expect(result.error.message).toContain("reports serial");
     expect(result.error.message).toContain(deviceSerial);
+    expect(result.error.code).toBe("UNIT_MISMATCH");
+    expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+    expect(result.error.details).toEqual({ deviceSerial, reportedSerial: "a4cf12aa93b1" });
   });
 
   it("accepts the unit's own identifier however its separators were written", async () => {

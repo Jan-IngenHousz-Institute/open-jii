@@ -1,9 +1,12 @@
 import { createCalibrationRun } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useCreateCalibrationRun } from "./useCreateCalibrationRun";
 
@@ -44,5 +47,22 @@ describe("useCreateCalibrationRun", () => {
         payload: {},
       }),
     ).rejects.toBeDefined();
+  });
+
+  it("leaves a refusal to the wizard instead of the app-wide toast", async () => {
+    server.mount(contract.iot.createCalibrationRun, { status: 400 });
+
+    const { result } = renderHookWithoutProviders(() => useCreateCalibrationRun(), {
+      wrapper: QueryProvider,
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        deviceId: DEVICE_ID,
+        definitionId: DEFINITION_ID,
+        payload: {},
+      }),
+    ).rejects.toBeDefined();
+    expect(toast).not.toHaveBeenCalled();
   });
 });
