@@ -5,7 +5,10 @@ import type { SimulatedUnit } from "./serial-bench.ts";
 import { createSerialStandIn } from "./serial-stand-in.ts";
 import type { SerialStandIn, SimulatedPort } from "./serial-stand-in.ts";
 
-const SHOUTER: SimulatedUnit = { id: "shouter", receive: (text) => text.toUpperCase() };
+const SHOUTER: SimulatedUnit = {
+  id: "shouter",
+  receive: (text) => [{ afterMs: 0, text: text.toUpperCase() }],
+};
 
 /** A bench wired to a stand-in, whose first `failingDeliveries` deliveries reject as a navigating page does. */
 function wiredBench(failingDeliveries = 0) {

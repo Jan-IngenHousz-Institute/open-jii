@@ -1,8 +1,14 @@
+/** Part of a reply, which the unit prints once it has spent `afterMs` producing it. */
+export interface ReplySegment {
+  afterMs: number;
+  text: string;
+}
+
 /** A simulated instrument on the far end of a port. */
 export interface SimulatedUnit {
   readonly id: string;
-  /** Takes the bytes the host wrote and returns everything the unit prints in reply. */
-  receive(text: string): string;
+  /** Takes the bytes the host wrote and returns everything the unit prints in reply, in order. */
+  receive(text: string): ReplySegment[];
 }
 
 /** How the bench reaches the page side of the stand-in. */
@@ -93,7 +99,7 @@ export class SerialBench {
     }
 
     this.record(portId, "toUnit", text);
-    let reply: string;
+    let reply: ReplySegment[];
     try {
       reply = unit.receive(text);
     } catch (error) {
@@ -101,7 +107,7 @@ export class SerialBench {
       this.errors.push(`${portId}: ${messageOf(error)}`);
       throw error;
     }
-    if (reply.length > 0) {
+    if (reply.some((segment) => segment.text.length > 0)) {
       // One failed delivery is recorded, and the replies queued after it still go out.
       this.delivery = this.delivery
         .then(() => this.send(portId, reply))
@@ -111,15 +117,19 @@ export class SerialBench {
     }
   }
 
-  private async send(portId: string, reply: string): Promise<void> {
-    for (const chunk of this.chunks(reply)) {
-      await sleep(CHUNK_GAP_MS);
-      if (this.unplugged.has(portId)) {
-        return;
-      }
+  private async send(portId: string, reply: ReplySegment[]): Promise<void> {
+    for (const segment of reply) {
+      if (segment.afterMs > 0) await sleep(segment.afterMs);
 
-      this.record(portId, "fromUnit", chunk);
-      await this.link.deliver(portId, chunk);
+      for (const chunk of this.chunks(segment.text)) {
+        await sleep(CHUNK_GAP_MS);
+        if (this.unplugged.has(portId)) {
+          return;
+        }
+
+        this.record(portId, "fromUnit", chunk);
+        await this.link.deliver(portId, chunk);
+      }
     }
   }
 

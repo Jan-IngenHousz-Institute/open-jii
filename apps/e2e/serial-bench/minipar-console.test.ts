@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BenchModel } from "./bench-model.ts";
 import type { MiniParTruth } from "./bench-model.ts";
 import { arduinoFloat, MiniParConsole } from "./minipar-console.ts";
+import { SerialBench } from "./serial-bench.ts";
 
 const TRUTH: MiniParTruth = {
   slope: 1.1,
@@ -16,6 +17,14 @@ function unitOnBench() {
   const bench = new BenchModel(11);
   const unit = new MiniParConsole("minipar", bench.miniParSensor(TRUTH));
   return { bench, unit };
+}
+
+/** Everything the unit prints in reply, whenever it prints it. */
+function answer(unit: MiniParConsole, text: string): string {
+  return unit
+    .receive(text)
+    .map((segment) => segment.text)
+    .join("");
 }
 
 /** One LINE reply: the text, then the CRLF of the firmware's `Serial.println()`. */
@@ -43,53 +52,53 @@ describe("MiniParConsole", () => {
   it("answers hello with product, version and firmware, whatever the line ending", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("hello\r\n")).toBe("MiniPAR,1.1,1.05\r\n");
-    expect(unit.receive("hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    expect(answer(unit, "hello\r\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    expect(answer(unit, "hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
   });
 
   it("waits for the newline before it answers", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("hel")).toBe("");
-    expect(unit.receive("lo\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    expect(answer(unit, "hel")).toBe("");
+    expect(answer(unit, "lo\n")).toBe("MiniPAR,1.1,1.05\r\n");
   });
 
   it("says nothing to a blank line and keeps it until a command follows", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("\n")).toBe("");
-    expect(unit.receive("battery\n")).toBe("NaN\r\n");
+    expect(answer(unit, "\n")).toBe("");
+    expect(answer(unit, "battery\n")).toBe("NaN\r\n");
   });
 
   it("answers get_name with the default name until one is set", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("get_name\n")).toBe("NoName\r\n");
-    expect(unit.receive("set_name,Bench unit with a long name\n")).toBe("Bench unit with a l\r\n");
+    expect(answer(unit, "get_name\n")).toBe("NoName\r\n");
+    expect(answer(unit, "set_name,Bench unit with a long name\n")).toBe("Bench unit with a l\r\n");
   });
 
   it("answers an unknown command as the firmware does", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("frobnicate\n")).toBe("error:unknown_command\r\n");
+    expect(answer(unit, "frobnicate\n")).toBe("error:unknown_command\r\n");
   });
 
   it("reads par_raw at two decimals from the light on the bench", () => {
     const { bench, unit } = unitOnBench();
     bench.setLight(600);
 
-    const parRaw = Number(lineOf(unit.receive("par_raw\n")));
+    const parRaw = Number(lineOf(answer(unit, "par_raw\n")));
 
-    expect(lineOf(unit.receive("par_raw\n"))).toMatch(/^\d+\.\d{2}$/);
+    expect(lineOf(answer(unit, "par_raw\n"))).toMatch(/^\d+\.\d{2}$/);
     expect(Math.abs((TRUTH.slope * parRaw + TRUTH.intercept) / 600 - 1)).toBeLessThan(0.002);
   });
 
   it("reads par through the stored line and repeats it on request", () => {
     const { bench, unit } = unitOnBench();
     bench.setLight(600);
-    unit.receive(`cal_par_slope,${TRUTH.slope}\ncal_par_intercept,${TRUTH.intercept}\n`);
+    answer(unit, `cal_par_slope,${TRUTH.slope}\ncal_par_intercept,${TRUTH.intercept}\n`);
 
-    const readings = lineOf(unit.receive("par,3\n")).split(";").map(Number);
+    const readings = lineOf(answer(unit, "par,3\n")).split(";").map(Number);
 
     expect(readings).toHaveLength(3);
     for (const reading of readings) {
@@ -101,7 +110,7 @@ describe("MiniParConsole", () => {
     const { bench, unit } = unitOnBench();
     bench.setLight(600);
 
-    const fields = lineOf(unit.receive("spec\n")).split(",");
+    const fields = lineOf(answer(unit, "spec\n")).split(",");
 
     expect(fields[0]).toBe("AS7341");
     expect(fields.slice(1, 11).every((field) => /^\d+\.\d{4}$/.test(field))).toBe(true);
@@ -113,7 +122,7 @@ describe("MiniParConsole", () => {
   it("reports the spectrometer settings for status", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("status\n")).toBe(
+    expect(answer(unit, "status\n")).toBe(
       "model=AS7341,available=1,atime=100,astep=999,gain=2\r\n",
     );
   });
@@ -121,41 +130,41 @@ describe("MiniParConsole", () => {
   it("echoes a written slope and intercept at two decimals while storing the full value", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("cal_par_slope,0.961234\n")).toBe("0.96\r\n");
-    expect(unit.receive("cal_par_intercept,-1.08765\n")).toBe("-1.09\r\n");
-    expect(unit.receive("get_cal_par\n")).toBe("slope=0.961234,intercept=-1.087650\r\n");
+    expect(answer(unit, "cal_par_slope,0.961234\n")).toBe("0.96\r\n");
+    expect(answer(unit, "cal_par_intercept,-1.08765\n")).toBe("-1.09\r\n");
+    expect(answer(unit, "get_cal_par\n")).toBe("slope=0.961234,intercept=-1.087650\r\n");
     expect(unit.stored.slope).toBe(Math.fround(0.961234));
   });
 
   it("refuses a slope write with no value", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("cal_par_slope\n")).toBe("error:missing_args\r\n");
-    expect(unit.receive("cal_par_slope,\n")).toBe("error:missing_args\r\n");
+    expect(answer(unit, "cal_par_slope\n")).toBe("error:missing_args\r\n");
+    expect(answer(unit, "cal_par_slope,\n")).toBe("error:missing_args\r\n");
   });
 
   it("answers set_spec_coeff in JSON with the stored value at six decimals", () => {
     const { unit } = unitOnBench();
 
-    expect(unit.receive("set_spec_coeff,3,0.00785612\n")).toBe(
+    expect(answer(unit, "set_spec_coeff,3,0.00785612\n")).toBe(
       '{"spectrometer_coeff":{"channel":3,"value":0.007856}}\r\n',
     );
     expect(unit.stored.channelCoefficients[3]).toBe(Math.fround(0.00785612));
-    expect(unit.receive("set_spec_coeff,18,1\n")).toBe(
+    expect(answer(unit, "set_spec_coeff,18,1\n")).toBe(
       '{"spectrometer_coeff":{"error":"channel_out_of_range"}}\r\n',
     );
-    expect(unit.receive("set_spec_coeff,3\n")).toBe("error:missing_args\r\n");
+    expect(answer(unit, "set_spec_coeff,3\n")).toBe("error:missing_args\r\n");
   });
 
   it("lists all eighteen stored channel coefficients for get_spec_coeff", () => {
     const { unit } = unitOnBench();
 
-    const values = lineOf(unit.receive("get_spec_coeff\n")).split(",");
+    const values = lineOf(answer(unit, "get_spec_coeff\n")).split(",");
 
     expect(values).toHaveLength(18);
     expect(values[0]).toBe("0.001600");
     expect(values[17]).toBe("0.000000");
-    expect(unit.receive("get_spec_coeff,1\n")).toBe(
+    expect(answer(unit, "get_spec_coeff,1\n")).toBe(
       '{"spectrometer_coeff":{"channel":1,"value":0.001200}}\r\n',
     );
   });
@@ -168,21 +177,77 @@ describe("MiniParConsole", () => {
     });
     bench.setLight(400);
 
-    const parRaw = Number(lineOf(unit.receive("par_raw\n")));
-    const par = Number(lineOf(unit.receive("par\n")));
+    const parRaw = Number(lineOf(answer(unit, "par_raw\n")));
+    const par = Number(lineOf(answer(unit, "par\n")));
 
     expect(par).toBeLessThan(parRaw - 10);
     expect(par).toBeCloseTo(0.96 * parRaw - 1.08, 0);
-    expect(lineOf(unit.receive("get_cal_par\n"))).toBe("slope=0.960000,intercept=-1.080000");
+    expect(lineOf(answer(unit, "get_cal_par\n"))).toBe("slope=0.960000,intercept=-1.080000");
     expect(unit.stored.slope).toBe(Math.fround(0.96));
     expect(unit.stored.intercept).toBe(Math.fround(-1.08));
+  });
+
+  describe("on a serial bench", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** When each chunk of the unit's reply reached the page, in fake milliseconds since the write. */
+    async function arrivalsOf(command: string): Promise<{ at: number; chunk: string }[]> {
+      vi.useFakeTimers();
+      const { bench, unit } = unitOnBench();
+      bench.setLight(400);
+      const arrivals: { at: number; chunk: string }[] = [];
+      const serial = new SerialBench({
+        deliver: (_portId, chunk) => {
+          arrivals.push({ at: Date.now() - start, chunk });
+          return Promise.resolve();
+        },
+        unplug: () => Promise.resolve(),
+      });
+      serial.plug(unit);
+      const start = Date.now();
+
+      serial.write("minipar", command);
+      await vi.advanceTimersByTimeAsync(10_000);
+      return arrivals;
+    }
+
+    it("prints a single reading only after two integrations", async () => {
+      const arrivals = await arrivalsOf("par_raw\n");
+
+      expect(arrivals[0]?.at).toBeGreaterThanOrEqual(561);
+      expect(arrivals.map(({ chunk }) => chunk).join("")).toMatch(/^\d+\.\d{2}\r\n$/);
+    });
+
+    it("prints each repeat as it is measured, two integrations after the last", async () => {
+      const arrivals = await arrivalsOf("par,3\n");
+      const readingStarts = arrivals.filter(
+        ({ chunk }, index) => index === 0 || chunk.startsWith(";"),
+      );
+      const gaps = readingStarts
+        .slice(1)
+        .map(({ at }, index) => at - (readingStarts[index]?.at ?? 0));
+
+      expect(readingStarts).toHaveLength(3);
+      expect(gaps.every((gap) => gap >= 561)).toBe(true);
+      expect(arrivals.map(({ chunk }) => chunk).join("")).toMatch(
+        /^\d+\.\d{2};\d+\.\d{2};\d+\.\d{2}\r\n$/,
+      );
+    });
+
+    it("answers a command that measures nothing at once", async () => {
+      const arrivals = await arrivalsOf("get_cal_par\n");
+
+      expect(arrivals.at(-1)?.at).toBeLessThan(100);
+    });
   });
 
   it("fails loudly on a command the firmware knows but the simulator does not answer", () => {
     const { unit } = unitOnBench();
 
-    expect(() => unit.receive("spec_set_gain,4\n")).toThrow(/does not answer/);
-    expect(() => unit.receive('[{"set":[{"label":"par"}]}]\n')).toThrow(/JSON protocol/);
+    expect(() => answer(unit, "spec_set_gain,4\n")).toThrow(/does not answer/);
+    expect(() => answer(unit, '[{"set":[{"label":"par"}]}]\n')).toThrow(/JSON protocol/);
   });
 
   it.each([
@@ -196,7 +261,7 @@ describe("MiniParConsole", () => {
   ])("fails loudly on the BME280 command %s, which the firmware knows", (cmd) => {
     const { unit } = unitOnBench();
 
-    expect(() => unit.receive(`${cmd}\n`)).toThrow(/does not answer/);
+    expect(() => answer(unit, `${cmd}\n`)).toThrow(/does not answer/);
   });
 
   it.each(["bme_reset", "bme_get_tphx", "bme_get_temp_comp,1", "bme_status_x"])(
@@ -204,7 +269,7 @@ describe("MiniParConsole", () => {
     (cmd) => {
       const { unit } = unitOnBench();
 
-      expect(unit.receive(`${cmd}\n`)).toBe("error:unknown_command\r\n");
+      expect(answer(unit, `${cmd}\n`)).toBe("error:unknown_command\r\n");
     },
   );
 });

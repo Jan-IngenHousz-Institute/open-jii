@@ -1,6 +1,6 @@
 // Follows the MiniPAR firmware at 7bc7716, Firmware/src/app/commands.cpp, with its line loop in Firmware/src/main.cpp.
 import type { SpectralSensor } from "./bench-model.ts";
-import type { SimulatedUnit } from "./serial-bench.ts";
+import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";
 
 const PRODUCT = "MiniPAR";
 const VERSION = "1.1";
@@ -15,6 +15,11 @@ const ASTEP = 999;
 const GAIN_REGISTER = 2;
 /** Register n above zero is a gain of 2^(n-1). */
 const GAIN = 2 ** (GAIN_REGISTER - 1);
+/**
+ * One reading is two SMUX passes (as7341_api.cpp), each one integration of
+ * (ATIME + 1) * (ASTEP + 1) * 2.78 us, about 281 ms at these settings.
+ */
+const READING_MS = 2 * (ATIME + 1) * (ASTEP + 1) * 2.78e-3;
 
 const f32 = Math.fround;
 
@@ -82,7 +87,7 @@ export interface ParLine {
 
 interface ConsoleCommand {
   matches: (cmd: string) => boolean;
-  run: (cmd: string) => string;
+  run: (cmd: string) => string | ReplySegment[];
 }
 
 /** A MiniPAR's serial console in LINE mode, reading its light through a sensor on the bench. */
@@ -101,19 +106,22 @@ export class MiniParConsole implements SimulatedUnit {
     { matches: (cmd) => cmd === "i2c_scan", run: (cmd) => this.notSimulated(cmd) },
     {
       matches: (cmd) => cmd === "spec" || cmd.startsWith("spec,"),
-      run: (cmd) => this.repeated(cmd, () => this.spec()),
+      run: (cmd) => this.measured(repeatCount(cmd), () => this.spec()),
     },
-    { matches: (cmd) => cmd === "spec_raw", run: () => this.specRaw() },
+    { matches: (cmd) => cmd === "spec_raw", run: () => this.measured(1, () => this.specRaw()) },
     { matches: (cmd) => cmd.startsWith("set_led"), run: (cmd) => this.notSimulated(cmd) },
     { matches: (cmd) => cmd.startsWith("spec_flash"), run: (cmd) => this.notSimulated(cmd) },
     { matches: (cmd) => cmd.startsWith("spec_set_atime"), run: (cmd) => this.notSimulated(cmd) },
     { matches: (cmd) => cmd.startsWith("spec_set_astep"), run: (cmd) => this.notSimulated(cmd) },
     { matches: (cmd) => cmd.startsWith("spec_set_gain"), run: (cmd) => this.notSimulated(cmd) },
     { matches: (cmd) => cmd === "spec_status" || cmd === "status", run: () => this.status() },
-    { matches: (cmd) => cmd === "par_raw", run: () => arduinoFloat(this.parRaw()) },
+    {
+      matches: (cmd) => cmd === "par_raw",
+      run: () => this.measured(1, () => arduinoFloat(this.parRaw())),
+    },
     {
       matches: (cmd) => cmd === "par" || cmd.startsWith("par,"),
-      run: (cmd) => this.repeated(cmd, () => arduinoFloat(this.par())),
+      run: (cmd) => this.measured(repeatCount(cmd), () => arduinoFloat(this.par())),
     },
     {
       matches: (cmd) => cmd.startsWith("cal_par_slope"),
@@ -180,8 +188,8 @@ export class MiniParConsole implements SimulatedUnit {
     };
   }
 
-  receive(text: string): string {
-    let output = "";
+  receive(text: string): ReplySegment[] {
+    const output: ReplySegment[] = [];
     for (const c of text) {
       if (c === "\r") continue;
       this.rx += c;
@@ -204,9 +212,9 @@ export class MiniParConsole implements SimulatedUnit {
         const cmd = this.rx.trim();
         this.reset();
         if (cmd.length > 0) {
-          output += this.handle(cmd);
+          output.push(...this.handle(cmd));
         }
-        output += "\r\n";
+        output.push({ afterMs: 0, text: "\r\n" });
       }
     }
     return output;
@@ -217,17 +225,22 @@ export class MiniParConsole implements SimulatedUnit {
     this.mode = "unknown";
   }
 
-  private handle(cmd: string): string {
+  private handle(cmd: string): ReplySegment[] {
     const command = this.commands.find((candidate) => candidate.matches(cmd));
-    return command === undefined ? "error:unknown_command" : command.run(cmd);
+    const reply = command === undefined ? "error:unknown_command" : command.run(cmd);
+    return typeof reply === "string" ? [{ afterMs: 0, text: reply }] : reply;
   }
 
   private notSimulated(cmd: string): never {
     throw new Error(`The simulated MiniPAR does not answer "${cmd}" yet`);
   }
 
-  private repeated(cmd: string, printOne: () => string): string {
-    return Array.from({ length: repeatCount(cmd) }, printOne).join(";");
+  /** Each reading is printed as soon as it is taken, repeats joined with ';' (printRepeated). */
+  private measured(count: number, printOne: () => string): ReplySegment[] {
+    return Array.from({ length: count }, (_, index) => ({
+      afterMs: READING_MS,
+      text: `${index > 0 ? ";" : ""}${printOne()}`,
+    }));
   }
 
   /** `gain * (atime + 1) * (astep + 1) * 2.78e-6`, in the firmware's float arithmetic. */
