@@ -58,6 +58,13 @@ public. A procedure no run has recorded can be removed with **Delete**.
   it, set **Visibility** to **Public** in its details and confirm. Public cannot be undone.
 </Callout>
 
+Writing a run's coefficients to the device needs the calibration as well, because
+the write is checked against its procedure. Whoever writes a run must be able to
+open the calibration, for example because it is shared with the organization
+that owns the device. Approving and rejecting a run do not need it. Without it, a
+run's page offers no **Write to device**, and a session opened only to write
+says why and writes nothing.
+
 ## Calibrate a device
 
 Start from the device's **Calibration** tab with **Calibrate**, or from a
