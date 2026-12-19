@@ -225,6 +225,9 @@ export function CalibrationWizard({
   const isRunComputed = run?.status === "computed";
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
+  // A later approval replaced the calibration, so the same report is refused however often it is sent.
+  const isReportRefusedForGood =
+    reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
   const canWrite =
     applied !== null &&
     writableFamily !== null &&
@@ -918,12 +921,14 @@ export function CalibrationWizard({
             </Button>
           }
           primary={
-            <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
-              {reportWrite.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-              )}
-              {t("iot.calibration.write.retryReport")}
-            </Button>
+            !isReportRefusedForGood && (
+              <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
+                {reportWrite.isPending && (
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                )}
+                {t("iot.calibration.write.retryReport")}
+              </Button>
+            )
           }
         />
       );

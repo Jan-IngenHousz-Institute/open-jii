@@ -1143,6 +1143,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("en-US")}`,
         ),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.write.retryReport" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      ).toBeInTheDocument();
     });
 
     it("shows another error's message as it is", async () => {

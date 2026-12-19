@@ -2,6 +2,7 @@ import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -67,7 +68,9 @@ export function parseApiError(
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 
 /** A sentence the app wrote for a reason code, or the server's own message. */
-export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
+export type ApiErrorText =
+  | { kind: "reason"; code: ReasonCode; text: string }
+  | { kind: "message"; text: string };
 
 const zIsoDateTime = z.string().datetime();
 
@@ -97,7 +100,11 @@ export function describeApiError(
     const values = REASON_CODES[parsed.code].safeParse(parsed.details);
     if (values.success) {
       const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, localizeReasonValues(values.data, locale)) };
+      return {
+        kind: "reason",
+        code: parsed.code,
+        text: t(key, localizeReasonValues(values.data, locale)),
+      };
     }
   }
 

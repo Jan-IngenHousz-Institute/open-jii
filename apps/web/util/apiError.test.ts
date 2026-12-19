@@ -124,6 +124,7 @@ describe("describeApiError", () => {
   it("reads a listed code with values that parse as the code's sentence", () => {
     expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate(), "en-US")).toEqual({
       kind: "reason",
+      code: "UNIT_MISMATCH",
       text: "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1",
     });
   });
@@ -134,6 +135,7 @@ describe("describeApiError", () => {
 
     expect(describeApiError(error, translate(), "de-DE")).toEqual({
       kind: "reason",
+      code: "CALIBRATION_SUPERSEDED",
       text: `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("de-DE")}`,
     });
   });
