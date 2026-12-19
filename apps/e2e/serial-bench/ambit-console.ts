@@ -3,9 +3,8 @@
 // dump in src/nvs1.cpp and src/calibration_math.h, and INFO in src/frontend_json.cpp.
 //
 // It models a unit that does not reset when its port opens, so it says nothing until written to.
-// Whether a board resets through DTR and RTS on open is hardware. One that does prints the ROM log
-// and its boot dump first; the app's hello probe then ends on that banner and INFO decides the
-// family, a path this console does not cover.
+// How the app identifies a unit that does reset on open is untested. The firmware's notes record a
+// bench unit that power-cycles when its port opens (plans/DETERMINISTIC_ADPD.md:348-349).
 import type { BenchModel, SpectralSensor } from "./bench-model.ts";
 import { arduinoFloat } from "./minipar-console.ts";
 import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";
@@ -48,8 +47,12 @@ const ARR_TRIG_PLOT_RATE = -7;
 const TRIG_PLOT_MAX_HZ = 50;
 const ARRAY_LINE_VALUES = 8;
 const MAX_ARRAY_LINES = 16;
-/** The 5 ms arm settle, then three warm-up sequences of about 410 us each, before the first edge. */
-const FIRST_EDGE_MS = 5 + 3 * 0.41;
+/**
+ * Before the first edge: the 5 ms arm settle, then the dark warm-up (kTrigWarmupDark), which
+ * re-arms dark, fires three sequences of about 410 us each and re-arms lit, each re-arm another
+ * 5 ms settle.
+ */
+const FIRST_EDGE_MS = 3 * 5 + 3 * 0.41;
 /** run_arr_trigger() lights the LED only above this level and drives it off at or below it. */
 const LED_OFF_MAX_LEVEL = 3;
 
@@ -69,7 +72,8 @@ const MLX_COEFFICIENTS = Array.from({ length: 14 }, () => 0);
 /**
  * What the ESP32-C3's ROM prints over a UART bridge when esp_restart() resets it, before the
  * firmware runs. The reset reason is the one the firmware's bench notes record for
- * esp_restart(); the addresses and load lengths are placeholders.
+ * esp_restart(). The ROM is not in the firmware repo, so the addresses, load lengths and line
+ * endings are placeholders.
  */
 const ROM_LOG = [
   "ESP-ROM:esp32c3-api1-20210207",

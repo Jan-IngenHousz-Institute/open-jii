@@ -168,7 +168,8 @@ describe("AmbitConsole", () => {
       "T:25.000,F:0.0000,S:0,R:1,Sun:0,L:0\n",
       "Done\r\n",
     ]);
-    expect(reply[0]?.afterMs).toBeLessThan(10);
+    expect(reply[0]?.afterMs).toBeGreaterThan(15);
+    expect(reply[0]?.afterMs).toBeLessThan(20);
     expect(reply[1]?.afterMs).toBe(0);
     expect(unit.stored.ledLevel).toBe(90);
     expect(answer(unit, "hello\n")).toBe("NEW AmbitV003 Ready FW:1.4.0\r\n");
@@ -183,7 +184,8 @@ describe("AmbitConsole", () => {
     const delays = reply.map(({ afterMs }) => afterMs);
 
     expect(reply).toHaveLength(4);
-    expect(delays[0]).toBeLessThan(10);
+    expect(delays[0]).toBeGreaterThan(15);
+    expect(delays[0]).toBeLessThan(20);
     expect(delays.slice(1)).toEqual([500, 500, 0]);
   });
 

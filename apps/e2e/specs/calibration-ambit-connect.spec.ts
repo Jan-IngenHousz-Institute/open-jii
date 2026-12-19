@@ -14,7 +14,8 @@ test.setTimeout(120_000);
 
 /**
  * The seeded Ambit, with the MAC its device record is registered under. The unit reports the
- * MAC only in its boot dump and its INFO reply, and connecting reads neither.
+ * MAC only in its boot dump, its INFO reply and as `sensor_id` in every measurement trace, and
+ * connecting reads none of them.
  */
 const AMBIT: AmbitTruth = {
   mac: "A0:B1:C2:D3:E4:F5",
