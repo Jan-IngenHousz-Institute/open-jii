@@ -48,6 +48,10 @@ const ARR_TRIG_PLOT_RATE = -7;
 const TRIG_PLOT_MAX_HZ = 50;
 const ARRAY_LINE_VALUES = 8;
 const MAX_ARRAY_LINES = 16;
+/** The 5 ms arm settle, then three warm-up sequences of about 410 us each, before the first edge. */
+const FIRST_EDGE_MS = 5 + 3 * 0.41;
+/** run_arr_trigger() lights the LED only above this level and drives it off at or below it. */
+const LED_OFF_MAX_LEVEL = 3;
 
 /** The leaf temperature a plotted sample carries; the bench has no leaf to warm. */
 const LEAF_TEMPERATURE_C = 25;
@@ -398,7 +402,8 @@ export class AmbitConsole implements SimulatedUnit {
 
   /**
    * console_arrunt() in the PLOTTING sink, then "Done". Answered for single lines of type 2,
-   * one plotted sample per pulse at the line's rate, the shape a bench drives the LED with.
+   * the shape a bench drives the LED with: one plotted sample per pulse, the first right after
+   * the warm-up and the rest a period apart, so N pulses take N - 1 periods.
    */
   private arrun1(): ReplySegment[] {
     const lineCount = this.takeLong();
@@ -423,12 +428,14 @@ export class AmbitConsole implements SimulatedUnit {
       return now(`ERROR arrun1 ${ARR_TRIG_PLOT_RATE}\nDone\r\n`);
     }
 
-    this.ledLevel = persist === 1 ? actinic : 0;
+    const isLit = actinic > LED_OFF_MAX_LEVEL;
+    this.ledLevel = persist === 1 && isLit ? actinic : 0;
 
     // No leaf sits on the bench, so the reference is zero and the firmware plots S:0, R:1.
     const sample = `T:${LEAF_TEMPERATURE_C.toFixed(3)},F:0.0000,S:0,R:1,Sun:0,L:0\n`;
-    const plotted = Array.from({ length: pulses }, () => ({
-      afterMs: 1000 / rateHz,
+    const periodMs = 1000 / rateHz;
+    const plotted = Array.from({ length: pulses }, (_, pulse) => ({
+      afterMs: pulse === 0 ? FIRST_EDGE_MS : periodMs,
       text: sample,
     }));
     return [...plotted, { afterMs: 0, text: "Done\r\n" }];

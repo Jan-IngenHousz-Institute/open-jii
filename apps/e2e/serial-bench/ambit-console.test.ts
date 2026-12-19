@@ -159,20 +159,46 @@ describe("AmbitConsole", () => {
     expect(unit.stored.baseline).toEqual([120, 80, 15, 22, 9, 4]);
   });
 
-  it("runs the LED setting's array, plots its one sample, says Done and keeps the level lit", () => {
+  it("runs the LED setting's array, plots its one sample after the warm-up, says Done and keeps the level lit", () => {
     const { unit } = unitOnBench();
 
     const reply = unit.receive(ledSetting(90));
 
-    expect(reply).toEqual([
-      { afterMs: 1000, text: "T:25.000,F:0.0000,S:0,R:1,Sun:0,L:0\n" },
-      { afterMs: 0, text: "Done\r\n" },
+    expect(reply.map(({ text }) => text)).toEqual([
+      "T:25.000,F:0.0000,S:0,R:1,Sun:0,L:0\n",
+      "Done\r\n",
     ]);
+    expect(reply[0]?.afterMs).toBeLessThan(10);
+    expect(reply[1]?.afterMs).toBe(0);
     expect(unit.stored.ledLevel).toBe(90);
     expect(answer(unit, "hello\n")).toBe("NEW AmbitV003 Ready FW:1.4.0\r\n");
     expect(answer(unit, ledSetting(0))).toContain("Done\r\n");
     expect(unit.stored.ledLevel).toBe(0);
   });
+
+  it("plots N pulses over N - 1 periods, the first right after the warm-up", () => {
+    const { unit } = unitOnBench();
+
+    const reply = unit.receive("arrun1,1,1,2,0,0,3,0,2,90,1,\n");
+    const delays = reply.map(({ afterMs }) => afterMs);
+
+    expect(reply).toHaveLength(4);
+    expect(delays[0]).toBeLessThan(10);
+    expect(delays.slice(1)).toEqual([500, 500, 0]);
+  });
+
+  it.each([1, 2, 3])(
+    "drives the LED off for level %d, as the firmware does at or below 3",
+    (level) => {
+      const { unit } = unitOnBench();
+      answer(unit, ledSetting(90));
+
+      expect(answer(unit, ledSetting(level))).toContain("Done\r\n");
+      expect(unit.stored.ledLevel).toBe(0);
+      expect(answer(unit, ledSetting(4))).toContain("Done\r\n");
+      expect(unit.stored.ledLevel).toBe(4);
+    },
+  );
 
   it("refuses an array run with no lines as the firmware does", () => {
     const { unit } = unitOnBench();
