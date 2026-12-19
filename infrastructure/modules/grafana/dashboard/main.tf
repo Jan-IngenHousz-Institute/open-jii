@@ -5145,99 +5145,14 @@ resource "grafana_rule_group" "collector_liveness" {
 
 # Lakehouse Freshness
 #
-# Whether what the lakehouse serves is current: the public metrics tables, the experiment
-# tables, the macro results, and the pipeline drivers that keep them so. Value-based rather
-# than absence-based, so it needs no gate: dlt-heartbeat is what notices the producer
-# stopping altogether.
+# Whether what the lakehouse serves is current: the experiment tables, the macro results, and
+# the pipeline drivers that keep them so. Value-based rather than absence-based, so it needs no
+# gate: dlt-heartbeat is what notices the producer stopping altogether.
 resource "grafana_rule_group" "lakehouse_freshness" {
   provider         = grafana.amg
   name             = "Lakehouse Freshness"
   folder_uid       = grafana_folder.folder.uid
   interval_seconds = 300
-
-  # Catalog entry 41. The scheduler runs hourly and an update takes minutes, so past 90
-  # minutes the last update did not land.
-  rule {
-    name      = "Metrics Tables Stale"
-    condition = "C"
-
-    data {
-      ref_id         = "A"
-      query_type     = ""
-      datasource_uid = grafana_data_source.cloudwatch_source.uid
-
-      model = jsonencode({
-        refId      = "A"
-        region     = var.aws_region
-        namespace  = "OpenJII/Data"
-        metricName = "MetricsPipelineAgeMinutes"
-        statistic  = "Maximum"
-        dimensions = {
-          Environment = var.environment
-        }
-      })
-
-      relative_time_range {
-        from = 3600
-        to   = 0
-      }
-    }
-
-    data {
-      ref_id         = "B"
-      query_type     = ""
-      datasource_uid = "__expr__"
-
-      model = jsonencode({
-        expression = "A"
-        type       = "reduce"
-        reducer    = "last"
-        refId      = "B"
-        settings = {
-          mode = "dropNN"
-        }
-      })
-
-      relative_time_range {
-        from = 0
-        to   = 0
-      }
-    }
-
-    data {
-      ref_id         = "C"
-      query_type     = ""
-      datasource_uid = "__expr__"
-
-      model = jsonencode({
-        expression = "$B > 90"
-        type       = "math"
-        refId      = "C"
-      })
-
-      relative_time_range {
-        from = 0
-        to   = 0
-      }
-    }
-
-    no_data_state  = "OK"
-    exec_err_state = "OK"
-    for            = "15m"
-
-    annotations = {
-      description      = "The public metrics tables have not been recomputed for over 90 minutes, so every number on the public page is at least that stale."
-      summary          = "Metrics tables are stale"
-      runbook_url      = "${var.runbook_base_url}/docs/runbooks/metrics-mv-freshness.md"
-      __dashboardUid__ = local.heartbeat_daily_uid
-      __panelId__      = local.heartbeat_panel_ids["metrics-mv-freshness"]
-    }
-    labels = {
-      metric_id = "metrics-mv-freshness"
-      severity  = "warning"
-      service   = "lakehouse"
-    }
-  }
 
   # Catalog entry 88. Rows that need macros and have had no result for 15 minutes. A failed
   # macro still writes a result row, so anything above zero for an hour is results not being
@@ -5924,11 +5839,9 @@ locals {
     "macro-backlog",
   ]
 
-  # The heartbeat export and the metrics refresh run every day but only by day, so at night these
-  # read their silence.
+  # The heartbeat export runs every day but only by day, so at night this reads its silence.
   heartbeat_off_metric_ids = [
     "dlt-heartbeat",
-    "metrics-mv-freshness",
   ]
 }
 
