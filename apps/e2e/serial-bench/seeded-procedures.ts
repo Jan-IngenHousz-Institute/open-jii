@@ -3,3 +3,4 @@
 export const MINIPAR_PAR_PROCEDURE = /\[Seed\] MiniPAR PAR calibration, manual bench(?! \()/;
 export const MINIPAR_SPECTRAL_PROCEDURE =
   /\[Seed\] MiniPAR spectral PAR calibration, manual bench(?! \()/;
+export const AMBIT_FACTORY_PROCEDURE = /\[Seed\] Ambit factory calibration(?! \()/;

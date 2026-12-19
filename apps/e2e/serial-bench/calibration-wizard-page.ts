@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect } from "../fixtures.ts";
 import { dismissCookieBanner, locale } from "../helpers.ts";
@@ -7,6 +7,7 @@ import type { SerialBench } from "./serial-bench.ts";
 const PROMPT_TIMEOUT_MS = 30_000;
 const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
 const RAIL_LABEL = "This session";
+const BENCH_HEADING = "Bench instruments";
 /** Everything but the session rail, which lists every step's words from the moment a procedure is picked. */
 const OUTSIDE_RAIL = `xpath=//*[not(ancestor-or-self::aside[@aria-label="${RAIL_LABEL}"])]`;
 
@@ -53,12 +54,33 @@ export class CalibrationWizardPage {
     await this.continue();
   }
 
-  /** Picks the unit in the port chooser and waits for the wizard to name it. */
+  /** Picks the unit in the port chooser, waits for the wizard to name it and moves on. */
   async connect(bench: SerialBench, unitId: string): Promise<void> {
+    await this.connectDevice(bench, unitId);
+    await this.continue();
+  }
+
+  /** Picks the unit in the port chooser and waits for the wizard to name it. */
+  async connectDevice(bench: SerialBench, unitId: string): Promise<void> {
     bench.choose(unitId);
     await this.page.getByRole("button", { name: "Connect device" }).click();
     await expect(this.page.getByText(/Connected to/)).toBeVisible({ timeout: 15_000 });
-    await this.continue();
+  }
+
+  /** The Connect step's row for one bench role, titled with the role's name. */
+  benchRole(role: string): Locator {
+    return this.page
+      .getByRole("list", { name: BENCH_HEADING })
+      .getByRole("listitem")
+      .filter({ has: this.page.getByText(role, { exact: true }) });
+  }
+
+  /** Picks the unit for a bench role in the port chooser and waits for the role to be named connected. */
+  async connectRole(bench: SerialBench, unitId: string, role: string): Promise<void> {
+    bench.choose(unitId);
+    const row = this.benchRole(role);
+    await row.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(row.getByText(/^Connected/)).toBeVisible({ timeout: 15_000 });
   }
 
   /** Waits for an operator prompt in the step panel, where it shows once its step is reached. */
