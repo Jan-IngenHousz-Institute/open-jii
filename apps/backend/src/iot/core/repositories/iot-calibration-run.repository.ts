@@ -246,8 +246,8 @@ export class IotCalibrationRunRepository {
   }
 
   /**
-   * Logs the report and updates the calibration in one transaction. The calibration counts
-   * as written once every block it applied has verified in some report, and the report that
+   * Logs the write and updates the calibration in one transaction. The calibration counts
+   * as written once every block it applied has verified in some write, and the write that
    * completes that fixes the written time and serial for good. The calibration's own
    * results, verification and the run's post-write state follow the latest report.
    */
@@ -277,23 +277,29 @@ export class IotCalibrationRunRepository {
           );
         }
 
-        const [entry] = await tx
-          .insert(deviceCalibrationWrites)
-          .values({
-            calibrationId,
-            reportedBy,
-            reportedSerial: reportedSerial ?? null,
-            results: writeResults,
-          })
-          .returning();
-
-        const writes =
+        // One physical write is one entry. The report that brings the check's readings
+        // follows the write it checked, which is already logged.
+        const logged =
           (await this.writesByCalibration(tx, [calibrationId])).get(calibrationId) ?? [];
+        const isCheckOfLoggedWrite = verification !== undefined && logged.length > 0;
+        const writes = isCheckOfLoggedWrite
+          ? logged
+          : [
+              ...logged,
+              await this.logWrite(tx, {
+                calibrationId,
+                reportedBy,
+                reportedSerial: reportedSerial ?? null,
+                results: writeResults,
+              }),
+            ];
+
         const blockWrittenAt = this.blockWrittenAt(
           zAppliedCalibrationBlocks.parse(current.blocks),
           writes,
         );
         const completesWrite =
+          !isCheckOfLoggedWrite &&
           current.writtenToDeviceAt === null &&
           Object.values(blockWrittenAt).every((writtenAt) => writtenAt !== null);
 
@@ -305,7 +311,7 @@ export class IotCalibrationRunRepository {
             // now() is fixed for the transaction, so this is the entry's own reported_at.
             ...(completesWrite && {
               writtenToDeviceAt: sql`(now() AT TIME ZONE 'UTC')`,
-              writtenSerial: entry.reportedSerial,
+              writtenSerial: reportedSerial ?? null,
             }),
           })
           .where(eq(deviceCalibrations.id, calibrationId))
@@ -363,6 +369,17 @@ export class IotCalibrationRunRepository {
       preInfo: this.asRecordOrNull(run.preInfo),
       postInfo: this.asRecordOrNull(run.postInfo),
     };
+  }
+
+  private async logWrite(
+    tx: DbOrTx,
+    entry: typeof deviceCalibrationWrites.$inferInsert,
+  ): Promise<DeviceCalibrationWriteDto> {
+    const [{ calibrationId: _calibrationId, ...write }] = await tx
+      .insert(deviceCalibrationWrites)
+      .values(entry)
+      .returning();
+    return { ...write, results: zCalibrationWriteResults.parse(write.results) };
   }
 
   /** One query for the logs of every row, so a device's history costs two reads, not one per row. */

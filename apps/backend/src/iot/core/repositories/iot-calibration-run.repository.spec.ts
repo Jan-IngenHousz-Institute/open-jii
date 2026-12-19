@@ -407,6 +407,45 @@ describe("IotCalibrationRunRepository", () => {
       expect(stored.value?.writtenToDeviceAt).toBeNull();
     });
 
+    // The wizard reports a write as it lands and again with the check's readings.
+    it("logs a write and its check as one entry, and a later write as its own", async () => {
+      const approved = await approveTwoBlocks();
+      const both = { par: { verified: true }, led: { verified: true } };
+
+      const written = await repository.markWritten(approved.id, userId, both);
+      assertSuccess(written);
+      const checked = await repository.markWritten(approved.id, userId, both, undefined, {
+        par_check: [{ par: 402.9 }],
+      });
+      assertSuccess(checked);
+
+      expect(checked.value.writes).toEqual(written.value.writes);
+      expect(checked.value.verification).toEqual({ par_check: [{ par: 402.9 }] });
+      expect(checked.value.writtenToDeviceAt).toEqual(written.value.writtenToDeviceAt);
+
+      const again = await repository.markWritten(approved.id, userId, both);
+      assertSuccess(again);
+
+      expect(again.value.writes).toHaveLength(2);
+      expect(again.value.writes[0]).toEqual(written.value.writes[0]);
+    });
+
+    it("logs a first report that already carries the check's readings", async () => {
+      const approved = await approveTwoBlocks();
+
+      const written = await repository.markWritten(
+        approved.id,
+        userId,
+        { par: { verified: true }, led: { verified: true } },
+        undefined,
+        { par_check: [{ par: 402.9 }] },
+      );
+      assertSuccess(written);
+
+      expect(written.value.writes).toHaveLength(1);
+      expect(written.value.writtenToDeviceAt).toEqual(written.value.writes[0].reportedAt);
+    });
+
     it("keeps a superseded calibration's entries", async () => {
       const approved = await approveTwoBlocks();
       const written = await repository.markWritten(approved.id, userId, {
