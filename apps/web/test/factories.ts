@@ -1015,6 +1015,7 @@ export function createExportRecord(
     experimentId: "exp-1",
     tableName: "raw_data",
     format: "csv",
+    anonymizeContributors: false,
     status: "completed",
     rowCount: 100,
     totalBytes: 1024,

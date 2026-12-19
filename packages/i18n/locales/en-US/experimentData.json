@@ -56,6 +56,9 @@
       "creationError": "Failed to create export",
       "backToList": "Back to exports",
       "anonymizeContributors": "Anonymize contributors in the exported file",
+      "anonymityLocked": "Anonymity is required by this experiment's settings.",
+      "anonymized": "Anonymized",
+      "contributorNames": "Contributor names",
       "overridingDefault": "overrides experiment default",
       "formats": {
         "csv": "CSV",

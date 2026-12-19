@@ -77,3 +77,15 @@ invitations from a different manager for the hidden-invitations shot. Set
 `E2E_PRIVACY_CAPTURE_EXPERIMENT` and `E2E_PRIVACY_CAPTURE_ORGANIZATION` when the
 fixture uses names other than Access Showcase Experiment and Access Showcase Lab.
 These captures follow the same staging and frame-review rules above.
+
+## Export dialog captures
+
+Set `E2E_EXPORT_CAPTURE_EXPERIMENT` to a seeded public experiment managed by the seed
+account. Turn on contributor anonymity and seed two completed export records for
+`synthetic_sensor_runs`, one anonymized and one with contributor names. Use an isolated
+local database. The capture tool supplies synthetic table measurements, and the export
+list comes from the local API.
+
+Authenticate both E2E accounts, then run `pnpm --filter @repo/e2e capture-docs-media
+--only export-dialog,export-dialog-reader`. The seed account shows both exports and the
+newcomer shows the reader’s view. These shots do not run export jobs.

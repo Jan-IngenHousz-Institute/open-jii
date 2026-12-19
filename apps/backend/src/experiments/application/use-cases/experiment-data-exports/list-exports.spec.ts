@@ -1,5 +1,7 @@
 import { faker } from "@faker-js/faker";
 
+import { eq, experiments } from "@repo/database";
+
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { ExperimentDataExportsRepository } from "../../../core/repositories/experiment-data-exports.repository";
@@ -82,5 +84,71 @@ describe("ListExportsUseCase", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("NOT_FOUND");
+  });
+
+  it("never shows a reader a manager's non-anonymized export of an anonymizing experiment", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised",
+      userId: testUserId,
+      anonymizeContributors: true,
+    });
+    const named = await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+      createdBy: testUserId,
+    });
+    const anonymized = await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "parquet",
+      anonymizeContributors: true,
+      createdBy: testUserId,
+    });
+    assertSuccess(named);
+    assertSuccess(anonymized);
+    const readerId = await testApp.createTestUser({});
+    await testApp.addExperimentCollaborator(experiment.id, readerId);
+
+    const result = await useCase.execute(experiment.id, readerId, { tableName: "raw_data" });
+
+    assertSuccess(result);
+    expect(result.value.exports.map((e) => e.exportId)).toEqual([anonymized.value.record.id]);
+
+    await testApp.database
+      .update(experiments)
+      .set({ anonymizeContributors: false })
+      .where(eq(experiments.id, experiment.id));
+    const afterDisabling = await useCase.execute(experiment.id, readerId, {
+      tableName: "raw_data",
+    });
+
+    assertSuccess(afterDisabling);
+    expect(afterDisabling.value.exports.map((e) => e.exportId)).toEqual(
+      expect.arrayContaining([named.value.record.id, anonymized.value.record.id]),
+    );
+    expect(afterDisabling.value.exports).toHaveLength(2);
+  });
+
+  it("shows a manager every export of an anonymizing experiment", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised",
+      userId: testUserId,
+      anonymizeContributors: true,
+    });
+    const named = await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+      createdBy: testUserId,
+    });
+    assertSuccess(named);
+
+    const result = await useCase.execute(experiment.id, testUserId, { tableName: "raw_data" });
+
+    assertSuccess(result);
+    expect(result.value.exports.map((e) => e.exportId)).toEqual([named.value.record.id]);
   });
 });

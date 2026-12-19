@@ -34,6 +34,7 @@ describe("ExperimentDataExportsController", () => {
       totalBytes: 4_000_000_000,
       partCount: 4,
       errorCode: null,
+      anonymizeContributors: false,
       createdBy: testUserId,
       createdAt: "2026-07-18T09:55:01.123Z",
       completedAt: "2026-07-18T09:59:55.892Z",
@@ -152,6 +153,7 @@ describe("ExperimentDataExportsController", () => {
       expect(getExportDownloadLinksUseCase.execute).toHaveBeenCalledWith(
         readableExperimentId,
         exportId,
+        testUserId,
       );
     });
 
