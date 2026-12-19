@@ -1,9 +1,10 @@
 /**
  * MiniPAR driver: dual-mode ESP32 serial console.
  *
- * LINE mode: a plain string command replies with raw text. Some replies are
- * printed without a trailing newline (hello), so a short RX quiet window
- * completes a reply that never sees one. JSON mode: a protocol array/object
+ * LINE mode: a plain string command replies with raw text ending in one CRLF,
+ * repeats of a reading (`par,N`) joined by `;` on that line. A refusal is
+ * `error:<reason>`, or JSON carrying `error` from the spectrometer commands.
+ * JSON mode: a protocol array/object
  * is sent in one write and the firmware replies with a JSON envelope of
  * `device_*` header fields plus a `sample` array, terminated by the constant
  * `7A1E3AA1` footer.
@@ -19,9 +20,6 @@ import { MINIPAR_COMMANDS } from "./commands.ts";
 import { MINIPAR_FRAMING } from "./config.ts";
 import type { MiniParDriverConfig } from "./config.ts";
 import type { MiniParStreamEvents } from "./interface.ts";
-
-/** RX silence that completes a LINE-mode reply lacking a newline. */
-const LINE_QUIET_MS = 200;
 
 export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
   override readonly family: SensorFamily = "minipar";
@@ -68,13 +66,40 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     },
   };
 
-  /** Buffer until `isComplete` or a quiet window with data; reject on empty timeout. */
-  private collect(
-    isComplete: (buffer: string) => boolean,
-    timeoutMs: number,
-    quietMs?: number,
-  ): Promise<string> {
-    return collectReply(this.rxHooks, { isComplete, timeoutMs, quietMs });
+  /** Buffer until `isComplete`; at the timeout, resolve what arrived or reject when nothing did. */
+  private collect(isComplete: (buffer: string) => boolean, timeoutMs: number): Promise<string> {
+    return collectReply(this.rxHooks, { isComplete, timeoutMs });
+  }
+
+  /**
+   * The reason of a JSON refusal: `error` at the top level or one level down,
+   * in the whole reply or in any of its `;`-joined repeats.
+   */
+  private jsonRefusalReason(text: string): string | undefined {
+    for (const part of text.split(";")) {
+      const reason = this.jsonErrorOf(part);
+      if (reason !== undefined) return reason;
+    }
+    return undefined;
+  }
+
+  private jsonErrorOf(part: string): string | undefined {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(part);
+    } catch {
+      return undefined;
+    }
+    if (!this.isRecord(parsed)) return undefined;
+
+    for (const candidate of [parsed, ...Object.values(parsed)]) {
+      if (this.isRecord(candidate) && typeof candidate.error === "string") return candidate.error;
+    }
+    return undefined;
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 
   async execute<T = unknown>(
@@ -95,9 +120,7 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
           const reply = await this.collect(
             (buffer) => /[^\s]\r?\n/.test(buffer),
             options?.timeoutMs ?? this.defaultTimeoutMs,
-            LINE_QUIET_MS,
           );
-          // The firmware echoes a blank line around LINE replies.
           const text = reply
             .split("\n")
             .map((l) => l.trim())
@@ -106,6 +129,11 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
           void this.emitter.emit("receivedLine", text);
           if (text.startsWith("error:")) {
             throw new Error(`MiniPAR replied ${text}`);
+          }
+
+          const refusal = this.jsonRefusalReason(text);
+          if (refusal !== undefined) {
+            throw new Error(`MiniPAR replied ${refusal}`);
           }
           return { success: true, data: text as T };
         }

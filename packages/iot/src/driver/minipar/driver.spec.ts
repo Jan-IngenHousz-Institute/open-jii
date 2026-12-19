@@ -53,20 +53,33 @@ describe("MiniParDriver", () => {
     expect(overflow).toHaveBeenCalledWith({ discardedBytes: DEFAULT_MAX_BUFFER_SIZE + 1 });
   });
 
-  it("runs LINE commands and strips the firmware's blank-line echo", async () => {
-    driver.initialize(tableTransport({ "par\n": "\n345.61\n" }));
+  it("runs LINE commands and returns the reply without its CRLF", async () => {
+    driver.initialize(tableTransport({ "par\n": "345.61\r\n" }));
 
     const result = await driver.execute<string>("par");
     expect(result.success).toBe(true);
     expect(result.data).toBe("345.61");
   });
 
-  it("completes a newline-less LINE reply via the quiet window (hello)", async () => {
-    driver.initialize(tableTransport({ "hello\n": "MiniPAR,1.1,1.04" }));
+  it("reads the hello reply up to its CRLF", async () => {
+    driver.initialize(tableTransport({ "hello\n": "MiniPAR,1.1,1.05\r\n" }));
 
     const result = await driver.execute<string>("hello");
     expect(result.success).toBe(true);
-    expect(result.data).toBe("MiniPAR,1.1,1.04");
+    expect(result.data).toBe("MiniPAR,1.1,1.05");
+  });
+
+  it("reads a repeated reading whole across the pause between repeats", async () => {
+    const transport = createMockTransport();
+    vi.mocked(transport.send).mockImplementation(() => {
+      setTimeout(() => transport.simulateData("12.34;"), 0);
+      setTimeout(() => transport.simulateData("56.78\r\n"), 300);
+      return Promise.resolve();
+    });
+    driver.initialize(transport);
+
+    const result = await driver.execute<string>("par,2");
+    expect(result).toEqual({ success: true, data: "12.34;56.78" });
   });
 
   it("surfaces error:* LINE replies as command errors", async () => {
@@ -75,6 +88,49 @@ describe("MiniParDriver", () => {
     const result = await driver.execute("spec_set_gain,99");
     expect(result.success).toBe(false);
     expect(result.error?.message).toMatch(/error:invalid_gain/);
+  });
+
+  it.each([
+    ["par_raw", '{"spectrometer":{"error":"not_available"}}', "not_available"],
+    [
+      "spec",
+      '{"spectrometer":{"error":"unsupported_device_at_0x39"}}',
+      "unsupported_device_at_0x39",
+    ],
+    ["par", '{"spectrometer":{"error":"read_failed"}}', "read_failed"],
+    [
+      "set_spec_coeff,18,1.5",
+      '{"spectrometer_coeff":{"error":"channel_out_of_range"}}',
+      "channel_out_of_range",
+    ],
+    [
+      "get_spec_coeff,18",
+      '{"spectrometer_coeff":{"error":"channel_out_of_range"}}',
+      "channel_out_of_range",
+    ],
+  ])("surfaces the JSON refusal to %s as a command error", async (command, reply, reason) => {
+    driver.initialize(tableTransport({ [`${command}\n`]: `${reply}\r\n` }));
+
+    const result = await driver.execute(command);
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe(`MiniPAR replied ${reason}`);
+  });
+
+  it("surfaces a repeated reading's JSON refusals as a command error", async () => {
+    const refusal = '{"spectrometer":{"error":"not_available"}}';
+    driver.initialize(tableTransport({ "par,3\n": `${refusal};${refusal};${refusal}\r\n` }));
+
+    const result = await driver.execute("par,3");
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("MiniPAR replied not_available");
+  });
+
+  it("returns a JSON reply without an error as data", async () => {
+    const reply = '{"spectrometer_coeff":{"channel":0,"value":1.500000}}';
+    driver.initialize(tableTransport({ "set_spec_coeff,0,1.5\n": `${reply}\r\n` }));
+
+    const result = await driver.execute<string>("set_spec_coeff,0,1.5");
+    expect(result).toEqual({ success: true, data: reply });
   });
 
   it("sends a JSON protocol in one write and parses the footer-terminated envelope", async () => {
@@ -152,8 +208,8 @@ describe("MiniParDriver", () => {
   it("getDeviceIdentity prefers the persisted name over the CSV product name", async () => {
     driver.initialize(
       tableTransport({
-        "hello\n": "MiniPAR,1.1,1.04\n",
-        "get_name\n": "Greenhouse PAR 7\n",
+        "hello\n": "MiniPAR,1.1,1.05\r\n",
+        "get_name\n": "Greenhouse PAR 7\r\n",
       }),
     );
 
@@ -161,15 +217,15 @@ describe("MiniParDriver", () => {
     expect(identity).toMatchObject({
       family: "minipar",
       name: "Greenhouse PAR 7",
-      firmwareVersion: "1.04",
+      firmwareVersion: "1.05",
     });
   });
 
   it("getDeviceIdentity falls back to MiniPAR when the persisted name is NoName", async () => {
     driver.initialize(
       tableTransport({
-        "hello\n": "MiniPAR,1.1,1.04\n",
-        "get_name\n": "NoName\n",
+        "hello\n": "MiniPAR,1.1,1.05\r\n",
+        "get_name\n": "NoName\r\n",
       }),
     );
 
