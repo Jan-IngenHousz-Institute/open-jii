@@ -43,7 +43,7 @@ export const zExperimentInitiateExportBody = z.object({
     .boolean()
     .optional()
     .describe(
-      "Per-export override of the experiment's anonymise-contributors setting. Falls back to the experiment's stored value when omitted.",
+      "Per-export override of the experiment's anonymise-contributors setting. Falls back to the experiment's stored value when omitted. Ignored when the experiment anonymizes contributors and the caller cannot manage it: that export is always anonymized.",
     ),
 });
 
@@ -56,6 +56,9 @@ export const zExperimentExportRecord = z.object({
   experimentId: z.string().guid(),
   tableName: z.string(),
   format: zExperimentExportFormat,
+  anonymizeContributors: z
+    .boolean()
+    .describe("Whether the export uses pseudonyms in place of contributor names"),
   status: zExperimentExportStatus,
   rowCount: z.number().int().nullable(),
   totalBytes: z.number().int().nullable(),

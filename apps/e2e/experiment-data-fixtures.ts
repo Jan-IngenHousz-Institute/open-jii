@@ -151,6 +151,7 @@ function exportRecords(experimentId: string, count: number): ExperimentExportRec
     experimentId,
     tableName,
     format: "csv",
+    anonymizeContributors: false,
     status: "completed",
     rowCount: 42,
     totalBytes: 2048,

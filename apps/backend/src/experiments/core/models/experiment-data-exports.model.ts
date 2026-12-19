@@ -57,6 +57,7 @@ export function toExportRecord(record: ExperimentExportDto): ExperimentExportRec
     experimentId: record.experimentId,
     tableName: record.tableName,
     format: record.format,
+    anonymizeContributors: record.anonymizeContributors,
     status: record.status,
     rowCount: record.rowCount,
     totalBytes: record.totalBytes,
