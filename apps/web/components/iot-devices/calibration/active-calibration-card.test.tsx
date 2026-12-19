@@ -89,6 +89,40 @@ describe("ActiveCalibrationCard", () => {
     expect(screen.getByText("iot.calibration.active.notWritten")).toBeInTheDocument();
   });
 
+  // A write can confirm one block and fail another; each block reads its own outcome.
+  it("shows a confirmed block as written beside a failed one as not confirmed", () => {
+    render(
+      <ActiveCalibrationCard
+        calibration={createActiveDeviceCalibration({
+          blocks: {
+            par: {
+              coefficients: { slope: 0.96 },
+              calibrationId: "33333333-3333-4333-8333-333333333333",
+              runId: "44444444-4444-4444-8444-444444444444",
+              validFrom: "2026-09-01T10:05:00.000Z",
+              writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+              writeResult: { verified: true },
+            },
+            led: {
+              coefficients: { act: 0.24 },
+              calibrationId: "33333333-3333-4333-8333-333333333333",
+              runId: "44444444-4444-4444-8444-444444444444",
+              validFrom: "2026-09-01T10:05:00.000Z",
+              writtenToDeviceAt: null,
+              writeResult: { verified: false, error: "readback disagreed" },
+            },
+          },
+        })}
+        isLoading={false}
+        isError={false}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.active.written")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.active.unconfirmed")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.active.notWritten")).toBeNull();
+  });
+
   it("shows a load failure as an error rather than as never calibrated", () => {
     render(<ActiveCalibrationCard calibration={undefined} isLoading={false} isError />);
 

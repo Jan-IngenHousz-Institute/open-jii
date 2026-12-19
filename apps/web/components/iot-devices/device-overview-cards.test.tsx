@@ -389,7 +389,7 @@ describe("DeviceOverviewCards", () => {
             calibrationId: "77777777-7777-4777-8777-777777777777",
             runId: "88888888-8888-4888-8888-888888888888",
             validFrom: "2026-09-02T10:05:00.000Z",
-            writtenToDeviceAt: "2026-09-02T10:06:00.000Z",
+            writtenToDeviceAt: null,
             writeResult: { verified: false, error: "readback disagreed" },
           },
         },

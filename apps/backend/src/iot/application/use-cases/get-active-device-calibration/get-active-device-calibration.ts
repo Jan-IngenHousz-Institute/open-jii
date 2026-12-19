@@ -52,8 +52,9 @@ export class GetActiveDeviceCalibrationUseCase {
           runId: calibration.runId,
           validFrom: calibration.validFrom,
           // Approving and writing are separate events, and the write is recorded per
-          // block, so each block carries whether it actually reached the device.
-          writtenToDeviceAt: calibration.writtenToDeviceAt,
+          // block, so each block carries whether it actually reached the device. The
+          // calibration's own time waits for every block, which a block in force need not.
+          writtenToDeviceAt: calibration.blockWrittenAt[name],
           writeResult: calibration.writeResults?.[name] ?? null,
         };
       }
