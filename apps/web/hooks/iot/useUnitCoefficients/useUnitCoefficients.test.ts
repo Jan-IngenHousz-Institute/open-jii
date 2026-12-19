@@ -12,6 +12,7 @@ vi.mock("@repo/iot", async (importOriginal) => ({
 }));
 
 const HELD: StoredCoefficients = { par: { slope: 0.96, intercept: -1.08 } };
+const OTHER: StoredCoefficients = { par: { slope: 1.02, intercept: 0.4 } };
 
 function deferred() {
   let resolve: (value: StoredCoefficients) => void = () => undefined;
@@ -69,19 +70,33 @@ describe("useUnitCoefficients", () => {
     error.mockRestore();
   });
 
-  it("drops a reply that arrives after the unit on the port changed", async () => {
+  it("keeps the new unit's values when the unit before it answers late", async () => {
     const first = new MiniParDriver();
     const second = new MiniParDriver();
     const late = deferred();
     vi.mocked(readStoredCoefficients).mockReturnValueOnce(late.promise);
-    vi.mocked(readStoredCoefficients).mockReturnValueOnce(new Promise(() => undefined));
+    vi.mocked(readStoredCoefficients).mockResolvedValueOnce(OTHER);
 
     const { result, rerender } = renderUnit({ driver: first, family: "minipar" });
     rerender({ current: { driver: second, family: "minipar" } });
+    await waitFor(() => expect(result.current).toEqual(OTHER));
     await act(async () => {
       late.resolve(HELD);
       await late.promise;
     });
+
+    expect(result.current).toEqual(OTHER);
+  });
+
+  it("shows nothing of the unit before while the new unit's read is pending", async () => {
+    const first = new MiniParDriver();
+    const second = new MiniParDriver();
+    vi.mocked(readStoredCoefficients).mockResolvedValueOnce(HELD);
+    vi.mocked(readStoredCoefficients).mockReturnValueOnce(new Promise(() => undefined));
+
+    const { result, rerender } = renderUnit({ driver: first, family: "minipar" });
+    await waitFor(() => expect(result.current).toEqual(HELD));
+    rerender({ current: { driver: second, family: "minipar" } });
 
     expect(result.current).toBeUndefined();
   });
