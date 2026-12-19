@@ -16,18 +16,6 @@ locals {
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
   mcp_rate_header    = "authorization"
-
-  # The core rule set's body rules that a file's bytes can trip by chance, each with the label it
-  # writes. GenericRFI_BODY leaves the set when count_generic_rfi_query_and_body already counts it
-  # on every route, so BlockCoreBodyRule does not block it again.
-  core_body_rule_labels = {
-    for rule, label in {
-      CrossSiteScripting_BODY = "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
-      GenericLFI_BODY         = "awswaf:managed:aws:core-rule-set:GenericLFI_Body"
-      GenericRFI_BODY         = "awswaf:managed:aws:core-rule-set:GenericRFI_Body"
-      EC2MetaDataSSRF_BODY    = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body"
-    } : rule => label if !(var.count_generic_rfi_query_and_body && rule == "GenericRFI_BODY")
-  }
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -153,14 +141,14 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
-        # BlockCoreBodyRule decides on these rules' labels instead
+        # BlockScriptBodyRule decides on this rule's label instead
         dynamic "rule_action_override" {
-          for_each = length(var.file_upload_routes) > 0 ? keys(local.core_body_rule_labels) : []
+          for_each = length(var.file_upload_routes) > 0 ? [1] : []
           content {
             action_to_use {
               count {}
             }
-            name = rule_action_override.value
+            name = "CrossSiteScripting_BODY"
           }
         }
 
@@ -223,13 +211,13 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # A file's bytes can read as a script or a path to the core rule set, so its body rules only count
-  # on the routes that take files. This rule blocks on their labels everywhere else, so it runs after
-  # the core rule set writes them and before AllowLargeBodyRule, whose allow ends evaluation.
+  # Compressed file bytes can hold `</`, which CrossSiteScripting_BODY reads as a script, so it only
+  # counts on the routes that take files. This rule blocks on its label everywhere else, so it runs
+  # after the core rule set writes it and before AllowLargeBodyRule, whose allow ends evaluation.
   dynamic "rule" {
     for_each = length(var.file_upload_routes) > 0 ? [1] : []
     content {
-      name     = "BlockCoreBodyRule"
+      name     = "BlockScriptBodyRule"
       priority = 2
 
       action {
@@ -239,17 +227,9 @@ resource "aws_wafv2_web_acl" "main" {
       statement {
         and_statement {
           statement {
-            or_statement {
-              dynamic "statement" {
-                for_each = local.core_body_rule_labels
-                iterator = label
-                content {
-                  label_match_statement {
-                    scope = "LABEL"
-                    key   = label.value
-                  }
-                }
-              }
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
             }
           }
 
@@ -296,7 +276,7 @@ resource "aws_wafv2_web_acl" "main" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "BlockCoreBodyRuleMetric"
+        metric_name                = "BlockScriptBodyRuleMetric"
         sampled_requests_enabled   = true
       }
     }

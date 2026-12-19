@@ -15,7 +15,7 @@ variables {
   environment  = "test"
 }
 
-run "core_body_rules_block_by_label_outside_file_upload_routes" {
+run "the_script_body_rule_blocks_by_label_outside_file_upload_routes" {
   command = plan
 
   variables {
@@ -28,44 +28,35 @@ run "core_body_rules_block_by_label_outside_file_upload_routes" {
   }
 
   assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule :
-      toset([
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "AWSManagedRulesCommonRuleSet" && toset([
         for override in rule.statement[0].managed_rule_group_statement[0].rule_action_override :
         override.name if length(override.action_to_use[0].count) == 1
-      ]) == toset(["SizeRestrictions_BODY", "CrossSiteScripting_BODY", "GenericLFI_BODY", "GenericRFI_BODY", "EC2MetaDataSSRF_BODY"])
-      if rule.name == "AWSManagedRulesCommonRuleSet"
-    ])
-    error_message = "The core rule set must only count its four body rules a file can trip, next to SizeRestrictions_BODY."
+      ]) == toset(["SizeRestrictions_BODY", "CrossSiteScripting_BODY"])
+    ]) == 1
+    error_message = "The core rule set must count only CrossSiteScripting_BODY, next to SizeRestrictions_BODY: the file path and metadata address rules keep blocking."
   }
 
   assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule :
-      length(rule.action[0].block) == 1 &&
-      toset([
-        for label in rule.statement[0].and_statement[0].statement[0].or_statement[0].statement :
-        label.label_match_statement[0].key
-        ]) == toset([
-        "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body",
-        "awswaf:managed:aws:core-rule-set:GenericLFI_Body",
-        "awswaf:managed:aws:core-rule-set:GenericRFI_Body",
-        "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body",
-      ])
-      if rule.name == "BlockCoreBodyRule"
-    ])
-    error_message = "BlockCoreBodyRule must block on the labels of the four counted body rules."
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "BlockScriptBodyRule" && length(rule.action[0].block) == 1 &&
+      rule.statement[0].and_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
+    ]) == 1
+    error_message = "BlockScriptBodyRule must block on the label of the counted script rule."
   }
 
   assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule : alltrue([
-        for route in slice(rule.statement[0].and_statement[0].statement, 1, length(rule.statement[0].and_statement[0].statement)) :
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "BlockScriptBodyRule" && length(rule.statement[0].and_statement[0].statement) == 2 && alltrue([
+        for route in slice(rule.statement[0].and_statement[0].statement, 1, 2) :
         route.not_statement[0].statement[0].and_statement[0].statement[0].byte_match_statement[0].search_string == "POST" &&
         route.not_statement[0].statement[0].and_statement[0].statement[1].regex_match_statement[0].regex_string == "^/api/v1/experiments/[0-9a-fA-F-]{36}/data/uploads$"
-      ]) if rule.name == "BlockCoreBodyRule"
-    ])
-    error_message = "BlockCoreBodyRule must leave out only the file upload route, by method and path."
+      ])
+    ]) == 1
+    error_message = "BlockScriptBodyRule must leave out only the file upload route, by method and path."
   }
 
   assert {
@@ -73,13 +64,13 @@ run "core_body_rules_block_by_label_outside_file_upload_routes" {
       for core in aws_wafv2_web_acl.main.rule : core
       if core.name == "AWSManagedRulesCommonRuleSet" && anytrue([
         for block in aws_wafv2_web_acl.main.rule :
-        block.name == "BlockCoreBodyRule" && core.priority < block.priority && anytrue([
+        block.name == "BlockScriptBodyRule" && core.priority < block.priority && anytrue([
           for allow in aws_wafv2_web_acl.main.rule :
           allow.name == "AllowLargeBodyRule" && block.priority < allow.priority
         ])
       ])
     ]) == 1
-    error_message = "BlockCoreBodyRule must run after the core rule set writes its labels and before AllowLargeBodyRule ends evaluation with an allow."
+    error_message = "BlockScriptBodyRule must run after the core rule set writes its label and before AllowLargeBodyRule ends evaluation with an allow."
   }
 
   assert {
@@ -93,16 +84,16 @@ run "without_file_upload_routes_the_core_rule_set_blocks_itself" {
 
   assert {
     condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule : rule.name != "BlockCoreBodyRule"
+      for rule in aws_wafv2_web_acl.main.rule : rule.name != "BlockScriptBodyRule"
     ])
-    error_message = "BlockCoreBodyRule exists only when file upload routes are set."
+    error_message = "BlockScriptBodyRule exists only when file upload routes are set."
   }
 
   assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule : length(rule.statement[0].managed_rule_group_statement[0].rule_action_override) == 0
-      if rule.name == "AWSManagedRulesCommonRuleSet"
-    ])
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "AWSManagedRulesCommonRuleSet" && length(rule.statement[0].managed_rule_group_statement[0].rule_action_override) == 0
+    ]) == 1
     error_message = "Without file upload routes the core rule set overrides none of its rules."
   }
 }
@@ -154,38 +145,21 @@ run "loopback_redirects_stay_counted_beside_file_upload_routes" {
   }
 
   assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule :
-      length([
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "AWSManagedRulesCommonRuleSet" && [
         for override in rule.statement[0].managed_rule_group_statement[0].rule_action_override :
-        override if override.name == "GenericRFI_BODY"
-      ]) == 1
-      if rule.name == "AWSManagedRulesCommonRuleSet"
-    ])
-    error_message = "GenericRFI_BODY must be overridden to count exactly once."
-  }
-
-  assert {
-    condition = alltrue([
-      for rule in aws_wafv2_web_acl.main.rule :
-      toset([
-        for label in rule.statement[0].and_statement[0].statement[0].or_statement[0].statement :
-        label.label_match_statement[0].key
-        ]) == toset([
-        "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body",
-        "awswaf:managed:aws:core-rule-set:GenericLFI_Body",
-        "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body",
-      ])
-      if rule.name == "BlockCoreBodyRule"
-    ])
-    error_message = "BlockCoreBodyRule must not block GenericRFI_Body while loopback redirects are counted on every route."
+        override.name if length(override.action_to_use[0].count) == 1
+      ] == ["GenericRFI_QUERYARGUMENTS", "GenericRFI_BODY", "CrossSiteScripting_BODY"]
+    ]) == 1
+    error_message = "The core rule set must count the two loopback rules and the script rule, each once."
   }
 
   assert {
     condition = length([
       for rule in aws_wafv2_web_acl.main.rule : rule
-      if rule.name == "BlockCoreBodyRule" && length(rule.action[0].block) == 1
+      if rule.name == "BlockScriptBodyRule" && length(rule.action[0].block) == 1
     ]) == 1
-    error_message = "BlockCoreBodyRule must still block while loopback redirects are counted on every route."
+    error_message = "BlockScriptBodyRule must still block while loopback redirects are counted on every route."
   }
 }

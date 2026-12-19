@@ -142,7 +142,7 @@ variable "count_generic_rfi_query_and_body" {
 }
 
 variable "file_upload_routes" {
-  description = "Routes whose request bodies are files, by method and a path_regex anchored at both ends. There the core rule set's body rules for scripts, file paths, remote files and the metadata address only count, since a file's bytes can match them by chance. Every other route still blocks on them."
+  description = "Routes whose request bodies are files, by method and a path_regex anchored at both ends. There the core rule set's script body rule only counts, since compressed file bytes can hold `</`. Every other route still blocks on it."
   type = list(object({
     method     = string
     path_regex = string
