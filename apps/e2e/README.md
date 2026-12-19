@@ -45,10 +45,20 @@ page before authentication starts.
 
 ## Calibration specs
 
-`specs/calibration-*.spec.ts` run the seeded MiniPAR calibrations through the calibration wizard
-against simulated instruments. `serial-bench/` holds the simulated serial ports, the model of the
-bench and each simulated instrument, written from the instrument's firmware. These specs skip unless
+`specs/calibration-*.spec.ts` run the seeded calibrations through the calibration wizard against
+simulated instruments. `serial-bench/` holds the simulated serial ports, the model of the bench and
+each simulated instrument, written from the instrument's firmware. These specs skip unless
 `E2E_CALIBRATION=1` is set, and each one records video even when it passes.
+
+- `calibration-minipar-par.spec.ts` runs the manual MiniPAR PAR calibration from Connect to Done.
+- `calibration-minipar-spectral.spec.ts` runs the manual spectral calibration to its rejection at
+  Review.
+- `calibration-minipar-unplug.spec.ts` pulls the MiniPAR in the middle of a run.
+- `calibration-ambit-connect.spec.ts` covers the Connect step of the Ambit factory calibration: the
+  simulated Ambit connects as the device under test, and two simulated reference MiniPARs, named
+  `Par_REF` and `Emit_LED`, connect in the `par_ref` and `emit_ref` roles. The lamp supply has no
+  simulator until the source it should follow is named, so the spec ends with the lamp's role still
+  waiting and the run unable to start.
 
 They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
 it, and the calibration sandbox that computes the fit. Prepare the database as above.
