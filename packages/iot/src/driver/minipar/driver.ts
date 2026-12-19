@@ -1,13 +1,12 @@
 /**
  * MiniPAR driver: dual-mode ESP32 serial console.
  *
- * LINE mode: a plain string command replies with raw text ending in one CRLF,
- * repeats of a reading (`par,N`) joined by `;` on that line. A refusal is
- * `error:<reason>`, or JSON carrying `error` from the spectrometer commands.
- * JSON mode: a protocol array/object
- * is sent in one write and the firmware replies with a JSON envelope of
- * `device_*` header fields plus a `sample` array, terminated by the constant
- * `7A1E3AA1` footer.
+ * LINE mode: a plain string command replies with raw text ending in one CRLF;
+ * the repeats of `par,N` and its siblings share that line, joined by `;`. A
+ * refusal is `error:<reason>`, or JSON carrying `error` from the spectrometer
+ * commands. JSON mode: a protocol array/object is sent in one write and the
+ * firmware replies with a JSON envelope of `device_*` header fields plus a
+ * `sample` array, terminated by the constant `7A1E3AA1` footer.
  */
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
