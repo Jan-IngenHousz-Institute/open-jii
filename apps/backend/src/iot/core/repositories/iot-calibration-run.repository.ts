@@ -394,7 +394,7 @@ export class IotCalibrationRunRepository {
     return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? []));
   }
 
-  /** Each calibration's write reports, oldest first. */
+  /** Each calibration's writes, oldest first. */
   private async writesByCalibration(
     db: DbOrTx,
     calibrationIds: string[],

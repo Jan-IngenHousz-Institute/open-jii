@@ -358,7 +358,7 @@ export const zCalibrationWriteResult = z.object({
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
 
-/** One write report as it arrived. The log is append-only, so a later report never rewrites an earlier one. */
+/** One write to the unit as it was reported. The log is append-only, so a later write never rewrites an earlier one. */
 export const zCalibrationWrite = z.object({
   id: z.string().guid(),
   reportedAt: z.string().datetime(),
@@ -381,7 +381,7 @@ export const zDeviceCalibration = z.object({
   writtenToDeviceAt: z.string().datetime().nullable(),
   // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
   writtenSerial: zReportedSerial.nullable(),
-  // The latest report's results; `writes` keeps every report.
+  // The latest report's results; `writes` keeps every write.
   writeResults: zCalibrationWriteResults.nullable(),
   writes: z.array(zCalibrationWrite),
   // Each applied block's first verified report, or null while none has verified it.

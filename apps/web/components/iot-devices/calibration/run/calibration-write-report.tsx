@@ -8,7 +8,7 @@ import type { CalibrationWrite } from "@repo/api/domains/iot/calibration/iot-cal
 import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 
-/** One write report as it arrived, with each block's verdict in that report. */
+/** One write as it was reported, with each block's verdict in it. */
 export function CalibrationWriteReport({ write }: { write: CalibrationWrite }) {
   const { t } = useTranslation("iot");
   const locale = useLocale();

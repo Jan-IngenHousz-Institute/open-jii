@@ -1722,7 +1722,8 @@ export const deviceCalibrations = pgTable(
   ],
 );
 
-// Append-only: one row per write report, never updated or deleted by the app.
+// Append-only: one row per write to the unit, never updated or deleted by the app. A report
+// that only brings a write's check readings adds no row.
 export const deviceCalibrationWrites = pgTable(
   "device_calibration_writes",
   {
