@@ -6,8 +6,9 @@ import type { SerialBench } from "./serial-bench.ts";
 
 const PROMPT_TIMEOUT_MS = 30_000;
 const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
+const RAIL_LABEL = "This session";
 /** Everything but the session rail, which lists every step's words from the moment a procedure is picked. */
-const OUTSIDE_RAIL = 'xpath=//*[not(ancestor-or-self::aside[@aria-label="Configuration"])]';
+const OUTSIDE_RAIL = `xpath=//*[not(ancestor-or-self::aside[@aria-label="${RAIL_LABEL}"])]`;
 
 /** The calibration wizard as an operator at the bench sees it. */
 export class CalibrationWizardPage {
@@ -18,7 +19,10 @@ export class CalibrationWizardPage {
     await this.page.goto(`/${locale}/platform/devices`);
 
     // The device overview page logs a hydration error, so the tab is opened by its address.
-    const devicePath = await this.page.getByRole("link", { name: deviceName }).getAttribute("href");
+    // Reading an attribute runs no locator handler, so the visibility check clears the prompts first.
+    const deviceLink = this.page.getByRole("link", { name: deviceName });
+    await expect(deviceLink).toBeVisible();
+    const devicePath = await deviceLink.getAttribute("href");
     if (devicePath === null) {
       throw new Error(`${deviceName} has no link on the device list`);
     }
@@ -61,6 +65,8 @@ export class CalibrationWizardPage {
 
   /** Waits for an operator prompt in the step panel, where it shows once its step is reached. */
   async waitForPrompt(prompt: string | RegExp): Promise<void> {
+    // The scope filters nothing under a label the rail does not carry, so a renamed rail fails here.
+    await expect(this.page.getByRole("complementary", { name: RAIL_LABEL })).toBeVisible();
     const inStepPanel = this.page.getByText(prompt).and(this.page.locator(OUTSIDE_RAIL));
     await expect(inStepPanel.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
   }
