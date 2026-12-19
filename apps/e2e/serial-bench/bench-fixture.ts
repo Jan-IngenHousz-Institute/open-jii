@@ -29,10 +29,12 @@ async function attachSerialBench(page: Page): Promise<SerialBench> {
   await page.addInitScript({ content: serialStandInScript() });
 
   // The cookie banner and the passkey prompt open over a page a moment after it loads.
-  await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), (button) =>
+  // Playwright tries handlers in the order they were added, and the prompt is a modal that
+  // blocks a click on the banner, so the prompt's handler goes first.
+  await page.addLocatorHandler(page.getByRole("button", { name: "Not now" }), (button) =>
     button.click(),
   );
-  await page.addLocatorHandler(page.getByRole("button", { name: "Not now" }), (button) =>
+  await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), (button) =>
     button.click(),
   );
 
