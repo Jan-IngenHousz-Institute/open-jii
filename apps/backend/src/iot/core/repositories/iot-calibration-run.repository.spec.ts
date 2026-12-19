@@ -381,7 +381,7 @@ describe("IotCalibrationRunRepository", () => {
       expect(again.value.blockWrittenAt).toEqual(first.value.blockWrittenAt);
     });
 
-    // The caller checks before its other lookups; an approval can land in between.
+    // An approval can supersede the row after it was read and before it is locked.
     it("refuses a report on a calibration superseded before the row was locked", async () => {
       const approved = await approveTwoBlocks();
       await approveTwoBlocks();
@@ -406,7 +406,7 @@ describe("IotCalibrationRunRepository", () => {
       expect(stored.value?.writtenToDeviceAt).toBeNull();
     });
 
-    // The wizard reports a write as it lands and again with the check's readings.
+    // A write's check readings arrive in a later report of the same write.
     it("logs a write and its check as one entry, and a later write as its own", async () => {
       const approved = await approveTwoBlocks();
       const both = { par: { verified: true }, led: { verified: true } };
