@@ -829,7 +829,8 @@
         "reportedAt": "Reported {{date}}",
         "reportedBy": "Reported {{date}} by {{name}}",
         "reportSerial": "Serial <serial>{{serial}}</serial>",
-        "reportSerialNone": "No serial reported"
+        "reportSerialNone": "No serial reported",
+        "superseded": "A later approval on this device replaced these coefficients on {{date}}, so they can no longer be written."
       },
       "cta": {
         "calibrate": "Calibrate",

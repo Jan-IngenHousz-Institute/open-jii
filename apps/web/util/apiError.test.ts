@@ -122,26 +122,36 @@ describe("describeApiError", () => {
   }
 
   it("reads a listed code with values that parse as the code's sentence", () => {
-    expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate())).toEqual({
+    expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate(), "en-US")).toEqual({
       kind: "reason",
       text: "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1",
+    });
+  });
+
+  it("prints a time among the values the way the page prints times", () => {
+    const supersededAt = "2026-09-02T08:00:00.000Z";
+    const error = refusal("CALIBRATION_SUPERSEDED", { supersededAt });
+
+    expect(describeApiError(error, translate(), "de-DE")).toEqual({
+      kind: "reason",
+      text: `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("de-DE")}`,
     });
   });
 
   it("reads a listed code whose values do not parse as the server's message", () => {
     const error = refusal("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:AA:93:B0" });
 
-    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({ kind: "message", text: "Wrong unit" });
   });
 
   it("reads an unlisted code as the server's message", () => {
     const error = refusal("EXPERIMENT_INVALID_STATE", serials);
 
-    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({ kind: "message", text: "Wrong unit" });
   });
 
   it("reads an error that is not from the API as its own message", () => {
-    expect(describeApiError(new Error("Port closed"), translate())).toEqual({
+    expect(describeApiError(new Error("Port closed"), translate(), "en-US")).toEqual({
       kind: "message",
       text: "Port closed",
     });

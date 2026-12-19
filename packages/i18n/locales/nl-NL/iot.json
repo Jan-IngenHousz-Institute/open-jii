@@ -829,7 +829,8 @@
         "reportedAt": "Gemeld op {{date}}",
         "reportedBy": "Gemeld op {{date}} door {{name}}",
         "reportSerial": "Serienummer <serial>{{serial}}</serial>",
-        "reportSerialNone": "Geen serienummer gemeld"
+        "reportSerialNone": "Geen serienummer gemeld",
+        "superseded": "Een latere goedkeuring op dit apparaat heeft deze coëfficiënten op {{date}} vervangen, dus ze kunnen niet meer worden geschreven."
       },
       "cta": {
         "calibrate": "Kalibreren",

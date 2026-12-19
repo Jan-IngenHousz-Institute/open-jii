@@ -79,6 +79,7 @@ export function CalibrationRunDetail({
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
+  const isSuperseded = applied !== undefined && applied.supersededAt !== null;
 
   async function approve() {
     try {
@@ -178,7 +179,7 @@ export function CalibrationRunDetail({
         </div>
       );
     }
-    if (isUnwritten && onWriteToDevice !== undefined) {
+    if (isUnwritten && !isSuperseded && onWriteToDevice !== undefined) {
       return (
         <Button type="button" size="sm" onClick={writeToDevice}>
           {t("iot.calibration.run.writeToDevice")}

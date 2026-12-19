@@ -1111,6 +1111,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText(unitMismatchSentence)).toBeInTheDocument();
     });
 
+    it("says when reporting a write is refused because a later approval replaced it", async () => {
+      const supersededAt = "2026-09-02T08:00:00.000Z";
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        status: 409,
+        body: {
+          ...refusal("CALIBRATION_SUPERSEDED", "Superseded", { supersededAt }),
+          code: "CONFLICT",
+          status: 409,
+        },
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      await writeToDevice();
+
+      expect(
+        await screen.findByText(
+          `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("en-US")}`,
+        ),
+      ).toBeInTheDocument();
+    });
+
     it("shows another error's message as it is", async () => {
       attachMiniPar([420, 150, 8.33]);
       server.mount(contract.iot.createCalibrationRun, {

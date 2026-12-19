@@ -313,7 +313,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t));
+      setSubmitError(describeApiError(error, t, locale));
     } finally {
       setIsSubmitting(false);
     }
@@ -413,7 +413,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(describeApiError(error, t));
+      setReportError(describeApiError(error, t, locale));
       return false;
     }
   }

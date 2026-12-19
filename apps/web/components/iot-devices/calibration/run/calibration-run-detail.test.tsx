@@ -290,6 +290,26 @@ describe("CalibrationRunDetail", () => {
       ).toBeNull();
     });
 
+    // The device runs on the approval that replaced this one.
+    it("offers nothing to write once a later approval superseded the calibration", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [
+          createDeviceCalibration({
+            runId: RUN_ID,
+            writtenToDeviceAt: null,
+            supersededAt: "2026-09-02T08:00:00.000Z",
+          }),
+        ],
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.run.superseded")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
     // A calibration counts as written only once every block it applied is confirmed.
     it("still offers the write after a report in which a block failed", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });

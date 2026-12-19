@@ -69,6 +69,18 @@ type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["rea
 /** A sentence the app wrote for a reason code, or the server's own message. */
 export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
 
+const zIsoDateTime = z.string().datetime();
+
+/** A time among a reason's values reads the way the page prints every other time. */
+function localizeReasonValues(values: Record<string, unknown>, locale: string) {
+  return Object.fromEntries(
+    Object.entries(values).map(([field, value]) => {
+      const time = zIsoDateTime.safeParse(value);
+      return [field, time.success ? new Date(time.data).toLocaleString(locale) : value];
+    }),
+  );
+}
+
 /**
  * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
@@ -77,6 +89,7 @@ export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message";
 export function describeApiError(
   error: unknown,
   t: ReturnType<typeof useTranslation>["t"],
+  locale: string,
 ): ApiErrorText {
   const parsed = parseApiError(error);
 
@@ -84,7 +97,7 @@ export function describeApiError(
     const values = REASON_CODES[parsed.code].safeParse(parsed.details);
     if (values.success) {
       const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
+      return { kind: "reason", text: t(key, localizeReasonValues(values.data, locale)) };
     }
   }
 

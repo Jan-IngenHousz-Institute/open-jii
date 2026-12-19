@@ -2,7 +2,7 @@
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { useLocale } from "@/hooks/useLocale";
-import { CheckCircle2, CircleDashed } from "lucide-react";
+import { CheckCircle2, CircleDashed, History } from "lucide-react";
 
 import type {
   CalibrationWrite,
@@ -96,10 +96,22 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     );
   }
 
+  function renderSuperseded(supersededAt: string) {
+    return (
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <History className="size-4 shrink-0" aria-hidden />
+        {t("iot.calibration.run.superseded", {
+          date: new Date(supersededAt).toLocaleString(locale),
+        })}
+      </p>
+    );
+  }
+
   return (
     <PanelCard title={t("iot.calibration.run.writeTitle")}>
       <div className="space-y-4">
         {renderStatus()}
+        {applied.supersededAt !== null && renderSuperseded(applied.supersededAt)}
         {hasReports && <ul className="space-y-1">{blocks.map(renderBlock)}</ul>}
         {hasReports && (
           <div className="space-y-3">

@@ -829,7 +829,8 @@
         "reportedAt": "Gemeldet am {{date}}",
         "reportedBy": "Gemeldet am {{date}} von {{name}}",
         "reportSerial": "Seriennummer <serial>{{serial}}</serial>",
-        "reportSerialNone": "Keine Seriennummer gemeldet"
+        "reportSerialNone": "Keine Seriennummer gemeldet",
+        "superseded": "Eine spätere Freigabe auf diesem Gerät hat diese Koeffizienten am {{date}} ersetzt, daher können sie nicht mehr geschrieben werden."
       },
       "cta": {
         "calibrate": "Kalibrieren",

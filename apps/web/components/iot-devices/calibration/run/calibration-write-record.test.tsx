@@ -165,4 +165,21 @@ describe("CalibrationWriteRecord", () => {
     expect(screen.queryByText("iot.calibration.run.reportedBy")).toBeNull();
     expect(profile.called).toBe(false);
   });
+
+  it("says a later approval replaced a superseded calibration", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({ supersededAt: "2026-09-02T08:00:00.000Z" })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.superseded")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+  });
+
+  it("says nothing about a replacement while the calibration is in force", () => {
+    render(<CalibrationWriteRecord applied={createDeviceCalibration()} />);
+
+    expect(screen.queryByText("iot.calibration.run.superseded")).toBeNull();
+  });
 });
