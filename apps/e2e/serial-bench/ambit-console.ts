@@ -56,9 +56,36 @@ const LED_OFF_MAX_LEVEL = 3;
 /** The leaf temperature a plotted sample carries; the bench has no leaf to warm. */
 const LEAF_TEMPERATURE_C = 25;
 
-/** Built under the commit's date, which `__DATE__` prints as "Mmm dd yyyy". */
-const FIRMWARE_DATE = "Oct 06 2026";
-const SKETCH_SIZE = 1_048_576;
+/**
+ * The commit's date stands in for the build's, in `__DATE__`'s form: the month, the day padded
+ * with a space to two characters, and the year.
+ */
+const FIRMWARE_DATE = "Oct  6 2026";
+/** ambit-fw-v1.4.0.bin, 449,712 bytes, as the release commit's message records. */
+const SKETCH_SIZE = 449_712;
+/** Placeholder: the MLX90632's EEPROM constants, which the bench does not model. */
+const MLX_COEFFICIENTS = Array.from({ length: 14 }, () => 0);
+
+/**
+ * What the ESP32-C3's ROM prints over a UART bridge when esp_restart() resets it, before the
+ * firmware runs. The reset reason is the one the firmware's bench notes record for
+ * esp_restart(); the addresses and load lengths are placeholders.
+ */
+const ROM_LOG = [
+  "ESP-ROM:esp32c3-api1-20210207",
+  "Build:Feb  7 2021",
+  "rst:0x3 (RTC_SW_SYS_RST),boot:0xc (SPI_FAST_FLASH_BOOT)",
+  "Saved PC:0x40380000",
+  "SPIWP:0xee",
+  "mode:DIO, clock div:1",
+  "load:0x3fcd5810,len:0x438",
+  "load:0x403cc710,len:0x91c",
+  "load:0x403ce710,len:0x25b0",
+  "entry 0x403cc710",
+]
+  .map((line) => `${line}\n`)
+  .join("");
+const ROM_LOG_MS = 30;
 
 /** Verbs a v1.4.0 release build knows. Those not answered below fail loudly rather than guess. */
 const KNOWN_VERBS = new Set([
@@ -441,12 +468,12 @@ export class AmbitConsole implements SimulatedUnit {
     return [...plotted, { afterMs: 0, text: "Done\r\n" }];
   }
 
-  /** ESP.restart(): the boot prints what load_info_from_nvs(true) reads back. */
+  /** ESP.restart(): the ROM log, then the boot prints what load_info_from_nvs(true) reads back. */
   private reboot(): ReplySegment[] {
     this.ledLevel = 0;
     const macDigits = this.truth.mac.split(":").reverse().join("").toLowerCase();
     const channels = this.baseline.join("\t");
-    const mlx = Array.from({ length: 14 }, () => "0\t").join("");
+    const mlx = MLX_COEFFICIENTS.map((coefficient) => `${coefficient}\t`).join("");
 
     const dump = [
       "BOOT\r\n",
@@ -460,7 +487,10 @@ export class AmbitConsole implements SimulatedUnit {
       `FW: ${FIRMWARE_VERSION}\n`,
     ].join("");
 
-    return [{ afterMs: BOOT_DELAY_MS, text: dump }];
+    return [
+      { afterMs: ROM_LOG_MS, text: ROM_LOG },
+      { afterMs: BOOT_DELAY_MS, text: dump },
+    ];
   }
 
   /** ojii::poll(): a string-aware count of braces and brackets, carriage returns dropped. */

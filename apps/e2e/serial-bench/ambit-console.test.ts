@@ -206,7 +206,7 @@ describe("AmbitConsole", () => {
     expect(answer(unit, "arrun1,0,1\n")).toBe("ERROR arrun1 -2\nDone\r\n");
   });
 
-  it("reboots into the dump that carries its stored gains, baseline and MAC", () => {
+  it("reboots into the ROM log, then the dump that carries its stored gains, baseline and MAC", () => {
     const { unit } = unitOnBench();
     answer(unit, "set_spec, 1.1893\n");
     answer(unit, "set_act, 0.4200\n");
@@ -215,13 +215,15 @@ describe("AmbitConsole", () => {
     const reply = unit.receive("reboot\n");
     const dump = reply.map((segment) => segment.text).join("");
 
-    expect(reply[0]?.afterMs).toBe(250);
-    expect(dump).toMatch(/^BOOT\r\n\d+\r\nMetadata: /);
+    expect(reply.map(({ afterMs }) => afterMs)).toEqual([30, 250]);
+    expect(dump).toMatch(
+      /^ESP-ROM:esp32c3-[^\n]*\n(?:.*\n)*?entry 0x[0-9a-f]+\nBOOT\r\n\d+\r\nMetadata: /,
+    );
     expect(dump).toContain(
       "Calibration: Name:AmbitV003\tActinic:0.420000\tSpec:1.189300\tEmit:1.000000\tSun:1.000000\tTemp_offset:0.000000\tTemp_slope:1.000000\n",
     );
     expect(dump).toContain("Calibration: ADPD: 120\t80\t15\t22\t9\t4\n");
-    expect(dump).toContain("FW: MAC:f5e4d3c2b1a0\t");
+    expect(dump).toContain("FW: MAC:f5e4d3c2b1a0\tSize:449712\tDate:Oct  6 2026\n");
     expect(dump.endsWith("FW: 1.4.0\n")).toBe(true);
   });
 
