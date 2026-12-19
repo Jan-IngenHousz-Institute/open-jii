@@ -11,7 +11,10 @@
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import { collectReply, parseOpenJiiEnvelope } from "../../utils/framing/openjii-envelope.ts";
-import type { RxCollectorHooks } from "../../utils/framing/openjii-envelope.ts";
+import type {
+  CollectReplyOptions,
+  RxCollectorHooks,
+} from "../../utils/framing/openjii-envelope.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
@@ -19,6 +22,9 @@ import { MINIPAR_COMMANDS } from "./commands.ts";
 import { MINIPAR_FRAMING } from "./config.ts";
 import type { MiniParDriverConfig } from "./config.ts";
 import type { MiniParStreamEvents } from "./interface.ts";
+
+/** Lines a spectrometer command prints before its reply when it re-probes or starts the chip. */
+const DIAGNOSTIC_LINE = /^\[(?:spectrometer-debug|as7343-init|as7343-debug)\]/;
 
 export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
   override readonly family: SensorFamily = "minipar";
@@ -65,17 +71,32 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     },
   };
 
-  /** Buffer until `isComplete`; at the timeout, resolve what arrived or reject when nothing did. */
-  private collect(isComplete: (buffer: string) => boolean, timeoutMs: number): Promise<string> {
-    return collectReply(this.rxHooks, { isComplete, timeoutMs });
+  private collect(options: Omit<CollectReplyOptions, "quietMs">): Promise<string> {
+    return collectReply(this.rxHooks, options);
+  }
+
+  /** The reply's lines, without blank lines and the firmware's diagnostic lines. */
+  private replyLines(text: string): string[] {
+    return text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !DIAGNOSTIC_LINE.test(line));
+  }
+
+  private isLineReplyComplete(buffer: string): boolean {
+    const endedLines = buffer.slice(0, buffer.lastIndexOf("\n") + 1);
+    return this.replyLines(endedLines).length > 0;
   }
 
   /**
-   * The reason of a JSON refusal: `error` at the top level or one level down,
-   * in the whole reply or in any of its `;`-joined repeats.
+   * The firmware's reason when the reply or any of its `;`-joined repeats is a
+   * refusal: `error:<reason>`, or JSON carrying `error` at the top level or one
+   * level down.
    */
-  private jsonRefusalReason(text: string): string | undefined {
-    for (const part of text.split(";")) {
+  private refusalOf(text: string): string | undefined {
+    for (const part of text.split(";").map((p) => p.trim())) {
+      if (part.startsWith("error:")) return part;
+
       const reason = this.jsonErrorOf(part);
       if (reason !== undefined) return reason;
     }
@@ -116,21 +137,17 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
 
         if (typeof command === "string") {
           await this.transport.send(`${command.trim()}${MINIPAR_FRAMING.LINE_ENDING}`);
-          const reply = await this.collect(
-            (buffer) => /[^\s]\r?\n/.test(buffer),
-            options?.timeoutMs ?? this.defaultTimeoutMs,
-          );
-          const text = reply
-            .split("\n")
-            .map((l) => l.trim())
-            .filter((l) => l.length > 0)
-            .join("\n");
+          // Every LINE reply ends in CRLF, so a buffer without one at the timeout
+          // is a reply cut short, not a whole one.
+          const reply = await this.collect({
+            isComplete: (buffer) => this.isLineReplyComplete(buffer),
+            timeoutMs: options?.timeoutMs ?? this.defaultTimeoutMs,
+            strictTimeout: true,
+          });
+          const text = this.replyLines(reply).join("\n");
           void this.emitter.emit("receivedLine", text);
-          if (text.startsWith("error:")) {
-            throw new Error(`MiniPAR replied ${text}`);
-          }
 
-          const refusal = this.jsonRefusalReason(text);
+          const refusal = this.refusalOf(text);
           if (refusal !== undefined) {
             throw new Error(`MiniPAR replied ${refusal}`);
           }
@@ -139,10 +156,10 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
 
         // JSON protocol: one write, envelope + footer reply.
         await this.transport.send(`${JSON.stringify(command)}${MINIPAR_FRAMING.LINE_ENDING}`);
-        const reply = await this.collect(
-          (buffer) => parseOpenJiiEnvelope(buffer) !== null,
-          options?.timeoutMs ?? this.protocolTimeoutMs,
-        );
+        const reply = await this.collect({
+          isComplete: (buffer) => parseOpenJiiEnvelope(buffer) !== null,
+          timeoutMs: options?.timeoutMs ?? this.protocolTimeoutMs,
+        });
         const envelope = parseOpenJiiEnvelope(reply);
         if (!envelope) {
           void this.emitter.emit("parseError", { line: reply, error: "incomplete envelope" });
