@@ -19,10 +19,6 @@ FAILED_COLLECTORS_DETAIL = "failed_collectors"
 # threshold: the centrum pipeline runs on different schedules per environment
 GOLD_AGE_METRIC = "GoldMaterializationAgeMinutes"
 
-# Minutes since the public metrics tables were last computed. A fixed
-# threshold works here: the scheduler runs hourly everywhere.
-METRICS_AGE_METRIC = "MetricsPipelineAgeMinutes"
-
 STALE_EXPERIMENTS_METRIC = "StaleExperimentsCount"
 SILENT_DEVICES_METRIC = "SilentDevicesCount"
 INGEST_BAD_PAYLOAD_RATE_METRIC = "IngestBadPayloadRate"

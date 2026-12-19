@@ -67,8 +67,8 @@ export const zMetricsCaption = z.discriminatedUnion("kind", [
 /**
  * Everything here is pre-aggregated and anonymous; this payload is the public
  * disclosure boundary and must contain exactly what the public UI renders.
- * `hero` is null and the arrays are empty until the metrics pipeline has
- * produced its first refresh.
+ * `hero` is null and the arrays are empty until the metrics are first
+ * computed.
  */
 export const zPublicMetricsResponse = z.object({
   hero: zMetricsHero.nullable(),

@@ -1363,27 +1363,13 @@ metrics:
     id: metrics-mv-freshness
     name: Public numbers age
     family: observability
-    area: lakehouse
     source: dbx
     phase: P2
-    active: true
-    slots: [alert, dashboard]
-    severity: warning
-    signal:
-      namespace: OpenJII/Data
-      metric: MetricsPipelineAgeMinutes
-      stat: Maximum
-      unit: minutes
-      dimensions: { Environment: "${ENVIRONMENT}" }
-    baseline: { method: threshold, max: 90 }
-    runbook: docs/runbooks/metrics-mv-freshness.md
+    active: false
+    slots: []
     notes: >
-      Minutes since computed_at on the public metrics tables, read from the tables
-      themselves rather than from run state, so an update that succeeded and wrote nothing
-      still reads as stale. The scheduler runs hourly, as often as the backend reads the
-      figures, so 90 minutes means the last update did not land. Publicly visible, but a
-      stale number is not a down site or lost data, so a warning: someone today, not
-      someone now.
+      Retired with the metrics pipeline's schedule. The public numbers come from the serving
+      store's metrics views, whose age store-metrics-age watches.
 
   # Client-side observability (PostHog)
   - num: 42

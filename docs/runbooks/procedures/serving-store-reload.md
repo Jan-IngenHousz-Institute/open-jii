@@ -355,9 +355,8 @@ a small experiment only adds small parts, which reads handle.
 
 The platform metrics views (`store.metrics_*`, from migration 0010) recount the store at seven
 minutes past each hour and show that count until the next. After a reload they still show what
-their last refresh read, which may have been an empty or half-loaded store. Before comparing them
-with the warehouse's metrics or widening a store flag, refresh them once the reload, and the merge a
-full or large one needs, has finished.
+their last refresh read, which may have been an empty or half-loaded store. The public page reads
+them, so refresh them once the reload, and the merge a full or large one needs, has finished.
 
 As the admin, in a `clickhouse-client` started with `--receive_timeout=3600`, note the time with
 `SELECT now()`. Then refresh the views in chain order, waiting for each:
@@ -403,7 +402,7 @@ WHERE database = 'store' AND startsWith(view, 'metrics_')
   AND (last_success_time IS NULL OR last_success_time < '<the time you noted>' OR exception != '');
 ```
 
-Only then compare the metrics or widen a store flag.
+Only then do the views count the reloaded rows.
 
 `test_serving_store_metrics.py` runs both blocks against the test store and holds the first to the
 views the store module lists. CI runs it only when `apps/data` changes, so run it yourself after
