@@ -113,7 +113,6 @@ export class RorOrganizationsService {
         this.logger.error({
           msg: "ROR search failed",
           operation: "searchRor",
-          query,
           error: getAxiosErrorMessage(error),
         });
         await this.writeCache(`${SEARCH_FAILED_PREFIX}${query}`, true, FAILURE_TTL_MS);

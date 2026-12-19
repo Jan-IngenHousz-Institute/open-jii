@@ -85,7 +85,7 @@ import {
   UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
-  OrcidImport,
+  TrustedProfileWrite,
   UserProfileMetadata,
   SoleAdminResource,
   SoleOwnedOrganization,
@@ -790,25 +790,24 @@ export class UserRepository {
 
   /**
    * Run it inside `transaction`: a first profile also names the personal org after it, and a
-   * failed rename must roll the profile back. `imported` is for an ORCID import only, which
-   * writes only to an existing, active profile while the ORCID connection it read through is
-   * still there.
+   * failed rename must roll the profile back. `trusted` is an ORCID import or a ROR pick; either
+   * writes only to an existing, active profile, and an import only while the ORCID connection it
+   * read through is still there.
    */
   async createOrUpdateUserProfile(
     tx: DbOrTx,
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
-    imported?: OrcidImport,
+    trusted?: TrustedProfileWrite,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
     const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
-    const importedColumns = imported
-      ? {
-          orcidImportedAt: imported.orcidImportedAt,
-          ...(imported.affiliationRor !== undefined
-            ? { affiliationRor: imported.affiliationRor }
-            : {}),
-        }
-      : {};
+    const imported = trusted && "orcidId" in trusted ? trusted : undefined;
+    const picked = trusted && "rorId" in trusted ? trusted : undefined;
+    const trustedRor = imported ? imported.affiliationRor : picked?.rorId;
+    const trustedColumns = {
+      ...(imported ? { orcidImportedAt: imported.orcidImportedAt } : {}),
+      ...(trustedRor !== undefined ? { affiliationRor: trustedRor } : {}),
+    };
     if (imported) {
       // Held until the import commits, so a disconnect cannot land between this check and it.
       const connection = await tx
@@ -844,17 +843,17 @@ export class UserRepository {
       // A list sent with the list its edit started from is written only while that is still
       // the stored one, order included.
       const affiliationRor =
-        fields.affiliation !== undefined && imported?.affiliationRor === undefined
+        fields.affiliation !== undefined && trustedRor === undefined
           ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
           : {};
       const updated = await tx
         .update(profiles)
-        .set({ ...fields, ...affiliationRor, ...importedColumns })
+        .set({ ...fields, ...affiliationRor, ...trustedColumns })
         .where(
           and(
             eq(profiles.userId, userId),
             isNull(profiles.deletedAt),
-            imported ? eq(profiles.activated, true) : undefined,
+            trusted ? eq(profiles.activated, true) : undefined,
             fields.researchInterests !== undefined && expectedResearchInterests !== undefined
               ? eq(profiles.researchInterests, expectedResearchInterests)
               : undefined,
@@ -876,12 +875,15 @@ export class UserRepository {
         if (imported && current[0].activated !== true) {
           throw AppError.forbidden("A deactivated profile cannot import from ORCID");
         }
+        if (picked && current[0].activated !== true) {
+          throw AppError.forbidden("A deactivated profile cannot change its affiliation");
+        }
         throw AppError.conflict(
           "The list was changed since this edit started, so the change was not saved",
         );
       }
     } else {
-      if (imported) {
+      if (trusted) {
         throw AppError.notFound("User profile not found", ErrorCodes.USER_PROFILE_NOT_FOUND);
       }
       const { firstName, lastName } = fields;
@@ -891,7 +893,7 @@ export class UserRepository {
 
       await tx.insert(profiles).values({
         ...fields,
-        ...importedColumns,
+        ...trustedColumns,
         firstName,
         lastName,
         userId,
