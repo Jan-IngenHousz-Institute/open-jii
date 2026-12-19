@@ -319,7 +319,9 @@ describe("CalibrationRunDetail", () => {
             runId: RUN_ID,
             writtenToDeviceAt: null,
             writeResults: { par: { verified: false, error: "timeout" } },
-            writes: [{ ...VERIFIED_REPORT, results: { par: { verified: false, error: "timeout" } } }],
+            writes: [
+              { ...VERIFIED_REPORT, results: { par: { verified: false, error: "timeout" } } },
+            ],
             blockWrittenAt: { par: null },
           }),
         ],

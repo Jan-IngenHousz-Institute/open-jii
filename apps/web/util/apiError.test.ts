@@ -141,13 +141,19 @@ describe("describeApiError", () => {
   it("reads a listed code whose values do not parse as the server's message", () => {
     const error = refusal("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:AA:93:B0" });
 
-    expect(describeApiError(error, translate(), "en-US")).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "Wrong unit",
+    });
   });
 
   it("reads an unlisted code as the server's message", () => {
     const error = refusal("EXPERIMENT_INVALID_STATE", serials);
 
-    expect(describeApiError(error, translate(), "en-US")).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "Wrong unit",
+    });
   });
 
   it("reads an error that is not from the API as its own message", () => {
