@@ -358,6 +358,16 @@ export const zCalibrationWriteResult = z.object({
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
 
+/** One write report as it arrived. The log is append-only, so a later report never rewrites an earlier one. */
+export const zCalibrationWrite = z.object({
+  id: z.string().guid(),
+  reportedAt: z.string().datetime(),
+  // Null for a write recorded before reports named who made them.
+  reportedBy: z.string().guid().nullable(),
+  reportedSerial: zReportedSerial.nullable(),
+  results: zCalibrationWriteResults,
+});
+
 export const zDeviceCalibration = z.object({
   id: z.string().guid(),
   deviceId: z.string().guid(),
@@ -367,10 +377,15 @@ export const zDeviceCalibration = z.object({
   approvedBy: z.string().guid(),
   validFrom: z.string().datetime(),
   supersededAt: z.string().datetime().nullable(),
+  // Set by the report in which the last applied block verified, and fixed from then on.
   writtenToDeviceAt: z.string().datetime().nullable(),
   // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
   writtenSerial: zReportedSerial.nullable(),
+  // The latest report's results; `writes` keeps every report.
   writeResults: zCalibrationWriteResults.nullable(),
+  writes: z.array(zCalibrationWrite),
+  // Each applied block's first verified report, or null while none has verified it.
+  blockWrittenAt: z.record(zCoefficientName, z.string().datetime().nullable()),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),
   createdAt: z.string().datetime(),
@@ -608,6 +623,7 @@ export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
+export type CalibrationWrite = z.infer<typeof zCalibrationWrite>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
 export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;
