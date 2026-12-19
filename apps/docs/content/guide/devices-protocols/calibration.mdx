@@ -98,9 +98,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    that device, then select **Write**. For a MiniPAR, or an Ambit that did not
    report its serial, the confirmation says the platform could not check it. **Write** writes each
    approved block and confirms it by reading it back. A block that is not
-   confirmed may have reached the device in part, so run the calibration again
-   before trusting the device. **Finish without writing** leaves the
-   coefficients approved on record only.
+   confirmed may have reached the device in part, so do not trust the device
+   until it is written again: the session counts as written only once every
+   block is confirmed, and until then its record offers **Write to device**.
+   **Finish without writing** leaves the coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and confirmed on the
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
@@ -120,12 +121,17 @@ device**, or were **Written but not confirmed**. The device's overview has a
 Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the review and any write.
 Opening a session that is still waiting for a decision gives you **Approve** and
-**Reject**. A session that was approved but never written offers **Write to
-device**, so you can write it later from the bench. That session runs the same
-serial check: **Continue** stays disabled while the unit on the port reports another
-serial, and the write asks you to confirm. Under **Written to the device**, a
-written session shows the serial the written unit reported, or that it reported
-none.
+**Reject**. A session that was approved but not yet written, or whose write
+left a block unconfirmed, offers **Write to device**, so you can write it later
+from the bench. That session runs the same serial check: **Continue** stays
+disabled while the unit on the port reports another serial, and the write asks
+you to confirm. A session counts as written once every block it approved is
+confirmed, at the time of the write that confirmed the last of them. Under
+**Written to the device**, a written session shows the serial the written unit
+reported, or that it reported none. The same section lists every write of the
+session, oldest first, with its time, who made it, the serial the unit reported
+and each block's result, and gives each block the time it was first confirmed or
+says it is not written yet.
 
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
