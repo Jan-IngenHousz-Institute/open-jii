@@ -207,7 +207,8 @@ export const NOTIFICATION_TYPES = {
   calibration_run_awaiting_approval: {
     category: "devices_and_calibration",
     channels: { email: "preference" },
-    params: calibration,
+    // Every manager hears of the run, but only those who can open the calibration get its name.
+    params: calibration.extend({ definitionName: z.string().optional() }),
   },
   calibration_run_approved: {
     category: "devices_and_calibration",

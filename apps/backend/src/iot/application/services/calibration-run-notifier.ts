@@ -54,20 +54,35 @@ export class CalibrationRunNotifier {
       return;
     }
 
-    const dispatched = await this.notifications.dispatch({
-      type: "calibration_run_awaiting_approval",
-      recipientIds: adminIds.value,
-      actorId: run.requestedBy,
-      resource: { type: "device", id: run.deviceId },
-      params: labels,
-    });
-    if (dispatched.isFailure()) {
-      this.logger.error({
-        msg: "Failed to notify the device's managers, the run was still recorded",
-        ...context,
-        error: dispatched.error,
-      });
-    }
+    // Every manager has to hear of the run to approve it, but the calibration's name is
+    // only for those who can open it.
+    const readers = await this.calibrationReaders(adminIds.value, run.definitionId, context);
+    const audiences = [
+      { recipientIds: adminIds.value.filter((id) => readers.has(id)), params: labels },
+      {
+        recipientIds: adminIds.value.filter((id) => !readers.has(id)),
+        params: { deviceName: labels.deviceName },
+      },
+    ].filter(({ recipientIds }) => recipientIds.length > 0);
+
+    await Promise.all(
+      audiences.map(async ({ recipientIds, params }) => {
+        const dispatched = await this.notifications.dispatch({
+          type: "calibration_run_awaiting_approval",
+          recipientIds,
+          actorId: run.requestedBy,
+          resource: { type: "device", id: run.deviceId },
+          params,
+        });
+        if (dispatched.isFailure()) {
+          this.logger.error({
+            msg: "Failed to notify the device's managers, the run was still recorded",
+            ...context,
+            error: dispatched.error,
+          });
+        }
+      }),
+    );
   }
 
   async runReviewed(
@@ -123,6 +138,33 @@ export class CalibrationRunNotifier {
         error: dispatched.error,
       });
     }
+  }
+
+  /** A failed check names the calibration to nobody, since the run still has to reach them. */
+  private async calibrationReaders(
+    userIds: string[],
+    definitionId: string,
+    context: ReturnType<typeof logContext>,
+  ): Promise<Set<string>> {
+    const readable = await Promise.all(
+      userIds.map(async (userId) => {
+        const decision = await this.authz.can(userId, {
+          resourceType: "calibration_definition",
+          resourceId: definitionId,
+          action: "read",
+        });
+        return decision.allow ? [userId] : [];
+      }),
+    ).catch((error: unknown) => {
+      this.logger.error({
+        msg: "Could not check who can open the calibration, its name was left out",
+        ...context,
+        error,
+      });
+      return [];
+    });
+
+    return new Set(readable.flat());
   }
 
   private async labels(runId: string, context: ReturnType<typeof logContext>) {

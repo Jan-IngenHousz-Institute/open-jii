@@ -43,7 +43,11 @@ export function ListCalibrationDefinitions() {
   const createDefinition = useCallback(() => {
     if (isCreating) return;
     const taken = (definitions.data ?? []).map((definition) => definition.name);
-    create({ ...starterDefinition("minipar"), name: untitledCalibrationName(taken) });
+    create({
+      ...starterDefinition("minipar"),
+      name: untitledCalibrationName(taken),
+      visibility: "private",
+    });
   }, [create, definitions.data, isCreating]);
 
   // The create action sits in the page header, as on every library page, and reaches
