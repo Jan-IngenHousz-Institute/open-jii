@@ -8,7 +8,7 @@ import {
   createIotDevice,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor, within } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1102,6 +1102,36 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
       expect(reportSpy.called).toBe(false);
       expect(device.sent).not.toContain("get_cal_par");
+    });
+
+    it("stops offering the write when a later read of the procedure is refused", async () => {
+      attachMiniPar([]);
+      const queryClient = createTestQueryClient();
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+
+      server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      await act(() => queryClient.refetchQueries());
+
+      expect(
+        await screen.findByText("iot.calibration.write.procedureUnreadable"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
   });
 

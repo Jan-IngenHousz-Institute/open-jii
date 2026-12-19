@@ -187,6 +187,8 @@ export function CalibrationWizard({
   const hasDefinition = definition.data !== undefined;
   // A write is checked against the procedure, so a session opened only to write needs to read it.
   const isProcedureRefused = isWriteOnly && definition.isError;
+  // A refused refetch keeps the procedure it loaded before, so data alone is not enough.
+  const isProcedureReadable = hasDefinition && !isProcedureRefused;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -201,7 +203,7 @@ export function CalibrationWizard({
   const isWritten = writeResults !== null;
   const canWrite =
     applied !== null &&
-    hasDefinition &&
+    isProcedureReadable &&
     writableFamily !== null &&
     canWriteCalibration(writableFamily, applied.blocks);
   // Only the unit that answered its own name is named in the record; a family that reports
@@ -572,7 +574,7 @@ export function CalibrationWizard({
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
               isWriteOnly
-                ? connection === undefined || !hasDefinition
+                ? connection === undefined || !isProcedureReadable
                 : !capture.canStart || runDeviceId === null
             }
           >
