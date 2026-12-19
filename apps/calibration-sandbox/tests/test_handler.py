@@ -477,11 +477,15 @@ class HandlerTest(unittest.TestCase):
         )
 
     def test_wrong_length_array_names_the_length_found(self):
-        script = 'submit({"baseline": {"status": "computed", "coefficients": {"channels": [1, 2, 3]}}})'
+        script = (
+            'submit({"baseline": {"status": "computed", "coefficients": {"channels": [1, 2, 3]}}})'
+        )
         schema = {"blocks": {"baseline": {"channels": {"type": "integer_array", "length": 6}}}}
         result = handler(event(script=script, schema=schema, series={}), None)
         self.assertEqual(result["status"], "compute_failed")
-        self.assertIn("Coefficient 'baseline.channels' has 3 entries, not exactly 6", result["reasons"])
+        self.assertIn(
+            "Coefficient 'baseline.channels' has 3 entries, not exactly 6", result["reasons"]
+        )
 
     def test_integer_array_given_a_scalar_fails_validation(self):
         script = 'submit({"baseline": {"status": "computed", "coefficients": {"channels": 1021}}})'
@@ -504,9 +508,12 @@ class HandlerTest(unittest.TestCase):
         }
         result = handler(event(script=script, schema=schema, series={}), None)
         self.assertEqual(result["status"], "compute_failed")
-        self.assertIn("Coefficient 'baseline.channels[0]' is 1.5, not an integer", result["reasons"])
         self.assertIn(
-            "Coefficient 'baseline.channels[1]' is -1, below the allowed minimum 0", result["reasons"]
+            "Coefficient 'baseline.channels[0]' is 1.5, not an integer", result["reasons"]
+        )
+        self.assertIn(
+            "Coefficient 'baseline.channels[1]' is -1, below the allowed minimum 0",
+            result["reasons"],
         )
         self.assertIn(
             "Coefficient 'baseline.channels[2]' is 16777216, above the allowed maximum 16777215",
