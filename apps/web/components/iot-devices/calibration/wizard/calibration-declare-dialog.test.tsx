@@ -49,6 +49,17 @@ async function askAndPick(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "iot.calibration.declare.pickLine" }));
 }
 
+// Everything a declaration needs besides its identity, so a save would go through.
+async function describeLamp(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(field("iot.calibration.declare.nameLabel"), "Lamp supply");
+  await user.click(screen.getByRole("button", { name: "iot.calibration.declare.addReading" }));
+  await user.type(field("iot.calibration.declare.reading.name"), "current_out");
+  await user.type(field("iot.calibration.declare.reading.unit"), "A");
+  await user.type(field("iot.calibration.declare.reading.command"), "MEAS:CURR?");
+  await user.type(field("iot.calibration.declare.reading.pattern"), "(\\d+)");
+  await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
+}
+
 async function chooseOption(
   user: ReturnType<typeof userEvent.setup>,
   label: string,
@@ -80,6 +91,27 @@ describe("CalibrationDeclareDialog", () => {
       baudRate: 9600,
       lineEnding: "crlf",
     });
+  });
+
+  it("sends the identity command again on Enter in its field, rather than saving", async () => {
+    const created = server.mount(contract.iot.createBenchInstrumentDeclaration, {
+      status: 201,
+      body: createBenchInstrumentDeclaration(),
+    });
+    const user = userEvent.setup();
+    const { ask } = renderDialog();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await askAndPick(user);
+    await describeLamp(user);
+    expect(saveButton()).toBeEnabled();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "{Enter}");
+
+    await waitFor(() => {
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+    expect(created.called).toBe(false);
   });
 
   it("refuses to send a command that is empty", async () => {
@@ -184,13 +216,7 @@ describe("CalibrationDeclareDialog", () => {
     const identityText = field("iot.calibration.declare.identityTextLabel");
     await user.clear(identityText);
     await user.type(identityText, "RIGOL TECHNOLOGIES");
-    await user.type(field("iot.calibration.declare.nameLabel"), "Lamp supply");
-    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.addReading" }));
-    await user.type(field("iot.calibration.declare.reading.name"), "current_out");
-    await user.type(field("iot.calibration.declare.reading.unit"), "A");
-    await user.type(field("iot.calibration.declare.reading.command"), "MEAS:CURR?");
-    await user.type(field("iot.calibration.declare.reading.pattern"), "(\\d+)");
-    await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
+    await describeLamp(user);
     await user.click(screen.getByRole("button", { name: "iot.calibration.declare.submit" }));
 
     expect(

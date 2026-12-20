@@ -3,6 +3,7 @@
 import type { IdentityQuestion } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { Loader2, Send } from "lucide-react";
 import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { useFormContext } from "react-hook-form";
 
 import type {
@@ -58,7 +59,9 @@ export function CalibrationDeclareIdentity({
   const form = useFormContext<DeclareInstrumentFormValues>();
   const [isAsking, setIsAsking] = useState(false);
 
-  // Only this button reaches the port: typing a command sends nothing.
+  const canSend = !disabled && !isAsking;
+
+  // Only Send, or Enter in the command field, reaches the port: typing a command sends nothing.
   async function handleSend() {
     const isCommandValid = await form.trigger("identityCommand");
     if (!isCommandValid) {
@@ -80,6 +83,18 @@ export function CalibrationDeclareIdentity({
 
   function handleSendClick() {
     void handleSend();
+  }
+
+  // Enter here would otherwise submit the form, saving settings nobody has sent yet.
+  function handleCommandKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") {
+      return;
+    }
+
+    event.preventDefault();
+    if (canSend) {
+      void handleSend();
+    }
   }
 
   function pickLine(line: string) {
@@ -235,15 +250,11 @@ export function CalibrationDeclareIdentity({
                 <Input
                   className="font-mono"
                   placeholder={t("iot.calibration.declare.identityCommandPlaceholder")}
+                  onKeyDown={handleCommandKeyDown}
                   {...field}
                 />
               </FormControl>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled || isAsking}
-                onClick={handleSendClick}
-              >
+              <Button type="button" variant="outline" disabled={!canSend} onClick={handleSendClick}>
                 {isAsking ? (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
                 ) : (
