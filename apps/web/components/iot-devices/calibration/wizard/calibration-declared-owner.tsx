@@ -17,5 +17,10 @@ export function CalibrationDeclaredOwner({ organizationId }: CalibrationDeclared
     return null;
   }
 
-  return <>{t("iot.calibration.connect.roleDeclaredIn", { organization })}</>;
+  return (
+    <>
+      {t("iot.calibration.connect.roleDeclaredIn")}{" "}
+      <span className="font-medium">{organization}</span>
+    </>
+  );
 }

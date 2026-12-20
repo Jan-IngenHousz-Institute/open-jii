@@ -877,7 +877,7 @@
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "unitNamed": "Meldt {{serial}}",
         "roleDeclare": "Instrument declareren",
-        "roleDeclaredIn": "Gedeclareerd in {{organization}}"
+        "roleDeclaredIn": "Gedeclareerd in"
       },
       "declare": {
         "title": "Instrument declareren",

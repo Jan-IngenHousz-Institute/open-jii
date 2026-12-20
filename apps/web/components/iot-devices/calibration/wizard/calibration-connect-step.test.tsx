@@ -9,6 +9,14 @@ import { MiniParDriver } from "@repo/iot";
 import type { CalibrationRig } from "./calibration-connect-step";
 import { CalibrationConnectStep } from "./calibration-connect-step";
 
+const OWNER_ID = "7d0c0a52-6f0e-4d0a-9d55-0d6f1f0a5299";
+
+// The memberships behind an owner's name are the label hook's own business.
+vi.mock("@/components/organizations/use-owning-organization-label", () => ({
+  useOwningOrganizationLabel: (organizationId: string) =>
+    organizationId === OWNER_ID ? "Plant Physiology Lab" : null,
+}));
+
 function role(overrides: Partial<RigRole> = {}): RigRole {
   return {
     role: "lamp",
@@ -245,6 +253,48 @@ describe("CalibrationConnectStep", () => {
     expect(screen.getByText("iot.calibration.connect.roleUnrecognised")).toBeInTheDocument();
     expect(screen.getByText("DATALOGGER, 8 channel, 2.1")).toBeInTheDocument();
     expect(screen.getByText("error:unknown_command")).toBeInTheDocument();
+  });
+
+  it("offers to declare the instrument on a port nothing recognised, for that role alone", async () => {
+    renderStep(
+      stubRig([
+        role({ role: "par_ref", handshake: "raw REPL" }),
+        role({ status: { kind: "unrecognised", replies: ["RIGOL TECHNOLOGIES,DP832"] } }),
+      ]),
+    );
+
+    expect(
+      within(benchRows()[0]).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    ).toBeNull();
+    await userEvent.click(
+      within(benchRows()[1]).getByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
+    expect(within(dialog).getByText("iot.calibration.declare.description")).toBeInTheDocument();
+  });
+
+  // The lead's ruling of 3 November: another lab's declaration connects the same way, by name.
+  it("names a connected declared instrument and the organization that owns it", async () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "connected",
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            acceptedByOperator: false,
+            declaration: { name: "Rigol lamp supply", organizationId: OWNER_ID },
+          },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(within(row).getByText("Rigol lamp supply")).toBeInTheDocument();
+    expect(within(row).getByText("Plant Physiology Lab")).toBeInTheDocument();
+    expect(within(row).getByText(/iot.calibration.connect.roleDeclaredIn/)).toBeInTheDocument();
   });
 
   it("says why a port could not be opened", () => {

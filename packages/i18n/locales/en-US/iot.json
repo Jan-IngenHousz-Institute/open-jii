@@ -877,7 +877,7 @@
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
         "unitNamed": "Reports {{serial}}",
         "roleDeclare": "Declare instrument",
-        "roleDeclaredIn": "Declared in {{organization}}"
+        "roleDeclaredIn": "Declared in"
       },
       "declare": {
         "title": "Declare instrument",

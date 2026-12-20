@@ -877,7 +877,7 @@
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "unitNamed": "Meldet {{serial}}",
         "roleDeclare": "Instrument deklarieren",
-        "roleDeclaredIn": "Deklariert in {{organization}}"
+        "roleDeclaredIn": "Deklariert in"
       },
       "declare": {
         "title": "Instrument deklarieren",
