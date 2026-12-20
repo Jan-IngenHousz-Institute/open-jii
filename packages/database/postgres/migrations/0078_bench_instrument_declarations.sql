@@ -25,7 +25,7 @@ CREATE TABLE "bench_instrument_declarations" (
 );
 --> statement-breakpoint
 ALTER TABLE "bench_instrument_declaration_revisions" ADD CONSTRAINT "bench_instrument_declaration_revisions_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "bench_instrument_declaration_revisions" ADD CONSTRAINT "bench_instrument_declaration_revisions_declaration_fk" FOREIGN KEY ("declaration_id") REFERENCES "public"."bench_instrument_declarations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "bench_instrument_declaration_revisions" ADD CONSTRAINT "bench_instrument_declaration_revisions_declaration_fk" FOREIGN KEY ("declaration_id") REFERENCES "public"."bench_instrument_declarations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "bench_instrument_declarations" ADD CONSTRAINT "bench_instrument_declarations_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "bench_instrument_declarations" ADD CONSTRAINT "bench_instrument_declarations_organization_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "bench_instrument_declarations" ADD CONSTRAINT "bench_instrument_declarations_organization_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "bench_instrument_declarations_organization_id_idx" ON "bench_instrument_declarations" USING btree ("organization_id");

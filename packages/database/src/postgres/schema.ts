@@ -1727,7 +1727,8 @@ export const benchInstrumentLineEndingEnum = pgEnum("bench_instrument_line_endin
   "cr",
 ]);
 
-// An instrument a lab declares as data instead of a class. Always private to one organization.
+// An instrument a lab declares as data instead of a class. Always private to one organization,
+// and dropped with it, since deleting a declaration by SQL leaves nothing behind.
 export const benchInstrumentDeclarations = pgTable(
   "bench_instrument_declarations",
   {
@@ -1744,12 +1745,13 @@ export const benchInstrumentDeclarations = pgTable(
       name: "bench_instrument_declarations_organization_fk",
       columns: [t.organizationId],
       foreignColumns: [organizations.id],
-    }).onDelete("restrict"),
+    }).onDelete("cascade"),
     index("bench_instrument_declarations_organization_id_idx").on(t.organizationId),
   ],
 );
 
-// Never updated or deleted: a run points at the exact commands it sent.
+// Never updated, and deleted only with their declaration: a run points at the exact commands
+// it sent.
 export const benchInstrumentDeclarationRevisions = pgTable(
   "bench_instrument_declaration_revisions",
   {
@@ -1780,7 +1782,7 @@ export const benchInstrumentDeclarationRevisions = pgTable(
       name: "bench_instrument_declaration_revisions_declaration_fk",
       columns: [t.declarationId],
       foreignColumns: [benchInstrumentDeclarations.id],
-    }).onDelete("restrict"),
+    }).onDelete("cascade"),
     check("bench_instrument_declaration_revisions_revision_check", sql`${t.revision} > 0`),
   ],
 );
