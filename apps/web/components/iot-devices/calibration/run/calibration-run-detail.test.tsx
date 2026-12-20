@@ -328,7 +328,7 @@ describe("CalibrationRunDetail", () => {
       body: createCalibrationRunDetail({
         id: RUN_ID,
         deviceId: DEVICE_ID,
-        unitName: { before: "NoName", after: "Greenhouse PAR 7" },
+        unitName: { before: "Bench-7", after: "Greenhouse PAR 7" },
       }),
     });
 

@@ -223,7 +223,7 @@ describe("CreateCalibrationRunUseCase", () => {
   });
 
   it("records the unit's name before and after the run wrote it", async () => {
-    const unitName = { before: "NoName", after: "Greenhouse PAR 7" };
+    const unitName = { before: "Bench-7", after: "Greenhouse PAR 7" };
 
     const result = await run({ unitName });
 
@@ -246,7 +246,7 @@ describe("CreateCalibrationRunUseCase", () => {
       name: "Greenhouse PAR 7",
     });
 
-    const result = await run({ unitName: { before: "NoName", after: "Greenhouse PAR 7" } });
+    const result = await run({ unitName: { before: "Bench-7", after: "Greenhouse PAR 7" } });
 
     assertSuccess(result);
     expect(result.value.deviceId).toBe(deviceId);

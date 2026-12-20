@@ -63,10 +63,11 @@ function miniparConsole(
   calibratedPar = 398.1,
   /** What the unit keeps of a name it is sent; a faithful one keeps all of it. */
   keepName = (name: string) => name,
+  storedName = "Bench-7",
 ) {
   const sent: string[] = [];
   const queue = [...readings];
-  const stored = { slope: 1, intercept: 0, name: "Bench-7" };
+  const stored = { slope: 1, intercept: 0, name: storedName };
   let deliver: ((data: string) => void) | undefined;
 
   function reply(line: string): string {
@@ -1708,6 +1709,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await screen.findByText("errors.reason.UNIT_NAME_MISMATCH:Greenhouse PAR 7:Greenhouse"),
       ).toBeInTheDocument();
       expect(createSpy.called).toBe(false);
+    });
+
+    it("shows a unit that still holds the firmware's default as unnamed, and records no name before", async () => {
+      const console = miniparConsole([], 398.1, (name) => name, "NoName");
+      const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+      driver.initialize(console.transport);
+      mountConnections({
+        connections: [
+          {
+            id: "conn-1",
+            label: "MiniPAR",
+            family: "minipar",
+            identity: { family: "minipar", raw: {} },
+            driver,
+          },
+        ],
+      });
+      const createSpy = mountRun();
+      renderNamingWizard("Greenhouse PAR 7");
+
+      await startRun();
+
+      const question = await screen.findByText("iot.calibration.prompt.confirmName");
+      const prompt = within(question.parentElement ?? question);
+      expect(prompt.getByText("iot.calibration.prompt.nameNotReported")).toBeInTheDocument();
+      expect(prompt.queryByText("NoName")).toBeNull();
+      await userEvent.click(
+        prompt.getByRole("button", { name: "iot.calibration.prompt.writeName" }),
+      );
+
+      await waitFor(() => expect(createSpy.called).toBe(true));
+      expect(createSpy.body).toMatchObject({
+        unitName: { before: null, after: "Greenhouse PAR 7" },
+      });
     });
 
     // Refused before Next, so not even the unit's current name is asked for.

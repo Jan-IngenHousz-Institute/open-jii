@@ -334,7 +334,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("returns the unit's name around the write with the run and in the list (200)", async () => {
-      const unitName = { before: "NoName", after: "Greenhouse PAR 7" };
+      const unitName = { before: "Bench-7", after: "Greenhouse PAR 7" };
 
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
