@@ -4,6 +4,7 @@ import { zCreateCalibrationDefinitionBody } from "@repo/api/domains/iot/calibrat
 
 import { db } from "../../src/postgres/database.ts";
 import {
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   deviceCalibrations,
@@ -617,15 +618,39 @@ submit(blocks)
     .returning();
   console.log(`  Created ${createdDefinitions.length} calibration definitions`);
 
+  // Released as version 1, so a local run of any of them is approvable as it was before drafts.
+  const releasedVersions = await db
+    .insert(calibrationDefinitionVersions)
+    .values(
+      createdDefinitions.map((definition) => ({
+        definitionId: definition.id,
+        version: definition.version,
+        captureProcedure: definition.captureProcedure,
+        script: definition.script,
+        outputSchema: definition.outputSchema,
+        minFirmwareVersion: definition.minFirmwareVersion,
+        createdBy: user.id,
+      })),
+    )
+    .returning();
+  console.log(`  Released ${releasedVersions.length} calibration definitions as version 1`);
+
   // The manual bench's real outcome on a MiniPAR: firmware 1.03 answered
   // "MiniPAR,1.1,1.03", the fit came out at slope 0.96 and intercept -1.08,
   // and the device echoed both values back when they were written.
+  const benchVersion = releasedVersions.find(
+    (version) => version.definitionId === createdDefinitions[0].id,
+  );
+  if (benchVersion === undefined) {
+    throw new Error("The manual bench calibration was not released");
+  }
   const benchCoefficients = { slope: 0.96, intercept: -1.08 };
   const benchTime = new Date();
   const [benchRun] = await db
     .insert(calibrationRuns)
     .values({
       definitionId: createdDefinitions[0].id,
+      definitionVersionId: benchVersion.id,
       deviceId: d[4].id,
       requestedBy: user.id,
       inputSource: "external_bench",
