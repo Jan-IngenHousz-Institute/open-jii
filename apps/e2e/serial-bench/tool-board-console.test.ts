@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BenchModel } from "./bench-model.ts";
 import type { LedTruth } from "./bench-model.ts";
+import { MultispeqConsole } from "./multispeq-console.ts";
 import { ToolBoardConsole } from "./tool-board-console.ts";
 
 const LED_1: LedTruth = { channel: 3, slope: 0.12, intercept: -6 };
@@ -10,6 +11,15 @@ function boardOnBench() {
   const panel = new BenchModel(17).ledPanel(new Map([[1, LED_1]]), 0);
   const board = new ToolBoardConsole("tool-board", panel);
   return { panel, board };
+}
+
+function fitLine(xs: number[], ys: number[]): { slope: number; intercept: number } {
+  const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const covariance = xs.reduce((sum, x, i) => sum + (x - meanX) * ((ys[i] ?? 0) - meanY), 0);
+  const variance = xs.reduce((sum, x) => sum + (x - meanX) ** 2, 0);
+  const slope = covariance / variance;
+  return { slope, intercept: meanY - slope * meanX };
 }
 
 /** Everything the board prints in reply, whenever it prints it. */
@@ -102,7 +112,9 @@ describe("ToolBoardConsole", () => {
 
     expect(answer(board, "setAstep 200\r")).toBe("OK\r\n");
     expect(board.state.astep).toBe(200);
-    expect(answer(board, "setAstep 0\r")).toBe("Error: ASTEP value must be between 1 and 65535\r\n");
+    expect(answer(board, "setAstep 0\r")).toBe(
+      "Error: ASTEP value must be between 1 and 65535\r\n",
+    );
   });
 
   it("measures after both integrations and keeps the readings until the next measure", () => {
@@ -142,5 +154,38 @@ describe("ToolBoardConsole", () => {
     const { board } = boardOnBench();
 
     expect(() => answer(board, "print\r")).toThrow(/does not answer/);
+  });
+
+  it("gives back each LED's line within 1 percent over the seeded procedure's sweep", () => {
+    const leds = new Map<number, LedTruth>([
+      [1, { channel: 3, slope: 0.21, intercept: -9.4 }],
+      [4, { channel: 1, slope: 0.094, intercept: -7.5 }],
+      [5, { channel: 5, slope: 0.058, intercept: -11.6 }],
+    ]);
+    const panel = new BenchModel(2884).ledPanel(leds);
+    const board = new ToolBoardConsole("tool-board", panel);
+    const multispeq = new MultispeqConsole("multispeq", panel, {
+      deviceId: 1,
+      batteryPercent: 90,
+    });
+    answer(board, "setled 0\rsetGain 1\rsetAtime 200\rsetAstep 200\r");
+
+    for (const [led, truth] of leds) {
+      const from = led === 5 ? 300 : 100;
+      const levels = Array.from({ length: 10 }, (_, i) =>
+        Math.round(from + ((800 - from) * i) / 9),
+      );
+      const counts = levels.map((level) => {
+        multispeq.receive(`ledDac+${String(led)}+${String(level)}+\r\n`);
+        answer(board, "measure\r");
+        return Number(answer(board, `get ${String(truth.channel)}\r`).split(": ")[1]);
+      });
+      multispeq.receive(`ledDac+${String(led)}+0+\r\n`);
+
+      const fit = fitLine(levels, counts);
+      const scale = board.countsPerBasicCount;
+      expect(Math.abs(fit.slope / (truth.slope * scale) - 1)).toBeLessThan(0.01);
+      expect(Math.abs(fit.intercept / (truth.intercept * scale) - 1)).toBeLessThan(0.01);
+    }
   });
 });

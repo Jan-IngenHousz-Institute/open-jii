@@ -244,11 +244,10 @@ export class MultispeqConsole implements SimulatedUnit {
     if (this.intake.kind === "command") {
       const pending = this.intake.text;
       this.intake = { kind: "idle" };
-      const reply = this.run(pending);
-      const [first, ...rest] = reply;
-      if (first !== undefined) {
-        output.push({ ...first, afterMs: first.afterMs + COMMAND_TIMEOUT_MS }, ...rest);
-      }
+      const reply = this.run(pending).map((segment, index) =>
+        index === 0 ? { ...segment, afterMs: segment.afterMs + COMMAND_TIMEOUT_MS } : segment,
+      );
+      output.push(...reply);
     }
     return output;
   }
@@ -320,8 +319,7 @@ export class MultispeqConsole implements SimulatedUnit {
       return [];
     }
 
-    const isKnown =
-      code === undefined ? KNOWN_COMMANDS.has(choose) : KNOWN_CODES.has(code);
+    const isKnown = code === undefined ? KNOWN_COMMANDS.has(choose) : KNOWN_CODES.has(code);
     if (isKnown) {
       throw new Error(`The simulated MultispeQ does not answer "${choose}" yet`);
     }

@@ -143,7 +143,13 @@ describe("MiniParConsole", () => {
     function unitWith(spectrometer: "UnknownAt0x39" | "None") {
       const bench = new BenchModel(11);
       bench.setLight(600);
-      return new MiniParConsole("minipar", bench.miniParSensor(TRUTH), TRUTH, "NoName", spectrometer);
+      return new MiniParConsole(
+        "minipar",
+        bench.miniParSensor(TRUTH),
+        TRUTH,
+        "NoName",
+        spectrometer,
+      );
     }
 
     const UNSUPPORTED = '{"spectrometer":{"error":"unsupported_device_at_0x39"}}';

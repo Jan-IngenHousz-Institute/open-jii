@@ -92,7 +92,9 @@ export class ToolBoardConsole implements SimulatedUnit {
         this.line += c;
         if (this.line.length > MAX_LINE_CHARS) {
           this.line = "";
-          throw new Error("The simulated tool board does not model a line that overruns its buffer");
+          throw new Error(
+            "The simulated tool board does not model a line that overruns its buffer",
+          );
         }
       }
     }
