@@ -84,7 +84,9 @@ export function describeApiError(
     const values = REASON_CODES[parsed.code].safeParse(parsed.details);
     if (values.success) {
       const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
+      // Widened: with several codes, `t` would ask every code's values of each one.
+      const interpolation: Record<string, string> = values.data;
+      return { kind: "reason", text: t(key, interpolation) };
     }
   }
 
