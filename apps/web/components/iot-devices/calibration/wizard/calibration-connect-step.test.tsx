@@ -1,5 +1,6 @@
 import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -272,6 +273,51 @@ describe("CalibrationConnectStep", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
     expect(within(dialog).getByText("iot.calibration.declare.description")).toBeInTheDocument();
+  });
+
+  it("says a saved declaration did not answer as declared, with what it answered, and opens it to edit", async () => {
+    const saved = createBenchInstrumentDeclaration();
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: { kind: "declarationUnanswered", declaration: saved, replies: ["ERR"] },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(
+      within(row).getByText("iot.calibration.connect.roleDeclarationUnanswered"),
+    ).toBeInTheDocument();
+    expect(within(row).getByText("ERR")).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row).getByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
+    expect(within(dialog).getByText("iot.calibration.declare.editing")).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+    ).toHaveValue(saved.latestRevision.name);
+  });
+
+  it("says when a saved declaration's instrument sent nothing back at all", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "declarationUnanswered",
+            declaration: createBenchInstrumentDeclaration(),
+            replies: [],
+          },
+        }),
+      ]),
+    );
+
+    expect(screen.getByText("iot.calibration.connect.roleDeclarationSilent")).toBeInTheDocument();
   });
 
   // Another lab's declaration connects the same way, and the step says whose it is.

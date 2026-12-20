@@ -46,6 +46,7 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   mismatch: "failed",
   nameMismatch: "idle",
   unrecognised: "failed",
+  declarationUnanswered: "failed",
   failed: "failed",
 };
 
@@ -77,6 +78,11 @@ export function CalibrationConnectStep({
     (role) => role.required && role.status.kind !== "connected",
   );
   const missingRoleNames = missingRoles.map((role) => role.role).join(", ");
+  // A declaration saved from this port that did not answer is edited, never declared twice.
+  const savedDeclaration =
+    declaringRole?.status.kind === "declarationUnanswered"
+      ? declaringRole.status.declaration
+      : undefined;
   const hasMissingRoles = missingRoles.length > 0;
   const unsupportedReason =
     support.serialReason === "browser"
@@ -220,6 +226,20 @@ export function CalibrationConnectStep({
     );
   }
 
+  function renderDeclareButton(role: RigRole) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isPortActionBlocked}
+        onClick={() => setDeclaringRole(role)}
+      >
+        {t("iot.calibration.connect.roleDeclare")}
+      </Button>
+    );
+  }
+
   // The bench never writes a name onto a bench instrument, so the operator is the one who
   // says that a unit answering to another name is the one meant for this role.
   function renderRoleOutcome(role: RigRole) {
@@ -275,15 +295,25 @@ export function CalibrationConnectStep({
             <AlertDescription className="space-y-2">
               <span className="block">{t("iot.calibration.connect.roleUnrecognised")}</span>
               {status.replies.map(renderReply)}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isPortActionBlocked}
-                onClick={() => setDeclaringRole(role)}
-              >
-                {t("iot.calibration.connect.roleDeclare")}
-              </Button>
+              {renderDeclareButton(role)}
+            </AlertDescription>
+          </Alert>
+        );
+      case "declarationUnanswered":
+        return (
+          <Alert variant="destructive">
+            <AlertDescription className="space-y-2">
+              <span className="block">
+                {t("iot.calibration.connect.roleDeclarationUnanswered", {
+                  name: status.declaration.latestRevision.name,
+                })}
+              </span>
+              {status.replies.length > 0 ? (
+                status.replies.map(renderReply)
+              ) : (
+                <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
+              )}
+              {renderDeclareButton(role)}
             </AlertDescription>
           </Alert>
         );
@@ -389,7 +419,14 @@ export function CalibrationConnectStep({
       {renderDevice()}
       {renderBench()}
       <CalibrationDeclareDialog
+        // Mounted afresh for a saved declaration, so the form opens filled with it.
+        key={
+          savedDeclaration
+            ? `${savedDeclaration.id}:${savedDeclaration.latestRevision.revision}`
+            : "new"
+        }
         role={declaringRole}
+        saved={savedDeclaration}
         onOpenChange={closeDeclare}
         ask={askRole}
         onDeclared={connectDeclared}

@@ -877,7 +877,9 @@
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "unitNamed": "Meldet {{serial}}",
         "roleDeclare": "Instrument deklarieren",
-        "roleDeclaredIn": "Deklariert in"
+        "roleDeclaredIn": "Deklariert in",
+        "roleDeclarationUnanswered": "{{name}} ist gespeichert, aber das Instrument an diesem Anschluss hat nicht wie deklariert geantwortet.",
+        "roleDeclarationSilent": "Es hat nichts zurückgesendet."
       },
       "declare": {
         "title": "Instrument deklarieren",
@@ -927,6 +929,9 @@
         "safeCommandLabel": "Sicherer Befehl",
         "safeCommandHint": "Wird gesendet, wenn ein Lauf stoppt oder endet, damit das Instrument sicher zurückbleibt.",
         "submit": "Deklarieren und verbinden",
+        "submitEdit": "Speichern und verbinden",
+        "editing": "{{name}} ist für diesen Anschluss bereits gespeichert. Beim Speichern entsteht eine neue Revision davon, kein zweites Instrument.",
+        "saveNeedsAnswer": "Senden Sie den Identifikationsbefehl mit diesen Einstellungen und übernehmen Sie den Identifikationstext aus der Antwort, bevor Sie speichern.",
         "saveError": "Das Instrument konnte nicht deklariert werden."
       },
       "prompt": {

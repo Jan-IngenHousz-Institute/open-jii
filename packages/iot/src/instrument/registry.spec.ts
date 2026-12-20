@@ -341,12 +341,12 @@ describe("bench instrument registry", () => {
       ]);
     });
 
-    it("hands back the last port it opened when no candidate answers", async () => {
+    it("hands back the last port it opened, with what it answered, when no candidate answers", async () => {
       const port = reopenablePort(() => "ERR\r\n");
 
       const result = await identifyDeclaredInstrument(port.transport, [LAMP]);
 
-      expect(result.kind).toBe("unrecognised");
+      expect(result).toMatchObject({ kind: "unrecognised", replies: ["ERR"] });
       expect(port.openings).toHaveLength(2);
     });
 

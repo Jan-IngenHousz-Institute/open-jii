@@ -3,14 +3,16 @@
 import { OrganizationPicker } from "@/components/organizations/organization-picker";
 import type { IdentityQuestion, RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useCreateBenchInstrumentDeclaration } from "@/hooks/iot/useCreateBenchInstrumentDeclaration/useCreateBenchInstrumentDeclaration";
+import { useUpdateBenchInstrumentDeclaration } from "@/hooks/iot/useUpdateBenchInstrumentDeclaration/useUpdateBenchInstrumentDeclaration";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
-import { useMemo } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { parseApiError } from "~/util/apiError";
 
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import { useTranslation } from "@repo/i18n";
+import { handshakeMatches } from "@repo/iot";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -39,15 +41,19 @@ import {
   DECLARE_INSTRUMENT_DEFAULTS,
   EMPTY_DECLARED_READING,
   EMPTY_DECLARED_SETPOINT,
+  NOT_ASKED,
+  declarationFormValues,
   declareInstrumentFormSchema,
 } from "./declare-instrument-form";
-import type { DeclareInstrumentFormValues } from "./declare-instrument-form";
+import type { DeclareInstrumentFormValues, IdentityAsked } from "./declare-instrument-form";
 
 const SECTION_HEADING = "text-sm font-medium";
 
 interface CalibrationDeclareDialogProps {
   /** The role whose port nothing recognised; the dialog is closed without one. */
   role: RigRole | undefined;
+  /** A declaration already saved from this port, which saving revises rather than declares again. */
+  saved: BenchInstrumentDeclaration | undefined;
   onOpenChange: (open: boolean) => void;
   ask: (role: string, question: IdentityQuestion) => Promise<string[]>;
   onDeclared: (role: string, declaration: BenchInstrumentDeclaration) => void;
@@ -59,6 +65,7 @@ interface CalibrationDeclareDialogProps {
  */
 export function CalibrationDeclareDialog({
   role,
+  saved,
   onOpenChange,
   ask,
   onDeclared,
@@ -80,20 +87,49 @@ export function CalibrationDeclareDialog({
 
   const form = useForm<DeclareInstrumentFormValues>({
     resolver,
-    defaultValues: DECLARE_INSTRUMENT_DEFAULTS,
+    defaultValues: saved ? declarationFormValues(saved) : DECLARE_INSTRUMENT_DEFAULTS,
   });
   const setpoints = useFieldArray({ control: form.control, name: "setpoints" });
   const readings = useFieldArray({ control: form.control, name: "readings" });
+  const [baudRate, lineEnding, identityCommand, identityText] = useWatch({
+    control: form.control,
+    name: ["baudRate", "lineEnding", "identityCommand", "identityText"],
+  });
+  const [asked, setAsked] = useState<IdentityAsked>(NOT_ASKED);
 
-  const { mutate: declare, isPending } = useCreateBenchInstrumentDeclaration();
+  const { mutate: declare, isPending: isDeclaring } = useCreateBenchInstrumentDeclaration();
+  const { mutate: revise, isPending: isRevising } = useUpdateBenchInstrumentDeclaration();
 
+  const isPending = isDeclaring || isRevising;
+  const isEditing = saved !== undefined;
   const isOpen = role !== undefined;
   const roleName = role?.role ?? "";
   const listError =
     form.formState.errors.setpoints?.root?.message ?? form.formState.errors.setpoints?.message;
 
+  // What the port answered, as long as the form still holds the settings it was asked with.
+  function answeredLines(): string[] {
+    if (asked.kind !== "answered") {
+      return [];
+    }
+
+    const { question } = asked;
+    const isAskedAsNow =
+      question.baudRate === baudRate &&
+      question.lineEnding === lineEnding &&
+      question.command === identityCommand.trim();
+
+    return isAskedAsNow ? asked.lines : [];
+  }
+
+  // A save stores only settings somebody tried, and an identity text their answer carried.
+  const hasIdentityText = identityText.trim() !== "";
+  const canSave =
+    hasIdentityText && answeredLines().some((line) => handshakeMatches(line, identityText));
+
   function close() {
     form.reset(DECLARE_INSTRUMENT_DEFAULTS);
+    setAsked(NOT_ASKED);
     onOpenChange(false);
   }
 
@@ -105,20 +141,30 @@ export function CalibrationDeclareDialog({
     return ask(roleName, question);
   }
 
-  function onSubmit(values: DeclareInstrumentFormValues) {
-    declare(values, {
-      onSuccess: (declaration) => {
-        onDeclared(roleName, declaration);
-        close();
-      },
-      onError: (error) => {
-        toast({
-          title: t("iot.calibration.declare.saveError"),
-          description: parseApiError(error)?.message,
-          variant: "destructive",
-        });
-      },
+  function handleSaved(declaration: BenchInstrumentDeclaration) {
+    onDeclared(roleName, declaration);
+    close();
+  }
+
+  function handleSaveError(error: unknown) {
+    toast({
+      title: t("iot.calibration.declare.saveError"),
+      description: parseApiError(error)?.message,
+      variant: "destructive",
     });
+  }
+
+  function onSubmit(values: DeclareInstrumentFormValues) {
+    const callbacks = { onSuccess: handleSaved, onError: handleSaveError };
+
+    // An update names no organization: a declaration stays with the lab that owns it.
+    if (saved) {
+      const { organizationId: _organizationId, ...content } = values;
+      revise({ declarationId: saved.id, ...content }, callbacks);
+      return;
+    }
+
+    declare(values, callbacks);
   }
 
   function addSetpoint() {
@@ -159,12 +205,19 @@ export function CalibrationDeclareDialog({
           <DialogDescription>
             {t("iot.calibration.declare.description", { role: roleName, handshake })}
           </DialogDescription>
+          {saved && (
+            <p className="text-sm">
+              {t("iot.calibration.declare.editing", { name: saved.latestRevision.name })}
+            </p>
+          )}
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <CalibrationDeclareIdentity
               ask={askThisPort}
+              asked={asked}
+              onAsked={setAsked}
               handshake={handshake}
               disabled={isPending}
             />
@@ -236,27 +289,35 @@ export function CalibrationDeclareDialog({
             <FormField
               control={form.control}
               name="organizationId"
-              disabled={isPending}
+              disabled={isPending || isEditing}
               render={({ field }) => (
                 <FormItem>
                   <OrganizationPicker
                     id="declare-instrument-organization"
                     value={field.value}
                     onChange={field.onChange}
-                    disabled={isPending}
+                    disabled={isPending || isEditing}
                   />
                   <FormMessage />
                 </FormItem>
               )}
             />
 
+            {!canSave && (
+              <p className="text-muted-foreground text-sm">
+                {t("iot.calibration.declare.saveNeedsAnswer")}
+              </p>
+            )}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={close} disabled={isPending}>
                 {tCommon("common.cancel")}
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button type="submit" disabled={isPending || !canSave}>
                 {isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-                {t("iot.calibration.declare.submit")}
+                {isEditing
+                  ? t("iot.calibration.declare.submitEdit")
+                  : t("iot.calibration.declare.submit")}
               </Button>
             </DialogFooter>
           </form>

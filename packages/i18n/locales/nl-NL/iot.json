@@ -877,7 +877,9 @@
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "unitNamed": "Meldt {{serial}}",
         "roleDeclare": "Instrument declareren",
-        "roleDeclaredIn": "Gedeclareerd in"
+        "roleDeclaredIn": "Gedeclareerd in",
+        "roleDeclarationUnanswered": "{{name}} is opgeslagen, maar het instrument op deze poort antwoordde niet zoals gedeclareerd.",
+        "roleDeclarationSilent": "Het stuurde niets terug."
       },
       "declare": {
         "title": "Instrument declareren",
@@ -927,6 +929,9 @@
         "safeCommandLabel": "Veilige opdracht",
         "safeCommandHint": "Wordt verstuurd als een meting stopt of eindigt, zodat het instrument veilig achterblijft.",
         "submit": "Declareren en verbinden",
+        "submitEdit": "Opslaan en verbinden",
+        "editing": "{{name}} is al opgeslagen voor deze poort. Opslaan legt er een nieuwe revisie van vast, geen tweede instrument.",
+        "saveNeedsAnswer": "Verstuur de identificatieopdracht met deze instellingen en neem de identificatietekst uit het antwoord over voordat u opslaat.",
         "saveError": "Het instrument kon niet worden gedeclareerd."
       },
       "prompt": {

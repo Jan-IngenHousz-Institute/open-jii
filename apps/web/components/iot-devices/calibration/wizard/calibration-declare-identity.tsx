@@ -33,17 +33,14 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
-import type { DeclareInstrumentFormValues } from "./declare-instrument-form";
+import type { DeclareInstrumentFormValues, IdentityAsked } from "./declare-instrument-form";
 
 const IDENTITY_TEXT_MAX = 64;
 
-type Asked =
-  | { kind: "idle" }
-  | { kind: "answered"; lines: string[] }
-  | { kind: "failed"; message: string };
-
 interface CalibrationDeclareIdentityProps {
   ask: (question: IdentityQuestion) => Promise<string[]>;
+  asked: IdentityAsked;
+  onAsked: (asked: IdentityAsked) => void;
   /** What the role connects by, which the identity text has to keep. */
   handshake: string;
   disabled: boolean;
@@ -52,12 +49,13 @@ interface CalibrationDeclareIdentityProps {
 /** The port's settings, the one command that makes it name itself, and the text picked from its answer. */
 export function CalibrationDeclareIdentity({
   ask,
+  asked,
+  onAsked,
   handshake,
   disabled,
 }: CalibrationDeclareIdentityProps) {
   const { t } = useTranslation("iot");
   const form = useFormContext<DeclareInstrumentFormValues>();
-  const [asked, setAsked] = useState<Asked>({ kind: "idle" });
   const [isAsking, setIsAsking] = useState(false);
 
   // Only this button reaches the port: typing a command sends nothing.
@@ -68,12 +66,13 @@ export function CalibrationDeclareIdentity({
     }
 
     const { identityCommand, baudRate, lineEnding } = form.getValues();
+    const question: IdentityQuestion = { command: identityCommand.trim(), baudRate, lineEnding };
     setIsAsking(true);
     try {
-      const lines = await ask({ command: identityCommand.trim(), baudRate, lineEnding });
-      setAsked({ kind: "answered", lines });
+      const lines = await ask(question);
+      onAsked({ kind: "answered", question, lines });
     } catch (error) {
-      setAsked({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+      onAsked({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
     } finally {
       setIsAsking(false);
     }

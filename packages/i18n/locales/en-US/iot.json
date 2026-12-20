@@ -877,7 +877,9 @@
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
         "unitNamed": "Reports {{serial}}",
         "roleDeclare": "Declare instrument",
-        "roleDeclaredIn": "Declared in"
+        "roleDeclaredIn": "Declared in",
+        "roleDeclarationUnanswered": "{{name}} is saved, but the instrument on this port did not answer as declared.",
+        "roleDeclarationSilent": "It sent nothing back."
       },
       "declare": {
         "title": "Declare instrument",
@@ -927,6 +929,9 @@
         "safeCommandLabel": "Safe command",
         "safeCommandHint": "Sent when a run stops or ends, so the instrument is left safe.",
         "submit": "Declare and connect",
+        "submitEdit": "Save and connect",
+        "editing": "{{name}} is already saved for this port. Saving stores a new revision of it, not a second instrument.",
+        "saveNeedsAnswer": "Send the identity command with these settings and take the identity text from its reply before saving.",
         "saveError": "The instrument could not be declared."
       },
       "prompt": {

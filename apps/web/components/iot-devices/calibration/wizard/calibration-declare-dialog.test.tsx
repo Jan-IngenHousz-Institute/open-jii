@@ -5,6 +5,7 @@ import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 
 import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
 
@@ -17,12 +18,16 @@ const LAMP_ROLE: RigRole = {
 
 const REPLY = "RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14";
 
-function renderDialog(ask = vi.fn(() => Promise.resolve([REPLY]))) {
+function renderDialog(
+  ask = vi.fn(() => Promise.resolve([REPLY])),
+  saved?: BenchInstrumentDeclaration,
+) {
   const onDeclared = vi.fn();
   const onOpenChange = vi.fn();
   render(
     <CalibrationDeclareDialog
       role={LAMP_ROLE}
+      saved={saved}
       onOpenChange={onOpenChange}
       ask={ask}
       onDeclared={onDeclared}
@@ -33,6 +38,15 @@ function renderDialog(ask = vi.fn(() => Promise.resolve([REPLY]))) {
 
 function field(label: string) {
   return screen.getByRole("textbox", { name: label });
+}
+
+function saveButton() {
+  return screen.getByRole("button", { name: "iot.calibration.declare.submit" });
+}
+
+async function askAndPick(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "iot.calibration.declare.send" }));
+  await user.click(await screen.findByRole("button", { name: "iot.calibration.declare.pickLine" }));
 }
 
 async function chooseOption(
@@ -194,7 +208,7 @@ describe("CalibrationDeclareDialog", () => {
     renderDialog();
 
     await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
-    await user.type(field("iot.calibration.declare.identityTextLabel"), "DP832");
+    await askAndPick(user);
     await user.type(field("iot.calibration.declare.nameLabel"), "Lamp supply");
     await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
     await user.click(screen.getByRole("button", { name: "iot.calibration.declare.submit" }));
@@ -203,5 +217,73 @@ describe("CalibrationDeclareDialog", () => {
       await screen.findByText("An instrument needs at least one setpoint or reading"),
     ).toBeInTheDocument();
     expect(spy.called).toBe(false);
+  });
+
+  it("keeps Save off until the port answered at the form's settings and the identity text came from that answer", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByText("iot.calibration.declare.saveNeedsAnswer")).toBeInTheDocument();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await askAndPick(user);
+    expect(saveButton()).toBeEnabled();
+
+    await chooseOption(user, "iot.calibration.declare.baudRateLabel", "9600");
+    expect(saveButton()).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.send" }));
+    await waitFor(() => {
+      expect(saveButton()).toBeEnabled();
+    });
+
+    await user.type(field("iot.calibration.declare.identityTextLabel"), " unit 2");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("revises a saved declaration into a new revision rather than declaring it again", async () => {
+    const saved = createBenchInstrumentDeclaration();
+    const revised = createBenchInstrumentDeclaration({ id: saved.id });
+    const created = server.mount(contract.iot.createBenchInstrumentDeclaration, {
+      status: 201,
+      body: createBenchInstrumentDeclaration(),
+    });
+    const updated = server.mount(contract.iot.updateBenchInstrumentDeclaration, { body: revised });
+    const user = userEvent.setup();
+    const { ask, onDeclared } = renderDialog(
+      vi.fn(() => Promise.resolve([`${saved.latestRevision.identityText},SN0001,1.0`])),
+      saved,
+    );
+
+    expect(screen.getByText("iot.calibration.declare.editing")).toBeInTheDocument();
+    expect(field("iot.calibration.declare.nameLabel")).toHaveValue(saved.latestRevision.name);
+    const save = screen.getByRole("button", { name: "iot.calibration.declare.submitEdit" });
+    expect(save).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.send" }));
+    expect(ask).toHaveBeenCalledExactlyOnceWith("lamp", {
+      command: "*IDN?",
+      baudRate: 9600,
+      lineEnding: "crlf",
+    });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(onDeclared).toHaveBeenCalledWith("lamp", expect.objectContaining({ id: saved.id }));
+    });
+    const {
+      declarationId: _id,
+      revision: _revision,
+      createdBy: _by,
+      createdAt: _at,
+      ...content
+    } = saved.latestRevision;
+    expect(updated.params.declarationId).toBe(saved.id);
+    expect(updated.body).toEqual(content);
+    expect(created.called).toBe(false);
   });
 });

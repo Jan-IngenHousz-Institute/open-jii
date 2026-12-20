@@ -870,6 +870,38 @@ describe("useCalibrationRig", () => {
       expect(result.current.bindings.lamp?.setpoint).toBeDefined();
     });
 
+    it("says a saved declaration did not answer as declared, with what it answered, and keeps the port to retry", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+      const wrongRate = createBenchInstrumentDeclaration({
+        id: LAMP_DECLARATION.id,
+        latestRevision: { ...LAMP, baudRate: 19200 },
+      });
+      const revised = createBenchInstrumentDeclaration({
+        id: LAMP_DECLARATION.id,
+        latestRevision: { ...LAMP, revision: 2 },
+      });
+
+      const { result } = renderHook(() => useCalibrationRig(DECLARED_RIG, undefined));
+      await act(() => result.current.connectRole("lamp"));
+      await act(() => result.current.connectDeclaration("lamp", wrongRate));
+
+      expect(statusOf(result.current, "lamp")).toEqual({
+        kind: "declarationUnanswered",
+        declaration: wrongRate,
+        replies: ["ERR"],
+      });
+      expect(lamp.transport.isConnected()).toBe(false);
+
+      await act(() => result.current.connectDeclaration("lamp", revised));
+
+      expect(mockOpenSerialPort).toHaveBeenCalledOnce();
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        model: LAMP_MODEL,
+      });
+    });
+
     it("connects a declaration saved from the dialog again when the wizard is opened afresh", async () => {
       const firstPort = declaredPort(LAMP);
       mockOpenSerialPort.mockResolvedValue(firstPort.transport);

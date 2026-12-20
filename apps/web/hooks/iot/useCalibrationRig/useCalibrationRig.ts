@@ -53,6 +53,8 @@ export type RigRoleStatus =
   /** The declared model under another name, held open until the operator accepts or releases it. */
   | { kind: "nameMismatch"; model: string; reply: string }
   | { kind: "unrecognised"; replies: string[] }
+  /** A declaration saved for this port whose instrument did not answer as declared, kept to be edited. */
+  | { kind: "declarationUnanswered"; declaration: BenchInstrumentDeclaration; replies: string[] }
   | { kind: "failed"; message: string };
 
 export interface RigRole {
@@ -77,12 +79,6 @@ interface ConnectedInstrument {
 
 interface HeldInstrument extends ConnectedInstrument {
   reply: string;
-}
-
-/** A port nothing recognised, closed but kept, so a declaration is tried on that port and no other. */
-interface UnrecognisedPort {
-  transport: IReopenableTransportAdapter;
-  replies: string[];
 }
 
 /** One identity command as the Declare instrument dialog sends it. */
@@ -160,7 +156,8 @@ export function useCalibrationRig(
   const connectedRef = useRef(connected);
   connectedRef.current = connected;
   const heldRef = useRef(new Map<string, HeldInstrument>());
-  const unrecognisedRef = useRef(new Map<string, UnrecognisedPort>());
+  // A port nothing recognised, closed but kept, so a declaration is tried on that port and no other.
+  const unrecognisedRef = useRef(new Map<string, IReopenableTransportAdapter>());
   const releasingRef = useRef(new Set<string>());
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
@@ -356,14 +353,14 @@ export function useCalibrationRig(
       role: string,
       generation: number,
       transport: IReopenableTransportAdapter,
-      replies: string[],
+      status: RigRoleStatus,
     ) => {
       await releasePort(transport);
       if (generation !== generationRef.current) {
         return;
       }
-      unrecognisedRef.current.set(role, { transport, replies });
-      reporterFor(role, generation)({ kind: "unrecognised", replies });
+      unrecognisedRef.current.set(role, transport);
+      reporterFor(role, generation)(status);
     },
     [reporterFor],
   );
@@ -414,7 +411,10 @@ export function useCalibrationRig(
           return;
         }
 
-        await holdUnrecognised(role, generation, transport, identification.replies);
+        await holdUnrecognised(role, generation, transport, {
+          kind: "unrecognised",
+          replies: identification.replies,
+        });
       } catch (error) {
         await releasePort(transport);
         report({ kind: "failed", message: messageOf(error) });
@@ -424,16 +424,16 @@ export function useCalibrationRig(
   );
 
   const askRole = useCallback(async (role: string, question: IdentityQuestion) => {
-    const unrecognised = unrecognisedRef.current.get(role);
-    if (!unrecognised) {
+    const held = unrecognisedRef.current.get(role);
+    if (!held) {
       throw new Error(`No port is held for ${role}`);
     }
 
-    const transport = await unrecognised.transport.reopen({
+    const transport = await held.reopen({
       ...GENERIC_SERIAL_DEFAULTS,
       baudRate: question.baudRate,
     });
-    unrecognisedRef.current.set(role, { ...unrecognised, transport });
+    unrecognisedRef.current.set(role, transport);
 
     try {
       return await askPort(transport, question.command, question.lineEnding);
@@ -445,8 +445,8 @@ export function useCalibrationRig(
   const connectDeclaration = useCallback(
     async (role: string, declaration: BenchInstrumentDeclaration) => {
       const declared = declaredRoles.find((entry) => entry.role === role);
-      const unrecognised = unrecognisedRef.current.get(role);
-      if (!declared || !unrecognised) {
+      const held = unrecognisedRef.current.get(role);
+      if (!declared || !held) {
         return;
       }
 
@@ -455,7 +455,7 @@ export function useCalibrationRig(
       unrecognisedRef.current.delete(role);
       report({ kind: "connecting" });
 
-      let transport: IReopenableTransportAdapter | undefined = unrecognised.transport;
+      let transport: IReopenableTransportAdapter | undefined = held;
 
       try {
         // The same rule a later Connect applies, so a declaration that connects now connects again.
@@ -466,8 +466,13 @@ export function useCalibrationRig(
         const identification = await identifyDeclaredInstrument(transport, candidates);
         transport = identification.transport;
 
+        // Kept on the port it was declared from, so the operator edits it rather than declaring it twice.
         if (identification.kind === "unrecognised") {
-          await holdUnrecognised(role, generation, transport, unrecognised.replies);
+          await holdUnrecognised(role, generation, transport, {
+            kind: "declarationUnanswered",
+            declaration,
+            replies: identification.replies,
+          });
           return;
         }
 
