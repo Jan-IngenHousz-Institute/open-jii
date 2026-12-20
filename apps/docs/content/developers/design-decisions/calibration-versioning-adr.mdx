@@ -1,0 +1,96 @@
+---
+title: "ADR: Release calibrations as versions runs rely on"
+description: "Why a calibration stays an editable draft whose runs are test runs, and how releasing freezes a numbered copy that approval and write-back rely on."
+---
+
+# ADR: Release calibrations as versions runs rely on
+
+**Date:** 2026-12-20  
+**Status:** Proposed
+
+## Context
+
+A calibration is a reusable definition of how to calibrate one device family at a
+bench: the instruments it needs, its capture steps, the script that fits the
+coefficients and the output schema the fit is checked against. A run records which
+calibration it ran, not a copy of it, so until now the first run froze the
+calibration for good. A mistake an author found at the bench could only be fixed in a
+duplicate, and a calibration that had only failed its first tries was already closed
+to edits and offered on every device of its family.
+
+Workbooks met the same tension between editing and reproducibility, and resolved it
+by keeping the workbook as the live draft while experiments pin immutable published
+versions. See [Pin experiments to workbook snapshots](/developers/design-decisions/workbook-versioning-adr).
+
+## Decision
+
+Separate the editable draft from the version runs rely on, as workbooks do.
+
+1. **A calibration is the live draft.** The `calibration_definitions` row stays
+   editable while it is a draft, after any number of runs.
+2. **Releasing copies the draft into an immutable version.**
+   `calibration_definition_versions` stores the capture procedure, script, output
+   schema and minimum firmware, with the version number and who released it and
+   when, unique on `(definition_id, version)`. Version rows cascade with their
+   calibration, as `workbook_versions` do.
+3. **Draft or released is derived, not stored.** A calibration is released when a
+   version row holds the number in its own `version` column, and a draft otherwise.
+   Raising that number makes it a draft again by the same rule.
+4. **The edit guard reads the versions table inside the update statement.** An edit
+   lands only while no version row has the calibration's number. The update and the
+   release both take the calibration's row lock first, so an edit and a release
+   cannot cross.
+5. **A run records the version it relied on.** `calibration_runs.definition_version_id`
+   points at the released version row, with a restricted delete. A run with none is
+   a test run: the wizard and the external bench intake both record no version while
+   the calibration is a draft.
+6. **A test run is never approved.** Approval refuses it with the reason code
+   `TEST_RUN_NOT_APPROVABLE`, and no approval notification is raised for it. It can
+   still be rejected. Runs of a released calibration are approved and written as
+   before.
+7. **Only released calibrations are offered on a device.** A draft runs from its
+   own page, as a test run.
+8. **Release is not Publish.** Publish changes who can see a calibration; Release
+   freezes it for runs. Either state of one is independent of the other.
+
+Calibrations that existed before this change were released as version 1 when they
+had a run that reached computed, approved or rejected, dated at their first run and
+released by their creator, with their runs pointed at that version. Every other
+calibration became a draft, and its earlier runs test runs.
+
+## Consequences
+
+### Benefits
+
+- An author can try a calibration at the bench and fix it between runs without
+  making a duplicate.
+- Only a calibration someone chose to release can change a device's coefficients.
+- A run names the exact procedure and script it relied on, through its version row.
+
+### Trade-offs and risks
+
+- The procedure, script and output schema are stored twice once released: on the
+  calibration and on its version row.
+- A test run's fit is kept but never applied. A lab that calibrated units with a
+  draft has to release it and run them again.
+- Releasing needs no test run, so a calibration proven elsewhere can be released
+  untried on this platform.
+
+## Alternatives considered
+
+- **Freeze on the first run, as before.** Rejected: one failed run closed a
+  calibration and offered it on every device of its family.
+- **A flag on the calibration row.** Rejected: runs would still point at a row that
+  can change, so a released run could not name what it relied on once revising a
+  released calibration is designed.
+- **Count any run when backfilling.** Rejected: calibrations whose runs never
+  produced coefficients would have been released and offered on devices.
+
+## Follow-up
+
+- Revising a released calibration raises `version` and releases the next number,
+  which makes it a draft again by the same rule.
+- A run's `definitionVersion` is read from the calibration's own `version`; once a
+  calibration has more than one version it should come from the run's version row.
+
+See [Calibration](/guide/devices-protocols/calibration) for the researcher workflow.
