@@ -20,6 +20,7 @@ import {
   gte,
   inArray,
   isNull,
+  max,
   notExists,
   or,
   profiles,
@@ -122,10 +123,15 @@ export class IotCalibrationDefinitionRepository {
       const rows = await this.listing(userId, options);
       const definitions = this.parseRows(rows.map(({ definition }) => definition));
 
-      const releases = await this.currentReleases(definitions.map(({ id }) => id));
+      const ids = definitions.map(({ id }) => id);
+      const releases = await this.currentReleases(ids);
+      const latest = await this.latestReleasedVersions(ids);
       return definitions.map((definition) => ({
         ...definition,
-        ...this.releaseState(releases.get(definition.id) ?? null),
+        ...this.releaseState(
+          releases.get(definition.id) ?? null,
+          latest.get(definition.id) ?? null,
+        ),
       }));
     });
   }
@@ -135,11 +141,12 @@ export class IotCalibrationDefinitionRepository {
       resourceColumns(this.database, "calibration_definition", userId, !!search),
     );
     const { match, score } = rankedSearch(calibrationDefinitions, search);
-    const currentRelease = this.database
+    // Any release counts: while a new version is a draft, devices still run the released ones.
+    const anyRelease = this.database
       .select({ id: calibrationDefinitionVersions.id })
       .from(calibrationDefinitionVersions)
-      .where(this.isCurrentVersion());
-    const releaseFilter = released ? exists(currentRelease) : notExists(currentRelease);
+      .where(eq(calibrationDefinitionVersions.definitionId, calibrationDefinitions.id));
+    const releaseFilter = released ? exists(anyRelease) : notExists(anyRelease);
     return this.database
       .select({ definition: definitionColumns, score })
       .from(calibrationDefinitions)
@@ -294,14 +301,19 @@ export class IotCalibrationDefinitionRepository {
   }
 
   /** Every released version of the definition, the highest number first. */
-  async listReleases(definitionId: string): Promise<Result<CalibrationDefinitionVersionDto[]>> {
+  async listReleases(definitionId: string): Promise<Result<CalibrationReleaseDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
-        .select()
+        .select({
+          version: calibrationDefinitionVersions,
+          firstName: getAnonymizedFirstName(),
+          lastName: getAnonymizedLastName(),
+        })
         .from(calibrationDefinitionVersions)
+        .leftJoin(profiles, eq(calibrationDefinitionVersions.createdBy, profiles.userId))
         .where(eq(calibrationDefinitionVersions.definitionId, definitionId))
         .orderBy(desc(calibrationDefinitionVersions.version));
-      return rows.map((row) => this.parseVersion(row));
+      return rows.map((row) => this.parseRelease(row));
     });
   }
 
@@ -342,6 +354,14 @@ export class IotCalibrationDefinitionRepository {
     return tryCatch(async () => {
       const releases = await this.currentReleases([definitionId]);
       return releases.get(definitionId) ?? null;
+    });
+  }
+
+  /** The highest released number; null until the first release. */
+  async findLatestReleasedVersion(definitionId: string): Promise<Result<number | null>> {
+    return tryCatch(async () => {
+      const latest = await this.latestReleasedVersions([definitionId]);
+      return latest.get(definitionId) ?? null;
     });
   }
 
@@ -386,12 +406,16 @@ export class IotCalibrationDefinitionRepository {
     });
   }
 
-  releaseState(release: CalibrationReleaseDto | null): CalibrationReleaseStateDto {
+  releaseState(
+    release: CalibrationReleaseDto | null,
+    latestReleasedVersion: number | null,
+  ): CalibrationReleaseStateDto {
     return {
       isDraft: release === null,
       releasedAt: release?.createdAt ?? null,
       releasedBy: release?.createdBy ?? null,
       releasedByName: release?.releasedByName,
+      latestReleasedVersion,
     };
   }
 
@@ -417,6 +441,27 @@ export class IotCalibrationDefinitionRepository {
     return and(
       eq(calibrationDefinitionVersions.definitionId, calibrationDefinitions.id),
       eq(calibrationDefinitionVersions.version, calibrationDefinitions.version),
+    );
+  }
+
+  private async latestReleasedVersions(definitionIds: string[]): Promise<Map<string, number>> {
+    if (definitionIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.database
+      .select({
+        definitionId: calibrationDefinitionVersions.definitionId,
+        version: max(calibrationDefinitionVersions.version),
+      })
+      .from(calibrationDefinitionVersions)
+      .where(inArray(calibrationDefinitionVersions.definitionId, definitionIds))
+      .groupBy(calibrationDefinitionVersions.definitionId);
+    // max() is typed nullable, though a group always holds a row.
+    return new Map(
+      rows.flatMap(({ definitionId, version }): [string, number][] =>
+        version === null ? [] : [[definitionId, version]],
+      ),
     );
   }
 

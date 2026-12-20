@@ -228,7 +228,12 @@ describe("IotCalibrationController", () => {
           .get(detailPath(created.body.id))
           .withAuth(userId)
           .expect(StatusCodes.OK);
-        expect(draft.body).toMatchObject({ isDraft: true, releasedAt: null, releasedBy: null });
+        expect(draft.body).toMatchObject({
+          isDraft: true,
+          releasedAt: null,
+          releasedBy: null,
+          latestReleasedVersion: null,
+        });
 
         const released: SuperTestResponse<CalibrationDefinitionVersion> = await testApp
           .post(releasePath(created.body.id))
@@ -251,6 +256,7 @@ describe("IotCalibrationController", () => {
           releasedAt: released.body.createdAt,
           releasedBy: userId,
           releasedByName: "Bench Operator",
+          latestReleasedVersion: 1,
           visibility: "public",
         });
       });
@@ -266,16 +272,53 @@ describe("IotCalibrationController", () => {
             .query(query)
             .withAuth(userId)
             .expect(StatusCodes.OK);
-          return response.body.map(({ name, isDraft }) => ({ name, isDraft }));
+          return response.body.map(({ name, isDraft, latestReleasedVersion }) => ({
+            name,
+            isDraft,
+            latestReleasedVersion,
+          }));
         };
 
         expect(await listNames({ released: "true" })).toEqual([
-          { name: "Released one", isDraft: false },
+          { name: "Released one", isDraft: false, latestReleasedVersion: 1 },
         ]);
         expect(await listNames({ released: "false" })).toEqual([
-          { name: "Draft one", isDraft: true },
+          { name: "Draft one", isDraft: true, latestReleasedVersion: null },
         ]);
         expect(await listNames({})).toHaveLength(2);
+      });
+
+      it("keeps listing a calibration as released while its next version is a draft (200)", async () => {
+        const created = await createDefinition({ ...DEFINITION_BODY, name: "Revised one" });
+        await testApp.post(releasePath(created.body.id)).withAuth(userId).send({});
+        await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, {
+              definitionId: created.body.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({});
+
+        const list = async (query: object) => {
+          const response: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+            .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitions))
+            .query(query)
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+          return response.body;
+        };
+
+        expect(await list({ released: "true" })).toMatchObject([
+          { name: "Revised one", version: 2, isDraft: true, latestReleasedVersion: 1 },
+        ]);
+        expect(await list({ released: "false" })).toEqual([]);
+
+        const detail: SuperTestResponse<CalibrationDefinitionDetail> = await testApp
+          .get(detailPath(created.body.id))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(detail.body).toMatchObject({ version: 2, isDraft: true, latestReleasedVersion: 1 });
       });
 
       it("closes the released version to edits (400)", async () => {
@@ -415,8 +458,20 @@ describe("IotCalibrationController", () => {
           .expect(StatusCodes.OK);
 
         expect(response.body).toMatchObject([
-          { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null, createdBy: userId },
-          { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05", createdBy: userId },
+          {
+            version: 2,
+            minFirmwareVersion: "1.06",
+            maxFirmwareVersion: null,
+            createdBy: userId,
+            releasedByName: "Bench Operator",
+          },
+          {
+            version: 1,
+            minFirmwareVersion: "1.03",
+            maxFirmwareVersion: "1.05",
+            createdBy: userId,
+            releasedByName: "Bench Operator",
+          },
         ]);
         expect(response.body[0]).not.toHaveProperty("script");
         expect(typeof response.body[0].createdAt).toBe("string");

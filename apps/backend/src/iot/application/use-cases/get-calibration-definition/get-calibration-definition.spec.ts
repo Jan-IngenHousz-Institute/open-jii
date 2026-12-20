@@ -82,6 +82,7 @@ describe("GetCalibrationDefinitionUseCase", () => {
       isDraft: true,
       releasedAt: null,
       releasedBy: null,
+      latestReleasedVersion: null,
       runCount: 0,
       testRunCount: 0,
     });
@@ -123,7 +124,13 @@ describe("GetCalibrationDefinitionUseCase", () => {
     const afterRun = await useCase.execute(definitionId, userId);
 
     assertSuccess(opened);
-    expect(opened.value).toMatchObject({ isDraft: true, runCount: 1, testRunCount: 0 });
+    expect(opened.value).toMatchObject({
+      version: 2,
+      isDraft: true,
+      latestReleasedVersion: 1,
+      runCount: 1,
+      testRunCount: 0,
+    });
     assertSuccess(afterRun);
     expect(afterRun.value).toMatchObject({ isDraft: true, runCount: 2, testRunCount: 1 });
   });
@@ -139,6 +146,7 @@ describe("GetCalibrationDefinitionUseCase", () => {
     expect(result.value.releasedBy).toBe(releaserId);
     expect(result.value.releasedByName).toBe("Bench Lead");
     expect(result.value.releasedAt).toBeInstanceOf(Date);
+    expect(result.value.latestReleasedVersion).toBe(1);
   });
 
   it("stays released when whoever released it has no profile", async () => {

@@ -86,6 +86,7 @@ export interface CalibrationReleaseStateDto {
   releasedAt: Date | null;
   releasedBy: string | null;
   releasedByName?: string;
+  latestReleasedVersion: number | null;
 }
 
 export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & CalibrationReleaseStateDto;

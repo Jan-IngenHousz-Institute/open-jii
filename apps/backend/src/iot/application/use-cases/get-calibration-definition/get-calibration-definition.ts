@@ -52,6 +52,10 @@ export class GetCalibrationDefinitionUseCase {
     if (release.isFailure()) {
       return failure(release.error);
     }
+    const latest = await this.definitionRepository.findLatestReleasedVersion(definitionId);
+    if (latest.isFailure()) {
+      return failure(latest.error);
+    }
 
     // Any run blocks a delete; the test runs are what a release confirmation counts.
     const runs = await this.definitionRepository.countRuns(definitionId);
@@ -65,7 +69,7 @@ export class GetCalibrationDefinitionUseCase {
 
     return success({
       ...result.value,
-      ...this.definitionRepository.releaseState(release.value),
+      ...this.definitionRepository.releaseState(release.value, latest.value),
       capabilities,
       runCount: runs.value,
       testRunCount: testRuns.value,
