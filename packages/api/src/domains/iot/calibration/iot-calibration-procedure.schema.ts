@@ -42,8 +42,8 @@ export const zRigInstrument = z.union([zDutInstrument, zAuxiliaryInstrument]);
 const SETPOINT_PLACEHOLDER = /\{value(?:\.[a-zA-Z0-9_]+)?\}/;
 const KEYED_SETPOINT_PLACEHOLDER = /\{value\.[a-zA-Z0-9_]+\}/;
 
-// A command to the device under test may carry the name its record holds; the same
-// interpreter resolves it.
+// A capture read step's command to the device under test may carry the name its record
+// holds; the same interpreter resolves it.
 const DEVICE_NAME_PLACEHOLDER = "{device.name}";
 
 const zSetpointValue = z.union([
@@ -334,12 +334,14 @@ export const zCaptureProcedure = z
               });
             }
 
-            // Bench instruments are bound to their roles by the name they report, so a
-            // rename would break the rig.
-            if (read.instrument !== DUT_ROLE && read.command?.includes(DEVICE_NAME_PLACEHOLDER)) {
+            // Written once, before any measuring, and recorded with the run: a sweep would
+            // write it at every setpoint, the verify phase runs after the run is recorded,
+            // and a bench instrument is bound to its role by the name it reports.
+            const isNameWritable = phase === "steps" && !isSweep && read.instrument === DUT_ROLE;
+            if (!isNameWritable && read.command?.includes(DEVICE_NAME_PLACEHOLDER)) {
               ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: `Only a command to the "${DUT_ROLE}" instrument may carry ${DEVICE_NAME_PLACEHOLDER}`,
+                message: `${DEVICE_NAME_PLACEHOLDER} can only be sent by a read step of the capture, in a command to the "${DUT_ROLE}" instrument`,
                 path: [phase, stepIndex, "read", readIndex, "command"],
               });
             }

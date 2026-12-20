@@ -729,6 +729,19 @@ describe("zCaptureProcedure", () => {
       expect(result.success, result.success ? "" : JSON.stringify(result.error.issues)).toBe(true);
     });
 
+    const NAME_REFUSAL =
+      '{device.name} can only be sent by a read step of the capture, in a command to the "dut" instrument';
+
+    function nameIssues(procedure: unknown) {
+      const result = zCaptureProcedure.safeParse(procedure);
+      return result.success
+        ? []
+        : result.error.issues.map((issue) => ({ path: issue.path, message: issue.message }));
+    }
+
+    const READ_NAME = { instrument: "dut", command: "set_name,{device.name}", as: "name" };
+    const AIM_LAMP = { kind: "operator", prompt: "Aim the lamp at the reference" };
+
     // A bench instrument is bound to its role by the name it reports.
     it.each([
       ["a read step", "steps"],
@@ -737,24 +750,44 @@ describe("zCaptureProcedure", () => {
       const naming = {
         kind: "read",
         series: "ref_name",
-        read: [{ instrument: "par_ref", command: "set_name,{device.name}", as: "name" }],
+        read: [{ ...READ_NAME, instrument: "par_ref" }],
       };
-      const result = zCaptureProcedure.safeParse({
-        instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF" }],
-        steps:
-          phase === "steps"
-            ? [naming]
-            : [{ kind: "operator", prompt: "Aim the lamp at the reference" }],
-        ...(phase === "verify" ? { verify: [naming] } : {}),
-      });
-      expect(result.success).toBe(false);
-      expect(result.success ? [] : result.error.issues.map((issue) => issue.path)).toContainEqual([
-        phase,
-        0,
-        "read",
-        0,
-        "command",
-      ]);
+
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF" }],
+          steps: phase === "steps" ? [naming] : [AIM_LAMP],
+          ...(phase === "verify" ? { verify: [naming] } : {}),
+        }),
+      ).toContainEqual({ path: [phase, 0, "read", 0, "command"], message: NAME_REFUSAL });
+    });
+
+    // The verify phase runs after the run is recorded, so its write would go unrecorded.
+    it("rejects the device's name in the verify phase, even to the device under test", () => {
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }],
+          steps: [AIM_LAMP],
+          verify: [{ kind: "read", series: "unit_name", read: [READ_NAME] }],
+        }),
+      ).toContainEqual({ path: ["verify", 0, "read", 0, "command"], message: NAME_REFUSAL });
+    });
+
+    // A sweep reads at every setpoint, so it would confirm and write the name again each time.
+    it("rejects the device's name in a sweep, even to the device under test", () => {
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+          steps: [
+            {
+              kind: "sweep",
+              series: "par_sweep",
+              stimulus: { instrument: "lamp", set: "current_a", values: [0.8, 2.4] },
+              read: [READ_NAME],
+            },
+          ],
+        }),
+      ).toContainEqual({ path: ["steps", 0, "read", 0, "command"], message: NAME_REFUSAL });
     });
 
     // Outside a sweep there is no setpoint, so the device would be sent the braces themselves.
