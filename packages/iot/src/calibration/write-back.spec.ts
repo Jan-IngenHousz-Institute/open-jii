@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AmbitDriver } from "../driver/ambit/driver.ts";
+import type { CommandResult } from "../driver/driver-base.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
@@ -532,12 +533,48 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
   it("hands the dump it read back to the caller", async () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
+    const onSharedReadback = vi.fn<(command: string, result: CommandResult<unknown>) => void>();
+
+    await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, { ...noSleep, onSharedReadback });
+
+    expect(onSharedReadback).toHaveBeenCalledTimes(1);
+    const [command, result] = onSharedReadback.mock.calls[0];
+    expect(command).toBe("reboot");
+    expect(result.success).toBe(true);
+    expect(String(result.data)).toContain("Spec:1.1893");
+  });
+
+  // A unit that did not come back must not be restarted again for the record.
+  it("tells the caller when the readback restart failed", async () => {
+    const transport = ambitConsole({ reboot: "BAD COMMAND\n" });
+    await driver.initialize(transport);
     const onSharedReadback = vi.fn();
 
     await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, { ...noSleep, onSharedReadback });
 
     expect(onSharedReadback).toHaveBeenCalledTimes(1);
-    expect(onSharedReadback).toHaveBeenCalledWith("reboot", expect.stringContaining("Spec:1.1893"));
+    expect(onSharedReadback).toHaveBeenCalledWith(
+      "reboot",
+      expect.objectContaining({ success: false }),
+    );
+  });
+
+  it("does not report a readback the write never reached", async () => {
+    const transport = ambitConsole({
+      set_spec: "Spec out of range\n",
+      set_act: "Act out of range\n",
+    });
+    await driver.initialize(transport);
+    const onSharedReadback = vi.fn();
+
+    await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: AMBIT_BLOCKS.par, led: AMBIT_BLOCKS.led },
+      { ...noSleep, onSharedReadback },
+    );
+
+    expect(onSharedReadback).not.toHaveBeenCalled();
   });
 
   // The baseline is the one Ambit writer that answers, and only one line counts.

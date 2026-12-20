@@ -96,8 +96,11 @@ export interface FamilyCalibrationWriters {
 export interface WriteCalibrationOptions {
   /** Injected so tests do not wait out real pauses. */
   sleep?: (ms: number) => Promise<void>;
-  /** The reply a shared readback drew, so a caller can record what the device held without asking again. */
-  onSharedReadback?: (command: string, reply: unknown) => void;
+  /**
+   * Every shared readback the write sent, answered or failed, so a caller can record what the
+   * device held without asking again, and knows not to ask when the device did not answer.
+   */
+  onSharedReadback?: (command: string, result: CommandResult<unknown>) => void;
 }
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -564,9 +567,7 @@ async function readBackShared(
     if (!reply) {
       reply = await sendReadback(driver, readback.command, pacer);
       replies.set(readback.command, reply);
-      if (reply.success) {
-        onReply?.(readback.command, reply.data);
-      }
+      onReply?.(readback.command, reply);
     }
 
     const disagreement = checkReadback(reply, readback, block, written);
