@@ -1,7 +1,10 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** The page, its Versions list, the library and the device picker all read what a release changes. */
+/**
+ * The page, its Versions list, the library, the device picker and the version a unit runs all
+ * read what a release changes.
+ */
 export const useReleaseCalibrationDefinition = () => {
   const queryClient = useQueryClient();
 
@@ -19,6 +22,9 @@ export const useReleaseCalibrationDefinition = () => {
             queryKey: orpc.iot.listCalibrationDefinitionVersions.queryKey({
               input: { definitionId: variables.definitionId },
             }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: orpc.iot.getCalibrationVersionForFirmware.key(),
           }),
         ]);
       },

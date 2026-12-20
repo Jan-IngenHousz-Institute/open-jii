@@ -1,3 +1,5 @@
+import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
+import { createCalibrationDefinitionVersion } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { describe, it, expect } from "vitest";
@@ -36,6 +38,37 @@ describe("useReleaseCalibrationDefinition", () => {
     });
     expect(spy.calls).toHaveLength(1);
     expect(spy.params.definitionId).toBe(DEFINITION_ID);
+  });
+
+  it("asks again which version a unit runs once a release lands", async () => {
+    server.mount(contract.iot.releaseCalibrationDefinition, {
+      status: 201,
+      body: createCalibrationDefinitionVersion({ definitionId: DEFINITION_ID, version: 2 }),
+    });
+    const versionSpy = server.mount(contract.iot.getCalibrationVersionForFirmware, {
+      body: () =>
+        createCalibrationDefinitionVersion({
+          definitionId: DEFINITION_ID,
+          version: versionSpy.callCount,
+        }),
+    });
+
+    const { result } = renderHook(() => ({
+      release: useReleaseCalibrationDefinition(),
+      version: useCalibrationVersionForFirmware(DEFINITION_ID, "1.05"),
+    }));
+    await waitFor(() => {
+      expect(result.current.version.data?.version).toBe(1);
+    });
+
+    act(() => {
+      result.current.release.mutate({ definitionId: DEFINITION_ID });
+    });
+
+    await waitFor(() => {
+      expect(result.current.version.data?.version).toBe(2);
+    });
+    expect(versionSpy.callCount).toBe(2);
   });
 
   // Another tab may have released it first; the caller has to hear about it.
