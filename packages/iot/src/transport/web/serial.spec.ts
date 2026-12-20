@@ -428,6 +428,32 @@ describe("WebSerialAdapter", () => {
       expect(reopened.isConnected()).toBe(true);
     });
 
+    it("leaves the browser's serial with one disconnect listener however often the port reopens", async () => {
+      const listeners = new Set<EventListener>();
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serial: {
+            addEventListener: (_type: string, listener: EventListener) => listeners.add(listener),
+            removeEventListener: (_type: string, listener: EventListener) =>
+              listeners.delete(listener),
+          },
+        },
+        writable: true,
+        configurable: true,
+      });
+      const { port } = streamPort();
+
+      const adapter = await WebSerialAdapter.connect(port);
+      const reopened = await adapter.reopen({ baudRate: 9600 });
+      const last = await reopened.reopen({ baudRate: 57600 });
+
+      expect(listeners.size).toBe(1);
+
+      await last.disconnect();
+
+      expect(listeners.size).toBe(0);
+    });
+
     it("opens a port that was already closed without closing it again", async () => {
       const { port, open, close } = streamPort();
       const adapter = await WebSerialAdapter.connect(port);

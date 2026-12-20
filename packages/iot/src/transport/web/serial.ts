@@ -69,16 +69,23 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     this.setupDisconnectListener();
   }
 
+  private readonly handlePortGone = (event: Event): void => {
+    if (event.target === this.port) {
+      this.connected = false;
+      this.statusCallback?.(false);
+    }
+  };
+
   private setupDisconnectListener(): void {
     if (!this.port || !navigator.serial) return;
 
     // Monitor port for disconnect events
-    navigator.serial.addEventListener("disconnect", (event) => {
-      if (event.target === this.port) {
-        this.connected = false;
-        this.statusCallback?.(false);
-      }
-    });
+    navigator.serial.addEventListener("disconnect", this.handlePortGone);
+  }
+
+  // The listener sits on the browser's serial object, which outlives every adapter on a port.
+  private removeDisconnectListener(): void {
+    navigator.serial?.removeEventListener("disconnect", this.handlePortGone);
   }
 
   private async startReading(): Promise<void> {
@@ -139,6 +146,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
 
   async disconnect(): Promise<void> {
     this.reading = false;
+    this.removeDisconnectListener();
 
     // Grab local references — the startReading() finally block may null these out
     const reader = this.reader;
@@ -186,6 +194,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     if (this.connected) {
       await this.disconnect();
     }
+    this.removeDisconnectListener();
     return WebSerialAdapter.connect(port, settings, this.log);
   }
 
