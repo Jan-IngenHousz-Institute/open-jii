@@ -1529,6 +1529,29 @@ describe("runCaptureProcedure", () => {
       expect(execute).not.toHaveBeenCalled();
     });
 
+    // The name step asks before it sends, so a prompt ahead of it sets nothing off.
+    it("tells a prompt ahead of the name step that nothing is read without asking", async () => {
+      const { dut } = namedDut("AmbitV003", "Ambit 07");
+      const acknowledge = vi.fn(() => Promise.resolve(true));
+
+      await runCaptureProcedure(
+        {
+          instruments: [{ role: "dut" }],
+          steps: [
+            { kind: "operator", prompt: "Seat the unit" },
+            ...NAMING_PROCEDURE.steps.slice(1),
+          ],
+        },
+        context({
+          rig: { dut },
+          operator: operator({ acknowledge }),
+          device: { name: "Ambit 07" },
+        }),
+      );
+
+      expect(acknowledge).toHaveBeenCalledWith("Seat the unit", undefined, { reads: [] });
+    });
+
     it("refuses a unit whose family takes no name before anything is sent", async () => {
       const dut = reader({});
 
