@@ -1,0 +1,221 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { zBenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import {
+  and,
+  benchInstrumentDeclarationRevisions,
+  benchInstrumentDeclarations,
+  desc,
+  ensurePersonalOrganization,
+  eq,
+  sql,
+} from "@repo/database";
+import type { DbOrTx, DatabaseInstance } from "@repo/database";
+
+import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import type {
+  BenchInstrumentDeclarationDto,
+  BenchInstrumentDeclarationRevisionDto,
+  BenchInstrumentDeclarationRevisionSummaryDto,
+} from "../models/iot-bench-instrument-declaration.model";
+
+type DeclarationRow = typeof benchInstrumentDeclarations.$inferSelect;
+type RevisionRow = typeof benchInstrumentDeclarationRevisions.$inferSelect;
+
+/** One refusal for a declaration that does not exist and for one the caller may not see. */
+export const DECLARATION_NOT_FOUND_MESSAGE = "Bench instrument declaration not found";
+
+const DECLARATION_WITH_REVISION = {
+  declaration: benchInstrumentDeclarations,
+  revision: benchInstrumentDeclarationRevisions,
+};
+
+/**
+ * A declaration's content lives in its revisions, which are only ever inserted: a run
+ * points at the exact commands it sent. Membership of the owning organization is
+ * checked by the use cases, not scoped here.
+ */
+@Injectable()
+export class IotBenchInstrumentDeclarationRepository {
+  constructor(
+    @Inject("DATABASE")
+    private readonly database: DatabaseInstance,
+  ) {}
+
+  async create(
+    content: BenchInstrumentDeclarationContent,
+    userId: string,
+    targetOrganizationId: string | null,
+  ): Promise<Result<BenchInstrumentDeclarationDto>> {
+    return tryCatch(async () => {
+      const organizationId =
+        targetOrganizationId ?? (await ensurePersonalOrganization(this.database, { id: userId }));
+
+      // One transaction so a declaration never exists without its first revision.
+      return this.database.transaction(async (tx) => {
+        const [declaration] = await tx
+          .insert(benchInstrumentDeclarations)
+          .values({ organizationId, createdBy: userId })
+          .returning();
+
+        const [revision] = await tx
+          .insert(benchInstrumentDeclarationRevisions)
+          .values({ ...content, declarationId: declaration.id, revision: 1, createdBy: userId })
+          .returning();
+
+        return this.toDto({ declaration, revision });
+      });
+    });
+  }
+
+  /**
+   * Stores the content as the next revision, or nothing when it equals the latest. The row
+   * lock on the declaration makes a concurrent update wait for this one to commit, so the
+   * two can never read the same latest revision and take the same number.
+   */
+  async addRevision(
+    declarationId: string,
+    content: BenchInstrumentDeclarationContent,
+    userId: string,
+  ): Promise<Result<BenchInstrumentDeclarationDto>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const [declaration] = await tx
+          .select()
+          .from(benchInstrumentDeclarations)
+          .where(eq(benchInstrumentDeclarations.id, declarationId))
+          .for("update");
+
+        const latest = await this.latestRevision(tx, declarationId);
+        const isUnchanged = isDeepStrictEqual(
+          zBenchInstrumentDeclarationContent.parse(latest),
+          content,
+        );
+        if (isUnchanged) {
+          return { ...declaration, latestRevision: latest };
+        }
+
+        const [revision] = await tx
+          .insert(benchInstrumentDeclarationRevisions)
+          .values({
+            ...content,
+            declarationId,
+            revision: latest.revision + 1,
+            createdBy: userId,
+          })
+          .returning();
+
+        const [touched] = await tx
+          .update(benchInstrumentDeclarations)
+          .set({ updatedAt: sql`(now() AT TIME ZONE 'UTC')` })
+          .where(eq(benchInstrumentDeclarations.id, declarationId))
+          .returning();
+
+        return this.toDto({ declaration: touched, revision });
+      }),
+    );
+  }
+
+  async findById(declarationId: string): Promise<Result<BenchInstrumentDeclarationDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select(DECLARATION_WITH_REVISION)
+        .from(benchInstrumentDeclarations)
+        .innerJoin(
+          benchInstrumentDeclarationRevisions,
+          eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
+        )
+        .where(eq(benchInstrumentDeclarations.id, declarationId))
+        .orderBy(desc(benchInstrumentDeclarationRevisions.revision))
+        .limit(1);
+
+      return rows.length > 0 ? this.toDto(rows[0]) : null;
+    });
+  }
+
+  /** Newest declaration first, each with its latest revision. */
+  async listByOrganization(
+    organizationId: string,
+  ): Promise<Result<BenchInstrumentDeclarationDto[]>> {
+    return tryCatch(async () => {
+      // DISTINCT ON keeps each declaration's first row in this order, its latest revision.
+      const rows = await this.database
+        .selectDistinctOn([benchInstrumentDeclarations.id], DECLARATION_WITH_REVISION)
+        .from(benchInstrumentDeclarations)
+        .innerJoin(
+          benchInstrumentDeclarationRevisions,
+          eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
+        )
+        .where(eq(benchInstrumentDeclarations.organizationId, organizationId))
+        .orderBy(benchInstrumentDeclarations.id, desc(benchInstrumentDeclarationRevisions.revision));
+
+      return rows
+        .map((row) => this.toDto(row))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    });
+  }
+
+  /** Newest first. */
+  async listRevisions(
+    declarationId: string,
+  ): Promise<Result<BenchInstrumentDeclarationRevisionSummaryDto[]>> {
+    return tryCatch(() =>
+      this.database
+        .select({
+          revision: benchInstrumentDeclarationRevisions.revision,
+          createdBy: benchInstrumentDeclarationRevisions.createdBy,
+          createdAt: benchInstrumentDeclarationRevisions.createdAt,
+        })
+        .from(benchInstrumentDeclarationRevisions)
+        .where(eq(benchInstrumentDeclarationRevisions.declarationId, declarationId))
+        .orderBy(desc(benchInstrumentDeclarationRevisions.revision)),
+    );
+  }
+
+  async findRevision(
+    declarationId: string,
+    revision: number,
+  ): Promise<Result<BenchInstrumentDeclarationRevisionDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(benchInstrumentDeclarationRevisions)
+        .where(
+          and(
+            eq(benchInstrumentDeclarationRevisions.declarationId, declarationId),
+            eq(benchInstrumentDeclarationRevisions.revision, revision),
+          ),
+        );
+
+      return rows.length > 0 ? this.parseRevision(rows[0]) : null;
+    });
+  }
+
+  private async latestRevision(
+    executor: DbOrTx,
+    declarationId: string,
+  ): Promise<BenchInstrumentDeclarationRevisionDto> {
+    const [row] = await executor
+      .select()
+      .from(benchInstrumentDeclarationRevisions)
+      .where(eq(benchInstrumentDeclarationRevisions.declarationId, declarationId))
+      .orderBy(desc(benchInstrumentDeclarationRevisions.revision))
+      .limit(1);
+
+    return this.parseRevision(row);
+  }
+
+  private toDto(row: {
+    declaration: DeclarationRow;
+    revision: RevisionRow;
+  }): BenchInstrumentDeclarationDto {
+    return { ...row.declaration, latestRevision: this.parseRevision(row.revision) };
+  }
+
+  /** jsonb columns come back untyped; the contract schema is the narrowing gate. */
+  private parseRevision(row: RevisionRow): BenchInstrumentDeclarationRevisionDto {
+    return { ...row, ...zBenchInstrumentDeclarationContent.parse(row) };
+  }
+}

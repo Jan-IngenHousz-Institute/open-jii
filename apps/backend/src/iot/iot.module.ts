@@ -21,6 +21,7 @@ import { ReadableDeviceExperimentsService } from "./application/services/readabl
 import { AddIotDeviceGroupMembersUseCase } from "./application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { ApproveCalibrationRunUseCase } from "./application/use-cases/approve-calibration-run/approve-calibration-run";
 import { BulkRegisterIotDevicesUseCase } from "./application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
+import { CreateBenchInstrumentDeclarationUseCase } from "./application/use-cases/create-bench-instrument-declaration/create-bench-instrument-declaration";
 import { CreateCalibrationDefinitionUseCase } from "./application/use-cases/create-calibration-definition/create-calibration-definition";
 import { CreateCalibrationRunUseCase } from "./application/use-cases/create-calibration-run/create-calibration-run";
 import { CreateExternalCalibrationRunUseCase } from "./application/use-cases/create-external-calibration-run/create-external-calibration-run";
@@ -30,6 +31,8 @@ import { DeleteIotDeviceGroupUseCase } from "./application/use-cases/delete-iot-
 import { DeleteIotDeviceUseCase } from "./application/use-cases/delete-iot-device/delete-iot-device";
 import { EnsureMobileDeviceUseCase } from "./application/use-cases/ensure-mobile-device/ensure-mobile-device";
 import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-active-device-calibration/get-active-device-calibration";
+import { GetBenchInstrumentDeclarationRevisionUseCase } from "./application/use-cases/get-bench-instrument-declaration-revision/get-bench-instrument-declaration-revision";
+import { GetBenchInstrumentDeclarationUseCase } from "./application/use-cases/get-bench-instrument-declaration/get-bench-instrument-declaration";
 import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationRunUseCase } from "./application/use-cases/get-calibration-run/get-calibration-run";
 import { GetDeviceBatteryUseCase } from "./application/use-cases/get-device-battery/get-device-battery";
@@ -51,6 +54,7 @@ import { GetIotFleetMonitoringUseCase } from "./application/use-cases/get-iot-fl
 import { GetIotUploadUrlUseCase } from "./application/use-cases/get-upload-url/get-upload-url";
 import { IssueIotCredentialsUseCase } from "./application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { IssueIotDeviceGroupCredentialsUseCase } from "./application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { ListBenchInstrumentDeclarationsUseCase } from "./application/use-cases/list-bench-instrument-declarations/list-bench-instrument-declarations";
 import { ListCalibrationDefinitionsUseCase } from "./application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { ListDeviceCalibrationRunsUseCase } from "./application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
 import { ListDeviceCalibrationsUseCase } from "./application/use-cases/list-device-calibrations/list-device-calibrations";
@@ -73,6 +77,7 @@ import { RevokeIotCredentialsUseCase } from "./application/use-cases/revoke-iot-
 import { RevokeIotDeviceGroupCredentialsUseCase } from "./application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotCredentialsUseCase } from "./application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "./application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
+import { UpdateBenchInstrumentDeclarationUseCase } from "./application/use-cases/update-bench-instrument-declaration/update-bench-instrument-declaration";
 import { UpdateCalibrationDefinitionUseCase } from "./application/use-cases/update-calibration-definition/update-calibration-definition";
 import { UpdateIotDeviceGroupUseCase } from "./application/use-cases/update-iot-device-group/update-iot-device-group";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
@@ -84,6 +89,7 @@ import { GITHUB_PORT } from "./core/ports/github.port";
 import { GROUP_MONITORING_CACHE } from "./core/ports/group-monitoring-cache.port";
 import { IOT_SERVING_STORE_PORT } from "./core/ports/serving-store.port";
 import { ExperimentDeviceRepository } from "./core/repositories/experiment-device.repository";
+import { IotBenchInstrumentDeclarationRepository } from "./core/repositories/iot-bench-instrument-declaration.repository";
 import { IotCalibrationDefinitionRepository } from "./core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "./core/repositories/iot-calibration-run.repository";
 import { IotDeviceGroupRepository } from "./core/repositories/iot-device-group.repository";
@@ -91,6 +97,7 @@ import { IotDeviceRepository } from "./core/repositories/iot-device.repository";
 import { DeviceSnapshotCache } from "./infrastructure/device-snapshot-cache";
 import { GroupMonitoringCacheAdapter } from "./infrastructure/group-monitoring-cache.adapter";
 import { ExperimentDeviceController } from "./presentation/experiment-device.controller";
+import { IotBenchInstrumentDeclarationController } from "./presentation/iot-bench-instrument-declaration.controller";
 import { IotCalibrationRunController } from "./presentation/iot-calibration-run.controller";
 import { IotCalibrationController } from "./presentation/iot-calibration.controller";
 import { IotDeviceGroupController } from "./presentation/iot-device-group.controller";
@@ -118,6 +125,7 @@ import { IotController } from "./presentation/iot.controller";
     IotFirmwareController,
     IotCalibrationController,
     IotCalibrationRunController,
+    IotBenchInstrumentDeclarationController,
   ],
   providers: [
     {
@@ -181,6 +189,11 @@ import { IotController } from "./presentation/iot.controller";
     GetActiveDeviceCalibrationUseCase,
     ListDeviceCalibrationsUseCase,
     ReportDeviceCalibrationWriteUseCase,
+    CreateBenchInstrumentDeclarationUseCase,
+    UpdateBenchInstrumentDeclarationUseCase,
+    ListBenchInstrumentDeclarationsUseCase,
+    GetBenchInstrumentDeclarationUseCase,
+    GetBenchInstrumentDeclarationRevisionUseCase,
     CalibrationRunNotifier,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
@@ -189,6 +202,7 @@ import { IotController } from "./presentation/iot.controller";
     ExperimentDeviceRepository,
     IotCalibrationDefinitionRepository,
     IotCalibrationRunRepository,
+    IotBenchInstrumentDeclarationRepository,
     {
       provide: AWS_PORT,
       useExisting: AwsAdapter,

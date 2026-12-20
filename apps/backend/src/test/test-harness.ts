@@ -19,6 +19,8 @@ import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.sche
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
 import {
+  benchInstrumentDeclarationRevisions,
+  benchInstrumentDeclarations,
   calibrationDefinitions,
   calibrationRuns,
   experimentMembers,
@@ -342,6 +344,8 @@ export class TestHarness {
     // definitions are not. Runs RESTRICT on definitions, applied rows cascade off runs.
     await this.database.delete(calibrationRuns).execute();
     await this.database.delete(calibrationDefinitions).execute();
+    await this.database.delete(benchInstrumentDeclarationRevisions).execute();
+    await this.database.delete(benchInstrumentDeclarations).execute();
     await this.database.delete(iotDevices).execute();
     await this.database.delete(deviceGroups).execute();
     await this.database.delete(organizations).execute();
