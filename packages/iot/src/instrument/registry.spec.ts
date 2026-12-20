@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
+import { DECLARED_MODEL_PREFIX } from "./declared/declaration.ts";
 import { KIPRIM_COMMANDS } from "./kiprim/commands.ts";
 import {
   BENCH_INSTRUMENTS,
@@ -171,6 +172,14 @@ describe("bench instrument registry", () => {
 
     const spent = performance.now() - startedAt;
     expect(spent).toBeLessThan(BENCH_INSTRUMENTS.length * BENCH_PROBE_TIMEOUT_MS * 1.5);
+  });
+
+  // A declared instrument's commands reach only the port connected for its role; probing
+  // every port with them would send one instrument's commands to another.
+  it("never probes with a declared instrument", () => {
+    const models = BENCH_INSTRUMENTS.map((create) => create().model);
+
+    expect(models.filter((model) => model.startsWith(DECLARED_MODEL_PREFIX))).toEqual([]);
   });
 
   describe("procedure authoring", () => {

@@ -133,6 +133,19 @@ export type { CalitoolConfig } from "./instrument/calitool/instrument.ts";
 export { CALITOOL_COMMANDS, CALITOOL_LIMITS } from "./instrument/calitool/commands.ts";
 export { MiniParReference } from "./instrument/minipar-reference/instrument.ts";
 export type { MiniParReferenceConfig } from "./instrument/minipar-reference/instrument.ts";
+export { DeclaredBenchInstrument } from "./instrument/declared/instrument.ts";
+export type { DeclaredInstrumentConfig } from "./instrument/declared/instrument.ts";
+export {
+  DECLARED_LINE_ENDINGS,
+  DECLARED_MODEL_PREFIX,
+  DECLARED_VALUE_PLACEHOLDER,
+} from "./instrument/declared/declaration.ts";
+export type {
+  BenchInstrumentDeclaration,
+  DeclaredLineEnding,
+  DeclaredReading,
+  DeclaredSetpoint,
+} from "./instrument/declared/declaration.ts";
 export {
   BENCH_INSTRUMENTS,
   identifyBenchInstrument,

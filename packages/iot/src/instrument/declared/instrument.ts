@@ -1,0 +1,184 @@
+/** One class for every declared instrument: the declaration supplies its commands and limits. */
+import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
+import type { ITransportAdapter } from "../../transport/interface.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
+import { defaultLogger } from "../../utils/logger/logger.ts";
+import type { BenchInstrument } from "../interface.ts";
+import {
+  DECLARED_LINE_ENDINGS,
+  DECLARED_MODEL_PREFIX,
+  DECLARED_VALUE_PLACEHOLDER,
+} from "./declaration.ts";
+import type { BenchInstrumentDeclaration, DeclaredReading, DeclaredSetpoint } from "./declaration.ts";
+
+export interface DeclaredInstrumentConfig {
+  identifyTimeoutMs?: number;
+  readTimeoutMs?: number;
+}
+
+const DEFAULT_IDENTIFY_TIMEOUT_MS = 2_000;
+const DEFAULT_READ_TIMEOUT_MS = 2_000;
+
+export class DeclaredBenchInstrument implements BenchInstrument {
+  readonly model: string;
+  readonly identityToken: string;
+  readonly setpoints: readonly DeclaredSetpoint[];
+  readonly readings: readonly DeclaredReading[];
+
+  private transport: ITransportAdapter | undefined;
+  private readonly log: Logger;
+  private readonly identifyTimeoutMs: number;
+  private readonly readTimeoutMs: number;
+  private rxBuffer = "";
+  private onChunk: (() => void) | undefined;
+
+  constructor(
+    private readonly declaration: BenchInstrumentDeclaration,
+    config?: DeclaredInstrumentConfig,
+    logger?: Logger,
+  ) {
+    this.model = `${DECLARED_MODEL_PREFIX}${declaration.declarationId}`;
+    this.identityToken = declaration.identityText;
+    this.setpoints = declaration.setpoints;
+    this.readings = declaration.readings;
+    this.log = logger ?? defaultLogger;
+    this.identifyTimeoutMs = config?.identifyTimeoutMs ?? DEFAULT_IDENTIFY_TIMEOUT_MS;
+    this.readTimeoutMs = config?.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS;
+  }
+
+  initialize(transport: ITransportAdapter): Promise<void> {
+    this.transport = transport;
+    this.rxBuffer = "";
+    transport.onDataReceived((data) => {
+      this.rxBuffer += data;
+      // A miswired port can stream indefinitely; the instrument only owes one short line.
+      if (this.rxBuffer.length > DEFAULT_MAX_BUFFER_SIZE) {
+        this.log.error(`${this.declaration.name} receive buffer exceeded max size, discarding data`);
+        this.rxBuffer = "";
+        return;
+      }
+      this.onChunk?.();
+    });
+    return Promise.resolve();
+  }
+
+  identify(): Promise<string> {
+    return this.ask(this.declaration.identityCommand, this.identifyTimeoutMs);
+  }
+
+  async applySetpoint(name: string, value: number): Promise<void> {
+    const setpoint = this.setpoints.find((candidate) => candidate.name === name);
+    if (!setpoint) {
+      throw new Error(`${this.declaration.name} has no setpoint "${name}"`);
+    }
+    if (!Number.isFinite(value) || value < setpoint.min || value > setpoint.max) {
+      throw new Error(
+        `Setpoint ${name} must be between ${setpoint.min} and ${setpoint.max} ${setpoint.unit}`,
+      );
+    }
+
+    const transport = this.requireTransport();
+    const formatted = value.toFixed(setpoint.decimals);
+    await transport.send(
+      this.terminated(setpoint.command.replace(DECLARED_VALUE_PLACEHOLDER, formatted)),
+    );
+  }
+
+  async read(name: string, timeoutMs?: number): Promise<number> {
+    const reading = this.readings.find((candidate) => candidate.name === name);
+    if (!reading) {
+      throw new Error(`${this.declaration.name} has no reading "${name}"`);
+    }
+
+    const reply = await this.ask(reading.command, timeoutMs ?? this.readTimeoutMs);
+    const match = new RegExp(reading.pattern).exec(reply);
+    if (!match) {
+      throw new Error(
+        `${this.declaration.name} answered "${reply}" to ${reading.name}, which its pattern does not match`,
+      );
+    }
+
+    // An optional group that took no part in the match captures nothing, and an empty
+    // capture would read as zero.
+    const captured: string | undefined = match[1];
+    const value = Number(captured);
+    const isNumber = captured !== undefined && captured.trim() !== "" && Number.isFinite(value);
+    if (!isNumber) {
+      throw new Error(
+        `${this.declaration.name} answered "${reply}" to ${reading.name}, not a number`,
+      );
+    }
+
+    return value;
+  }
+
+  /** Send the declared safe command, so an abandoned rig is not left driving anything. */
+  async shutdown(): Promise<void> {
+    if (!this.transport) return;
+    try {
+      await this.transport.send(this.terminated(this.declaration.safeCommand));
+    } catch (error) {
+      this.log.error(`${this.declaration.name} could not be returned to its safe state`, error);
+      throw error;
+    }
+  }
+
+  async destroy(): Promise<void> {
+    await this.shutdown().catch(() => undefined);
+    this.transport = undefined;
+    this.onChunk = undefined;
+    this.rxBuffer = "";
+  }
+
+  private terminated(command: string): string {
+    return `${command}${DECLARED_LINE_ENDINGS[this.declaration.lineEnding]}`;
+  }
+
+  private async ask(command: string, timeoutMs: number): Promise<string> {
+    const transport = this.requireTransport();
+    this.rxBuffer = "";
+    await transport.send(this.terminated(command));
+    return this.awaitLine(timeoutMs);
+  }
+
+  private requireTransport(): ITransportAdapter {
+    if (!this.transport) {
+      throw new Error(`${this.declaration.name} transport not initialized`);
+    }
+    return this.transport;
+  }
+
+  /**
+   * Resolve on the first complete line. A declared instrument may end its replies with
+   * either break or both, so either ends a line, and a break ahead of the reply is not
+   * an answer.
+   */
+  private awaitLine(timeoutMs: number): Promise<string> {
+    const complete = () => {
+      this.rxBuffer = this.rxBuffer.replace(/^[\r\n]+/, "");
+      return /[\r\n]/.test(this.rxBuffer);
+    };
+    if (complete()) return Promise.resolve(this.takeLine());
+
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.onChunk = undefined;
+        reject(new Error(`${this.declaration.name} did not answer`));
+      }, timeoutMs);
+
+      this.onChunk = () => {
+        if (!complete()) return;
+        clearTimeout(timer);
+        this.onChunk = undefined;
+        resolve(this.takeLine());
+      };
+    });
+  }
+
+  private takeLine(): string {
+    const end = this.rxBuffer.search(/[\r\n]/);
+    const line = this.rxBuffer.slice(0, end);
+    this.rxBuffer = this.rxBuffer.slice(end + 1);
+    return line.trim();
+  }
+}
