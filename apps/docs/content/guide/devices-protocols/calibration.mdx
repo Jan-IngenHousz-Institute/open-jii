@@ -31,6 +31,7 @@ it finishes leaves no run on record.
   | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
   | Approve or reject a session                         | **Can edit**                                            |
   | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
+  | Mark the device as a bench reference, or unmark it  | **Can edit**                                            |
 
   Owners and Admins of the organization that holds the device have **Can edit**
   on it, and anyone with **Can edit** can give it to you on the device's
@@ -133,6 +134,19 @@ email while **Devices and calibration** is on under Account → Notifications.
 Nobody is told about their own action.
 
 {/* MEDIA: SHOT (needs a calibration rig and an account with calibration switched on) the device Calibration tab with the In force card, and the wizard's Review step. */}
+
+## Bench references
+
+A bench reference is a unit your lab keeps to calibrate other units against,
+such as the reference MiniPAR on an automated MiniPAR bench. On the bench it
+looks like the unit under test, so openJII lets you mark it.
+
+To mark a device, open it from **Devices** and choose **Actions** → **Mark as
+bench reference**. **Remove bench reference mark** in the same menu takes the
+mark off. Both need **Can edit** on the device. While a device is marked, its
+header shows a **Bench reference** badge and its **About** card names who set
+the mark and when. On the **Devices** list, the **Bench reference** filter shows
+only marked or only unmarked devices.
 
 For the measurement side of each device, see
 [MultispeQ](/guide/devices-protocols/multispeq) and
