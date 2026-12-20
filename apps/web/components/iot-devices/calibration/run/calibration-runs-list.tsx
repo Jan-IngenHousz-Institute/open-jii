@@ -40,10 +40,12 @@ export function CalibrationRunsList({
           onClick={() => onSelectRun(run.id)}
           className="hover:bg-muted/40 flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left transition-colors"
         >
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">
-              {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
-              <span className="text-muted-foreground ml-2 text-xs font-normal">
+          <span className="min-w-0 flex-1 basis-48">
+            <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+              <span className="truncate">
+                {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
+              </span>
+              <span className="text-muted-foreground shrink-0 text-xs font-normal">
                 {t("iot.calibration.runs.definition", { version: run.definitionVersion })}
               </span>
             </span>
