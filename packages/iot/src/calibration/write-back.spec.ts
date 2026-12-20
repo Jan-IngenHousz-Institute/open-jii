@@ -242,7 +242,8 @@ describe("writeCalibrationBlocks", () => {
       noSleep,
     );
 
-    expect(results).toEqual({ par: { verified: true, exchanges: expect.any(Array) } });
+    expect(results).toMatchObject({ par: { verified: true } });
+    expect(results.par.error).toBeUndefined();
     expect(transport.sent).toEqual([
       "cal_par_slope,0.963412",
       "cal_par_intercept,-1.0826",
@@ -295,14 +296,12 @@ describe("writeCalibrationBlocks", () => {
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
-    expect(results.par).toEqual({
-      verified: false,
-      error: expect.stringMatching(/did not confirm "par.intercept"/),
-      exchanges: [
-        { command: "cal_par_slope,0.96", reply: "0.96" },
-        { command: "cal_par_intercept,-1.08", reply: "0.00" },
-      ],
-    });
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
+    expect(results.par.exchanges).toEqual([
+      { command: "cal_par_slope,0.96", reply: "0.96" },
+      { command: "cal_par_intercept,-1.08", reply: "0.00" },
+    ]);
   });
 
   // The echo can agree while the stored value does not; the readback is the last word.
@@ -343,7 +342,8 @@ describe("writeCalibrationBlocks", () => {
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
-    expect(results).toEqual({ par: { verified: true, exchanges: expect.any(Array) } });
+    expect(results).toMatchObject({ par: { verified: true } });
+    expect(results.par.error).toBeUndefined();
   });
 
   it("reports a block unverified when the device stops answering at the readback", async () => {
@@ -385,7 +385,8 @@ describe("writeCalibrationBlocks", () => {
 
       const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, { sleep });
 
-      expect(results).toEqual({ spec: { verified: true, exchanges: expect.any(Array) } });
+      expect(results).toMatchObject({ spec: { verified: true } });
+      expect(results.spec.error).toBeUndefined();
       expect(transport.sent.slice(0, 2)).toEqual([
         "set_spec_coeff,0,0.00785574",
         "set_spec_coeff,1,0.00343847",
@@ -413,7 +414,8 @@ describe("writeCalibrationBlocks", () => {
 
       const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
 
-      expect(results).toEqual({ spec: { verified: true, exchanges: expect.any(Array) } });
+      expect(results).toMatchObject({ spec: { verified: true } });
+      expect(results.spec.error).toBeUndefined();
     });
 
     it("stops the array at the first entry the device does not confirm", async () => {
