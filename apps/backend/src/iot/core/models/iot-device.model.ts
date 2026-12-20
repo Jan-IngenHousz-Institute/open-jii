@@ -13,7 +13,10 @@ export const createIotDeviceSchema = createInsertSchema(iotDevices).omit({
 export const selectIotDeviceSchema = createSelectSchema(iotDevices).omit({ searchVector: true });
 
 export type CreateIotDeviceDto = z.infer<typeof createIotDeviceSchema>;
-export type IotDeviceDto = z.infer<typeof selectIotDeviceSchema>;
+/** The single-device read names the owning organization; the list rows do not join for it. */
+export type IotDeviceDto = z.infer<typeof selectIotDeviceSchema> & {
+  organizationName?: string | null;
+};
 
 export type UpdateIotDeviceDto = Partial<
   Pick<IotDeviceDto, "status" | "certificateId" | "certificateArn" | "name">

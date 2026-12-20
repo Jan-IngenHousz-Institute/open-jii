@@ -18,6 +18,7 @@ import {
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   accessibleResourceCondition,
   resourceTierExpression,
@@ -194,7 +195,7 @@ export class IotDeviceRepository {
   async findById(deviceId: string): Promise<Result<IotDeviceDto | null>> {
     return tryCatch(async () => {
       const results = await this.database
-        .select(deviceColumns)
+        .select({ ...deviceColumns, organizationName: owningOrganizationNameSql("iot_devices") })
         .from(iotDevices)
         .where(eq(iotDevices.id, deviceId))
         .limit(1);

@@ -443,6 +443,37 @@ describe("IotDeviceController", () => {
       });
     });
 
+    it("names the owning organization and offers its admin the transfer", async () => {
+      const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+      const admin = await testApp.createTestUser({});
+      await testApp.addOrganizationMember(organizationId, admin, "admin");
+      const device = await testApp.createIotDevice({ createdBy: admin, organizationId });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(admin)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.organizationName).toBe("Plant Sensing Lab");
+      expect(response.body.capabilities.canTransfer).toBe(true);
+    });
+
+    it("offers a 'Can edit' grantee the transfer once nobody in the owning organization can act", async () => {
+      const organizationId = await testApp.createOrganization();
+      const device = await testApp.createIotDevice({ createdBy: userId, organizationId });
+      const editor = await testApp.createTestUser({});
+      await testApp.addResourceAdmin("device", device.id, editor);
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(editor)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.capabilities.canTransfer).toBe(true);
+    });
+
     it("offers nobody the transfer of a phone's own device", async () => {
       const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
       const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: phone.id });

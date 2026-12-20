@@ -321,6 +321,20 @@ describe("IotDeviceRepository", () => {
     expect(result.value?.id).toBe(created.value.id);
   });
 
+  it("names the owning organization from findById, and leaves a personal workspace unnamed", async () => {
+    const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+    const lab = await testApp.createIotDevice({ createdBy: userId, organizationId });
+    const personal = await testApp.createIotDevice({ createdBy: userId });
+
+    const labResult = await repository.findById(lab.id);
+    const personalResult = await repository.findById(personal.id);
+
+    assertSuccess(labResult);
+    assertSuccess(personalResult);
+    expect(labResult.value?.organizationName).toBe("Plant Sensing Lab");
+    expect(personalResult.value?.organizationName).toBeNull();
+  });
+
   it("finds a device by serial number", async () => {
     const dto = buildDto();
     await register(repository, dto, userId);
