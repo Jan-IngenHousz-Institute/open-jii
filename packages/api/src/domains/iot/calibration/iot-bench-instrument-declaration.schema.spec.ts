@@ -72,6 +72,41 @@ describe("zBenchInstrumentDeclarationContent", () => {
     expect(issues({ ...lampSupply, ...change })).not.toEqual([]);
   });
 
+  // Each would send a second command under one name, ended by the pasted break.
+  it.each([
+    ["identity command", { identityCommand: "*IDN?\nOUTP ON" }],
+    ["safe command", { safeCommand: "OUTP OFF\r\nCURR 0" }],
+    [
+      "setpoint command",
+      { setpoints: [{ ...lampSupply.setpoints[0], command: "CURR {value}\nOUTP ON" }] },
+    ],
+    [
+      "reading command",
+      { readings: [{ ...lampSupply.readings[0], command: "MEAS:CURR?\rMEAS:VOLT?" }] },
+    ],
+  ])("refuses a line break inside the %s", (_label, change) => {
+    expect(issues({ ...lampSupply, ...change })).toEqual([
+      "A command must be one line; the line ending is added to it",
+    ]);
+  });
+
+  // The reply is cut at its first break before the handshake is looked for, so a text
+  // with a break inside could never match.
+  it("refuses a line break inside the identity text", () => {
+    expect(issues({ ...lampSupply, identityText: "RIGOL\r\nDP711" })).toEqual([
+      "The identity text must be one line",
+    ]);
+  });
+
+  it("still trims the line ending a command was pasted with", () => {
+    const parsed = zBenchInstrumentDeclarationContent.parse({
+      ...lampSupply,
+      safeCommand: "OUTP OFF\r\n",
+    });
+
+    expect(parsed.safeCommand).toBe("OUTP OFF");
+  });
+
   it.each([1200, 9600, 115200, 921600])("accepts %d baud", (baudRate) => {
     expect(issues({ ...lampSupply, baudRate })).toEqual([]);
   });

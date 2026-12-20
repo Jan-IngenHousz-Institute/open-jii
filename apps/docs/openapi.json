@@ -29989,12 +29989,14 @@
                           "identityCommand": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
                           },
                           "identityText": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^[^\\r\\n]*$"
                           },
                           "baudRate": {
                             "type": "number",
@@ -30038,7 +30040,8 @@
                                 "command": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 200
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
                                 },
                                 "min": {
                                   "type": "number"
@@ -30081,7 +30084,8 @@
                                 "command": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 200
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
                                 },
                                 "pattern": {
                                   "type": "string",
@@ -30101,7 +30105,8 @@
                           "safeCommand": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
                           },
                           "declarationId": {
                             "type": "string",
@@ -30174,12 +30179,14 @@
                   "identityCommand": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
                   },
                   "identityText": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[^\\r\\n]*$"
                   },
                   "baudRate": {
                     "type": "number",
@@ -30223,7 +30230,8 @@
                         "command": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "min": {
                           "type": "number"
@@ -30266,7 +30274,8 @@
                         "command": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "pattern": {
                           "type": "string",
@@ -30286,7 +30295,8 @@
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
                   },
                   "organizationId": {
                     "type": "string",
@@ -30352,12 +30362,14 @@
                         "identityCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "identityText": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "baudRate": {
                           "type": "number",
@@ -30401,7 +30413,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "min": {
                                 "type": "number"
@@ -30444,7 +30457,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "pattern": {
                                 "type": "string",
@@ -30464,7 +30478,8 @@
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "declarationId": {
                           "type": "string",
@@ -30579,12 +30594,14 @@
                         "identityCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "identityText": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "baudRate": {
                           "type": "number",
@@ -30628,7 +30645,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "min": {
                                 "type": "number"
@@ -30671,7 +30689,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "pattern": {
                                 "type": "string",
@@ -30691,7 +30710,8 @@
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "declarationId": {
                           "type": "string",
@@ -30805,12 +30825,14 @@
                   "identityCommand": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
                   },
                   "identityText": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[^\\r\\n]*$"
                   },
                   "baudRate": {
                     "type": "number",
@@ -30854,7 +30876,8 @@
                         "command": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "min": {
                           "type": "number"
@@ -30897,7 +30920,8 @@
                         "command": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "pattern": {
                           "type": "string",
@@ -30917,7 +30941,8 @@
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
                   }
                 },
                 "required": [
@@ -30978,12 +31003,14 @@
                         "identityCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "identityText": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "baudRate": {
                           "type": "number",
@@ -31027,7 +31054,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "min": {
                                 "type": "number"
@@ -31070,7 +31098,8 @@
                               "command": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
                               },
                               "pattern": {
                                 "type": "string",
@@ -31090,7 +31119,8 @@
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
                         },
                         "declarationId": {
                           "type": "string",
@@ -31187,12 +31217,14 @@
                     "identityCommand": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
                     },
                     "identityText": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^[^\\r\\n]*$"
                     },
                     "baudRate": {
                       "type": "number",
@@ -31236,7 +31268,8 @@
                           "command": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
                           },
                           "min": {
                             "type": "number"
@@ -31279,7 +31312,8 @@
                           "command": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
                           },
                           "pattern": {
                             "type": "string",
@@ -31299,7 +31333,8 @@
                     "safeCommand": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
                     },
                     "declarationId": {
                       "type": "string",

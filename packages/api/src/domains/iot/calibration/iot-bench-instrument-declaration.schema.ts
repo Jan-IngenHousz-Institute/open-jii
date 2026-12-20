@@ -15,7 +15,16 @@ export const SETPOINT_VALUE_PLACEHOLDER = "{value}";
 
 const MAX_COMMAND_LENGTH = 200;
 
-const zCommand = z.string().trim().min(1).max(MAX_COMMAND_LENGTH);
+// A break inside a command would send a second one, past every limit check, ended by
+// whatever break was pasted instead of the declared line ending.
+const SINGLE_LINE = /^[^\r\n]*$/;
+
+const zCommand = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_COMMAND_LENGTH)
+  .regex(SINGLE_LINE, "A command must be one line; the line ending is added to it");
 const zUnit = z.string().trim().min(1).max(32);
 
 export const zBenchInstrumentBaudRate = z.literal(BENCH_INSTRUMENT_BAUD_RATES);
@@ -84,7 +93,12 @@ const zDeclarationFields = z.object({
   name: z.string().trim().min(1).max(100),
   identityCommand: zCommand,
   // Plays the part of a rig role's handshake, which is capped the same.
-  identityText: z.string().trim().min(1).max(64),
+  identityText: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(SINGLE_LINE, "The identity text must be one line"),
   baudRate: zBenchInstrumentBaudRate,
   lineEnding: zBenchInstrumentLineEnding,
   setpoints: z.array(zDeclaredSetpoint).max(MAX_DECLARED_SETPOINTS),
