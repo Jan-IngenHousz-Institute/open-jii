@@ -140,7 +140,7 @@ describe("MiniParConsole", () => {
   });
 
   describe("without a working spectrometer", () => {
-    function unitWith(spectrometer: "UnknownAt0x39" | "None") {
+    function unitWith(spectrometer: "ProbePendingAt0x39" | "None") {
       const bench = new BenchModel(11);
       bench.setLight(600);
       return new MiniParConsole(
@@ -154,36 +154,53 @@ describe("MiniParConsole", () => {
 
     const UNSUPPORTED = '{"spectrometer":{"error":"unsupported_device_at_0x39"}}';
     const ABSENT = '{"spectrometer":{"error":"not_available"}}';
+    const RETRY_PROBE =
+      "[spectrometer-debug] reason=legacy_cmd_retry attempts=3 ack=1 as7343_id_ok=1 as7343_id=0x00 as7341_id_ok=0 as7341_id=0xAB result=UnknownAt0x39 init_ok=0\r\n";
 
     it.each(["par_raw", "par", "spec", "spec_raw"])(
-      "refuses %s for a chip it does not support",
+      "probes an unknown chip again on the first %s, then refuses it",
       (cmd) => {
-        expect(answer(unitWith("UnknownAt0x39"), `${cmd}\n`)).toBe(`${UNSUPPORTED}\r\n`);
+        expect(answer(unitWith("ProbePendingAt0x39"), `${cmd}\n`)).toBe(
+          `${RETRY_PROBE}${UNSUPPORTED}\r\n`,
+        );
       },
     );
+
+    it("refuses the second spectrometer command without probing again", () => {
+      const unit = unitWith("ProbePendingAt0x39");
+      answer(unit, "par_raw\n");
+
+      expect(answer(unit, "spec\n")).toBe(`${UNSUPPORTED}\r\n`);
+    });
 
     it.each(["par_raw", "par", "spec", "spec_raw"])("refuses %s with no chip at all", (cmd) => {
       expect(answer(unitWith("None"), `${cmd}\n`)).toBe(`${ABSENT}\r\n`);
     });
 
-    it("refuses each repeat of par, joined as the readings would be", () => {
-      expect(answer(unitWith("UnknownAt0x39"), "par,3\n")).toBe(
-        `${UNSUPPORTED};${UNSUPPORTED};${UNSUPPORTED}\r\n`,
+    it("refuses each repeat of par, the probe's line ahead of the first only", () => {
+      expect(answer(unitWith("ProbePendingAt0x39"), "par,3\n")).toBe(
+        `${RETRY_PROBE}${UNSUPPORTED};${UNSUPPORTED};${UNSUPPORTED}\r\n`,
       );
     });
 
-    it("names what it found in status, with no settings", () => {
-      expect(answer(unitWith("UnknownAt0x39"), "status\n")).toBe(
-        "model=UnknownAt0x39,available=0\r\n",
-      );
+    it("reports the chip as pending in status until a spectrometer command settles it", () => {
+      const unit = unitWith("ProbePendingAt0x39");
+
+      expect(answer(unit, "status\n")).toBe("model=ProbePendingAt0x39,available=0\r\n");
+      answer(unit, "par_raw\n");
+      expect(answer(unit, "status\n")).toBe("model=UnknownAt0x39,available=0\r\n");
+    });
+
+    it("reports no chip in status", () => {
       expect(answer(unitWith("None"), "spec_status\n")).toBe("model=None,available=0\r\n");
     });
 
     it("still answers hello and the commands that do not read the chip", () => {
-      const unit = unitWith("UnknownAt0x39");
+      const unit = unitWith("ProbePendingAt0x39");
 
       expect(answer(unit, "hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
       expect(answer(unit, "get_cal_par\n")).toBe("slope=1.100000,intercept=-4.200000\r\n");
+      expect(answer(unit, "status\n")).toBe("model=ProbePendingAt0x39,available=0\r\n");
     });
   });
 

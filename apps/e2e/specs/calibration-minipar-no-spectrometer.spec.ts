@@ -18,7 +18,9 @@ const TRUTH: MiniParTruth = {
   ],
 };
 
-const REFUSAL = '{"spectrometer":{"error":"unsupported_device_at_0x39"}}';
+/** The first spectrometer command probes the chip again and prints that probe's line ahead of the refusal. */
+const RETRY_PROBE_THEN_REFUSAL =
+  /\[spectrometer-debug\] reason=legacy_cmd_retry [^\r]* result=UnknownAt0x39 init_ok=0\r\n\{"spectrometer":\{"error":"unsupported_device_at_0x39"\}\}\r\n/;
 
 test("stops the manual MiniPAR PAR calibration on a unit whose spectrometer the firmware does not support", async ({
   page,
@@ -26,7 +28,13 @@ test("stops the manual MiniPAR PAR calibration on a unit whose spectrometer the 
 }) => {
   const model = new BenchModel(2885);
   serialBench.plug(
-    new MiniParConsole("minipar-01", model.miniParSensor(TRUTH), TRUTH, "NoName", "UnknownAt0x39"),
+    new MiniParConsole(
+      "minipar-01",
+      model.miniParSensor(TRUTH),
+      TRUTH,
+      "NoName",
+      "ProbePendingAt0x39",
+    ),
   );
   const wizard = new CalibrationWizardPage(page);
 
@@ -46,5 +54,5 @@ test("stops the manual MiniPAR PAR calibration on a unit whose spectrometer the 
     timeout: 30_000,
   });
   await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
-  expect(serialBench.answered("minipar-01")).toContain(`${REFUSAL}\r\n`);
+  expect(serialBench.answered("minipar-01")).toMatch(RETRY_PROBE_THEN_REFUSAL);
 });

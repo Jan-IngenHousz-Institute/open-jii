@@ -80,17 +80,25 @@ const BME_SETTERS = [
   "bme_set_temp_comp",
 ];
 
-/**
- * What the firmware found at the spectrometer's address at boot, by the name its status prints:
- * the AS7341 it drives, a chip it does not support, or nothing.
- */
-export type SpectrometerAtBoot = "AS7341" | "UnknownAt0x39" | "None";
+/** The firmware's spectrometer state, by the name its status prints. */
+type SpectrometerModel = "AS7341" | "ProbePendingAt0x39" | "UnknownAt0x39" | "None";
 
-/** spectrometerPrepareLegacyCommand()'s refusals, which a spectrometer command prints instead of a reading. */
-const SPECTROMETER_REFUSALS: Record<Exclude<SpectrometerAtBoot, "AS7341">, string> = {
-  UnknownAt0x39: '{"spectrometer":{"error":"unsupported_device_at_0x39"}}',
-  None: '{"spectrometer":{"error":"not_available"}}',
-};
+/**
+ * What the boot probe leaves: the AS7341 it drives, a chip at 0x39 that answers with an id it
+ * does not know, or nothing. The firmware settles the unknown chip only on the first
+ * spectrometer command.
+ */
+export type SpectrometerAtBoot = Exclude<SpectrometerModel, "UnknownAt0x39">;
+
+const UNSUPPORTED_REFUSAL = '{"spectrometer":{"error":"unsupported_device_at_0x39"}}';
+const NOT_AVAILABLE_REFUSAL = '{"spectrometer":{"error":"not_available"}}';
+
+/**
+ * printDetectionDebug() after the retry probe, which the firmware builds with detection debug
+ * on. The attempts and ids are those of one plausible unknown chip on a 100 kHz bus.
+ */
+const RETRY_PROBE_DEBUG_LINE =
+  "[spectrometer-debug] reason=legacy_cmd_retry attempts=3 ack=1 as7343_id_ok=1 as7343_id=0x00 as7341_id_ok=0 as7341_id=0xAB result=UnknownAt0x39 init_ok=0";
 
 /** The line the firmware keeps in flash: par = slope * par_raw + intercept. */
 export interface ParLine {
@@ -110,6 +118,7 @@ export class MiniParConsole implements SimulatedUnit {
   private slope: number;
   private intercept: number;
   private name: string;
+  private spectrometer: SpectrometerModel;
   private readonly parCoefficients: number[];
 
   /** Firmware order matters: the first command whose test passes runs. */
@@ -186,9 +195,10 @@ export class MiniParConsole implements SimulatedUnit {
     private readonly sensor: SpectralSensor,
     heldLine: ParLine = { slope: 1, intercept: 0 },
     persistedName = DEFAULT_NAME,
-    private readonly spectrometer: SpectrometerAtBoot = MODEL,
+    spectrometerAtBoot: SpectrometerAtBoot = MODEL,
   ) {
     this.name = persistedName.slice(0, NAME_MAX_CHARS);
+    this.spectrometer = spectrometerAtBoot;
     this.parCoefficients = Array.from({ length: STORED_CHANNELS }, (_, index) =>
       f32(sensor.truth.channelCoefficients[index] ?? 0),
     );
@@ -259,14 +269,28 @@ export class MiniParConsole implements SimulatedUnit {
    */
   private measured(count: number, printOne: () => string): ReplySegment[] {
     if (this.spectrometer !== MODEL) {
-      const refusal = SPECTROMETER_REFUSALS[this.spectrometer];
-      return [{ afterMs: 0, text: Array.from({ length: count }, () => refusal).join(";") }];
+      const refusals = Array.from({ length: count }, () => this.refusal());
+      return [{ afterMs: 0, text: refusals.join(";") }];
     }
 
     return Array.from({ length: count }, (_, index) => ({
       afterMs: READING_MS,
       text: `${printOne()}${index < count - 1 ? ";" : ""}`,
     }));
+  }
+
+  /** spectrometerPrepareLegacyCommand() on a unit whose chip did not start. */
+  private refusal(): string {
+    const retryProbe = this.spectrometer === "ProbePendingAt0x39" ? this.probeAgain() : "";
+    return this.spectrometer === "UnknownAt0x39"
+      ? `${retryProbe}${UNSUPPORTED_REFUSAL}`
+      : NOT_AVAILABLE_REFUSAL;
+  }
+
+  /** detectAndInitialize(true, "legacy_cmd_retry"): the chip answers again with an id the firmware does not know. */
+  private probeAgain(): string {
+    this.spectrometer = "UnknownAt0x39";
+    return `${RETRY_PROBE_DEBUG_LINE}\r\n`;
   }
 
   /** `gain * (atime + 1) * (astep + 1) * 2.78e-6`, in the firmware's float arithmetic. */
