@@ -423,7 +423,7 @@
           "title": "How credentials work",
           "step1": "Issue a certificate here. The private key is shown exactly once and the platform never stores it.",
           "step2": "Download the bundle and store all three files on the device; the key never leaves it.",
-          "step3": "Rotate to hand the device a fresh certificate, or when it changes hands. Revoke to cut access immediately.",
+          "step3": "Rotate to hand the device a fresh certificate. Revoke to cut access immediately.",
           "step4": "A revoked device cannot reconnect until a new certificate is issued."
         },
         "certificateIdLabel": "Certificate ID",

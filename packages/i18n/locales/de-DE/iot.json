@@ -423,7 +423,7 @@
           "title": "So funktionieren Zertifikate",
           "step1": "Stellen Sie hier ein Zertifikat aus. Der private Schlüssel wird genau einmal angezeigt und nie von der Plattform gespeichert.",
           "step2": "Laden Sie das Paket herunter und legen Sie alle drei Dateien auf dem Gerät ab; der Schlüssel verlässt es nie.",
-          "step3": "Rotieren Sie, um dem Gerät ein frisches Zertifikat zu geben, oder wenn es den Besitzer wechselt. Widerrufen kappt den Zugang sofort.",
+          "step3": "Rotieren Sie, um dem Gerät ein frisches Zertifikat zu geben. Widerrufen kappt den Zugang sofort.",
           "step4": "Ein widerrufenes Gerät kann sich erst wieder verbinden, wenn ein neues Zertifikat ausgestellt ist."
         },
         "certificateIdLabel": "Zertifikat-ID",

@@ -423,7 +423,7 @@
           "title": "Zo werken certificaten",
           "step1": "Geef hier een certificaat uit. De privésleutel wordt precies één keer getoond en nooit door het platform opgeslagen.",
           "step2": "Download de bundel en zet alle drie de bestanden op het apparaat; de sleutel verlaat het nooit.",
-          "step3": "Roteer om het apparaat een vers certificaat te geven, of wanneer het van eigenaar wisselt. Intrekken sluit de toegang direct af.",
+          "step3": "Roteer om het apparaat een vers certificaat te geven. Intrekken sluit de toegang direct af.",
           "step4": "Een ingetrokken apparaat kan pas weer verbinden zodra een nieuw certificaat is uitgegeven."
         },
         "certificateIdLabel": "Certificaat-ID",
