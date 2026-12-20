@@ -28,7 +28,15 @@ export class ReportDeviceCalibrationWriteUseCase {
     body: ReportDeviceCalibrationWriteBody,
     userId: string,
   ): Promise<Result<DeviceCalibrationDto>> {
-    const { calibrationId, writeId, writeResults, postInfo, verification, reportedSerial } = body;
+    const {
+      calibrationId,
+      writeId,
+      writeResults,
+      exchanges,
+      postInfo,
+      verification,
+      reportedSerial,
+    } = body;
     const calibration = await this.runRepository.findCalibrationById(calibrationId);
     if (calibration.isFailure()) {
       return failure(calibration.error);
@@ -80,7 +88,8 @@ export class ReportDeviceCalibrationWriteUseCase {
     });
 
     // Only blocks this calibration applied; anything else was written without approval.
-    const unknown = Object.keys(writeResults).filter((name) => !(name in applied.blocks));
+    const reported = [...Object.keys(writeResults), ...Object.keys(exchanges)];
+    const unknown = [...new Set(reported)].filter((name) => !(name in applied.blocks));
     if (unknown.length > 0) {
       return failure(
         AppError.badRequest(
@@ -100,6 +109,7 @@ export class ReportDeviceCalibrationWriteUseCase {
       writeId,
       reportedBy: userId,
       writeResults,
+      exchanges,
       postInfo,
       verification,
       reportedSerial,

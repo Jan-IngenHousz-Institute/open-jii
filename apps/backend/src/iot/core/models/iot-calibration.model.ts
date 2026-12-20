@@ -10,6 +10,7 @@ import {
   zCalibrationOutputSchema,
   zCalibrationRunParams,
   zCalibrationRunPayload,
+  zCalibrationWriteExchanges,
   zCalibrationWriteResults,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -55,7 +56,10 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
 
 export const selectDeviceCalibrationWriteSchema = createSelectSchema(deviceCalibrationWrites)
   .omit({ calibrationId: true, writeId: true })
-  .extend({ results: zCalibrationWriteResults });
+  .extend({
+    results: zCalibrationWriteResults,
+    exchanges: zCalibrationWriteExchanges.nullable(),
+  });
 
 export const selectDeviceCalibrationSchema = createSelectSchema(deviceCalibrations).extend({
   blocks: zAppliedCalibrationBlocks,

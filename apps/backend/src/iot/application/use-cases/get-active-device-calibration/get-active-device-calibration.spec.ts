@@ -124,6 +124,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     const written = await runRepository.markWritten(calibrationId, {
       writeId: crypto.randomUUID(),
       reportedBy: userId,
+      exchanges: {},
       writeResults: {
         par: { verified: true },
         led: { verified: false, error: "readback disagreed" },
@@ -153,6 +154,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     const written = await runRepository.markWritten(older, {
       writeId: crypto.randomUUID(),
       reportedBy: userId,
+      exchanges: {},
       writeResults: { par: { verified: true }, spec: { verified: false } },
     });
     assertSuccess(written);

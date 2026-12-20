@@ -7,6 +7,7 @@ import {
   zCalibrationBlocks,
   zCalibrationRunParams,
   zCalibrationRunPayload,
+  zCalibrationWriteExchanges,
   zCalibrationWriteResults,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -15,6 +16,7 @@ import type {
   CalibrationBlocks,
   CalibrationRunParams,
   CalibrationRunPayload,
+  CalibrationWriteExchanges,
   CalibrationWriteResults,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -74,6 +76,7 @@ interface WriteReportDto {
   writeId: string;
   reportedBy: string;
   writeResults: CalibrationWriteResults;
+  exchanges: CalibrationWriteExchanges;
   postInfo?: Record<string, unknown>;
   verification?: CalibrationRunPayload;
   reportedSerial?: string;
@@ -264,7 +267,8 @@ export class IotCalibrationRunRepository {
     calibrationId: string,
     report: WriteReportDto,
   ): Promise<Result<DeviceCalibrationDto>> {
-    const { writeId, reportedBy, writeResults, postInfo, verification, reportedSerial } = report;
+    const { writeId, reportedBy, writeResults, exchanges, postInfo, verification, reportedSerial } =
+      report;
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
         // Locked so two reports arriving together cannot both complete the write, and an
@@ -293,6 +297,7 @@ export class IotCalibrationRunRepository {
             reportedBy,
             reportedSerial: reportedSerial ?? null,
             results: writeResults,
+            exchanges,
           })
           .onConflictDoNothing({
             target: [deviceCalibrationWrites.calibrationId, deviceCalibrationWrites.writeId],
@@ -409,7 +414,12 @@ export class IotCalibrationRunRepository {
 
     for (const { calibrationId, writeId: _writeId, ...write } of rows) {
       const entries = byCalibration.get(calibrationId) ?? [];
-      entries.push({ ...write, results: zCalibrationWriteResults.parse(write.results) });
+      entries.push({
+        ...write,
+        results: zCalibrationWriteResults.parse(write.results),
+        exchanges:
+          write.exchanges == null ? null : zCalibrationWriteExchanges.parse(write.exchanges),
+      });
       byCalibration.set(calibrationId, entries);
     }
     return byCalibration;
