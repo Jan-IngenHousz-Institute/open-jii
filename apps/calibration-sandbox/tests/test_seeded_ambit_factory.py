@@ -12,9 +12,18 @@ SCRIPT_PATH = os.path.join(
     "ambit_factory_calibration.py",
 )
 
-SPEC_OFFSET = [0.00196979, 0.00724927, 0.00319381, 0.001314659, 0.001468153, 0.001858105, 0.001762778, 0.00521704, 0.001, 0.003]
-SPEC_SENS = [34.950663, 65.289484, 72.697997, 63.273264, 56.73711, 52.95866, 48.706781, 42.67167, 5.781618, 31.565986]
-PAR_WEIGHT = [40.8063026, 42.1780116, 69.8493647, 85.8748691, 61.8955888, 43.742399, 51.5713801, 14.7054614, -27.2526003, 19.3083196]
+SPEC_OFFSET = [
+    0.00196979, 0.00724927, 0.00319381, 0.001314659, 0.001468153,
+    0.001858105, 0.001762778, 0.00521704, 0.001, 0.003,
+]
+SPEC_SENS = [
+    34.950663, 65.289484, 72.697997, 63.273264, 56.73711,
+    52.95866, 48.706781, 42.67167, 5.781618, 31.565986,
+]
+PAR_WEIGHT = [
+    40.8063026, 42.1780116, 69.8493647, 85.8748691, 61.8955888,
+    43.742399, 51.5713801, 14.7054614, -27.2526003, 19.3083196,
+]
 
 # get_spec_cal as the unit prints it, before any slope and intercept were written.
 SPEC_CAL = "\n".join(
@@ -111,7 +120,7 @@ def with_channel(current, channel, count):
 
 
 def par_sweep(spoil=None):
-    """The seeded currents; at 0.8 A the NIR channel reads nothing, at 6.6 A Clear hits full scale."""
+    """The seeded currents. At 0.8 A NIR reads nothing; at 6.6 A Clear reaches full scale."""
     points = {current: sweep_point(current) for current in SWEEP}
     points[0.8] = sweep_point(0.8, raw=with_channel(0.8, NIR, 0))
     points[6.6] = sweep_point(6.6, raw=with_channel(6.6, CLEAR, FULL_SCALE))
@@ -130,7 +139,9 @@ def run(spoil=None):
         "series": {
             "spec_cal": [{"spec_cal": SPEC_CAL}],
             "par_sweep": par_sweep(spoil),
-            "led_sweep": [{"stimulus": setting, "emit_ref": 2.0 * setting} for setting in led_settings],
+            "led_sweep": [
+                {"stimulus": setting, "emit_ref": 2.0 * setting} for setting in led_settings
+            ],
             "adpd_baseline": [{"channels": [120, 98, 110, 95, 101, 99]}],
         },
         "params": {},
@@ -154,12 +165,13 @@ class SeededAmbitFactoryCalibrationTest(unittest.TestCase):
     def test_drops_the_clipped_and_saturated_points(self):
         quality = run()["blocks"]["par"]["quality"]
 
+        clipped = "a channel clipped at its dark offset"
         self.assertEqual(
             quality["dropped"],
             [
-                {"stimulus": 0.8, "because": ["a channel clipped at its dark offset", "clip_mask 0x100"]},
+                {"stimulus": 0.8, "because": [clipped, "clip_mask 0x100"]},
                 {"stimulus": 6.6, "because": ["a channel at digital full scale", "sat_mask 0x200"]},
-                {"stimulus": 0.0, "because": ["a channel clipped at its dark offset", "clip_mask 0x3ff"]},
+                {"stimulus": 0.0, "because": [clipped, "clip_mask 0x3ff"]},
             ],
         )
 
@@ -179,7 +191,9 @@ class SeededAmbitFactoryCalibrationTest(unittest.TestCase):
         self.assertEqual(block["status"], "rejected")
         self.assertNotIn("coefficients", block)
         self.assertIn("at least 4 usable sweep points are required, got 3", block["reason"])
-        self.assertIn({"stimulus": 4.0, "because": ["analog saturation"]}, block["quality"]["dropped"])
+        self.assertIn(
+            {"stimulus": 4.0, "because": ["analog saturation"]}, block["quality"]["dropped"]
+        )
 
     def test_rejects_a_tier_2_par_its_own_counts_do_not_give(self):
         def tier_2_one_percent_high_at_2_4_a(points):
