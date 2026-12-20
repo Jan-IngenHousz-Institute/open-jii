@@ -278,6 +278,24 @@ describe("Iot Schema", () => {
       ).toBe(true);
     });
 
+    it("names the owning organization, and leaves a personal workspace unnamed", () => {
+      const named = zIotDeviceDetail.parse({
+        ...validDevice,
+        capabilities,
+        connectivity,
+        organizationName: "Plant Sensing Lab",
+      });
+      expect(named.organizationName).toBe("Plant Sensing Lab");
+      expect(
+        zIotDeviceDetail.safeParse({
+          ...validDevice,
+          capabilities,
+          connectivity,
+          organizationName: null,
+        }).success,
+      ).toBe(true);
+    });
+
     it("keeps the list response free of capabilities, which cost a resolution per row", () => {
       expect(zIotDevice.safeParse({ ...validDevice, capabilities }).success).toBe(true);
       expect(zIotDeviceList.safeParse([{ ...validDevice, connectivity }]).success).toBe(true);
@@ -425,9 +443,20 @@ describe("Iot Schema", () => {
         id: "11111111-1111-4111-8111-111111111111",
         name: "Corn",
         status: "active",
+        organizationId: "22222222-2222-4222-8222-222222222222",
         addedAt: new Date().toISOString(),
       };
       expect(zDeviceExperiment.safeParse(binding).success).toBe(true);
+    });
+
+    it("requires the experiment's organization", () => {
+      const binding = {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Corn",
+        status: "active",
+        addedAt: new Date().toISOString(),
+      };
+      expect(zDeviceExperiment.safeParse(binding).success).toBe(false);
     });
 
     it("rejects a non-datetime addedAt", () => {
@@ -435,6 +464,7 @@ describe("Iot Schema", () => {
         id: "11111111-1111-4111-8111-111111111111",
         name: "Corn",
         status: "active",
+        organizationId: null,
         addedAt: "yesterday",
       };
       expect(zDeviceExperiment.safeParse(binding).success).toBe(false);
