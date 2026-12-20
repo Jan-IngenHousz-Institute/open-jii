@@ -226,6 +226,7 @@ export function CalibrationWizard({
         firmwareVersion: version?.success === true ? version.data : undefined,
         reportedSerial,
         preInfo: { ...connection.identity.raw },
+        instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
       });
       setRun(created);
       // A unit named by hand counts like one its port named. It keeps the serial it reported,

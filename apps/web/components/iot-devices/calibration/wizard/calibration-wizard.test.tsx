@@ -764,6 +764,22 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             { stimulus: 0, par_raw: 8.33, par_ref: 6.92 },
           ],
         },
+        instruments: [
+          {
+            role: "lamp",
+            connected: true,
+            model: new KiprimDcSource().model,
+            identityLine: expect.stringContaining("KIPRIM"),
+            acceptedByOperator: false,
+          },
+          {
+            role: "par_ref",
+            connected: true,
+            model: new MicroPythonParReference().model,
+            identityLine: expect.stringContaining("raw REPL"),
+            acceptedByOperator: false,
+          },
+        ],
       });
       expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
       await waitFor(() => {
@@ -948,6 +964,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(createSpy.body).toMatchObject({
       payload: { par_sweep: [{ par_raw: 420 }, { par_raw: 150 }, { par_raw: 8.33 }] },
     });
+    // Readings typed in by hand came off no bench instrument.
+    expect(createSpy.body).not.toHaveProperty("instruments");
   });
 
   // Coefficients go to whatever is on the port. Two units of a family on one bench is
