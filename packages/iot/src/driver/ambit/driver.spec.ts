@@ -772,6 +772,34 @@ describe("AmbitDriver sensor_id", () => {
       expect(await driver.readName()).toBe("Ambit 07");
       expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(2);
     });
+
+    // The unit may hold the new name by now, so the old one must not come back as current.
+    it("forgets the name it booted with once a restart yields no usable dump", async () => {
+      const table: Partial<Record<string, string>> = {
+        "hello\n": HELLO_REPLY,
+        "reboot\n": named("Ambit 01"),
+      };
+      const transport = tableTransport(table);
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      table["reboot\n"] = "rst:0x1 boot:0x13\n";
+
+      expect(await driver.readName()).toBeUndefined();
+      expect(await driver.currentName()).toBeUndefined();
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(3);
+    });
+
+    it("forgets the name it booted with once a restart fails", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      vi.mocked(transport.send).mockRejectedValue(new Error("port closed"));
+
+      await expect(driver.readName()).rejects.toThrow(/port closed/);
+      await expect(driver.currentName()).rejects.toThrow(/port closed/);
+    });
   });
 
   it("leaves a firmware-supplied device_id alone", async () => {

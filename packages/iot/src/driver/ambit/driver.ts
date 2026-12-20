@@ -332,6 +332,9 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
    * coefficients are reported nowhere else.
    */
   async readDeviceInfo(): Promise<AmbitDeviceInfo | null> {
+    // Whatever the earlier dump said, the unit may have changed it before this restart.
+    this.bootInfo = undefined;
+
     const result = await this.execute<unknown>(AMBIT_COMMANDS.REBOOT);
     // A failed command and a truncated dump need different handling at the bench, so the transport failure is thrown.
     if (!result.success) {
@@ -339,7 +342,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     }
     const dump = typeof result.data === "string" ? result.data : "";
     const info = parseAmbitBootDump(dump);
-    this.bootInfo = info ?? this.bootInfo;
+    this.bootInfo = info ?? undefined;
     return info;
   }
 

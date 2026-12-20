@@ -1498,6 +1498,23 @@ describe("runCaptureProcedure", () => {
       });
     });
 
+    // Nothing to compare the record's name with, so there is no second name to show.
+    it("fails the step without recording a name when the unit reports none after the write", async () => {
+      const { dut, execute } = namedDut("AmbitV003", undefined);
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({ rig: { dut, lamp: setpointTarget() }, device: { name: "Ambit 07" } }),
+        ),
+      );
+
+      expect(execute).toHaveBeenCalledWith("set_name,Ambit 07", { timeoutMs: undefined });
+      expect(aborted.reason).toBeInstanceOf(ProcedureRigError);
+      expect(aborted.reason.message).toBe("The unit reported no name after the write");
+      expect(aborted.partial.payload.unit_name).toBeUndefined();
+    });
+
     // Refused before the first step, so the lamp is not driven over a name the unit cannot take.
     it.each([
       ["a comma", "Ambit,07", "comma"],
