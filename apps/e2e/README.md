@@ -62,15 +62,24 @@ each simulated instrument, written from the instrument's firmware. These specs s
   the app identifies it by its `hello` line, which names no serial. A unit that resets on open
   prints its ROM log and boot dump first, which sends the app's identification down the INFO path;
   no spec covers that case.
+- `calibration-multispeq-led.spec.ts` runs the MultispeQ LED calibration from Connect to Done, with
+  a simulated MultispeQ seated on a simulated tool board. The MultispeQ reports its id as four hex
+  bytes, which no seeded serial matches, so the spec runs it as a bench sitting from the
+  calibration's own page and names the device by hand. The platform writes no MultispeQ
+  coefficients, so the run ends approved on record, and each LED's fitted line is checked against
+  the one the simulated LED was given.
+- `calibration-minipar-no-spectrometer.spec.ts` runs the manual MiniPAR PAR calibration on a unit
+  whose firmware found a spectrometer it does not support, and checks that the wizard stops on the
+  unit's own reason, `MiniPAR replied unsupported_device_at_0x39`.
 
 They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
 it, and the calibration sandbox that computes the fit. Prepare the database as above.
 
-Sign in first, while both keys are still the example value `phc_0000`, which both applications read
-as PostHog switched off. With any other web key the browser's analytics client starts and sends
-through `/ingest` to hosted PostHog, which fails a placeholder key, and the sign-in setup fails its
-browser error check on those calls. With `pnpm dev:fb` running, write the seed user's session to
-`.auth/seed.json`:
+Sign in first. With any web key other than the example value `phc_0000`, which both applications
+read as PostHog switched off, the browser's analytics client starts and calls `/ingest`, which
+forwards to hosted PostHog. `fixtures.ts` answers those calls in the browser for every spec, the
+sign-in setup's included, so the setup passes with either key. With `pnpm dev:fb` running, write
+the seed user's session to `.auth/seed.json`:
 
 ```sh
 pnpm --filter @repo/e2e exec playwright test --project setup
@@ -100,6 +109,10 @@ E2E_CALIBRATION=1 pnpm --filter @repo/e2e exec playwright test --project chromiu
 The sign-in setup answers the passkey prompt only if it opens within five seconds of signing in. If
 a calibration spec then waits out its timeout on the device list with the passkey dialog on screen,
 run `--project setup` again.
+
+The nightly Web E2E workflow runs them too: it sets `E2E_CALIBRATION=1`, points both copied env
+files at the flag server, and starts the flag server and the sandbox before it builds and runs the
+suite.
 
 `pnpm --filter @repo/e2e test` also runs the unit tests under `serial-bench/`.
 
