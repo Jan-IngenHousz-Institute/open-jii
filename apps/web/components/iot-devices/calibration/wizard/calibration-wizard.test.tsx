@@ -123,7 +123,7 @@ const AMBIT_PRE_1_3_INFO_REPLY =
  * An Ambit console as the firmware behaves: hello wakes it, INFO answers as given, the
  * gain writer answers nothing and a reboot prints the coefficients the unit now holds.
  */
-function ambitConsole(infoReply: string) {
+function ambitInfoConsole(infoReply: string) {
   const sent: string[] = [];
   const stored = { spec: 1 };
   let deliver: ((data: string) => void) | undefined;
@@ -1421,6 +1421,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         <CalibrationWizard
           deviceId={DEVICE_ID}
           family="ambit"
+          serialNumber="f5e4d3c2b1a0"
           presetDefinitionId={DEFINITION_ID}
           onClose={vi.fn()}
         />,
@@ -1462,7 +1463,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
       );
-      return screen.findByRole("button", { name: "iot.calibration.write.action" });
+      // Firmware 1.1.4 refuses INFO, and Write to device waits until that ask has ended.
+      expect(
+        await screen.findByText("iot.calibration.write.serialUnanswered", {}, { timeout: 5_000 }),
+      ).toBeInTheDocument();
+      return screen.getByRole("button", { name: "iot.calibration.write.action" });
     }
 
     function consoleTraffic(sent: string[]): string[] {
@@ -1491,7 +1496,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       );
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
 
-      await userEvent.click(await captureAndApprove());
+      await captureAndApprove();
+      await writeToDevice();
       await waitFor(() => expect(reportSpy.called).toBe(true), { timeout: 5_000 });
 
       expect(createSpy.body).toMatchObject({
@@ -1527,6 +1533,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         "reboot",
         "get_spec_cal",
         "get_par",
+        '{"command":"INFO"}',
         "set_spec, 1.1893",
         "reboot",
         "get_spec_cal",
@@ -1539,10 +1546,13 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const console = await attachAmbit({ restarts: [null, ""] });
       const { reportSpy } = mountAmbitSession();
       renderAmbitWizard();
-      const writeButton = await captureAndApprove();
+      await userEvent.click(await captureAndApprove());
+      const confirmButton = await screen.findByRole("button", {
+        name: "iot.calibration.write.confirm.action",
+      });
 
       vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
-      await userEvent.click(writeButton);
+      await userEvent.click(confirmButton);
       await waitFor(() => expect(restartsIn(console.sent)).toBe(2));
       await act(async () => {
         await vi.advanceTimersByTimeAsync(20_000);
@@ -1555,6 +1565,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         "reboot",
         "get_spec_cal",
         "get_par",
+        '{"command":"INFO"}',
         "set_spec, 1.1893",
         "reboot",
       ]);
@@ -1566,7 +1577,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const { reportSpy } = mountAmbitSession();
       renderAmbitWizard();
 
-      await userEvent.click(await captureAndApprove());
+      await captureAndApprove();
+      await writeToDevice();
       await waitFor(() => expect(reportSpy.called).toBe(true), { timeout: 5_000 });
 
       expect(reportSpy.body).toMatchObject({
@@ -1577,6 +1589,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         "reboot",
         "get_spec_cal",
         "get_par",
+        '{"command":"INFO"}',
         "set_spec, 1.1893",
         "reboot",
         "get_spec_cal",
@@ -1827,7 +1840,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
 
       async function attachAmbit(infoReply: string, id = "conn-ambit-1") {
-        const console = ambitConsole(infoReply);
+        const console = ambitInfoConsole(infoReply);
         const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
         await driver.initialize(console.transport);
         mountConnections({
