@@ -1105,6 +1105,11 @@
         "anyHandshake": "wat dan ook",
         "unused": "nog door geen enkele stap gebruikt",
         "andMore": "+{{count}} meer",
+        "declaredByOrganization": "Gedeclareerd in de organisatie van deze kalibratie",
+        "declaredInstrument": "Gedeclareerd instrument",
+        "revision": "revisie {{revision}}",
+        "atRevision": "op revisie {{revision}}",
+        "newerRevision": "revisie {{revision}} is beschikbaar; kies die opnieuw om hem te gebruiken",
         "purpose": {
           "kiprim-dc": "Labvoeding voor de kalibratielamp",
           "calitool-spectral-board": "Stuurt één led aan en leest twaalf spectrale kanalen",

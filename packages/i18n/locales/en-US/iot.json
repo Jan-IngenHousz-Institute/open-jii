@@ -1105,6 +1105,11 @@
         "anyHandshake": "anything",
         "unused": "not used by any step yet",
         "andMore": "+{{count}} more",
+        "declaredByOrganization": "Declared in this calibration's organization",
+        "declaredInstrument": "Declared instrument",
+        "revision": "revision {{revision}}",
+        "atRevision": "at revision {{revision}}",
+        "newerRevision": "revision {{revision}} is out; choose it again to use it",
         "purpose": {
           "kiprim-dc": "Bench power supply for the calibration lamp",
           "calitool-spectral-board": "Drives one LED and reads twelve spectral channels",

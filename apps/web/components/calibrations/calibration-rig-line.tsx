@@ -2,8 +2,13 @@
 
 import { useLocale } from "@/hooks/useLocale";
 
+import type {
+  BenchInstrumentDeclaration,
+  BenchInstrumentDeclarationRevision,
+} from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { BenchInstrumentSummary } from "@repo/iot";
+import { DECLARED_MODEL_PREFIX } from "@repo/iot";
 
 import { CalibrationRowRemove } from "./calibration-row-remove";
 import { formatList } from "./format-list";
@@ -16,9 +21,18 @@ import type { SetpointOption } from "./rig-sources";
 
 const ANY_INSTRUMENT = "any";
 
+/** One choice per revision, so picking a declaration's newer revision is a change of its own. */
+function declaredChoice(declarationId: string, revision: number): string {
+  return `${DECLARED_MODEL_PREFIX}${declarationId}:${revision}`;
+}
+
 interface CalibrationRigLineProps {
   instrument: AuxiliaryInstrument;
   instruments: BenchInstrumentSummary[];
+  /** The declarations of the calibration's organization, each at its latest revision. */
+  offered: readonly BenchInstrumentDeclaration[];
+  /** The revision this role names, once it has loaded. */
+  named: BenchInstrumentDeclarationRevision | undefined;
   /** Every role the rig holds, this one included, so a rename cannot collide. */
   takenRoles: string[];
   /** Steps naming this role; it cannot be removed while any do. */
@@ -35,6 +49,8 @@ interface CalibrationRigLineProps {
 export function CalibrationRigLine({
   instrument,
   instruments,
+  offered,
+  named,
   takenRoles,
   usedBySteps,
   setpoints,
@@ -49,6 +65,18 @@ export function CalibrationRigLine({
 
   const model = instruments.find((candidate) => candidate.model === instrument.model);
   const isUnused = canEdit && usedBySteps === 0;
+  const { declaration } = instrument;
+  const latest = offered.find((candidate) => candidate.id === declaration?.id)?.latestRevision;
+  // A change to the declaration leaves the role where it was until its author picks it again.
+  const hasNewerRevision =
+    canEdit &&
+    declaration !== undefined &&
+    latest !== undefined &&
+    latest.revision > declaration.revision;
+  const choice =
+    declaration === undefined
+      ? (instrument.model ?? ANY_INSTRUMENT)
+      : declaredChoice(declaration.id, declaration.revision);
 
   // takenRoles carries every role including this one's own, once each; a rename that
   // collides shows up as this role appearing twice, not as it "still" being in the list.
@@ -76,18 +104,54 @@ export function CalibrationRigLine({
       return;
     }
 
-    const picked = instruments.find((candidate) => candidate.model === value);
     // A handshake the author typed to tell two units apart is theirs to keep; one that
-    // only ever named the old model is replaced along with it.
-    const keepsHandshake =
-      instrument.handshake.trim() !== "" && instrument.handshake !== model?.identityToken;
+    // only ever named the old instrument is replaced along with it.
+    const identity = model?.identityToken ?? named?.identityText;
+    const keepsHandshake = instrument.handshake.trim() !== "" && instrument.handshake !== identity;
+    const handshakeFor = (identityText: string | undefined) =>
+      keepsHandshake ? instrument.handshake : (identityText ?? "");
 
+    const pickedDeclaration = offered.find(
+      (candidate) => declaredChoice(candidate.id, candidate.latestRevision.revision) === value,
+    );
+    if (pickedDeclaration !== undefined) {
+      const { revision, identityText } = pickedDeclaration.latestRevision;
+      onChange({
+        role: instrument.role,
+        handshake: handshakeFor(identityText),
+        declaration: { id: pickedDeclaration.id, revision },
+      });
+      return;
+    }
+
+    const picked = instruments.find((candidate) => candidate.model === value);
     onChange({
-      ...instrument,
+      role: instrument.role,
       model: value,
-      handshake: keepsHandshake ? instrument.handshake : (picked?.identityToken ?? ""),
+      handshake: handshakeFor(picked?.identityToken),
     });
   }
+
+  function declaredOption(candidate: BenchInstrumentDeclaration) {
+    const { name, revision } = candidate.latestRevision;
+    return {
+      value: declaredChoice(candidate.id, revision),
+      label: name,
+      hint: t("iot.calibration.rig.revision", { revision }),
+    };
+  }
+
+  // Listed even when the organization's list cannot be read or has moved on, so the line names it.
+  const namedOption =
+    declaration === undefined
+      ? []
+      : [
+          {
+            value: choice,
+            label: named?.name ?? t("iot.calibration.rig.declaredInstrument"),
+            hint: t("iot.calibration.rig.revision", { revision: declaration.revision }),
+          },
+        ];
 
   return (
     <li className="group col-span-3 grid grid-cols-subgrid items-baseline py-1 text-[15px] leading-7">
@@ -104,15 +168,30 @@ export function CalibrationRigLine({
 
       <p className="min-w-0">
         <InlineChoice
-          value={instrument.model ?? ANY_INSTRUMENT}
+          value={choice}
           label={t("iot.calibration.rig.instrument")}
           options={[
             ...instruments.map((candidate) => ({ value: candidate.model })),
+            ...namedOption,
+            ...offered.map(declaredOption),
             { value: ANY_INSTRUMENT, label: t("iot.calibration.rig.anyInstrument") },
           ]}
           canEdit={canEdit}
           onCommit={handleModelChange}
         />
+
+        {declaration !== undefined && (
+          <span className="text-muted-foreground text-sm">
+            {" "}
+            {t("iot.calibration.rig.atRevision", { revision: declaration.revision })}
+          </span>
+        )}
+
+        {hasNewerRevision && (
+          <span className="text-muted-foreground/80 ml-2 text-xs italic">
+            {t("iot.calibration.rig.newerRevision", { revision: latest.revision })}
+          </span>
+        )}
 
         <span className="text-muted-foreground"> {t("iot.calibration.rig.answeringTo")} </span>
 

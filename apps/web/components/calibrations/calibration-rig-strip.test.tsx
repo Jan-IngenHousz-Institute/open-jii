@@ -1,3 +1,4 @@
+import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,8 @@ function renderStrip(props: Partial<Parameters<typeof CalibrationRigStrip>[0]> =
     <CalibrationRigStrip
       procedure={PROCEDURE}
       family="minipar"
+      offered={[]}
+      declared={[]}
       canEdit
       onChange={onChange}
       {...props}
@@ -63,6 +66,42 @@ describe("CalibrationRigStrip", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: new RegExp(first.model) }));
 
     expect(onChange.mock.calls.at(-1)?.[0].instruments.at(-1)?.role).toBe(`${role}_2`);
+  });
+
+  it("offers the calibration organization's declared instruments beside the built-in ones", async () => {
+    const lamp = createBenchInstrumentDeclaration();
+    const { onChange } = renderStrip({ offered: [lamp], declared: [lamp.latestRevision] });
+
+    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.rig.add" }));
+    expect(await screen.findByText("iot.calibration.rig.declaredByOrganization")).toBeVisible();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Rigol lamp supply/ }));
+
+    expect(onChange.mock.calls.at(-1)?.[0].instruments.at(-1)).toEqual({
+      role: "rigol_lamp_supply",
+      handshake: "RIGOL TECHNOLOGIES,DP832",
+      declaration: { id: lamp.id, revision: 1 },
+    });
+  });
+
+  it("says what a declared role drives and answers, from the revision it names", () => {
+    const lamp = createBenchInstrumentDeclaration();
+    renderStrip({
+      procedure: {
+        instruments: [
+          { role: "dut" },
+          {
+            role: "lamp",
+            handshake: "RIGOL",
+            declaration: { id: lamp.id, revision: 1 },
+          },
+        ],
+        steps: [],
+      },
+      declared: [lamp.latestRevision],
+    });
+
+    expect(screen.getByText("current_out")).toBeInTheDocument();
+    expect(screen.getByText(/current_a/)).toBeInTheDocument();
   });
 
   it("offers nothing to add on a definition a run has closed", () => {

@@ -1,4 +1,8 @@
-import { createCalibrationDefinitionDetail } from "@/test/factories";
+import {
+  createBenchInstrumentDeclaration,
+  createCalibrationDefinitionDetail,
+  createCapabilities,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
@@ -230,5 +234,55 @@ describe("CalibrationDefinitionDetail", () => {
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.addStep" })).toBeNull();
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.values" })).toBeNull();
+  });
+
+  describe("declared instruments on the rig", () => {
+    const organizationId = "0b6c5e2a-4c1f-4b8e-9d3a-2f1e0c9b8a7d";
+    const lamp = createBenchInstrumentDeclaration({ organizationId });
+
+    it("offers its author the declared instruments of the calibration's organization", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, {
+        body: { ...definition, organizationId },
+      });
+      const list = server.mount(contract.iot.listBenchInstrumentDeclarations, { body: [lamp] });
+
+      renderDetail();
+      await screen.findByText("iot.calibration.detail.rig");
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.rig.add" }));
+
+      expect(await screen.findByRole("menuitem", { name: /Rigol lamp supply/ })).toBeVisible();
+      expect(list.calls[0].query).toEqual({ organizationId });
+    });
+
+    it("reads the revision a role names through the calibration for a reader who cannot edit it", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, {
+        body: {
+          ...definition,
+          organizationId,
+          capabilities: createCapabilities({ canUpdate: false }),
+          captureProcedure: {
+            instruments: [
+              { role: "dut" },
+              { role: "lamp", handshake: "RIGOL", declaration: { id: lamp.id, revision: 3 } },
+            ],
+            steps: [{ kind: "set", instrument: "lamp", set: "current_a", value: 0 }],
+          },
+        },
+      });
+      const list = server.mount(contract.iot.listBenchInstrumentDeclarations, { body: [] });
+      const named = server.mount(contract.iot.getCalibrationRigDeclaration, {
+        body: { ...lamp.latestRevision, revision: 3, organizationId },
+      });
+
+      renderDetail();
+
+      expect(await screen.findByText("Rigol lamp supply")).toBeInTheDocument();
+      expect(named.calls[0].params).toEqual({
+        definitionId: definition.id,
+        declarationId: lamp.id,
+        revision: "3",
+      });
+      expect(list.called).toBe(false);
+    });
   });
 });

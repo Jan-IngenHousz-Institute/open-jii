@@ -55,6 +55,7 @@ function Host({
       procedure={edited}
       phase={phase}
       family={family}
+      declared={[]}
       canEdit
       onChange={(next) => {
         setEdited(next);

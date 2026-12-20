@@ -1105,6 +1105,11 @@
         "anyHandshake": "beliebig",
         "unused": "noch von keinem Schritt verwendet",
         "andMore": "+{{count}} weitere",
+        "declaredByOrganization": "In der Organisation dieser Kalibrierung deklariert",
+        "declaredInstrument": "Deklariertes Instrument",
+        "revision": "Revision {{revision}}",
+        "atRevision": "in Revision {{revision}}",
+        "newerRevision": "Revision {{revision}} liegt vor; wählen Sie sie erneut, um sie zu verwenden",
         "purpose": {
           "kiprim-dc": "Labornetzteil für die Kalibrierlampe",
           "calitool-spectral-board": "Steuert eine LED und liest zwölf Spektralkanäle",

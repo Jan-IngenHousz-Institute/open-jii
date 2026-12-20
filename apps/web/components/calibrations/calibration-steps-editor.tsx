@@ -1,5 +1,6 @@
 "use client";
 
+import type { BenchInstrumentDeclarationRevision } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
   CaptureProcedure,
   ProcedureStep,
@@ -27,6 +28,8 @@ interface CalibrationStepsEditorProps {
   procedure: CaptureProcedure;
   phase: ProcedurePhase;
   family: CalibrationFamily;
+  /** The declared revisions the rig names, which set and answer what a built-in model would. */
+  declared: readonly BenchInstrumentDeclarationRevision[];
   canEdit: boolean;
   onChange: (procedure: CaptureProcedure) => void;
 }
@@ -36,14 +39,15 @@ export function CalibrationStepsEditor({
   procedure,
   phase,
   family,
+  declared,
   canEdit,
   onChange,
 }: CalibrationStepsEditorProps) {
   const { t } = useTranslation("iot");
 
   const steps = phaseSteps(procedure, phase);
-  const sources = readSources(procedure, family);
-  const targets = setpointTargets(procedure, family);
+  const sources = readSources(procedure, family, declared);
+  const targets = setpointTargets(procedure, family, declared);
   const series = takenSeries(procedure, phase);
 
   // A set step needs something to drive; a sweep can always ask the operator instead.
