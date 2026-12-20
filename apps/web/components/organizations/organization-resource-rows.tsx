@@ -49,9 +49,14 @@ const SORT_OPTIONS: readonly { value: ResourceSort; labelKey: string }[] = [
   { value: "type", labelKey: "organizations.resources.sortType" },
 ];
 
-/** Read off the schema rather than excluding `device` by hand, so a sixth type stays honest. */
+/**
+ * Read off the schema, so a new transferable type stays honest. A device moves from its own
+ * page, whose dialog says what a device leaves behind.
+ */
+const zRowTransferableType = zTransferableResourceType.exclude(["device"]);
+
 function transferableType(type: OrganizationResource["type"]): TransferableResourceType | null {
-  const parsed = zTransferableResourceType.safeParse(type);
+  const parsed = zRowTransferableType.safeParse(type);
   return parsed.success ? parsed.data : null;
 }
 
