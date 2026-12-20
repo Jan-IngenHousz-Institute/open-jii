@@ -237,7 +237,8 @@ vi.mock("@repo/i18n", () => ({
                                         key === "iot.calibration.trial.chooseHint" ||
                                         key === "iot.calibration.trial.draftOption" ||
                                         key === "iot.calibration.trial.releasedOptionHint" ||
-                                        key === "iot.calibration.connect.runsVersion") &&
+                                        key === "iot.calibration.connect.runsVersion" ||
+                                        key === "iot.calibration.connect.outsideVersion") &&
                                       options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key,

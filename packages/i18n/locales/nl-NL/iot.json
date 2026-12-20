@@ -867,7 +867,8 @@
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "unitNamed": "Meldt {{serial}}",
-        "runsVersion": "Deze unit gebruikt versie {{version}}."
+        "runsVersion": "Deze unit gebruikt versie {{version}}.",
+        "outsideVersion": "Deze kalibratie is gemeten met versie {{version}}, die geldt voor firmware {{range}}. Deze unit meldt firmware {{firmware}}, dus de coëfficiënten kunnen er niet naartoe worden geschreven."
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",

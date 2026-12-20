@@ -867,7 +867,8 @@
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "unitNamed": "Meldet {{serial}}",
-        "runsVersion": "Diese Einheit verwendet Version {{version}}."
+        "runsVersion": "Diese Einheit verwendet Version {{version}}.",
+        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",

@@ -171,7 +171,9 @@ Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the review and any write.
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**, or only **Reject** for a test run. A session that was approved but never
-written offers **Write to device**, so you can write it later from the bench.
+written offers **Write to device**, so you can write it later from the bench. The
+write is checked with the version the session ran, and a unit whose firmware that
+version does not apply to is not written.
 
 When a session of a released procedure computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that

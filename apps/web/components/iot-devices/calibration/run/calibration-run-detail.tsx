@@ -108,7 +108,11 @@ export function CalibrationRunDetail({
 
   function writeToDevice() {
     if (applied === undefined || run === undefined) return;
-    onWriteToDevice?.({ calibration: applied, definitionId: run.definitionId });
+    onWriteToDevice?.({
+      calibration: applied,
+      definitionId: run.definitionId,
+      definitionVersion: run.definitionVersion,
+    });
   }
 
   function renderFact([label, value]: [string, ReactNode]) {

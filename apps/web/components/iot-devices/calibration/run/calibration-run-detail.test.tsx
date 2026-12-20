@@ -325,9 +325,10 @@ describe("CalibrationRunDetail", () => {
       id: RUN_ID,
       deviceId: DEVICE_ID,
       status: "approved",
+      definitionVersion: 2,
     });
 
-    it("carries the approved calibration and its procedure to the write", async () => {
+    it("carries the approved calibration and the version that took it to the write", async () => {
       const applied = createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null });
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
       server.mount(contract.iot.listDeviceCalibrations, { body: [applied] });
@@ -340,6 +341,7 @@ describe("CalibrationRunDetail", () => {
       expect(onWriteToDevice).toHaveBeenCalledWith({
         calibration: applied,
         definitionId: APPROVED.definitionId,
+        definitionVersion: 2,
       });
     });
 

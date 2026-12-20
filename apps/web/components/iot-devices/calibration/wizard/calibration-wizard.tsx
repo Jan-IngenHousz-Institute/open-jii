@@ -9,6 +9,7 @@ import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/u
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
+import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefinitionVersion/useCalibrationDefinitionVersion";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
@@ -17,7 +18,7 @@ import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/use
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
-import { describeApiError } from "@/util/apiError";
+import { describeApiError, firmwareRangeInWords } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -29,7 +30,10 @@ import type {
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  firmwareRangeIssue,
+  zReportedFirmwareVersion,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { IDeviceDriver } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
@@ -76,6 +80,8 @@ const PHASE_OF: Record<WizardStep, WizardPhase> = {
 export interface CalibrationWriteSession {
   calibration: DeviceCalibration;
   definitionId: string;
+  /** The version the run recorded: its check is what the platform holds the write to. */
+  definitionVersion: CalibrationRun["definitionVersion"];
 }
 
 interface CalibrationWizardProps {
@@ -171,14 +177,20 @@ export function CalibrationWizard({
   // A draft is never offered on a device; it runs as a test run from its own page.
   const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
   const draft = useCalibrationDefinition(runsDraft ? definitionId : null);
+  // A write is checked by the version its run recorded, whatever fits the unit by now.
+  const recorded = useCalibrationDefinitionVersion(
+    definitionId,
+    writeSession?.definitionVersion ?? null,
+  );
+  const isPickedByRoute = !runsDraft && !isWriteOnly;
   const latest = useCalibrationVersionForFirmware(definitionId, undefined, {
-    enabled: !runsDraft,
+    enabled: isPickedByRoute,
   });
   const fitting = useCalibrationVersionForFirmware(definitionId, askedFirmware, {
-    enabled: !runsDraft && askedFirmware !== undefined,
+    enabled: isPickedByRoute && askedFirmware !== undefined,
   });
   // A refused unit falls back to the latest release's rig, which is what showed before it answered.
-  const version = fitting.data ?? latest.data;
+  const version = isWriteOnly ? recorded.data : (fitting.data ?? latest.data);
   const procedure = runsDraft ? draft.data?.captureProcedure : version?.captureProcedure;
   const outputSchema = runsDraft ? draft.data?.outputSchema : version?.outputSchema;
   const capture = useCalibrationCapture(procedure, family, serialNumber ?? null);
@@ -216,21 +228,27 @@ export function CalibrationWizard({
   const reportedFirmware = parsedFirmware?.success === true ? parsedFirmware.data : undefined;
   const isFirmwareAsked = askedFirmware !== undefined;
   // The version shown was picked for the unit on the port, not for the one before it.
-  const isVersionPicked =
-    runsDraft ||
-    (connection !== undefined &&
-      askedFirmware === reportedFirmware &&
-      (isFirmwareAsked ? fitting.isSuccess && !fitting.isPlaceholderData : latest.isSuccess));
+  const isRouteAnswered =
+    connection !== undefined &&
+    askedFirmware === reportedFirmware &&
+    (isFirmwareAsked ? fitting.isSuccess && !fitting.isPlaceholderData : latest.isSuccess);
+  // A write holds the unit to its run's version. One that reports no firmware goes ahead, as the
+  // version route lets it.
+  const outsideRunVersion =
+    isWriteOnly &&
+    version !== undefined &&
+    reportedFirmware !== undefined &&
+    firmwareRangeIssue(version, reportedFirmware) !== null
+      ? { version, firmware: reportedFirmware }
+      : null;
+  const isRunVersionHeld =
+    connection !== undefined && recorded.isSuccess && outsideRunVersion === null;
+  const isVersionPicked = isWriteOnly ? isRunVersionHeld : runsDraft || isRouteAnswered;
 
   useEffect(() => {
     if (connection === undefined) return;
     setAskedFirmware(reportedFirmware);
   }, [connection, reportedFirmware]);
-
-  const versionRefusal = runsDraft
-    ? null
-    : (latest.error ??
-      (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null));
 
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
@@ -521,12 +539,37 @@ export function CalibrationWizard({
     );
   }
 
+  function versionRefusal() {
+    if (runsDraft) return null;
+    if (isWriteOnly) return recorded.error;
+    return (
+      latest.error ?? (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null)
+    );
+  }
+
   function renderVersionRefusal() {
-    if (versionRefusal === null) return null;
+    const refusal = versionRefusal();
+    if (refusal === null) return null;
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          <ApiErrorDetail error={describeApiError(versionRefusal, t)} />
+          <ApiErrorDetail error={describeApiError(refusal, t)} />
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  function renderOutsideRunVersion() {
+    if (outsideRunVersion === null) return null;
+    const { version: runVersion, firmware } = outsideRunVersion;
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t("iot.calibration.connect.outsideVersion", {
+            version: runVersion.version,
+            range: firmwareRangeInWords(runVersion, t),
+            firmware,
+          })}
         </AlertDescription>
       </Alert>
     );
@@ -612,6 +655,7 @@ export function CalibrationWizard({
         />
         {isUnitUnnamed && renderDeviceChoice()}
         {renderVersionRefusal()}
+        {renderOutsideRunVersion()}
         {!runsDraft && isVersionPicked && version !== undefined && (
           <p className="text-muted-foreground text-sm">
             {t("iot.calibration.connect.runsVersion", { version: version.version })}
@@ -639,7 +683,7 @@ export function CalibrationWizard({
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
               isWriteOnly
-                ? connection === undefined
+                ? !isVersionPicked
                 : !capture.canStart || runDeviceId === null || !isVersionPicked
             }
           >
