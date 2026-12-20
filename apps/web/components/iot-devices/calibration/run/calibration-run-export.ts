@@ -61,6 +61,7 @@ interface ExportedBlocks {
 interface ExportedWriteSummary {
   status: "verified" | "not completed" | "never written";
   verifiedAt: string | null;
+  verification: CalibrationRunPayload | null;
 }
 
 interface ExportedWriteBlock {
@@ -281,6 +282,7 @@ export class CalibrationRunExport {
     return {
       status: isVerified ? "verified" : hasReports ? "not completed" : "never written",
       verifiedAt: this.known("write.verifiedAt", applied.writtenToDeviceAt),
+      verification: this.known("write.verification", applied.verification),
     };
   }
 

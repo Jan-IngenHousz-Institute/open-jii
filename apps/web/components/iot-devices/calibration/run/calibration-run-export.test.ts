@@ -129,7 +129,11 @@ describe("CalibrationRunExport", () => {
     });
 
     it("calls the write verified and keeps each command with what the unit answered", () => {
-      expect(file.write).toEqual({ status: "verified", verifiedAt: "2026-09-01T10:06:00.000Z" });
+      expect(file.write).toEqual({
+        status: "verified",
+        verifiedAt: "2026-09-01T10:06:00.000Z",
+        verification: null,
+      });
       expect(file.writes).toEqual([
         {
           id: "55555555-5555-4555-8555-555555555555",
@@ -156,6 +160,7 @@ describe("CalibrationRunExport", () => {
         "run.error",
         "deviceState.before",
         "deviceState.after",
+        "write.verification",
         "writes[0].blocks.par.error",
       ]);
       expect(file.withheld).toEqual([]);
@@ -215,11 +220,13 @@ describe("CalibrationRunExport", () => {
         ],
       },
     });
+    const check = { par_check: [{ stimulus: 0.8, par_raw: 204.1, par_ref: 200 }] };
     const applied = createDeviceCalibration({
       runId: run.id,
       blocks: { par_gain: { coefficients: { par_gain: 1.02 } } },
       writtenToDeviceAt: "2026-09-01T10:09:00.000Z",
       writes: [failed, verified],
+      verification: check,
     });
     const { file } = new CalibrationRunExport(
       { run, device: AMBIT, calibrationName: "Ambit gains", applied },
@@ -269,7 +276,14 @@ describe("CalibrationRunExport", () => {
         { command: "set_par_gain 1.02", reply: "OK" },
         { command: "print_info", reply: "Ambit v1.1.4 ...", cut: true },
       ]);
-      expect(file.write).toEqual({ status: "verified", verifiedAt: "2026-09-01T10:09:00.000Z" });
+    });
+
+    it("keeps what the check read with the new coefficients", () => {
+      expect(file.write).toEqual({
+        status: "verified",
+        verifiedAt: "2026-09-01T10:09:00.000Z",
+        verification: check,
+      });
     });
 
     it("names what the platform did not record", () => {
@@ -351,7 +365,7 @@ describe("CalibrationRunExport", () => {
 
     expect(file.writes[0]?.blocks.par?.exchanges).toEqual([]);
     expect(file.notRecorded).not.toContain("writes[0].blocks.par.exchanges");
-    expect(file.write).toEqual({ status: "not completed", verifiedAt: null });
+    expect(file.write).toEqual({ status: "not completed", verifiedAt: null, verification: null });
   });
 
   it("says an approved calibration was never written when no write was reported", () => {
@@ -363,7 +377,7 @@ describe("CalibrationRunExport", () => {
       t,
     );
 
-    expect(file.write).toEqual({ status: "never written", verifiedAt: null });
+    expect(file.write).toEqual({ status: "never written", verifiedAt: null, verification: null });
     expect(file.writes).toEqual([]);
   });
 
