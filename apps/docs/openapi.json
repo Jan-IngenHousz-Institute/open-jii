@@ -28408,7 +28408,10 @@
                                           "null"
                                         ]
                                       },
-                                      "replyCut": {
+                                      "error": {
+                                        "type": "string"
+                                      },
+                                      "cut": {
                                         "type": "boolean"
                                       }
                                     },
@@ -29248,7 +29251,10 @@
                                             "null"
                                           ]
                                         },
-                                        "replyCut": {
+                                        "error": {
+                                          "type": "string"
+                                        },
+                                        "cut": {
                                           "type": "boolean"
                                         }
                                       },
@@ -29474,7 +29480,10 @@
                               "null"
                             ]
                           },
-                          "replyCut": {
+                          "error": {
+                            "type": "string"
+                          },
+                          "cut": {
                             "type": "boolean"
                           }
                         },
@@ -29805,7 +29814,10 @@
                                           "null"
                                         ]
                                       },
-                                      "replyCut": {
+                                      "error": {
+                                        "type": "string"
+                                      },
+                                      "cut": {
                                         "type": "boolean"
                                       }
                                     },
