@@ -90,9 +90,7 @@ export class UpdateCalibrationDefinitionUseCase {
       return success(undefined);
     }
     return failure(
-      AppError.badRequest(
-        `The newest firmware ${newest} must not be below the oldest ${oldest}`,
-      ),
+      AppError.badRequest(`The newest firmware ${newest} must not be below the oldest ${oldest}`),
     );
   }
 }

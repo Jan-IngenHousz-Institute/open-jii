@@ -255,7 +255,9 @@ describe("CreateCalibrationRunUseCase", () => {
     let versionOneId: string;
 
     beforeEach(async () => {
-      assertSuccess(await definitionRepository.update(definitionId, { minFirmwareVersion: "1.03" }));
+      assertSuccess(
+        await definitionRepository.update(definitionId, { minFirmwareVersion: "1.03" }),
+      );
       versionOneId = await testApp.releaseCalibrationDefinition(definitionId, userId);
       assertSuccess(await definitionRepository.openDraft(definitionId));
       assertSuccess(

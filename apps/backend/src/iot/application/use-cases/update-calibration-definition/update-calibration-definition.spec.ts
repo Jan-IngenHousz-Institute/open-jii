@@ -127,7 +127,9 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
 
     assertFailure(lowered);
     expect(lowered.error.statusCode).toBe(400);
-    expect(lowered.error.message).toBe("The newest firmware 1.05 must not be below the oldest 1.06");
+    expect(lowered.error.message).toBe(
+      "The newest firmware 1.05 must not be below the oldest 1.06",
+    );
     assertSuccess(raised);
     expect(raised.value).toMatchObject({ minFirmwareVersion: "1.06", maxFirmwareVersion: "1.06" });
   });
