@@ -43,7 +43,8 @@ the details beside them. A run on firmware older than that minimum is refused.
 A command a procedure sends to the device under test can carry `{device.name}`,
 which the wizard fills in with the name in the device's record. A step sending
 `set_name,{device.name}` writes that name onto the unit, so a unit is named where
-its name is set, on the device page, rather than typed again at the bench. Only a
+its name is set, at the top of the device page, rather than typed again at the
+bench. Only a
 command to the device itself can carry it: bench instruments are matched to their
 roles by the names they answer to, so a procedure that would rename one cannot be
 saved.
@@ -94,7 +95,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    punctuation and spaces, with no comma, no line break and no space at either
    end. A device with no name, or with a name the unit could not keep whole,
    cannot start the run: the wizard says which rule the name breaks and links to
-   the device page, where you change it.
+   the device page. Select the name at the top of that page to change it, then
+   come back to the wizard. Changing the name needs the right to manage the
+   device.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
