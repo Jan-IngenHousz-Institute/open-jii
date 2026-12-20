@@ -1004,7 +1004,7 @@
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
         "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
-        "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können sie dazwischen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
+        "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können die Kalibrierung zwischen ihnen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
         "draftBadge": "Entwurf",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
