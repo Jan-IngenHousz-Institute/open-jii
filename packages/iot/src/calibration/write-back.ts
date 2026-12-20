@@ -21,9 +21,10 @@ export type AppliedCalibrationBlocks = Record<
 /** One command as it went to the device, and what the device printed back. */
 export interface DeviceExchange {
   command: string;
-  // Null when nothing came back to keep: a writer the firmware answers with silence, or a
-  // command that failed before its reply could be read.
+  // Null when the device printed nothing, or when the command failed: then `error` says why.
   reply: string | null;
+  /** The driver's reason the command failed, which quotes the device's line when it printed one. */
+  error?: string;
 }
 
 export interface CoefficientWriteResult {
@@ -341,8 +342,19 @@ class RecordingDriver {
   }
 
   record(command: string, result: CommandResult<unknown>): void {
-    const reply = result.success && typeof result.data === "string" ? result.data : null;
+    if (!result.success) {
+      const error = result.error?.message ?? `"${command}" failed`;
+      this.exchanges.push({ command, reply: null, error: RecordingDriver.storable(error) });
+      return;
+    }
+
+    const reply = typeof result.data === "string" ? RecordingDriver.storable(result.data) : null;
     this.exchanges.push({ command, reply });
+  }
+
+  /** A record cannot hold NUL, and one stray byte from the device must not cost the write its record. */
+  private static storable(text: string): string {
+    return text.split("\u0000").join("\uFFFD");
   }
 }
 
@@ -622,7 +634,8 @@ function checkReadback(
 
   const reported = readback.parse(result.data);
   if (!reported) {
-    return `Device readback for "${block}" could not be read: ${JSON.stringify(result.data)}`;
+    // The reply itself is among the block's exchanges; a boot dump would not fit in an error.
+    return `Device readback for "${block}" could not be read`;
   }
 
   const tolerance = readback.tolerance ?? DEFAULT_READBACK_TOLERANCE;

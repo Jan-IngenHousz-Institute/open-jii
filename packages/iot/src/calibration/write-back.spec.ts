@@ -332,7 +332,8 @@ describe("writeCalibrationBlocks", () => {
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(results.par.error).toMatch(/could not be read/);
+    expect(results.par.error).toBe('Device readback for "par" could not be read');
+    expect(results.par.exchanges).toContainEqual({ command: "get_cal_par", reply: "???" });
   });
 
   // Older firmware has no readback command; the echoes then stand on their own.
@@ -344,6 +345,12 @@ describe("writeCalibrationBlocks", () => {
 
     expect(results).toMatchObject({ par: { verified: true } });
     expect(results.par.error).toBeUndefined();
+    // The verdict rests on the echoes, and the record still shows the unit refused the read-back.
+    expect(results.par.exchanges).toContainEqual({
+      command: "get_cal_par",
+      reply: null,
+      error: "MiniPAR replied error:unknown_command",
+    });
   });
 
   it("reports a block unverified when the device stops answering at the readback", async () => {
@@ -354,7 +361,21 @@ describe("writeCalibrationBlocks", () => {
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/timeout/i);
-    expect(results.par.exchanges).toContainEqual({ command: "get_cal_par", reply: null });
+    const readback = results.par.exchanges.find(({ command }) => command === "get_cal_par");
+    expect(readback?.reply).toBeNull();
+    expect(readback?.error).toBe(results.par.error);
+  });
+
+  it("keeps a reply's stray NUL as a replacement character, so the record can hold it", async () => {
+    const transport = miniparConsole({ cal_par_slope: "\n0.96\u0000\n" });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.exchanges[0]).toEqual({
+      command: "cal_par_slope,0.96",
+      reply: "0.96\uFFFD",
+    });
   });
 
   it("stops a block at its first failure so a half-written block is never good", async () => {
@@ -592,6 +613,27 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
       },
     ]);
     expect(transport.sent).toEqual(["set_baseline,1021,987,1103,954,1200,1015"]);
+  });
+
+  it("keeps a command the console rejects with the driver's reason, not as silence", async () => {
+    const transport = ambitConsole({ set_baseline: "BAD COMMAND\n" });
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { baseline: { coefficients: { channels: AMBIT_BASELINE } } },
+      noSleep,
+    );
+
+    expect(results.baseline.verified).toBe(false);
+    expect(results.baseline.exchanges).toEqual([
+      {
+        command: "set_baseline,1021,987,1103,954,1200,1015",
+        reply: null,
+        error: "Ambit rejected the command: set_baseline",
+      },
+    ]);
   });
 
   // A gain the dump disagrees with leaves that block unverified and nothing else:
