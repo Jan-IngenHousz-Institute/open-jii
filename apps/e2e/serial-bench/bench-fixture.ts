@@ -27,12 +27,6 @@ async function attachSerialBench(page: Page): Promise<SerialBench> {
     bench.write(portId, text);
   });
   await page.addInitScript({ content: serialStandInScript() });
-
-  // With a PostHog key set the browser's analytics client starts, and its calls would fail
-  // the browser error check.
-  await page.route("**/ingest/**", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
-  );
   return bench;
 }
 
