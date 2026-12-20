@@ -3,13 +3,18 @@ import { useResourceList } from "@/hooks/useResourceList";
 import { orpc } from "@/lib/orpc";
 
 import {
+  zBenchReferenceMark,
   zIotDevicePaginatedList,
   zIotDeviceRung,
   zIotDeviceSort,
 } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
-const DEVICE_LIST_FILTERS = { status: zIotDeviceRung, family: zSensorFamily };
+const DEVICE_LIST_FILTERS = {
+  status: zIotDeviceRung,
+  family: zSensorFamily,
+  benchReference: zBenchReferenceMark,
+};
 
 export function useIotDeviceList() {
   const list = useResourceList({

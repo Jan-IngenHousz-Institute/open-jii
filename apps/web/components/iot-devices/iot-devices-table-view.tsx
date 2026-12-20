@@ -7,10 +7,10 @@ import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "@/components/navigation/site-he
 import { ResetSortingButton } from "@/components/overview-table/reset-sorting-button";
 import { useIotDeviceList } from "@/hooks/iot/useIotDeviceList/useIotDeviceList";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
-import { CircleDot, Layers } from "lucide-react";
+import { BookmarkCheck, CircleDot, Layers } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { zIotDeviceRung } from "@repo/api/domains/iot/iot.schema";
+import { zBenchReferenceMark, zIotDeviceRung } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -59,6 +59,18 @@ export function IotDevicesTableView() {
       })),
       selected: list.filters.family,
       onChange: (values) => list.setFilter("family", zSensorFamily.array().parse(values)),
+    },
+    {
+      key: "benchReference",
+      label: t("iot.devices.benchReference.label"),
+      icon: BookmarkCheck,
+      options: zBenchReferenceMark.options.map((value) => ({
+        value,
+        label: t(`iot.devices.benchReference.${value}`),
+      })),
+      selected: list.filters.benchReference,
+      onChange: (values) =>
+        list.setFilter("benchReference", zBenchReferenceMark.array().parse(values)),
     },
   ];
   const hasSearch = list.search.trim() !== "";

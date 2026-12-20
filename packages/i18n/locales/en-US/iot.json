@@ -245,7 +245,9 @@
         "delete": "Delete",
         "title": "Actions",
         "retire": "Retire",
-        "reinstate": "Reinstate"
+        "reinstate": "Reinstate",
+        "markBenchReference": "Mark as bench reference",
+        "unmarkBenchReference": "Remove bench reference mark"
       },
       "empty": {
         "title": "No devices yet",
@@ -495,6 +497,16 @@
         "confirm": "{{name}} returns to the registry as a registered device. Issue a new certificate to bring it back into service.",
         "success": "Device reinstated",
         "error": "Could not reinstate the device"
+      },
+      "benchReference": {
+        "label": "Bench reference",
+        "marked": "Marked",
+        "unmarked": "Not marked",
+        "markSuccess": "Marked as a bench reference",
+        "unmarkSuccess": "Bench reference mark removed",
+        "markError": "Could not mark the device as a bench reference",
+        "unmarkError": "Could not remove the bench reference mark",
+        "setBy": "Marked by {{name}} on {{date}}"
       }
     },
     "onboarding": {

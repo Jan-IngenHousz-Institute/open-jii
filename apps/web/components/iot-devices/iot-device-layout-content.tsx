@@ -9,6 +9,7 @@ import Link from "next/link";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 
+import { DeviceBenchReferenceBadge } from "./device-bench-reference-badge";
 import { ConnectivityDot } from "./device-connectivity";
 import { DeviceHeaderActions } from "./device-header-actions";
 import { IotDeviceDetailTabs } from "./iot-device-detail-tabs";
@@ -60,6 +61,7 @@ export function IotDeviceLayoutContent({
                 deviceType={device.deviceType}
                 boundExperimentCount={device.boundExperimentCount}
               />
+              <DeviceBenchReferenceBadge benchReferenceAt={device.benchReferenceAt} />
               <ConnectivityDot connectivity={device.connectivity} deviceType={device.deviceType} />
             </div>
           </div>

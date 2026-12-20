@@ -208,6 +208,22 @@ describe("IotDevicesTableView", () => {
     await waitFor(() => expect(arrayParam(spy.url, "family")).toEqual(["mobile"]));
   });
 
+  it("filters on the bench reference mark", async () => {
+    const user = userEvent.setup();
+    const spy = server.mount(contract.iot.listIotDevices, {
+      body: devicePage([createIotDevice({ name: "Alpha" })]),
+    });
+    render(<IotDevicesTableView />);
+    await screen.findByRole("link", { name: "Alpha" });
+    await user.click(screen.getByRole("button", { name: "common.filter" }));
+    await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.label" }));
+    expect(
+      screen.getByRole("option", { name: "iot.devices.benchReference.unmarked" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.marked" }));
+    await waitFor(() => expect(arrayParam(spy.url, "benchReference")).toEqual(["marked"]));
+  });
+
   it.each(["name", "status", "family", "created"] as const)(
     "sorts %s both ways and resets sorting",
     async (column) => {

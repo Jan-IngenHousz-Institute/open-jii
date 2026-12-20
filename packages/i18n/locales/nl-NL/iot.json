@@ -245,7 +245,9 @@
         "delete": "Verwijderen",
         "title": "Acties",
         "retire": "Buiten gebruik stellen",
-        "reinstate": "Weer in gebruik nemen"
+        "reinstate": "Weer in gebruik nemen",
+        "markBenchReference": "Markeren als referentie-exemplaar",
+        "unmarkBenchReference": "Markering als referentie-exemplaar verwijderen"
       },
       "empty": {
         "title": "Nog geen apparaten",
@@ -495,6 +497,16 @@
         "confirm": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
         "success": "Apparaat weer in gebruik genomen",
         "error": "Het apparaat kon niet weer in gebruik worden genomen"
+      },
+      "benchReference": {
+        "label": "Referentie-exemplaar",
+        "marked": "Gemarkeerd",
+        "unmarked": "Niet gemarkeerd",
+        "markSuccess": "Gemarkeerd als referentie-exemplaar",
+        "unmarkSuccess": "Markering als referentie-exemplaar verwijderd",
+        "markError": "Het apparaat kon niet als referentie-exemplaar worden gemarkeerd",
+        "unmarkError": "De markering als referentie-exemplaar kon niet worden verwijderd",
+        "setBy": "Gemarkeerd door {{name}} op {{date}}"
       }
     },
     "onboarding": {

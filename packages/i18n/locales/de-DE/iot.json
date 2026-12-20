@@ -245,7 +245,9 @@
         "delete": "Löschen",
         "title": "Aktionen",
         "retire": "Außer Betrieb nehmen",
-        "reinstate": "Wieder aufnehmen"
+        "reinstate": "Wieder aufnehmen",
+        "markBenchReference": "Als Referenzgerät markieren",
+        "unmarkBenchReference": "Markierung als Referenzgerät entfernen"
       },
       "empty": {
         "title": "Noch keine Geräte",
@@ -495,6 +497,16 @@
         "confirm": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
         "success": "Gerät wieder aufgenommen",
         "error": "Das Gerät konnte nicht wieder aufgenommen werden"
+      },
+      "benchReference": {
+        "label": "Referenzgerät",
+        "marked": "Markiert",
+        "unmarked": "Nicht markiert",
+        "markSuccess": "Als Referenzgerät markiert",
+        "unmarkSuccess": "Markierung als Referenzgerät entfernt",
+        "markError": "Das Gerät konnte nicht als Referenzgerät markiert werden",
+        "unmarkError": "Die Markierung als Referenzgerät konnte nicht entfernt werden",
+        "setBy": "Markiert von {{name}} am {{date}}"
       }
     },
     "onboarding": {

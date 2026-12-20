@@ -24,7 +24,7 @@ describe("useIotDeviceList", () => {
     const sort = encodeURIComponent(JSON.stringify([{ field: "family", direction: "desc" }]));
     openOnUrl(
       "/platform/devices",
-      `q=field&status=registered,onboarded&family=ambyte,mobile&sort=${sort}`,
+      `q=field&status=registered,onboarded&family=ambyte,mobile&benchReference=marked&sort=${sort}`,
     );
     const spy = server.mount(contract.iot.listIotDevices, { body: page });
     const { result } = renderHook(() => useIotDeviceList());
@@ -34,6 +34,7 @@ describe("useIotDeviceList", () => {
     expect(spy.calls[0]?.query.search).toBe("field");
     expect(arrayParam(spy.url, "status")).toEqual(["registered", "onboarded"]);
     expect(arrayParam(spy.url, "family")).toEqual(["ambyte", "mobile"]);
+    expect(arrayParam(spy.url, "benchReference")).toEqual(["marked"]);
     expect(spy.calls[0]?.query["sort[0][field]"]).toBe("family");
     expect(spy.calls[0]?.query["sort[0][direction]"]).toBe("desc");
     expect(result.current.statusCounts).toEqual(statusCounts);
@@ -46,7 +47,7 @@ describe("useIotDeviceList", () => {
     expect(spy.calls[0]?.query).toEqual({ page: "1" });
   });
 
-  it.each(["search", "status", "family", "sort"] as const)(
+  it.each(["search", "status", "family", "benchReference", "sort"] as const)(
     "returns to page 1 when %s changes",
     async (change) => {
       const spy = server.mount(contract.iot.listIotDevices, { body: page });
@@ -58,6 +59,7 @@ describe("useIotDeviceList", () => {
         if (change === "search") result.current.setSearch("Alpha");
         if (change === "status") result.current.setFilter("status", ["registered"]);
         if (change === "family") result.current.setFilter("family", ["ambyte"]);
+        if (change === "benchReference") result.current.setFilter("benchReference", ["marked"]);
         if (change === "sort") result.current.toggleSort("registered", false);
       });
       await waitFor(() => expect(spy.calls.at(-1)?.query.page).toBe("1"));

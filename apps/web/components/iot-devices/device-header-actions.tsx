@@ -1,11 +1,21 @@
 "use client";
 
 import { useDeleteIotDevice } from "@/hooks/iot/useDeleteIotDevice/useDeleteIotDevice";
+import { useMarkIotDeviceBenchReference } from "@/hooks/iot/useMarkIotDeviceBenchReference/useMarkIotDeviceBenchReference";
 import { useReinstateIotDevice } from "@/hooks/iot/useReinstateIotDevice/useReinstateIotDevice";
 import { useRetireIotDevice } from "@/hooks/iot/useRetireIotDevice/useRetireIotDevice";
+import { useUnmarkIotDeviceBenchReference } from "@/hooks/iot/useUnmarkIotDeviceBenchReference/useUnmarkIotDeviceBenchReference";
 import { useLocale } from "@/hooks/useLocale";
 import { resolveDeviceLabel } from "@/util/device-presentation";
-import { Archive, ArchiveRestore, Loader2, ChevronDown, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  BookmarkMinus,
+  BookmarkPlus,
+  Loader2,
+  ChevronDown,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -62,13 +72,27 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
       setConfirming(null);
     },
   });
+  const { mutate: markBenchReference, isPending: isMarking } = useMarkIotDeviceBenchReference({
+    onSuccess: () => {
+      toast({ title: t("iot.devices.benchReference.markSuccess") });
+    },
+  });
+  const { mutate: unmarkBenchReference, isPending: isUnmarking } = useUnmarkIotDeviceBenchReference(
+    {
+      onSuccess: () => {
+        toast({ title: t("iot.devices.benchReference.unmarkSuccess") });
+      },
+    },
+  );
 
   const isRetired = device.status === "retired";
+  const isBenchReference = device.benchReferenceAt !== null;
   const mayRetire = allowsDeviceAction(device.capabilities, "retire");
   const mayReinstate = allowsDeviceAction(device.capabilities, "reinstate");
   const mayDelete = allowsDeviceAction(device.capabilities, "delete");
+  const mayMarkBenchReference = allowsDeviceAction(device.capabilities, "markBenchReference");
   const mayChangeLifecycle = isRetired ? mayReinstate : mayRetire;
-  const hasAnyAction = mayChangeLifecycle || mayDelete;
+  const hasAnyAction = mayChangeLifecycle || mayMarkBenchReference || mayDelete;
 
   if (!hasAnyAction) {
     return null;
@@ -99,6 +123,45 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
         },
       );
     }
+  }
+
+  function toggleBenchReference() {
+    if (isBenchReference) {
+      unmarkBenchReference(
+        { deviceId: device.id },
+        {
+          onError: () => {
+            toast({ title: t("iot.devices.benchReference.unmarkError"), variant: "destructive" });
+          },
+        },
+      );
+    } else {
+      markBenchReference(
+        { deviceId: device.id },
+        {
+          onError: () => {
+            toast({ title: t("iot.devices.benchReference.markError"), variant: "destructive" });
+          },
+        },
+      );
+    }
+  }
+
+  function renderBenchReferenceItem() {
+    if (!mayMarkBenchReference) {
+      return undefined;
+    }
+    const Icon = isBenchReference ? BookmarkMinus : BookmarkPlus;
+    return (
+      <DropdownMenuItem disabled={isMarking || isUnmarking} onSelect={toggleBenchReference}>
+        <Icon className="text-muted-foreground mr-2 size-4" />
+        {t(
+          isBenchReference
+            ? "iot.devices.actions.unmarkBenchReference"
+            : "iot.devices.actions.markBenchReference",
+        )}
+      </DropdownMenuItem>
+    );
   }
 
   function renderLifecycleItem() {
@@ -161,6 +224,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {renderBenchReferenceItem()}
           {renderLifecycleItem()}
           {mayDelete && (
             <DropdownMenuItem

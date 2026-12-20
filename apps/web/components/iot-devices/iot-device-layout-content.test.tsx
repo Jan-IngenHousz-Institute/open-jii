@@ -32,4 +32,18 @@ describe("IotDeviceLayoutContent", () => {
     );
     expect(screen.getByText("tab body")).toBeInTheDocument();
   });
+
+  it("shows the Bench reference badge beside the status while the device is marked", () => {
+    const { container } = render(
+      <IotDeviceLayoutContent
+        deviceId="device-1"
+        device={createIotDeviceDetail({ benchReferenceAt: "2026-12-01T09:30:00.000Z" })}
+      >
+        <p>tab body</p>
+      </IotDeviceLayoutContent>,
+    );
+
+    const summary = container.querySelector('[data-slot="device-status-summary"]');
+    expect(summary).toHaveTextContent("iot.devices.benchReference.label");
+  });
 });
