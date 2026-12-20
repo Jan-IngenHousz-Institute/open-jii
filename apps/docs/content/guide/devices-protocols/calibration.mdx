@@ -71,6 +71,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
    asks **Which device is this?** when the firmware does not report one.
+   An instrument that is the model a role expects but answers to another name,
+   such as a reference that still carries its default name, is held on its port
+   until you select **Accept for this role** or **Disconnect**. The bench never
+   renames an instrument, and the name an instrument answers to never decides
+   which device the run is recorded against.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -108,6 +113,11 @@ device**, or were **Written but not confirmed**. The device's overview has a
 Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the **Run settings** it was
 started with (a lamp's certified output, for example), the review and any write.
+It also records its **Bench instruments**: each role the procedure named, with
+the model and the line the instrument answered with when it was connected, which
+carries its firmware where the instrument reports one. A role the session went
+without is listed as **Not connected**, and an instrument you accepted under
+another name is marked as accepted by hand.
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but never written offers **Write to
 device**, so you can write it later from the bench.
