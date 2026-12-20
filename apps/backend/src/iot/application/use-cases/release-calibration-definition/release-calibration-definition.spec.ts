@@ -98,9 +98,9 @@ describe("ReleaseCalibrationDefinitionUseCase", () => {
 
     assertSuccess(await useCase.execute(definitionId, userId));
 
-    const testRuns = await definitionRepository.countTestRuns(definitionId);
-    assertSuccess(testRuns);
-    expect(testRuns.value).toBe(1);
+    const after = await testApp.module.get(IotCalibrationRunRepository).findById(run.value.id);
+    assertSuccess(after);
+    expect(after.value?.definitionVersionId).toBeNull();
   });
 
   it("releases a new version as the next number and keeps the earlier one as it was", async () => {

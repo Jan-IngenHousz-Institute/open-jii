@@ -17,6 +17,7 @@ import {
   eq,
   exists,
   getTableColumns,
+  gte,
   inArray,
   isNull,
   notExists,
@@ -351,7 +352,10 @@ export class IotCalibrationDefinitionRepository {
     });
   }
 
-  /** Runs that pointed at no version: they tried a draft and were never approvable. */
+  /**
+   * The open draft's test runs: runs with no version that no release came at or after. A test
+   * run from before the latest release tried an earlier draft.
+   */
   async countTestRuns(definitionId: string): Promise<Result<number>> {
     return tryCatch(async () => {
       const [row] = await this.database
@@ -361,6 +365,17 @@ export class IotCalibrationDefinitionRepository {
           and(
             eq(calibrationRuns.definitionId, definitionId),
             isNull(calibrationRuns.definitionVersionId),
+            notExists(
+              this.database
+                .select({ id: calibrationDefinitionVersions.id })
+                .from(calibrationDefinitionVersions)
+                .where(
+                  and(
+                    eq(calibrationDefinitionVersions.definitionId, definitionId),
+                    gte(calibrationDefinitionVersions.createdAt, calibrationRuns.createdAt),
+                  ),
+                ),
+            ),
           ),
         );
       return row.runs;

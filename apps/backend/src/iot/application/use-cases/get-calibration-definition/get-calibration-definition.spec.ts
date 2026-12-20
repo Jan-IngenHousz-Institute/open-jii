@@ -101,6 +101,33 @@ describe("GetCalibrationDefinitionUseCase", () => {
     expect(afterRun.value).toMatchObject({ isDraft: true, runCount: 1, testRunCount: 1 });
   });
 
+  // A release confirmation is about the open draft, so the runs of an earlier draft drop out.
+  it("counts only the open draft's test runs once a new version is open", async () => {
+    const testRun = () =>
+      runRepository.create({
+        definitionId,
+        definitionVersionId: null,
+        deviceId,
+        requestedBy: userId,
+        inputSource: "bench_wizard",
+        status: "computed",
+      });
+    const definitions = testApp.module.get(IotCalibrationDefinitionRepository);
+
+    assertSuccess(await testRun());
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitions.openDraft(definitionId));
+    const opened = await useCase.execute(definitionId, userId);
+
+    assertSuccess(await testRun());
+    const afterRun = await useCase.execute(definitionId, userId);
+
+    assertSuccess(opened);
+    expect(opened.value).toMatchObject({ isDraft: true, runCount: 1, testRunCount: 0 });
+    assertSuccess(afterRun);
+    expect(afterRun.value).toMatchObject({ isDraft: true, runCount: 2, testRunCount: 1 });
+  });
+
   it("says when the definition was released and by whom", async () => {
     await testApp.releaseCalibrationDefinition(definitionId, userId);
 
