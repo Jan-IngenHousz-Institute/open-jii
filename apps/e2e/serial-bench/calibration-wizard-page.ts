@@ -5,6 +5,8 @@ import { dismissCookieBanner, locale } from "../helpers.ts";
 import type { SerialBench } from "./serial-bench.ts";
 
 const PROMPT_TIMEOUT_MS = 30_000;
+/** A procedure that runs unattended, such as fifty sweep points read off a tool board. */
+const CAPTURE_TIMEOUT_MS = 120_000;
 const REFERENCE_PROMPT = "Enter the PAR value shown by the reference sensor";
 const RAIL_LABEL = "This session";
 const BENCH_HEADING = "Bench instruments";
@@ -59,10 +61,10 @@ export class CalibrationWizardPage {
     await this.page.getByRole("radio", { name: deviceName }).check();
   }
 
-  /** From a sitting's recorded unit, reviews the runs measured so far. */
+  /** Once the unit is recorded, reviews the runs the sitting has measured so far. */
   async reviewSitting(runs: number): Promise<void> {
     const label = runs === 1 ? "Review 1 run" : `Review ${String(runs)} runs`;
-    await this.page.getByRole("button", { name: label }).click({ timeout: PROMPT_TIMEOUT_MS });
+    await this.page.getByRole("button", { name: label }).click({ timeout: CAPTURE_TIMEOUT_MS });
   }
 
   /** Approves the computed run for a family the platform cannot write to, and finishes on the record. */

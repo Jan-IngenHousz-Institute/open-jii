@@ -11,9 +11,8 @@ export const test = base.extend<
   BrowserErrorOptions & { browserErrorGuard: void; analyticsSink: void }
 >({
   expectedBrowserErrors: [[], { option: true }],
-  // With a PostHog key other than phc_0000, as a run against the local flag server has, the
-  // browser's analytics client starts and its calls through /ingest reach hosted PostHog, which
-  // refuses the placeholder key and fails the browser error check. With phc_0000 nothing calls it.
+  // Any key but phc_0000 starts the browser's analytics client, and hosted PostHog refuses the
+  // placeholder key a run against the local flag server uses, failing the browser error check.
   analyticsSink: [
     async ({ page }, use) => {
       await page.route("**/ingest/**", (route) =>
