@@ -12,6 +12,7 @@ export const FEATURE_FLAGS = {
   // The PostHog key is the one that once hid the device registry; it was kept there when
   // the registry shipped and now hides device calibration instead.
   CALIBRATION: "iot-devices",
+  DEVICE_TRANSFER: "device-transfer",
   EXTERNAL_AGENT_ACCESS: "external-agent-access",
   // Every read the serving store answers, switched together so a page never mixes the store's
   // columns with the warehouse's cells. The platform metrics, which no user reads, follow it under a
@@ -33,6 +34,7 @@ export const FEATURE_FLAG_DEFAULTS: Record<FeatureFlagKey, boolean> = {
   [FEATURE_FLAGS.MACRO_DELETION]: false, // Default to disabled for safety
   [FEATURE_FLAGS.WORKBOOK_DELETION]: false, // Default to disabled for safety
   [FEATURE_FLAGS.CALIBRATION]: false, // Hidden until targeted in PostHog
+  [FEATURE_FLAGS.DEVICE_TRANSFER]: false, // Closed until the production go-ahead
   [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: false,
   [FEATURE_FLAGS.STORE_EXPERIMENT_READS]: false, // The warehouse until a clean comparison
 };
