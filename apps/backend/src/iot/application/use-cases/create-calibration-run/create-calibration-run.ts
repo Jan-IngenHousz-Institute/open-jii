@@ -193,6 +193,7 @@ export class CreateCalibrationRunUseCase {
     if (release.isFailure()) {
       return failure(release.error);
     }
+
     const runnable: RunnableCalibration = release.value
       ? this.runnableRelease(release.value)
       : { ...definition, versionId: null };
