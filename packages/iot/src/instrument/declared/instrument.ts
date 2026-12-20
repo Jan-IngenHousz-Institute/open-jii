@@ -5,10 +5,13 @@ import type { ITransportAdapter, SerialPortSettings } from "../../transport/inte
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
 import type { BenchInstrument } from "../interface.ts";
+import { identityMatches } from "../interface.ts";
 import {
   DECLARED_LINE_ENDINGS,
   DECLARED_MODEL_PREFIX,
+  DECLARED_REPLY_QUIET_MS,
   DECLARED_VALUE_PLACEHOLDER,
+  declaredReplyLines,
 } from "./declaration.ts";
 import type {
   BenchInstrumentDeclaration,
@@ -74,8 +77,21 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     return Promise.resolve();
   }
 
-  identify(): Promise<string> {
-    return this.ask(this.declaration.identityCommand, this.identifyTimeoutMs);
+  /**
+   * Every line the instrument answers its identity command with, until it goes quiet after a
+   * line or the identify timeout is up: an instrument may acknowledge before it names itself.
+   */
+  identityReply(): Promise<string[]> {
+    return this.collectLines(this.declaration.identityCommand, this.identifyTimeoutMs);
+  }
+
+  /** The line of its answer that carries the identity text, or the first line when none does. */
+  async identify(): Promise<string> {
+    const lines = await this.identityReply();
+    if (lines.length === 0) {
+      throw new Error(`${this.declaration.name} did not answer`);
+    }
+    return lines.find((line) => identityMatches(this, line)) ?? lines[0];
   }
 
   async applySetpoint(name: string, value: number): Promise<void> {
@@ -172,6 +188,37 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     const isEcho = first === command.trim();
 
     return isEcho ? this.awaitLine(deadline - Date.now()) : first;
+  }
+
+  private collectLines(command: string, timeoutMs: number): Promise<string[]> {
+    const transport = this.requireTransport();
+    this.rxBuffer = "";
+
+    return new Promise<string[]>((resolve, reject) => {
+      let quiet: ReturnType<typeof setTimeout> | undefined;
+      const stop = () => {
+        clearTimeout(deadline);
+        clearTimeout(quiet);
+        this.onChunk = undefined;
+      };
+      const finish = () => {
+        stop();
+        resolve(declaredReplyLines(this.rxBuffer, command));
+      };
+      const deadline = setTimeout(finish, timeoutMs);
+
+      this.onChunk = () => {
+        if (declaredReplyLines(this.rxBuffer, command).length > 0) {
+          clearTimeout(quiet);
+          quiet = setTimeout(finish, DECLARED_REPLY_QUIET_MS);
+        }
+      };
+
+      transport.send(this.terminated(command)).catch((error: unknown) => {
+        stop();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      });
+    });
   }
 
   private requireTransport(): ITransportAdapter {

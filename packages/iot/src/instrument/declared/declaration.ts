@@ -17,6 +17,22 @@ export const DECLARED_VALUE_PLACEHOLDER = "{value}";
 
 export const DECLARED_MODEL_PREFIX = "declared:";
 
+/** How long a port stays silent after a complete line before its answer counts as whole. */
+export const DECLARED_REPLY_QUIET_MS = 150;
+
+/**
+ * The complete lines of what a port sent back, trimmed, without blank lines or an echo of the
+ * command. A line still arriving is left out.
+ */
+export function declaredReplyLines(transcript: string, command: string): string[] {
+  const sent = command.trim();
+  return transcript
+    .split(/\r\n|\r|\n/)
+    .slice(0, -1)
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && line !== sent);
+}
+
 export interface DeclaredSetpoint extends InstrumentSetpoint {
   readonly command: string;
   readonly decimals: number;

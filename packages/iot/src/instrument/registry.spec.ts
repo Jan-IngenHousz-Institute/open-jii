@@ -311,6 +311,18 @@ describe("bench instrument registry", () => {
       });
     });
 
+    it("identifies an instrument on the second line of its reply and records that line", async () => {
+      const port = reopenablePort((payload) =>
+        payload === "*IDN?\r\n" ? "OK\r\nRIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14\r\n" : "ERR\r\n",
+      );
+
+      const identification = identifiedDeclared(
+        await identifyDeclaredInstrument(port.transport, [LAMP]),
+      );
+
+      expect(identification.reply).toBe("RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14");
+    });
+
     it("passes over a candidate whose reply lacks its identity text, never sending its safe command", async () => {
       const port = reopenablePort((payload) => (payload === "id\n" ? "PARREF v1\n" : "ERR\r\n"));
 

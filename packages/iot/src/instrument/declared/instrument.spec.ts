@@ -120,6 +120,19 @@ describe("DeclaredBenchInstrument", () => {
       );
     });
 
+    it("takes the line that carries the identity text when the instrument acknowledges first", async () => {
+      const transport = replying({ "*IDN?\r\n": `OK\r\n${IDN_REPLY}` });
+      const instrument = await connected(transport);
+
+      await expect(instrument.identityReply()).resolves.toEqual([
+        "OK",
+        "RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05",
+      ]);
+      await expect(instrument.identify()).resolves.toBe(
+        "RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05",
+      );
+    });
+
     it("rejects an echo with nothing after it within the timeout", async () => {
       const transport = replying({ "*IDN?\r\n": "*IDN?\r\n" });
       const instrument = await connected(transport);
