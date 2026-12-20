@@ -99,7 +99,7 @@ export type {
 } from "./driver/generic/command-connector.ts";
 
 // ── Ambit driver (text console, command/response) ───
-export { AmbitDriver, AmbitCommandRejected } from "./driver/ambit/driver.ts";
+export { AmbitDriver } from "./driver/ambit/driver.ts";
 export type { AmbitDriverConfig } from "./driver/ambit/config.ts";
 export { AMBIT_SERIAL_DEFAULTS, AMBIT_FRAMING } from "./driver/ambit/config.ts";
 export {
@@ -230,13 +230,7 @@ export {
   AMBIT_BOOT_DUMP_MAX_LINES,
 } from "./driver/ambit/device-info.ts";
 export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info.ts";
-export { ambitDeviceState } from "./driver/ambit/device-state.ts";
-export type {
-  AmbitDeviceState,
-  AmbitSpectralCalibrationRead,
-} from "./driver/ambit/device-state.ts";
-export { parseSpecCalReply } from "./driver/ambit/response-parsers.ts";
-export type { AmbitSpectralCalibration } from "./driver/ambit/response-parsers.ts";
+export type { AmbitDeviceState } from "./driver/ambit/device-state.ts";
 export type {
   AmbitParReading,
   AmbitTempReading,
