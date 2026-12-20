@@ -1611,7 +1611,8 @@ export const calibrationRunStatusEnum = pgEnum("calibration_run_status", [
   "rejected", // reviewed and declined; terminal, diagnostics kept
 ]);
 
-// A name is a label like a protocol's, not a key. `version` is inert at 1 until versioning is designed.
+// A name is a label like a protocol's, not a key. It is a draft until
+// calibration_definition_versions holds a row with its `version`.
 export const calibrationDefinitions = pgTable(
   "calibration_definitions",
   {
@@ -1645,6 +1646,33 @@ export const calibrationDefinitions = pgTable(
   ],
 );
 
+// Immutable copies made at release; a run of a released calibration points at one.
+export const calibrationDefinitionVersions = pgTable(
+  "calibration_definition_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    definitionId: uuid("definition_id")
+      .references(() => calibrationDefinitions.id, { onDelete: "cascade" })
+      .notNull(),
+    version: integer("version").notNull(),
+    captureProcedure: jsonb("capture_procedure").notNull(),
+    script: text("script").notNull(),
+    outputSchema: jsonb("output_schema").notNull(),
+    minFirmwareVersion: varchar("min_firmware_version", { length: 32 }),
+    ...timestamps,
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+  },
+  (t) => [
+    unique("calibration_definition_versions_definition_version_uniq").on(
+      t.definitionId,
+      t.version,
+    ),
+    index("calibration_definition_versions_definition_id_idx").on(t.definitionId),
+  ],
+);
+
 // RESTRICT on the definition: runs are the audit trail of what produced a coefficient.
 export const calibrationRuns = pgTable(
   "calibration_runs",
@@ -1653,6 +1681,8 @@ export const calibrationRuns = pgTable(
     definitionId: uuid("definition_id")
       .references(() => calibrationDefinitions.id, { onDelete: "restrict" })
       .notNull(),
+    // Null for a test run, which ran a draft and can never be approved.
+    definitionVersionId: uuid("definition_version_id"),
     deviceId: uuid("device_id")
       .references(() => iotDevices.id, { onDelete: "cascade" })
       .notNull(),
@@ -1679,7 +1709,14 @@ export const calibrationRuns = pgTable(
   (t) => [
     index("calibration_runs_device_id_idx").on(t.deviceId),
     index("calibration_runs_definition_id_idx").on(t.definitionId),
+    index("calibration_runs_definition_version_id_idx").on(t.definitionVersionId),
     index("calibration_runs_status_idx").on(t.status),
+    // Named: the generated name passes Postgres's 63-character limit.
+    foreignKey({
+      name: "calibration_runs_definition_version_fk",
+      columns: [t.definitionVersionId],
+      foreignColumns: [calibrationDefinitionVersions.id],
+    }).onDelete("restrict"),
   ],
 );
 
