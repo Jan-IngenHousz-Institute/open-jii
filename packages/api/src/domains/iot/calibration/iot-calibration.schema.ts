@@ -351,17 +351,19 @@ export const zCalibrationRunPathParam = z.object({
  * another. Nothing is rolled back, so a block that failed part way through may
  * have left earlier coefficients on the device; the error names the one that failed.
  */
+export const WRITE_ERROR_MAX_CHARS = 2000;
+
 export const zCalibrationWriteResult = z.object({
   verified: z.boolean(),
-  error: z.string().max(2000).optional(),
+  error: z.string().max(WRITE_ERROR_MAX_CHARS).optional(),
 });
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
 
 /**
- * What one block's replies may hold together. An Ambit's read-back is its whole boot dump,
- * and every block it verifies keeps a copy, so the cap is sized to that dump with room to
- * spare. A client cuts a longer reply to fit, so the write is still recorded.
+ * What one block's replies and errors may hold together. An Ambit's read-back is its whole
+ * boot dump, and every block it verifies keeps a copy, so the cap is sized to that dump with
+ * room to spare. A client cuts a longer reply to fit, so the write is still recorded.
  */
 export const BLOCK_REPLIES_MAX_CHARS = 16_384;
 
@@ -371,10 +373,12 @@ const MAX_BLOCK_EXCHANGES = 256;
 /** One command as it went to the unit and what the unit printed back. */
 export const zDeviceExchange = z.object({
   command: z.string().min(1).max(512),
-  // Null when the unit printed nothing back, or the command failed before a reply was read.
+  // Null when the unit printed nothing back, or when the command failed and `error` says why.
   reply: z.string().nullable(),
-  // Set when the reply was longer than the block's share and only its start was kept.
-  replyCut: z.boolean().optional(),
+  // The driver's reason a command failed, quoting the unit's line when it printed one.
+  error: z.string().optional(),
+  // Set when the reply or error ran past the block's share and only its start was kept.
+  cut: z.boolean().optional(),
 });
 
 /** One block's exchanges with the unit, in the order they crossed the wire. */
@@ -383,9 +387,13 @@ export const zBlockExchanges = z
   .max(MAX_BLOCK_EXCHANGES)
   .refine(
     (exchanges) =>
-      exchanges.reduce((total, { reply }) => total + (reply?.length ?? 0), 0) <=
-      BLOCK_REPLIES_MAX_CHARS,
-    { message: `A block's replies hold at most ${BLOCK_REPLIES_MAX_CHARS} characters together` },
+      exchanges.reduce(
+        (total, { reply, error }) => total + (reply?.length ?? 0) + (error?.length ?? 0),
+        0,
+      ) <= BLOCK_REPLIES_MAX_CHARS,
+    {
+      message: `A block's replies and errors hold at most ${BLOCK_REPLIES_MAX_CHARS} characters together`,
+    },
   );
 
 export const zCalibrationWriteExchanges = z.record(zCoefficientName, zBlockExchanges);

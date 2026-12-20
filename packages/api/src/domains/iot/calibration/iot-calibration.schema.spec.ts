@@ -387,6 +387,32 @@ describe("zReportDeviceCalibrationWriteBody", () => {
     expect(result.success).toBe(false);
   });
 
+  it("keeps a refused command's error beside a null reply", () => {
+    const refused = {
+      par: [
+        { command: "get_cal_par", reply: null, error: "MiniPAR replied error:unknown_command" },
+      ],
+    };
+    const result = zReportDeviceCalibrationWriteBody.safeParse({
+      calibrationId,
+      writeId,
+      writeResults: { par: { verified: true } },
+      exchanges: refused,
+    });
+    expect(result.data?.exchanges).toEqual(refused);
+  });
+
+  it("counts a block's errors toward the cap with its replies", () => {
+    const atCap = reportWithReplies(BLOCK_REPLIES_MAX_CHARS - 1);
+    const withError = {
+      ...atCap,
+      exchanges: {
+        par: [...atCap.exchanges.par, { command: "set_spec, 1.1893", reply: null, error: "xy" }],
+      },
+    };
+    expect(zReportDeviceCalibrationWriteBody.safeParse(withError).success).toBe(false);
+  });
+
   // An empty report would still stamp the calibration as written to the device.
   it("refuses a report that confirms no block at all", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
