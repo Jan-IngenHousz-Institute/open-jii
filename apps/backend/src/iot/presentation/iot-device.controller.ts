@@ -13,6 +13,7 @@ import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
 import { formatDates } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { CalibrationFlagService } from "../application/services/calibration-flag.service";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { BulkRegisterIotDevicesUseCase } from "../application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
 import { DeleteIotDeviceUseCase } from "../application/use-cases/delete-iot-device/delete-iot-device";
@@ -54,6 +55,7 @@ export class IotDeviceController {
     private readonly setIotDeviceBenchReferenceUseCase: SetIotDeviceBenchReferenceUseCase,
     private readonly authz: AuthorizationService,
     private readonly dataSource: DeviceDataSourceService,
+    private readonly calibrationFlag: CalibrationFlagService,
   ) {}
 
   // Declared before the {deviceId} routes: the static "monitoring" segment
@@ -378,6 +380,8 @@ export class IotDeviceController {
   @Implement(iotContract.markIotDeviceBenchReference)
   markIotDeviceBenchReference(@Session() session: UserSession) {
     return implement(iotContract.markIotDeviceBenchReference).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "markIotDeviceBenchReference");
+
       const result = await this.setIotDeviceBenchReferenceUseCase.execute(
         input.deviceId,
         session.user.id,
@@ -400,6 +404,8 @@ export class IotDeviceController {
   @Implement(iotContract.unmarkIotDeviceBenchReference)
   unmarkIotDeviceBenchReference(@Session() session: UserSession) {
     return implement(iotContract.unmarkIotDeviceBenchReference).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "unmarkIotDeviceBenchReference");
+
       const result = await this.setIotDeviceBenchReferenceUseCase.execute(
         input.deviceId,
         session.user.id,

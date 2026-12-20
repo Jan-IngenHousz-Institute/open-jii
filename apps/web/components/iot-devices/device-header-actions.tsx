@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDeleteIotDevice } from "@/hooks/iot/useDeleteIotDevice/useDeleteIotDevice";
 import { useMarkIotDeviceBenchReference } from "@/hooks/iot/useMarkIotDeviceBenchReference/useMarkIotDeviceBenchReference";
 import { useReinstateIotDevice } from "@/hooks/iot/useReinstateIotDevice/useReinstateIotDevice";
@@ -19,6 +20,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
@@ -52,6 +54,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
   const [confirming, setConfirming] = useState<"delete" | "retire" | "reinstate" | null>(null);
 
   const { mutate: deleteDevice, isPending: isDeleting } = useDeleteIotDevice({
@@ -90,7 +93,12 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
   const mayRetire = allowsDeviceAction(device.capabilities, "retire");
   const mayReinstate = allowsDeviceAction(device.capabilities, "reinstate");
   const mayDelete = allowsDeviceAction(device.capabilities, "delete");
-  const mayMarkBenchReference = allowsDeviceAction(device.capabilities, "markBenchReference");
+  // The mark only refuses calibration, so it is offered only where calibration is.
+  const isCalibrationFamily = zCalibrationFamily.safeParse(device.deviceType).success;
+  const mayMarkBenchReference =
+    isCalibrationEnabled &&
+    isCalibrationFamily &&
+    allowsDeviceAction(device.capabilities, "markBenchReference");
   const mayChangeLifecycle = isRetired ? mayReinstate : mayRetire;
   const hasAnyAction = mayChangeLifecycle || mayMarkBenchReference || mayDelete;
 

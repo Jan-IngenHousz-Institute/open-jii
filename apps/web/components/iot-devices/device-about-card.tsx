@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { personName } from "@/components/people/person-name";
 import { CollaboratorsAboutRow } from "@/components/sharing/collaborators-about-row";
 import { useLocalDateFormat } from "@/hooks/useLocalDateFormat";
@@ -26,6 +27,7 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
   const locale = useLocale();
   const format = useLocalDateFormat("en-US");
   const formatLastSeen = useFormatLastSeen();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
 
   const present = presentDevice({
     name: device.name,
@@ -34,7 +36,7 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
   });
   const roleLabels = resolveDeviceRoleLabels(present, t);
   const benchReferenceSetBy =
-    device.benchReferenceAt === null
+    !isCalibrationEnabled || device.benchReferenceAt === null
       ? null
       : t("iot.devices.benchReference.setBy", {
           name: personName({ displayName: device.benchReferenceByName }, t),

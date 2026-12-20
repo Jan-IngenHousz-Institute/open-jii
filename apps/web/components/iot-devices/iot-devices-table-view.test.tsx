@@ -1,3 +1,4 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "@/components/navigation/site-header/platform-header-events";
 import { createIotDevice } from "@/test/factories";
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
@@ -213,7 +214,11 @@ describe("IotDevicesTableView", () => {
     const spy = server.mount(contract.iot.listIotDevices, {
       body: devicePage([createIotDevice({ name: "Alpha" })]),
     });
-    render(<IotDevicesTableView />);
+    render(
+      <CalibrationFlagProvider isEnabled>
+        <IotDevicesTableView />
+      </CalibrationFlagProvider>,
+    );
     await screen.findByRole("link", { name: "Alpha" });
     await user.click(screen.getByRole("button", { name: "common.filter" }));
     await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.label" }));
@@ -222,6 +227,21 @@ describe("IotDevicesTableView", () => {
     ).toBeVisible();
     await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.marked" }));
     await waitFor(() => expect(arrayParam(spy.url, "benchReference")).toEqual(["marked"]));
+  });
+
+  it("offers no bench reference filter without calibration", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.listIotDevices, {
+      body: devicePage([createIotDevice({ name: "Alpha" })]),
+    });
+    render(<IotDevicesTableView />);
+    await screen.findByRole("link", { name: "Alpha" });
+    await user.click(screen.getByRole("button", { name: "common.filter" }));
+
+    expect(screen.getByRole("option", { name: "iot.devices.columns.family" })).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: "iot.devices.benchReference.label" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each(["name", "status", "family", "created"] as const)(

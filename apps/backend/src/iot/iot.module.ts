@@ -15,6 +15,7 @@ import { ExperimentModule } from "../experiments/experiment.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
+import { CalibrationFlagService } from "./application/services/calibration-flag.service";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
@@ -183,6 +184,7 @@ import { IotController } from "./presentation/iot.controller";
     GetActiveDeviceCalibrationUseCase,
     ListDeviceCalibrationsUseCase,
     ReportDeviceCalibrationWriteUseCase,
+    CalibrationFlagService,
     CalibrationRunNotifier,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,

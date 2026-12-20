@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { BookmarkCheck } from "lucide-react";
 
@@ -13,8 +14,9 @@ interface DeviceBenchReferenceBadgeProps {
 /** Shows while the device is marked as a unit the lab calibrates others against. */
 export function DeviceBenchReferenceBadge({ benchReferenceAt }: DeviceBenchReferenceBadgeProps) {
   const { t } = useTranslation("iot");
+  const isCalibrationEnabled = useIsCalibrationEnabled();
 
-  if (benchReferenceAt === null) {
+  if (!isCalibrationEnabled || benchReferenceAt === null) {
     return null;
   }
 

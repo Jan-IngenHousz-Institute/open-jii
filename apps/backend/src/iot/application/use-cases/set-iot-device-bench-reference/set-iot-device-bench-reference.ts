@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
@@ -35,6 +37,15 @@ export class SetIotDeviceBenchReferenceUseCase {
         AppError.notFound(
           `IotDevice with ID ${deviceId} not found`,
           ErrorCodes.IOT_DEVICE_NOT_FOUND,
+        ),
+      );
+    }
+
+    const isCalibrationFamily = zCalibrationFamily.safeParse(device.deviceType).success;
+    if (!isCalibrationFamily) {
+      return failure(
+        AppError.badRequest(
+          `A ${device.deviceType} device cannot be calibrated, so it cannot be a bench reference`,
         ),
       );
     }

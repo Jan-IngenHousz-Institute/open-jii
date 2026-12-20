@@ -4,11 +4,17 @@ import { createIotDevice } from "@/test/factories";
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
 import { useIotDeviceList } from "./useIotDeviceList";
+
+const calibration = vi.hoisted(() => ({ isEnabled: true }));
+
+vi.mock("@/components/calibrations/calibration-flag-context", () => ({
+  useIsCalibrationEnabled: () => calibration.isEnabled,
+}));
 
 const statusCounts = { registered: 12, provisioned: 1, onboarded: 14, revoked: 0, retired: 5 };
 const page = {
@@ -17,7 +23,10 @@ const page = {
   statusCounts,
 };
 
-beforeEach(() => openOnUrl("/platform/devices", ""));
+beforeEach(() => {
+  calibration.isEnabled = true;
+  openOnUrl("/platform/devices", "");
+});
 
 describe("useIotDeviceList", () => {
   it("restores search, filters and sort from a shared URL in its first paged request", async () => {
@@ -38,6 +47,18 @@ describe("useIotDeviceList", () => {
     expect(spy.calls[0]?.query["sort[0][field]"]).toBe("family");
     expect(spy.calls[0]?.query["sort[0][direction]"]).toBe("desc");
     expect(result.current.statusCounts).toEqual(statusCounts);
+  });
+
+  it("neither sends nor counts a bench reference filter without calibration", async () => {
+    calibration.isEnabled = false;
+    openOnUrl("/platform/devices", "benchReference=marked");
+    const spy = server.mount(contract.iot.listIotDevices, { body: page });
+    const { result } = renderHook(() => useIotDeviceList());
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    expect(spy.calls[0]?.query).toEqual({ page: "1" });
+    expect(result.current.filters.benchReference).toEqual([]);
+    expect(result.current.hasActiveFilters).toBe(false);
   });
 
   it("always sends page and omits blank search and empty filters and sort", async () => {

@@ -65,6 +65,16 @@ describe("SetIotDeviceBenchReferenceUseCase", () => {
     expect(result.value.benchReferenceAt).toBeNull();
   });
 
+  it("refuses a phone, which cannot be calibrated", async () => {
+    const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
+
+    const result = await useCase.execute(phone.id, userId, true);
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.code).toBe("BAD_REQUEST");
+  });
+
   it("fails for a device that does not exist", async () => {
     const result = await useCase.execute("00000000-0000-0000-0000-000000000000", userId, true);
 

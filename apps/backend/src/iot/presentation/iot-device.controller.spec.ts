@@ -1265,6 +1265,8 @@ describe("IotDeviceController", () => {
     });
 
     it("marks a device as a bench reference and removes the mark (200)", async () => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
       const device = await testApp.createIotDevice({ createdBy: userId });
       const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
         deviceId: device.id,
@@ -1283,6 +1285,33 @@ describe("IotDeviceController", () => {
       expect(marked.body.benchReferenceAt).toEqual(expect.any(String));
       expect(unmarked.body.benchReferenceBy).toBeNull();
       expect(unmarked.body.benchReferenceAt).toBeNull();
+    });
+
+    it("refuses to mark or unmark while calibration is flagged off (403)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: device.id,
+      });
+
+      await testApp.post(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+      await testApp.delete(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("refuses to mark or unmark a phone, which cannot be calibrated (400)", async () => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
+      const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: phone.id,
+      });
+
+      const marked: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(path)
+        .withAuth(userId)
+        .expect(StatusCodes.BAD_REQUEST);
+      await testApp.delete(path).withAuth(userId).expect(StatusCodes.BAD_REQUEST);
+
+      expect(marked.body.message).toContain("cannot be a bench reference");
     });
 
     it("refuses to retire or reinstate below manage (403)", async () => {
@@ -1374,6 +1403,12 @@ describe("IotDeviceController", () => {
       bucket: "day",
     };
     const stopped = failure(AppError.badRequest("Stopped after the guard"));
+
+    // The mark routes also need calibration; the flag is not what this block tests.
+    beforeEach(() => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
+    });
 
     const routes = [
       {
