@@ -43,7 +43,7 @@ export async function seedDevices(user: SeedUser, personalOrganizationId: string
     },
     {
       slug: "ambit-01",
-      name: "[Seed] Ambit Logger 01",
+      name: "[Seed] Ambit 1",
       deviceType: "ambit",
       status: "active",
       serialNumber: "A0:B1:C2:D3:E4:F5",
