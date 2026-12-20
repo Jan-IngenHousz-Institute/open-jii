@@ -28,7 +28,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
-import type { IDeviceDriver } from "@repo/iot";
+import type { CommandResult, IDeviceDriver } from "@repo/iot";
 import {
   AMBIT_COMMANDS,
   AmbitDriver,
@@ -97,16 +97,22 @@ interface CalibrationWizardProps {
 
 /**
  * A device that does not answer leaves postInfo out rather than failing a write that succeeded.
- * An Ambit's state comes from the dump the write's readback printed, so the write costs it no
- * second restart.
+ * An Ambit's state comes from the restart the write's readback already spent. One that failed
+ * is not tried again, and only a write that reached no readback restarts the unit for it.
  */
 async function readPostWriteInfo(
   driver: IDeviceDriver,
-  bootDump: string | undefined,
+  readbackRestart: CommandResult<unknown> | undefined,
 ): Promise<Record<string, unknown> | undefined> {
   try {
     if (driver instanceof AmbitDriver) {
-      return { ...(await driver.readDeviceState(bootDump)) };
+      if (readbackRestart === undefined) {
+        return { ...(await driver.readDeviceState()) };
+      }
+      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
+        return undefined;
+      }
+      return { ...(await driver.readDeviceState(readbackRestart.data)) };
     }
     if (!driver.getDeviceIdentity) return undefined;
     const identity = await driver.getDeviceIdentity();
@@ -385,20 +391,20 @@ export function CalibrationWizard({
     setIsWriting(true);
     setWriteError(null);
     try {
-      let bootDump: string | undefined;
-      const keepBootDump = (command: string, reply: unknown) => {
-        if (command === AMBIT_COMMANDS.REBOOT && typeof reply === "string") bootDump = reply;
+      let readbackRestart: CommandResult<unknown> | undefined;
+      const keepReadbackRestart = (command: string, result: CommandResult<unknown>) => {
+        if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
       };
       const results = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
         applied.blocks,
-        { onSharedReadback: keepBootDump },
+        { onSharedReadback: keepReadbackRestart },
       );
       setWriteResults(results);
 
       // Read before the check starts: a check is operator-paced and the tab may not outlive it.
-      const state = await readPostWriteInfo(connection.driver, bootDump);
+      const state = await readPostWriteInfo(connection.driver, readbackRestart);
       setPostInfo(state);
       const recorded = await recordWrite(results, state);
 

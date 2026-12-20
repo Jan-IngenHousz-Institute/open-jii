@@ -8,11 +8,13 @@ import {
   createIotDevice,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor, within } from "@/test/test-utils";
+import { act, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
+import { zAmbitDeviceState } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ITransportAdapter } from "@repo/iot";
 import {
   AmbitDriver,
@@ -122,15 +124,22 @@ function ambitBootDump(stored: { spec: number; act: number }): string {
   ].join("\n");
 }
 
+interface AmbitConsoleOptions {
+  /** What each restart prints in turn: null for the unit's own dump, "" for nothing at all. */
+  restarts?: (string | null)[];
+  /** Firmware that refuses the PAR gain says so in the settle, and stores nothing. */
+  refusesSpec?: boolean;
+}
+
 /**
  * An Ambit console on v1.1.4: the gain writers answer nothing, `reboot` prints the dump,
- * and `get_spec_cal` is a command this build does not know. `bootReplies` stands in for
- * restarts that printed something else before the unit's own dump.
+ * and `get_spec_cal` is a command this build does not know. Restarts past the scripted
+ * ones print the dump.
  */
-function ambitConsole(bootReplies: string[] = []) {
+function ambitConsole({ restarts = [], refusesSpec = false }: AmbitConsoleOptions = {}) {
   const sent: string[] = [];
   const stored = { spec: 1, act: 1 };
-  const early = [...bootReplies];
+  const scripted = [...restarts];
   let deliver: ((data: string) => void) | undefined;
 
   function reply(line: string): string {
@@ -139,10 +148,11 @@ function ambitConsole(bootReplies: string[] = []) {
       case "hello":
         return "NEW Ambit 01 Ready\n";
       case "reboot":
-        return early.shift() ?? ambitBootDump(stored);
+        return scripted.shift() ?? ambitBootDump(stored);
       case "get_par":
         return "398.2\n1,2,3,4,5,6,7,8,9,10\n";
       case "set_spec":
+        if (refusesSpec) return "Spec out of range\n";
         stored.spec = Number(value);
         return "";
       default:
@@ -1143,11 +1153,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(reportSpy.params.calibrationId).toBe(applied.id);
   });
 
-  // A run left approved when the tab closed had no later path to the hardware at all.
   // Each restart spends the reboot's real quiet window, so these take a few seconds.
   describe("an Ambit's stored configuration", () => {
-    async function attachAmbit(bootReplies: string[] = []) {
-      const console = ambitConsole(bootReplies);
+    async function attachAmbit(options: AmbitConsoleOptions = {}) {
+      const console = ambitConsole(options);
       const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 2_000 });
       await driver.initialize(console.transport);
       mountConnections({
@@ -1175,16 +1184,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       );
     }
 
-    function consoleTraffic(sent: string[]): string[] {
-      return sent.filter((line) => line !== "hello");
-    }
-
-    beforeEach(() => {
-      server.mount(contract.iot.getCalibrationDefinition, { body: AMBIT_DEFINITION });
-    });
-
-    it("records the unit before the session and after the write, restarting it once for each", async () => {
-      const console = await attachAmbit();
+    function mountAmbitSession() {
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
         status: 201,
         body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
@@ -1197,13 +1197,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
         body: { ...applied, writtenToDeviceAt: "2026-09-01T10:06:00.000Z" },
       });
-      renderAmbitWizard();
+      return { createSpy, reportSpy };
+    }
 
-      expect(await screen.findByRole("status")).toHaveTextContent(
-        "iot.calibration.connect.restartReading",
-      );
-      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
-
+    /** Past the restart at Connect, through the one reading and the approval, to the write. */
+    async function captureAndApprove() {
       expect(
         await screen.findByText("iot.calibration.connect.restartRead", {}, { timeout: 5_000 }),
       ).toBeInTheDocument();
@@ -1221,9 +1219,36 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
       );
-      await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      return screen.findByRole("button", { name: "iot.calibration.write.action" });
+    }
+
+    function consoleTraffic(sent: string[]): string[] {
+      return sent.filter((line) => line !== "hello");
+    }
+
+    function restartsIn(sent: string[]): number {
+      return sent.filter((line) => line === "reboot").length;
+    }
+
+    beforeEach(() => {
+      server.mount(contract.iot.getCalibrationDefinition, { body: AMBIT_DEFINITION });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("records the unit before the session and after the write, restarting it once for each", async () => {
+      const console = await attachAmbit();
+      const { createSpy, reportSpy } = mountAmbitSession();
+      renderAmbitWizard();
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "iot.calibration.connect.restartReading",
       );
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+
+      await userEvent.click(await captureAndApprove());
       await waitFor(() => expect(reportSpy.called).toBe(true), { timeout: 5_000 });
 
       expect(createSpy.body).toMatchObject({
@@ -1248,6 +1273,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         },
       });
 
+      // What the driver records is what the run page reads it back as.
+      expect(z.object({ preInfo: zAmbitDeviceState }).safeParse(createSpy.body).success).toBe(true);
+      expect(z.object({ postInfo: zAmbitDeviceState }).safeParse(reportSpy.body).success).toBe(
+        true,
+      );
+
       // The write's own readback is the restart the state after it is read from.
       expect(consoleTraffic(console.sent)).toEqual([
         "reboot",
@@ -1259,8 +1290,58 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       ]);
     });
 
+    // A second restart would keep the write step spinning for another 20 seconds, for a unit
+    // that has already failed to come back once.
+    it("leaves the state after the write out when the readback restart never comes back", async () => {
+      const console = await attachAmbit({ restarts: [null, ""] });
+      const { reportSpy } = mountAmbitSession();
+      renderAmbitWizard();
+      const writeButton = await captureAndApprove();
+
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+      await userEvent.click(writeButton);
+      await waitFor(() => expect(restartsIn(console.sent)).toBe(2));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      await waitFor(() => expect(reportSpy.called).toBe(true));
+
+      expect(reportSpy.body).toMatchObject({ writeResults: { par: { verified: false } } });
+      expect(reportSpy.body).not.toHaveProperty("postInfo");
+      expect(consoleTraffic(console.sent)).toEqual([
+        "reboot",
+        "get_spec_cal",
+        "get_par",
+        "set_spec, 1.1893",
+        "reboot",
+      ]);
+    });
+
+    // Nothing reached the unit, so this restart is the write's only one.
+    it("restarts the unit for the state after a write that reached no readback", async () => {
+      const console = await attachAmbit({ refusesSpec: true });
+      const { reportSpy } = mountAmbitSession();
+      renderAmbitWizard();
+
+      await userEvent.click(await captureAndApprove());
+      await waitFor(() => expect(reportSpy.called).toBe(true), { timeout: 5_000 });
+
+      expect(reportSpy.body).toMatchObject({
+        writeResults: { par: { verified: false } },
+        postInfo: { family: "ambit", coefficients: { spec: 1, act: 1 }, isComplete: true },
+      });
+      expect(consoleTraffic(console.sent)).toEqual([
+        "reboot",
+        "get_spec_cal",
+        "get_par",
+        "set_spec, 1.1893",
+        "reboot",
+        "get_spec_cal",
+      ]);
+    });
+
     it("ends a restart the unit did not come back from on a message, and restarts it again", async () => {
-      const console = await attachAmbit(["rst:0x1 boot:0x13\n"]);
+      const console = await attachAmbit({ restarts: ["rst:0x1 boot:0x13\n"] });
       renderAmbitWizard();
 
       expect(
@@ -1281,6 +1362,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
   });
 
+  // A run left approved when the tab closed had no later path to the hardware at all.
   describe("a session that only writes", () => {
     it("connects, writes the approved calibration and records it", async () => {
       const device = attachMiniPar([]);
