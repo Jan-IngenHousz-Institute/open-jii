@@ -74,15 +74,21 @@ describe("GetCalibrationDefinitionUseCase", () => {
     expect(result.value.script).toBe("submit({})");
   });
 
-  // The update use case refuses a definition a run points at. Sending the count with the
-  // definition is what lets the page say so before the author edits anything.
-  it("counts the runs that have closed the definition to edits", async () => {
+  // A draft's runs are test runs, which leave it editable; the confirmation counts them.
+  it("counts a draft's test runs and keeps it a draft", async () => {
     const fresh = await useCase.execute(definitionId, userId);
     assertSuccess(fresh);
-    expect(fresh.value.runCount).toBe(0);
+    expect(fresh.value).toMatchObject({
+      isDraft: true,
+      releasedAt: null,
+      releasedBy: null,
+      runCount: 0,
+      testRunCount: 0,
+    });
 
     const run = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -92,7 +98,18 @@ describe("GetCalibrationDefinitionUseCase", () => {
 
     const afterRun = await useCase.execute(definitionId, userId);
     assertSuccess(afterRun);
-    expect(afterRun.value.runCount).toBe(1);
+    expect(afterRun.value).toMatchObject({ isDraft: true, runCount: 1, testRunCount: 1 });
+  });
+
+  it("says when the definition was released and by whom", async () => {
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await useCase.execute(definitionId, userId);
+
+    assertSuccess(result);
+    expect(result.value.isDraft).toBe(false);
+    expect(result.value.releasedBy).toBe(userId);
+    expect(result.value.releasedAt).toBeInstanceOf(Date);
   });
 
   it("reports a missing definition", async () => {

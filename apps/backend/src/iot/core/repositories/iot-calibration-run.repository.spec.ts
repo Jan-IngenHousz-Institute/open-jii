@@ -32,6 +32,7 @@ describe("IotCalibrationRunRepository", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -59,6 +60,8 @@ describe("IotCalibrationRunRepository", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -72,6 +75,7 @@ describe("IotCalibrationRunRepository", () => {
   const createComputedRun = async () => {
     const run = await repository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -143,6 +147,7 @@ describe("IotCalibrationRunRepository", () => {
   it("keeps rejected and skipped blocks on the run while applying only computed ones", async () => {
     const run = await repository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",

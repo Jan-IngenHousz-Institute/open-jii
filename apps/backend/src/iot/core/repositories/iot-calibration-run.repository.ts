@@ -41,6 +41,8 @@ import type {
 
 interface InsertRunDto {
   definitionId: string;
+  /** The released version the run relied on; null records a test run of a draft. */
+  definitionVersionId: string | null;
   deviceId: string;
   requestedBy: string;
   inputSource: "bench_wizard" | "external_bench";

@@ -50,6 +50,8 @@ describe("GetCalibrationRunUseCase", () => {
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
       definitionId: definition.value[0].id,
       deviceId: device.id,
+      definitionVersionId: null,
+
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",

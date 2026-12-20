@@ -5,7 +5,9 @@ import { contract } from "@repo/api/contract";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type {
   CalibrationDefinition,
+  CalibrationDefinitionDetail,
   CalibrationDefinitionSummary,
+  CalibrationDefinitionVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, eq } from "@repo/database";
 
@@ -211,6 +213,107 @@ describe("IotCalibrationController", () => {
       });
     });
 
+    // Release is not Publish: it freezes the draft for runs and leaves visibility alone.
+    describe("releasing", () => {
+      const releasePath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.releaseCalibrationDefinition, { definitionId });
+      const detailPath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, { definitionId });
+
+      it("releases a draft as version 1, and the detail says when and by whom (201)", async () => {
+        const created = await createDefinition();
+
+        const draft: SuperTestResponse<CalibrationDefinitionDetail> = await testApp
+          .get(detailPath(created.body.id))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(draft.body).toMatchObject({ isDraft: true, releasedAt: null, releasedBy: null });
+
+        const released: SuperTestResponse<CalibrationDefinitionVersion> = await testApp
+          .post(releasePath(created.body.id))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.CREATED);
+        expect(released.body).toMatchObject({
+          definitionId: created.body.id,
+          version: 1,
+          script: "submit({})",
+          createdBy: userId,
+        });
+
+        const detail: SuperTestResponse<CalibrationDefinitionDetail> = await testApp
+          .get(detailPath(created.body.id))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(detail.body).toMatchObject({
+          isDraft: false,
+          releasedAt: released.body.createdAt,
+          releasedBy: userId,
+          visibility: "public",
+        });
+      });
+
+      it("lists only released definitions, or only drafts, when asked (200)", async () => {
+        const released = await createDefinition({ ...DEFINITION_BODY, name: "Released one" });
+        await createDefinition({ ...DEFINITION_BODY, name: "Draft one" });
+        await testApp.post(releasePath(released.body.id)).withAuth(userId).send({});
+
+        const listNames = async (query: object) => {
+          const response: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+            .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitions))
+            .query(query)
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+          return response.body.map(({ name, isDraft }) => ({ name, isDraft }));
+        };
+
+        expect(await listNames({ released: "true" })).toEqual([
+          { name: "Released one", isDraft: false },
+        ]);
+        expect(await listNames({ released: "false" })).toEqual([
+          { name: "Draft one", isDraft: true },
+        ]);
+        expect(await listNames({})).toHaveLength(2);
+      });
+
+      it("closes the released version to edits (400)", async () => {
+        const created = await createDefinition();
+        await testApp.post(releasePath(created.body.id)).withAuth(userId).send({});
+
+        await testApp
+          .patch(
+            testApp.resolveOrpcPath(contract.iot.updateCalibrationDefinition, {
+              definitionId: created.body.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ script: "submit({'par': {}})" })
+          .expect(StatusCodes.BAD_REQUEST);
+      });
+
+      it("refuses to release the same version twice (409)", async () => {
+        const created = await createDefinition();
+        await testApp.post(releasePath(created.body.id)).withAuth(userId).send({});
+
+        await testApp
+          .post(releasePath(created.body.id))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.CONFLICT);
+      });
+
+      it("returns 403 to someone who cannot edit it", async () => {
+        const created = await createDefinition();
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+        await testApp
+          .post(releasePath(created.body.id))
+          .withAuth(outsider)
+          .send({})
+          .expect(StatusCodes.FORBIDDEN);
+      });
+    });
+
     // A definition is a shared recipe, public unless its owner withdraws it.
     it("serves another user's definition while it is public, and 403 once private", async () => {
       const created = await createDefinition();
@@ -320,6 +423,18 @@ describe("IotCalibrationController", () => {
               )
               .withAuth(userId)
               .send({ visibility: "public" }),
+        },
+        {
+          name: "releaseCalibrationDefinition",
+          call: () =>
+            testApp
+              .post(
+                testApp.resolveOrpcPath(contract.iot.releaseCalibrationDefinition, {
+                  definitionId,
+                }),
+              )
+              .withAuth(userId)
+              .send({}),
         },
         {
           name: "deleteCalibrationDefinition",

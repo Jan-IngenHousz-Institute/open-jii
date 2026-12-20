@@ -7,10 +7,9 @@ import type { CalibrationDefinitionDto } from "../../../core/models/iot-calibrat
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 
 /**
- * Edits a definition in place. A run records the definition it ran, not a copy of it, so
- * editing one that has already been run changes what those runs appear to have done.
- * Versioning is what would fix that and it is deferred, so a definition with runs is
- * closed to edits rather than quietly rewriting their history.
+ * Edits a draft in place. Its runs are test runs, which nothing relies on, so a draft stays
+ * editable after any number of them. Once released, the version runs rely on is closed to
+ * edits rather than quietly rewriting their history.
  */
 @Injectable()
 export class UpdateCalibrationDefinitionUseCase {
@@ -30,8 +29,8 @@ export class UpdateCalibrationDefinitionUseCase {
       userId,
     });
 
-    // The repository refuses the edit in the same statement that checks for runs, so a
-    // run recorded while this request is in flight still freezes the definition.
+    // The repository refuses the edit in the same statement that checks for a release, so
+    // a release that lands while this request is in flight still freezes the definition.
     const updated = await this.definitionRepository.update(definitionId, body);
     if (updated.isFailure()) {
       return failure(updated.error);
@@ -49,7 +48,7 @@ export class UpdateCalibrationDefinitionUseCase {
     }
     return failure(
       AppError.badRequest(
-        "This definition has been run and cannot be edited; copy it into a new one instead",
+        "This calibration is released and cannot be edited; copy it into a new one instead",
       ),
     );
   }

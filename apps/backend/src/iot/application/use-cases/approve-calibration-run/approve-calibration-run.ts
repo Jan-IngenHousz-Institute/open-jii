@@ -58,6 +58,19 @@ export class ApproveCalibrationRunUseCase {
     if (!definition.value) {
       return failure(AppError.notFound("Calibration definition not found"));
     }
+
+    // A test run tried a draft that may still change, so nothing may rely on it.
+    const isTestRun = run.value.definitionVersionId === null;
+    if (isTestRun) {
+      return failure(
+        AppError.reason(
+          "A test run of a draft calibration cannot be approved",
+          "TEST_RUN_NOT_APPROVABLE",
+          { definitionName: definition.value.name },
+        ),
+      );
+    }
+
     const violations = validateCalibrationBlocks(run.value.blocks, definition.value.outputSchema);
     if (violations.length > 0) {
       return failure(

@@ -92,8 +92,15 @@ export class CreateExternalCalibrationRunUseCase {
       return failure(AppError.badRequest("No submitted block produced coefficients"));
     }
 
+    // A run of a draft is a test run: it records no version and can never be approved.
+    const release = await this.definitionRepository.findCurrentRelease(body.definitionId);
+    if (release.isFailure()) {
+      return failure(release.error);
+    }
+
     const run = await this.runRepository.create({
       definitionId: body.definitionId,
+      definitionVersionId: release.value?.id ?? null,
       deviceId: body.deviceId,
       requestedBy: userId,
       inputSource: "external_bench",
@@ -110,7 +117,10 @@ export class CreateExternalCalibrationRunUseCase {
       return failure(run.error);
     }
 
-    await this.notifier.runAwaitingApproval("createExternalCalibrationRun", run.value);
+    const isTestRun = run.value.definitionVersionId === null;
+    if (!isTestRun) {
+      await this.notifier.runAwaitingApproval("createExternalCalibrationRun", run.value);
+    }
     return success(run.value);
   }
 }

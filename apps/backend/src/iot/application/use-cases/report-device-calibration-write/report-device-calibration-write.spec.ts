@@ -69,6 +69,10 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const runRepository = testApp.module.get(IotCalibrationRunRepository);
     const run = await runRepository.create({
       definitionId: definition.value[0].id,
+      definitionVersionId: await testApp.releaseCalibrationDefinition(
+        definition.value[0].id,
+        userId,
+      ),
       deviceId: device.id,
       requestedBy: userId,
       inputSource: "bench_wizard",

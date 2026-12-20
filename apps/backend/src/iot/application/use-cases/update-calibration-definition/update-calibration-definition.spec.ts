@@ -80,24 +80,41 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
     expect(updated.value.name).toBe("PAR bench calibration");
   });
 
-  // A run records the definition it ran, not a copy of it. Editing one that has been run
-  // would change what those runs appear to have done; versioning is what fixes that, and
-  // it is deferred.
-  it("refuses to edit a definition that has already been run", async () => {
+  // Test runs rely on nothing, so a draft stays open to edits however often it has run.
+  it("edits a draft after any number of test runs", async () => {
     const definitionId = await create();
-    const run = await runRepository.create({
-      definitionId,
-      deviceId,
-      requestedBy: userId,
-      inputSource: "bench_wizard",
-      status: "computed",
-    });
-    assertSuccess(run);
+    for (const status of ["computed", "computed"] as const) {
+      const run = await runRepository.create({
+        definitionId,
+        definitionVersionId: null,
+        deviceId,
+        requestedBy: userId,
+        inputSource: "bench_wizard",
+        status,
+      });
+      assertSuccess(run);
+    }
 
-    const updated = await useCase.execute(definitionId, { script: "submit({})" }, userId);
+    const updated = await useCase.execute(definitionId, { script: "submit({'par': {}})" }, userId);
+
+    assertSuccess(updated);
+    expect(updated.value.script).toBe("submit({'par': {}})");
+  });
+
+  // Runs from the release on rely on the version, so it never changes under them.
+  it("refuses to edit a released definition and keeps its release copy", async () => {
+    const definitionId = await create();
+    const released = await definitionRepository.release(definitionId, userId);
+    assertSuccess(released);
+
+    const updated = await useCase.execute(definitionId, { script: "submit({'par': {}})" }, userId);
 
     assertFailure(updated);
-    expect(updated.error.message).toContain("cannot be edited");
+    expect(updated.error.message).toContain("released and cannot be edited");
+    const current = await definitionRepository.findById(definitionId);
+    assertSuccess(current);
+    expect(current.value?.script).toBe("submit({})");
+    expect(released.value?.script).toBe("submit({})");
   });
 
   it("allows a rename onto a name another definition holds", async () => {

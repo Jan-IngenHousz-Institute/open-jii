@@ -8,13 +8,17 @@ import {
 import type { UpdateCalibrationDefinitionBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   and,
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   deleteResourceGrants,
   desc,
   ensurePersonalOrganization,
   eq,
+  exists,
   getTableColumns,
+  inArray,
+  isNull,
   notExists,
   or,
   sql,
@@ -28,6 +32,9 @@ import { rankedSearch, resourceColumns } from "../../../common/utils/search-list
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
 import type {
   CalibrationDefinitionDto,
+  CalibrationDefinitionSummaryDto,
+  CalibrationDefinitionVersionDto,
+  CalibrationReleaseStateDto,
   CreateCalibrationDefinitionDto,
 } from "../models/iot-calibration.model";
 
@@ -38,6 +45,7 @@ interface DefinitionFilter {
   family?: CalibrationDefinitionDto["family"];
   organizationId?: string;
   search?: string;
+  released?: boolean;
 }
 
 interface CalibrationDefinitionFields {
@@ -102,18 +110,29 @@ export class IotCalibrationDefinitionRepository {
   async listAccessible(
     userId: string,
     options?: DefinitionFilter,
-  ): Promise<Result<CalibrationDefinitionDto[]>> {
+  ): Promise<Result<CalibrationDefinitionSummaryDto[]>> {
     return tryCatch(async () => {
       const rows = await this.listing(userId, options);
-      return this.parseRows(rows.map(({ definition }) => definition));
+      const definitions = this.parseRows(rows.map(({ definition }) => definition));
+
+      const releases = await this.currentReleases(definitions.map(({ id }) => id));
+      return definitions.map((definition) => ({
+        ...definition,
+        ...this.releaseState(releases.get(definition.id) ?? null),
+      }));
     });
   }
 
-  listing(userId: string, { family, organizationId, search }: DefinitionFilter = {}) {
+  listing(userId: string, { family, organizationId, search, released }: DefinitionFilter = {}) {
     const scope = accessibleResourceCondition(
       resourceColumns(this.database, "calibration_definition", userId, !!search),
     );
     const { match, score } = rankedSearch(calibrationDefinitions, search);
+    const currentRelease = this.database
+      .select({ id: calibrationDefinitionVersions.id })
+      .from(calibrationDefinitionVersions)
+      .where(this.isCurrentVersion());
+    const releaseFilter = released ? exists(currentRelease) : notExists(currentRelease);
     return this.database
       .select({ definition: definitionColumns, score })
       .from(calibrationDefinitions)
@@ -122,6 +141,7 @@ export class IotCalibrationDefinitionRepository {
           or(eq(calibrationDefinitions.createdBy, userId), scope),
           family ? eq(calibrationDefinitions.family, family) : undefined,
           organizationId ? eq(calibrationDefinitions.organizationId, organizationId) : undefined,
+          released === undefined ? undefined : releaseFilter,
           match,
         ),
       )
@@ -152,36 +172,91 @@ export class IotCalibrationDefinitionRepository {
   }
 
   /**
-   * Edits the definition only while no run points at it. The guard is part of the
-   * statement rather than a check before it, so a run recorded between the two cannot
-   * slip an edit under what it appears to have done. Null means not found or frozen;
-   * the caller tells them apart.
+   * Edits the definition only while it is a draft. The guard is part of the statement, and
+   * the row lock taken first is the one a release takes, so the statement reads any release
+   * that committed while it waited. Null means not found or released; the caller tells them
+   * apart.
    */
   async update(
     definitionId: string,
     changes: UpdateCalibrationDefinitionBody,
   ): Promise<Result<CalibrationDefinitionDto | null>> {
     return tryCatch(async () => {
-      const results = await this.database
-        .update(calibrationDefinitions)
-        .set(changes)
-        .where(
-          and(
-            eq(calibrationDefinitions.id, definitionId),
-            notExists(
-              this.database
-                .select({ id: calibrationRuns.id })
-                .from(calibrationRuns)
-                .where(eq(calibrationRuns.definitionId, definitionId)),
+      return this.database.transaction(async (tx) => {
+        await tx
+          .select({ id: calibrationDefinitions.id })
+          .from(calibrationDefinitions)
+          .where(eq(calibrationDefinitions.id, definitionId))
+          .for("update");
+
+        const results = await tx
+          .update(calibrationDefinitions)
+          .set(changes)
+          .where(
+            and(
+              eq(calibrationDefinitions.id, definitionId),
+              notExists(
+                tx
+                  .select({ id: calibrationDefinitionVersions.id })
+                  .from(calibrationDefinitionVersions)
+                  .where(this.isCurrentVersion()),
+              ),
             ),
-          ),
-        )
-        .returning();
-      return results.length > 0 ? this.parseRows(results)[0] : null;
+          )
+          .returning();
+        return results.length > 0 ? this.parseRows(results)[0] : null;
+      });
     });
   }
 
-  /** A definition a run points at cannot be edited: the run would appear to have done something else. */
+  /**
+   * Copies the draft into a version row that never changes. The definition row is locked so
+   * an edit in flight lands before the copy or is refused after it. Null means not found; a
+   * version already released fails on the unique key.
+   */
+  async release(
+    definitionId: string,
+    userId: string,
+  ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+    return tryCatch(async () => {
+      return this.database.transaction(async (tx) => {
+        const [definition] = await tx
+          .select()
+          .from(calibrationDefinitions)
+          .where(eq(calibrationDefinitions.id, definitionId))
+          .for("update");
+        if (definition === undefined) {
+          return null;
+        }
+
+        const [version] = await tx
+          .insert(calibrationDefinitionVersions)
+          .values({
+            definitionId,
+            version: definition.version,
+            captureProcedure: definition.captureProcedure,
+            script: definition.script,
+            outputSchema: definition.outputSchema,
+            minFirmwareVersion: definition.minFirmwareVersion,
+            createdBy: userId,
+          })
+          .returning();
+        return this.parseVersion(version);
+      });
+    });
+  }
+
+  /** The version row of the definition's current version; null while it is a draft. */
+  async findCurrentRelease(
+    definitionId: string,
+  ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+    return tryCatch(async () => {
+      const releases = await this.currentReleases([definitionId]);
+      return releases.get(definitionId) ?? null;
+    });
+  }
+
+  /** A definition a run points at cannot be deleted: the run would lose what it ran. */
   async countRuns(definitionId: string): Promise<Result<number>> {
     return tryCatch(async () => {
       const [row] = await this.database
@@ -190,6 +265,30 @@ export class IotCalibrationDefinitionRepository {
         .where(eq(calibrationRuns.definitionId, definitionId));
       return row.runs;
     });
+  }
+
+  /** Runs that pointed at no version: they tried a draft and were never approvable. */
+  async countTestRuns(definitionId: string): Promise<Result<number>> {
+    return tryCatch(async () => {
+      const [row] = await this.database
+        .select({ runs: sql<number>`count(*)::int` })
+        .from(calibrationRuns)
+        .where(
+          and(
+            eq(calibrationRuns.definitionId, definitionId),
+            isNull(calibrationRuns.definitionVersionId),
+          ),
+        );
+      return row.runs;
+    });
+  }
+
+  releaseState(release: CalibrationDefinitionVersionDto | null): CalibrationReleaseStateDto {
+    return {
+      isDraft: release === null,
+      releasedAt: release?.createdAt ?? null,
+      releasedBy: release?.createdBy ?? null,
+    };
   }
 
   /** Staffed like every shared resource: its grants go with it, under the lock a concurrent share takes. */
@@ -207,6 +306,39 @@ export class IotCalibrationDefinitionRepository {
       });
       return this.parseRows(results);
     });
+  }
+
+  /** Correlates with the outer definition row: its version has a release row. */
+  private isCurrentVersion() {
+    return and(
+      eq(calibrationDefinitionVersions.definitionId, calibrationDefinitions.id),
+      eq(calibrationDefinitionVersions.version, calibrationDefinitions.version),
+    );
+  }
+
+  private async currentReleases(
+    definitionIds: string[],
+  ): Promise<Map<string, CalibrationDefinitionVersionDto>> {
+    if (definitionIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.database
+      .select({ version: calibrationDefinitionVersions })
+      .from(calibrationDefinitionVersions)
+      .innerJoin(calibrationDefinitions, this.isCurrentVersion())
+      .where(inArray(calibrationDefinitions.id, definitionIds));
+    return new Map(rows.map(({ version }) => [version.definitionId, this.parseVersion(version)]));
+  }
+
+  private parseVersion(
+    row: typeof calibrationDefinitionVersions.$inferSelect,
+  ): CalibrationDefinitionVersionDto {
+    return {
+      ...row,
+      captureProcedure: zCaptureProcedure.parse(row.captureProcedure),
+      outputSchema: zCalibrationOutputSchema.parse(row.outputSchema),
+    };
   }
 
   /** jsonb columns come back untyped; the contract schemas are the narrowing gate. */

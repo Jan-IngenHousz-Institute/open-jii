@@ -17,6 +17,7 @@ import { CreateCalibrationDefinitionUseCase } from "../application/use-cases/cre
 import { DeleteCalibrationDefinitionUseCase } from "../application/use-cases/delete-calibration-definition/delete-calibration-definition";
 import { GetCalibrationDefinitionUseCase } from "../application/use-cases/get-calibration-definition/get-calibration-definition";
 import { ListCalibrationDefinitionsUseCase } from "../application/use-cases/list-calibration-definitions/list-calibration-definitions";
+import { ReleaseCalibrationDefinitionUseCase } from "../application/use-cases/release-calibration-definition/release-calibration-definition";
 import { UpdateCalibrationDefinitionUseCase } from "../application/use-cases/update-calibration-definition/update-calibration-definition";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -33,6 +34,7 @@ export class IotCalibrationController {
     private readonly getCalibrationDefinitionUseCase: GetCalibrationDefinitionUseCase,
     private readonly deleteCalibrationDefinitionUseCase: DeleteCalibrationDefinitionUseCase,
     private readonly updateCalibrationDefinitionUseCase: UpdateCalibrationDefinitionUseCase,
+    private readonly releaseCalibrationDefinitionUseCase: ReleaseCalibrationDefinitionUseCase,
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
   ) {}
 
@@ -45,6 +47,7 @@ export class IotCalibrationController {
         const result = await this.listCalibrationDefinitionsUseCase.execute(
           session.user.id,
           input.family,
+          input.released,
         );
 
         if (result.isSuccess()) {
@@ -125,6 +128,28 @@ export class IotCalibrationController {
         }
 
         return throwOrpcFailure(result, this.logger, "updateCalibrationDefinition");
+      },
+    );
+  }
+
+  // Releasing is gated like an edit, since it ends the edits.
+  @CanAccess({ resource: "calibration_definition", action: "manage", param: "definitionId" })
+  @Implement(iotCalibrationContract.releaseCalibrationDefinition)
+  releaseCalibrationDefinition(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.releaseCalibrationDefinition).handler(
+      async ({ input }) => {
+        await this.requireCalibration(session, "releaseCalibrationDefinition");
+
+        const result = await this.releaseCalibrationDefinitionUseCase.execute(
+          input.definitionId,
+          session.user.id,
+        );
+
+        if (result.isSuccess()) {
+          return formatDates(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "releaseCalibrationDefinition");
       },
     );
   }

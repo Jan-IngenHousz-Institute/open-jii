@@ -67,6 +67,7 @@ describe("ListDeviceCalibrationRunsUseCase", () => {
   const seedRun = async (targetDeviceId: string) => {
     const run = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId: targetDeviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",

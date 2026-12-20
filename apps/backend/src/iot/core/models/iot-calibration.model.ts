@@ -13,7 +13,12 @@ import {
   zCalibrationWriteResults,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, calibrationRuns, deviceCalibrations } from "@repo/database";
+import {
+  calibrationDefinitionVersions,
+  calibrationDefinitions,
+  calibrationRuns,
+  deviceCalibrations,
+} from "@repo/database";
 
 export const createCalibrationDefinitionSchema = createInsertSchema(calibrationDefinitions)
   .omit({
@@ -39,6 +44,13 @@ export const selectCalibrationDefinitionSchema = createSelectSchema(calibrationD
     outputSchema: zCalibrationOutputSchema,
   });
 
+export const selectCalibrationDefinitionVersionSchema = createSelectSchema(
+  calibrationDefinitionVersions,
+).extend({
+  captureProcedure: zCaptureProcedure,
+  outputSchema: zCalibrationOutputSchema,
+});
+
 export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).extend({
   payload: zCalibrationRunPayload.nullable(),
   params: zCalibrationRunParams.nullable(),
@@ -59,6 +71,19 @@ export type CreateCalibrationDefinitionDto = z.infer<typeof createCalibrationDef
 export type CalibrationDefinitionDto = z.infer<typeof selectCalibrationDefinitionSchema> & {
   organizationName?: string | null;
 };
+export type CalibrationDefinitionVersionDto = z.infer<
+  typeof selectCalibrationDefinitionVersionSchema
+>;
+
+/** Whether the definition is still a draft, and once released, when and by whom. */
+export interface CalibrationReleaseStateDto {
+  isDraft: boolean;
+  releasedAt: Date | null;
+  releasedBy: string | null;
+}
+
+export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & CalibrationReleaseStateDto;
+
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
 

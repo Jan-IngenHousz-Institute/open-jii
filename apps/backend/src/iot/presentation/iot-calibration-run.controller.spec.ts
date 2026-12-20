@@ -103,6 +103,14 @@ describe("IotCalibrationRunController", () => {
       .expect(StatusCodes.CREATED);
   }
 
+  async function releaseDefinition(definitionId: string) {
+    await testApp
+      .post(testApp.resolveOrpcPath(contract.iot.releaseCalibrationDefinition, { definitionId }))
+      .withAuth(userId)
+      .send({})
+      .expect(StatusCodes.CREATED);
+  }
+
   async function approveRun(runId: string): Promise<SuperTestResponse<DeviceCalibration>> {
     return testApp
       .post(testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, { runId }))
@@ -115,6 +123,7 @@ describe("IotCalibrationRunController", () => {
 
     beforeEach(async () => {
       definitionId = (await createDefinition()).body.id;
+      await releaseDefinition(definitionId);
     });
 
     it("records a computed run for the device (201)", async () => {
@@ -241,6 +250,49 @@ describe("IotCalibrationRunController", () => {
       expect(list.body[0]).not.toHaveProperty("payload");
     });
 
+    // A run of a draft is a test run: it shows its fit, nothing may rely on it, and a
+    // reviewer can still close it.
+    describe("test runs", () => {
+      let draftId: string;
+
+      beforeEach(async () => {
+        draftId = (await createDefinition({ ...DEFINITION_BODY, name: "PAR draft" })).body.id;
+      });
+
+      it("refuses to approve a test run with its reason code and values (400)", async () => {
+        const run = await createRun(draftId);
+        expect(run.body.status).toBe("computed");
+        expect(run.body.definitionVersionId).toBeNull();
+
+        const response = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, { runId: run.body.id }))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body).toMatchObject({
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "PAR draft" } },
+        });
+        const active: SuperTestResponse<ActiveDeviceCalibration | null> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, { deviceId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(active.body).toBeNull();
+      });
+
+      it("rejects a test run like any computed run (200)", async () => {
+        const run = await createRun(draftId);
+
+        const rejected: SuperTestResponse<CalibrationRun> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.rejectCalibrationRun, { runId: run.body.id }))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.OK);
+
+        expect(rejected.body.status).toBe("rejected");
+      });
+    });
+
     it("approves a run into the device's active calibration (201)", async () => {
       const run = await createRun(definitionId);
 
@@ -354,6 +406,7 @@ describe("IotCalibrationRunController", () => {
   describe("while calibration is flagged off", () => {
     it("refuses every run and device calibration endpoint (403)", async () => {
       const definitionId = (await createDefinition()).body.id;
+      await releaseDefinition(definitionId);
       const approved = await createRun(definitionId);
       const applied = await approveRun(approved.body.id);
       const pending = await createRun(definitionId);

@@ -18,6 +18,7 @@ import { AuthorizationService } from "../../../../authorization/authorization.se
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type {
   CalibrationDefinitionDto,
+  CalibrationDefinitionVersionDto,
   CalibrationRunWithVersionDto,
   CalibrationSandboxResponse,
 } from "../../../core/models/iot-calibration.model";
@@ -60,7 +61,7 @@ export class CreateCalibrationRunUseCase {
     if (context.isFailure()) {
       return failure(context.error);
     }
-    const { definition, device } = context.value;
+    const { definition, device, release } = context.value;
 
     const firmwareIssue = firmwareFloorIssue(definition.minFirmwareVersion, body.firmwareVersion);
     if (firmwareIssue) {
@@ -89,6 +90,7 @@ export class CreateCalibrationRunUseCase {
 
     const run = await this.runRepository.create({
       definitionId: body.definitionId,
+      definitionVersionId: release?.id ?? null,
       deviceId: body.deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -110,7 +112,13 @@ export class CreateCalibrationRunUseCase {
     deviceId: string,
     definitionId: string,
     userId: string,
-  ): Promise<Result<{ definition: CalibrationDefinitionDto; device: IotDeviceDto }>> {
+  ): Promise<
+    Result<{
+      definition: CalibrationDefinitionDto;
+      device: IotDeviceDto;
+      release: CalibrationDefinitionVersionDto | null;
+    }>
+  > {
     const definition = await this.definitionRepository.findById(definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
@@ -145,7 +153,13 @@ export class CreateCalibrationRunUseCase {
       );
     }
 
-    return success({ definition: definition.value, device: device.value });
+    // A draft runs as a test run, which records no version and can never be approved.
+    const release = await this.definitionRepository.findCurrentRelease(definitionId);
+    if (release.isFailure()) {
+      return failure(release.error);
+    }
+
+    return success({ definition: definition.value, device: device.value, release: release.value });
   }
 
   private async invokeAndSave(
@@ -204,7 +218,9 @@ export class CreateCalibrationRunUseCase {
         status: "computed",
         blocks: response.blocks,
       });
-      if (saved.isSuccess()) {
+      // A test run cannot be approved, so nobody is asked to.
+      const isApprovable = saved.isSuccess() && saved.value.definitionVersionId !== null;
+      if (isApprovable) {
         await this.notifier.runAwaitingApproval("createCalibrationRun", saved.value);
       }
       return saved;
@@ -229,7 +245,7 @@ export class CreateCalibrationRunUseCase {
 
   /**
    * What the script's author needs to see: the reasons a gate gave, and the lines the
-   * script failed on. A definition with runs cannot be edited, so this record is the
+   * script failed on. A released definition cannot be edited, so this record is the
    * only place the failing line ever appears.
    */
   private describeFailure(

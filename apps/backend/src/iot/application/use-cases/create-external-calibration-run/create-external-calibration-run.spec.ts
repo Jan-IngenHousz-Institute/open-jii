@@ -92,6 +92,23 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     expect(result.value.finishedAt).not.toBeNull();
   });
 
+  // The Ambit bench tool uploads here, so a run of a draft is a test run like the wizard's.
+  it("records a submission against a draft as a test run", async () => {
+    const result = await submit();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBeNull();
+  });
+
+  it("records the released version a submission relied on", async () => {
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+  });
+
   it("re-validates submitted blocks against the definition's bounds", async () => {
     const result = await submit({
       blocks: { par: { status: "computed", coefficients: { spec: 250 } } },
@@ -180,6 +197,7 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       );
       assertSuccess(definition);
       parSweepId = definition.value[0].id;
+      await testApp.releaseCalibrationDefinition(parSweepId, userId);
     });
 
     const submitAsRequester = (blocks: CalibrationBlocks) =>
@@ -208,6 +226,37 @@ describe("CreateExternalCalibrationRunUseCase", () => {
           type: "calibration_run_awaiting_approval",
           status: "pending",
         })),
+      );
+    });
+
+    // A test run cannot be approved, so nobody is asked to.
+    it("tells nobody about a submission against a draft", async () => {
+      const draft = await testApp.module.get(IotCalibrationDefinitionRepository).create(
+        {
+          family: "minipar",
+          name: "PAR sweep draft",
+          description: null,
+          captureProcedure: PROCEDURE,
+          script: "submit({})",
+          outputSchema: OUTPUT_SCHEMA,
+          minFirmwareVersion: null,
+        },
+        userId,
+      );
+      assertSuccess(draft);
+
+      const result = await useCase.execute(
+        {
+          deviceId: audience.deviceId,
+          definitionId: draft.value[0].id,
+          blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+        },
+        audience.requester,
+      );
+
+      assertSuccess(result);
+      expect(await calibrationNotifications(testApp, audience)).toEqual(
+        heardBy(audience, [], () => null),
       );
     });
 

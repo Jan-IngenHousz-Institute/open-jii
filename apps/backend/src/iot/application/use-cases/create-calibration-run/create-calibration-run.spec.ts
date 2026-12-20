@@ -136,6 +136,22 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(sentEvent?.params).toEqual({ lamp_serial: "K-42" });
   });
 
+  it("records a run of a draft as a test run, which names no version", async () => {
+    const result = await run();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBeNull();
+  });
+
+  it("records the released version a run relied on", async () => {
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await run();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+  });
+
   it("accepts a payload missing only optional series", async () => {
     const result = await run();
     assertSuccess(result);
@@ -382,6 +398,7 @@ describe("CreateCalibrationRunUseCase", () => {
     beforeEach(async () => {
       audience = await seedCalibrationAudience(testApp);
       parSweepId = await createDefinition({ name: "PAR sweep" });
+      await testApp.releaseCalibrationDefinition(parSweepId, userId);
     });
 
     const runAsRequester = () =>
@@ -410,6 +427,22 @@ describe("CreateCalibrationRunUseCase", () => {
           type: "calibration_run_awaiting_approval",
           status: "pending",
         })),
+      );
+    });
+
+    // A test run cannot be approved, so nobody is asked to.
+    it("tells nobody about a test run of a draft", async () => {
+      const draftId = await createDefinition({ name: "PAR sweep draft" });
+
+      const result = await useCase.execute(
+        { deviceId: audience.deviceId, definitionId: draftId, payload: PAYLOAD },
+        audience.requester,
+      );
+
+      assertSuccess(result);
+      expect(result.value.status).toBe("computed");
+      expect(await calibrationNotifications(testApp, audience)).toEqual(
+        heardBy(audience, [], () => null),
       );
     });
 

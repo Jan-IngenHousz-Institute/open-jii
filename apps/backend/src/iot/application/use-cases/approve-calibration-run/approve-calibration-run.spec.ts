@@ -42,6 +42,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -70,6 +71,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -86,6 +88,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   ) => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -155,6 +158,36 @@ describe("ApproveCalibrationRunUseCase", () => {
     expect(result.error.message).toContain("Only a computed run can be approved");
   });
 
+  // A test run tried a draft that may still change, so nothing may rely on what it fitted.
+  it("refuses a test run with its reason code and the calibration's name", async () => {
+    const created = await runRepository.create({
+      definitionId,
+      definitionVersionId: null,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(created);
+    assertSuccess(
+      await runRepository.saveResult(created.value.id, { status: "computed", blocks: PARTIAL }),
+    );
+    const definition = await testApp.module
+      .get(IotCalibrationDefinitionRepository)
+      .findById(definitionId);
+    assertSuccess(definition);
+
+    const result = await useCase.execute(created.value.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("TEST_RUN_NOT_APPROVABLE");
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.details).toEqual({ definitionName: definition.value?.name });
+    const active = await runRepository.findActiveByDevice(deviceId);
+    assertSuccess(active);
+    expect(active.value).toBeNull();
+  });
+
   it("refuses a run whose blocks all failed or were skipped", async () => {
     const runId = await seedRun({
       par: { status: "rejected", reason: "R-squared below 0.99" },
@@ -218,6 +251,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     const seedRunBy = async (requestedBy: string, status: "computed" | "running" = "computed") => {
       const created = await runRepository.create({
         definitionId,
+        definitionVersionId,
         deviceId: audience.deviceId,
         requestedBy,
         inputSource: "bench_wizard",
