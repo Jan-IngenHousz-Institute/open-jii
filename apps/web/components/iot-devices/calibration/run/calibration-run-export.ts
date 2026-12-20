@@ -1,5 +1,6 @@
 import { personName } from "@/components/people/person-name";
 import type { Translate } from "@/components/people/person-name";
+import { format } from "date-fns";
 
 import type {
   CalibrationBlock,
@@ -137,7 +138,8 @@ export class CalibrationRunExport {
     const parts = [device.name ?? device.serialNumber, calibrationName ?? run.definitionId].map(
       (part) => CalibrationRunExport.slug(part),
     );
-    const startDate = run.createdAt.slice(0, 10);
+    // The reader's calendar day, as the record shows when the session started.
+    const startDate = format(new Date(run.createdAt), "yyyy-MM-dd");
 
     return `${parts.join("-")}-${startDate}.json`;
   }

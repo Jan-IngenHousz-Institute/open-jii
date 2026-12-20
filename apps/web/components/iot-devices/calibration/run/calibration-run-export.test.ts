@@ -1,5 +1,5 @@
 import { createCalibrationRunDetail, createDeviceCalibration } from "@/test/factories";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CalibrationWrite } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -412,6 +412,28 @@ describe("CalibrationRunExport", () => {
     expect(runExport.file.withheld).toEqual(["calibration.name"]);
     expect(runExport.file.notRecorded).not.toContain("calibration.name");
     expect(runExport.fileName()).toBe(`minipar-sensor-01-${DEFINITION_ID}-2026-09-01.json`);
+  });
+
+  describe("in a time zone east of UTC", () => {
+    beforeEach(() => {
+      vi.stubEnv("TZ", "Europe/Amsterdam");
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("dates the file by the day the record shows the run started", () => {
+      const run = createCalibrationRunDetail({ createdAt: "2026-09-01T22:30:00.000Z" });
+
+      const runExport = new CalibrationRunExport(
+        { run, device: MINIPAR, calibrationName: "PAR calibration", applied: undefined },
+        t,
+      );
+
+      expect(new Date(run.createdAt).getDate()).toBe(2);
+      expect(runExport.fileName()).toBe("minipar-sensor-01-par-calibration-2026-09-02.json");
+    });
   });
 
   it("names the file after an unnamed device's serial and lists the name as missing", () => {
