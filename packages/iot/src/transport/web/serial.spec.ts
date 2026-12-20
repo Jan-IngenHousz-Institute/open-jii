@@ -175,40 +175,55 @@ describe("WebSerialAdapter", () => {
   });
 
   describe("bytes", () => {
-    it("writes bytes above 127 as they are, where text would encode them as two", async () => {
-      const reader = createMockReader();
-      const writer = createMockWriter();
-      const port = createMockPort(reader, writer);
+    /** A port over real streams: what the adapter writes is kept, and chunks arrive when pushed. */
+    function streamPort() {
+      const written: Uint8Array[] = [];
+      let push: (chunk: Uint8Array) => void = () => undefined;
+      const port: SerialPort = {
+        readable: new ReadableStream<Uint8Array>({
+          start(controller) {
+            push = (chunk) => controller.enqueue(chunk);
+          },
+        }),
+        writable: new WritableStream<Uint8Array>({
+          write(chunk) {
+            written.push(chunk);
+          },
+        }),
+        open: () => Promise.resolve(),
+        close: () => Promise.resolve(),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      };
+      return { port, written, push: (chunk: Uint8Array) => push(chunk) };
+    }
 
-      const adapter = new WebSerialAdapter(port as unknown as SerialPort);
-      // @ts-expect-error accessing private field for testing
-      adapter.writer = writer;
+    it("writes bytes above 127 as they are, where text would encode them as two", async () => {
+      const { port, written } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
 
       const frame = new Uint8Array([0xa0, 35, 0, 0, 0, 0, 0, 0, 0]);
       await adapter.sendBytes(frame);
 
-      expect(writer.write).toHaveBeenCalledWith(frame);
+      expect(written).toEqual([frame]);
+      await adapter.disconnect();
     });
 
     it("hands each chunk over as bytes before it is decoded as text", async () => {
-      const reader = createMockReader();
-      const writer = createMockWriter();
-      const port = createMockPort(reader, writer);
-      const adapter = new WebSerialAdapter(port as unknown as SerialPort);
+      const { port, push } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
       const bytes: Uint8Array[] = [];
       const text: string[] = [];
       adapter.onBytesReceived((chunk) => bytes.push(chunk));
       adapter.onDataReceived((chunk) => text.push(chunk));
 
       const chunk = new Uint8Array([0xa1, 0x01, 0xff, 0xf0]);
-      reader.read
-        .mockResolvedValueOnce({ value: chunk, done: false })
-        .mockResolvedValueOnce({ value: new Uint8Array(), done: true });
-      // @ts-expect-error accessing private
-      await adapter.startReading();
+      push(chunk);
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(bytes).toEqual([chunk]);
       expect(text.join("")).not.toContain("\u00a1");
+      await adapter.disconnect();
     });
   });
 
