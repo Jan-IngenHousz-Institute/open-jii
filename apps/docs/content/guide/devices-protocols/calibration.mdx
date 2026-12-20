@@ -179,6 +179,39 @@ its read-back with everything it prints on restart, so the list scrolls within
 its box. A write recorded before the platform kept commands says they were not
 recorded, and a block that sent no command says so.
 
+**Export** on the **Session record** downloads the session as one JSON file,
+named after the device, the procedure and the day the session started. Anyone
+who can open the session can export it. The file holds:
+
+- `format`: the file's shape and version, `openjii.calibration-run/1`.
+- `run`: the session's id and status, whether the bench wizard or an external
+  bench recorded it, when it started and finished, the firmware the unit
+  reported, and the error, if the session ended in one.
+- `device` and `calibration`: the device's id, name and serial, and the
+  procedure's id, name and the version the session ran.
+- `ranBy` and `review`: who ran the session and, once it is reviewed, whether it
+  was `approved` or `rejected`, when, and by whom, with the names the record shows.
+- `settings`, `instruments`, `readings` and `skippedSeries`: the run settings,
+  the bench instruments, what the bench measured, and the steps it skipped.
+- `blocks`: every block of coefficients, kept apart as `computed`, `rejected`
+  and `skipped`, with its coefficients, fit and quality, or the reason it was
+  rejected or skipped.
+- `deviceState`: what the unit reported before the session and after the
+  write, which for an Ambit is the configuration it holds.
+- `write`: whether the write is `verified`, `not completed` or `never written`,
+  and when it was verified.
+- `writes`: every write, oldest first, with its time, who made it, the serial
+  the unit reported, and each block's result, error, commands and replies.
+
+Every field is in every file. Where the platform holds nothing for a field, the
+field is `null` and its path is listed in `notRecorded`, such as `instruments`
+for a session recorded before bench instruments were, `review` for a session
+nobody has reviewed yet, or `writes[0].blocks.par.exchanges` for a write
+recorded before the platform kept commands. A block verified without an error
+lists its `error` there too. An empty list is not missing: a block that sent no
+command has an empty list of commands, and its path is not listed. If you cannot
+open the procedure the session used, its name is `null` and listed as well.
+
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
 it is waiting for approval, and the person who ran it gets one when it is
