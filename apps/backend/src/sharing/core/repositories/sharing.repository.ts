@@ -21,6 +21,9 @@ import {
   isNull,
   or,
   calibrationDefinitions,
+  deviceGroupMembers,
+  deviceGroups,
+  experimentDevices,
   isNotPersonalOrgSql,
   listResourceGrants,
   macros,
@@ -69,6 +72,7 @@ import type {
   GrantWriteResult,
   ResourceCollaborator,
   ResourceRef,
+  TransferOutcome,
 } from "../models/sharing.model";
 import {
   assertResourceStaysStaffed,
@@ -86,6 +90,7 @@ import {
 } from "../resource-staffing";
 import type { StaffingGuardedWrite } from "../resource-staffing";
 import { mayTransferOutOfOrganization } from "../transfer-authority";
+import { TransferRefusal } from "../transfer-refusal";
 
 /**
  * Archived experiments refuse grant writes. A missing experiment is deliberately not
@@ -139,9 +144,9 @@ function toOrganizationMemberRole(stored: string | null): OrganizationMemberRole
 }
 
 /**
- * The tables a resource can be moved between organizations in. Devices are absent
- * because they have no transfer route — their cloud identity is provisioned per
- * organization — and the contract's type keeps this map honest.
+ * The tables a resource can be moved between organizations in. Device groups are
+ * absent because they have no transfer route, and the contract's type keeps this map
+ * honest.
  */
 const TRANSFERABLE_RESOURCE_TABLES = {
   experiment: experiments,
@@ -149,13 +154,14 @@ const TRANSFERABLE_RESOURCE_TABLES = {
   protocol: protocols,
   workbook: workbooks,
   calibration_definition: calibrationDefinitions,
+  device: iotDevices,
 } as const satisfies Record<TransferableResourceType, unknown>;
 
-/** Refusals shared by the pre-flight transfer gate and its re-checks under lock. */
-export const TRANSFER_NOT_ALLOWED_MESSAGE =
-  "Only an owner or admin of the organization that owns this resource can transfer it";
-
-export const NOT_A_TARGET_MEMBER_MESSAGE = "You are not a member of the target organization";
+const NOTHING_LEFT: TransferOutcome = {
+  leftExperimentIds: [],
+  leftGroupIds: [],
+  removedGranteeIds: [],
+};
 
 /**
  * Anonymized like every other profile surface, so a deactivated grantee does not leak
@@ -800,8 +806,8 @@ export class SharingRepository {
 
   /**
    * Everyone a deletion or move of this resource takes something from. Read
-   * before a delete, while the grants and the owning organization still exist;
-   * after a move, pass the organization that lost it.
+   * before either, while the grants still exist; for a move, pass the
+   * organization that loses it.
    */
   listMemberIds(
     resourceType: SharingResourceType,
@@ -811,6 +817,18 @@ export class SharingRepository {
     return tryCatch(() =>
       findResourceMemberIds(this.db, resourceType, resourceId, { owningOrganizationId }),
     );
+  }
+
+  /** Whether a device is a phone's own, which the app registered for one person's install. */
+  isPhoneDevice(deviceId: string): Promise<Result<boolean>> {
+    return tryCatch(async () => {
+      const rows = await this.db
+        .select({ deviceType: iotDevices.deviceType })
+        .from(iotDevices)
+        .where(eq(iotDevices.id, deviceId))
+        .limit(1);
+      return rows.at(0)?.deviceType === "mobile";
+    });
   }
 
   findOrganization(organizationId: string): Promise<Result<{ name: string; slug: string } | null>> {
@@ -854,6 +872,11 @@ export class SharingRepository {
    * collaborator" true. So does the target organization's own grant, which would
    * otherwise share the resource with its owner. Every other user and organization
    * grant, visibility, embargo state and the resource's data are untouched.
+   *
+   * A device also leaves the old organization's experiments and groups, and the user
+   * grants its members held on it go, so the lab keeps no control of a device that now
+   * belongs to someone else. Bindings to other organizations' experiments, its
+   * calibration history and its certificate stay.
    */
   transferToOrganization(params: {
     resourceType: TransferableResourceType;
@@ -867,8 +890,9 @@ export class SharingRepository {
      * precedence evaluator instead of a second reading of the grant tables.
      */
     reauthorize: (tx: DbOrTx) => Promise<boolean>;
-  }): Promise<Result<void>> {
+  }): Promise<Result<TransferOutcome>> {
     const table = TRANSFERABLE_RESOURCE_TABLES[params.resourceType];
+    const resource = { resourceType: params.resourceType, resourceId: params.resourceId };
 
     return tryCatch(() =>
       this.db.transaction(async (tx) => {
@@ -894,18 +918,18 @@ export class SharingRepository {
         // A resource that moved since the decision was made is refused rather than
         // moved again: the caller authorized against an owner it no longer has.
         if (claimed?.organizationId !== params.sourceOrganizationId) {
-          throw AppError.notFound("Resource not found");
+          throw TransferRefusal.notFound(resource);
         }
 
         // Access first, then the authority to act on it. A grant revoked while this
         // transaction waited for its locks has to be seen here, or an ex-collaborator
         // walks out of an abandoned organization with the resource.
         if (!(await params.reauthorize(tx))) {
-          throw AppError.forbidden("You cannot transfer this resource");
+          throw TransferRefusal.notManager(resource);
         }
 
         if (!(await mayTransferOutOfOrganization(tx, params.sourceOrganizationId, params.userId))) {
-          throw AppError.forbidden(TRANSFER_NOT_ALLOWED_MESSAGE);
+          throw TransferRefusal.notSourceAdmin(resource);
         }
 
         const membership = await tx
@@ -919,7 +943,7 @@ export class SharingRepository {
           )
           .limit(1);
         if (membership.length === 0) {
-          throw AppError.forbidden(NOT_A_TARGET_MEMBER_MESSAGE);
+          throw TransferRefusal.notTargetMember(resource, params.targetOrganizationId);
         }
 
         // `updated_at` by hand: `table` is a union, so this cannot go through drizzle's
@@ -948,6 +972,15 @@ export class SharingRepository {
             ),
           );
 
+        // Before the creator's control is seeded: the mover is usually a member of the
+        // old organization, and the grant seeded for them must survive this sweep.
+        const { sourceOrganizationId } = params;
+        const isDeviceLeavingOrganization =
+          params.resourceType === "device" && sourceOrganizationId !== null;
+        const outcome = isDeviceLeavingOrganization
+          ? await this.detachDeviceFromOrganization(tx, params.resourceId, sourceOrganizationId)
+          : NOTHING_LEFT;
+
         // Transferring in is treated as creating in, down to the grant it seeds:
         // moving into an organization the caller is only a read-only member of, or
         // one with no living owner, would otherwise leave nobody able to act on
@@ -959,8 +992,77 @@ export class SharingRepository {
           params.targetOrganizationId,
           params.userId,
         );
+
+        return outcome;
       }),
     );
+  }
+
+  /**
+   * Take a device out of the old organization's experiments and groups, and drop the
+   * user grants its members hold on it. A member of both organizations keeps whatever
+   * their role in the destination gives.
+   */
+  private async detachDeviceFromOrganization(
+    tx: DbOrTx,
+    deviceId: string,
+    organizationId: string,
+  ): Promise<TransferOutcome> {
+    const bindings = await tx
+      .delete(experimentDevices)
+      .where(
+        and(
+          eq(experimentDevices.deviceId, deviceId),
+          inArray(
+            experimentDevices.experimentId,
+            tx
+              .select({ id: experiments.id })
+              .from(experiments)
+              .where(eq(experiments.organizationId, organizationId)),
+          ),
+        ),
+      )
+      .returning({ experimentId: experimentDevices.experimentId });
+
+    const memberships = await tx
+      .delete(deviceGroupMembers)
+      .where(
+        and(
+          eq(deviceGroupMembers.deviceId, deviceId),
+          inArray(
+            deviceGroupMembers.groupId,
+            tx
+              .select({ id: deviceGroups.id })
+              .from(deviceGroups)
+              .where(eq(deviceGroups.organizationId, organizationId)),
+          ),
+        ),
+      )
+      .returning({ groupId: deviceGroupMembers.groupId });
+
+    const grants = await tx
+      .delete(resourceGrants)
+      .where(
+        and(
+          eq(resourceGrants.resourceType, "device"),
+          eq(resourceGrants.resourceId, deviceId),
+          eq(resourceGrants.granteeType, "user"),
+          inArray(
+            resourceGrants.granteeId,
+            tx
+              .select({ userId: organizationMembers.userId })
+              .from(organizationMembers)
+              .where(eq(organizationMembers.organizationId, organizationId)),
+          ),
+        ),
+      )
+      .returning({ granteeId: resourceGrants.granteeId });
+
+    return {
+      leftExperimentIds: bindings.map((row) => row.experimentId),
+      leftGroupIds: memberships.map((row) => row.groupId),
+      removedGranteeIds: grants.map((row) => row.granteeId),
+    };
   }
 
   /** Plain (unenriched) grants on a resource. */

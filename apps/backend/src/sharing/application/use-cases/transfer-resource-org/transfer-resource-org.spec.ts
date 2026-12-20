@@ -3,7 +3,13 @@ import { StatusCodes } from "http-status-codes";
 import type { TransferableResourceType } from "@repo/api/domains/sharing/transfer-org/sharing-transfer-org.schema";
 import {
   and,
+  calibrationRuns,
+  deviceCalibrations,
+  deviceGroupMembers,
+  deviceGroups,
   eq,
+  experimentDevices,
+  iotDevices,
   macros,
   notifications,
   organizations,
@@ -509,6 +515,338 @@ describe("TransferResourceOrgUseCase", () => {
     expect(await grantsOn(macro.id, "user")).toEqual([]);
   });
 
+  describe("moving a device", () => {
+    let lab: string;
+    let partnerStation: string;
+
+    beforeEach(async () => {
+      lab = await testApp.createOrganization("Plant Sensing Lab");
+      await testApp.addOrganizationMember(lab, owner, "owner");
+      partnerStation = await testApp.createOrganization("Partner Field Station");
+      const partnerOwner = await testApp.createTestUser({ name: "Partner owner" });
+      await testApp.addOrganizationMember(partnerStation, partnerOwner, "owner");
+      await testApp.addOrganizationMember(partnerStation, owner, "admin");
+    });
+
+    const createDevice = (deviceType: "ambyte" | "mobile" = "ambyte") =>
+      testApp.createIotDevice({
+        createdBy: owner,
+        organizationId: lab,
+        deviceType,
+        certificateId: "certificate-1",
+        certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/certificate-1",
+      });
+
+    const bind = (experimentId: string, deviceId: string) =>
+      testApp.database
+        .insert(experimentDevices)
+        .values({ experimentId, deviceId, addedBy: owner });
+
+    async function groupWith(deviceId: string, organizationId: string) {
+      const [group] = await testApp.database
+        .insert(deviceGroups)
+        .values({ name: "Greenhouse row", organizationId, createdBy: owner })
+        .returning();
+      await testApp.database
+        .insert(deviceGroupMembers)
+        .values({ groupId: group.id, deviceId, addedBy: owner });
+      return group.id;
+    }
+
+    const boundExperiments = async (deviceId: string) =>
+      (
+        await testApp.database
+          .select({ experimentId: experimentDevices.experimentId })
+          .from(experimentDevices)
+          .where(eq(experimentDevices.deviceId, deviceId))
+      ).map((row) => row.experimentId);
+
+    const groupsOf = async (deviceId: string) =>
+      (
+        await testApp.database
+          .select({ groupId: deviceGroupMembers.groupId })
+          .from(deviceGroupMembers)
+          .where(eq(deviceGroupMembers.deviceId, deviceId))
+      ).map((row) => row.groupId);
+
+    const deviceGrantees = async (deviceId: string) =>
+      (
+        await testApp.database
+          .select({ granteeId: resourceGrants.granteeId })
+          .from(resourceGrants)
+          .where(
+            and(eq(resourceGrants.resourceType, "device"), eq(resourceGrants.resourceId, deviceId)),
+          )
+      ).map((row) => row.granteeId);
+
+    const deviceRow = async (deviceId: string) => {
+      const [row] = await testApp.database
+        .select()
+        .from(iotDevices)
+        .where(eq(iotDevices.id, deviceId));
+      return row;
+    };
+
+    const canRead = async (userId: string, deviceId: string) =>
+      (await authz.can(userId, { resourceType: "device", resourceId: deviceId, action: "read" }))
+        .allow;
+
+    it("moves a device into an organization the mover administers", async () => {
+      const device = await createDevice();
+
+      const result = await useCase.execute(owner, "device", device.id, partnerStation);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({
+        resourceType: "device",
+        resourceId: device.id,
+        organizationId: partnerStation,
+      });
+      expect((await deviceRow(device.id)).organizationId).toBe(partnerStation);
+    });
+
+    it("moves a device into the mover's personal workspace", async () => {
+      const device = await createDevice();
+      const personal = await testApp.personalOrganizationId(owner);
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, personal));
+
+      expect((await deviceRow(device.id)).organizationId).toBe(personal);
+    });
+
+    it("leaves the old organization's experiments and keeps another organization's", async () => {
+      const device = await createDevice();
+      const { experiment: labExperiment } = await testApp.createExperiment({
+        name: "Lab trial",
+        userId: owner,
+        organizationId: lab,
+      });
+      const elsewhere = await testApp.createOrganization();
+      const { experiment: otherExperiment } = await testApp.createExperiment({
+        name: "Other trial",
+        userId: owner,
+        organizationId: elsewhere,
+      });
+      await bind(labExperiment.id, device.id);
+      await bind(otherExperiment.id, device.id);
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
+
+      expect(await boundExperiments(device.id)).toEqual([otherExperiment.id]);
+    });
+
+    it("leaves the old organization's groups and keeps another organization's", async () => {
+      const device = await createDevice();
+      await groupWith(device.id, lab);
+      const elsewhere = await testApp.createOrganization();
+      const otherGroup = await groupWith(device.id, elsewhere);
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
+
+      expect(await groupsOf(device.id)).toEqual([otherGroup]);
+    });
+
+    it("drops the grants of the old organization's members and keeps an outsider's", async () => {
+      const device = await createDevice();
+      const labMember = await testApp.createTestUser({ name: "Lab member" });
+      await testApp.addOrganizationMember(lab, labMember, "member");
+      await testApp.addResourceAdmin("device", device.id, labMember);
+      const memberOfBoth = await testApp.createTestUser({ name: "Member of both" });
+      await testApp.addOrganizationMember(lab, memberOfBoth, "member");
+      await testApp.addOrganizationMember(partnerStation, memberOfBoth, "member");
+      await testApp.addResourceAdmin("device", device.id, memberOfBoth);
+      const outsider = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: device.id,
+        granteeType: "user",
+        granteeId: outsider,
+        role: "viewer",
+      });
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
+
+      expect(await deviceGrantees(device.id)).toEqual([outsider]);
+      expect(await canRead(labMember, device.id)).toBe(false);
+      expect(await canRead(outsider, device.id)).toBe(true);
+      // Their role in the destination still reads, and nothing more.
+      expect(await canRead(memberOfBoth, device.id)).toBe(true);
+      expect(
+        (
+          await authz.can(memberOfBoth, {
+            resourceType: "device",
+            resourceId: device.id,
+            action: "manage",
+          })
+        ).allow,
+      ).toBe(false);
+    });
+
+    it("keeps read access through another organization's experiment the device stays bound to", async () => {
+      const device = await createDevice();
+      const elsewhere = await testApp.createOrganization();
+      const { experiment: otherExperiment } = await testApp.createExperiment({
+        name: "Other trial",
+        userId: owner,
+        organizationId: elsewhere,
+      });
+      const { experiment: labExperiment } = await testApp.createExperiment({
+        name: "Lab trial",
+        userId: owner,
+        organizationId: lab,
+      });
+      await bind(otherExperiment.id, device.id);
+      await bind(labExperiment.id, device.id);
+      const otherCollaborator = await testApp.createTestUser({ name: "Other collaborator" });
+      await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: otherExperiment.id,
+        granteeType: "user",
+        granteeId: otherCollaborator,
+        role: "viewer",
+      });
+      const labCollaborator = await testApp.createTestUser({ name: "Lab collaborator" });
+      await testApp.addResourceGrant({
+        resourceType: "experiment",
+        resourceId: labExperiment.id,
+        granteeType: "user",
+        granteeId: labCollaborator,
+        role: "viewer",
+      });
+      expect(await canRead(labCollaborator, device.id)).toBe(true);
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
+
+      expect(await canRead(otherCollaborator, device.id)).toBe(true);
+      expect(await canRead(labCollaborator, device.id)).toBe(false);
+    });
+
+    it("keeps its bench sessions, the calibration in force and its certificate", async () => {
+      const device = await createDevice();
+      const operator = await testApp.createTestUser({ name: "Bench operator" });
+      await testApp.addOrganizationMember(lab, operator, "member");
+      const definition = await testApp.createCalibrationDefinition({
+        name: "PAR gain",
+        createdBy: owner,
+        organizationId: lab,
+      });
+      const [run] = await testApp.database
+        .insert(calibrationRuns)
+        .values({
+          definitionId: definition.id,
+          deviceId: device.id,
+          requestedBy: operator,
+          inputSource: "bench_wizard",
+          status: "approved",
+          reviewedBy: owner,
+          reviewedAt: new Date(),
+        })
+        .returning();
+      const [inForce] = await testApp.database
+        .insert(deviceCalibrations)
+        .values({ deviceId: device.id, runId: run.id, blocks: {}, approvedBy: owner })
+        .returning();
+
+      assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
+
+      const [runAfter] = await testApp.database
+        .select({ requestedBy: calibrationRuns.requestedBy, reviewedBy: calibrationRuns.reviewedBy })
+        .from(calibrationRuns)
+        .where(eq(calibrationRuns.id, run.id));
+      expect(runAfter).toEqual({ requestedBy: operator, reviewedBy: owner });
+      const inForceAfter = await testApp.database
+        .select({ id: deviceCalibrations.id, approvedBy: deviceCalibrations.approvedBy })
+        .from(deviceCalibrations)
+        .where(eq(deviceCalibrations.deviceId, device.id));
+      expect(inForceAfter).toEqual([{ id: inForce.id, approvedBy: owner }]);
+      expect(await deviceRow(device.id)).toMatchObject({
+        certificateId: "certificate-1",
+        certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/certificate-1",
+        thingName: device.thingName,
+      });
+    });
+
+    it("refuses a phone's own device", async () => {
+      const phone = await createDevice("mobile");
+
+      const result = await useCase.execute(owner, "device", phone.id, partnerStation);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(result.error.code).toBe("TRANSFER_PHONE_DEVICE");
+      expect(result.error.details).toEqual({ resourceType: "device", resourceId: phone.id });
+      expect((await deviceRow(phone.id)).organizationId).toBe(lab);
+    });
+
+    it("refuses a destination the mover does not belong to, and keeps everything", async () => {
+      const device = await createDevice();
+      const { experiment } = await testApp.createExperiment({
+        name: "Lab trial",
+        userId: owner,
+        organizationId: lab,
+      });
+      await bind(experiment.id, device.id);
+      const elsewhere = await testApp.createOrganization();
+
+      const result = await useCase.execute(owner, "device", device.id, elsewhere);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("TRANSFER_NOT_TARGET_MEMBER");
+      expect(result.error.details).toEqual({
+        resourceType: "device",
+        resourceId: device.id,
+        organizationId: elsewhere,
+      });
+      expect(await boundExperiments(device.id)).toEqual([experiment.id]);
+    });
+
+    it("refuses a Can-edit grantee of a device whose organization still has an owner", async () => {
+      const device = await createDevice();
+      const editor = await testApp.createTestUser({ name: "Editor" });
+      await testApp.addResourceAdmin("device", device.id, editor);
+      const personal = await testApp.personalOrganizationId(editor);
+
+      const result = await useCase.execute(editor, "device", device.id, personal);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("TRANSFER_NOT_SOURCE_ADMIN");
+      expect((await deviceRow(device.id)).organizationId).toBe(lab);
+    });
+
+    it("rolls back the move, the removals and the grants together when a later step fails", async () => {
+      const device = await createDevice();
+      const { experiment } = await testApp.createExperiment({
+        name: "Lab trial",
+        userId: owner,
+        organizationId: lab,
+      });
+      await bind(experiment.id, device.id);
+      const group = await groupWith(device.id, lab);
+      const labMember = await testApp.createTestUser({ name: "Lab member" });
+      await testApp.addOrganizationMember(lab, labMember, "member");
+      await testApp.addResourceAdmin("device", device.id, labMember);
+      // A plain member of the destination needs a seeded grant, and a closed account
+      // is refused one: that refusal comes after the removals, inside the same
+      // transaction.
+      const destination = await testApp.createOrganization();
+      const destinationOwner = await testApp.createTestUser({ name: "Destination owner" });
+      await testApp.addOrganizationMember(destination, destinationOwner, "owner");
+      await testApp.addOrganizationMember(destination, owner, "member");
+      await closeAccount(owner);
+
+      const result = await useCase.execute(owner, "device", device.id, destination);
+
+      assertFailure(result);
+      expect(result.error.message).toBe(
+        "Cannot create resources with a closed account. Please sign in again.",
+      );
+      expect((await deviceRow(device.id)).organizationId).toBe(lab);
+      expect(await boundExperiments(device.id)).toEqual([experiment.id]);
+      expect(await groupsOf(device.id)).toEqual([group]);
+      expect(await deviceGrantees(device.id)).toEqual([labMember]);
+    });
+  });
+
   describe("notifying everyone the move takes something from", () => {
     const builders: Record<
       TransferableResourceType,
@@ -524,6 +862,8 @@ describe("TransferResourceOrgUseCase", () => {
         (await testApp.createWorkbook({ name, createdBy, organizationId })).id,
       calibration_definition: async (name, createdBy, organizationId) =>
         (await testApp.createCalibrationDefinition({ name, createdBy, organizationId })).id,
+      device: async (name, createdBy, organizationId) =>
+        (await testApp.createIotDevice({ name, createdBy, organizationId })).id,
     };
 
     let audience: ResourceAudience;
@@ -582,6 +922,19 @@ describe("TransferResourceOrgUseCase", () => {
         expect(await notificationsFor(testApp, receivingOwner)).toEqual([]);
       },
     );
+
+    it("tells a member of the losing organization whose grant on the device the move removes", async () => {
+      const resourceId = await sharedResource("device");
+      const labMember = await testApp.createTestUser({ name: "Lab member" });
+      await testApp.addOrganizationMember(audience.organizationId, labMember, "member");
+      await testApp.addResourceAdmin("device", resourceId, labMember);
+
+      assertSuccess(await useCase.execute(audience.actor, "device", resourceId, receivingOrg));
+
+      expect(await notificationsFor(testApp, labMember)).toEqual([
+        expect.objectContaining({ type: "resource_moved_organization", resourceId }),
+      ]);
+    });
 
     it("writes nothing when the transfer is refused", async () => {
       const resourceId = await sharedResource("macro");
