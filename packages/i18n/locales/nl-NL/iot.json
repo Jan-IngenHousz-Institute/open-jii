@@ -945,7 +945,7 @@
         "verifyHeading": "Controle met de nieuwe coëfficiënten",
         "verifying": "Het apparaat wordt uitgelezen met de nieuwe coëfficiënten…",
         "verificationStopped": "De controle is voortijdig gestopt: {{reason}}. De hierboven geschreven coëfficiënten blijven staan.",
-        "checkNotRun": "De controle met de nieuwe coëfficiënten is niet uitgevoerd, omdat je de procedure van deze kalibratie niet kunt lezen. De hierboven geschreven coëfficiënten blijven staan.",
+        "checkNotRun": "De controle met de nieuwe coëfficiënten is niet uitgevoerd, omdat je de procedure van deze kalibratie niet kunt lezen. Of elk blok het apparaat heeft bereikt, staat hierboven.",
         "disconnected": "Het apparaat is losgekoppeld. Verbind het opnieuw en schrijf nogmaals.",
         "retryReport": "Het schrijven opnieuw vastleggen",
         "finishUnrecorded": "Afronden zonder vastleggen",

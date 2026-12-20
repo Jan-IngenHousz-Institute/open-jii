@@ -1153,10 +1153,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
     // After a device moves, a calibration private to the organization it left still names
     // the coefficients by id, but its procedure is closed to the new owners.
-    it("says the check was not run when the calibration cannot be read", async () => {
+    async function writeWithDefinitionRead(status: number) {
       attachMiniPar([]);
       const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
-      server.mount(contract.iot.getCalibrationDefinition, { status: 403 });
+      server.mount(contract.iot.getCalibrationDefinition, { status });
       server.mount(contract.iot.reportDeviceCalibrationWrite, {
         body: { ...applied, writtenToDeviceAt: "2026-09-02T09:00:00.000Z" },
       });
@@ -1175,8 +1175,19 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.write.action" }),
       );
+      expect(await screen.findByText("iot.calibration.write.verified")).toBeInTheDocument();
+    }
+
+    it("says the check was not run when reading the calibration is refused", async () => {
+      await writeWithDefinitionRead(403);
 
       expect(await screen.findByText("iot.calibration.write.checkNotRun")).toBeInTheDocument();
+    });
+
+    it("does not blame access when reading the calibration fails for another reason", async () => {
+      await writeWithDefinitionRead(500);
+
+      expect(screen.queryByText("iot.calibration.write.checkNotRun")).toBeNull();
     });
   });
 

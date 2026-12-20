@@ -945,7 +945,7 @@
         "verifyHeading": "Prüfung mit den neuen Koeffizienten",
         "verifying": "Das Gerät wird mit den neuen Koeffizienten ausgelesen…",
         "verificationStopped": "Die Prüfung wurde vorzeitig beendet: {{reason}}. Die oben geschriebenen Koeffizienten bleiben bestehen.",
-        "checkNotRun": "Die Prüfung mit den neuen Koeffizienten wurde nicht ausgeführt, weil du das Verfahren dieser Kalibrierung nicht lesen kannst. Die oben geschriebenen Koeffizienten bleiben bestehen.",
+        "checkNotRun": "Die Prüfung mit den neuen Koeffizienten wurde nicht ausgeführt, weil du das Verfahren dieser Kalibrierung nicht lesen kannst. Ob jeder Block das Gerät erreicht hat, steht oben.",
         "disconnected": "Das Gerät wurde getrennt. Erneut verbinden und noch einmal schreiben.",
         "retryReport": "Schreibvorgang erneut aufzeichnen",
         "finishUnrecorded": "Ohne Aufzeichnung beenden",

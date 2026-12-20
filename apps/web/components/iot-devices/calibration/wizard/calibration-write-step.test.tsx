@@ -16,7 +16,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     isVerifying: false,
     verification: null,
     verificationError: null,
-    isProcedureUnreadable: false,
+    isProcedureRefused: false,
     ...overrides,
   };
   render(<CalibrationWriteStep {...props} />);
@@ -58,12 +58,23 @@ describe("CalibrationWriteStep", () => {
 
   // A calibration private to the organization a moved device left reaches the new owners by
   // id alone, so they write its coefficients with no procedure to check them with.
-  it("says the check was not run once written, when the procedure cannot be read", () => {
-    renderStep({ isProcedureUnreadable: true });
+  it("says the check was not run once written, when the procedure read was refused", () => {
+    renderStep({ isProcedureRefused: true });
     expect(screen.queryByText("iot.calibration.write.checkNotRun")).toBeNull();
 
-    renderStep({ isProcedureUnreadable: true, results: { par: { verified: true } } });
+    renderStep({ isProcedureRefused: true, results: { par: { verified: true } } });
     expect(screen.getByText("iot.calibration.write.checkNotRun")).toBeInTheDocument();
+  });
+
+  // Its closing sentence points back at the blocks rather than claiming any of them stand.
+  it("still says the check was not run when no block was confirmed", () => {
+    renderStep({
+      isProcedureRefused: true,
+      results: { par: { verified: false, error: "readback disagreed" } },
+    });
+
+    expect(screen.getByText("iot.calibration.write.checkNotRun")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
   });
 
   it("says nothing about a skipped check when the procedure can be read", () => {

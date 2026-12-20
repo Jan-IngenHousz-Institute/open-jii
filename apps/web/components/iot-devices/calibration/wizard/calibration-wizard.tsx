@@ -29,6 +29,7 @@ import type {
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import type { IDeviceDriver } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
@@ -189,7 +190,7 @@ export function CalibrationWizard({
   const connection = capture.connection;
   const hasDefinition = definition.data !== undefined;
   // A calibration private to the organization a device left still reaches the device by id.
-  const isProcedureUnreadable = isWriteOnly && definition.isError;
+  const isProcedureRefused = isWriteOnly && getOpenAPIError(definition.error)?.status === 403;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -759,7 +760,7 @@ export function CalibrationWizard({
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
-          isProcedureUnreadable={isProcedureUnreadable}
+          isProcedureRefused={isProcedureRefused}
         />
         {renderRestFailure()}
       </div>

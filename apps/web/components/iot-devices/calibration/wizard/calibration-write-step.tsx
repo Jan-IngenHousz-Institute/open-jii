@@ -28,8 +28,8 @@ interface CalibrationWriteStepProps {
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
   verificationError: string | null;
-  /** A calibration the viewer cannot read has no procedure here to check the write with. */
-  isProcedureUnreadable: boolean;
+  /** A calibration the viewer may not read has no procedure here to check the write with. */
+  isProcedureRefused: boolean;
 }
 
 /** Approval alone changes nothing on the hardware; this step does. The write itself is the wizard's action. */
@@ -44,7 +44,7 @@ export function CalibrationWriteStep({
   isVerifying,
   verification,
   verificationError,
-  isProcedureUnreadable,
+  isProcedureRefused,
 }: CalibrationWriteStepProps) {
   const { t } = useTranslation("iot");
 
@@ -55,7 +55,7 @@ export function CalibrationWriteStep({
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
   const showsCheck =
     isVerifying || verifyEvents.length > 0 || hasVerification || verificationError !== null;
-  const isCheckSkipped = isProcedureUnreadable && results !== null;
+  const isCheckSkipped = isProcedureRefused && results !== null;
 
   // Every block that is about to go to the device, then what became of each one.
   function renderBlock([name, block]: (typeof blocks)[number]) {
