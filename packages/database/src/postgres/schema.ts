@@ -1496,7 +1496,8 @@ export const iotDevices = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     thingName: text("thing_name").notNull().unique(),
-    thingArn: text("thing_arn").notNull(),
+    // Null until credentials are first issued, which creates the thing.
+    thingArn: text("thing_arn"),
     serialNumber: text("serial_number").notNull().unique(),
     name: varchar("name", { length: 255 }),
     deviceType: sensorFamilyEnum("device_type").notNull(),
