@@ -131,6 +131,17 @@ Only MiniPAR and Ambit coefficients can be written to the device. For every
 other family, including MultispeQ, the write step says the calibration is
 approved on record only.
 
+An Ambit on firmware 1.2.0 or later calibrates PAR by a slope and an intercept,
+fitted against the tier-2 PAR the unit computes from its ten spectral channels.
+The write reads the pair the unit holds first, writes the new pair and reads it
+back. When the unit does not confirm a value, or holds anything else afterwards,
+the write puts the earlier pair back and the block shows as not confirmed,
+saying whether that worked. A
+slope of 0 or less or over 100, or an intercept beyond ±500, is refused before
+anything is sent. Give a calibration that writes the pair a minimum firmware of
+1.2.0, so an older unit is refused when the run starts. Older units keep the PAR
+gain, which a calibration can still write.
+
 ## What is in force
 
 A device's **Calibration** tab shows the **In force** card and the **Bench
