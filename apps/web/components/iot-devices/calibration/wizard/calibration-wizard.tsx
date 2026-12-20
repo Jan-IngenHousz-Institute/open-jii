@@ -158,6 +158,7 @@ export function CalibrationWizard({
     definition.data?.captureProcedure,
     family,
     serialNumber ?? null,
+    definition.data?.id ?? null,
   );
 
   // Told which device, or left to find out. A bench asks the port and holds the answer

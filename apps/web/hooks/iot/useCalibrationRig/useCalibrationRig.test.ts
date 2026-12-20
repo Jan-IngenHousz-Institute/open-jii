@@ -825,6 +825,131 @@ describe("useCalibrationRig", () => {
       expect(lamp.transport.isConnected()).toBe(false);
     });
 
+    describe("on a role whose author chose the declaration on the rig stage", () => {
+      const OTHER_LAB = {
+        organizationId: "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b",
+        organizationName: "Wageningen Plant Lab",
+      };
+      const REVISION_ONE = { ...LAMP, ...OTHER_LAB };
+      // The lab has moved on since the calibration's author picked revision 1.
+      const REVISION_TWO = {
+        ...LAMP,
+        revision: 2,
+        setpoints: [{ ...LAMP.setpoints[0], command: "SOUR:CURR {value}" }],
+      };
+
+      const NAMED_RIG: CaptureProcedure = {
+        ...DECLARED_RIG,
+        instruments: [
+          { role: "dut" },
+          {
+            role: "lamp",
+            handshake: "DP832",
+            declaration: { id: LAMP_DECLARATION.id, revision: 1 },
+          },
+          { role: "par_ref", handshake: REFERENCE_HANDSHAKE },
+        ],
+      };
+
+      function renderNamedRig(
+        declarations: (typeof LAMP_DECLARATION)[] = [],
+        rigDeclarations = [REVISION_ONE],
+      ) {
+        return renderHook(() =>
+          useCalibrationRig(NAMED_RIG, undefined, { declarations, rigDeclarations }),
+        );
+      }
+
+      it("connects another organization's revision the calibration names, and records that revision", async () => {
+        const port = declaredPort(LAMP);
+        mockOpenSerialPort.mockResolvedValue(port.transport);
+
+        const { result } = renderNamedRig();
+        await act(() => result.current.connectRole("lamp"));
+
+        expect(statusOf(result.current, "lamp")).toMatchObject({
+          kind: "connected",
+          model: LAMP_MODEL,
+          declaration: {
+            id: LAMP_DECLARATION.id,
+            revision: 1,
+            name: LAMP.name,
+            ...OTHER_LAB,
+          },
+        });
+        expect(result.current.instruments.find(({ role }) => role === "lamp")).toEqual({
+          role: "lamp",
+          connected: true,
+          model: LAMP_MODEL,
+          identityLine: `${LAMP.identityText},SN0001,1.0`,
+          acceptedByOperator: false,
+          declaration: { id: LAMP_DECLARATION.id, revision: 1 },
+        });
+      });
+
+      it("sends the named revision's commands, not the latest one the operator's lab holds", async () => {
+        const port = declaredPort(LAMP);
+        mockOpenSerialPort.mockResolvedValue(port.transport);
+
+        const { result } = renderNamedRig([{ ...LAMP_DECLARATION, latestRevision: REVISION_TWO }]);
+        await act(() => result.current.connectRole("lamp"));
+        const setpoint = result.current.bindings.lamp?.setpoint;
+        assertExists(setpoint);
+        await act(() => setpoint.applySetpoint("current_a", 1.5));
+
+        expect(port.openings[1].sent).toEqual(["\r\n*IDN?\r\n", "CURR 1.500\r\n"]);
+        expect(result.current.instruments.find(({ role }) => role === "lamp")).toMatchObject({
+          declaration: { revision: 1 },
+        });
+      });
+
+      it("sends its setpoints and safe command to its role's port and no other", async () => {
+        const lamp = declaredPort(LAMP);
+        const reference = referencePort([80]);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(reference.transport)
+          .mockResolvedValueOnce(lamp.transport);
+
+        const { result } = renderNamedRig();
+        await act(() => result.current.connectRole("par_ref"));
+        const referenceHeard = [...reference.sent];
+        await act(() => result.current.connectRole("lamp"));
+
+        const setpoint = result.current.bindings.lamp?.setpoint;
+        assertExists(setpoint);
+        await act(() => setpoint.applySetpoint("current_a", 1.5));
+        await act(() => result.current.rest());
+
+        expect(lamp.openings[1].sent).toEqual(["\r\n*IDN?\r\n", "CURR 1.500\r\n", "OUTP OFF\r\n"]);
+        expect(reference.sent).toEqual(referenceHeard);
+      });
+
+      it("refuses a built-in instrument as a mismatch, as a role naming a model refuses another", async () => {
+        const supply = supplyPort();
+        mockOpenSerialPort.mockResolvedValue(supply.transport);
+
+        const { result } = renderNamedRig();
+        await act(() => result.current.connectRole("lamp"));
+
+        expect(statusOf(result.current, "lamp")).toMatchObject({
+          kind: "mismatch",
+          model: SUPPLY_MODEL,
+        });
+        expect(result.current.bindings.lamp).toBeUndefined();
+      });
+
+      it("leaves the port unrecognised, offering nothing to edit, while the named revision has not loaded", async () => {
+        const port = declaredPort(LAMP);
+        mockOpenSerialPort.mockResolvedValue(port.transport);
+
+        const { result } = renderNamedRig([LAMP_DECLARATION], []);
+        await act(() => result.current.connectRole("lamp"));
+
+        expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
+        expect(port.openings).toHaveLength(1);
+      });
+    });
+
     it("offers the one saved declaration for a role to edit when its instrument answers something else", async () => {
       const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
       mockOpenSerialPort.mockResolvedValue(port.transport);

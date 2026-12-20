@@ -331,7 +331,12 @@ describe("CalibrationConnectStep", () => {
             model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
             reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
             acceptedByOperator: false,
-            declaration: { name: "Rigol lamp supply", organizationId: OWNER_ID },
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 1,
+              name: "Rigol lamp supply",
+              organizationId: OWNER_ID,
+            },
           },
         }),
       ]),
@@ -341,6 +346,32 @@ describe("CalibrationConnectStep", () => {
     expect(within(row).getByText("Rigol lamp supply")).toBeInTheDocument();
     expect(within(row).getByText("Plant Physiology Lab")).toBeInTheDocument();
     expect(within(row).getByText(/iot.calibration.connect.roleDeclaredIn/)).toBeInTheDocument();
+  });
+
+  // A bench outside the declaring lab is told its name by the calibration it runs.
+  it("names the owner of a declared instrument the operator's organizations do not include", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "connected",
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            acceptedByOperator: false,
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 2,
+              name: "Rigol lamp supply",
+              organizationId: "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b",
+              organizationName: "Wageningen Plant Lab",
+            },
+          },
+        }),
+      ]),
+    );
+
+    expect(within(benchRows()[0]).getByText("Wageningen Plant Lab")).toBeInTheDocument();
   });
 
   it("says why a port could not be opened", () => {

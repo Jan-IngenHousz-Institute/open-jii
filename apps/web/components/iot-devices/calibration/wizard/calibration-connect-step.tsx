@@ -345,7 +345,10 @@ export function CalibrationConnectStep({
           )}
           {status.declaration !== undefined && (
             <span className="block">
-              <CalibrationDeclaredOwner organizationId={status.declaration.organizationId} />
+              <CalibrationDeclaredOwner
+                organizationId={status.declaration.organizationId}
+                organizationName={status.declaration.organizationName}
+              />
             </span>
           )}
         </>

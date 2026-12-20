@@ -999,6 +999,79 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
       });
 
+      // Another organization's bench: nothing of the lab's is listed for the operator, and the
+      // calibration hands over the revision its author chose, which the run records.
+      it("runs the revision the calibration names on a bench outside the declaring lab, and records it", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, {
+          body: createCalibrationDefinition({
+            ...DECLARED_DEFINITION,
+            captureProcedure: {
+              ...DECLARED_DEFINITION.captureProcedure,
+              instruments: [
+                { role: "dut" },
+                {
+                  role: "lamp",
+                  handshake: "DP832",
+                  declaration: { id: LAMP_DECLARATION.id, revision: 4 },
+                },
+                { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
+              ],
+            },
+          }),
+        });
+        server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [] });
+        const named = server.mount(contract.iot.getCalibrationRigDeclaration, {
+          body: {
+            ...LAMP,
+            revision: 4,
+            organizationId: LAMP_DECLARATION.organizationId,
+            organizationName: "Wageningen Plant Lab",
+          },
+        });
+        const device = attachMiniPar([420, 150, 8.33]);
+        const lamp = declaredPort(LAMP);
+        const reference = referencePort([402.12, 142.92, 6.92]);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(lamp.transport)
+          .mockResolvedValueOnce(reference.transport);
+        const createSpy = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+        });
+        renderWizard();
+
+        await connectDeclaredBench();
+        expect(named.calls[0].params).toMatchObject({ revision: "4" });
+        expect(within(benchRow(0)).getByText("Wageningen Plant Lab")).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+        expect(createSpy.body).toMatchObject({
+          instruments: [
+            {
+              role: "lamp",
+              connected: true,
+              model: `declared:${LAMP_DECLARATION.id}`,
+              declaration: { id: LAMP_DECLARATION.id, revision: 4 },
+            },
+            { role: "par_ref", connected: true },
+          ],
+        });
+        await waitFor(() => {
+          expect(lamp.openings.at(-1)?.sent).toEqual([
+            "\r\n*IDN?\r\n",
+            "CURR 0.800\r\n",
+            "CURR 2.400\r\n",
+            "CURR 0.000\r\n",
+            "OUTP OFF\r\n",
+          ]);
+        });
+        const strays = [...reference.sent, ...device.sent].filter((payload) =>
+          ["\r\n*IDN?\r\n", "CURR", "OUTP OFF"].some((command) => payload.startsWith(command)),
+        );
+        expect(strays).toEqual([]);
+      });
+
       it("sends the safe command when the operator stops the run", async () => {
         server.mount(contract.iot.getCalibrationDefinition, { body: DECLARED_WITH_PROMPT });
         mountDeclarations();

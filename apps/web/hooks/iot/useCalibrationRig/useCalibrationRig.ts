@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BenchInstrumentDeclaration,
   BenchInstrumentLineEnding,
+  CalibrationRigDeclaration,
 } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type { RigDeclarationRef } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { RecordedBenchInstrumentList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   BenchInstrument,
@@ -16,6 +18,7 @@ import type {
   RigBinding,
 } from "@repo/iot";
 import {
+  DECLARED_MODEL_PREFIX,
   DUT_ROLE,
   GENERIC_SERIAL_DEFAULTS,
   askPort,
@@ -31,10 +34,36 @@ import {
 
 import { openSerialPort } from "../useIotCommunication/useIotCommunication";
 
-/** A declared instrument as the Connect step names it: by the lab's name, with the lab that owns it. */
+/**
+ * A declared instrument as the Connect step names it, by the lab's name with the lab that owns
+ * it, and as the run records it, by the revision whose commands it was sent.
+ */
 export interface RigDeclaration {
+  id: string;
+  revision: number;
   name: string;
   organizationId: string;
+  /** Known when the revision was read through the calibration; absent for a personal workspace. */
+  organizationName?: string | null;
+}
+
+/** A revision a role may connect to, with the organization that declared it. */
+type DeclaredCandidate = Omit<CalibrationRigDeclaration, "organizationName"> & {
+  organizationName?: string | null;
+};
+
+function rigDeclarationOf(candidate: DeclaredCandidate): RigDeclaration {
+  return {
+    id: candidate.declarationId,
+    revision: candidate.revision,
+    name: candidate.name,
+    organizationId: candidate.organizationId,
+    organizationName: candidate.organizationName,
+  };
+}
+
+function isRevision(candidate: DeclaredCandidate, ref: RigDeclarationRef): boolean {
+  return candidate.declarationId === ref.id && candidate.revision === ref.revision;
 }
 
 export type RigRoleStatus =
@@ -51,7 +80,7 @@ export type RigRoleStatus =
     }
   | { kind: "mismatch"; model: string; reply: string; declaration?: RigDeclaration }
   /** The declared model under another name, held open until the operator accepts or releases it. */
-  | { kind: "nameMismatch"; model: string; reply: string }
+  | { kind: "nameMismatch"; model: string; reply: string; declaration?: RigDeclaration }
   | { kind: "unrecognised"; replies: string[] }
   /** A declaration saved for this port whose instrument did not answer as declared, kept to be edited. */
   | { kind: "declarationUnanswered"; declaration: BenchInstrumentDeclaration; replies: string[] }
@@ -69,6 +98,8 @@ interface DeclaredRole {
   role: string;
   handshake: string;
   model: string | undefined;
+  /** The declared revision the role names, whose commands are the only ones its port is sent. */
+  declaration: RigDeclarationRef | undefined;
   required: boolean;
 }
 
@@ -79,6 +110,7 @@ interface ConnectedInstrument {
 
 interface HeldInstrument extends ConnectedInstrument {
   reply: string;
+  declaration?: RigDeclaration;
 }
 
 /** One identity command as the Declare instrument dialog sends it. */
@@ -118,6 +150,9 @@ export interface CalibrationRigOptions {
 
   /** The declared instruments a role may resolve to, from every organization the operator is in. */
   declarations?: readonly BenchInstrumentDeclaration[];
+
+  /** The revisions the rig's roles name, read through the calibration whoever's bench this is. */
+  rigDeclarations?: readonly CalibrationRigDeclaration[];
 }
 
 export function useCalibrationRig(
@@ -150,6 +185,8 @@ export function useCalibrationRig(
   // Read at connect time, so a declaration saved a moment ago is already a candidate.
   const declarationsRef = useRef<readonly BenchInstrumentDeclaration[]>([]);
   declarationsRef.current = options?.declarations ?? [];
+  const rigDeclarationsRef = useRef<readonly CalibrationRigDeclaration[]>([]);
+  rigDeclarationsRef.current = options?.rigDeclarations ?? [];
 
   const [statuses, setStatuses] = useState<ReadonlyMap<string, RigRoleStatus>>(new Map());
   const [connected, setConnected] = useState<ReadonlyMap<string, ConnectedInstrument>>(new Map());
@@ -176,7 +213,12 @@ export function useCalibrationRig(
             {
               role: instrument.role,
               handshake: instrument.handshake,
-              model: instrument.model,
+              // A role naming a declaration takes that instrument and no other, as one naming a model does.
+              model:
+                instrument.declaration === undefined
+                  ? instrument.model
+                  : `${DECLARED_MODEL_PREFIX}${instrument.declaration.id}`,
+              declaration: instrument.declaration,
               required: runNeeds.has(instrument.role),
             },
           ],
@@ -222,6 +264,10 @@ export function useCalibrationRig(
               identityLine: status.reply,
               acceptedByOperator: status.acceptedByOperator,
               serial: status.serial,
+              declaration: status.declaration && {
+                id: status.declaration.id,
+                revision: status.declaration.revision,
+              },
             }
           : { role, connected: false },
       ),
@@ -269,17 +315,6 @@ export function useCalibrationRig(
     },
     [dropRole],
   );
-
-  // What the hook knows of a declaration beyond the revision the instrument runs from.
-  const rigDeclarationOf = useCallback((declarationId: string): RigDeclaration | undefined => {
-    const declaration = declarationsRef.current.find((entry) => entry.id === declarationId);
-    return (
-      declaration && {
-        name: declaration.latestRevision.name,
-        organizationId: declaration.organizationId,
-      }
-    );
-  }, []);
 
   const reporterFor = useCallback((role: string, generation: number) => {
     return (status: RigRoleStatus) => {
@@ -331,8 +366,8 @@ export function useCalibrationRig(
       });
 
       if (canBeAcceptedByHand) {
-        heldRef.current.set(role, { instrument, transport, reply });
-        report({ kind: "nameMismatch", model: instrument.model, reply });
+        heldRef.current.set(role, { instrument, transport, reply, declaration });
+        report({ kind: "nameMismatch", model: instrument.model, reply, declaration });
         return;
       }
 
@@ -393,11 +428,19 @@ export function useCalibrationRig(
         }
 
         // Declarations stay out of the probe every port gets: only a role whose handshake one
-        // of them carries sends its identity command, and only to that role's port.
-        const candidates = declarationsForHandshake(
-          declarationsRef.current.map((declaration) => declaration.latestRevision),
-          declared.handshake,
-        );
+        // of them carries sends its identity command, and only to that role's port. A role that
+        // names a revision tries that revision alone, so the run sends the commands its author chose.
+        const { declaration: namedRef } = declared;
+        const candidates: DeclaredCandidate[] =
+          namedRef === undefined
+            ? declarationsForHandshake(
+                declarationsRef.current.map((declaration) => ({
+                  ...declaration.latestRevision,
+                  organizationId: declaration.organizationId,
+                })),
+                declared.handshake,
+              )
+            : rigDeclarationsRef.current.filter((candidate) => isRevision(candidate, namedRef));
         const declaredIdentification = await identifyDeclaredInstrument(transport, candidates);
         transport = declaredIdentification.transport;
 
@@ -406,15 +449,16 @@ export function useCalibrationRig(
             instrument: declaredIdentification.instrument,
             reply: declaredIdentification.reply,
             transport,
-            declaration: rigDeclarationOf(declaredIdentification.declaration.declarationId),
+            declaration: rigDeclarationOf(declaredIdentification.declaration),
           });
           return;
         }
 
         // The one saved declaration that did not answer is the one to edit. Among several, any
-        // could be the one meant, so the port stays unrecognised.
+        // could be the one meant, so the port stays unrecognised. A role's named revision is
+        // not edited from here: a new revision would not be the one the role names.
         const unanswered =
-          candidates.length === 1
+          candidates.length === 1 && namedRef === undefined
             ? declarationsRef.current.find(({ id }) => id === candidates[0].declarationId)
             : undefined;
         const status: RigRoleStatus = unanswered
@@ -431,7 +475,7 @@ export function useCalibrationRig(
         report({ kind: "failed", message: messageOf(error) });
       }
     },
-    [bindFound, declaredRoles, holdUnrecognised, reporterFor, rigDeclarationOf],
+    [bindFound, declaredRoles, holdUnrecognised, reporterFor],
   );
 
   const askRole = useCallback(async (role: string, question: IdentityQuestion) => {
@@ -491,10 +535,10 @@ export function useCalibrationRig(
           instrument: identification.instrument,
           reply: identification.reply,
           transport,
-          declaration: {
-            name: declaration.latestRevision.name,
+          declaration: rigDeclarationOf({
+            ...declaration.latestRevision,
             organizationId: declaration.organizationId,
-          },
+          }),
         });
       } catch (error) {
         await releasePort(transport);
@@ -513,7 +557,7 @@ export function useCalibrationRig(
 
     heldRef.current.delete(role);
 
-    const { instrument, transport, reply } = held;
+    const { instrument, transport, reply, declaration } = held;
     setConnected((previous) => new Map(previous).set(role, { instrument, transport }));
     setStatuses((previous) =>
       new Map(previous).set(role, {
@@ -521,6 +565,7 @@ export function useCalibrationRig(
         model: instrument.model,
         reply,
         acceptedByOperator: true,
+        declaration,
       }),
     );
   }, []);
@@ -595,7 +640,10 @@ export function useCalibrationRig(
   // A rig the procedure no longer declares is torn down rather than carried into the
   // next definition, where a role of the same name may want a different instrument.
   const rigSignature = declaredRoles
-    .map((entry) => `${entry.role}:${entry.handshake}:${entry.model ?? ""}`)
+    .map(
+      (entry) =>
+        `${entry.role}:${entry.handshake}:${entry.model ?? ""}:${entry.declaration?.revision ?? ""}`,
+    )
     .join("|");
 
   const previousSignatureRef = useRef(rigSignature);
