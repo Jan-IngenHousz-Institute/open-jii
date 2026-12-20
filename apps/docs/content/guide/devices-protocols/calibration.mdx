@@ -105,14 +105,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    confirm, naming the device and its serial; check that the unit on the port is
    that device, then select **Write**. For a MiniPAR, or an Ambit that did not
    report its serial, the confirmation says the platform could not check it. **Write** writes each
-   approved block and confirms it by reading it back. A block that is not
-   confirmed may have reached the device in part, so do not trust the device
+   approved block and verifies it by reading it back. A block that is not
+   verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
-   block is confirmed, and until then its record offers **Write to device**.
+   block is verified, and until then its record offers **Write to device**.
    Once a later approval on the device replaces the calibration, it can no
    longer be written, and the step says so if you try.
    **Finish without writing** leaves the coefficients approved on record only.
-6. **Done.** A summary of what was measured, approved and confirmed on the
+6. **Done.** A summary of what was measured, approved and verified on the
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
@@ -125,12 +125,16 @@ approved on record only.
 A device's **Calibration** tab shows the **In force** card and the **Bench
 sessions** list. **In force** shows the coefficients the device's record holds,
 since when, and whether they were **Written to device**, are **Not yet written to
-device**, or were **Written but not confirmed**. The device's overview has a
+device**, or were **Written but not verified**. The device's overview has a
 **Calibration** card with the date it was last calibrated and a link to this tab.
 
 Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the **Run settings** it was
 started with (a lamp's certified output, for example), the review and any write.
+Its **Session record** names who ran the session under **Run by**. Once the
+session is reviewed, it shows **Approved** or **Rejected** with the time and the
+person who decided; a session still waiting for a decision shows neither. A
+person whose profile has no name is shown as **Unnamed account**.
 It also records its **Bench instruments**: each role the procedure named, with
 the model and the line the instrument answered with when it was connected, which
 carries its firmware where the instrument reports one. A role the session went
@@ -144,26 +148,36 @@ name, the stored coefficients and the MLX coefficients, the actinic curve, the
 baseline and the spectral calibration. Firmware older than the spectral
 calibration command shows it as **Not reported by this firmware**. Where part of
 the configuration could not be read, that side keeps what was read and is marked
-incomplete. The state after the write comes from the restart that confirms the
+incomplete. The state after the write comes from the restart that verifies the
 write, so writing costs the unit no second restart. A unit that does not come
 back from that restart is not restarted again, and the session then shows no
 state after the write.
 
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but not yet written, or whose write
-left a block unconfirmed, offers **Write to device**, so you can write it later
+left a block unverified, offers **Write to device**, so you can write it later
 from the bench. That session runs the same serial check: **Continue** stays
 disabled while the unit on the port reports another serial, and the write asks
 you to confirm. A session counts as written once every block it approved is
-confirmed, at the time of the write that confirmed the last of them. A session
+verified, at the time of the write that verified the last of them. A session
 whose calibration a later approval on the device replaced can no longer be
 written: it offers no **Write to device**, and **Written to the device** says a
 later approval replaced it. Under
-**Written to the device**, a written session shows the serial the written unit
-reported, or that it reported none. The same section lists every write of the
-session, oldest first, with its time, who made it, the serial the unit reported
-and each block's result, and gives each block the time it was first confirmed or
-says it is not written yet.
+**Written to the device**, a written session says when it was written with every
+block verified, and shows the serial the written unit reported, or that it
+reported none. A session with a write in which a block failed, and no later write
+that verified it, reads as not completed. The same section lists every write of
+the session, oldest first, with its time, who made it, the serial the unit
+reported and each block's result, and gives each block the time it was first
+verified or says it is not verified yet.
+
+Under each block of a write, the record lists the commands sent to the unit and
+what the unit answered, in the order they crossed the wire. A command the unit
+refused shows the reason, a command the unit did not answer says so, and a reply
+too long to keep whole is marked as cut, with its start kept. An Ambit answers
+its read-back with everything it prints on restart, so the list scrolls within
+its box. A write recorded before the platform kept commands says they were not
+recorded, and a block that sent no command says so.
 
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
