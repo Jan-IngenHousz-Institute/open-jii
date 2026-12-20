@@ -102,16 +102,18 @@ export class ToolBoardConsole implements SimulatedUnit {
   }
 
   /**
-   * strtok() collapses runs of spaces. An empty line leaves no first token, and the firmware
-   * compares the null pointer it gets instead; on the Pico that reads the boot ROM at address
-   * zero, whose first byte is zero, so the line is an unrecognised empty command.
+   * strtok() collapses runs of spaces and ends the line's text after the first token, which is
+   * all an unrecognised command echoes. An empty line leaves no token, and the firmware compares
+   * the null pointer it gets instead; on the Pico that reads the boot ROM at address zero, whose
+   * first byte is zero, so the line is an unrecognised empty command.
    */
   private parse(line: string): ReplySegment[] {
     const tokens = line.split(" ").filter((token) => token !== "");
     const name = tokens[0] ?? "";
     const handler = this.handlers.get(name);
     if (handler === undefined) {
-      return this.println([`CMD not recognized: ${name}`]);
+      const echoed = name === "" ? line : line.slice(0, line.indexOf(name) + name.length);
+      return this.println([`CMD not recognized: ${echoed}`]);
     }
 
     const takesReading = name === "measure";

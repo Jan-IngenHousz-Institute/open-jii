@@ -290,7 +290,7 @@ export class MultispeqConsole implements SimulatedUnit {
     }
 
     if (this.intake.taken.length === LED_DAC_ARGUMENTS) {
-      const [led = "", level = ""] = this.intake.taken;
+      const [led, level] = this.intake.taken;
       this.intake = { kind: "idle" };
       this.leds.drive(argumentInt(led), argumentInt(level));
     }

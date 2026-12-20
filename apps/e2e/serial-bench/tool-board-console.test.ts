@@ -61,6 +61,7 @@ describe("ToolBoardConsole", () => {
     const { board } = boardOnBench();
 
     expect(answer(board, "frobnicate 3 4\r")).toBe("CMD not recognized: frobnicate\r\n");
+    expect(answer(board, "  frobnicate 3\r")).toBe("CMD not recognized:   frobnicate\r\n");
   });
 
   it("answers the empty line after a CR as an unrecognised empty command", () => {
