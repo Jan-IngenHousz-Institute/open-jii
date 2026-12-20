@@ -2,7 +2,7 @@ import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import { calibrationDefinitions, eq } from "@repo/database";
+import { calibrationDefinitions, eq, iotDevices } from "@repo/database";
 
 import {
   AppError,
@@ -247,6 +247,42 @@ describe("CreateCalibrationRunUseCase", () => {
       const result = await run({ deviceId: namedDeviceId, reportedSerial: "a4cf12aa93b0" });
 
       assertSuccess(result);
+    });
+  });
+
+  describe("bench reference", () => {
+    it("refuses a run on a device marked as a bench reference, before the sandbox", async () => {
+      const reference = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+        benchReferenceBy: userId,
+      });
+
+      const result = await run({ deviceId: reference.id });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("BENCH_REFERENCE");
+      expect(result.error.statusCode).toBe(StatusCodes.CONFLICT);
+      expect(result.error.details).toEqual({ deviceSerial: "A4:CF:12:AA:93:B0" });
+      expect(sentEvent).toBeNull();
+    });
+
+    it("runs once the mark is removed", async () => {
+      const reference = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        benchReferenceBy: userId,
+      });
+      await testApp.database
+        .update(iotDevices)
+        .set({ benchReferenceAt: null, benchReferenceBy: null })
+        .where(eq(iotDevices.id, reference.id));
+
+      const result = await run({ deviceId: reference.id });
+
+      assertSuccess(result);
+      expect(result.value.status).toBe("computed");
     });
   });
 

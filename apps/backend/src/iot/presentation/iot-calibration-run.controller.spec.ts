@@ -175,6 +175,89 @@ describe("IotCalibrationRunController", () => {
           details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
         });
       });
+
+      describe("on a device marked as a bench reference", () => {
+        let referenceId: string;
+
+        const refusal = {
+          code: "BENCH_REFERENCE",
+          details: { deviceSerial: "A4:CF:12:AA:93:B0" },
+        };
+
+        beforeEach(async () => {
+          const reference = await testApp.createIotDevice({
+            createdBy: userId,
+            deviceType: "minipar",
+            serialNumber: "A4:CF:12:AA:93:B0",
+          });
+          referenceId = reference.id;
+          await testApp
+            .post(
+              testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+                deviceId: referenceId,
+              }),
+            )
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+        });
+
+        async function removeMark() {
+          await testApp
+            .delete(
+              testApp.resolveOrpcPath(contract.iot.unmarkIotDeviceBenchReference, {
+                deviceId: referenceId,
+              }),
+            )
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+        }
+
+        it("returns 409 BENCH_REFERENCE with the serial for a run, then takes it once the mark is removed", async () => {
+          const path = testApp.resolveOrpcPath(contract.iot.createCalibrationRun, {
+            deviceId: referenceId,
+          });
+          const body = { definitionId, payload: PAYLOAD };
+
+          const refused: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+            .post(path)
+            .withAuth(userId)
+            .send(body)
+            .expect(StatusCodes.CONFLICT);
+          await removeMark();
+          const recorded: SuperTestResponse<CalibrationRun> = await testApp
+            .post(path)
+            .withAuth(userId)
+            .send(body)
+            .expect(StatusCodes.CREATED);
+
+          expect(refused.body.message).toContain("bench reference");
+          expect(refused.body.data).toEqual(refusal);
+          expect(recorded.body.status).toBe("computed");
+        });
+
+        it("returns 409 BENCH_REFERENCE with the serial for an external run, then takes it once the mark is removed", async () => {
+          const path = testApp.resolveOrpcPath(contract.iot.createExternalCalibrationRun, {
+            deviceId: referenceId,
+          });
+          const body = { definitionId, blocks: COMPUTED.blocks };
+
+          const refused: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+            .post(path)
+            .withAuth(userId)
+            .send(body)
+            .expect(StatusCodes.CONFLICT);
+          await removeMark();
+          const recorded: SuperTestResponse<CalibrationRun> = await testApp
+            .post(path)
+            .withAuth(userId)
+            .send(body)
+            .expect(StatusCodes.CREATED);
+
+          expect(refused.body.message).toContain("bench reference");
+          expect(refused.body.data).toEqual(refusal);
+          expect(recorded.body.inputSource).toBe("external_bench");
+        });
+      });
     });
 
     // An external bench brings its own blocks; the platform records them

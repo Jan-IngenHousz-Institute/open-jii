@@ -1,6 +1,8 @@
+import { StatusCodes } from "http-status-codes";
+
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, eq } from "@repo/database";
+import { calibrationDefinitions, calibrationRuns, eq, iotDevices } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import {
@@ -139,6 +141,44 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     const noDevice = await submit({ deviceId: crypto.randomUUID() });
     assertFailure(noDevice);
     expect(noDevice.error.statusCode).toBe(404);
+  });
+
+  it("refuses a device marked as a bench reference, and records no run", async () => {
+    const reference = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "minipar",
+      serialNumber: "A4:CF:12:AA:93:B0",
+      benchReferenceBy: userId,
+    });
+
+    const result = await submit({ deviceId: reference.id });
+
+    assertFailure(result);
+    expect(result.error.code).toBe("BENCH_REFERENCE");
+    expect(result.error.statusCode).toBe(StatusCodes.CONFLICT);
+    expect(result.error.details).toEqual({ deviceSerial: "A4:CF:12:AA:93:B0" });
+    const runs = await testApp.database
+      .select()
+      .from(calibrationRuns)
+      .where(eq(calibrationRuns.deviceId, reference.id));
+    expect(runs).toHaveLength(0);
+  });
+
+  it("records a run once the mark is removed", async () => {
+    const reference = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "minipar",
+      benchReferenceBy: userId,
+    });
+    await testApp.database
+      .update(iotDevices)
+      .set({ benchReferenceAt: null, benchReferenceBy: null })
+      .where(eq(iotDevices.id, reference.id));
+
+    const result = await submit({ deviceId: reference.id });
+
+    assertSuccess(result);
+    expect(result.value.status).toBe("computed");
   });
 
   it("refuses a device whose family the definition does not target", async () => {
