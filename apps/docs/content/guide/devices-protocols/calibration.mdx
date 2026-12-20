@@ -76,6 +76,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    until you select **Accept for this role** or **Disconnect**. The bench never
    renames an instrument, and the name an instrument answers to never decides
    which device the run is recorded against.
+   An Ambit restarts once it is connected, so the wizard can record the
+   configuration it holds. Coming back can take up to 20 seconds, and the run
+   waits for it. A unit that does not come back ends the wait with the reason
+   and **Restart and read again**.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -118,6 +122,16 @@ the model and the line the instrument answered with when it was connected, which
 carries its firmware where the instrument reports one. A role the session went
 without is listed as **Not connected**, and an instrument you accepted under
 another name is marked as accepted by hand.
+
+Its **Device state** shows what the unit reported about itself **Before the
+session** and **After the write**. For an Ambit, that is the configuration the
+unit holds: its MAC as the unit prints it on restart, its firmware build, its
+name, the stored coefficients and the MLX coefficients, the actinic curve, the
+baseline and the spectral calibration. Firmware older than the spectral
+calibration command shows it as **Not reported by this firmware**. A unit that
+stopped before it reported everything keeps what it did print, and that side is
+marked incomplete. The state after the write comes from the restart that
+confirms the write, so writing costs the unit no second restart.
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but never written offers **Write to
 device**, so you can write it later from the bench.
