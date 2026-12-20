@@ -6,7 +6,7 @@ import {
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
@@ -24,6 +24,7 @@ vi.mock("@/components/charts/bar-chart", () => ({
 
 const RUN_ID = "22222222-2222-4222-8222-222222222222";
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
+const DEVICE = { deviceName: "MiniPAR Sensor 01", serialNumber: "MP-0001" };
 
 const VERIFIED_REPORT = {
   id: "66666666-6666-4666-8666-666666666666",
@@ -37,7 +38,13 @@ const VERIFIED_REPORT = {
 
 function renderDetail(onBack = vi.fn()) {
   render(
-    <CalibrationRunDetail runId={RUN_ID} deviceId={DEVICE_ID} canManage={false} onBack={onBack} />,
+    <CalibrationRunDetail
+      runId={RUN_ID}
+      deviceId={DEVICE_ID}
+      {...DEVICE}
+      canManage={false}
+      onBack={onBack}
+    />,
   );
   return onBack;
 }
@@ -47,6 +54,7 @@ function renderManaged(onWriteToDevice = vi.fn()) {
     <CalibrationRunDetail
       runId={RUN_ID}
       deviceId={DEVICE_ID}
+      {...DEVICE}
       canManage
       onBack={vi.fn()}
       onWriteToDevice={onWriteToDevice}
@@ -580,6 +588,87 @@ describe("CalibrationRunDetail", () => {
       expect(
         screen.getByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeInTheDocument();
+    });
+  });
+
+  // The file is built from the reads the record already made, so whoever can open the run can
+  // take it away, and nobody else.
+  describe("exporting the run", () => {
+    const EXPORT = { name: "iot.calibration.run.export" };
+    const downloads: { filename: string; blob: Blob }[] = [];
+
+    beforeEach(() => {
+      downloads.length = 0;
+      let lastBlob = new Blob();
+      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+        if (blob instanceof Blob) {
+          lastBlob = blob;
+        }
+        return "blob:mock";
+      });
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        downloads.push({ filename: this.download, blob: lastBlob });
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // jsdom's Blob has no text().
+    function readText(blob: Blob): Promise<string> {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.readAsText(blob);
+      });
+    }
+
+    it("downloads the run it shows as one JSON file, without manage rights", async () => {
+      renderDetail();
+
+      const button = await screen.findByRole("button", EXPORT);
+      await vi.waitFor(() => {
+        expect(button).toBeEnabled();
+      });
+      await userEvent.click(button);
+
+      expect(downloads.map(({ filename }) => filename)).toEqual([
+        "minipar-sensor-01-minipar-bench-2026-09-01.json",
+      ]);
+      const file: unknown = JSON.parse(await readText(downloads[0]?.blob ?? new Blob()));
+      expect(file).toMatchObject({
+        format: "openjii.calibration-run/1",
+        run: { id: RUN_ID },
+        device: { id: DEVICE_ID, name: "MiniPAR Sensor 01", serialNumber: "MP-0001" },
+        calibration: { name: "MiniPAR bench", version: 1 },
+        ranBy: { name: "Bench Operator" },
+      });
+    });
+
+    it("is not offered when the run cannot be read", async () => {
+      server.mount(contract.iot.getCalibrationRun, { status: 403 });
+
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.loadError")).toBeInTheDocument();
+      expect(screen.queryByRole("button", EXPORT)).toBeNull();
+    });
+
+    // Without the device's write log the file would say nothing was ever written.
+    it("waits for the device's writes before it exports", async () => {
+      const calibrations = server.mount(contract.iot.listDeviceCalibrations, { status: 500 });
+
+      renderDetail();
+
+      expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+      await vi.waitFor(() => {
+        expect(calibrations.called).toBe(true);
+      });
+      expect(screen.getByRole("button", EXPORT)).toBeDisabled();
     });
   });
 });

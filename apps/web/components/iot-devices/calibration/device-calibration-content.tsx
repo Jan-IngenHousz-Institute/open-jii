@@ -92,6 +92,8 @@ export default function DeviceCalibrationContent() {
       <CalibrationRunDetail
         runId={runId}
         deviceId={deviceId}
+        deviceName={deviceName}
+        serialNumber={serialNumber}
         canManage={canManage}
         onBack={() => setSelectedRunId(null)}
         onWriteToDevice={canManage ? startWriteSession : undefined}

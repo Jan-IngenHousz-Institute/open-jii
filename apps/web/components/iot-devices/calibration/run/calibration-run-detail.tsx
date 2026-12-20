@@ -26,6 +26,7 @@ import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
 import { CalibrationAmbitSnapshot } from "./calibration-ambit-snapshot";
+import { CalibrationRunExportButton } from "./calibration-run-export-button";
 import { CalibrationRunInstruments } from "./calibration-run-instruments";
 import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
@@ -34,6 +35,8 @@ import { CalibrationWriteRecord } from "./calibration-write-record";
 interface CalibrationRunDetailProps {
   runId: string;
   deviceId: string;
+  deviceName: string | null;
+  serialNumber: string;
   /** Deciding a run and writing it to hardware both need device manage rights. */
   canManage: boolean;
   onBack: () => void;
@@ -64,6 +67,8 @@ function formatInfoValue(value: unknown): string {
 export function CalibrationRunDetail({
   runId,
   deviceId,
+  deviceName,
+  serialNumber,
   canManage,
   onBack,
   onWriteToDevice,
@@ -93,6 +98,8 @@ export function CalibrationRunDetail({
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
   const isSuperseded = applied !== undefined && applied.supersededAt !== null;
+  // Without the write log the file would say nothing was written.
+  const isExportReady = calibrations.isSuccess && !definition.isLoading;
 
   async function approve() {
     try {
@@ -174,7 +181,7 @@ export function CalibrationRunDetail({
 
   // A run carries at most one invitation: decide it, or carry what was decided to the
   // hardware it never reached.
-  function renderRecordAction() {
+  function renderManageAction() {
     if (!canManage) {
       return undefined;
     }
@@ -206,6 +213,22 @@ export function CalibrationRunDetail({
       );
     }
     return undefined;
+  }
+
+  function renderRecordAction(session: NonNullable<typeof run>) {
+    const source = {
+      run: session,
+      device: { name: deviceName, serialNumber },
+      calibrationName: definition.data?.name ?? null,
+      applied,
+    };
+
+    return (
+      <div className="flex flex-wrap gap-2">
+        <CalibrationRunExportButton source={source} disabled={!isExportReady} />
+        {renderManageAction()}
+      </div>
+    );
   }
 
   function factsOf(session: NonNullable<typeof run>): [string, string][] {
@@ -261,7 +284,7 @@ export function CalibrationRunDetail({
 
     return (
       <div className="space-y-6">
-        <PanelCard title={t("iot.calibration.run.title")} action={renderRecordAction()}>
+        <PanelCard title={t("iot.calibration.run.title")} action={renderRecordAction(run)}>
           <div className="space-y-4">
             <CalibrationRunStatusBadge status={run.status} />
             <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
