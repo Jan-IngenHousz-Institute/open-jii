@@ -344,18 +344,18 @@ class RecordingDriver {
   record(command: string, result: CommandResult<unknown>): void {
     if (!result.success) {
       const error = result.error?.message ?? `"${command}" failed`;
-      this.exchanges.push({ command, reply: null, error: RecordingDriver.storable(error) });
+      this.exchanges.push({ command, reply: null, error: storable(error) });
       return;
     }
 
-    const reply = typeof result.data === "string" ? RecordingDriver.storable(result.data) : null;
+    const reply = typeof result.data === "string" ? storable(result.data) : null;
     this.exchanges.push({ command, reply });
   }
+}
 
-  /** A record cannot hold NUL, and one stray byte from the device must not cost the write its record. */
-  private static storable(text: string): string {
-    return text.split("\u0000").join("\uFFFD");
-  }
+/** A record cannot hold NUL, and one stray byte from the device must not cost the write its record. */
+function storable(text: string): string {
+  return text.split("\u0000").join("\uFFFD");
 }
 
 /** Spaces every command in one session by the family's pause. */
@@ -399,11 +399,15 @@ export async function writeCalibrationBlocks(
     const outcome = writers
       ? await writeBlock(recording, writers, block, coefficients, pacer, sleep, pending)
       : { verified: false, error: `The platform cannot write calibrations to a ${family} device` };
-    results[block] = { ...outcome, exchanges: recording.exchanges };
+    results[block] = {
+      ...outcome,
+      ...(outcome.error !== undefined && { error: storable(outcome.error) }),
+      exchanges: recording.exchanges,
+    };
   }
 
   for (const [block, error] of await readBackShared(driver, pending, pacer)) {
-    results[block] = { ...results[block], verified: false, error };
+    results[block] = { ...results[block], verified: false, error: storable(error) };
   }
 
   return results;

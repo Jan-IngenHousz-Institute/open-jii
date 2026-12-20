@@ -366,6 +366,23 @@ describe("writeCalibrationBlocks", () => {
     expect(readback?.error).toBe(results.par.error);
   });
 
+  it("keeps a NUL in a refused write's device line as a replacement character in the block's error", async () => {
+    const transport = miniparConsole({ cal_par_slope: "error:out_of\u0000range\n" });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toBe("MiniPAR replied error:out_of\uFFFDrange");
+    expect(results.par.exchanges).toEqual([
+      {
+        command: "cal_par_slope,0.96",
+        reply: null,
+        error: "MiniPAR replied error:out_of\uFFFDrange",
+      },
+    ]);
+  });
+
   it("keeps a reply's stray NUL as a replacement character, so the record can hold it", async () => {
     const transport = miniparConsole({ cal_par_slope: "\n0.96\u0000\n" });
     driver.initialize(transport);
