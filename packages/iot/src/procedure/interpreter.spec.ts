@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { AmbitDriver } from "../driver/ambit/driver.ts";
+import {
+  CLIPPED_POINT,
+  LIT_POINT,
+  specRawPayload,
+  specRawReplyFrame,
+} from "../driver/testing/ambit-spec-raw-frame.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands.ts";
@@ -622,6 +629,47 @@ describe("runCaptureProcedure", () => {
 
       expect(aborted.reason.message).toMatch(/left the bench/);
       expect(aborted.partial.payload).toEqual({});
+    });
+
+    it("records an Ambit's cmd 35 reading at each point whole, as the script reads it", async () => {
+      const transport = createMockTransport();
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => transport.simulateData("NEW Ambit Ready\n"), 0);
+        return Promise.resolve();
+      });
+      const points = [LIT_POINT, CLIPPED_POINT];
+      vi.mocked(transport.sendBytes).mockImplementation(() => {
+        const point = points.shift() ?? LIT_POINT;
+        setTimeout(() => transport.simulateBytes(specRawReplyFrame(specRawPayload(point))), 0);
+        return Promise.resolve();
+      });
+      const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+      await driver.initialize(transport);
+      const lamp = setpointTarget();
+      const procedure: CaptureProcedure = {
+        instruments: [{ role: "dut" }, { role: "lamp" }],
+        steps: [
+          {
+            kind: "sweep",
+            series: "par_sweep",
+            stimulus: { instrument: "lamp", set: "current_a", values: [2.4, 0] },
+            read: [{ instrument: "dut", command: "get_spec_raw", as: "spec_raw" }],
+          },
+        ],
+      };
+
+      const result = await runCaptureProcedure(
+        procedure,
+        context({ rig: { dut: { read: driver }, lamp } }),
+      );
+
+      const cells = result.payload.par_sweep.map((row): unknown =>
+        typeof row.spec_raw === "string" ? JSON.parse(row.spec_raw) : row.spec_raw,
+      );
+      expect(cells).toEqual([
+        expect.objectContaining({ par_tier2: 398.25, clip_mask: 0, flags: 0 }),
+        expect.objectContaining({ par_tier2: 398.25, clip_mask: 0b1_0000_0001, flags: 0b10 }),
+      ]);
     });
 
     it("returns a scalar for a single sample and an array for a repeat", async () => {
