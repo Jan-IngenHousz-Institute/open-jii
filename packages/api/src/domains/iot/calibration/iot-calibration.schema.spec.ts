@@ -387,6 +387,22 @@ describe("zCreateCalibrationRunBody", () => {
       expect(result.data?.instruments).toEqual(instruments);
     });
 
+    it("carries the declared instrument revision a role connected", () => {
+      const instruments = [
+        {
+          ...lamp,
+          model: "declared:6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e",
+          identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+          declaration: { id: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e", revision: 3 },
+        },
+      ];
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), instruments });
+
+      expect(result.success).toBe(true);
+      expect(result.data?.instruments).toEqual(instruments);
+    });
+
     it("carries a serial once the unit reports one", () => {
       const instruments = [{ ...lamp, serial: "25011669" }];
 

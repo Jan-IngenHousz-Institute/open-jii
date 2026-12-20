@@ -8,6 +8,7 @@ import {
   MAX_PROCEDURE_STEPS,
   MAX_RIG_INSTRUMENTS,
   zCaptureProcedure,
+  zRigDeclarationRef,
 } from "./iot-calibration-procedure.schema.ts";
 
 // Phones self-register and have no calibration surface.
@@ -282,7 +283,8 @@ const IDENTITY_LINE_MAX_LENGTH = 1024;
  * A rig role as the Connect step left it. The identity line is what the unit itself
  * answered, firmware included, because each model prints its firmware its own way.
  * `acceptedByOperator` marks a unit of the right model that did not answer to the
- * role's name and was accepted for it by hand.
+ * role's name and was accepted for it by hand. A declared instrument records the revision
+ * whose commands the run sent.
  */
 export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
   z.object({
@@ -292,6 +294,7 @@ export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
     identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
     acceptedByOperator: z.boolean(),
     serial: zReportedSerial.optional(),
+    declaration: zRigDeclarationRef.optional(),
   }),
   // An optional role the run went without, so a missing reference is an explicit outcome.
   z.object({

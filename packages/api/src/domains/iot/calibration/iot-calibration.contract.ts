@@ -13,6 +13,8 @@ import {
   zBenchInstrumentDeclarationPathParam,
   zBenchInstrumentDeclarationRevision,
   zBenchInstrumentDeclarationRevisionPathParam,
+  zCalibrationRigDeclaration,
+  zCalibrationRigDeclarationPathParam,
   zCreateBenchInstrumentDeclarationBody,
   zListBenchInstrumentDeclarationsQuery,
   zUpdateBenchInstrumentDeclarationInput,
@@ -56,6 +58,17 @@ export const iotCalibrationContract = {
     )
     .input(zCalibrationDefinitionPathParam)
     .output(zCalibrationDefinitionDetail),
+  // Only the revision a role names, and nothing else of the declaring organization's instruments.
+  getCalibrationRigDeclaration: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/rig-declarations/{declarationId}/revisions/{revision}",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationRigDeclarationPathParam)
+    .output(zCalibrationRigDeclaration),
   createCalibrationDefinition: oc
     .meta(openapi({ method: "POST", path: "/api/v1/calibration-definitions", successStatus: 201 }))
     .input(zCreateCalibrationDefinitionBody)

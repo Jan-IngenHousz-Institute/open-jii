@@ -171,6 +171,18 @@ export const zBenchInstrumentDeclarationRevision = zDeclarationFields.extend({
   createdAt: z.string().datetime(),
 });
 
+/** One revision a calibration's rig names, read through the calibration by anyone who may read it. */
+export const zCalibrationRigDeclarationPathParam =
+  zBenchInstrumentDeclarationRevisionPathParam.extend({
+    definitionId: z.string().guid(),
+  });
+
+export const zCalibrationRigDeclaration = zBenchInstrumentDeclarationRevision.extend({
+  organizationId: z.string().guid(),
+  /** Absent for a personal workspace, as on a calibration. */
+  organizationName: z.string().nullish(),
+});
+
 export const zBenchInstrumentDeclarationRevisionSummary = zBenchInstrumentDeclarationRevision.pick({
   revision: true,
   createdBy: true,
@@ -205,6 +217,7 @@ export type UpdateBenchInstrumentDeclarationInput = z.infer<
 export type BenchInstrumentDeclarationRevision = z.infer<
   typeof zBenchInstrumentDeclarationRevision
 >;
+export type CalibrationRigDeclaration = z.infer<typeof zCalibrationRigDeclaration>;
 export type BenchInstrumentDeclarationRevisionSummary = z.infer<
   typeof zBenchInstrumentDeclarationRevisionSummary
 >;

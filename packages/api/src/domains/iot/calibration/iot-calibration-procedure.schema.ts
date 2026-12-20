@@ -19,6 +19,14 @@ const zDutInstrument = z
   })
   .strict();
 
+/** One revision of a lab's declared instrument, which a later change to the declaration leaves in place. */
+export const zRigDeclarationRef = z
+  .object({
+    id: z.string().guid(),
+    revision: z.number().int().positive(),
+  })
+  .strict();
+
 // Discovered over serial by its identity handshake, e.g. "KIPRIM".
 const zAuxiliaryInstrument = z
   .object({
@@ -31,6 +39,8 @@ const zAuxiliaryInstrument = z
      * here. Absent means any instrument whose identity reply carries the handshake.
      */
     model: z.string().min(1).max(64).optional(),
+    /** A declared instrument in place of a built-in model, at the revision whose commands a run sends. */
+    declaration: zRigDeclarationRef.optional(),
   })
   .strict();
 
@@ -211,6 +221,18 @@ export const zCaptureProcedure = z
           path: ["instruments", index, "handshake"],
         });
       }
+
+      const namesBoth =
+        "declaration" in instrument &&
+        instrument.declaration !== undefined &&
+        instrument.model !== undefined;
+      if (namesBoth) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Instrument "${instrument.role}" names both a built-in model and a declared instrument`,
+          path: ["instruments", index, "declaration"],
+        });
+      }
     });
     if (!roles.has(DUT_ROLE)) {
       ctx.addIssue({
@@ -375,6 +397,17 @@ export const zCaptureProcedure = z
     checkSteps(procedure.verify ?? [], "verify");
   });
 
+/** The declared instrument revisions a procedure's rig names, one per role that names one. */
+export function rigDeclarationRefs(
+  procedure: CaptureProcedure,
+): { role: string; declaration: RigDeclarationRef }[] {
+  return procedure.instruments.flatMap((instrument) =>
+    "declaration" in instrument && instrument.declaration !== undefined
+      ? [{ role: instrument.role, declaration: instrument.declaration }]
+      : [],
+  );
+}
+
 /** Every series a procedure can produce; the run payload may carry no others. */
 /**
  * A reading the operator took again is kept beside the series it was taken for, under
@@ -507,6 +540,7 @@ function payloadColumnIssue(
   return null;
 }
 
+export type RigDeclarationRef = z.infer<typeof zRigDeclarationRef>;
 export type RigInstrument = z.infer<typeof zRigInstrument>;
 export type MeasurementProtocol = z.infer<typeof zMeasurementProtocol>;
 export type Stimulus = z.infer<typeof zStimulus>;

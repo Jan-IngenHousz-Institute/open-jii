@@ -4,6 +4,7 @@ import {
   payloadSeriesIssue,
   procedureSeriesNames,
   requiredProcedureSeriesNames,
+  rigDeclarationRefs,
   acceptedSeriesNames,
   acceptedVerificationSeriesNames,
   verificationSeriesIssue,
@@ -481,6 +482,51 @@ describe("zCaptureProcedure", () => {
         ],
       });
       expect(result.success).toBe(true);
+    });
+
+    describe("a role that names a declared instrument", () => {
+      const declaration = { id: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e", revision: 2 };
+
+      it("accepts a role that names a declaration and its revision", () => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF", declaration }],
+        });
+
+        expect(result.success).toBe(true);
+        expect(result.data && rigDeclarationRefs(result.data)).toEqual([
+          { role: "par_ref", declaration },
+        ]);
+      });
+
+      it("refuses a role that names a built-in model and a declaration at once", () => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [
+            { role: "dut" },
+            { role: "par_ref", handshake: "Par_REF", model: "minipar-reference", declaration },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0].path).toEqual(["instruments", 1, "declaration"]);
+      });
+
+      it.each([
+        ["no revision", { id: declaration.id }],
+        ["a revision of zero", { ...declaration, revision: 0 }],
+        ["an id that is not one", { ...declaration, id: "lamp" }],
+      ])("refuses a declaration with %s", (_case, ref) => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [
+            { role: "dut" },
+            { role: "par_ref", handshake: "Par_REF", declaration: ref },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+      });
     });
 
     it("rejects an auxiliary instrument claiming the dut role", () => {
