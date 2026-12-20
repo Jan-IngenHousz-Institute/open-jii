@@ -133,10 +133,10 @@ export class IssueIotCredentialsUseCase {
     return success(cert);
   }
 
-  // The thing is created on first issue, under the name registration stored, and its ARN is
-  // saved before any certificate exists. A failure after the save leaves the ARN for the next
-  // attempt; a failure before it is retried through createThing, which returns the thing that
-  // exists. Either way the failure paths below never touch the thing.
+  // Created on first issue under the name registration stored, with its ARN saved before any
+  // certificate exists. A later failure leaves the ARN, so the next attempt skips this; one
+  // before the save is retried through createThing, which returns the thing that exists. The
+  // certificate cleanups never delete the thing.
   private async ensureThing(device: IotDeviceDto): Promise<Result<void>> {
     if (device.thingArn !== null) {
       return success(undefined);
