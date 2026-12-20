@@ -50,6 +50,24 @@ describe("CalibrationRunsList", () => {
     expect(screen.getByText("iot.calibration.run.definitionUnknown")).toBeInTheDocument();
   });
 
+  // A test run ran a draft, which has no version number to print.
+  it("prints the version a session ran, and none for a test run", () => {
+    render(
+      <CalibrationRunsList
+        runs={[
+          createCalibrationRun({ definitionVersion: 2 }),
+          createCalibrationRun({ definitionVersion: null, definitionVersionId: null }),
+        ]}
+        definitionNames={NO_NAMES}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText("iot.calibration.runs.definition")).toHaveLength(1);
+  });
+
   it("shows a failed session's error", () => {
     render(
       <CalibrationRunsList

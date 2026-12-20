@@ -1440,6 +1440,7 @@ export function createCalibrationDefinition(
       },
     },
     minFirmwareVersion: null,
+    maxFirmwareVersion: null,
     organizationId: null,
     visibility: "public",
     createdBy: crypto.randomUUID(),
@@ -1472,6 +1473,7 @@ export function createCalibrationDefinitionSummary(
     script: _script,
     outputSchema: _schema,
     minFirmwareVersion: _minimum,
+    maxFirmwareVersion: _maximum,
     ...summary
   } = createCalibrationDefinition();
   return {

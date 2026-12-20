@@ -221,6 +221,21 @@ describe("CalibrationRunDetail", () => {
       ).toBeNull();
     });
 
+    it("names a test run's calibration without a version number", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          definitionVersion: null,
+          definitionVersionId: null,
+        }),
+      });
+      renderManaged();
+
+      expect(await screen.findByText("MiniPAR bench")).toBeInTheDocument();
+      expect(screen.queryByText(/MiniPAR bench v/)).toBeNull();
+    });
+
     // The platform stays the guard; its refusal reads as the sentence written for its code.
     it("says why the platform refused an approval", async () => {
       server.mount(contract.iot.approveCalibrationRun, {

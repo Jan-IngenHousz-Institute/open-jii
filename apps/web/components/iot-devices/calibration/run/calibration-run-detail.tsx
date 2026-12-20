@@ -206,11 +206,14 @@ export function CalibrationRunDetail({
   }
 
   function factsOf(session: NonNullable<typeof run>): [string, string][] {
+    const definitionName = definition.data?.name ?? t("iot.calibration.run.definitionUnknown");
+    // A test run ran a draft, which has no version number yet.
+    const versionedName =
+      session.definitionVersion === null
+        ? definitionName
+        : `${definitionName} v${session.definitionVersion}`;
     const facts: [string, string][] = [
-      [
-        t("iot.calibration.run.definition"),
-        `${definition.data?.name ?? t("iot.calibration.run.definitionUnknown")} v${String(session.definitionVersion)}`,
-      ],
+      [t("iot.calibration.run.definition"), versionedName],
       [t("iot.calibration.run.started"), new Date(session.createdAt).toLocaleString(locale)],
       [
         t("iot.calibration.run.source"),
