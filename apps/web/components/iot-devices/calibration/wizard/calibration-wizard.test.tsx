@@ -1403,8 +1403,6 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
   });
 
-  // A sitting binds the rig once and passes many units through it, so it neither asks which
-  // device is coming nor decides anything between them.
   describe("the version a unit runs", () => {
     function refusal(code: string, status: number, details: unknown) {
       return {
@@ -1541,6 +1539,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
   });
 
+  // A sitting binds the rig once and passes many units through it, so it neither asks which
+  // device is coming nor decides anything between them.
   describe("a sitting, with no device named up front", () => {
     const REGISTERED = createIotDevice({
       deviceType: "minipar",
