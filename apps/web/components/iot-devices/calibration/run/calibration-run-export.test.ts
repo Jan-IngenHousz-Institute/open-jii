@@ -158,6 +158,7 @@ describe("CalibrationRunExport", () => {
         "deviceState.after",
         "writes[0].blocks.par.error",
       ]);
+      expect(file.withheld).toEqual([]);
     });
 
     it("names the file after the device, the calibration and the day the run started", () => {
@@ -386,15 +387,17 @@ describe("CalibrationRunExport", () => {
     });
   });
 
-  it("names a calibration the reader cannot read as missing", () => {
+  // The platform holds the name, so it is withheld from this reader, not missing.
+  it("withholds the name of a calibration the reader may not read", () => {
     const runExport = new CalibrationRunExport(
       { run: miniparBenchRun(), device: MINIPAR, calibrationName: null, applied: undefined },
       t,
     );
 
     expect(runExport.file.calibration.name).toBeNull();
-    expect(runExport.file.notRecorded).toContain("calibration.name");
-    expect(runExport.fileName()).toBe("minipar-sensor-01-untitled-2026-09-01.json");
+    expect(runExport.file.withheld).toEqual(["calibration.name"]);
+    expect(runExport.file.notRecorded).not.toContain("calibration.name");
+    expect(runExport.fileName()).toBe(`minipar-sensor-01-${DEFINITION_ID}-2026-09-01.json`);
   });
 
   it("names the file after an unnamed device's serial and lists the name as missing", () => {

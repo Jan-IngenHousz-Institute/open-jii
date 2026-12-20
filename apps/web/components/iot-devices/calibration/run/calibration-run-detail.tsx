@@ -15,6 +15,7 @@ import type {
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zAmbitDeviceState } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -98,8 +99,10 @@ export function CalibrationRunDetail({
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
   const isSuperseded = applied !== undefined && applied.supersededAt !== null;
-  // Without the write log the file would say nothing was written.
-  const isExportReady = calibrations.isSuccess && !definition.isLoading;
+  const definitionStatus = getOpenAPIError(definition.error)?.status;
+  const isCalibrationWithheld = definitionStatus === 403 || definitionStatus === 404;
+  // Any other gap in these reads would put a false claim in the file: nothing written, no name.
+  const isExportReady = calibrations.isSuccess && (definition.isSuccess || isCalibrationWithheld);
 
   async function approve() {
     try {

@@ -209,8 +209,10 @@ for a session recorded before bench instruments were, `review` for a session
 nobody has reviewed yet, or `writes[0].blocks.par.exchanges` for a write
 recorded before the platform kept commands. A block verified without an error
 lists its `error` there too. An empty list is not missing: a block that sent no
-command has an empty list of commands, and its path is not listed. If you cannot
-open the procedure the session used, its name is `null` and listed as well.
+command has an empty list of commands, and its path is not listed. If you may
+not open the procedure the session used, its name is `null` and listed in
+`withheld` instead, because the platform holds it and only you cannot see it,
+and the file is named with the procedure's id in its place.
 
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that

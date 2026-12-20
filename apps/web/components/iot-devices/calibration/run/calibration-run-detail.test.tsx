@@ -1,10 +1,12 @@
+import { orpc } from "@/lib/orpc";
 import {
   createCalibrationDefinition,
   createCalibrationRunDetail,
   createDeviceCalibration,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { createTestQueryClient, render, screen } from "@/test/test-utils";
+import type { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -595,9 +597,17 @@ describe("CalibrationRunDetail", () => {
   // take it away, and nobody else.
   describe("exporting the run", () => {
     const EXPORT = { name: "iot.calibration.run.export" };
+    const DEFINITION_ID = "33333333-3333-4333-8333-333333333333";
     const downloads: { filename: string; blob: Blob }[] = [];
 
     beforeEach(() => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          definitionId: DEFINITION_ID,
+        }),
+      });
       downloads.length = 0;
       let lastBlob = new Blob();
       vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
@@ -617,6 +627,38 @@ describe("CalibrationRunDetail", () => {
     afterEach(() => {
       vi.restoreAllMocks();
     });
+
+    function renderTracked(): QueryClient {
+      const queryClient = createTestQueryClient();
+      render(
+        <CalibrationRunDetail
+          runId={RUN_ID}
+          deviceId={DEVICE_ID}
+          {...DEVICE}
+          canManage={false}
+          onBack={vi.fn()}
+        />,
+        { queryClient },
+      );
+      return queryClient;
+    }
+
+    async function waitForReads(queryClient: QueryClient, definition: "success" | "error") {
+      await vi.waitFor(() => {
+        expect(
+          queryClient.getQueryState(
+            orpc.iot.listDeviceCalibrations.queryKey({ input: { deviceId: DEVICE_ID } }),
+          )?.status,
+        ).toBe("success");
+        expect(
+          queryClient.getQueryState(
+            orpc.iot.getCalibrationDefinition.queryKey({
+              input: { definitionId: DEFINITION_ID },
+            }),
+          )?.status,
+        ).toBe(definition);
+      });
+    }
 
     // jsdom's Blob has no text().
     function readText(blob: Blob): Promise<string> {
@@ -669,6 +711,77 @@ describe("CalibrationRunDetail", () => {
         expect(calibrations.called).toBe(true);
       });
       expect(screen.getByRole("button", EXPORT)).toBeDisabled();
+    });
+
+    it("waits for the calibration's read before it exports", async () => {
+      let release: (value?: unknown) => void = () => undefined;
+      const unblock = new Promise((resolve) => {
+        release = resolve;
+      });
+      server.mount(contract.iot.getCalibrationDefinition, {
+        body: createCalibrationDefinition({ id: DEFINITION_ID, name: "MiniPAR bench" }),
+        unblock,
+      });
+
+      const queryClient = renderTracked();
+
+      const button = await screen.findByRole("button", EXPORT);
+      await vi.waitFor(() => {
+        expect(
+          queryClient.getQueryState(
+            orpc.iot.listDeviceCalibrations.queryKey({ input: { deviceId: DEVICE_ID } }),
+          )?.status,
+        ).toBe("success");
+      });
+      expect(button).toBeDisabled();
+
+      release();
+
+      await vi.waitFor(() => {
+        expect(button).toBeEnabled();
+      });
+    });
+
+    // A failed read says nothing about the name, so the file could only make one up.
+    it("holds Export after the calibration's read fails", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, { status: 500 });
+
+      const queryClient = renderTracked();
+
+      await waitForReads(queryClient, "error");
+      expect(screen.getByRole("button", EXPORT)).toBeDisabled();
+    });
+
+    it("exports with the calibration's name withheld from a reader who may not read it", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, { status: 403 });
+
+      const queryClient = renderTracked();
+
+      await waitForReads(queryClient, "error");
+      const button = screen.getByRole("button", EXPORT);
+      expect(button).toBeEnabled();
+      await userEvent.click(button);
+
+      expect(downloads.map(({ filename }) => filename)).toEqual([
+        `minipar-sensor-01-${DEFINITION_ID}-2026-09-01.json`,
+      ]);
+      const file: unknown = JSON.parse(await readText(downloads[0]?.blob ?? new Blob()));
+      // The name is withheld, so it is not among what the platform did not record.
+      expect(file).toMatchObject({
+        calibration: { id: DEFINITION_ID, name: null },
+        withheld: ["calibration.name"],
+        notRecorded: [
+          "run.error",
+          "review",
+          "settings",
+          "instruments",
+          "skippedSeries",
+          "blocks.computed.par.fit",
+          "deviceState.before",
+          "deviceState.after",
+          "write",
+        ],
+      });
     });
   });
 });

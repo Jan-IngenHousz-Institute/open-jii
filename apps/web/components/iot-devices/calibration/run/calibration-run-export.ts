@@ -102,12 +102,14 @@ export interface CalibrationRunExportFile {
   writes: ExportedWrite[];
   /** The path of every field above that is null, so a missing fact is never read as an empty one. */
   notRecorded: string[];
+  /** Fields the platform holds that the reader may not see; null in the file, never in `notRecorded`. */
+  withheld: string[];
 }
 
 export interface CalibrationRunExportSource {
   run: CalibrationRunDetail;
   device: { name: string | null; serialNumber: string };
-  /** Null when the reader cannot read the calibration the run used. */
+  /** Null when the reader may not read the calibration the run used. */
   calibrationName: string | null;
   /** The calibration the run's approval applied; absent for a run nobody approved. */
   applied: DeviceCalibration | undefined;
@@ -119,6 +121,8 @@ export class CalibrationRunExport {
 
   private readonly notRecorded: string[] = [];
 
+  private readonly withheld: string[] = [];
+
   constructor(
     private readonly source: CalibrationRunExportSource,
     private readonly t: Translate,
@@ -128,9 +132,9 @@ export class CalibrationRunExport {
 
   fileName(): string {
     const { run, device, calibrationName } = this.source;
-    // An unnamed device goes by its serial.
-    const parts = [device.name ?? device.serialNumber, calibrationName ?? ""].map((part) =>
-      CalibrationRunExport.slug(part),
+    // An unnamed device goes by its serial, a withheld calibration by its id.
+    const parts = [device.name ?? device.serialNumber, calibrationName ?? run.definitionId].map(
+      (part) => CalibrationRunExport.slug(part),
     );
     const startDate = run.createdAt.slice(0, 10);
 
@@ -162,7 +166,7 @@ export class CalibrationRunExport {
       },
       calibration: {
         id: run.definitionId,
-        name: this.known("calibration.name", calibrationName),
+        name: this.unlessWithheld("calibration.name", calibrationName),
         version: run.definitionVersion,
       },
       ranBy: this.person(run.requestedBy, run.requestedByName),
@@ -179,6 +183,7 @@ export class CalibrationRunExport {
       write: this.writeSummary(),
       writes: (applied?.writes ?? []).map((write, index) => this.writeReport(write, index)),
       notRecorded: this.notRecorded,
+      withheld: this.withheld,
     };
   }
 
@@ -186,6 +191,14 @@ export class CalibrationRunExport {
     if (value === null || value === undefined) {
       this.notRecorded.push(path);
       return null;
+    }
+
+    return value;
+  }
+
+  private unlessWithheld<T>(path: string, value: T | null): T | null {
+    if (value === null) {
+      this.withheld.push(path);
     }
 
     return value;
