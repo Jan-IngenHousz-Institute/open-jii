@@ -140,6 +140,120 @@ describe("CalibrationRunDetail", () => {
     expect(screen.getByText("5.678")).toBeInTheDocument();
   });
 
+  describe("an Ambit's stored configuration", () => {
+    const BEFORE = {
+      family: "ambit",
+      mac: "f5e4d3c2b1a0",
+      firmwareVersion: "1.1.4",
+      firmwareDate: "Mar  5 2026",
+      name: "Ambit 01",
+      coefficients: { spec: 1, act: 1 },
+      mlxCoefficients: [100, 101],
+      actinicCurve: { "50": 983, "100": 2032 },
+      baseline: [0, 0, 0, 0, 0, 0],
+      spectralCalibration: { reported: false },
+      isComplete: true,
+    };
+    const AFTER = {
+      ...BEFORE,
+      coefficients: { spec: 1.1893, act: 0.2412 },
+      baseline: [1021, 987, 1103, 954, 1200, 1015],
+    };
+
+    it("lists what the unit held before the session and after the write", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          preInfo: BEFORE,
+          postInfo: AFTER,
+        }),
+      });
+
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.infoBefore")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.run.infoAfter")).toBeInTheDocument();
+      expect(screen.getAllByText("iot.calibration.run.ambitMac")).toHaveLength(2);
+      expect(screen.getAllByText("f5e4d3c2b1a0")).toHaveLength(2);
+      expect(screen.getAllByText("Ambit 01")).toHaveLength(2);
+      expect(screen.getAllByText("iot.calibration.run.ambitFirmwareBuilt")).toHaveLength(2);
+      expect(screen.getByText("spec 1")).toBeInTheDocument();
+      expect(screen.getByText("spec 1.1893")).toBeInTheDocument();
+      expect(screen.getAllByText("50: 983")).toHaveLength(2);
+      expect(screen.getByText("1021, 987, 1103, 954, 1200, 1015")).toBeInTheDocument();
+      expect(screen.getAllByText("iot.calibration.run.ambitSpectralNotReported")).toHaveLength(2);
+      expect(screen.queryByText("iot.calibration.run.ambitIncomplete")).toBeNull();
+    });
+
+    it("lists the spectral calibration where the firmware reported one", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          preInfo: {
+            ...BEFORE,
+            spectralCalibration: {
+              reported: true,
+              values: { spec_offset: [0, 0.5], par_slope: 1.05 },
+            },
+          },
+        }),
+      });
+
+      renderDetail();
+
+      expect(await screen.findByText("spec_offset 0, 0.5")).toBeInTheDocument();
+      expect(screen.getByText("par_slope 1.05")).toBeInTheDocument();
+    });
+
+    // A dump read on a timeout keeps what it printed; the record says the rest is missing.
+    it("marks a snapshot the unit cut short as incomplete", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          preInfo: {
+            family: "ambit",
+            name: "Ambit 01",
+            coefficients: { spec: 1 },
+            isComplete: false,
+          },
+        }),
+      });
+
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.ambitIncomplete")).toBeInTheDocument();
+      expect(screen.getByText("Ambit 01")).toBeInTheDocument();
+      expect(screen.getByText("spec 1")).toBeInTheDocument();
+      // MAC, firmware, MLX, actinic curve and baseline.
+      expect(screen.getAllByText("iot.calibration.run.ambitNotPrinted")).toHaveLength(5);
+      expect(screen.getByText("iot.calibration.run.ambitSpectralUnread")).toBeInTheDocument();
+    });
+  });
+
+  it("lists a MiniPAR's device state as the device reported it", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        preInfo: { helloReply: "MiniPAR,1.1,1.03", deviceName: "miniPAR" },
+        postInfo: { helloReply: "MiniPAR,1.1,1.03", deviceName: "Bench-7" },
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.run.infoBefore")).toBeInTheDocument();
+    expect(screen.getAllByText("helloReply")).toHaveLength(2);
+    expect(screen.getAllByText("MiniPAR,1.1,1.03")).toHaveLength(2);
+    expect(screen.getByText("miniPAR")).toBeInTheDocument();
+    expect(screen.getByText("Bench-7")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.ambitMac")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.ambitIncomplete")).toBeNull();
+  });
+
   it("shows the settings the run was started with", async () => {
     server.mount(contract.iot.getCalibrationRun, {
       body: createCalibrationRunDetail({
