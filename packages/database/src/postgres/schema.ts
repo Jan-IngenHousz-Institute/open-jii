@@ -1662,7 +1662,6 @@ export const calibrationRuns = pgTable(
     inputSource: calibrationInputSourceEnum("input_source").notNull(),
     status: calibrationRunStatusEnum("status").default("running").notNull(),
     payload: jsonb("payload"),
-    payloadS3Key: varchar("payload_s3_key", { length: 512 }),
     params: jsonb("params"),
     blocks: jsonb("blocks"),
     // Optional steps the bench could not run, and why; a missing series is otherwise mute.
@@ -1739,6 +1738,9 @@ export const deviceCalibrationWrites = pgTable(
       .notNull(),
     reportedSerial: text("reported_serial"),
     results: jsonb("results").notNull(),
+    // Per block, the commands sent and the unit's replies. Null on entries logged before
+    // reports carried them, which is missing rather than none sent.
+    exchanges: jsonb("exchanges"),
   },
   (t) => [
     uniqueIndex("device_calibration_writes_calibration_write_uniq").on(t.calibrationId, t.writeId),
