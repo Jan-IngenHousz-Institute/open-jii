@@ -1515,6 +1515,8 @@ export const iotDevices = pgTable(
     createdBy: uuid("created_by")
       .references(() => users.id)
       .notNull(),
+    benchReferenceAt: timestamp("bench_reference_at"),
+    benchReferenceBy: uuid("bench_reference_by").references(() => users.id),
     ...timestamps,
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       (): SQL =>
