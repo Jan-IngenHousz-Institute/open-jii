@@ -13,7 +13,7 @@ import { TestHarness } from "../../test/test-harness";
 /**
  * Devices on the transfer route, end to end over HTTP. Production keeps a plain
  * error's details to itself, so every refusal is read there: a client moving
- * several devices learns which one stayed and why only from a listed reason code.
+ * several devices learns why one stayed only from a listed reason code.
  */
 describe("device transfer", () => {
   const testApp = TestHarness.App;
@@ -94,7 +94,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_DISABLED",
-      details: { resourceType: "device", resourceId: device.id },
+      details: {},
     });
     expect(await owningOrgOf(device.id)).toBe(lab);
   });
@@ -122,7 +122,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_PHONE_DEVICE",
-      details: { resourceType: "device", resourceId: phone.id },
+      details: {},
     });
     expect(await owningOrgOf(phone.id)).toBe(lab);
   });
@@ -139,7 +139,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_SAME_ORGANIZATION",
-      details: { resourceType: "device", resourceId: device.id, organizationId: lab },
+      details: {},
     });
   });
 
@@ -156,7 +156,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_NOT_TARGET_MEMBER",
-      details: { resourceType: "device", resourceId: device.id, organizationId: elsewhere },
+      details: {},
     });
     expect(await owningOrgOf(device.id)).toBe(lab);
   });
@@ -176,7 +176,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_NOT_SOURCE_ADMIN",
-      details: { resourceType: "device", resourceId: device.id },
+      details: {},
     });
   });
 
@@ -201,7 +201,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_NOT_MANAGER",
-      details: { resourceType: "device", resourceId: device.id },
+      details: {},
     });
   });
 
@@ -217,7 +217,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_NOT_FOUND",
-      details: { resourceType: "device", resourceId: missing },
+      details: {},
     });
   });
 
@@ -234,7 +234,7 @@ describe("device transfer", () => {
 
     expect(res.body.data).toEqual({
       code: "TRANSFER_NOT_TARGET_MEMBER",
-      details: { resourceType: "macro", resourceId: macro.id, organizationId: elsewhere },
+      details: {},
     });
   });
 });

@@ -170,7 +170,7 @@ export class SharingController {
 
         if (!isDeviceTransferEnabled) {
           return throwOrpcError(
-            TransferRefusal.disabled({ resourceType: input.resourceType, resourceId: input.id }),
+            TransferRefusal.disabled(),
             this.logger,
             "transferResourceOrganization",
           );

@@ -774,7 +774,7 @@ describe("TransferResourceOrgUseCase", () => {
       assertFailure(result);
       expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
       expect(result.error.code).toBe("TRANSFER_PHONE_DEVICE");
-      expect(result.error.details).toEqual({ resourceType: "device", resourceId: phone.id });
+      expect(result.error.details).toEqual({});
       expect((await deviceRow(phone.id)).organizationId).toBe(lab);
     });
 
@@ -792,11 +792,7 @@ describe("TransferResourceOrgUseCase", () => {
 
       assertFailure(result);
       expect(result.error.code).toBe("TRANSFER_NOT_TARGET_MEMBER");
-      expect(result.error.details).toEqual({
-        resourceType: "device",
-        resourceId: device.id,
-        organizationId: elsewhere,
-      });
+      expect(result.error.details).toEqual({});
       expect(await boundExperiments(device.id)).toEqual([experiment.id]);
     });
 

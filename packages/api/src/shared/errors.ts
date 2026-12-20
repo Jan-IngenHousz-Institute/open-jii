@@ -12,16 +12,11 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
-/** The resource a transfer refusal is about, so a caller moving several can tell them apart. */
-export const zTransferRefusalDetails = z.object({
-  resourceType: z.string(),
-  resourceId: z.string(),
-});
-
-/** The values of a transfer refused for its destination: the organization the caller chose. */
-export const zTransferOrganizationRefusalDetails = zTransferRefusalDetails.extend({
-  organizationId: z.string(),
-});
+/**
+ * A transfer refusal's sentence needs no values: the caller already knows the resource and the
+ * destination it asked about, and naming an organization could reach someone outside it.
+ */
+export const zTransferRefusalDetails = z.object({});
 
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
@@ -36,9 +31,9 @@ export const REASON_CODES = {
   TRANSFER_NOT_FOUND: zTransferRefusalDetails,
   TRANSFER_NOT_MANAGER: zTransferRefusalDetails,
   TRANSFER_PHONE_DEVICE: zTransferRefusalDetails,
-  TRANSFER_SAME_ORGANIZATION: zTransferOrganizationRefusalDetails,
+  TRANSFER_SAME_ORGANIZATION: zTransferRefusalDetails,
   TRANSFER_NOT_SOURCE_ADMIN: zTransferRefusalDetails,
-  TRANSFER_NOT_TARGET_MEMBER: zTransferOrganizationRefusalDetails,
+  TRANSFER_NOT_TARGET_MEMBER: zTransferRefusalDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

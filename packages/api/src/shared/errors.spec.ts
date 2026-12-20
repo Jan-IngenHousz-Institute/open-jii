@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
-  zTransferOrganizationRefusalDetails,
   zTransferRefusalDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
@@ -13,38 +12,22 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
   });
 
-  it("names the resource in every transfer refusal, and the destination where it is the reason", () => {
+  it("lists every transfer refusal with values its sentence does not need", () => {
     expect(REASON_CODES.TRANSFER_DISABLED).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_NOT_FOUND).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_NOT_MANAGER).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_PHONE_DEVICE).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_SAME_ORGANIZATION).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_NOT_SOURCE_ADMIN).toBe(zTransferRefusalDetails);
-    expect(REASON_CODES.TRANSFER_SAME_ORGANIZATION).toBe(zTransferOrganizationRefusalDetails);
-    expect(REASON_CODES.TRANSFER_NOT_TARGET_MEMBER).toBe(zTransferOrganizationRefusalDetails);
+    expect(REASON_CODES.TRANSFER_NOT_TARGET_MEMBER).toBe(zTransferRefusalDetails);
   });
 });
 
-describe("zTransferOrganizationRefusalDetails", () => {
-  it("keeps the resource and the organization and drops any other field", () => {
-    const result = zTransferOrganizationRefusalDetails.safeParse({
-      resourceType: "device",
-      resourceId: "d-1",
-      organizationId: "o-1",
-      userId: "u-1",
-    });
+describe("zTransferRefusalDetails", () => {
+  it("sends nothing on, even when the error carries more", () => {
+    const result = zTransferRefusalDetails.safeParse({ organizationId: "o-1", userId: "u-1" });
 
-    expect(result.success && result.data).toEqual({
-      resourceType: "device",
-      resourceId: "d-1",
-      organizationId: "o-1",
-    });
-  });
-
-  it("refuses values without the organization", () => {
-    expect(
-      zTransferOrganizationRefusalDetails.safeParse({ resourceType: "device", resourceId: "d-1" })
-        .success,
-    ).toBe(false);
+    expect(result.success && result.data).toEqual({});
   });
 });
 

@@ -12,7 +12,6 @@ import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { SharingRepository } from "../../../core/repositories/sharing.repository";
 import { TransferRefusal } from "../../../core/transfer-refusal";
-import type { TransferredResource } from "../../../core/transfer-refusal";
 
 /**
  * Move a resource from the organization that owns it to another one.
@@ -48,14 +47,12 @@ export class TransferResourceOrgUseCase {
     resourceId: string,
     targetOrganizationId: string,
   ): Promise<Result<TransferResourceResponse>> {
-    const resource = { resourceType, resourceId };
-
     const decision = await this.authz.can(userId, { resourceType, resourceId, action: "manage" });
     if (!decision.allow) {
       return failure(
         decision.reason === "not-found"
-          ? TransferRefusal.notFound(resource)
-          : TransferRefusal.notManager(resource),
+          ? TransferRefusal.notFound()
+          : TransferRefusal.notManager(),
       );
     }
 
@@ -65,7 +62,7 @@ export class TransferResourceOrgUseCase {
         return failure(isPhone.error);
       }
       if (isPhone.value) {
-        return failure(TransferRefusal.phoneDevice(resource));
+        return failure(TransferRefusal.phoneDevice());
       }
     }
 
@@ -74,18 +71,18 @@ export class TransferResourceOrgUseCase {
     // be authorized against an owner it no longer has.
     const sourceOrganizationId = decision.organizationId;
     if (sourceOrganizationId === targetOrganizationId) {
-      return failure(TransferRefusal.sameOrganization(resource, targetOrganizationId));
+      return failure(TransferRefusal.sameOrganization());
     }
 
     if (!(await this.authz.canTransferOut(userId, sourceOrganizationId))) {
-      return failure(TransferRefusal.notSourceAdmin(resource));
+      return failure(TransferRefusal.notSourceAdmin());
     }
 
     // Membership, not a role: a member can create resources in the organization,
     // so they can bring one in. Their own personal workspace qualifies — it is
     // the destination the rescue case relies on.
     if (!(await this.authz.isOrgMember(userId, targetOrganizationId))) {
-      return failure(TransferRefusal.notTargetMember(resource, targetOrganizationId));
+      return failure(TransferRefusal.notTargetMember());
     }
 
     // Read before the move: a device's move deletes the grants of the old
@@ -107,7 +104,7 @@ export class TransferResourceOrgUseCase {
       return failure(transferred.error);
     }
 
-    await this.notify(userId, resource, members, targetOrganizationId);
+    await this.notify(userId, resourceType, resourceId, members, targetOrganizationId);
 
     this.logger.log({
       msg: "Transferred a resource to another organization",
@@ -130,7 +127,8 @@ export class TransferResourceOrgUseCase {
    */
   private async notify(
     actorId: string,
-    { resourceType, resourceId }: TransferredResource,
+    resourceType: TransferableResourceType,
+    resourceId: string,
     members: Result<string[]>,
     targetOrganizationId: string,
   ): Promise<void> {

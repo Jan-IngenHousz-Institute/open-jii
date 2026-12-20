@@ -892,7 +892,6 @@ export class SharingRepository {
     reauthorize: (tx: DbOrTx) => Promise<boolean>;
   }): Promise<Result<TransferOutcome>> {
     const table = TRANSFERABLE_RESOURCE_TABLES[params.resourceType];
-    const resource = { resourceType: params.resourceType, resourceId: params.resourceId };
 
     return tryCatch(() =>
       this.db.transaction(async (tx) => {
@@ -918,18 +917,18 @@ export class SharingRepository {
         // A resource that moved since the decision was made is refused rather than
         // moved again: the caller authorized against an owner it no longer has.
         if (claimed?.organizationId !== params.sourceOrganizationId) {
-          throw TransferRefusal.notFound(resource);
+          throw TransferRefusal.notFound();
         }
 
         // Access first, then the authority to act on it. A grant revoked while this
         // transaction waited for its locks has to be seen here, or an ex-collaborator
         // walks out of an abandoned organization with the resource.
         if (!(await params.reauthorize(tx))) {
-          throw TransferRefusal.notManager(resource);
+          throw TransferRefusal.notManager();
         }
 
         if (!(await mayTransferOutOfOrganization(tx, params.sourceOrganizationId, params.userId))) {
-          throw TransferRefusal.notSourceAdmin(resource);
+          throw TransferRefusal.notSourceAdmin();
         }
 
         const membership = await tx
@@ -943,7 +942,7 @@ export class SharingRepository {
           )
           .limit(1);
         if (membership.length === 0) {
-          throw TransferRefusal.notTargetMember(resource, params.targetOrganizationId);
+          throw TransferRefusal.notTargetMember();
         }
 
         // `updated_at` by hand: `table` is a union, so this cannot go through drizzle's
