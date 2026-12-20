@@ -796,7 +796,8 @@
       "runs": {
         "title": "Messbank-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testlauf"
       },
       "run": {
         "back": "Alle Sitzungen",
@@ -1002,7 +1003,9 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "released": "Diese Kalibrierung wurde am {{date}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können sie dazwischen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
+        "draftBadge": "Entwurf",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
@@ -1208,6 +1211,7 @@
         "leaveEditor": "Tab rückt ein. Esc und dann Tab verlassen das Skript."
       },
       "sidebar": {
+        "version": "Version",
         "id": "Kalibrierungs-ID",
         "title": "Details",
         "family": "Gerätefamilie",

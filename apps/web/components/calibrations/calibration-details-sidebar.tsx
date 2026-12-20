@@ -28,6 +28,7 @@ import {
 } from "@repo/ui/components/select";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { CalibrationDraftBadge } from "./calibration-draft-badge";
 import { phaseSummary } from "./procedure-summary";
 
 /** Families disagree on shape: "1.03" and "1.1.3" are both whole versions. */
@@ -102,6 +103,14 @@ export function CalibrationDetailsSidebar({
       <div className="space-y-1">
         <h4 className="text-sm font-medium">{t("iot.calibration.sidebar.id")}</h4>
         <p className="text-muted-foreground font-mono text-sm">{definition.id}</p>
+      </div>
+
+      <div className="space-y-1">
+        <h4 className="text-sm font-medium">{t("iot.calibration.sidebar.version")}</h4>
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          {t("iot.calibration.runs.definition", { version: definition.version })}
+          <CalibrationDraftBadge isDraft={definition.isDraft} />
+        </div>
       </div>
 
       <div className="space-y-1">

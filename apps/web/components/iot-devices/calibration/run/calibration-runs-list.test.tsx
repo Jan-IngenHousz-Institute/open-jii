@@ -1,5 +1,5 @@
 import { createCalibrationRun } from "@/test/factories";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -48,6 +48,28 @@ describe("CalibrationRunsList", () => {
 
     expect(screen.getByText("MiniPAR bench")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.run.definitionUnknown")).toBeInTheDocument();
+  });
+
+  // A test run ran a draft, which has no version of its own to name.
+  it("labels a test run where a released run shows its version", () => {
+    render(
+      <CalibrationRunsList
+        runs={[
+          createCalibrationRun({ definitionId: DEFINITION_ID, definitionVersionId: null }),
+          createCalibrationRun({ definitionId: DEFINITION_ID }),
+        ]}
+        definitionNames={new Map([[DEFINITION_ID, "MiniPAR bench"]])}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    const [testRun, released] = screen.getAllByRole("listitem");
+    expect(within(testRun).getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(within(testRun).queryByText("iot.calibration.runs.definition")).toBeNull();
+    expect(within(released).getByText("iot.calibration.runs.definition")).toBeInTheDocument();
+    expect(within(released).queryByText("iot.calibration.runs.testRun")).toBeNull();
   });
 
   it("shows a failed session's error", () => {

@@ -33,6 +33,16 @@ function renderLayout(isDraft: boolean, status: AutosaveStatus | null = "idle") 
 }
 
 describe("CalibrationLayoutContent", () => {
+  it("marks a draft beside its name", () => {
+    renderLayout(true);
+    expect(screen.getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+  });
+
+  it("shows no Draft badge on a released definition", () => {
+    renderLayout(false);
+    expect(screen.queryByText("iot.calibration.detail.draftBadge")).toBeNull();
+  });
+
   it("renames a draft in place, however often it has run", async () => {
     renderLayout(true);
 

@@ -796,7 +796,8 @@
       "runs": {
         "title": "Meetbanksessies",
         "empty": "Op dit apparaat is nog geen kalibratie uitgevoerd.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testrun"
       },
       "run": {
         "back": "Alle sessies",
@@ -1002,7 +1003,9 @@
         "notWritable": "Het platform heeft geen console-opdracht voor {{coefficients}}. Een run wordt vastgelegd, maar deze waarden bereiken het apparaat nooit.",
         "describePlaceholder": "Beschrijf wat deze opstelling meet en waartegen.",
         "readOnly": "Je kunt deze kalibratie lezen maar niet wijzigen. Dupliceer haar om een eigen kopie te maken die je wel kunt wijzigen.",
-        "released": "Deze kalibratie is vrijgegeven op {{date}}. Runs steunen erop, dus ze kan niet meer worden gewijzigd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
+        "released": "Deze kalibratie is op {{date}} vrijgegeven door {{name}}. Runs steunen erop, dus ze kan niet meer worden gewijzigd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
+        "draft": "Deze kalibratie is een concept. Runs aan de meetbank zijn testruns, en je kunt haar tussendoor blijven bewerken. Geef haar vrij zodra ze werkt, dan steunen latere runs erop.",
+        "draftBadge": "Concept",
         "verifyOptional": "optioneel",
         "duplicate": "Dupliceren",
         "delete": "Verwijderen",
@@ -1208,6 +1211,7 @@
         "leaveEditor": "Tab springt in. Druk op Esc en dan Tab om het script te verlaten."
       },
       "sidebar": {
+        "version": "Versie",
         "id": "Kalibratie-ID",
         "title": "Details",
         "family": "Apparaatfamilie",

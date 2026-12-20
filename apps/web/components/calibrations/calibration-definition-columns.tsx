@@ -9,6 +9,8 @@ import { getSensorFamilyBadgeTone, getSensorFamilyLabel } from "@/util/sensor-fa
 import type { CalibrationDefinitionSummary } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { cn } from "@repo/ui/lib/utils";
 
+import { CalibrationDraftBadge } from "./calibration-draft-badge";
+
 export function getCalibrationDefinitionColumns(
   t: (key: string, values?: Record<string, unknown>) => string,
   locale: string,
@@ -43,6 +45,7 @@ export function getCalibrationDefinitionColumns(
             </StatusBadge>
             {/* Only when private: "public" is the unremarkable default. */}
             <VisibilityBadge visibility={definition.visibility} privateOnly className="shrink-0" />
+            <CalibrationDraftBadge isDraft={definition.isDraft} className="shrink-0" />
           </div>
           {definition.description !== null && (
             <p className={cn("mt-0.5 truncate text-[13px]", overviewTableText.muted)}>

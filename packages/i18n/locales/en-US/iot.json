@@ -796,7 +796,8 @@
       "runs": {
         "title": "Bench sessions",
         "empty": "No calibration has been run on this device yet.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Test run"
       },
       "run": {
         "back": "All sessions",
@@ -1002,7 +1003,9 @@
         "notWritable": "The platform has no console command for {{coefficients}}. A run producing these is recorded, but they never reach the device.",
         "describePlaceholder": "Say what this bench measures and against what.",
         "readOnly": "You can read this calibration but not change it. Duplicate it to make a copy of your own that you can change.",
-        "released": "This calibration was released on {{date}}. Runs rely on it, so it can no longer be edited. Duplicate it to take the procedure into a new one.",
+        "released": "This calibration was released on {{date}} by {{name}}. Runs rely on it, so it can no longer be edited. Duplicate it to take the procedure into a new one.",
+        "draft": "This calibration is a draft. Runs at the bench are test runs, and you can keep editing it between them. Release it when it works, and later runs rely on it.",
+        "draftBadge": "Draft",
         "verifyOptional": "optional",
         "duplicate": "Duplicate",
         "delete": "Delete",
@@ -1208,6 +1211,7 @@
         "leaveEditor": "Tab indents. Press Esc, then Tab, to move on from the script."
       },
       "sidebar": {
+        "version": "Version",
         "id": "Calibration ID",
         "title": "Details",
         "family": "Device family",

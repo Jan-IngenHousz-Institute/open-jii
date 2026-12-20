@@ -228,7 +228,9 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key.startsWith("errors.reason.") && options
+                                  : (key.startsWith("errors.reason.") ||
+                                        key === "iot.calibration.detail.released") &&
+                                      options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },

@@ -14,6 +14,8 @@ import { parseApiError } from "~/util/apiError";
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { CalibrationDraftBadge } from "./calibration-draft-badge";
+
 interface CalibrationLayoutContentProps {
   definitionId: string;
   definition: CalibrationDefinitionDetail;
@@ -71,6 +73,7 @@ export function CalibrationLayoutContent({
                 {getSensorFamilyLabel(definition.family)}
               </StatusBadge>
               <VisibilityBadge visibility={definition.visibility} />
+              <CalibrationDraftBadge isDraft={definition.isDraft} />
             </>
           }
           actions={actions}
