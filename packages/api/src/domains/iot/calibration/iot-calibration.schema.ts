@@ -173,6 +173,7 @@ export const zCalibrationReleaseState = z.object({
   isDraft: z.boolean(),
   releasedAt: z.string().datetime().nullable(),
   releasedBy: z.string().guid().nullable(),
+  releasedByName: z.string().optional(),
 });
 
 /** A definition plus what the caller may do with it; the detail route only. */
