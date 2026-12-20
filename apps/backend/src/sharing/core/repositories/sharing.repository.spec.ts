@@ -376,6 +376,9 @@ describe("SharingRepository", () => {
       const result = await moveDevice(device.id, destination);
 
       assertFailure(result);
+      expect(result.error.message).toBe(
+        "Cannot create resources with a closed account. Please sign in again.",
+      );
       expect(await stateOf(device.id)).toEqual(before);
     });
 
