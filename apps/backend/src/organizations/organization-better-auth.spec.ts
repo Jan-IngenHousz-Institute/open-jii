@@ -785,13 +785,13 @@ describe("organization plugin configuration and protection hooks", () => {
         .insert(benchInstrumentDeclarations)
         .values({ organizationId: org.id, createdBy: owner.userId })
         .returning();
-      const content = {
+      const content: Omit<typeof benchInstrumentDeclarationRevisions.$inferInsert, "revision"> = {
         declarationId: declaration.id,
         name: "Rigol lamp supply",
         identityCommand: "*IDN?",
         identityText: "RIGOL",
         baudRate: 9600,
-        lineEnding: "crlf" as const,
+        lineEnding: "crlf",
         setpoints: [],
         readings: [],
         safeCommand: "OUTP OFF",

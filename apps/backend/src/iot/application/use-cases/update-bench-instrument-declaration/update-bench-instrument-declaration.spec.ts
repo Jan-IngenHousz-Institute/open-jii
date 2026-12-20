@@ -52,7 +52,7 @@ describe("UpdateBenchInstrumentDeclarationUseCase", () => {
     await testApp.teardown();
   });
 
-  it.each(["owner", "admin"] as const)(
+  it.each<"owner" | "admin">(["owner", "admin"])(
     "stores an %s's change as the next revision",
     async (role) => {
       const manager = await testApp.createTestUser({ name: "Lab Manager" });

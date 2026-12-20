@@ -4,7 +4,7 @@ import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
 import type { MockTransport } from "../../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../../driver/testing/mock-transport.ts";
 import { identityMatches } from "../interface.ts";
-import type { BenchInstrumentDeclaration } from "./declaration.ts";
+import type { BenchInstrumentDeclaration, DeclaredLineEnding } from "./declaration.ts";
 import { DeclaredBenchInstrument } from "./instrument.ts";
 
 const LAMP_SUPPLY: BenchInstrumentDeclaration = {
@@ -68,10 +68,10 @@ describe("DeclaredBenchInstrument", () => {
       expect(transport.send).toHaveBeenCalledWith("*IDN?\r\n");
     });
 
-    it.each([
+    it.each<[DeclaredLineEnding, string]>([
       ["lf", "*IDN?\n"],
       ["cr", "*IDN?\r"],
-    ] as const)("ends every command with %s when declared", async (lineEnding, sent) => {
+    ])("ends every command with %s when declared", async (lineEnding, sent) => {
       const transport = replying({ [sent]: IDN_REPLY });
       const instrument = await connected(transport, { ...LAMP_SUPPLY, lineEnding });
 
