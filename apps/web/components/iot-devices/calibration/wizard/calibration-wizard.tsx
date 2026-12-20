@@ -4,6 +4,7 @@ import { CalibrationDevicePicker } from "@/components/calibrations/calibration-d
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
+import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
@@ -28,7 +29,13 @@ import type {
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { IDeviceDriver } from "@repo/iot";
-import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
+import {
+  AMBIT_COMMANDS,
+  AmbitDriver,
+  canWriteCalibration,
+  isSensorFamily,
+  writeCalibrationBlocks,
+} from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { WizardStepIndicator } from "@repo/ui/components/wizard-step-indicator";
@@ -44,6 +51,7 @@ import { CalibrationLiveSeries } from "./calibration-live-series";
 import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
+import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
 import { CalibrationWizardActions } from "./calibration-wizard-actions";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
@@ -87,12 +95,20 @@ interface CalibrationWizardProps {
   onClose: () => void;
 }
 
-/** A device that does not answer leaves postInfo out rather than failing a write that succeeded. */
+/**
+ * A device that does not answer leaves postInfo out rather than failing a write that succeeded.
+ * An Ambit's state comes from the dump the write's readback printed, so the write costs it no
+ * second restart.
+ */
 async function readPostWriteInfo(
   driver: IDeviceDriver,
+  bootDump: string | undefined,
 ): Promise<Record<string, unknown> | undefined> {
-  if (!driver.getDeviceIdentity) return undefined;
   try {
+    if (driver instanceof AmbitDriver) {
+      return { ...(await driver.readDeviceState(bootDump)) };
+    }
+    if (!driver.getDeviceIdentity) return undefined;
     const identity = await driver.getDeviceIdentity();
     return { ...identity.raw };
   } catch {
@@ -159,6 +175,8 @@ export function CalibrationWizard({
     family,
     serialNumber ?? null,
   );
+  // A write-only session creates no run, so there is no state before it to record.
+  const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
 
   // Told which device, or left to find out. A bench asks the port and holds the answer
   // against the fleet; the query is already in cache from the page that opened this.
@@ -185,6 +203,10 @@ export function CalibrationWizard({
 
   const connection = capture.connection;
   const hasDefinition = definition.data !== undefined;
+  const configurationRead = storedConfiguration.read;
+  // The record before the session is the unit's whole configuration, so it waits for it.
+  const isConfigurationUnread =
+    configurationRead.kind === "reading" || configurationRead.kind === "failed";
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -225,7 +247,10 @@ export function CalibrationWizard({
         skippedSeries: notRun.length > 0 ? notRun : undefined,
         firmwareVersion: version?.success === true ? version.data : undefined,
         reportedSerial,
-        preInfo: { ...connection.identity.raw },
+        preInfo:
+          configurationRead.kind === "read"
+            ? { ...configurationRead.state }
+            : { ...connection.identity.raw },
         instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
       });
       setRun(created);
@@ -360,15 +385,20 @@ export function CalibrationWizard({
     setIsWriting(true);
     setWriteError(null);
     try {
+      let bootDump: string | undefined;
+      const keepBootDump = (command: string, reply: unknown) => {
+        if (command === AMBIT_COMMANDS.REBOOT && typeof reply === "string") bootDump = reply;
+      };
       const results = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
         applied.blocks,
+        { onSharedReadback: keepBootDump },
       );
       setWriteResults(results);
 
       // Read before the check starts: a check is operator-paced and the tab may not outlive it.
-      const state = await readPostWriteInfo(connection.driver);
+      const state = await readPostWriteInfo(connection.driver, bootDump);
       setPostInfo(state);
       const recorded = await recordWrite(results, state);
 
@@ -547,6 +577,10 @@ export function CalibrationWizard({
           onConnect={capture.connect}
           onDisconnect={capture.disconnect}
         />
+        <CalibrationStoredConfiguration
+          read={configurationRead}
+          onRetry={storedConfiguration.retry}
+        />
         {isUnitUnnamed && renderDeviceChoice()}
       </div>
     );
@@ -569,7 +603,9 @@ export function CalibrationWizard({
             type="button"
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
-              isWriteOnly ? connection === undefined : !capture.canStart || runDeviceId === null
+              isWriteOnly
+                ? connection === undefined
+                : !capture.canStart || runDeviceId === null || isConfigurationUnread
             }
           >
             {t("iot.calibration.cta.next")}
