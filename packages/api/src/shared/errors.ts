@@ -12,6 +12,12 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
+/** The values of a `UNIT_NAME_MISMATCH`: the unit read back another name than the one written. */
+export const zUnitNameMismatchDetails = z.object({
+  registeredName: z.string(),
+  unitName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -21,6 +27,7 @@ export const zUnitMismatchDetails = z.object({
  */
 export const REASON_CODES = {
   UNIT_MISMATCH: zUnitMismatchDetails,
+  UNIT_NAME_MISMATCH: zUnitNameMismatchDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

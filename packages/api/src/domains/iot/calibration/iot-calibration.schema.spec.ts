@@ -486,6 +486,34 @@ describe("zCreateCalibrationRunBody", () => {
       expect(result.success).toBe(false);
     });
   });
+
+  describe("unit name", () => {
+    it("carries the name before and after the write", () => {
+      const unitName = { before: "AmbitV003", after: "Ambit 07" };
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), unitName });
+
+      expect(result.data?.unitName).toEqual(unitName);
+    });
+
+    it("carries a unit that reported no name before the write", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        unitName: { before: null, after: "Ambit 07" },
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("refuses a write without the name read back", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        unitName: { before: "AmbitV003" },
+      });
+
+      expect(result.success).toBe(false);
+    });
+  });
 });
 
 describe("zCreateExternalCalibrationRunBody", () => {

@@ -42,6 +42,10 @@ export const zRigInstrument = z.union([zDutInstrument, zAuxiliaryInstrument]);
 const SETPOINT_PLACEHOLDER = /\{value(?:\.[a-zA-Z0-9_]+)?\}/;
 const KEYED_SETPOINT_PLACEHOLDER = /\{value\.[a-zA-Z0-9_]+\}/;
 
+// A command to the device under test may carry the name its record holds; the same
+// interpreter resolves it.
+const DEVICE_NAME_PLACEHOLDER = "{device.name}";
+
 const zSetpointValue = z.union([
   z.number().finite(),
   z.string().min(1).max(64),
@@ -327,6 +331,16 @@ export const zCaptureProcedure = z
                 code: z.ZodIssueCode.custom,
                 message: `Protocol "${read.protocol}" is not declared in the procedure`,
                 path: [phase, stepIndex, "read", readIndex, "protocol"],
+              });
+            }
+
+            // Bench instruments are bound to their roles by the name they report, so a
+            // rename would break the rig.
+            if (read.instrument !== DUT_ROLE && read.command?.includes(DEVICE_NAME_PLACEHOLDER)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `Only a command to the "${DUT_ROLE}" instrument may carry ${DEVICE_NAME_PLACEHOLDER}`,
+                path: [phase, stepIndex, "read", readIndex, "command"],
               });
             }
 

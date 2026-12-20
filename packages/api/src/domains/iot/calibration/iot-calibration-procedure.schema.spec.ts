@@ -715,6 +715,48 @@ describe("zCaptureProcedure", () => {
       ]);
     });
 
+    it("accepts the device's name in a command to the device under test", () => {
+      const result = zCaptureProcedure.safeParse({
+        instruments: [{ role: "dut" }],
+        steps: [
+          {
+            kind: "read",
+            series: "unit_name",
+            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+          },
+        ],
+      });
+      expect(result.success, result.success ? "" : JSON.stringify(result.error.issues)).toBe(true);
+    });
+
+    // A bench instrument is bound to its role by the name it reports.
+    it.each([
+      ["a read step", "steps"],
+      ["the verify phase", "verify"],
+    ])("rejects the device's name in a command to a bench instrument in %s", (_case, phase) => {
+      const naming = {
+        kind: "read",
+        series: "ref_name",
+        read: [{ instrument: "par_ref", command: "set_name,{device.name}", as: "name" }],
+      };
+      const result = zCaptureProcedure.safeParse({
+        instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF" }],
+        steps:
+          phase === "steps"
+            ? [naming]
+            : [{ kind: "operator", prompt: "Aim the lamp at the reference" }],
+        ...(phase === "verify" ? { verify: [naming] } : {}),
+      });
+      expect(result.success).toBe(false);
+      expect(result.success ? [] : result.error.issues.map((issue) => issue.path)).toContainEqual([
+        phase,
+        0,
+        "read",
+        0,
+        "command",
+      ]);
+    });
+
     // Outside a sweep there is no setpoint, so the device would be sent the braces themselves.
     it("rejects a setpoint placeholder in a read step's command", () => {
       const result = zCaptureProcedure.safeParse({

@@ -330,6 +330,19 @@ export const zRecordedBenchInstrumentList = z
   .array(zRecordedBenchInstrument)
   .max(MAX_RIG_INSTRUMENTS);
 
+/** Ample for either family's firmware limit, which the bench checks before it writes. */
+const UNIT_NAME_MAX_LENGTH = 64;
+
+/**
+ * What the unit was called before the run wrote the device's name onto it, and what it read
+ * back after. Evidence only: the device a run is recorded against is never found by name.
+ */
+export const zUnitNameWrite = z.object({
+  // Null when the unit reported no name.
+  before: z.string().max(UNIT_NAME_MAX_LENGTH).nullable(),
+  after: z.string().max(UNIT_NAME_MAX_LENGTH),
+});
+
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
@@ -341,6 +354,7 @@ export const zCalibrationRun = z.object({
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
   instruments: zRecordedBenchInstrumentList.nullable(),
+  unitName: zUnitNameWrite.nullable(),
   preInfo: zInfoRecord.nullable(),
   postInfo: zInfoRecord.nullable(),
   firmwareVersion: z.string().nullable(),
@@ -399,6 +413,7 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   reportedSerial: zReportedSerial.optional(),
   skippedSeries: zSkippedSeriesList.optional(),
   instruments: zRecordedBenchInstrumentList.optional(),
+  unitName: zUnitNameWrite.optional(),
 });
 
 /**
@@ -701,6 +716,7 @@ export type CalibrationRunPayload = z.infer<typeof zCalibrationRunPayload>;
 export type CalibrationRun = z.infer<typeof zCalibrationRun>;
 export type CalibrationRunDetail = z.infer<typeof zCalibrationRunDetail>;
 export type CreateCalibrationRunBody = z.infer<typeof zCreateCalibrationRunBody>;
+export type UnitNameWrite = z.infer<typeof zUnitNameWrite>;
 export type CreateExternalCalibrationRunBody = z.infer<typeof zCreateExternalCalibrationRunBody>;
 export type ReportDeviceCalibrationWriteBody = z.infer<typeof zReportDeviceCalibrationWriteBody>;
 export type DeviceCalibration = z.infer<typeof zDeviceCalibration>;

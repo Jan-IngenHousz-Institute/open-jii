@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { REASON_CODES, isReasonCode, zUnitMismatchDetails } from "./errors.ts";
+import {
+  REASON_CODES,
+  isReasonCode,
+  zUnitMismatchDetails,
+  zUnitNameMismatchDetails,
+} from "./errors.ts";
 
 describe("REASON_CODES", () => {
   it("lists UNIT_MISMATCH with its values schema", () => {
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+  });
+});
+
+describe("zUnitNameMismatchDetails", () => {
+  it("is listed, with both names", () => {
+    expect(REASON_CODES.UNIT_NAME_MISMATCH).toBe(zUnitNameMismatchDetails);
+    expect(
+      zUnitNameMismatchDetails.safeParse({ registeredName: "Ambit 07", unitName: "Ambit 0" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses values without the name the unit read back", () => {
+    expect(zUnitNameMismatchDetails.safeParse({ registeredName: "Ambit 07" }).success).toBe(false);
   });
 });
 
