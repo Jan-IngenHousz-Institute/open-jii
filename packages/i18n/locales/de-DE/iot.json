@@ -866,7 +866,8 @@
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
-        "unitNamed": "Meldet {{serial}}"
+        "unitNamed": "Meldet {{serial}}",
+        "runsVersion": "Diese Einheit verwendet Version {{version}}."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",
@@ -1003,7 +1004,7 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Wählen Sie Neue Version, um sie in einem Entwurf der nächsten Version zu ändern.",
         "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können die Kalibrierung zwischen ihnen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
         "draftBadge": "Entwurf",
         "verifyOptional": "optional",
@@ -1020,7 +1021,10 @@
         "releaseSuccess": "Kalibrierung festgeschrieben",
         "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
         "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
-        "problemStep": "Schritt {{position}}"
+        "problemStep": "Schritt {{position}}",
+        "draftNext": "Version {{version}} ist ein Entwurf. Am Messplatz ausführen auf dieser Seite probiert Version {{version}} als Testlauf aus. Kalibrieren auf einem Gerät verwendet weiter Version {{released}}, bis Sie die neue Version festschreiben.",
+        "newVersion": "Neue Version",
+        "newVersionSuccess": "Version {{version}} ist als Entwurf geöffnet"
       },
       "rig": {
         "hint": "Jedes Instrument belegt am Messplatz einen eigenen seriellen Anschluss. Eine Rolle umzubenennen benennt sie in jedem Schritt um, der sie verwendet.",
@@ -1168,7 +1172,13 @@
       "trial": {
         "action": "Am Messplatz ausführen",
         "title": "Kalibrierung ausführen",
-        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben."
+        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben.",
+        "chooseTitle": "Was soll laufen?",
+        "chooseHint": "Version {{version}} ist ein Entwurf. Probieren Sie sie als Testlauf aus, oder kalibrieren Sie mit einer festgeschriebenen Version.",
+        "draftOption": "Der Entwurf, Version {{version}}",
+        "draftOptionHint": "Ein Testlauf. Seine Anpassung wird angezeigt, kann aber nicht freigegeben oder auf das Gerät geschrieben werden.",
+        "releasedOption": "Die festgeschriebene Version, die zur Einheit passt",
+        "releasedOptionHint": "Version {{version}} oder eine frühere, je nach Firmware der Einheit. Ihre Läufe können freigegeben und geschrieben werden."
       },
       "produces": {
         "hint": "Ein Block wird als Einheit auf ein Gerät geschrieben und als Einheit geprüft. Die Namen, die die Plattform schreiben kann, werden hier angeboten; Min und Max sind die Werte, gegen die eine Anpassung bei der Prüfung geprüft wird.",
@@ -1211,7 +1221,6 @@
         "leaveEditor": "Tab rückt ein. Esc und dann Tab verlassen das Skript."
       },
       "sidebar": {
-        "version": "Version",
         "id": "Kalibrierungs-ID",
         "title": "Details",
         "family": "Gerätefamilie",
@@ -1223,7 +1232,9 @@
         "saved": "Kalibrierung aktualisiert",
         "waiting": "Wartezeit pro Durchlauf",
         "waitingValue": "{{duration}}",
-        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners"
+        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners",
+        "newestFirmware": "Neueste Firmware",
+        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Einheit speichern."
       },
       "seam": {
         "produces": "Die Aufnahme erfasst",
@@ -1275,6 +1286,15 @@
         "numbers": "Zahlen durch Kommas getrennt, höchstens {{max}}.",
         "points": "Punkte durch Kommas getrennt, höchstens {{max}}.",
         "wholeNumber": "Muss eine ganze Zahl sein."
+      },
+      "versions": {
+        "title": "Versionen",
+        "released": "Am {{date}} von {{name}} festgeschrieben",
+        "appliesTo": "Gilt für {{range}}",
+        "ranges": "Kalibrieren auf einem Gerät verwendet die neueste festgeschriebene Version, die zur Firmware der Einheit passt: {{ranges, list(type: unit)}}.",
+        "rangeOf": "Version {{version}} für {{range}}",
+        "dialogTitle": "Version {{version}}",
+        "readOnly": "Eine festgeschriebene Version ist schreibgeschützt. Die Läufe, die sie aufgezeichnet haben, stützen sich weiter darauf."
       }
     },
     "workbookBar": {

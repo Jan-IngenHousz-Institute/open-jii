@@ -866,7 +866,8 @@
         "unitConfirmed": "Serial {{serial}} matches this device's record.",
         "wrongUnit": "This unit reports serial {{reported}}, but this device is registered as {{expected}}. Coefficients would go to the wrong unit, so the run cannot start.",
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
-        "unitNamed": "Reports {{serial}}"
+        "unitNamed": "Reports {{serial}}",
+        "runsVersion": "This unit runs version {{version}}."
       },
       "prompt": {
         "confirmLabel": "Type {{token}} to continue",
@@ -1003,7 +1004,7 @@
         "notWritable": "The platform has no console command for {{coefficients}}. A run producing these is recorded, but they never reach the device.",
         "describePlaceholder": "Say what this bench measures and against what.",
         "readOnly": "You can read this calibration but not change it. Duplicate it to make a copy of your own that you can change.",
-        "released": "This calibration was released on {{date}} by {{name}}. Runs rely on it, so it can no longer be edited. Duplicate it to take the procedure into a new one.",
+        "released": "This calibration was released on {{date}} by {{name}}. Runs rely on it, so it can no longer be edited. Select New version to change it in a draft of the next version.",
         "draft": "This calibration is a draft. Runs at the bench are test runs, and you can keep editing it between them. Release it when it works, and later runs rely on it.",
         "draftBadge": "Draft",
         "verifyOptional": "optional",
@@ -1020,7 +1021,10 @@
         "releaseSuccess": "Calibration released",
         "notSaving_one": "Not saving: 1 problem. The values marked in red say why.",
         "notSaving_other": "Not saving: {{count}} problems. The values marked in red say why.",
-        "problemStep": "step {{position}}"
+        "problemStep": "step {{position}}",
+        "draftNext": "Version {{version}} is a draft. Run at the bench on this page tries version {{version}} as a test run. Calibrate on a device keeps using version {{released}} until you release it.",
+        "newVersion": "New version",
+        "newVersionSuccess": "Version {{version}} is open as a draft"
       },
       "rig": {
         "hint": "Each instrument takes a serial port of its own at the bench. Renaming a role renames it in every step that uses it.",
@@ -1168,7 +1172,13 @@
       "trial": {
         "action": "Run at the bench",
         "title": "Run a calibration",
-        "noDevices": "No device of this family is registered to you. Register one to try this procedure at the bench."
+        "noDevices": "No device of this family is registered to you. Register one to try this procedure at the bench.",
+        "chooseTitle": "What to run",
+        "chooseHint": "Version {{version}} is a draft. Try it as a test run, or calibrate with a released version.",
+        "draftOption": "The draft, version {{version}}",
+        "draftOptionHint": "A test run. Its fit is shown, but it cannot be approved or written to the device.",
+        "releasedOption": "The released version that fits the unit",
+        "releasedOptionHint": "Version {{version}} or an earlier one, whichever fits the unit's firmware. Its runs can be approved and written."
       },
       "produces": {
         "hint": "A block is written to a device as one unit and reviewed as one. The names the platform can write are offered here; min and max are what a fit is flagged against at review.",
@@ -1211,7 +1221,6 @@
         "leaveEditor": "Tab indents. Press Esc, then Tab, to move on from the script."
       },
       "sidebar": {
-        "version": "Version",
         "id": "Calibration ID",
         "title": "Details",
         "family": "Device family",
@@ -1223,7 +1232,9 @@
         "saved": "Calibration updated",
         "waiting": "Waiting per run",
         "waitingValue": "{{duration}}",
-        "waitingValueOperator": "{{duration}}, plus the operator's steps"
+        "waitingValueOperator": "{{duration}}, plus the operator's steps",
+        "newestFirmware": "Newest firmware",
+        "newestFirmwareHint": "A run is refused above this. Newer firmware may store its coefficients in another unit."
       },
       "seam": {
         "produces": "The capture records",
@@ -1275,6 +1286,15 @@
         "numbers": "Numbers separated by commas, at most {{max}}.",
         "points": "Points separated by commas, at most {{max}}.",
         "wholeNumber": "Must be a whole number."
+      },
+      "versions": {
+        "title": "Versions",
+        "released": "Released on {{date}} by {{name}}",
+        "appliesTo": "Applies to {{range}}",
+        "ranges": "Calibrate on a device runs the latest released version that fits the unit's firmware: {{ranges, list(type: unit)}}.",
+        "rangeOf": "version {{version}} for {{range}}",
+        "dialogTitle": "Version {{version}}",
+        "readOnly": "A released version is read only. The runs that recorded it keep relying on it."
       }
     },
     "workbookBar": {

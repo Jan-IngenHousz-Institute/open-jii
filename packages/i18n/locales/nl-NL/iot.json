@@ -866,7 +866,8 @@
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
-        "unitNamed": "Meldt {{serial}}"
+        "unitNamed": "Meldt {{serial}}",
+        "runsVersion": "Deze unit gebruikt versie {{version}}."
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",
@@ -1003,7 +1004,7 @@
         "notWritable": "Het platform heeft geen console-opdracht voor {{coefficients}}. Een run wordt vastgelegd, maar deze waarden bereiken het apparaat nooit.",
         "describePlaceholder": "Beschrijf wat deze opstelling meet en waartegen.",
         "readOnly": "Je kunt deze kalibratie lezen maar niet wijzigen. Dupliceer haar om een eigen kopie te maken die je wel kunt wijzigen.",
-        "released": "Deze kalibratie is op {{date}} vrijgegeven door {{name}}. Runs steunen erop, dus ze kan niet meer worden gewijzigd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
+        "released": "Deze kalibratie is op {{date}} vrijgegeven door {{name}}. Runs steunen erop, dus ze kan niet meer worden gewijzigd. Kies Nieuwe versie om haar te wijzigen in een concept van de volgende versie.",
         "draft": "Deze kalibratie is een concept. Runs aan de meetbank zijn testruns, en je kunt haar tussendoor blijven bewerken. Geef haar vrij zodra ze werkt, dan steunen latere runs erop.",
         "draftBadge": "Concept",
         "verifyOptional": "optioneel",
@@ -1020,7 +1021,10 @@
         "releaseSuccess": "Kalibratie vrijgegeven",
         "notSaving_one": "Wordt niet opgeslagen: 1 probleem. De rood gemarkeerde waarden zeggen waarom.",
         "notSaving_other": "Wordt niet opgeslagen: {{count}} problemen. De rood gemarkeerde waarden zeggen waarom.",
-        "problemStep": "stap {{position}}"
+        "problemStep": "stap {{position}}",
+        "draftNext": "Versie {{version}} is een concept. Uitvoeren aan de meetbank op deze pagina probeert versie {{version}} als testrun. Kalibreren op een apparaat blijft versie {{released}} gebruiken tot je de nieuwe versie vrijgeeft.",
+        "newVersion": "Nieuwe versie",
+        "newVersionSuccess": "Versie {{version}} staat open als concept"
       },
       "rig": {
         "hint": "Elk instrument krijgt aan de meetbank een eigen seriële poort. Een rol hernoemen hernoemt die in elke stap die hem gebruikt.",
@@ -1168,7 +1172,13 @@
       "trial": {
         "action": "Uitvoeren aan de meetbank",
         "title": "Kalibratie uitvoeren",
-        "noDevices": "Er is geen apparaat van deze familie op uw naam geregistreerd. Registreer er een om deze procedure aan de meetbank te proberen."
+        "noDevices": "Er is geen apparaat van deze familie op uw naam geregistreerd. Registreer er een om deze procedure aan de meetbank te proberen.",
+        "chooseTitle": "Wat wil je uitvoeren?",
+        "chooseHint": "Versie {{version}} is een concept. Probeer haar als testrun, of kalibreer met een vrijgegeven versie.",
+        "draftOption": "Het concept, versie {{version}}",
+        "draftOptionHint": "Een testrun. De fit wordt getoond, maar kan niet worden goedgekeurd of naar het apparaat geschreven.",
+        "releasedOption": "De vrijgegeven versie die bij de unit past",
+        "releasedOptionHint": "Versie {{version}} of een eerdere, afhankelijk van de firmware van de unit. Haar runs kunnen worden goedgekeurd en geschreven."
       },
       "produces": {
         "hint": "Een blok wordt als geheel naar een apparaat geschreven en als geheel beoordeeld. De namen die het platform kan schrijven worden hier aangeboden; min en max zijn waartegen een fit bij de beoordeling wordt afgezet.",
@@ -1211,7 +1221,6 @@
         "leaveEditor": "Tab springt in. Druk op Esc en dan Tab om het script te verlaten."
       },
       "sidebar": {
-        "version": "Versie",
         "id": "Kalibratie-ID",
         "title": "Details",
         "family": "Apparaatfamilie",
@@ -1223,7 +1232,9 @@
         "saved": "Kalibratie bijgewerkt",
         "waiting": "Wachttijd per run",
         "waitingValue": "{{duration}}",
-        "waitingValueOperator": "{{duration}}, plus de stappen van de operator"
+        "waitingValueOperator": "{{duration}}, plus de stappen van de operator",
+        "newestFirmware": "Nieuwste firmware",
+        "newestFirmwareHint": "Daarboven wordt een meting geweigerd. Nieuwere firmware kan haar coëfficiënten in een andere eenheid opslaan."
       },
       "seam": {
         "produces": "De opname legt vast",
@@ -1275,6 +1286,15 @@
         "numbers": "Getallen gescheiden door komma's, hoogstens {{max}}.",
         "points": "Punten gescheiden door komma's, hoogstens {{max}}.",
         "wholeNumber": "Moet een geheel getal zijn."
+      },
+      "versions": {
+        "title": "Versies",
+        "released": "Vrijgegeven op {{date}} door {{name}}",
+        "appliesTo": "Geldt voor {{range}}",
+        "ranges": "Kalibreren op een apparaat gebruikt de nieuwste vrijgegeven versie die bij de firmware van de unit past: {{ranges, list(type: unit)}}.",
+        "rangeOf": "versie {{version}} voor {{range}}",
+        "dialogTitle": "Versie {{version}}",
+        "readOnly": "Een vrijgegeven versie is alleen-lezen. De runs die haar hebben vastgelegd, blijven erop steunen."
       }
     },
     "workbookBar": {
