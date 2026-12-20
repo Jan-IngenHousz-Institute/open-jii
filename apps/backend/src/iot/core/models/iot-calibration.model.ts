@@ -11,6 +11,7 @@ import {
   zCalibrationRunParams,
   zCalibrationRunPayload,
   zCalibrationWriteResults,
+  zRecordedBenchInstrumentList,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, calibrationRuns, deviceCalibrations } from "@repo/database";
@@ -44,6 +45,7 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
   params: zCalibrationRunParams.nullable(),
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
   preInfo: z.record(z.string(), z.unknown()).nullable(),
   postInfo: z.record(z.string(), z.unknown()).nullable(),
 });

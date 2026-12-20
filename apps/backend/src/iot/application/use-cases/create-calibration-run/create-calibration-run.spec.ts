@@ -196,6 +196,31 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(result.value.skippedSeries).toEqual(skippedSeries);
   });
 
+  it("records the bench instruments the run used, and a role it went without", async () => {
+    const instruments = [
+      {
+        role: "par_ref",
+        connected: true,
+        model: "minipar-reference",
+        identityLine: "MiniPAR,1.1,1.05 | NoName",
+        acceptedByOperator: true,
+      },
+      { role: "emit_ref", connected: false },
+    ];
+
+    const result = await run({ instruments });
+
+    assertSuccess(result);
+    expect(result.value.instruments).toEqual(instruments);
+  });
+
+  it("records no bench instruments for a run that sent none", async () => {
+    const result = await run();
+
+    assertSuccess(result);
+    expect(result.value.instruments).toBeNull();
+  });
+
   // A definition with runs cannot be edited, so this record is the only place the
   // failing line ever appears to the script's author.
   it("keeps the script's traceback with a failed run", async () => {

@@ -272,6 +272,51 @@ describe("IotCalibrationRunController", () => {
       expect(single.body.params).toBeNull();
     });
 
+    it("returns the bench instruments a run recorded, with the run and in the list (200)", async () => {
+      const instruments = [
+        {
+          role: "lamp",
+          connected: true,
+          model: "kiprim-dc",
+          identityLine: "KIPRIM,DC310S,25011669,FV:V5.2.0",
+          acceptedByOperator: false,
+        },
+        { role: "par_ref", connected: false },
+      ];
+
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, instruments })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.instruments).toEqual(instruments);
+
+      const list: SuperTestResponse<CalibrationRun[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(list.body[0].instruments).toEqual(instruments);
+    });
+
+    it("returns 400 for a connected bench instrument without its identity line", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({
+          definitionId,
+          payload: PAYLOAD,
+          instruments: [
+            { role: "lamp", connected: true, model: "kiprim-dc", acceptedByOperator: false },
+          ],
+        })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
     it("approves a run into the device's active calibration (201)", async () => {
       const run = await createRun(definitionId);
 
