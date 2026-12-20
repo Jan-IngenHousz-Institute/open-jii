@@ -231,6 +231,7 @@ export function CalibrationWizard({
     ? null
     : (latest.error ??
       (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null));
+
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
