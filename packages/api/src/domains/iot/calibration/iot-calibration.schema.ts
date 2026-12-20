@@ -361,7 +361,7 @@ export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationW
 /**
  * What one block's replies may hold together. An Ambit's read-back is its whole boot dump,
  * and every block it verifies keeps a copy, so the cap is sized to that dump with room to
- * spare. A browser cuts a longer reply to fit before it reports the write.
+ * spare. A client cuts a longer reply to fit, so the write is still recorded.
  */
 export const BLOCK_REPLIES_MAX_CHARS = 16_384;
 
