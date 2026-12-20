@@ -128,10 +128,13 @@ session** and **After the write**. For an Ambit, that is the configuration the
 unit holds: its MAC as the unit prints it on restart, its firmware build, its
 name, the stored coefficients and the MLX coefficients, the actinic curve, the
 baseline and the spectral calibration. Firmware older than the spectral
-calibration command shows it as **Not reported by this firmware**. A unit that
-stopped before it reported everything keeps what it did print, and that side is
-marked incomplete. The state after the write comes from the restart that
-confirms the write, so writing costs the unit no second restart.
+calibration command shows it as **Not reported by this firmware**. Where part of
+the configuration could not be read, that side keeps what was read and is marked
+incomplete. The state after the write comes from the restart that confirms the
+write, so writing costs the unit no second restart. A unit that does not come
+back from that restart is not restarted again, and the session then shows no
+state after the write.
+
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but never written offers **Write to
 device**, so you can write it later from the bench.
