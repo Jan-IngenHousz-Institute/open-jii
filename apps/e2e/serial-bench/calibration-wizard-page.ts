@@ -47,6 +47,38 @@ export class CalibrationWizardPage {
     return sessions.filter({ hasText: "Approved" }).count();
   }
 
+  /** Opens a bench sitting of one procedure, where each unit is named at the bench rather than beforehand. */
+  async openSitting(definitionId: string): Promise<void> {
+    await this.page.goto(`/${locale}/platform/calibrations/${definitionId}/run`);
+    await dismissCookieBanner(this.page);
+  }
+
+  /** Names the device a unit is recorded against when its port reported no registered serial. */
+  async nameDevice(deviceName: string): Promise<void> {
+    await expect(this.page.getByText("Which device is this?")).toBeVisible({ timeout: 15_000 });
+    await this.page.getByRole("radio", { name: deviceName }).check();
+  }
+
+  /** From a sitting's recorded unit, reviews the runs measured so far. */
+  async reviewSitting(runs: number): Promise<void> {
+    const label = runs === 1 ? "Review 1 run" : `Review ${String(runs)} runs`;
+    await this.page.getByRole("button", { name: label }).click({ timeout: PROMPT_TIMEOUT_MS });
+  }
+
+  /** Approves the computed run for a family the platform cannot write to, and finishes on the record. */
+  async approveOnRecord(blocks: number): Promise<void> {
+    await expect(this.page.getByText("Quality gates passed")).toHaveCount(blocks, {
+      timeout: 60_000,
+    });
+    await this.page.getByRole("button", { name: "Approve" }).click();
+    await this.page.getByRole("button", { name: "Finish without writing" }).click();
+    await expect(
+      this.page.getByText(
+        "The calibration is in force on record. The platform cannot write coefficients to this device family.",
+      ),
+    ).toBeVisible();
+  }
+
   /** Opens the wizard from the Calibration tab and picks the procedure. */
   async start(procedure: RegExp): Promise<void> {
     await this.page.getByRole("button", { name: "Calibrate" }).click();
