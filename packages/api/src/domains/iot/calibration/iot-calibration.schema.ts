@@ -87,6 +87,11 @@ export const zReportedFirmwareVersion = z
   .max(32)
   .regex(/^\d+(\.\d+){1,2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$/);
 
+const FIRMWARE_RANGE_ORDER = {
+  message: "The newest firmware must not be below the oldest",
+  path: ["maxFirmwareVersion"],
+};
+
 // Whether an array holds integers is the output schema's call, checked against its spec.
 export const zCoefficientValue = z.union([z.number().finite(), z.array(z.number().finite())]);
 
@@ -156,6 +161,8 @@ export const zCalibrationDefinition = z.object({
   outputSchema: zCalibrationOutputSchema,
   // Older firmware is refused: unknown commands would produce numbers that look like data.
   minFirmwareVersion: zFirmwareVersion.nullable(),
+  /** Null is open-ended; newer firmware may store coefficients in another unit. */
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
   organizationId: z.string().guid().nullable(),
   /** Absent for a personal workspace, which is not a name anyone should be shown. */
   organizationName: z.string().nullish(),
@@ -192,23 +199,27 @@ export const zCalibrationDefinitionSummary = zCalibrationDefinition
     script: true,
     outputSchema: true,
     minFirmwareVersion: true,
+    maxFirmwareVersion: true,
   })
   .extend(zCalibrationReleaseState.shape);
 
 export const zCalibrationDefinitionList = z.array(zCalibrationDefinitionSummary);
 
-export const zCreateCalibrationDefinitionBody = z.object({
-  family: zCalibrationFamily,
-  name: z.string().trim().min(1).max(255),
-  description: z.string().max(2000).optional(),
-  captureProcedure: zCaptureProcedure,
-  // 1 MB, matching the macro sandbox's handler-side script limit.
-  script: z.string().min(1).max(1_000_000),
-  outputSchema: zCalibrationOutputSchema,
-  minFirmwareVersion: zFirmwareVersion.optional(),
-  // Defaults to the creator's personal org; the caller must be a member.
-  organizationId: z.string().guid().optional(),
-});
+export const zCreateCalibrationDefinitionBody = z
+  .object({
+    family: zCalibrationFamily,
+    name: z.string().trim().min(1).max(255),
+    description: z.string().max(2000).optional(),
+    captureProcedure: zCaptureProcedure,
+    // 1 MB, matching the macro sandbox's handler-side script limit.
+    script: z.string().min(1).max(1_000_000),
+    outputSchema: zCalibrationOutputSchema,
+    minFirmwareVersion: zFirmwareVersion.optional(),
+    maxFirmwareVersion: zFirmwareVersion.optional(),
+    // Defaults to the creator's personal org; the caller must be a member.
+    organizationId: z.string().guid().optional(),
+  })
+  .refine(isFirmwareRangeOrdered, FIRMWARE_RANGE_ORDER);
 
 /**
  * Everything is editable while the definition is a draft, which is the guard the use case
@@ -216,15 +227,18 @@ export const zCreateCalibrationDefinitionBody = z.object({
  * and writable coefficients the rest is checked against, and it only binds at run time,
  * where the device's own type has to match it.
  */
-export const zUpdateCalibrationDefinitionBody = z.object({
-  family: zCalibrationFamily.optional(),
-  name: z.string().trim().min(1).max(255).optional(),
-  description: z.string().max(2000).nullable().optional(),
-  captureProcedure: zCaptureProcedure.optional(),
-  script: z.string().min(1).max(1_000_000).optional(),
-  outputSchema: zCalibrationOutputSchema.optional(),
-  minFirmwareVersion: zFirmwareVersion.nullable().optional(),
-});
+export const zUpdateCalibrationDefinitionBody = z
+  .object({
+    family: zCalibrationFamily.optional(),
+    name: z.string().trim().min(1).max(255).optional(),
+    description: z.string().max(2000).nullable().optional(),
+    captureProcedure: zCaptureProcedure.optional(),
+    script: z.string().min(1).max(1_000_000).optional(),
+    outputSchema: zCalibrationOutputSchema.optional(),
+    minFirmwareVersion: zFirmwareVersion.nullable().optional(),
+    maxFirmwareVersion: zFirmwareVersion.nullable().optional(),
+  })
+  .refine(isFirmwareRangeOrdered, FIRMWARE_RANGE_ORDER);
 
 export const zCalibrationDefinitionPathParam = z.object({
   definitionId: z.string().guid(),
@@ -245,8 +259,31 @@ export const zCalibrationDefinitionVersion = z.object({
   script: z.string(),
   outputSchema: zCalibrationOutputSchema,
   minFirmwareVersion: zFirmwareVersion.nullable(),
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
   createdBy: z.string().guid(),
   createdAt: z.string().datetime(),
+});
+
+/** A released version as the calibration's list of versions shows it: who, when, and for which firmware. */
+export const zCalibrationDefinitionVersionSummary = zCalibrationDefinitionVersion.omit({
+  captureProcedure: true,
+  script: true,
+  outputSchema: true,
+});
+
+export const zCalibrationDefinitionVersionList = z.array(zCalibrationDefinitionVersionSummary);
+
+export const zCalibrationDefinitionVersionPathParam = zCalibrationDefinitionPathParam.extend({
+  /** A path carries text, so the number is read from it. */
+  version: z.coerce.number().int().positive(),
+});
+
+/**
+ * The firmware the unit reported, as it reported it. Without one the latest released version
+ * answers, which is the rig to show before the unit has said anything.
+ */
+export const zCalibrationVersionForFirmwareQuery = zCalibrationDefinitionPathParam.extend({
+  firmware: zReportedFirmwareVersion.optional(),
 });
 
 /**
@@ -305,7 +342,8 @@ export const zSkippedSeriesList = z.array(zSkippedSeries).max(MAX_PROCEDURE_STEP
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
-  definitionVersion: z.number().int().positive(),
+  /** The number of the released version the run recorded; null for a test run. */
+  definitionVersion: z.number().int().positive().nullable(),
   /** Null for a test run, which ran a draft and cannot be approved. */
   definitionVersionId: z.string().guid().nullable(),
   deviceId: z.string().guid(),
@@ -344,6 +382,11 @@ export const zCalibrationRunParams = z.record(
 
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
+  /**
+   * The released version to run, as the version route picked it for the unit's firmware.
+   * Without one, a draft runs as a test run and a released calibration runs its latest version.
+   */
+  definitionVersion: z.number().int().positive().optional(),
   payload: zCalibrationRunPayload,
   params: zCalibrationRunParams.optional(),
   preInfo: zInfoRecord.optional(),
@@ -511,6 +554,60 @@ export function firmwareFloorIssue(
 }
 
 /**
+ * Why a device's firmware is past a version's newest, or null when it is not. The newest is
+ * inclusive and compares as the floor does, so a range ending at "1.05" refuses "1.05.1".
+ */
+export function firmwareCeilingIssue(
+  newest: string | null,
+  reported: string | undefined,
+): string | null {
+  if (!newest) {
+    return null;
+  }
+  if (!reported) {
+    return `This calibration applies up to firmware ${newest}; the device did not report a version`;
+  }
+
+  const comparison = compareFirmwareVersions(reported, newest);
+  if (comparison === null) {
+    return `Could not compare the device firmware ${reported} against the newest ${newest}`;
+  }
+  if (comparison > 0) {
+    return `This calibration applies up to firmware ${newest}; the device reports ${reported}`;
+  }
+  return null;
+}
+
+/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
+export interface FirmwareRange {
+  minFirmwareVersion: string | null;
+  maxFirmwareVersion: string | null;
+}
+
+/** Why a device's firmware falls outside a version's range, or null when the range holds it. */
+export function firmwareRangeIssue(
+  range: FirmwareRange,
+  reported: string | undefined,
+): string | null {
+  return (
+    firmwareFloorIssue(range.minFirmwareVersion, reported) ??
+    firmwareCeilingIssue(range.maxFirmwareVersion, reported)
+  );
+}
+
+/** A range whose newest is below its oldest holds no firmware at all. */
+function isFirmwareRangeOrdered(range: {
+  minFirmwareVersion?: string | null;
+  maxFirmwareVersion?: string | null;
+}): boolean {
+  if (!range.minFirmwareVersion || !range.maxFirmwareVersion) {
+    return true;
+  }
+  const comparison = compareFirmwareVersions(range.maxFirmwareVersion, range.minFirmwareVersion);
+  return comparison !== null && comparison >= 0;
+}
+
+/**
  * Why produced blocks do not satisfy the definition's output schema, empty when they do.
  *
  * A cross-document rule: zod validates one document, and cannot say that these coefficient
@@ -645,6 +742,9 @@ export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;
 export type CalibrationDefinitionDetail = z.infer<typeof zCalibrationDefinitionDetail>;
 export type CalibrationDefinitionSummary = z.infer<typeof zCalibrationDefinitionSummary>;
 export type CalibrationDefinitionVersion = z.infer<typeof zCalibrationDefinitionVersion>;
+export type CalibrationDefinitionVersionSummary = z.infer<
+  typeof zCalibrationDefinitionVersionSummary
+>;
 export type CreateCalibrationDefinitionBody = z.infer<typeof zCreateCalibrationDefinitionBody>;
 export type UpdateCalibrationDefinitionBody = z.infer<typeof zUpdateCalibrationDefinitionBody>;
 export type CalibrationRunPayload = z.infer<typeof zCalibrationRunPayload>;

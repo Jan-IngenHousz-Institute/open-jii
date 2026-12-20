@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
+  zCalibrationNotReleasedDetails,
+  zFirmwareOutOfRangeDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
@@ -14,6 +16,35 @@ describe("REASON_CODES", () => {
 
   it("lists TEST_RUN_NOT_APPROVABLE with its values schema", () => {
     expect(REASON_CODES.TEST_RUN_NOT_APPROVABLE).toBe(zTestRunNotApprovableDetails);
+  });
+
+  it("lists FIRMWARE_OUT_OF_RANGE with its values schema", () => {
+    expect(REASON_CODES.FIRMWARE_OUT_OF_RANGE).toBe(zFirmwareOutOfRangeDetails);
+  });
+
+  it("lists CALIBRATION_NOT_RELEASED with its values schema", () => {
+    expect(REASON_CODES.CALIBRATION_NOT_RELEASED).toBe(zCalibrationNotReleasedDetails);
+  });
+});
+
+describe("zFirmwareOutOfRangeDetails", () => {
+  it("keeps the reported firmware and each released range, and drops any other field", () => {
+    const ranges = [
+      { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+      { version: 1, minFirmwareVersion: null, maxFirmwareVersion: "1.05" },
+    ];
+
+    const result = zFirmwareOutOfRangeDetails.safeParse({
+      firmwareVersion: "0.9",
+      ranges: ranges.map((range) => ({ ...range, script: "submit({})" })),
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({ firmwareVersion: "0.9", ranges });
+  });
+
+  it("refuses values without the reported firmware", () => {
+    expect(zFirmwareOutOfRangeDetails.safeParse({ ranges: [] }).success).toBe(false);
   });
 });
 
@@ -53,6 +84,8 @@ describe("isReasonCode", () => {
   it("accepts a listed code", () => {
     expect(isReasonCode("UNIT_MISMATCH")).toBe(true);
     expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
+    expect(isReasonCode("FIRMWARE_OUT_OF_RANGE")).toBe(true);
+    expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

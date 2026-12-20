@@ -7,6 +7,8 @@ import {
   zCalibrationBlocks,
   zCalibrationOutputSchema,
   zCalibrationRunPayload,
+  zCalibrationDefinitionVersionPathParam,
+  zCalibrationVersionForFirmwareQuery,
   zCreateCalibrationRunBody,
   zFirmwareVersion,
   zListCalibrationDefinitionsQuery,
@@ -310,6 +312,70 @@ describe("zCreateCalibrationRunBody", () => {
       skippedSeries: [{ series: "led_sweep", reason: 'instrument "emit_ref" is not connected' }],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("zCreateCalibrationRunBody's version", () => {
+  const body = {
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    definitionId: "22222222-2222-4222-8222-222222222222",
+    payload: { par_sweep: [{ par_raw: 420 }] },
+  };
+
+  it("carries the number the version route picked", () => {
+    expect(zCreateCalibrationRunBody.parse({ ...body, definitionVersion: 2 }).definitionVersion).toBe(
+      2,
+    );
+  });
+
+  it("leaves the number out of a body that names none", () => {
+    expect(zCreateCalibrationRunBody.parse(body)).not.toHaveProperty("definitionVersion");
+  });
+
+  it("refuses a number that names no version", () => {
+    expect(zCreateCalibrationRunBody.safeParse({ ...body, definitionVersion: 0 }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("zCalibrationDefinitionVersionPathParam", () => {
+  const definitionId = "22222222-2222-4222-8222-222222222222";
+
+  it("reads the version number from its path text", () => {
+    expect(zCalibrationDefinitionVersionPathParam.parse({ definitionId, version: "2" })).toEqual({
+      definitionId,
+      version: 2,
+    });
+  });
+
+  it("refuses a version that is not a positive whole number", () => {
+    expect(
+      zCalibrationDefinitionVersionPathParam.safeParse({ definitionId, version: "0" }).success,
+    ).toBe(false);
+    expect(
+      zCalibrationDefinitionVersionPathParam.safeParse({ definitionId, version: "v2" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("zCalibrationVersionForFirmwareQuery", () => {
+  const definitionId = "22222222-2222-4222-8222-222222222222";
+
+  it("takes the firmware as the unit reported it, suffix and all", () => {
+    expect(
+      zCalibrationVersionForFirmwareQuery.parse({ definitionId, firmware: "1.06-rc2" }).firmware,
+    ).toBe("1.06-rc2");
+  });
+
+  it("asks for no firmware before the unit has answered", () => {
+    expect(zCalibrationVersionForFirmwareQuery.parse({ definitionId })).toEqual({ definitionId });
+  });
+
+  it("refuses a firmware that is not a version", () => {
+    expect(
+      zCalibrationVersionForFirmwareQuery.safeParse({ definitionId, firmware: "latest" }).success,
+    ).toBe(false);
   });
 });
 
