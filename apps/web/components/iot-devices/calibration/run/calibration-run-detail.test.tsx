@@ -75,6 +75,7 @@ describe("CalibrationRunDetail", () => {
       body: createCalibrationRunDetail({
         id: RUN_ID,
         deviceId: DEVICE_ID,
+        definitionVersion: null,
         definitionVersionId: null,
       }),
     });
@@ -83,7 +84,7 @@ describe("CalibrationRunDetail", () => {
 
     expect(await screen.findByText("MiniPAR bench")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
-    expect(screen.queryByText("MiniPAR bench v1")).toBeNull();
+    expect(screen.queryByText(/MiniPAR bench v/)).toBeNull();
   });
 
   it("shows no Test run badge on a run of a released calibration", async () => {
@@ -243,21 +244,6 @@ describe("CalibrationRunDetail", () => {
       expect(
         screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeNull();
-    });
-
-    it("names a test run's calibration without a version number", async () => {
-      server.mount(contract.iot.getCalibrationRun, {
-        body: createCalibrationRunDetail({
-          id: RUN_ID,
-          deviceId: DEVICE_ID,
-          definitionVersion: null,
-          definitionVersionId: null,
-        }),
-      });
-      renderManaged();
-
-      expect(await screen.findByText("MiniPAR bench")).toBeInTheDocument();
-      expect(screen.queryByText(/MiniPAR bench v/)).toBeNull();
     });
 
     // The platform stays the guard; its refusal reads as the sentence written for its code.
