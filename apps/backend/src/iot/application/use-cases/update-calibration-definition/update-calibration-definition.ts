@@ -54,7 +54,7 @@ export class UpdateCalibrationDefinitionUseCase {
     }
     return failure(
       AppError.badRequest(
-        "This calibration is released and cannot be edited; copy it into a new one instead",
+        "This calibration is released and cannot be edited; open a new version to change it",
       ),
     );
   }

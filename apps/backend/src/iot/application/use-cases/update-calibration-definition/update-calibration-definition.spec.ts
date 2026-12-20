@@ -110,7 +110,9 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
     const updated = await useCase.execute(definitionId, { script: "submit({'par': {}})" }, userId);
 
     assertFailure(updated);
-    expect(updated.error.message).toContain("released and cannot be edited");
+    expect(updated.error.message).toBe(
+      "This calibration is released and cannot be edited; open a new version to change it",
+    );
     const current = await definitionRepository.findById(definitionId);
     assertSuccess(current);
     expect(current.value?.script).toBe("submit({})");
