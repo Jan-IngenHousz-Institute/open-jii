@@ -4,7 +4,11 @@ import { zResourceCapabilities } from "../../authorization/capabilities.schema.t
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
-import { MAX_PROCEDURE_STEPS, zCaptureProcedure } from "./iot-calibration-procedure.schema.ts";
+import {
+  MAX_PROCEDURE_STEPS,
+  MAX_RIG_INSTRUMENTS,
+  zCaptureProcedure,
+} from "./iot-calibration-procedure.schema.ts";
 
 // Phones self-register and have no calibration surface.
 export const zCalibrationFamily = zSensorFamily.exclude(["mobile"]);
@@ -271,6 +275,34 @@ export const zSkippedSeries = z.object({
 });
 export const zSkippedSeriesList = z.array(zSkippedSeries).max(MAX_PROCEDURE_STEPS);
 
+/** Ample for any identity banner; the cap stops a client posting megabytes into a row read on every listing. */
+const IDENTITY_LINE_MAX_LENGTH = 1024;
+
+/**
+ * A rig role as the Connect step left it. The identity line is what the unit itself
+ * answered, firmware included, because each model prints its firmware its own way.
+ * `acceptedByOperator` marks a unit of the right model that did not answer to the
+ * role's name and was accepted for it by hand.
+ */
+export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(true),
+    model: z.string().min(1).max(64),
+    identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
+    acceptedByOperator: z.boolean(),
+    serial: zReportedSerial.optional(),
+  }),
+  // An optional role the run went without, so a missing reference is an explicit outcome.
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(false),
+  }),
+]);
+export const zRecordedBenchInstrumentList = z
+  .array(zRecordedBenchInstrument)
+  .max(MAX_RIG_INSTRUMENTS);
+
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
@@ -281,6 +313,7 @@ export const zCalibrationRun = z.object({
   status: zCalibrationRunStatus,
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
   preInfo: zInfoRecord.nullable(),
   postInfo: zInfoRecord.nullable(),
   firmwareVersion: z.string().nullable(),
@@ -338,6 +371,7 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   // Absent for a family whose firmware names no unit, which the record then says.
   reportedSerial: zReportedSerial.optional(),
   skippedSeries: zSkippedSeriesList.optional(),
+  instruments: zRecordedBenchInstrumentList.optional(),
 });
 
 /**
@@ -625,6 +659,8 @@ export type CalibrationBlocks = z.infer<typeof zCalibrationBlocks>;
 export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>;
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
+export type RecordedBenchInstrument = z.infer<typeof zRecordedBenchInstrument>;
+export type RecordedBenchInstrumentList = z.infer<typeof zRecordedBenchInstrumentList>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;

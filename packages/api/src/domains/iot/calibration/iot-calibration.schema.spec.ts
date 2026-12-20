@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PROCEDURE_STEPS } from "./iot-calibration-procedure.schema.ts";
+import { MAX_PROCEDURE_STEPS, MAX_RIG_INSTRUMENTS } from "./iot-calibration-procedure.schema.ts";
 import {
   MAX_PAYLOAD_SERIES,
   MAX_SERIES_CELL_TEXT,
@@ -357,6 +357,76 @@ describe("zCreateCalibrationRunBody", () => {
 
     expect(empty.success).toBe(false);
     expect(overlong.success).toBe(false);
+  });
+
+  describe("bench instruments", () => {
+    const lamp = {
+      role: "lamp",
+      connected: true,
+      model: "kiprim-dc",
+      identityLine: "KIPRIM,DC310S,25011669,FV:V5.2.0",
+      acceptedByOperator: false,
+    };
+
+    it("carries each role with what its unit answered, and a role the run went without", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [
+          lamp,
+          {
+            role: "par_ref",
+            connected: true,
+            model: "minipar-reference",
+            identityLine: "MiniPAR,1.1,1.05 | NoName",
+            acceptedByOperator: true,
+          },
+          { role: "emit_ref", connected: false },
+        ],
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("carries a serial once the unit reports one", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [{ ...lamp, serial: "25011669" }],
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("refuses a connected role without its identity line", () => {
+      const { identityLine: _identityLine, ...withoutLine } = lamp;
+
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [withoutLine],
+      });
+
+      expect(result.success).toBe(false);
+    });
+
+    it("refuses an identity line beyond the size cap", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [{ ...lamp, identityLine: "x".repeat(1025) }],
+      });
+
+      expect(result.success).toBe(false);
+    });
+
+    it("refuses more instruments than a rig can declare", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: Array.from({ length: MAX_RIG_INSTRUMENTS + 1 }, (_, index) => ({
+          role: `ref_${index}`,
+          connected: false,
+        })),
+      });
+
+      expect(result.success).toBe(false);
+    });
   });
 });
 
