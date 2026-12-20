@@ -1147,7 +1147,10 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "FAMILY_NEVER_CONNECTS": "Een {{productName}} maakt zelf nooit verbinding met de broker en krijgt dus geen certificaat.",
+      "DEVICE_HAS_CALIBRATION_RUNS": "Op dit apparaat zijn kalibraties vastgelegd ({{runCount}}). Verwijderen zou ze ook wissen, dus stel het apparaat buiten gebruik.",
+      "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen."
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",

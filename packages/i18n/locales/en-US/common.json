@@ -1147,7 +1147,10 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "FAMILY_NEVER_CONNECTS": "A {{productName}} never connects to the broker itself, so it has no credentials to issue.",
+      "DEVICE_HAS_CALIBRATION_RUNS": "This device has recorded calibration runs ({{runCount}}), and deleting it would delete them too. Retire the device instead.",
+      "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",
