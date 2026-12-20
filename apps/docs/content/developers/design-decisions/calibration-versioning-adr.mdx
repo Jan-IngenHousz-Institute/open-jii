@@ -79,8 +79,10 @@ Separate the editable draft from the version runs rely on, as workbooks do.
     `TEST_RUN_NOT_APPROVABLE`, and no approval notification is raised for it. It can
     still be rejected. Runs of a released calibration are approved and written as
     before.
-11. **Only released calibrations are offered on a device.** A draft runs from its
-    own page, as a test run.
+11. **Only calibrations with a released version are offered on a device.** A draft
+    runs from its own page, as a test run. While a new version is a draft, a device
+    still runs the released versions, and the calibration's own page asks which to
+    run.
 12. **Release is not Publish.** Publish changes who can see a calibration; Release
     freezes it for runs. A draft can be private or public, and so can a released
     calibration.
@@ -125,13 +127,11 @@ calibration became a draft, and its earlier runs test runs.
 
 ## Follow-up
 
-- The calibration page does not yet offer New version, list the released versions or
-  open an earlier one read-only, though a route serves each.
-- The bench wizard does not yet ask the version route once the unit reports its
-  firmware, so it sends no version number and the server picks the version when the
-  run is created. Run at the bench does not yet ask which version to run.
-- A calibration with a new version open counts as a draft, so a device does not
-  offer it until that version is released, although its earlier versions still
-  apply.
+- The phone does not yet ask the version route, so it sends no version number and
+  the server picks the version when the run is created.
+- A bench sitting started for a tray of units does not yet ask once which version to
+  run.
+- A device does not yet show that it needs recalibration when its firmware leaves
+  the range of the version it was calibrated with.
 
 See [Calibration](/guide/devices-protocols/calibration) for the researcher workflow.
