@@ -149,6 +149,23 @@ calibrated, cannot be marked. While a device is marked, its header shows a
 when. On the **Devices** list, the **Bench reference** filter shows only marked
 or only unmarked devices.
 
+openJII refuses to calibrate a marked device, because calibrating the reference
+by mistake would shift every unit calibrated against it afterwards. A run at the
+bench in openJII is refused when it is recorded, at the end of the capture, and
+the wizard says that someone with **Can edit** on the device can remove the
+mark. A run sent by an external bench tool is refused the same way. Nothing is
+recorded against the device in either case.
+
+### Recalibrate a bench reference
+
+1. Open the reference from **Devices** and choose **Actions** → **Remove bench
+   reference mark**.
+2. Calibrate it like any other device, starting from its **Calibration** tab.
+3. Choose **Actions** → **Mark as bench reference** again.
+
+Until you mark it again, the bench treats the unit like any other, so mark it
+before you calibrate other units against it.
+
 For the measurement side of each device, see
 [MultispeQ](/guide/devices-protocols/multispeq) and
 [Continuous sensors](/guide/devices-protocols/continuous-sensors).
