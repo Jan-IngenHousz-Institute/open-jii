@@ -274,8 +274,8 @@ describe("CalibrationConnectStep", () => {
     expect(within(dialog).getByText("iot.calibration.declare.description")).toBeInTheDocument();
   });
 
-  // The lead's ruling of 3 November: another lab's declaration connects the same way, by name.
-  it("names a connected declared instrument and the organization that owns it", async () => {
+  // Another lab's declaration connects the same way, and the step says whose it is.
+  it("names a connected declared instrument and the organization that owns it", () => {
     renderStep(
       stubRig([
         role({

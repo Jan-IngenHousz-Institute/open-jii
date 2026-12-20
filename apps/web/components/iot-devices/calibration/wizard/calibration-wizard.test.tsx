@@ -867,18 +867,16 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     describe("with a lamp a lab declared", () => {
       const LAMP_DECLARATION = createBenchInstrumentDeclaration();
       const LAMP = LAMP_DECLARATION.latestRevision;
-      const DECLARED_LAMP_RIG = [
-        { role: "dut" },
-        { role: "lamp", handshake: "DP832" },
-        { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
-      ];
-
       const DECLARED_DEFINITION = createCalibrationDefinition({
         id: DEFINITION_ID,
         family: "minipar",
         captureProcedure: {
           ...AUTOMATED_DEFINITION.captureProcedure,
-          instruments: DECLARED_LAMP_RIG,
+          instruments: [
+            { role: "dut" },
+            { role: "lamp", handshake: "DP832" },
+            { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
+          ],
         },
       });
 

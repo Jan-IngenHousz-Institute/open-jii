@@ -1,7 +1,11 @@
 "use client";
 
 import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
-import type { RigRole, useCalibrationRig } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import type {
+  IdentityQuestion,
+  RigRole,
+  useCalibrationRig,
+} from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
@@ -372,6 +376,10 @@ export function CalibrationConnectStep({
     setDeclaringRole(undefined);
   }
 
+  function askRole(role: string, question: IdentityQuestion) {
+    return rig.askRole(role, question);
+  }
+
   function connectDeclared(role: string, declaration: BenchInstrumentDeclaration) {
     void rig.connectDeclaration(role, declaration);
   }
@@ -383,7 +391,7 @@ export function CalibrationConnectStep({
       <CalibrationDeclareDialog
         role={declaringRole}
         onOpenChange={closeDeclare}
-        ask={rig.askRole}
+        ask={askRole}
         onDeclared={connectDeclared}
       />
     </div>
