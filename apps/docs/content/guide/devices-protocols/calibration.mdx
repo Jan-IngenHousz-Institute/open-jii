@@ -40,6 +40,14 @@ shows these as **The rig it needs**, **What it does at the bench**, **What it
 produces** and **How it fits**, with the device family and minimum firmware in
 the details beside them. A run on firmware older than that minimum is refused.
 
+A command a procedure sends to the device under test can carry `{device.name}`,
+which the wizard fills in with the name in the device's record. A step sending
+`set_name,{device.name}` writes that name onto the unit, so a unit is named where
+its name is set, on the device page, rather than typed again at the bench. Only a
+command to the device itself can carry it: bench instruments are matched to their
+roles by the names they answer to, so a procedure that would rename one cannot be
+saved.
+
 Use **Filter** to narrow the list by family or visibility, and select a column
 heading to sort it.
 
@@ -80,11 +88,24 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    configuration it holds. Coming back can take up to 20 seconds, and the run
    waits for it. A unit that does not come back ends the wait with the reason
    and **Restart and read again**.
+   When the procedure writes the device's name onto the unit, the wizard checks
+   the name in the device's record before anything is sent. An Ambit keeps at
+   most 14 characters and a MiniPAR 19, in plain ASCII letters, digits,
+   punctuation and spaces, with no comma, no line break and no space at either
+   end. A device with no name, or with a name the unit could not keep whole,
+   cannot start the run: the wizard says which rule the name breaks and links to
+   the device page, where you change it.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
    the run without recording anything.
+   A step that names the unit asks first, showing the name the unit holds now
+   beside the one from the device's record. **Write the name** writes it and reads
+   it back; **Cancel the run** ends the run with nothing written. If the unit reads
+   back another name, the run stops and shows both. An Ambit only takes a new name
+   when it restarts, so naming one costs a second restart after the one at
+   **Connect**.
 4. **Review.** The result lists each block and the coefficients of any block that
    computed. If the script supplies a quality verdict, the card shows **Quality
    gates passed** or **Quality gates failed**. R² and NRMSE appear when the
@@ -121,7 +142,11 @@ It also records its **Bench instruments**: each role the procedure named, with
 the model and the line the instrument answered with when it was connected, which
 carries its firmware where the instrument reports one. A role the session went
 without is listed as **Not connected**, and an instrument you accepted under
-another name is marked as accepted by hand.
+another name is marked as accepted by hand. A session that wrote the device's
+name onto the unit shows **Name on the unit**: what the unit was called **Before
+the write** and what it **Read back after the write**. The name is only a record
+of the write: a run is always kept on the device the session was started for or
+matched to, never on one the unit's name points at.
 
 Its **Device state** shows what the unit reported about itself **Before the
 session** and **After the write**. For an Ambit, that is the configuration the
