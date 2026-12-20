@@ -65,9 +65,9 @@ export const zExperimentDeviceEntry = z.object({
   canView: z.boolean(),
 });
 
-export const zExperimentDevicesQuery = zExperimentIdPathParam.merge(zIotDeviceFilterQuery).extend({
-  selectedClientId: z.string().min(1).optional(),
-});
+export const zExperimentDevicesQuery = zExperimentIdPathParam
+  .merge(zIotDeviceFilterQuery.omit({ benchReference: true }))
+  .extend({ selectedClientId: z.string().min(1).optional() });
 
 export const zExperimentDevicesPage = zPageInfo.extend({
   statusCounts: zIotDeviceStatusCounts,

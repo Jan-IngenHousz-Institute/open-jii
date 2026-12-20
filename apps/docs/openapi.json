@@ -5512,33 +5512,6 @@
           },
           {
             "in": "query",
-            "name": "benchReference",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "marked",
-                    "unmarked"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "marked",
-                      "unmarked"
-                    ]
-                  }
-                }
-              ]
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          },
-          {
-            "in": "query",
             "name": "sort",
             "schema": {
               "minItems": 1,
