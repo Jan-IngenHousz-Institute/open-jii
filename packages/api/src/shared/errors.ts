@@ -12,6 +12,11 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
+/** The values of a `BENCH_REFERENCE` refusal: the device is marked as a unit the lab calibrates others against. */
+export const zBenchReferenceDetails = z.object({
+  deviceSerial: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -21,6 +26,7 @@ export const zUnitMismatchDetails = z.object({
  */
 export const REASON_CODES = {
   UNIT_MISMATCH: zUnitMismatchDetails,
+  BENCH_REFERENCE: zBenchReferenceDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;
