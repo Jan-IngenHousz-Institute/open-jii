@@ -128,6 +128,15 @@ describe("describeApiError", () => {
     });
   });
 
+  it("reads a bench reference refusal as its sentence with the device serial", () => {
+    const error = refusal("BENCH_REFERENCE", { deviceSerial: "A4:CF:12:AA:93:B0" });
+
+    expect(describeApiError(error, translate())).toEqual({
+      kind: "reason",
+      text: "errors.reason.BENCH_REFERENCE:A4:CF:12:AA:93:B0",
+    });
+  });
+
   it("reads a listed code whose values do not parse as the server's message", () => {
     const error = refusal("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:AA:93:B0" });
 
