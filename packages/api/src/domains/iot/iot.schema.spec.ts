@@ -194,6 +194,8 @@ describe("Iot Schema", () => {
       createdBy: "22222222-2222-4222-8222-222222222222",
       organizationId: "33333333-3333-4333-8333-333333333333",
       visibility: "private",
+      benchReferenceAt: null,
+      benchReferenceBy: null,
       createdAt: "2025-01-01T00:00:00.000Z",
       updatedAt: "2025-01-10T00:00:00.000Z",
     };
@@ -231,6 +233,15 @@ describe("Iot Schema", () => {
     it("rejects a non-uuid id", () => {
       expect(zIotDevice.safeParse({ ...validDevice, id: "not-a-uuid" }).success).toBe(false);
     });
+
+    it("accepts a device marked as a bench reference", () => {
+      const marked = {
+        ...validDevice,
+        benchReferenceAt: "2026-12-01T09:30:00.000Z",
+        benchReferenceBy: "44444444-4444-4444-8444-444444444444",
+      };
+      expect(zIotDevice.safeParse(marked).success).toBe(true);
+    });
   });
 
   describe("zIotDeviceDetail", () => {
@@ -248,6 +259,8 @@ describe("Iot Schema", () => {
       createdBy: "22222222-2222-4222-8222-222222222222",
       organizationId: "33333333-3333-4333-8333-333333333333",
       visibility: "private" as const,
+      benchReferenceAt: null,
+      benchReferenceBy: null,
       createdAt: "2025-01-01T00:00:00.000Z",
       updatedAt: "2025-01-10T00:00:00.000Z",
     };
@@ -287,6 +300,19 @@ describe("Iot Schema", () => {
     it("accepts a device without connectivity, which the list response then rejects", () => {
       expect(zIotDevice.safeParse(validDevice).success).toBe(true);
       expect(zIotDeviceList.safeParse([validDevice]).success).toBe(false);
+    });
+
+    it("carries the name of whoever marked the device as a bench reference", () => {
+      const result = zIotDeviceDetail.safeParse({
+        ...validDevice,
+        capabilities,
+        connectivity,
+        benchReferenceAt: "2026-12-01T09:30:00.000Z",
+        benchReferenceBy: "44444444-4444-4444-8444-444444444444",
+        benchReferenceByName: "Ada Lovelace",
+      });
+
+      expect(result.success && result.data.benchReferenceByName).toBe("Ada Lovelace");
     });
 
     it("accepts a never-connected device in connectivity", () => {
@@ -584,6 +610,12 @@ describe("IoT device listing compatibility", () => {
     });
   });
 
+  it("accepts the bench reference mark as a filter", () => {
+    expect(zIotDeviceFilterQuery.parse({ benchReference: "marked" })).toEqual({
+      benchReference: ["marked"],
+    });
+  });
+
   it("requires every rung count in the paging envelope", () => {
     const page = {
       items: [],
@@ -604,6 +636,7 @@ describe("IoT device listing compatibility", () => {
     { pageSize: 101 },
     { status: "active" },
     { family: "unknown" },
+    { benchReference: "reference" },
     { sort: [{ field: "connectivity", direction: "asc" }] },
     {
       sort: [
