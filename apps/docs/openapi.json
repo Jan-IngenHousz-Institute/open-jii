@@ -38399,7 +38399,8 @@
                 "macro",
                 "protocol",
                 "workbook",
-                "calibration_definition"
+                "calibration_definition",
+                "device"
               ]
             }
           },
@@ -38451,7 +38452,8 @@
                         "macro",
                         "protocol",
                         "workbook",
-                        "calibration_definition"
+                        "calibration_definition",
+                        "device"
                       ]
                     },
                     "resourceId": {
