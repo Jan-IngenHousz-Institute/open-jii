@@ -12,6 +12,10 @@
  * envelope of `device_*` header fields plus a `sample` array, terminated by
  * the constant `7A1E3AA1` footer. The wake poll still runs first: a
  * protocol write must not race the sleep loop.
+ *
+ * Binary cmd 35 (`get_spec_raw`): the one reading that carries the tier-2 PAR,
+ * sent as a frame of bytes on the same session and answered between 0xA1 and
+ * 0xF0. It needs a transport that carries bytes as they are.
  */
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
