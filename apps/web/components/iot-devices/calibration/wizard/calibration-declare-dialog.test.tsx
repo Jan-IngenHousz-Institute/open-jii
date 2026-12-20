@@ -154,6 +154,37 @@ describe("CalibrationDeclareDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("refuses an identity text that leaves out the role's handshake, and names the handshake", async () => {
+    const spy = server.mount(contract.iot.createBenchInstrumentDeclaration, {
+      status: 201,
+      body: createBenchInstrumentDeclaration(),
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.send" }));
+    await user.click(
+      await screen.findByRole("button", { name: "iot.calibration.declare.pickLine" }),
+    );
+    const identityText = field("iot.calibration.declare.identityTextLabel");
+    await user.clear(identityText);
+    await user.type(identityText, "RIGOL TECHNOLOGIES");
+    await user.type(field("iot.calibration.declare.nameLabel"), "Lamp supply");
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.addReading" }));
+    await user.type(field("iot.calibration.declare.reading.name"), "current_out");
+    await user.type(field("iot.calibration.declare.reading.unit"), "A");
+    await user.type(field("iot.calibration.declare.reading.command"), "MEAS:CURR?");
+    await user.type(field("iot.calibration.declare.reading.pattern"), "(\\d+)");
+    await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.submit" }));
+
+    expect(
+      await screen.findByText("iot.calibration.declare.identityTextMissingHandshake"),
+    ).toBeInTheDocument();
+    expect(spy.called).toBe(false);
+  });
+
   it("holds back an instrument with nothing to set or read", async () => {
     const spy = server.mount(contract.iot.createBenchInstrumentDeclaration, {
       status: 201,

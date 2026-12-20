@@ -5,6 +5,7 @@ import type { IdentityQuestion, RigRole } from "@/hooks/iot/useCalibrationRig/us
 import { useCreateBenchInstrumentDeclaration } from "@/hooks/iot/useCreateBenchInstrumentDeclaration/useCreateBenchInstrumentDeclaration";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
+import { useMemo } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { parseApiError } from "~/util/apiError";
 
@@ -65,8 +66,20 @@ export function CalibrationDeclareDialog({
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
 
+  const handshake = role?.handshake ?? "";
+  const resolver = useMemo(
+    () =>
+      zodResolver(
+        declareInstrumentFormSchema(
+          handshake,
+          t("iot.calibration.declare.identityTextMissingHandshake", { handshake }),
+        ),
+      ),
+    [handshake, t],
+  );
+
   const form = useForm<DeclareInstrumentFormValues>({
-    resolver: zodResolver(declareInstrumentFormSchema),
+    resolver,
     defaultValues: DECLARE_INSTRUMENT_DEFAULTS,
   });
   const setpoints = useFieldArray({ control: form.control, name: "setpoints" });
@@ -144,16 +157,17 @@ export function CalibrationDeclareDialog({
         <DialogHeader>
           <DialogTitle>{t("iot.calibration.declare.title")}</DialogTitle>
           <DialogDescription>
-            {t("iot.calibration.declare.description", {
-              role: roleName,
-              handshake: role?.handshake ?? "",
-            })}
+            {t("iot.calibration.declare.description", { role: roleName, handshake })}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <CalibrationDeclareIdentity ask={askThisPort} disabled={isPending} />
+            <CalibrationDeclareIdentity
+              ask={askThisPort}
+              handshake={handshake}
+              disabled={isPending}
+            />
 
             <FormField
               control={form.control}

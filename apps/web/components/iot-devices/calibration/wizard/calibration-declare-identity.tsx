@@ -44,11 +44,17 @@ type Asked =
 
 interface CalibrationDeclareIdentityProps {
   ask: (question: IdentityQuestion) => Promise<string[]>;
+  /** What the role connects by, which the identity text has to keep. */
+  handshake: string;
   disabled: boolean;
 }
 
 /** The port's settings, the one command that makes it name itself, and the text picked from its answer. */
-export function CalibrationDeclareIdentity({ ask, disabled }: CalibrationDeclareIdentityProps) {
+export function CalibrationDeclareIdentity({
+  ask,
+  handshake,
+  disabled,
+}: CalibrationDeclareIdentityProps) {
   const { t } = useTranslation("iot");
   const form = useFormContext<DeclareInstrumentFormValues>();
   const [asked, setAsked] = useState<Asked>({ kind: "idle" });
@@ -151,7 +157,7 @@ export function CalibrationDeclareIdentity({ ask, disabled }: CalibrationDeclare
         ) : (
           <div className="space-y-1">
             <p className="text-muted-foreground text-xs">
-              {t("iot.calibration.declare.replyHint")}
+              {t("iot.calibration.declare.replyHint", { handshake })}
             </p>
             <ul
               aria-label={t("iot.calibration.declare.replyHeading")}

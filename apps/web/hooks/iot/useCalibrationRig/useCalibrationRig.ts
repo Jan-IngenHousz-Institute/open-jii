@@ -458,9 +458,12 @@ export function useCalibrationRig(
       let transport: IReopenableTransportAdapter | undefined = unrecognised.transport;
 
       try {
-        const identification = await identifyDeclaredInstrument(transport, [
-          declaration.latestRevision,
-        ]);
+        // The same rule a later Connect applies, so a declaration that connects now connects again.
+        const candidates = declarationsForHandshake(
+          [declaration.latestRevision],
+          declared.handshake,
+        );
+        const identification = await identifyDeclaredInstrument(transport, candidates);
         transport = identification.transport;
 
         if (identification.kind === "unrecognised") {

@@ -869,5 +869,50 @@ describe("useCalibrationRig", () => {
       });
       expect(result.current.bindings.lamp?.setpoint).toBeDefined();
     });
+
+    it("connects a declaration saved from the dialog again when the wizard is opened afresh", async () => {
+      const firstPort = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(firstPort.transport);
+
+      const first = renderHook(() => useCalibrationRig(DECLARED_RIG, undefined));
+      await act(() => first.result.current.connectRole("lamp"));
+      await act(() => first.result.current.connectDeclaration("lamp", LAMP_DECLARATION));
+      expect(statusOf(first.result.current, "lamp")?.kind).toBe("connected");
+      first.unmount();
+
+      const secondPort = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(secondPort.transport);
+
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        model: LAMP_MODEL,
+        declaration: { name: LAMP.name },
+      });
+    });
+
+    it("refuses a saved declaration whose identity text does not carry the role's handshake, as a later Connect would", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+      // The reply carries the unit's serial, but the identity text the lab saved does not.
+      const bySerial: CaptureProcedure = {
+        ...DECLARED_RIG,
+        instruments: [
+          { role: "dut" },
+          { role: "lamp", handshake: "SN0001" },
+          { role: "par_ref", handshake: REFERENCE_HANDSHAKE },
+        ],
+      };
+
+      const { result } = renderHook(() => useCalibrationRig(bySerial, undefined));
+      await act(() => result.current.connectRole("lamp"));
+      await act(() => result.current.connectDeclaration("lamp", LAMP_DECLARATION));
+
+      expect(statusOf(result.current, "lamp")?.kind).not.toBe("connected");
+      expect(result.current.bindings.lamp).toBeUndefined();
+      expect(lamp.sent).not.toContain("*IDN?\r\n");
+    });
   });
 });
