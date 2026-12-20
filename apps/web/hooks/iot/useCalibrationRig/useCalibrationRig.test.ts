@@ -651,6 +651,26 @@ describe("useCalibrationRig", () => {
       expect(port.transport.isConnected()).toBe(false);
     });
 
+    it("releases a held reference whose port is pulled before the operator accepts it", async () => {
+      const port = miniParReferencePort("NoName");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      await act(async () => {
+        port.emitStatus(false);
+        await Promise.resolve();
+      });
+      act(() => result.current.acceptRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toEqual({ kind: "idle" });
+      expect(result.current.bindings.par_ref).toBeUndefined();
+      // The reference's driver closes its port and the rig hands it back too, as on any
+      // release of this model, so the count is not one.
+      expect(port.disconnects).toBeGreaterThan(0);
+    });
+
     it("closes a held reference when the bench shuts down", async () => {
       const port = miniParReferencePort("NoName");
       mockOpenSerialPort.mockResolvedValue(port.transport);
