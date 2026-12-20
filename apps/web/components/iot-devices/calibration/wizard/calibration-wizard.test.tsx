@@ -1,6 +1,7 @@
-import { referencePort, supplyPort } from "@/hooks/iot/useCalibrationRig/bench-ports";
+import { declaredPort, referencePort, supplyPort } from "@/hooks/iot/useCalibrationRig/bench-ports";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
 import {
+  createBenchInstrumentDeclaration,
   createCalibrationDefinition,
   createCalibrationDefinitionSummary,
   createCalibrationRun,
@@ -221,6 +222,7 @@ async function answerThreePoints() {
 // that while CI runs every package's suite at once.
 describe("CalibrationWizard", { timeout: 20_000 }, () => {
   beforeEach(() => {
+    server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [] });
     server.mount(contract.iot.listCalibrationDefinitions, {
       body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "minipar" })],
     });
@@ -858,6 +860,172 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(supply.sent).toContain(KIPRIM_COMMANDS.setCurrent(2.4));
       await waitFor(() => {
         expect(supply.sent.at(-1)).toBe(KIPRIM_COMMANDS.setCurrent(0));
+      });
+    });
+
+    // A lab's own supply: the bench knows it only from its declaration, and drives it from there.
+    describe("with a lamp a lab declared", () => {
+      const LAMP_DECLARATION = createBenchInstrumentDeclaration();
+      const LAMP = LAMP_DECLARATION.latestRevision;
+      const DECLARED_LAMP_RIG = [
+        { role: "dut" },
+        { role: "lamp", handshake: "DP832" },
+        { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
+      ];
+
+      const DECLARED_DEFINITION = createCalibrationDefinition({
+        id: DEFINITION_ID,
+        family: "minipar",
+        captureProcedure: {
+          ...AUTOMATED_DEFINITION.captureProcedure,
+          instruments: DECLARED_LAMP_RIG,
+        },
+      });
+
+      /** The same lamp with the reference typed in, so the run waits on the operator. */
+      const DECLARED_WITH_PROMPT = createCalibrationDefinition({
+        id: DEFINITION_ID,
+        family: "minipar",
+        captureProcedure: {
+          instruments: [{ role: "dut" }, { role: "lamp", handshake: "DP832" }],
+          steps: [
+            {
+              kind: "sweep",
+              series: "par_sweep",
+              stimulus: { instrument: "lamp", set: "current_a", values: SWEEP_CURRENTS },
+              read: [
+                { instrument: "dut", command: "par_raw", as: "par_raw" },
+                { operator: "Enter the reference meter reading", as: "par_ref", type: "number" },
+              ],
+            },
+          ],
+        },
+      });
+
+      function mountDeclarations(declaration = LAMP_DECLARATION) {
+        server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [declaration] });
+      }
+
+      async function connectDeclaredBench() {
+        await chooseProcedure();
+        await connectBenchRole(0);
+        await waitFor(() => {
+          expect(within(benchRow(0)).getByText(LAMP.name)).toBeInTheDocument();
+        });
+        await connectBenchRole(1);
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+      }
+
+      it("sends the lamp's setpoints and safe command to its own port only", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, { body: DECLARED_DEFINITION });
+        mountDeclarations();
+        const device = attachMiniPar([420, 150, 8.33]);
+        const lamp = declaredPort(LAMP);
+        const reference = referencePort([402.12, 142.92, 6.92]);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(lamp.transport)
+          .mockResolvedValueOnce(reference.transport);
+        const createSpy = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+        });
+        renderWizard();
+
+        await connectDeclaredBench();
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+        expect(createSpy.body).toMatchObject({
+          payload: {
+            par_sweep: [
+              { stimulus: 0.8, par_raw: 420, par_ref: 402.12 },
+              { stimulus: 2.4, par_raw: 150, par_ref: 142.92 },
+              { stimulus: 0, par_raw: 8.33, par_ref: 6.92 },
+            ],
+          },
+        });
+        await waitFor(() => {
+          expect(lamp.openings.at(-1)?.sent).toEqual([
+            "*IDN?\r\n",
+            "CURR 0.800\r\n",
+            "CURR 2.400\r\n",
+            "CURR 0.000\r\n",
+            "OUTP OFF\r\n",
+          ]);
+        });
+        expect(lamp.openings.at(-1)?.settings.baudRate).toBe(LAMP.baudRate);
+        const lampCommands = ["*IDN?\r\n", "CURR", "OUTP OFF"];
+        const strays = [...reference.sent, ...device.sent].filter((payload) =>
+          lampCommands.some((command) => payload.startsWith(command)),
+        );
+        expect(strays).toEqual([]);
+      });
+
+      it("stops the run at a value outside the declared limits, naming the limit, before sending it", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, { body: DECLARED_DEFINITION });
+        const narrow = createBenchInstrumentDeclaration({
+          id: LAMP_DECLARATION.id,
+          latestRevision: {
+            ...LAMP,
+            setpoints: [{ ...LAMP.setpoints[0], max: 2 }],
+          },
+        });
+        mountDeclarations(narrow);
+        attachMiniPar([420, 150, 8.33]);
+        const lamp = declaredPort(LAMP);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(lamp.transport)
+          .mockResolvedValueOnce(referencePort([402.12, 142.92, 6.92]).transport);
+        const createSpy = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun(),
+        });
+        renderWizard();
+
+        await connectDeclaredBench();
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+        expect(await screen.findByText("iot.calibration.capture.aborted")).toBeInTheDocument();
+        expect(
+          screen.getByText(/Setpoint current_a must be between 0 and 2 A/),
+        ).toBeInTheDocument();
+        expect(createSpy.called).toBe(false);
+        await waitFor(() => {
+          expect(lamp.openings.at(-1)?.sent).toEqual([
+            "*IDN?\r\n",
+            "CURR 0.800\r\n",
+            "OUTP OFF\r\n",
+          ]);
+        });
+      });
+
+      it("sends the safe command when the operator stops the run", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, { body: DECLARED_WITH_PROMPT });
+        mountDeclarations();
+        attachMiniPar([420, 150, 8.33]);
+        const lamp = declaredPort(LAMP);
+        mockOpenSerialPort.mockResolvedValueOnce(lamp.transport);
+        renderWizard();
+
+        await chooseProcedure();
+        await connectBenchRole(0);
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await screen.findByRole("textbox");
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+
+        expect(await screen.findByText("iot.calibration.capture.stopped")).toBeInTheDocument();
+        await waitFor(() => {
+          expect(lamp.openings.at(-1)?.sent).toEqual([
+            "*IDN?\r\n",
+            "CURR 0.800\r\n",
+            "OUTP OFF\r\n",
+          ]);
+        });
       });
     });
 

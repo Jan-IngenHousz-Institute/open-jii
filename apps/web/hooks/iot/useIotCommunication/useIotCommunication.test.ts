@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { createDriver, useIotCommunication } from "./useIotCommunication";
+import type { SerialPortSettings } from "@repo/iot";
+import { WebSerialAdapter } from "@repo/iot/transport/web";
+
+import { createDriver, openSerialPort, useIotCommunication } from "./useIotCommunication";
 
 // Mock the IoT package
 vi.mock("@repo/iot", () => ({
@@ -98,6 +101,28 @@ describe("useIotCommunication", () => {
     it("constructs the dedicated Ambit and MiniPAR drivers", () => {
       expect(createDriver("ambit")).toMatchObject({ family: "ambit" });
       expect(createDriver("minipar")).toMatchObject({ family: "minipar" });
+    });
+  });
+
+  // A port nothing is known about is probed at the generic defaults; a declared role brings its own.
+  describe("openSerialPort", () => {
+    it("opens a bench port at the generic serial defaults", async () => {
+      await openSerialPort();
+
+      expect(WebSerialAdapter.requestAndConnect).toHaveBeenCalledWith({ baudRate: 115200 });
+    });
+
+    it("opens a bench port at the settings it is given", async () => {
+      const settings: SerialPortSettings = {
+        baudRate: 9600,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      };
+
+      await openSerialPort(settings);
+
+      expect(WebSerialAdapter.requestAndConnect).toHaveBeenCalledWith(settings);
     });
   });
 
