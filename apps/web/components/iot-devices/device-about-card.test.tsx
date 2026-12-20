@@ -20,9 +20,9 @@ describe("DeviceAboutCard", () => {
     );
 
     expect(screen.getByText("iot.devices.benchReference.label")).toBeInTheDocument();
-    expect(screen.getByText(/^iot\.devices\.benchReference\.setBy/)).toHaveTextContent(
-      "Ada Lovelace",
-    );
+    expect(
+      screen.getByText("iot.devices.benchReference.setBy:Ada Lovelace:Dec 1, 2026"),
+    ).toBeInTheDocument();
   });
 
   it("has no bench reference row on an unmarked device", () => {
