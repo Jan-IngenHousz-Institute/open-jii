@@ -3,7 +3,7 @@ import { z } from "zod";
 // Series, role, and column names become payload keys, python dict keys, and
 // DataFrame columns; one shared shape keeps them safe in all three.
 const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
-const zIdentifier = z
+export const zIdentifier = z
   .string()
   .regex(IDENTIFIER_PATTERN, "Must be a lowercase identifier (a-z, 0-9, _)");
 
