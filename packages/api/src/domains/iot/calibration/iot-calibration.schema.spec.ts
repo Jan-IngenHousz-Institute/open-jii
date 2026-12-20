@@ -369,31 +369,31 @@ describe("zCreateCalibrationRunBody", () => {
     };
 
     it("carries each role with what its unit answered, and a role the run went without", () => {
-      const result = zCreateCalibrationRunBody.safeParse({
-        ...body({}),
-        instruments: [
-          lamp,
-          {
-            role: "par_ref",
-            connected: true,
-            model: "minipar-reference",
-            identityLine: "MiniPAR,1.1,1.05 | NoName",
-            acceptedByOperator: true,
-          },
-          { role: "emit_ref", connected: false },
-        ],
-      });
+      const instruments = [
+        lamp,
+        {
+          role: "par_ref",
+          connected: true,
+          model: "minipar-reference",
+          identityLine: "MiniPAR,1.1,1.05 | NoName",
+          acceptedByOperator: true,
+        },
+        { role: "emit_ref", connected: false },
+      ];
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), instruments });
 
       expect(result.success).toBe(true);
+      expect(result.data?.instruments).toEqual(instruments);
     });
 
     it("carries a serial once the unit reports one", () => {
-      const result = zCreateCalibrationRunBody.safeParse({
-        ...body({}),
-        instruments: [{ ...lamp, serial: "25011669" }],
-      });
+      const instruments = [{ ...lamp, serial: "25011669" }];
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), instruments });
 
       expect(result.success).toBe(true);
+      expect(result.data?.instruments).toEqual(instruments);
     });
 
     it("refuses a connected role without its identity line", () => {
