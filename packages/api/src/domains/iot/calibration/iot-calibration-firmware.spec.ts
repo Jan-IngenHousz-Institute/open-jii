@@ -59,6 +59,13 @@ describe("firmwareFloorIssue", () => {
     );
   });
 
+  // An Ambit before 1.2.0 has no set_par_slope, so a definition that writes the pair sets this floor.
+  it("refuses an Ambit from before the PAR slope and intercept with that reason", () => {
+    expect(firmwareFloorIssue("1.2.0", "1.1.4")).toBe(
+      "This calibration requires firmware 1.2.0; the device reports 1.1.4",
+    );
+  });
+
   it("accepts the floor itself and anything newer", () => {
     expect(firmwareFloorIssue("1.1.3", "1.1.3")).toBeNull();
     expect(firmwareFloorIssue("1.1.3", "1.2.0")).toBeNull();

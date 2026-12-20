@@ -408,6 +408,16 @@ describe("CreateCalibrationRunUseCase", () => {
       expect(result.error.message).toContain("requires firmware 1.1.3");
     });
 
+    // The seeded Ambit calibration sets this floor: set_par_slope first shipped in 1.2.0.
+    it("refuses a unit below the floor with the sentence naming both versions", async () => {
+      const gated = await createDefinition({ minFirmwareVersion: "1.2.0" });
+      const result = await run({ definitionId: gated, firmwareVersion: "1.1.4" });
+      assertFailure(result);
+      expect(result.error.message).toBe(
+        "This calibration requires firmware 1.2.0; the device reports 1.1.4",
+      );
+    });
+
     it("refuses a device that reports no version at all", async () => {
       const gated = await createDefinition({ minFirmwareVersion: "1.1.3" });
       const result = await run({ definitionId: gated });
