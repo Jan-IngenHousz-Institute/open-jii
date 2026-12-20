@@ -229,7 +229,15 @@ vi.mock("@repo/i18n", () => ({
                                       ),
                                     ].join(":")
                                   : (key.startsWith("errors.reason.") ||
-                                        key === "iot.calibration.detail.released") &&
+                                        key.startsWith("iot.calibration.versions.") ||
+                                        key === "iot.calibration.detail.released" ||
+                                        key === "iot.calibration.runs.definition" ||
+                                        key === "iot.calibration.detail.draftNext" ||
+                                        key === "iot.calibration.detail.newVersionSuccess" ||
+                                        key === "iot.calibration.trial.chooseHint" ||
+                                        key === "iot.calibration.trial.draftOption" ||
+                                        key === "iot.calibration.trial.releasedOptionHint" ||
+                                        key === "iot.calibration.connect.runsVersion") &&
                                       options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key,
