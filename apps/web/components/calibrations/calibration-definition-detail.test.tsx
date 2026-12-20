@@ -40,7 +40,10 @@ const RELEASED = {
   isDraft: false,
   releasedAt: "2026-12-20T10:00:00.000Z",
   releasedBy: definition.createdBy,
+  releasedByName: "Ada Bench",
 };
+
+const RELEASED_NOTICE = /^iot\.calibration\.detail\.released:/;
 
 function mountDefinition() {
   server.mount(contract.iot.getCalibrationDefinition, { body: definition });
@@ -188,6 +191,26 @@ describe("CalibrationDefinitionDetail", () => {
     });
   });
 
+  it("tells an author a draft runs as test runs and stays editable", async () => {
+    mountDefinition();
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.draft")).toBeInTheDocument();
+    expect(screen.queryByText(RELEASED_NOTICE)).toBeNull();
+    expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
+  });
+
+  it("falls back to an unnamed account when the detail carries no releaser name", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: { ...definition, ...RELEASED, releasedByName: undefined },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText(RELEASED_NOTICE)).toHaveTextContent(/:common\.unnamedAccount$/);
+  });
+
   it("offers nothing to change to a reader", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
       body: {
@@ -199,6 +222,8 @@ describe("CalibrationDefinitionDetail", () => {
     renderDetail();
 
     expect(await screen.findByText("iot.calibration.detail.readOnly")).toBeInTheDocument();
+    // The draft notice says they can keep editing, which a reader cannot.
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
     expect(
       screen.queryByRole("button", { name: /iot.calibration.rig.add/ }),
     ).not.toBeInTheDocument();
@@ -210,14 +235,17 @@ describe("CalibrationDefinitionDetail", () => {
 
   // The server refuses the save outright. Offering every field and then failing once, at
   // the save, is how an author loses an afternoon's edits.
-  it("closes a released definition with a notice that it was released", async () => {
+  it("closes a released definition with a notice of when and by whom", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
       body: { ...definition, ...RELEASED },
     });
 
     renderDetail();
 
-    expect(await screen.findByText("iot.calibration.detail.released")).toBeInTheDocument();
+    const notice = await screen.findByText(RELEASED_NOTICE);
+    expect(notice).toHaveTextContent(/:Ada Bench$/);
+    expect(notice).toHaveTextContent(new Date(RELEASED.releasedAt).toLocaleDateString("en-US"));
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
     expect(screen.queryByText("iot.calibration.detail.readOnly")).toBeNull();
 
     expect(screen.queryByRole("button", { name: "iot.calibration.rig.handshake" })).toBeNull();
@@ -232,7 +260,7 @@ describe("CalibrationDefinitionDetail", () => {
 
     renderDetail();
 
-    await screen.findByText("iot.calibration.detail.released");
+    await screen.findByText(RELEASED_NOTICE);
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.addStep" })).toBeNull();
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.values" })).toBeNull();

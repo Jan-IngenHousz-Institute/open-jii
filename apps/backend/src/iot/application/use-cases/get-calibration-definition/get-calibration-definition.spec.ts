@@ -129,14 +129,28 @@ describe("GetCalibrationDefinitionUseCase", () => {
   });
 
   it("says when the definition was released and by whom", async () => {
-    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    const releaserId = await testApp.createTestUser({ name: "Bench Lead" });
+    await testApp.releaseCalibrationDefinition(definitionId, releaserId);
 
     const result = await useCase.execute(definitionId, userId);
 
     assertSuccess(result);
     expect(result.value.isDraft).toBe(false);
-    expect(result.value.releasedBy).toBe(userId);
+    expect(result.value.releasedBy).toBe(releaserId);
+    expect(result.value.releasedByName).toBe("Bench Lead");
     expect(result.value.releasedAt).toBeInstanceOf(Date);
+  });
+
+  it("stays released when whoever released it has no profile", async () => {
+    const releaserId = await testApp.createTestUser({ createProfile: false });
+    await testApp.releaseCalibrationDefinition(definitionId, releaserId);
+
+    const result = await useCase.execute(definitionId, userId);
+
+    assertSuccess(result);
+    expect(result.value.isDraft).toBe(false);
+    expect(result.value.releasedBy).toBe(releaserId);
+    expect(result.value.releasedByName).toBe("Unknown User");
   });
 
   it("reports a missing definition", async () => {

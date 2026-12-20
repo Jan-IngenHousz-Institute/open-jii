@@ -10,6 +10,7 @@ import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/use
 import { useLocale } from "@/hooks/useLocale";
 import { describeApiError } from "@/util/apiError";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
+import type { ReactNode } from "react";
 
 import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
@@ -23,6 +24,7 @@ import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
+import { CalibrationTestRunBadge } from "./calibration-test-run-badge";
 import { CalibrationWriteRecord } from "./calibration-write-record";
 
 interface CalibrationRunDetailProps {
@@ -109,7 +111,7 @@ export function CalibrationRunDetail({
     onWriteToDevice?.({ calibration: applied, definitionId: run.definitionId });
   }
 
-  function renderFact([label, value]: [string, string]) {
+  function renderFact([label, value]: [string, ReactNode]) {
     return (
       <div key={label} className="contents">
         <dt className="text-muted-foreground">{label}</dt>
@@ -205,15 +207,23 @@ export function CalibrationRunDetail({
     );
   }
 
-  function factsOf(session: NonNullable<typeof run>): [string, string][] {
-    const definitionName = definition.data?.name ?? t("iot.calibration.run.definitionUnknown");
-    // A test run ran a draft, which has no version number yet.
-    const versionedName =
-      session.definitionVersion === null
-        ? definitionName
-        : `${definitionName} v${session.definitionVersion}`;
-    const facts: [string, string][] = [
-      [t("iot.calibration.run.definition"), versionedName],
+  function definitionLabel(session: NonNullable<typeof run>): ReactNode {
+    const name = definition.data?.name ?? t("iot.calibration.run.definitionUnknown");
+
+    if (isTestRun) {
+      return (
+        <>
+          {name}
+          <CalibrationTestRunBadge className="ml-2" />
+        </>
+      );
+    }
+    return `${name} v${String(session.definitionVersion)}`;
+  }
+
+  function factsOf(session: NonNullable<typeof run>): [string, ReactNode][] {
+    const facts: [string, ReactNode][] = [
+      [t("iot.calibration.run.definition"), definitionLabel(session)],
       [t("iot.calibration.run.started"), new Date(session.createdAt).toLocaleString(locale)],
       [
         t("iot.calibration.run.source"),

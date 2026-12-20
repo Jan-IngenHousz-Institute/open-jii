@@ -10,6 +10,7 @@ import { EmptyState } from "@repo/ui/components/empty-state";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
+import { CalibrationTestRunBadge } from "./calibration-test-run-badge";
 
 interface CalibrationRunsListProps {
   runs: CalibrationRun[] | undefined;
@@ -33,8 +34,7 @@ export function CalibrationRunsList({
   const locale = useLocale();
 
   function renderRun(run: CalibrationRun) {
-    // A test run ran a draft, which has no version number yet.
-    const hasVersion = run.definitionVersion !== null;
+    const isTestRun = run.definitionVersionId === null;
 
     return (
       <li key={run.id}>
@@ -46,7 +46,9 @@ export function CalibrationRunsList({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">
               {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
-              {hasVersion && (
+              {isTestRun ? (
+                <CalibrationTestRunBadge className="ml-2" />
+              ) : (
                 <span className="text-muted-foreground ml-2 text-xs font-normal">
                   {t("iot.calibration.runs.definition", { version: run.definitionVersion })}
                 </span>

@@ -70,6 +70,29 @@ describe("CalibrationRunDetail", () => {
     expect(screen.queryByText("iot.calibration.review.previousUnknown")).toBeNull();
   });
 
+  it("marks a test run where a released run shows its version", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        definitionVersionId: null,
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(screen.queryByText("MiniPAR bench v1")).toBeNull();
+  });
+
+  it("shows no Test run badge on a run of a released calibration", async () => {
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.runs.testRun")).toBeNull();
+  });
+
   // Approval and the write are separate events; a run can be approved on record with
   // nothing on the hardware.
   it("says so when approved coefficients never reached the device", async () => {
@@ -214,6 +237,7 @@ describe("CalibrationRunDetail", () => {
       renderManaged();
 
       expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
       expect(

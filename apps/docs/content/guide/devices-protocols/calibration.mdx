@@ -33,12 +33,13 @@ it finishes leaves no run on record.
 ## Calibration procedures
 
 **Calibrations** in the sidebar lists the procedures you can see, with their
-device family, visibility and when they were last updated. A procedure says
-which device family it is for, which instruments the bench needs, the steps it
-walks, the coefficients it produces and the script that fits them. Its page
-shows these as **The rig it needs**, **What it does at the bench**, **What it
-produces** and **How it fits**, with the device family and minimum firmware in
-the details beside them. A run on firmware older than that minimum is refused.
+device family, visibility and when they were last updated, and a **Draft** badge
+beside the name of any procedure not yet released. A procedure says which device
+family it is for, which instruments the bench needs, the steps it walks, the
+coefficients it produces and the script that fits them. Its page shows these as
+**The rig it needs**, **Capture**, **How it fits** and **Check after the write**,
+with the version, the device family and minimum firmware in the details beside
+them. A run on firmware older than that minimum is refused.
 
 Use **Filter** to narrow the list by family or visibility, and select a column
 heading to sort it.
@@ -51,18 +52,21 @@ else owns: the copy is yours. A procedure no run has recorded can be removed wit
 
 ## Drafts, test runs and releasing
 
-A new or duplicated procedure is a draft. Run it at the bench from its own page with
-**Run at the bench**: each run of a draft is a test run, which shows its fit but can
-never be approved or written to a device, so nobody is asked to approve it. Its review
-offers only **Reject**, to close it, with a note that the procedure has to be released
-first. You can keep editing a draft between test runs, as often as you like.
+A new or duplicated procedure is a draft, marked **Draft** beside its name, and its
+page says so above the stages. Run it at the bench from its own page with **Run at
+the bench**: each run of a draft is a test run, which shows its fit but can never be
+approved or written to a device, so nobody is asked to approve it. A test run carries
+a **Test run** badge where a run of a released procedure shows its version, on its own
+page and in the device's **Bench sessions** list. Its review offers only **Reject**,
+to close it, with a note that the procedure has to be released first. You can keep
+editing a draft between test runs, as often as you like.
 
 When the procedure works, select **Release** on its page. The confirmation says how
 many test runs the draft has; releasing does not need any. Once released, the
-procedure can no longer be edited, its page says when it was released, and runs from
-then on rely on it: they can be approved and written as usual. Releasing cannot be
-undone, so use **Duplicate** to change a released procedure. Only people who can edit
-a draft can release it.
+procedure can no longer be edited, its page says when it was released and by whom,
+and runs from then on rely on it: they can be approved and written as usual.
+Releasing cannot be undone, so use **Duplicate** to change a released procedure. Only
+people who can edit a draft can release it.
 
 Releasing is not publishing. Publishing, in the details beside the procedure, changes
 who can see it; releasing freezes it for runs. **Calibrate** on a device offers only

@@ -107,6 +107,13 @@ describe("CalibrationDetailsSidebar", () => {
     expect(updateSpy.body).toMatchObject({ minFirmwareVersion: null });
   });
 
+  it("marks a draft beside its version", () => {
+    renderSidebar(createCalibrationDefinitionDetail({ isDraft: true }));
+
+    expect(screen.getByText("iot.calibration.sidebar.version")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+  });
+
   // The server refuses every edit once the definition is released, so a field that looked
   // editable would only end in an error.
   it("reads the family and the firmware floor as text once it is released", () => {
@@ -117,6 +124,7 @@ describe("CalibrationDetailsSidebar", () => {
     expect(screen.queryByRole("combobox", { name: "iot.calibration.sidebar.family" })).toBeNull();
     expect(screen.queryByDisplayValue("1.03")).toBeNull();
     expect(screen.getByText("1.03")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.detail.draftBadge")).toBeNull();
   });
 
   it("says how long a run waits on itself, and that the operator's steps come on top", () => {

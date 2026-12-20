@@ -22,12 +22,17 @@ import {
   isNull,
   notExists,
   or,
+  profiles,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
+import {
+  getAnonymizedFirstName,
+  getAnonymizedLastName,
+} from "../../../common/utils/profile-anonymization";
 import { accessibleResourceCondition } from "../../../common/utils/resource-access-scope";
 import { rankedSearch, resourceColumns } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
@@ -35,6 +40,7 @@ import type {
   CalibrationDefinitionDto,
   CalibrationDefinitionSummaryDto,
   CalibrationDefinitionVersionDto,
+  CalibrationReleaseDto,
   CalibrationReleaseStateDto,
   CreateCalibrationDefinitionDto,
 } from "../models/iot-calibration.model";
@@ -332,9 +338,7 @@ export class IotCalibrationDefinitionRepository {
   }
 
   /** The version row of the definition's current version; null while it is a draft. */
-  async findCurrentRelease(
-    definitionId: string,
-  ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+  async findCurrentRelease(definitionId: string): Promise<Result<CalibrationReleaseDto | null>> {
     return tryCatch(async () => {
       const releases = await this.currentReleases([definitionId]);
       return releases.get(definitionId) ?? null;
@@ -382,11 +386,12 @@ export class IotCalibrationDefinitionRepository {
     });
   }
 
-  releaseState(release: CalibrationDefinitionVersionDto | null): CalibrationReleaseStateDto {
+  releaseState(release: CalibrationReleaseDto | null): CalibrationReleaseStateDto {
     return {
       isDraft: release === null,
       releasedAt: release?.createdAt ?? null,
       releasedBy: release?.createdBy ?? null,
+      releasedByName: release?.releasedByName,
     };
   }
 
@@ -415,19 +420,40 @@ export class IotCalibrationDefinitionRepository {
     );
   }
 
+  /** Left-joined: a releaser without a profile must not read as a draft. */
   private async currentReleases(
     definitionIds: string[],
-  ): Promise<Map<string, CalibrationDefinitionVersionDto>> {
+  ): Promise<Map<string, CalibrationReleaseDto>> {
     if (definitionIds.length === 0) {
       return new Map();
     }
 
     const rows = await this.database
-      .select({ version: calibrationDefinitionVersions })
+      .select({
+        version: calibrationDefinitionVersions,
+        firstName: getAnonymizedFirstName(),
+        lastName: getAnonymizedLastName(),
+      })
       .from(calibrationDefinitionVersions)
       .innerJoin(calibrationDefinitions, this.isCurrentVersion())
+      .leftJoin(profiles, eq(calibrationDefinitionVersions.createdBy, profiles.userId))
       .where(inArray(calibrationDefinitions.id, definitionIds));
-    return new Map(rows.map(({ version }) => [version.definitionId, this.parseVersion(version)]));
+    return new Map(rows.map((row) => [row.version.definitionId, this.parseRelease(row)]));
+  }
+
+  private parseRelease({
+    version,
+    firstName,
+    lastName,
+  }: {
+    version: typeof calibrationDefinitionVersions.$inferSelect;
+    firstName: string;
+    lastName: string;
+  }): CalibrationReleaseDto {
+    return {
+      ...this.parseVersion(version),
+      releasedByName: firstName && lastName ? `${firstName} ${lastName}` : undefined,
+    };
   }
 
   private parseVersion(
