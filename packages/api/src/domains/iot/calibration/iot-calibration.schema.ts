@@ -265,9 +265,8 @@ const zInfoRecord = z
   });
 
 /**
- * How an Ambit run's device info reads: the boot dump's fields as printed and the spectral
- * calibration `get_spec_cal` adds. Kept in the free record above, so another family's info is
- * untouched; a record that parses as this is shown field by field.
+ * An Ambit run's device info: the boot dump's fields as printed and the spectral calibration
+ * `get_spec_cal` adds. It travels in the free info record, so other families' info is unchanged.
  */
 export const zAmbitDeviceState = z.object({
   family: z.literal("ambit"),
