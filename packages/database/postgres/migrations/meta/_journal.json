@@ -547,6 +547,13 @@
       "when": 1797764137248,
       "tag": "0077_calibration_run_instruments",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797766103979,
+      "tag": "0078_bench_instrument_declarations",
+      "breakpoints": true
     }
   ]
 }

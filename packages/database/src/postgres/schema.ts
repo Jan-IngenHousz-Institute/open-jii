@@ -1720,3 +1720,67 @@ export const deviceCalibrations = pgTable(
     index("device_calibrations_run_id_idx").on(t.runId),
   ],
 );
+
+export const benchInstrumentLineEndingEnum = pgEnum("bench_instrument_line_ending", [
+  "lf",
+  "crlf",
+  "cr",
+]);
+
+// An instrument a lab declares as data instead of a class. Always private to one organization.
+export const benchInstrumentDeclarations = pgTable(
+  "bench_instrument_declarations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull(),
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // Named here: the generated name passes Postgres's 63-character limit and gets truncated.
+    foreignKey({
+      name: "bench_instrument_declarations_organization_fk",
+      columns: [t.organizationId],
+      foreignColumns: [organizations.id],
+    }).onDelete("restrict"),
+    index("bench_instrument_declarations_organization_id_idx").on(t.organizationId),
+  ],
+);
+
+// Never updated or deleted: a run points at the exact commands it sent.
+export const benchInstrumentDeclarationRevisions = pgTable(
+  "bench_instrument_declaration_revisions",
+  {
+    declarationId: uuid("declaration_id").notNull(),
+    revision: integer("revision").notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    identityCommand: varchar("identity_command", { length: 200 }).notNull(),
+    identityText: varchar("identity_text", { length: 64 }).notNull(),
+    baudRate: integer("baud_rate").notNull(),
+    lineEnding: benchInstrumentLineEndingEnum("line_ending").notNull(),
+    setpoints: jsonb("setpoints").notNull(),
+    readings: jsonb("readings").notNull(),
+    safeCommand: varchar("safe_command", { length: 200 }).notNull(),
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+    createdAt: timestamp("created_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+  },
+  (t) => [
+    // Named for the same reason as the declaration's foreign key.
+    primaryKey({
+      name: "bench_instrument_declaration_revisions_pk",
+      columns: [t.declarationId, t.revision],
+    }),
+    foreignKey({
+      name: "bench_instrument_declaration_revisions_declaration_fk",
+      columns: [t.declarationId],
+      foreignColumns: [benchInstrumentDeclarations.id],
+    }).onDelete("restrict"),
+    check("bench_instrument_declaration_revisions_revision_check", sql`${t.revision} > 0`),
+  ],
+);
