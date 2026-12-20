@@ -1,8 +1,10 @@
+import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { renderHook, act, assertExists } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { CaptureProcedure, IDeviceDriver, ITransportAdapter } from "@repo/iot";
+import type { CaptureProcedure, IDeviceDriver, IReopenableTransportAdapter } from "@repo/iot";
 import {
+  DECLARED_MODEL_PREFIX,
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MINIPAR_COMMANDS,
@@ -10,11 +12,17 @@ import {
   MiniParReference,
 } from "@repo/iot";
 
-import { miniParReferencePort, referencePort, supplyPort, unknownPort } from "./bench-ports";
+import {
+  declaredPort,
+  miniParReferencePort,
+  referencePort,
+  supplyPort,
+  unknownPort,
+} from "./bench-ports";
 import type { RigRole, RigRoleStatus } from "./useCalibrationRig";
 import { useCalibrationRig } from "./useCalibrationRig";
 
-const mockOpenSerialPort = vi.fn<() => Promise<ITransportAdapter>>();
+const mockOpenSerialPort = vi.fn<() => Promise<IReopenableTransportAdapter>>();
 
 vi.mock("../useIotCommunication/useIotCommunication", () => ({
   openSerialPort: () => mockOpenSerialPort(),
@@ -263,9 +271,9 @@ describe("useCalibrationRig", () => {
 
   it("discards a connect that lands after shutdownAll, closing its port", async () => {
     const port = supplyPort();
-    let openPort: (transport: ITransportAdapter) => void = () => undefined;
+    let openPort: (transport: IReopenableTransportAdapter) => void = () => undefined;
     mockOpenSerialPort.mockReturnValue(
-      new Promise<ITransportAdapter>((resolve) => {
+      new Promise<IReopenableTransportAdapter>((resolve) => {
         openPort = resolve;
       }),
     );
@@ -692,6 +700,174 @@ describe("useCalibrationRig", () => {
         { role: "lamp", connected: false },
         { role: "par_ref", connected: false },
       ]);
+    });
+  });
+
+  describe("a role a lab declared the instrument for", () => {
+    const LAMP_DECLARATION = createBenchInstrumentDeclaration();
+    const LAMP = LAMP_DECLARATION.latestRevision;
+    const LAMP_MODEL = `${DECLARED_MODEL_PREFIX}${LAMP_DECLARATION.id}`;
+
+    const DECLARED_RIG: CaptureProcedure = {
+      instruments: [
+        { role: "dut" },
+        { role: "lamp", handshake: "DP832" },
+        { role: "par_ref", handshake: REFERENCE_HANDSHAKE },
+      ],
+      steps: [
+        {
+          kind: "sweep",
+          series: "par_sweep",
+          stimulus: { instrument: "lamp", set: "current_a", values: [0.8] },
+          read: [{ instrument: "par_ref", command: "par", as: "par_ref" }],
+        },
+      ],
+    };
+
+    function renderDeclaredRig(procedure = DECLARED_RIG) {
+      return renderHook(() =>
+        useCalibrationRig(procedure, undefined, { declarations: [LAMP_DECLARATION] }),
+      );
+    }
+
+    it("probes the port at 115200 8N1 first, then connects it at the declaration's settings", async () => {
+      const port = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        model: LAMP_MODEL,
+        declaration: { name: LAMP.name, organizationId: LAMP_DECLARATION.organizationId },
+      });
+      expect(port.openings.map(({ settings }) => settings)).toEqual([
+        { baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none" },
+        { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
+      ]);
+      expect(port.openings[1].sent).toEqual(["*IDN?\r\n"]);
+    });
+
+    it("sends the declaration's setpoints and safe command to its role's port and no other", async () => {
+      const lamp = declaredPort(LAMP);
+      const reference = referencePort([80]);
+      mockOpenSerialPort
+        .mockResolvedValueOnce(reference.transport)
+        .mockResolvedValueOnce(lamp.transport);
+
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("par_ref"));
+      const referenceHeard = [...reference.sent];
+      await act(() => result.current.connectRole("lamp"));
+
+      const setpoint = result.current.bindings.lamp?.setpoint;
+      assertExists(setpoint);
+      await act(() => setpoint.applySetpoint("current_a", 1.5));
+      await act(() => result.current.rest());
+
+      expect(lamp.openings[1].sent).toEqual(["*IDN?\r\n", "CURR 1.500\r\n", "OUTP OFF\r\n"]);
+      expect(reference.sent).toEqual(referenceHeard);
+    });
+
+    it("refuses a value outside the declared limits before anything is sent", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("lamp"));
+      const setpoint = result.current.bindings.lamp?.setpoint;
+      assertExists(setpoint);
+
+      await expect(setpoint.applySetpoint("current_a", 3.2)).rejects.toThrow(
+        "Setpoint current_a must be between 0 and 3 A",
+      );
+      expect(lamp.openings[1].sent).toEqual(["*IDN?\r\n"]);
+    });
+
+    it("refuses a declared instrument as a mismatch on a role that names a built-in model", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+
+      const { result } = renderDeclaredRig({
+        ...DECLARED_RIG,
+        instruments: [
+          { role: "dut" },
+          { role: "lamp", handshake: "DP832", model: SUPPLY_MODEL },
+          { role: "par_ref", handshake: REFERENCE_HANDSHAKE },
+        ],
+      });
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "mismatch",
+        model: LAMP_MODEL,
+        declaration: { name: LAMP.name },
+      });
+      expect(result.current.bindings.lamp).toBeUndefined();
+      expect(lamp.transport.isConnected()).toBe(false);
+    });
+
+    it("leaves a declaration out of a role whose handshake its identity text does not carry", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+
+      const { result } = renderHook(() =>
+        useCalibrationRig(PROCEDURE, undefined, { declarations: [LAMP_DECLARATION] }),
+      );
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
+      expect(lamp.openings).toHaveLength(1);
+      expect(lamp.sent).not.toContain("*IDN?\r\n");
+    });
+
+    it("sends the dialog's identity command to the unrecognised role's port only, at its settings", async () => {
+      const lamp = declaredPort(LAMP);
+      const reference = referencePort([80]);
+      mockOpenSerialPort
+        .mockResolvedValueOnce(reference.transport)
+        .mockResolvedValueOnce(lamp.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(DECLARED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+      const referenceHeard = [...reference.sent];
+      await act(() => result.current.connectRole("lamp"));
+      expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
+
+      let lines: string[] = [];
+      await act(async () => {
+        lines = await result.current.askRole("lamp", {
+          command: "*IDN?",
+          baudRate: 9600,
+          lineEnding: "crlf",
+        });
+      });
+
+      expect(lines).toEqual([`${LAMP.identityText},SN0001,1.0`]);
+      expect(lamp.openings.at(-1)).toEqual({
+        settings: { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
+        sent: ["*IDN?\r\n"],
+      });
+      expect(lamp.transport.isConnected()).toBe(false);
+      expect(reference.sent).toEqual(referenceHeard);
+    });
+
+    it("connects a declaration saved from the dialog to the port it was declared from", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(DECLARED_RIG, undefined));
+      await act(() => result.current.connectRole("lamp"));
+      await act(() => result.current.connectDeclaration("lamp", LAMP_DECLARATION));
+
+      expect(mockOpenSerialPort).toHaveBeenCalledOnce();
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        model: LAMP_MODEL,
+        declaration: { name: LAMP.name, organizationId: LAMP_DECLARATION.organizationId },
+      });
+      expect(result.current.bindings.lamp?.setpoint).toBeDefined();
     });
   });
 });

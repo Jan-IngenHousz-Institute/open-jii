@@ -13,7 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { ITransportAdapter } from "@repo/iot";
+import type { IReopenableTransportAdapter, ITransportAdapter } from "@repo/iot";
 import { KIPRIM_COMMANDS, KiprimDcSource, MiniParDriver, MicroPythonParReference } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -23,7 +23,7 @@ vi.mock("@/hooks/iot/useIotConnections/useIotConnections", () => ({
   useIotConnections: vi.fn(),
 }));
 
-const mockOpenSerialPort = vi.fn<() => Promise<ITransportAdapter>>();
+const mockOpenSerialPort = vi.fn<() => Promise<IReopenableTransportAdapter>>();
 
 vi.mock("@/hooks/iot/useIotCommunication/useIotCommunication", () => ({
   openSerialPort: () => mockOpenSerialPort(),

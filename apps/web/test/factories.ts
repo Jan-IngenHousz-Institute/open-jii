@@ -44,6 +44,7 @@ import type {
 } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import type { ExperimentTransferRequest } from "@repo/api/domains/experiment/transfer-requests/experiment-transfer-requests.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
   ActiveDeviceCalibration,
   CalibrationDefinition,
@@ -1471,6 +1472,40 @@ export function createCalibrationDefinitionSummary(
     ...summary
   } = createCalibrationDefinition();
   return { ...summary, ...overrides };
+}
+
+/** A lamp supply answering `*IDN?` at 9600 baud, one setpoint and one reading. */
+export function createBenchInstrumentDeclaration(
+  overrides: Partial<BenchInstrumentDeclaration> = {},
+): BenchInstrumentDeclaration {
+  const id = overrides.id ?? crypto.randomUUID();
+  const createdBy = crypto.randomUUID();
+  return {
+    id,
+    organizationId: crypto.randomUUID(),
+    createdBy,
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    latestRevision: {
+      declarationId: id,
+      revision: 1,
+      createdBy,
+      createdAt: "2026-12-01T09:00:00.000Z",
+      name: "Rigol lamp supply",
+      identityCommand: "*IDN?",
+      identityText: "RIGOL TECHNOLOGIES,DP832",
+      baudRate: 9600,
+      lineEnding: "crlf",
+      setpoints: [
+        { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 3, decimals: 3 },
+      ],
+      readings: [
+        { name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.]+)$" },
+      ],
+      safeCommand: "OUTP OFF",
+    },
+    ...overrides,
+  };
 }
 
 export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): CalibrationRun {

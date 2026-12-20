@@ -2,25 +2,40 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type {
+  BenchInstrumentDeclaration,
+  BenchInstrumentLineEnding,
+} from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { RecordedBenchInstrumentList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   BenchInstrument,
   CaptureProcedure,
   IDeviceDriver,
+  IReopenableTransportAdapter,
   ITransportAdapter,
   RigBinding,
 } from "@repo/iot";
 import {
   DUT_ROLE,
+  GENERIC_SERIAL_DEFAULTS,
+  askPort,
   bindBenchInstrument,
   bindDeviceSetpoints,
+  declarationsForHandshake,
   handshakeMatches,
   identifyBenchInstrument,
+  identifyDeclaredInstrument,
   requiredRoles,
   shutdownRig,
 } from "@repo/iot";
 
 import { openSerialPort } from "../useIotCommunication/useIotCommunication";
+
+/** A declared instrument as the Connect step names it: by the lab's name, with the lab that owns it. */
+export interface RigDeclaration {
+  name: string;
+  organizationId: string;
+}
 
 export type RigRoleStatus =
   | { kind: "idle" }
@@ -32,8 +47,9 @@ export type RigRoleStatus =
       /** A unit of the right model that did not answer to the role's name. */
       acceptedByOperator: boolean;
       serial?: string;
+      declaration?: RigDeclaration;
     }
-  | { kind: "mismatch"; model: string; reply: string }
+  | { kind: "mismatch"; model: string; reply: string; declaration?: RigDeclaration }
   /** The declared model under another name, held open until the operator accepts or releases it. */
   | { kind: "nameMismatch"; model: string; reply: string }
   | { kind: "unrecognised"; replies: string[] }
@@ -63,6 +79,26 @@ interface HeldInstrument extends ConnectedInstrument {
   reply: string;
 }
 
+/** A port nothing recognised, closed but kept, so a declaration is tried on that port and no other. */
+interface UnrecognisedPort {
+  transport: IReopenableTransportAdapter;
+  replies: string[];
+}
+
+/** One identity command as the Declare instrument dialog sends it. */
+export interface IdentityQuestion {
+  command: string;
+  baudRate: number;
+  lineEnding: BenchInstrumentLineEnding;
+}
+
+interface FoundInstrument {
+  instrument: BenchInstrument;
+  reply: string;
+  transport: IReopenableTransportAdapter;
+  declaration?: RigDeclaration;
+}
+
 const IDLE: RigRoleStatus = { kind: "idle" };
 
 async function releasePort(transport: ITransportAdapter | undefined): Promise<void> {
@@ -83,6 +119,9 @@ export interface CalibrationRigOptions {
    * that caller calls shutdownAll itself, once the interpreter has let go.
    */
   shutdownOnUnmount?: boolean;
+
+  /** The declared instruments a role may resolve to, from every organization the operator is in. */
+  declarations?: readonly BenchInstrumentDeclaration[];
 }
 
 export function useCalibrationRig(
@@ -98,6 +137,10 @@ export function useCalibrationRig(
   hasEveryRequiredRole: boolean;
   isConnecting: boolean;
   connectRole(role: string): Promise<void>;
+  /** Send one identity command to the port an unrecognised role was given, and nowhere else. */
+  askRole(role: string, question: IdentityQuestion): Promise<string[]>;
+  /** Bind a declaration just saved to the port it was declared from. */
+  connectDeclaration(role: string, declaration: BenchInstrumentDeclaration): Promise<void>;
   /** Bind a unit held under another name to its role; the bench never renames it. */
   acceptRole(role: string): void;
   disconnectRole(role: string): Promise<void>;
@@ -108,12 +151,16 @@ export function useCalibrationRig(
 } {
   const shutdownOnUnmountRef = useRef(true);
   shutdownOnUnmountRef.current = options?.shutdownOnUnmount ?? true;
+  // Read at connect time, so a declaration saved a moment ago is already a candidate.
+  const declarationsRef = useRef<readonly BenchInstrumentDeclaration[]>([]);
+  declarationsRef.current = options?.declarations ?? [];
 
   const [statuses, setStatuses] = useState<ReadonlyMap<string, RigRoleStatus>>(new Map());
   const [connected, setConnected] = useState<ReadonlyMap<string, ConnectedInstrument>>(new Map());
   const connectedRef = useRef(connected);
   connectedRef.current = connected;
   const heldRef = useRef(new Map<string, HeldInstrument>());
+  const unrecognisedRef = useRef(new Map<string, UnrecognisedPort>());
   const releasingRef = useRef(new Set<string>());
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
@@ -226,6 +273,101 @@ export function useCalibrationRig(
     [dropRole],
   );
 
+  // What the hook knows of a declaration beyond the revision the instrument runs from.
+  const rigDeclarationOf = useCallback((declarationId: string): RigDeclaration | undefined => {
+    const declaration = declarationsRef.current.find((entry) => entry.id === declarationId);
+    return (
+      declaration && {
+        name: declaration.latestRevision.name,
+        organizationId: declaration.organizationId,
+      }
+    );
+  }, []);
+
+  const reporterFor = useCallback((role: string, generation: number) => {
+    return (status: RigRoleStatus) => {
+      if (generation !== generationRef.current) {
+        return;
+      }
+      setStatuses((previous) => new Map(previous).set(role, status));
+    };
+  }, []);
+
+  // One rule for a built-in and a declared instrument alike: the reply must carry the role's
+  // handshake, and a role that names a model takes that model and no other.
+  const bindFound = useCallback(
+    async (declared: DeclaredRole, generation: number, found: FoundInstrument) => {
+      const { role } = declared;
+      const report = reporterFor(role, generation);
+      const { instrument, reply, transport, declaration } = found;
+
+      const answersToTheRole = handshakeMatches(reply, declared.handshake);
+      // A handshake that names one unit of a model says nothing about the model, so a
+      // supply answering to a name meant for a reference would otherwise be accepted.
+      const isTheDeclaredModel =
+        declared.model === undefined || declared.model === instrument.model;
+      // Without a declared model, the role's name is all that says what a unit is.
+      const canBeAcceptedByHand = !answersToTheRole && declared.model === instrument.model;
+      const isRefused = !isTheDeclaredModel || (!answersToTheRole && !canBeAcceptedByHand);
+
+      // A port bound to the wrong role is worse than no port at all.
+      if (isRefused) {
+        await instrument.destroy();
+        await releasePort(transport);
+        report({ kind: "mismatch", model: instrument.model, reply, declaration });
+        return;
+      }
+
+      if (generation !== generationRef.current) {
+        await instrument.destroy();
+        await releasePort(transport);
+        return;
+      }
+
+      // A port that reports itself gone is not necessarily closed: the adapter says so on
+      // a read-loop error while the writer still works, so the instrument is shut down and
+      // the port released rather than merely forgotten.
+      transport.onStatusChanged((isConnected) => {
+        if (!isConnected) {
+          void disconnectRole(role);
+        }
+      });
+
+      if (canBeAcceptedByHand) {
+        heldRef.current.set(role, { instrument, transport, reply });
+        report({ kind: "nameMismatch", model: instrument.model, reply });
+        return;
+      }
+
+      setConnected((previous) => new Map(previous).set(role, { instrument, transport }));
+      report({
+        kind: "connected",
+        model: instrument.model,
+        reply,
+        acceptedByOperator: false,
+        declaration,
+      });
+    },
+    [disconnectRole, reporterFor],
+  );
+
+  const holdUnrecognised = useCallback(
+    async (
+      role: string,
+      generation: number,
+      transport: IReopenableTransportAdapter,
+      replies: string[],
+    ) => {
+      await releasePort(transport);
+      if (generation !== generationRef.current) {
+        return;
+      }
+      unrecognisedRef.current.set(role, { transport, replies });
+      reporterFor(role, generation)({ kind: "unrecognised", replies });
+    },
+    [reporterFor],
+  );
+
   const connectRole = useCallback(
     async (role: string) => {
       const declared = declaredRoles.find((entry) => entry.role === role);
@@ -234,75 +376,113 @@ export function useCalibrationRig(
       }
 
       const generation = generationRef.current;
-      const report = (status: RigRoleStatus) => {
-        if (generation !== generationRef.current) {
-          return;
-        }
-        setStatuses((previous) => new Map(previous).set(role, status));
-      };
-
+      const report = reporterFor(role, generation);
+      unrecognisedRef.current.delete(role);
       report({ kind: "connecting" });
 
-      let transport: ITransportAdapter | undefined;
+      let transport: IReopenableTransportAdapter | undefined;
 
       try {
         transport = await openSerialPort();
         const identification = await identifyBenchInstrument(transport);
 
-        if (identification.kind === "unrecognised") {
-          await releasePort(transport);
-          report({ kind: "unrecognised", replies: identification.replies });
+        if (identification.kind === "identified") {
+          await bindFound(declared, generation, {
+            instrument: identification.instrument,
+            reply: identification.reply,
+            transport,
+          });
           return;
         }
 
-        const { instrument, reply } = identification;
-        const answersToTheRole = handshakeMatches(reply, declared.handshake);
-        // A handshake that names one unit of a model says nothing about the model, so a
-        // supply answering to a name meant for a reference would otherwise be accepted.
-        const isTheDeclaredModel =
-          declared.model === undefined || declared.model === instrument.model;
-        // Without a declared model, the role's name is all that says what a unit is.
-        const canBeAcceptedByHand = !answersToTheRole && declared.model === instrument.model;
-        const isRefused = !isTheDeclaredModel || (!answersToTheRole && !canBeAcceptedByHand);
+        // Declarations stay out of the probe every port gets: only a role whose handshake one
+        // of them carries sends its identity command, and only to that role's port.
+        const candidates = declarationsForHandshake(
+          declarationsRef.current.map((declaration) => declaration.latestRevision),
+          declared.handshake,
+        );
+        const declaredIdentification = await identifyDeclaredInstrument(transport, candidates);
+        transport = declaredIdentification.transport;
 
-        // A port bound to the wrong role is worse than no port at all.
-        if (isRefused) {
-          await instrument.destroy();
-          await releasePort(transport);
-          report({ kind: "mismatch", model: instrument.model, reply });
+        if (declaredIdentification.kind === "identified") {
+          await bindFound(declared, generation, {
+            instrument: declaredIdentification.instrument,
+            reply: declaredIdentification.reply,
+            transport,
+            declaration: rigDeclarationOf(declaredIdentification.declaration.declarationId),
+          });
           return;
         }
 
-        if (generation !== generationRef.current) {
-          await instrument.destroy();
-          await releasePort(transport);
-          return;
-        }
-
-        const port = transport;
-        // A port that reports itself gone is not necessarily closed: the adapter says so on
-        // a read-loop error while the writer still works, so the instrument is shut down and
-        // the port released rather than merely forgotten.
-        port.onStatusChanged((isConnected) => {
-          if (!isConnected) {
-            void disconnectRole(role);
-          }
-        });
-
-        if (canBeAcceptedByHand) {
-          heldRef.current.set(role, { instrument, transport: port, reply });
-          report({ kind: "nameMismatch", model: instrument.model, reply });
-          return;
-        }
-
-        setConnected((previous) => new Map(previous).set(role, { instrument, transport: port }));
-        report({ kind: "connected", model: instrument.model, reply, acceptedByOperator: false });
+        await holdUnrecognised(role, generation, transport, identification.replies);
       } catch (error) {
         await releasePort(transport);
         report({ kind: "failed", message: messageOf(error) });
       }
     },
-    [declaredRoles, disconnectRole],
+    [bindFound, declaredRoles, holdUnrecognised, reporterFor, rigDeclarationOf],
+  );
+
+  const askRole = useCallback(async (role: string, question: IdentityQuestion) => {
+    const unrecognised = unrecognisedRef.current.get(role);
+    if (!unrecognised) {
+      throw new Error(`No port is held for ${role}`);
+    }
+
+    const transport = await unrecognised.transport.reopen({
+      ...GENERIC_SERIAL_DEFAULTS,
+      baudRate: question.baudRate,
+    });
+    unrecognisedRef.current.set(role, { ...unrecognised, transport });
+
+    try {
+      return await askPort(transport, question.command, question.lineEnding);
+    } finally {
+      await releasePort(transport);
+    }
+  }, []);
+
+  const connectDeclaration = useCallback(
+    async (role: string, declaration: BenchInstrumentDeclaration) => {
+      const declared = declaredRoles.find((entry) => entry.role === role);
+      const unrecognised = unrecognisedRef.current.get(role);
+      if (!declared || !unrecognised) {
+        return;
+      }
+
+      const generation = generationRef.current;
+      const report = reporterFor(role, generation);
+      unrecognisedRef.current.delete(role);
+      report({ kind: "connecting" });
+
+      let transport: IReopenableTransportAdapter | undefined = unrecognised.transport;
+
+      try {
+        const identification = await identifyDeclaredInstrument(transport, [
+          declaration.latestRevision,
+        ]);
+        transport = identification.transport;
+
+        if (identification.kind === "unrecognised") {
+          await holdUnrecognised(role, generation, transport, unrecognised.replies);
+          return;
+        }
+
+        await bindFound(declared, generation, {
+          instrument: identification.instrument,
+          reply: identification.reply,
+          transport,
+          declaration: {
+            name: declaration.latestRevision.name,
+            organizationId: declaration.organizationId,
+          },
+        });
+      } catch (error) {
+        await releasePort(transport);
+        report({ kind: "failed", message: messageOf(error) });
+      }
+    },
+    [bindFound, declaredRoles, holdUnrecognised, reporterFor],
   );
 
   const acceptRole = useCallback((role: string) => {
@@ -362,6 +542,7 @@ export function useCalibrationRig(
     const entries = [...connectedRef.current.entries(), ...heldRef.current.entries()];
     connectedRef.current = new Map();
     heldRef.current = new Map();
+    unrecognisedRef.current = new Map();
     generationRef.current += 1;
 
     setConnected(new Map());
@@ -429,6 +610,8 @@ export function useCalibrationRig(
     hasEveryRequiredRole,
     isConnecting,
     connectRole,
+    askRole,
+    connectDeclaration,
     acceptRole,
     disconnectRole,
     rest,

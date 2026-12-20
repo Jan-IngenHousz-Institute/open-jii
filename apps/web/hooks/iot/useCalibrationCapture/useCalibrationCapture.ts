@@ -3,6 +3,7 @@
 import { useCalibrationOperator } from "@/hooks/iot/useCalibrationOperator/useCalibrationOperator";
 import { useCalibrationRig } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
+import { useMyBenchInstrumentDeclarations } from "@/hooks/iot/useMyBenchInstrumentDeclarations/useMyBenchInstrumentDeclarations";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type {
@@ -102,7 +103,11 @@ export function useCalibrationCapture(
     return () => stopRef.current();
   }, []);
 
-  const rig = useCalibrationRig(procedure, connection?.driver, { shutdownOnUnmount: false });
+  const declarations = useMyBenchInstrumentDeclarations();
+  const rig = useCalibrationRig(procedure, connection?.driver, {
+    shutdownOnUnmount: false,
+    declarations: declarations.data,
+  });
 
   const unit =
     connection === undefined ? undefined : identifyUnit(connection.identity.deviceId, serialNumber);
