@@ -356,6 +356,38 @@ describe("AuthorizationService.can", () => {
     });
   });
 
+  describe("canByOrgRole", () => {
+    it("allows by role alone, and refuses a role that does not carry the action", async () => {
+      const { orgId, memberId } = await makeOrgWithMember("plain-member@example.com");
+      const adminId = await testApp.createTestUser({ email: "org-admin@example.com" });
+      await testApp.addOrganizationMember(orgId, adminId, "admin");
+
+      await expect(
+        authz.canByOrgRole(adminId, orgId, "calibration_definition", "manage"),
+      ).resolves.toEqual({ allow: true, reason: "org-role", role: "admin", organizationId: orgId });
+      await expect(
+        authz.canByOrgRole(memberId, orgId, "calibration_definition", "manage"),
+      ).resolves.toEqual({
+        allow: false,
+        reason: "forbidden",
+        role: "member",
+        organizationId: orgId,
+      });
+      await expect(
+        authz.canByOrgRole(memberId, orgId, "calibration_definition", "read"),
+      ).resolves.toMatchObject({ allow: true });
+    });
+
+    it("answers a non-member not-found, whatever the action", async () => {
+      const { orgId } = await makeOrgWithMember("member-two@example.com");
+      const outsider = await testApp.createTestUser({ email: "outsider-two@example.com" });
+
+      await expect(
+        authz.canByOrgRole(outsider, orgId, "calibration_definition", "read"),
+      ).resolves.toEqual({ allow: false, reason: "not-found", organizationId: orgId });
+    });
+  });
+
   describe("listMemberOrganizationIds", () => {
     it("lists every organization the user belongs to", async () => {
       const { orgId, memberId } = await makeOrgWithMember("multi-org@example.com");

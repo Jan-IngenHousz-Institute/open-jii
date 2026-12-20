@@ -52,33 +52,56 @@ describe("UpdateBenchInstrumentDeclarationUseCase", () => {
     await testApp.teardown();
   });
 
-  // A plain member, not an admin: the lab's bench operators keep their instruments current.
-  it("stores a member's change as the next revision", async () => {
+  it.each(["owner", "admin"] as const)(
+    "stores an %s's change as the next revision",
+    async (role) => {
+      const manager = await testApp.createTestUser({ name: "Lab Manager" });
+      await testApp.addOrganizationMember(organizationId, manager, role);
+
+      const updated = await useCase.execute(
+        declarationId,
+        { ...LAMP_SUPPLY, baudRate: 115200 },
+        manager,
+      );
+      assertSuccess(updated);
+
+      expect(updated.value.latestRevision).toMatchObject({
+        revision: 2,
+        baudRate: 115200,
+        createdBy: manager,
+      });
+    },
+  );
+
+  it("returns the latest revision unchanged for content equal to it", async () => {
+    const admin = await testApp.createTestUser({ name: "Lab Admin" });
+    await testApp.addOrganizationMember(organizationId, admin, "admin");
+
+    const updated = await useCase.execute(declarationId, LAMP_SUPPLY, admin);
+    assertSuccess(updated);
+
+    expect(updated.value.latestRevision.revision).toBe(1);
+  });
+
+  // The declaration holds the lamp's limits and safe command; a plain member can read it
+  // but not change it, as with a calibration.
+  it("refuses a plain member's change, storing nothing", async () => {
     const member = await testApp.createTestUser({ name: "Lab Member" });
     await testApp.addOrganizationMember(organizationId, member, "member");
 
     const updated = await useCase.execute(
       declarationId,
-      { ...LAMP_SUPPLY, baudRate: 115200 },
+      { ...LAMP_SUPPLY, safeCommand: "OUTP ON" },
       member,
     );
-    assertSuccess(updated);
+    assertFailure(updated);
 
-    expect(updated.value.latestRevision).toMatchObject({
-      revision: 2,
-      baudRate: 115200,
-      createdBy: member,
-    });
-  });
-
-  it("returns the latest revision unchanged for content equal to it", async () => {
-    const member = await testApp.createTestUser({ name: "Lab Member" });
-    await testApp.addOrganizationMember(organizationId, member);
-
-    const updated = await useCase.execute(declarationId, LAMP_SUPPLY, member);
-    assertSuccess(updated);
-
-    expect(updated.value.latestRevision.revision).toBe(1);
+    expect(updated.error.statusCode).toBe(403);
+    const stored = await testApp.module
+      .get(IotBenchInstrumentDeclarationRepository)
+      .listRevisions(declarationId);
+    assertSuccess(stored);
+    expect(stored.value.map(({ revision }) => revision)).toEqual([1]);
   });
 
   // A stranger learns nothing, not even that the declaration exists.

@@ -271,6 +271,38 @@ export class AuthorizationService {
   }
 
   /**
+   * What the user's role in an organization allows on a row that organization owns but
+   * that is not a shareable resource: there is no row for {@link can} to resolve, and no
+   * grant or visibility applies. A non-member gets `not-found`, so the caller can refuse
+   * them exactly as it refuses a row that does not exist.
+   */
+  async canByOrgRole(
+    userId: string,
+    organizationId: string,
+    resourceType: ResourceType,
+    action: ResourceAction,
+  ): Promise<AccessDecision> {
+    const rows = await this.db
+      .select({ role: organizationMembers.role })
+      .from(organizationMembers)
+      .where(
+        and(
+          eq(organizationMembers.organizationId, organizationId),
+          eq(organizationMembers.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (rows.length === 0) {
+      return { allow: false, reason: "not-found", organizationId };
+    }
+
+    const { role } = rows[0];
+    return orgRoleCan(role, resourceType, action)
+      ? { allow: true, reason: "org-role", role, organizationId }
+      : { allow: false, reason: "forbidden", role, organizationId };
+  }
+
+  /**
    * Every organization the user belongs to, in any role, including their personal one. Ordered,
    * so the same memberships always produce the same flag cache key.
    */

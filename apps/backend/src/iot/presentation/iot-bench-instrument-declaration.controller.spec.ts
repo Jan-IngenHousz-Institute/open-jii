@@ -125,20 +125,23 @@ describe("IotBenchInstrumentDeclarationController", () => {
     });
   });
 
-  describe("as a member of the owning organization", () => {
+  describe("inside the owning organization", () => {
     let member: string;
+    let admin: string;
     let declarationId: string;
 
     beforeEach(async () => {
       member = await testApp.createTestUser({ name: "Lab Member" });
       await testApp.addOrganizationMember(organizationId, member);
+      admin = await testApp.createTestUser({ name: "Lab Admin" });
+      await testApp.addOrganizationMember(organizationId, admin, "admin");
       declarationId = (await declare()).body.id;
     });
 
-    it("stores a change as the next revision (200)", async () => {
+    it("stores an admin's change as the next revision (200)", async () => {
       const response: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
         .put(updatePath(declarationId))
-        .withAuth(member)
+        .withAuth(admin)
         .send({ ...LAMP_SUPPLY, lineEnding: "lf" })
         .expect(StatusCodes.OK);
 
@@ -148,17 +151,26 @@ describe("IotBenchInstrumentDeclarationController", () => {
     it("stores nothing for an update equal to the latest revision (200)", async () => {
       const response: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
         .put(updatePath(declarationId))
-        .withAuth(member)
+        .withAuth(admin)
         .send(LAMP_SUPPLY)
         .expect(StatusCodes.OK);
 
       expect(response.body.latestRevision.revision).toBe(1);
     });
 
-    it("reads the declaration with its revisions, and one revision by number (200)", async () => {
+    // A plain member reads the declaration but cannot change it, as with a calibration.
+    it("refuses a plain member's change (403)", async () => {
       await testApp
         .put(updatePath(declarationId))
         .withAuth(member)
+        .send({ ...LAMP_SUPPLY, setpoints: [{ ...LAMP_SUPPLY.setpoints[0], max: 30 }] })
+        .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("reads the declaration with its revisions, and one revision by number (200)", async () => {
+      await testApp
+        .put(updatePath(declarationId))
+        .withAuth(admin)
         .send({ ...LAMP_SUPPLY, safeCommand: "CURR 0" })
         .expect(StatusCodes.OK);
 
@@ -223,31 +235,33 @@ describe("IotBenchInstrumentDeclarationController", () => {
     });
   });
 
-  // The gate sits in front of every handler, so even a member gets nothing from it.
+  // The gate sits in front of every handler, so even an admin gets nothing from it.
   describe("while calibration is flagged off", () => {
     it("refuses every declaration endpoint (403)", async () => {
       const declarationId = (await declare()).body.id;
+      const admin = await testApp.createTestUser({ name: "Lab Admin" });
+      await testApp.addOrganizationMember(organizationId, admin, "admin");
       analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, false);
 
       const endpoints = [
         {
           name: "listBenchInstrumentDeclarations",
-          call: () => testApp.get(listPath()).withAuth(operator),
+          call: () => testApp.get(listPath()).withAuth(admin),
         },
         {
           name: "getBenchInstrumentDeclaration",
-          call: () => testApp.get(declarationPath(declarationId)).withAuth(operator),
+          call: () => testApp.get(declarationPath(declarationId)).withAuth(admin),
         },
         {
           name: "getBenchInstrumentDeclarationRevision",
-          call: () => testApp.get(revisionPath(declarationId, 1)).withAuth(operator),
+          call: () => testApp.get(revisionPath(declarationId, 1)).withAuth(admin),
         },
         {
           name: "createBenchInstrumentDeclaration",
           call: () =>
             testApp
               .post(createPath())
-              .withAuth(operator)
+              .withAuth(admin)
               .send({ ...LAMP_SUPPLY, organizationId }),
         },
         {
@@ -255,7 +269,7 @@ describe("IotBenchInstrumentDeclarationController", () => {
           call: () =>
             testApp
               .put(updatePath(declarationId))
-              .withAuth(operator)
+              .withAuth(admin)
               .send({ ...LAMP_SUPPLY, name: "Renamed" }),
         },
       ];

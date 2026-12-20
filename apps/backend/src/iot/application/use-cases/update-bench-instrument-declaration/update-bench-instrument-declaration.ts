@@ -10,7 +10,6 @@ import {
   IotBenchInstrumentDeclarationRepository,
 } from "../../../core/repositories/iot-bench-instrument-declaration.repository";
 
-/** Any member of the owning organization may change it; each change is a new revision. */
 @Injectable()
 export class UpdateBenchInstrumentDeclarationUseCase {
   private readonly logger = new Logger(UpdateBenchInstrumentDeclarationUseCase.name);
@@ -37,9 +36,24 @@ export class UpdateBenchInstrumentDeclarationUseCase {
       return failure(found.error);
     }
 
-    const declaration = found.value;
-    if (!declaration || !(await this.authz.isOrgMember(userId, declaration.organizationId))) {
+    if (!found.value) {
       return failure(AppError.notFound(DECLARATION_NOT_FOUND_MESSAGE));
+    }
+
+    // The declaration is the instrument's safety envelope, so changing it takes the bar
+    // editing a calibration does: owner or admin of the organization.
+    const decision = await this.authz.canByOrgRole(
+      userId,
+      found.value.organizationId,
+      "calibration_definition",
+      "manage",
+    );
+    if (!decision.allow) {
+      return failure(
+        decision.reason === "not-found"
+          ? AppError.notFound(DECLARATION_NOT_FOUND_MESSAGE)
+          : AppError.forbidden("You cannot change this bench instrument declaration"),
+      );
     }
 
     return this.declarationRepository.addRevision(declarationId, content, userId);
