@@ -148,7 +148,7 @@ describe("zIotDeviceGroupCredentialRow", () => {
         error: "A MiniPAR never connects to the broker",
         reason: {
           code: "FAMILY_NEVER_CONNECTS",
-          details: { deviceType: "minipar", productName: "MiniPAR" },
+          details: { productName: "MiniPAR" },
         },
       }).success,
     ).toBe(true);

@@ -294,7 +294,7 @@ describe("IotDeviceController", () => {
 
       expect(response.body.data).toEqual({
         code: "FAMILY_NEVER_CONNECTS",
-        details: { deviceType: "minipar", productName: "MiniPAR" },
+        details: { productName: "MiniPAR" },
       });
     });
 

@@ -53,7 +53,7 @@ export class IssueIotCredentialsUseCase {
         AppError.reason(
           `A ${productName} never connects to the broker, so it has no credentials to issue`,
           "FAMILY_NEVER_CONNECTS",
-          { deviceType: brokerless.data, productName },
+          { productName },
         ),
       );
     }

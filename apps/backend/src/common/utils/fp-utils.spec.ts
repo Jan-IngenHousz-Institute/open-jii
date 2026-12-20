@@ -206,14 +206,13 @@ describe("Functional Programming Utilities", () => {
     describe("reasonRefusal", () => {
       it("carries a listed code with the values its schema declares", () => {
         const error = AppError.badRequest("Never connects", "FAMILY_NEVER_CONNECTS", {
-          deviceType: "ambit",
           productName: "Ambit",
           userId: "u-1",
         });
 
         expect(AppError.reasonRefusal(error)).toEqual({
           code: "FAMILY_NEVER_CONNECTS",
-          details: { deviceType: "ambit", productName: "Ambit" },
+          details: { productName: "Ambit" },
         });
       });
 

@@ -373,7 +373,7 @@ describe("IssueIotCredentialsUseCase", () => {
         assertFailure(result);
         expect(result.error.statusCode).toBe(400);
         expect(result.error.code).toBe("FAMILY_NEVER_CONNECTS");
-        expect(result.error.details).toEqual({ deviceType, productName });
+        expect(result.error.details).toEqual({ productName });
         expect(createThing).not.toHaveBeenCalled();
         expect(createCertificate).not.toHaveBeenCalled();
       },

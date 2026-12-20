@@ -101,12 +101,9 @@ describe("IssueIotDeviceGroupCredentialsUseCase", () => {
     const byId = new Map(result.value.devices.map((row) => [row.deviceId, row]));
     expect(byId.get(gateway.id)?.credentials).toEqual(CERT);
     expect(sensors.map((sensor) => byId.get(sensor.id)?.reason)).toEqual([
-      { code: "FAMILY_NEVER_CONNECTS", details: { deviceType: "minipar", productName: "MiniPAR" } },
-      { code: "FAMILY_NEVER_CONNECTS", details: { deviceType: "ambit", productName: "Ambit" } },
-      {
-        code: "FAMILY_NEVER_CONNECTS",
-        details: { deviceType: "multispeq", productName: "MultispeQ" },
-      },
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "Ambit" } },
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MultispeQ" } },
     ]);
     expect(byId.get(sensors[0].id)?.error).toContain("never connects to the broker");
   });

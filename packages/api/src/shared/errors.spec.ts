@@ -29,10 +29,10 @@ describe("REASON_CODES", () => {
 });
 
 describe("zFamilyNeverConnectsDetails", () => {
-  it("keeps the family and its product name", () => {
-    const values = { deviceType: "minipar", productName: "MiniPAR" };
+  it("keeps the product name and drops any other field", () => {
+    const values = { productName: "MiniPAR", deviceId: "d-1" };
 
-    expect(zFamilyNeverConnectsDetails.parse(values)).toEqual(values);
+    expect(zFamilyNeverConnectsDetails.parse(values)).toEqual({ productName: "MiniPAR" });
   });
 });
 
@@ -55,7 +55,7 @@ describe("zSerialInOtherOrganizationDetails", () => {
 
 describe("zReasonRefusal", () => {
   it("carries a code and its values as data", () => {
-    const refusal = { code: "FAMILY_NEVER_CONNECTS", details: { deviceType: "ambit" } };
+    const refusal = { code: "FAMILY_NEVER_CONNECTS", details: { productName: "Ambit" } };
 
     expect(zReasonRefusal.parse(refusal)).toEqual(refusal);
   });

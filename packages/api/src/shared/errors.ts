@@ -12,9 +12,8 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
-/** The values of a `FAMILY_NEVER_CONNECTS` refusal: the device's family holds no broker credentials. */
+/** The values of a `FAMILY_NEVER_CONNECTS` refusal: the product a family is sold as, which holds no broker credentials. */
 export const zFamilyNeverConnectsDetails = z.object({
-  deviceType: z.string(),
   productName: z.string(),
 });
 

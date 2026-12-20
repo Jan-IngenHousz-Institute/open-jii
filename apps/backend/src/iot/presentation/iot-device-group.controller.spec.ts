@@ -361,7 +361,7 @@ describe("IotDeviceGroupController", () => {
 
         expect(response.body.devices[0].reason).toEqual({
           code: "FAMILY_NEVER_CONNECTS",
-          details: { deviceType: "minipar", productName: "MiniPAR" },
+          details: { productName: "MiniPAR" },
         });
       });
     });
