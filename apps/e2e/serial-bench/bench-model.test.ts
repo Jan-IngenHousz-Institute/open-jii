@@ -90,3 +90,30 @@ describe("BenchModel", () => {
     expect(() => bench.setLight(100, [1])).toThrow(/10 bands/);
   });
 });
+
+describe("LedPanel", () => {
+  const LED_2 = { channel: 9, slope: 0.08, intercept: -4 };
+
+  it("puts each lit LED's line on its own channel and nothing elsewhere", () => {
+    const panel = new BenchModel(5).ledPanel(new Map([[2, LED_2]]), 0);
+    panel.drive(2, 300);
+
+    expect(panel.basicCounts(9)).toBeCloseTo(0.08 * 300 - 4, 9);
+    expect(panel.basicCounts(3)).toBe(0);
+  });
+
+  it("is dark at level zero and below the level where the LED starts to emit", () => {
+    const panel = new BenchModel(5).ledPanel(new Map([[2, LED_2]]), 0);
+
+    expect(panel.basicCounts(9)).toBe(0);
+    panel.drive(2, 20);
+    expect(panel.basicCounts(9)).toBe(0);
+  });
+
+  it("varies a reading by the seeded noise and no more", () => {
+    const panel = new BenchModel(5).ledPanel(new Map([[2, LED_2]]), 1e-4);
+    panel.drive(2, 500);
+
+    expect(Math.abs(panel.basicCounts(9) / (0.08 * 500 - 4) - 1)).toBeLessThan(1e-3);
+  });
+});

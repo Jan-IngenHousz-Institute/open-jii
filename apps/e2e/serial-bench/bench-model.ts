@@ -61,6 +61,11 @@ export class BenchModel {
     return new SpectralSensor(this, truth, relativeNoise);
   }
 
+  /** The LEDs of a MultispeQ seated on the tool board, which its spectrometer reads. */
+  ledPanel(truths: ReadonlyMap<number, LedTruth>, relativeNoise = 1e-4): LedPanel {
+    return new LedPanel(truths, relativeNoise, () => this.gaussian());
+  }
+
   /** Basic counts per band for a sensor, before the chip quantises them. */
   basicCountsFor(truth: MiniParTruth, relativeNoise: number): number[] {
     const parRaw = (this.par - truth.intercept) / truth.slope;
@@ -100,5 +105,50 @@ export class SpectralSensor {
       .map((basic) =>
         Math.min(FULL_SCALE_COUNTS, Math.max(0, Math.round(basic * basicCountDivisor))),
       );
+  }
+}
+
+/**
+ * One MultispeQ LED as the tool board's spectrometer sees it. At a DAC level above zero it puts
+ * `slope * level + intercept` basic counts on one channel, and never less than none; the other
+ * channels see nothing of it.
+ */
+export interface LedTruth {
+  channel: number;
+  slope: number;
+  intercept: number;
+}
+
+/** The light a MultispeQ's LEDs put on the tool board: what one console drives, the other reads. */
+export class LedPanel {
+  private readonly levels = new Map<number, number>();
+
+  constructor(
+    readonly truths: ReadonlyMap<number, LedTruth>,
+    private readonly relativeNoise: number,
+    private readonly gaussian: () => number,
+  ) {}
+
+  drive(led: number, level: number): void {
+    this.levels.set(led, level);
+  }
+
+  /** The DAC level the LED was last driven to; an LED never driven is dark. */
+  level(led: number): number {
+    return this.levels.get(led) ?? 0;
+  }
+
+  /** Basic counts on one of the board's channels from every LED lit now. */
+  basicCounts(channel: number): number {
+    let total = 0;
+    for (const [led, truth] of this.truths) {
+      const level = this.level(led);
+      const isLit = truth.channel === channel && level > 0;
+      if (isLit) {
+        const emitted = Math.max(0, truth.slope * level + truth.intercept);
+        total += emitted * (1 + this.relativeNoise * this.gaussian());
+      }
+    }
+    return total;
   }
 }
