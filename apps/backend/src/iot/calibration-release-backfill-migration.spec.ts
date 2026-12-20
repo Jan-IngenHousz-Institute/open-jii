@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { CalibrationRunStatus } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  CalibrationBlocks,
+  CalibrationRunStatus,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   calibrationDefinitionVersions,
   calibrationDefinitions,
@@ -17,6 +20,19 @@ const MIGRATIONS = resolve(
   "../../../../packages/database/postgres/migrations",
 );
 const BACKFILL_MARKER = "-- Hand-added backfill.";
+
+const COMPUTED_BLOCKS: CalibrationBlocks = {
+  par: { status: "computed", coefficients: { slope: 1.02, intercept: 0.4 } },
+};
+const NO_COEFFICIENTS: CalibrationBlocks = {
+  par: { status: "rejected", reason: "R-squared below 0.99" },
+};
+
+interface RunRow {
+  status: CalibrationRunStatus;
+  blocks?: CalibrationBlocks;
+  errorMessage?: string;
+}
 
 /**
  * The statements the migration adds after the generated ones, read from the file itself so
@@ -62,15 +78,15 @@ describe("calibration release backfill migration", () => {
     await testApp.teardown();
   });
 
-  async function definitionWithRuns(name: string, statuses: CalibrationRunStatus[]) {
+  async function definitionWithRuns(name: string, runs: RunRow[]) {
     const definition = await testApp.createCalibrationDefinition({ name, createdBy: userId });
-    for (const [index, status] of statuses.entries()) {
+    for (const [index, run] of runs.entries()) {
       await testApp.database.insert(calibrationRuns).values({
+        ...run,
         definitionId: definition.id,
         deviceId,
         requestedBy: userId,
         inputSource: "bench_wizard",
-        status,
         createdAt: new Date(Date.UTC(2026, 9, 13 + index)),
       });
     }
@@ -99,7 +115,10 @@ describe("calibration release backfill migration", () => {
   }
 
   it("releases a calibration whose run produced coefficients, dated at its first run", async () => {
-    const computed = await definitionWithRuns("Computed", ["compute_failed", "computed"]);
+    const computed = await definitionWithRuns("Computed", [
+      { status: "compute_failed", errorMessage: "Script raised ValueError" },
+      { status: "computed", blocks: COMPUTED_BLOCKS },
+    ]);
 
     await runBackfill();
 
@@ -117,9 +136,13 @@ describe("calibration release backfill migration", () => {
     expect(await versionIdsOfRuns(computed)).toEqual([versions[0].id, versions[0].id]);
   });
 
-  it("counts an approved or a rejected run as having produced coefficients", async () => {
-    const approved = await definitionWithRuns("Approved", ["approved"]);
-    const rejected = await definitionWithRuns("Rejected", ["rejected"]);
+  it("counts an approved run, and a rejected one whose blocks computed", async () => {
+    const approved = await definitionWithRuns("Approved", [
+      { status: "approved", blocks: COMPUTED_BLOCKS },
+    ]);
+    const rejected = await definitionWithRuns("Rejected after computing", [
+      { status: "rejected", blocks: COMPUTED_BLOCKS },
+    ]);
 
     await runBackfill();
 
@@ -127,14 +150,41 @@ describe("calibration release backfill migration", () => {
     expect(await versionsOf(rejected)).toHaveLength(1);
   });
 
-  // An unedited calibration run twice without a result was nearly released this way.
   it("leaves a calibration whose runs only failed as a draft with test runs", async () => {
-    const failed = await definitionWithRuns("Failed", ["compute_failed", "error"]);
+    const failed = await definitionWithRuns("Failed", [
+      { status: "compute_failed", errorMessage: "Script raised ValueError" },
+      { status: "error", errorMessage: "Sandbox timed out" },
+    ]);
 
     await runBackfill();
 
     expect(await versionsOf(failed)).toEqual([]);
     expect(await versionIdsOfRuns(failed)).toEqual([null, null]);
+  });
+
+  // A reviewer closes a failed run by rejecting it, so rejected alone proves no fit.
+  it("does not count a failed run that was then rejected", async () => {
+    const rejectedError = await definitionWithRuns("Rejected after an error", [
+      { status: "rejected", errorMessage: "Sandbox timed out" },
+    ]);
+    const noCoefficients = await definitionWithRuns("No block produced coefficients", [
+      {
+        status: "compute_failed",
+        blocks: NO_COEFFICIENTS,
+        errorMessage: "No block produced coefficients",
+      },
+      {
+        status: "rejected",
+        blocks: NO_COEFFICIENTS,
+        errorMessage: "No block produced coefficients",
+      },
+    ]);
+
+    await runBackfill();
+
+    expect(await versionsOf(rejectedError)).toEqual([]);
+    expect(await versionsOf(noCoefficients)).toEqual([]);
+    expect(await versionIdsOfRuns(noCoefficients)).toEqual([null, null]);
   });
 
   it("leaves a calibration nobody ran as a draft", async () => {
