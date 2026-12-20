@@ -165,19 +165,35 @@ export const zCalibrationDefinition = z.object({
   updatedAt: z.string().datetime(),
 });
 
-/** A definition plus what the caller may do with it; the detail route only. */
-export const zCalibrationDefinitionDetail = zCalibrationDefinition.extend({
-  capabilities: zResourceCapabilities,
-  /** Above zero the definition is closed to edits, since a run records which one it ran. */
-  runCount: z.number().int().nonnegative(),
+/**
+ * A draft stays editable and its runs are test runs, which are never approved. Releasing
+ * copies its current version into a row that never changes, and runs from then on rely on it.
+ */
+export const zCalibrationReleaseState = z.object({
+  isDraft: z.boolean(),
+  releasedAt: z.string().datetime().nullable(),
+  releasedBy: z.string().guid().nullable(),
 });
 
-export const zCalibrationDefinitionSummary = zCalibrationDefinition.omit({
-  captureProcedure: true,
-  script: true,
-  outputSchema: true,
-  minFirmwareVersion: true,
-});
+/** A definition plus what the caller may do with it; the detail route only. */
+export const zCalibrationDefinitionDetail = zCalibrationDefinition
+  .extend(zCalibrationReleaseState.shape)
+  .extend({
+    capabilities: zResourceCapabilities,
+    /** Above zero the definition cannot be deleted, since a run records which one it ran. */
+    runCount: z.number().int().nonnegative(),
+    /** Runs of the draft, which releasing leaves as they are. */
+    testRunCount: z.number().int().nonnegative(),
+  });
+
+export const zCalibrationDefinitionSummary = zCalibrationDefinition
+  .omit({
+    captureProcedure: true,
+    script: true,
+    outputSchema: true,
+    minFirmwareVersion: true,
+  })
+  .extend(zCalibrationReleaseState.shape);
 
 export const zCalibrationDefinitionList = z.array(zCalibrationDefinitionSummary);
 
@@ -195,8 +211,8 @@ export const zCreateCalibrationDefinitionBody = z.object({
 });
 
 /**
- * Everything is editable until a run has recorded what the definition did, which is the
- * guard the use case applies. Family is included: it decides which instruments, setpoints
+ * Everything is editable while the definition is a draft, which is the guard the use case
+ * applies. Family is included: it decides which instruments, setpoints
  * and writable coefficients the rest is checked against, and it only binds at run time,
  * where the device's own type has to match it.
  */
@@ -216,6 +232,21 @@ export const zCalibrationDefinitionPathParam = z.object({
 
 export const zListCalibrationDefinitionsQuery = z.object({
   family: zCalibrationFamily.optional(),
+  /** A query string carries text, so this reads "true" or "false". */
+  released: z.stringbool().optional(),
+});
+
+/** What a run relies on once the definition is released; the definition's own row stays editable. */
+export const zCalibrationDefinitionVersion = z.object({
+  id: z.string().guid(),
+  definitionId: z.string().guid(),
+  version: z.number().int().positive(),
+  captureProcedure: zCaptureProcedure,
+  script: z.string(),
+  outputSchema: zCalibrationOutputSchema,
+  minFirmwareVersion: zFirmwareVersion.nullable(),
+  createdBy: z.string().guid(),
+  createdAt: z.string().datetime(),
 });
 
 /**
@@ -275,6 +306,8 @@ export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
   definitionVersion: z.number().int().positive(),
+  /** Null for a test run, which ran a draft and cannot be approved. */
+  definitionVersionId: z.string().guid().nullable(),
   deviceId: z.string().guid(),
   requestedBy: z.string().guid(),
   inputSource: zCalibrationInputSource,
@@ -611,6 +644,7 @@ export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
 export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;
 export type CalibrationDefinitionDetail = z.infer<typeof zCalibrationDefinitionDetail>;
 export type CalibrationDefinitionSummary = z.infer<typeof zCalibrationDefinitionSummary>;
+export type CalibrationDefinitionVersion = z.infer<typeof zCalibrationDefinitionVersion>;
 export type CreateCalibrationDefinitionBody = z.infer<typeof zCreateCalibrationDefinitionBody>;
 export type UpdateCalibrationDefinitionBody = z.infer<typeof zUpdateCalibrationDefinitionBody>;
 export type CalibrationRunPayload = z.infer<typeof zCalibrationRunPayload>;

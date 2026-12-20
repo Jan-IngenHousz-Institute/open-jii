@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { REASON_CODES, isReasonCode, zUnitMismatchDetails } from "./errors.ts";
+import {
+  REASON_CODES,
+  isReasonCode,
+  zTestRunNotApprovableDetails,
+  zUnitMismatchDetails,
+} from "./errors.ts";
 
 describe("REASON_CODES", () => {
   it("lists UNIT_MISMATCH with its values schema", () => {
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+  });
+
+  it("lists TEST_RUN_NOT_APPROVABLE with its values schema", () => {
+    expect(REASON_CODES.TEST_RUN_NOT_APPROVABLE).toBe(zTestRunNotApprovableDetails);
+  });
+});
+
+describe("zTestRunNotApprovableDetails", () => {
+  it("keeps the calibration's name and drops any other field", () => {
+    const result = zTestRunNotApprovableDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      runId: "r-1",
+    });
+
+    expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
   });
 });
 
@@ -32,6 +52,7 @@ describe("zUnitMismatchDetails", () => {
 describe("isReasonCode", () => {
   it("accepts a listed code", () => {
     expect(isReasonCode("UNIT_MISMATCH")).toBe(true);
+    expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

@@ -11,6 +11,7 @@ import {
   zCalibrationDefinitionDetail,
   zCalibrationDefinitionList,
   zCalibrationDefinitionPathParam,
+  zCalibrationDefinitionVersion,
   zCalibrationRun,
   zCalibrationRunDetail,
   zCalibrationRunList,
@@ -28,9 +29,9 @@ import {
 
 export const iotCalibrationContract = {
   // A name is a label, as it is for a protocol or a workbook, not a key: two definitions
-  // may share one. Versioning is not designed yet, so `version` stays at 1.
+  // may share one.
   listCalibrationDefinitions: basicRead(
-    "Browse calibration definitions and versions available to you. Filter by device family when needed.",
+    "Browse calibration definitions and versions available to you. Filter by device family, or by whether a definition is released, when needed.",
   )
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-definitions", successStatus: 200 }))
     .input(zListCalibrationDefinitionsQuery)
@@ -69,6 +70,17 @@ export const iotCalibrationContract = {
     )
     .input(zCalibrationDefinitionPathParam)
     .output(z.void()),
+  // Release freezes the draft into a version runs rely on. It is not Publish, which is visibility.
+  releaseCalibrationDefinition: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/calibration-definitions/{definitionId}/versions",
+        successStatus: 201,
+      }),
+    )
+    .input(zCalibrationDefinitionPathParam)
+    .output(zCalibrationDefinitionVersion),
   // Publish (monotonic private→public, gated on `manage`).
   setCalibrationDefinitionVisibility: oc
     .meta(

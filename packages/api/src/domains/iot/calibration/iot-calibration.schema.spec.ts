@@ -9,6 +9,7 @@ import {
   zCalibrationRunPayload,
   zCreateCalibrationRunBody,
   zFirmwareVersion,
+  zListCalibrationDefinitionsQuery,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
   serialsMatch,
@@ -309,6 +310,21 @@ describe("zCreateCalibrationRunBody", () => {
       skippedSeries: [{ series: "led_sweep", reason: 'instrument "emit_ref" is not connected' }],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("zListCalibrationDefinitionsQuery", () => {
+  it("reads the released filter from its query string text", () => {
+    expect(zListCalibrationDefinitionsQuery.parse({ released: "true" })).toEqual({
+      released: true,
+    });
+    expect(zListCalibrationDefinitionsQuery.parse({ released: "false" })).toEqual({
+      released: false,
+    });
+  });
+
+  it("leaves the filter out when it is not asked for", () => {
+    expect(zListCalibrationDefinitionsQuery.parse({})).toEqual({});
   });
 });
 

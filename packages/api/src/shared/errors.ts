@@ -12,6 +12,11 @@ export const zUnitMismatchDetails = z.object({
   reportedSerial: z.string(),
 });
 
+/** The values of a `TEST_RUN_NOT_APPROVABLE` refusal: the run tried a draft, which nothing may rely on. */
+export const zTestRunNotApprovableDetails = z.object({
+  definitionName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -21,6 +26,7 @@ export const zUnitMismatchDetails = z.object({
  */
 export const REASON_CODES = {
   UNIT_MISMATCH: zUnitMismatchDetails,
+  TEST_RUN_NOT_APPROVABLE: zTestRunNotApprovableDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;
