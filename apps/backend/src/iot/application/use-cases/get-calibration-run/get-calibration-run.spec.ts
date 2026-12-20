@@ -21,6 +21,8 @@ describe("GetCalibrationRunUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: GetCalibrationRunUseCase;
   let userId: string;
+  let deviceId: string;
+  let definitionId: string;
   let runId: string;
 
   beforeAll(async () => {
@@ -46,10 +48,12 @@ describe("GetCalibrationRunUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    deviceId = device.id;
+    definitionId = definition.value[0].id;
 
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
-      definitionId: definition.value[0].id,
-      deviceId: device.id,
+      definitionId,
+      deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",
@@ -72,6 +76,46 @@ describe("GetCalibrationRunUseCase", () => {
     assertSuccess(result);
     expect(result.value.id).toBe(runId);
     expect(result.value.definitionVersion).toBe(1);
+  });
+
+  it("names who ran the run and who reviewed it", async () => {
+    const runs = testApp.module.get(IotCalibrationRunRepository);
+    const reviewerId = await testApp.createTestUser({ name: "Lin Reviewer" });
+    await runs.saveResult(runId, { status: "computed", blocks: {} });
+    assertSuccess(await runs.reject(runId, reviewerId));
+
+    const result = await useCase.execute(runId, userId);
+
+    assertSuccess(result);
+    expect(result.value.requestedByName).toBe("Calibration Operator");
+    expect(result.value.reviewedBy).toBe(reviewerId);
+    expect(result.value.reviewedByName).toBe("Lin Reviewer");
+  });
+
+  it("names no reviewer while the run waits for review", async () => {
+    const result = await useCase.execute(runId, userId);
+
+    assertSuccess(result);
+    expect(result.value.reviewedBy).toBeNull();
+    expect(result.value.reviewedByName).toBeNull();
+  });
+
+  it("returns the run when whoever ran it has no profile", async () => {
+    const runnerId = await testApp.createTestUser({ createProfile: false });
+    const run = await testApp.module.get(IotCalibrationRunRepository).create({
+      definitionId,
+      deviceId,
+      requestedBy: runnerId,
+      inputSource: "external_bench",
+      status: "computed",
+    });
+    assertSuccess(run);
+
+    const result = await useCase.execute(run.value.id, userId);
+
+    assertSuccess(result);
+    expect(result.value.requestedBy).toBe(runnerId);
+    expect(result.value.requestedByName).toBe("Unknown User");
   });
 
   // The route carries a run id, not a device id, so no @CanAccess guard fires:
