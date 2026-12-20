@@ -1651,9 +1651,7 @@ export const calibrationDefinitionVersions = pgTable(
   "calibration_definition_versions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    definitionId: uuid("definition_id")
-      .references(() => calibrationDefinitions.id, { onDelete: "cascade" })
-      .notNull(),
+    definitionId: uuid("definition_id").notNull(),
     version: integer("version").notNull(),
     captureProcedure: jsonb("capture_procedure").notNull(),
     script: text("script").notNull(),
@@ -1667,6 +1665,12 @@ export const calibrationDefinitionVersions = pgTable(
   (t) => [
     unique("calibration_definition_versions_definition_version_uniq").on(t.definitionId, t.version),
     index("calibration_definition_versions_definition_id_idx").on(t.definitionId),
+    // Named: the generated name passes Postgres's 63-character limit.
+    foreignKey({
+      name: "calibration_definition_versions_definition_fk",
+      columns: [t.definitionId],
+      foreignColumns: [calibrationDefinitions.id],
+    }).onDelete("cascade"),
   ],
 );
 

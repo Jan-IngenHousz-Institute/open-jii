@@ -1,5 +1,5 @@
 {
-  "id": "7bf9dcd8-73ae-47f3-90a2-11d9f1f2829e",
+  "id": "a9aab77d-dc94-4576-82d3-989e4e945872",
   "prevId": "e76eb16b-0caa-40e1-bd05-74110f0972c5",
   "version": "7",
   "dialect": "postgresql",
@@ -469,19 +469,6 @@
         }
       },
       "foreignKeys": {
-        "calibration_definition_versions_definition_id_calibration_definitions_id_fk": {
-          "name": "calibration_definition_versions_definition_id_calibration_definitions_id_fk",
-          "tableFrom": "calibration_definition_versions",
-          "tableTo": "calibration_definitions",
-          "columnsFrom": [
-            "definition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "calibration_definition_versions_created_by_users_id_fk": {
           "name": "calibration_definition_versions_created_by_users_id_fk",
           "tableFrom": "calibration_definition_versions",
@@ -493,6 +480,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calibration_definition_versions_definition_fk": {
+          "name": "calibration_definition_versions_definition_fk",
+          "tableFrom": "calibration_definition_versions",
+          "tableTo": "calibration_definitions",
+          "columnsFrom": [
+            "definition_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
