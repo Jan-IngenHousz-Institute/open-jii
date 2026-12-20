@@ -47,10 +47,14 @@ export const zDeviceType = zSensorFamily;
 // contract, not in a use case.
 export const zRegisterableDeviceType = zDeviceType.exclude(["mobile"]);
 
+// Families that never connect to the broker themselves, so they hold no credentials.
+export const zBrokerlessDeviceType = zDeviceType.extract(["minipar", "ambit", "multispeq"]);
+
 export const zIotDevice = z.object({
   id: z.string().guid(),
   thingName: z.string(),
-  thingArn: z.string(),
+  // Null until credentials are first issued, which creates the thing under `thingName`.
+  thingArn: z.string().nullable(),
   serialNumber: z.string(),
   name: z.string().nullable(),
   deviceType: zDeviceType,
@@ -150,6 +154,20 @@ export const zRegisterIotDeviceBody = z.object({
 });
 
 export const zRegisterIotDeviceResponse = zIotDevice;
+
+// A unit as it reports itself. Serials compare without separators or letter case, so one
+// without a letter or digit would match nothing.
+export const zLookupIotDeviceQuery = z.object({
+  deviceType: zDeviceType,
+  serialNumber: zDeviceSerialNumber.regex(/[a-zA-Z0-9]/, {
+    message: "A serial number needs at least one letter or number",
+  }),
+});
+
+/** The device with that family and serial when the caller can see it, otherwise null. */
+export const zLookupIotDeviceResponse = z.object({
+  device: zIotDevice.nullable(),
+});
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
@@ -546,6 +564,8 @@ export type IotDeviceActivity = z.infer<typeof zIotDeviceActivity>;
 export type IotDeviceDetail = z.infer<typeof zIotDeviceDetail>;
 export type IotDeviceList = z.infer<typeof zIotDeviceList>;
 export type RegisterIotDeviceBody = z.infer<typeof zRegisterIotDeviceBody>;
+export type LookupIotDeviceQuery = z.infer<typeof zLookupIotDeviceQuery>;
+export type LookupIotDeviceResponse = z.infer<typeof zLookupIotDeviceResponse>;
 export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesBody>;
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;

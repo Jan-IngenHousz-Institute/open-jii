@@ -16,6 +16,8 @@ import {
   zDeviceExperiment,
   zMonitoringRangeQuery,
   zEnsureMobileDeviceBody,
+  zBrokerlessDeviceType,
+  zLookupIotDeviceQuery,
 } from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
@@ -204,6 +206,10 @@ describe("Iot Schema", () => {
 
     it("accepts a null name", () => {
       expect(zIotDevice.safeParse({ ...validDevice, name: null }).success).toBe(true);
+    });
+
+    it("accepts a registered device with no thing yet", () => {
+      expect(zIotDevice.safeParse({ ...validDevice, thingArn: null }).success).toBe(true);
     });
 
     it("accepts an active device with certificate fields", () => {
@@ -439,6 +445,38 @@ describe("Iot Schema", () => {
         addedAt: "yesterday",
       };
       expect(zDeviceExperiment.safeParse(binding).success).toBe(false);
+    });
+  });
+
+  describe("zLookupIotDeviceQuery", () => {
+    it("accepts a family and a serial in any notation", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "minipar", serialNumber: "a4cf12aa93b0" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("accepts a phone, which registers itself", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "mobile", serialNumber: "install-1" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("rejects a serial with no letter or digit, which would match nothing", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "ambit", serialNumber: "::" }).success,
+      ).toBe(false);
+    });
+
+    it("rejects a lookup without a family", () => {
+      expect(zLookupIotDeviceQuery.safeParse({ serialNumber: "A4:CF" }).success).toBe(false);
+    });
+  });
+
+  describe("zBrokerlessDeviceType", () => {
+    it("lists the families that never connect to the broker", () => {
+      expect(zBrokerlessDeviceType.options).toEqual(["minipar", "ambit", "multispeq"]);
     });
   });
 

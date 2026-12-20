@@ -125,6 +125,7 @@ describe("zIotDeviceGroupCredentialRow", () => {
           privateKey: "KEY",
         },
         error: null,
+        reason: null,
       }).success,
     ).toBe(true);
     expect(
@@ -133,6 +134,22 @@ describe("zIotDeviceGroupCredentialRow", () => {
         thingName: null,
         credentials: null,
         error: "Not a member of this group",
+        reason: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("carries a row error's reason code and its values", () => {
+    expect(
+      zIotDeviceGroupCredentialRow.safeParse({
+        deviceId: DEVICE_ID,
+        thingName: "minipar_A4-CF",
+        credentials: null,
+        error: "A MiniPAR never connects to the broker",
+        reason: {
+          code: "FAMILY_NEVER_CONNECTS",
+          details: { deviceType: "minipar", productName: "MiniPAR" },
+        },
       }).success,
     ).toBe(true);
   });

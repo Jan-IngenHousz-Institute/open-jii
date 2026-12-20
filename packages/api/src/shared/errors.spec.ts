@@ -1,10 +1,63 @@
 import { describe, expect, it } from "vitest";
 
-import { REASON_CODES, isReasonCode, zUnitMismatchDetails } from "./errors.ts";
+import {
+  REASON_CODES,
+  isReasonCode,
+  zDeviceHasCalibrationRunsDetails,
+  zFamilyNeverConnectsDetails,
+  zReasonRefusal,
+  zSerialInOtherOrganizationDetails,
+  zUnitMismatchDetails,
+} from "./errors.ts";
 
 describe("REASON_CODES", () => {
   it("lists UNIT_MISMATCH with its values schema", () => {
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+  });
+
+  it("lists FAMILY_NEVER_CONNECTS with its values schema", () => {
+    expect(REASON_CODES.FAMILY_NEVER_CONNECTS).toBe(zFamilyNeverConnectsDetails);
+  });
+
+  it("lists DEVICE_HAS_CALIBRATION_RUNS with its values schema", () => {
+    expect(REASON_CODES.DEVICE_HAS_CALIBRATION_RUNS).toBe(zDeviceHasCalibrationRunsDetails);
+  });
+
+  it("lists SERIAL_IN_OTHER_ORGANIZATION with its values schema", () => {
+    expect(REASON_CODES.SERIAL_IN_OTHER_ORGANIZATION).toBe(zSerialInOtherOrganizationDetails);
+  });
+});
+
+describe("zFamilyNeverConnectsDetails", () => {
+  it("keeps the family and its product name", () => {
+    const values = { deviceType: "minipar", productName: "MiniPAR" };
+
+    expect(zFamilyNeverConnectsDetails.parse(values)).toEqual(values);
+  });
+});
+
+describe("zDeviceHasCalibrationRunsDetails", () => {
+  it("refuses a run count of zero", () => {
+    expect(zDeviceHasCalibrationRunsDetails.safeParse({ runCount: 0 }).success).toBe(false);
+  });
+});
+
+describe("zSerialInOtherOrganizationDetails", () => {
+  it("drops any field that would name the owner", () => {
+    const result = zSerialInOtherOrganizationDetails.parse({
+      serialNumber: "A4:CF:12:AA:93:B0",
+      organizationId: "o-1",
+    });
+
+    expect(result).toEqual({ serialNumber: "A4:CF:12:AA:93:B0" });
+  });
+});
+
+describe("zReasonRefusal", () => {
+  it("carries a code and its values as data", () => {
+    const refusal = { code: "FAMILY_NEVER_CONNECTS", details: { deviceType: "ambit" } };
+
+    expect(zReasonRefusal.parse(refusal)).toEqual(refusal);
   });
 });
 

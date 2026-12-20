@@ -25,6 +25,8 @@ import {
   zEnsureMobileDeviceBody,
   zIotUploadUrlRequest,
   zIssueIotCredentialsResponse,
+  zLookupIotDeviceQuery,
+  zLookupIotDeviceResponse,
   zOnboardDeviceBody,
   zBulkRegisterIotDevicesBody,
   zBulkRegisterIotDevicesResult,
@@ -69,6 +71,12 @@ export const iotContract = {
     .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
+  // A unit by the family and serial it reports. Registered before GET /devices/{deviceId}
+  // for the same reason as monitoring.
+  lookupIotDevice: oc
+    .meta(openapi({ method: "GET", path: "/api/v1/devices/lookup", successStatus: 200 }))
+    .input(zLookupIotDeviceQuery)
+    .output(zLookupIotDeviceResponse),
   registerIotDevice: oc
     .meta(openapi({ method: "POST", path: "/api/v1/devices", successStatus: 201 }))
     .input(zRegisterIotDeviceBody)
