@@ -181,6 +181,8 @@ export const zCalibrationReleaseState = z.object({
   releasedAt: z.string().datetime().nullable(),
   releasedBy: z.string().guid().nullable(),
   releasedByName: z.string().optional(),
+  /** Null until the first release. While a new version is a draft, devices still run this one or an earlier one. */
+  latestReleasedVersion: z.number().int().positive().nullable(),
 });
 
 /** A definition plus what the caller may do with it; the detail route only. */
@@ -247,7 +249,10 @@ export const zCalibrationDefinitionPathParam = z.object({
 
 export const zListCalibrationDefinitionsQuery = z.object({
   family: zCalibrationFamily.optional(),
-  /** A query string carries text, so this reads "true" or "false". */
+  /**
+   * Whether any version is released, so a calibration with a new version open as a draft still
+   * lists as released. A query string carries text, so this reads "true" or "false".
+   */
   released: z.stringbool().optional(),
 });
 
@@ -266,11 +271,15 @@ export const zCalibrationDefinitionVersion = z.object({
 });
 
 /** A released version as the calibration's list of versions shows it: who, when, and for which firmware. */
-export const zCalibrationDefinitionVersionSummary = zCalibrationDefinitionVersion.omit({
-  captureProcedure: true,
-  script: true,
-  outputSchema: true,
-});
+export const zCalibrationDefinitionVersionSummary = zCalibrationDefinitionVersion
+  .omit({
+    captureProcedure: true,
+    script: true,
+    outputSchema: true,
+  })
+  .extend({
+    releasedByName: z.string().optional(),
+  });
 
 export const zCalibrationDefinitionVersionList = z.array(zCalibrationDefinitionVersionSummary);
 
