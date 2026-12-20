@@ -44,10 +44,11 @@ A command a procedure sends to the device under test can carry `{device.name}`,
 which the wizard fills in with the name in the device's record. A step sending
 `set_name,{device.name}` writes that name onto the unit, so a unit is named where
 its name is set, at the top of the device page, rather than typed again at the
-bench. Only a
-command to the device itself can carry it: bench instruments are matched to their
-roles by the names they answer to, so a procedure that would rename one cannot be
-saved.
+bench. Only a read step of the capture can carry it, in a command to the device
+itself, and a procedure that puts it anywhere else cannot be saved. A sweep
+would write the name at every setpoint, the check after the write runs once the
+run is already recorded, and bench instruments are matched to their roles by the
+names they answer to.
 
 Use **Filter** to narrow the list by family or visibility, and select a column
 heading to sort it.
