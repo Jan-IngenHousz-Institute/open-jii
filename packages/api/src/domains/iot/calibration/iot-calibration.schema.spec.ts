@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PROCEDURE_STEPS } from "./iot-calibration-procedure.schema.ts";
+import { MAX_PROCEDURE_STEPS, MAX_RIG_INSTRUMENTS } from "./iot-calibration-procedure.schema.ts";
 import {
   BLOCK_REPLIES_MAX_CHARS,
   MAX_PAYLOAD_SERIES,
   MAX_SERIES_CELL_TEXT,
   zCalibrationBlocks,
   zCalibrationOutputSchema,
+  zCalibrationRunParams,
   zCalibrationRunPayload,
+  zAmbitDeviceState,
   zCreateCalibrationRunBody,
+  zCreateExternalCalibrationRunBody,
   zDeviceCalibration,
   zFirmwareVersion,
   zReportedFirmwareVersion,
@@ -272,6 +275,63 @@ describe("zReportedFirmwareVersion", () => {
   });
 });
 
+describe("zAmbitDeviceState", () => {
+  const state = {
+    family: "ambit",
+    mac: "f5e4d3c2b1a0",
+    firmwareVersion: "1.1.3",
+    name: "Ambit 01",
+    coefficients: { spec: 1.1893, act: 0.2412 },
+    actinicCurve: { "50": 983 },
+    baseline: [1021, 987, 1103, 954, 1200, 1015],
+    spectralCalibration: { reported: false },
+    isComplete: false,
+  };
+
+  it("reads an Ambit's stored configuration", () => {
+    expect(zAmbitDeviceState.safeParse(state).success).toBe(true);
+  });
+
+  it("reads the spectral calibration where the firmware reported one", () => {
+    const reported = {
+      ...state,
+      spectralCalibration: { reported: true, values: { spec_offset: [0, 1], par_slope: 1.05 } },
+    };
+    expect(zAmbitDeviceState.safeParse(reported).success).toBe(true);
+  });
+
+  // Another family's info stays a plain record, shown as it is today.
+  it("does not read another family's identity reply", () => {
+    expect(zAmbitDeviceState.safeParse({ helloReply: "MiniPAR,1.1,1.03" }).success).toBe(false);
+  });
+
+  // Ten channels per vector at the nine significant digits the firmware prints.
+  it("fits the run's device info cap with every field at full width", () => {
+    const channels = Array.from({ length: 10 }, () => -0.123456789);
+    const full = {
+      ...state,
+      mlxCoefficients: Array.from({ length: 14 }, () => -2147483648),
+      spectralCalibration: {
+        reported: true,
+        values: {
+          spec_offset: channels,
+          spec_sens: channels,
+          par_weight: channels,
+          par_slope: -0.123456789,
+          par_intercept: -0.123456789,
+        },
+      },
+    };
+    const result = zCreateCalibrationRunBody.safeParse({
+      deviceId: "11111111-1111-4111-8111-111111111111",
+      definitionId: "22222222-2222-4222-8222-222222222222",
+      payload: {},
+      preInfo: full,
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
 describe("zCreateCalibrationRunBody", () => {
   const body = (preInfo: Record<string, unknown>) => ({
     deviceId: "11111111-1111-4111-8111-111111111111",
@@ -311,6 +371,170 @@ describe("zCreateCalibrationRunBody", () => {
       skippedSeries: [{ series: "led_sweep", reason: 'instrument "emit_ref" is not connected' }],
     });
     expect(result.success).toBe(true);
+  });
+
+  it("carries run settings as numbers, text and true or false", () => {
+    const result = zCreateCalibrationRunBody.safeParse({
+      ...body({}),
+      params: { lamp_output: 1523.456789, fixture_id: "FX-07", dark_corrected: true },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses run settings beyond the size cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
+  it("counts the size cap in UTF-8 bytes, not characters", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 16 }, (_, index) => [`s${index}`, "漢".repeat(500)]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses more run settings than the cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 65 }, (_, index) => [`setting_${index}`, index]),
+    );
+
+    const result = zCreateCalibrationRunBody.safeParse({ ...body({}), params });
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses a run setting with an empty or overlong name", () => {
+    const empty = zCreateCalibrationRunBody.safeParse({ ...body({}), params: { "": 1 } });
+    const overlong = zCreateCalibrationRunBody.safeParse({
+      ...body({}),
+      params: { ["x".repeat(65)]: 1 },
+    });
+
+    expect(empty.success).toBe(false);
+    expect(overlong.success).toBe(false);
+  });
+
+  describe("bench instruments", () => {
+    const lamp = {
+      role: "lamp",
+      connected: true,
+      model: "kiprim-dc",
+      identityLine: "KIPRIM,DC310S,25011669,FV:V5.2.0",
+      acceptedByOperator: false,
+    };
+
+    it("carries each role with what its unit answered, and a role the run went without", () => {
+      const instruments = [
+        lamp,
+        {
+          role: "par_ref",
+          connected: true,
+          model: "minipar-reference",
+          identityLine: "MiniPAR,1.1,1.05 | NoName",
+          acceptedByOperator: true,
+        },
+        { role: "emit_ref", connected: false },
+      ];
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), instruments });
+
+      expect(result.success).toBe(true);
+      expect(result.data?.instruments).toEqual(instruments);
+    });
+
+    it("carries a serial once the unit reports one", () => {
+      const instruments = [{ ...lamp, serial: "25011669" }];
+
+      const result = zCreateCalibrationRunBody.safeParse({ ...body({}), instruments });
+
+      expect(result.success).toBe(true);
+      expect(result.data?.instruments).toEqual(instruments);
+    });
+
+    it("refuses a connected role without its identity line", () => {
+      const { identityLine: _identityLine, ...withoutLine } = lamp;
+
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [withoutLine],
+      });
+
+      expect(result.success).toBe(false);
+    });
+
+    it("refuses an identity line beyond the size cap", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: [{ ...lamp, identityLine: "x".repeat(1025) }],
+      });
+
+      expect(result.success).toBe(false);
+    });
+
+    it("refuses more instruments than a rig can declare", () => {
+      const result = zCreateCalibrationRunBody.safeParse({
+        ...body({}),
+        instruments: Array.from({ length: MAX_RIG_INSTRUMENTS + 1 }, (_, index) => ({
+          role: `ref_${index}`,
+          connected: false,
+        })),
+      });
+
+      expect(result.success).toBe(false);
+    });
+  });
+});
+
+describe("zCreateExternalCalibrationRunBody", () => {
+  const body = (params: Record<string, unknown>) => ({
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    definitionId: "22222222-2222-4222-8222-222222222222",
+    blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+    params,
+  });
+
+  it("carries run settings an external bench sends", () => {
+    const result = zCreateExternalCalibrationRunBody.safeParse(body({ fixture_id: "FX-07" }));
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses run settings beyond the size cap", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    const result = zCreateExternalCalibrationRunBody.safeParse(body(params));
+    expect(result.success).toBe(false);
+  });
+
+  it("counts the size cap in UTF-8 bytes, not characters", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 16 }, (_, index) => [`s${index}`, "漢".repeat(500)]),
+    );
+
+    const result = zCreateExternalCalibrationRunBody.safeParse(body(params));
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses a run setting with an overlong name", () => {
+    const result = zCreateExternalCalibrationRunBody.safeParse(body({ ["x".repeat(65)]: 1 }));
+    expect(result.success).toBe(false);
+  });
+});
+
+// Stored rows are parsed with the read shape; a cap there would fail every read of an older run.
+describe("zCalibrationRunParams", () => {
+  it("reads back stored run settings of any size", () => {
+    const params = Object.fromEntries(
+      Array.from({ length: 65 }, (_, index) => [`setting_${index}`, "x".repeat(500)]),
+    );
+
+    expect(zCalibrationRunParams.safeParse(params).success).toBe(true);
   });
 });
 

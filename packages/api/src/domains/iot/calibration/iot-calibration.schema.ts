@@ -4,7 +4,11 @@ import { zResourceCapabilities } from "../../authorization/capabilities.schema.t
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
-import { MAX_PROCEDURE_STEPS, zCaptureProcedure } from "./iot-calibration-procedure.schema.ts";
+import {
+  MAX_PROCEDURE_STEPS,
+  MAX_RIG_INSTRUMENTS,
+  zCaptureProcedure,
+} from "./iot-calibration-procedure.schema.ts";
 
 // Phones self-register and have no calibration surface.
 export const zCalibrationFamily = zSensorFamily.exclude(["mobile"]);
@@ -261,6 +265,33 @@ const zInfoRecord = z
   });
 
 /**
+ * An Ambit run's device info: the boot dump's fields as printed and the spectral calibration
+ * `get_spec_cal` adds. It travels in the free info record, so other families' info is unchanged.
+ */
+export const zAmbitDeviceState = z.object({
+  family: z.literal("ambit"),
+  mac: z.string().optional(),
+  firmwareVersion: z.string().optional(),
+  firmwareDate: z.string().optional(),
+  name: z.string().optional(),
+  coefficients: z.record(z.string(), z.number()),
+  mlxCoefficients: z.array(z.number()).optional(),
+  actinicCurve: z.record(z.string(), z.number()).optional(),
+  baseline: z.array(z.number()).optional(),
+  // Firmware that predates `get_spec_cal` answers it as an unknown command.
+  spectralCalibration: z
+    .discriminatedUnion("reported", [
+      z.object({
+        reported: z.literal(true),
+        values: z.record(z.string(), z.union([z.number(), z.array(z.number())])),
+      }),
+      z.object({ reported: z.literal(false) }),
+    ])
+    .optional(),
+  isComplete: z.boolean(),
+});
+
+/**
  * An optional step the bench could not run, and why: a reference that was not plugged in,
  * a gated step the operator declined. Without it the record shows a series missing and
  * nothing about whether that was the plan.
@@ -270,6 +301,34 @@ export const zSkippedSeries = z.object({
   reason: z.string().min(1).max(500),
 });
 export const zSkippedSeriesList = z.array(zSkippedSeries).max(MAX_PROCEDURE_STEPS);
+
+/** Ample for any identity banner; the cap stops a client posting megabytes into a row read on every listing. */
+const IDENTITY_LINE_MAX_LENGTH = 1024;
+
+/**
+ * A rig role as the Connect step left it. The identity line is what the unit itself
+ * answered, firmware included, because each model prints its firmware its own way.
+ * `acceptedByOperator` marks a unit of the right model that did not answer to the
+ * role's name and was accepted for it by hand.
+ */
+export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(true),
+    model: z.string().min(1).max(64),
+    identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
+    acceptedByOperator: z.boolean(),
+    serial: zReportedSerial.optional(),
+  }),
+  // An optional role the run went without, so a missing reference is an explicit outcome.
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(false),
+  }),
+]);
+export const zRecordedBenchInstrumentList = z
+  .array(zRecordedBenchInstrument)
+  .max(MAX_RIG_INSTRUMENTS);
 
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
@@ -281,6 +340,7 @@ export const zCalibrationRun = z.object({
   status: zCalibrationRunStatus,
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
   preInfo: zInfoRecord.nullable(),
   postInfo: zInfoRecord.nullable(),
   firmwareVersion: z.string().nullable(),
@@ -294,30 +354,51 @@ export const zCalibrationRun = z.object({
 
 export const zCalibrationRunList = z.array(zCalibrationRun);
 
+const zCalibrationRunParamValue = z.union([z.number(), z.string().max(512), z.boolean()]);
+
+/** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
+export const zCalibrationRunParams = z.record(z.string(), zCalibrationRunParamValue);
+
 /**
- * One run with the readings it was computed from. They are what a fit can be re-derived,
- * re-examined or argued with afterwards, so they travel with the single run rather than
- * with the list, which is read on every device page.
+ * One run with the readings and run settings it was computed from. They are what a fit can
+ * be re-derived, re-examined or argued with afterwards, so they travel with the single run
+ * rather than with the list, which is read on every device page.
  */
 export const zCalibrationRunDetail = zCalibrationRun.extend({
   payload: zCalibrationRunPayload.nullable(),
+  params: zCalibrationRunParams.nullable(),
 });
 
-/** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
-export const zCalibrationRunParams = z.record(
-  z.string(),
-  z.union([z.number(), z.string().max(512), z.boolean()]),
-);
+const RUN_PARAMS_MAX_KEYS = 64;
+const RUN_PARAMS_MAX_BYTES = 16_384;
+
+/**
+ * Run settings as a caller sends them. The caps sit here rather than on `zCalibrationRunParams`,
+ * which parses stored rows, so a row stored before a cap changed still reads back.
+ */
+const zCalibrationRunParamsInput = z
+  .record(z.string().min(1).max(64), zCalibrationRunParamValue)
+  .refine((params) => Object.keys(params).length <= RUN_PARAMS_MAX_KEYS, {
+    message: `At most ${RUN_PARAMS_MAX_KEYS} run settings`,
+  })
+  .refine(
+    (params) => new TextEncoder().encode(JSON.stringify(params)).length <= RUN_PARAMS_MAX_BYTES,
+    { message: `Run settings must serialise to at most ${RUN_PARAMS_MAX_BYTES} bytes` },
+  )
+  .describe(
+    `At most ${RUN_PARAMS_MAX_KEYS} settings, serialised to at most ${RUN_PARAMS_MAX_BYTES} bytes of UTF-8 JSON.`,
+  );
 
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   payload: zCalibrationRunPayload,
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
   // Absent for a family whose firmware names no unit, which the record then says.
   reportedSerial: zReportedSerial.optional(),
   skippedSeries: zSkippedSeriesList.optional(),
+  instruments: zRecordedBenchInstrumentList.optional(),
 });
 
 /**
@@ -336,7 +417,7 @@ export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   blocks: zCalibrationBlocks,
   payload: zCalibrationRunPayload.optional(),
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   postInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
@@ -673,6 +754,9 @@ export type CalibrationBlocks = z.infer<typeof zCalibrationBlocks>;
 export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>;
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
+export type RecordedBenchInstrument = z.infer<typeof zRecordedBenchInstrument>;
+export type RecordedBenchInstrumentList = z.infer<typeof zRecordedBenchInstrumentList>;
+export type AmbitDeviceState = z.infer<typeof zAmbitDeviceState>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
 export type DeviceExchange = z.infer<typeof zDeviceExchange>;
 export type CalibrationWriteExchanges = z.infer<typeof zCalibrationWriteExchanges>;

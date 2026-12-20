@@ -9,7 +9,11 @@ import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/use
 import { useLocale } from "@/hooks/useLocale";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 
-import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  RecordedBenchInstrumentList,
+  SkippedSeriesList,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { zAmbitDeviceState } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -20,6 +24,9 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
+import { CalibrationAmbitSnapshot } from "./calibration-ambit-snapshot";
+import { CalibrationRunInstruments } from "./calibration-run-instruments";
+import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
 import { CalibrationWriteRecord } from "./calibration-write-record";
 
@@ -75,7 +82,11 @@ export function CalibrationRunDetail({
   const preInfo = Object.entries(run?.preInfo ?? {});
   const postInfo = Object.entries(run?.postInfo ?? {});
   const hasInfo = preInfo.length > 0 || postInfo.length > 0;
+  const settings = run?.params ?? {};
+  const hasSettings = Object.keys(settings).length > 0;
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
+  const instruments: RecordedBenchInstrumentList = run?.instruments ?? [];
+  const hasInstruments = instruments.length > 0;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
@@ -139,7 +150,13 @@ export function CalibrationRunDetail({
     );
   }
 
-  function renderInfoSection(title: string, entries: typeof preInfo) {
+  // An Ambit's record is its stored configuration, field by field; any other family's info
+  // is listed as the device reported it.
+  function renderInfoSection(title: string, info: unknown, entries: typeof preInfo) {
+    const ambit = zAmbitDeviceState.safeParse(info);
+    if (ambit.success) {
+      return <CalibrationAmbitSnapshot title={title} state={ambit.data} />;
+    }
     if (entries.length === 0) {
       return null;
     }
@@ -242,6 +259,8 @@ export function CalibrationRunDetail({
           </div>
         </PanelCard>
 
+        {hasSettings && <CalibrationRunSettings settings={settings} />}
+
         {run.errorMessage !== null && (
           <Alert variant="destructive">
             <AlertDescription className="font-mono text-xs">{run.errorMessage}</AlertDescription>
@@ -261,11 +280,13 @@ export function CalibrationRunDetail({
           </PanelCard>
         )}
 
+        {hasInstruments && <CalibrationRunInstruments instruments={instruments} />}
+
         {hasInfo && (
           <PanelCard title={t("iot.calibration.run.deviceState")}>
             <div className="grid gap-4 sm:grid-cols-2">
-              {renderInfoSection(t("iot.calibration.run.infoBefore"), preInfo)}
-              {renderInfoSection(t("iot.calibration.run.infoAfter"), postInfo)}
+              {renderInfoSection(t("iot.calibration.run.infoBefore"), run.preInfo, preInfo)}
+              {renderInfoSection(t("iot.calibration.run.infoAfter"), run.postInfo, postInfo)}
             </div>
           </PanelCard>
         )}
