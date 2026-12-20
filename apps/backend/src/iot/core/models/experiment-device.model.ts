@@ -61,7 +61,10 @@ export interface ExperimentDevicesOverviewDto {
 }
 
 // An experiment a device serves, for the device-detail view.
-export type DeviceExperimentDto = Pick<ExperimentDto, "id" | "name" | "status" | "organizationId"> & {
+export type DeviceExperimentDto = Pick<
+  ExperimentDto,
+  "id" | "name" | "status" | "organizationId"
+> & {
   addedAt: Date;
 };
 
