@@ -817,6 +817,7 @@
         "benchInstruments": "Bench instruments",
         "instrumentMissing": "Not connected",
         "instrumentSerial": "Serial {{serial}}",
+        "instrumentRevision": "Declared instrument, revision {{revision}}",
         "instrumentAccepted": "Accepted for this role by hand",
         "deviceState": "Device state",
         "infoBefore": "Before the session",

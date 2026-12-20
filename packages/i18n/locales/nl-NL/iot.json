@@ -817,6 +817,7 @@
         "benchInstruments": "Instrumenten op de meetopstelling",
         "instrumentMissing": "Niet verbonden",
         "instrumentSerial": "Serienummer {{serial}}",
+        "instrumentRevision": "Gedeclareerd instrument, revisie {{revision}}",
         "instrumentAccepted": "Handmatig geaccepteerd voor deze rol",
         "deviceState": "Apparaatstatus",
         "infoBefore": "Voor de sessie",

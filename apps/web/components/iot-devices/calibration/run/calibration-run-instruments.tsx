@@ -34,6 +34,13 @@ export function CalibrationRunInstruments({
             {t("iot.calibration.run.instrumentSerial", { serial: instrument.serial })}
           </span>
         )}
+        {instrument.declaration !== undefined && (
+          <span className="text-muted-foreground block text-xs">
+            {t("iot.calibration.run.instrumentRevision", {
+              revision: instrument.declaration.revision,
+            })}
+          </span>
+        )}
         {instrument.acceptedByOperator && (
           <span className="text-muted-foreground block text-xs">
             {t("iot.calibration.run.instrumentAccepted")}

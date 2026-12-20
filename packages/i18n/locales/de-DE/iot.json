@@ -817,6 +817,7 @@
         "benchInstruments": "Instrumente am Messplatz",
         "instrumentMissing": "Nicht verbunden",
         "instrumentSerial": "Seriennummer {{serial}}",
+        "instrumentRevision": "Deklariertes Instrument, Revision {{revision}}",
         "instrumentAccepted": "Von Hand für diese Rolle akzeptiert",
         "deviceState": "Gerätezustand",
         "infoBefore": "Vor der Sitzung",
