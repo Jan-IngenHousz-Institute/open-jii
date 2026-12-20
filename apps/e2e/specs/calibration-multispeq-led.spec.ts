@@ -60,6 +60,7 @@ test("runs the seeded MultispeQ LED calibration on the tool board from Connect t
   await wizard.acknowledge(/Seat the sensor on the tool board/);
   await wizard.reviewSitting(1);
   await wizard.approveOnRecord(LEDS.size);
+  await wizard.closeSitting();
 
   expect(board.state).toMatchObject({ gain: 1, atime: 200, astep: 200, ledEnabled: false });
   for (const [led, truth] of LEDS) {

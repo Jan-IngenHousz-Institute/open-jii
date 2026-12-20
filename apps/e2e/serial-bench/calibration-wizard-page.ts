@@ -79,6 +79,15 @@ export class CalibrationWizardPage {
     ).toBeVisible();
   }
 
+  /**
+   * Closes a finished sitting, which rests the bench and releases its ports before it leaves,
+   * so no reply is still on its way when the spec loads another page.
+   */
+  async closeSitting(): Promise<void> {
+    await this.page.getByRole("button", { name: "Close", exact: true }).click();
+    await this.page.waitForURL(/\/platform\/calibrations\/[^/]+$/, { timeout: PROMPT_TIMEOUT_MS });
+  }
+
   /** Opens the wizard from the Calibration tab and picks the procedure. */
   async start(procedure: RegExp): Promise<void> {
     await this.page.getByRole("button", { name: "Calibrate" }).click();
