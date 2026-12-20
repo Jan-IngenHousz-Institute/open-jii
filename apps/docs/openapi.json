@@ -26791,6 +26791,69 @@
                         "reason"
                       ]
                     }
+                  },
+                  "instruments": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            },
+                            "connected": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "model": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identityLine": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            "acceptedByOperator": {
+                              "type": "boolean"
+                            },
+                            "serial": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "connected",
+                            "model",
+                            "identityLine",
+                            "acceptedByOperator"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            },
+                            "connected": {
+                              "type": "boolean",
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "connected"
+                          ]
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -26951,6 +27014,78 @@
                         }
                       ]
                     },
+                    "instruments": {
+                      "anyOf": [
+                        {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "model": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identityLine": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1024
+                                  },
+                                  "acceptedByOperator": {
+                                    "type": "boolean"
+                                  },
+                                  "serial": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected",
+                                  "model",
+                                  "identityLine",
+                                  "acceptedByOperator"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": false
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -27048,6 +27183,7 @@
                     "status",
                     "blocks",
                     "skippedSeries",
+                    "instruments",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -27232,6 +27368,78 @@
                           }
                         ]
                       },
+                      "instruments": {
+                        "anyOf": [
+                          {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                    },
+                                    "connected": {
+                                      "type": "boolean",
+                                      "const": true
+                                    },
+                                    "model": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "identityLine": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1024
+                                    },
+                                    "acceptedByOperator": {
+                                      "type": "boolean"
+                                    },
+                                    "serial": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "role",
+                                    "connected",
+                                    "model",
+                                    "identityLine",
+                                    "acceptedByOperator"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                    },
+                                    "connected": {
+                                      "type": "boolean",
+                                      "const": false
+                                    }
+                                  },
+                                  "required": [
+                                    "role",
+                                    "connected"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "preInfo": {
                         "anyOf": [
                           {
@@ -27329,6 +27537,7 @@
                       "status",
                       "blocks",
                       "skippedSeries",
+                      "instruments",
                       "preInfo",
                       "postInfo",
                       "firmwareVersion",
@@ -27699,6 +27908,78 @@
                         }
                       ]
                     },
+                    "instruments": {
+                      "anyOf": [
+                        {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "model": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identityLine": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1024
+                                  },
+                                  "acceptedByOperator": {
+                                    "type": "boolean"
+                                  },
+                                  "serial": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected",
+                                  "model",
+                                  "identityLine",
+                                  "acceptedByOperator"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": false
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -27796,6 +28077,7 @@
                     "status",
                     "blocks",
                     "skippedSeries",
+                    "instruments",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -27972,6 +28254,78 @@
                               "reason"
                             ],
                             "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "instruments": {
+                      "anyOf": [
+                        {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "model": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identityLine": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1024
+                                  },
+                                  "acceptedByOperator": {
+                                    "type": "boolean"
+                                  },
+                                  "serial": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected",
+                                  "model",
+                                  "identityLine",
+                                  "acceptedByOperator"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": false
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
                           }
                         },
                         {
@@ -28171,6 +28525,7 @@
                     "status",
                     "blocks",
                     "skippedSeries",
+                    "instruments",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -28609,6 +28964,78 @@
                         }
                       ]
                     },
+                    "instruments": {
+                      "anyOf": [
+                        {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "model": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identityLine": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1024
+                                  },
+                                  "acceptedByOperator": {
+                                    "type": "boolean"
+                                  },
+                                  "serial": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected",
+                                  "model",
+                                  "identityLine",
+                                  "acceptedByOperator"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "connected": {
+                                    "type": "boolean",
+                                    "const": false
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "connected"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -28706,6 +29133,7 @@
                     "status",
                     "blocks",
                     "skippedSeries",
+                    "instruments",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
