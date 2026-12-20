@@ -1665,10 +1665,7 @@ export const calibrationDefinitionVersions = pgTable(
       .notNull(),
   },
   (t) => [
-    unique("calibration_definition_versions_definition_version_uniq").on(
-      t.definitionId,
-      t.version,
-    ),
+    unique("calibration_definition_versions_definition_version_uniq").on(t.definitionId, t.version),
     index("calibration_definition_versions_definition_id_idx").on(t.definitionId),
   ],
 );

@@ -11,7 +11,10 @@ export const useCalibrationDefinitions = (
     orpc.iot.listCalibrationDefinitions.queryOptions({
       // A placeholder keeps the input typed; the query is held until the family is known.
       // The filter travels in a query string, so it is the text the contract reads.
-      input: { family: family ?? "minipar", ...(options?.releasedOnly ? { released: "true" } : {}) },
+      input: {
+        family: family ?? "minipar",
+        ...(options?.releasedOnly ? { released: "true" } : {}),
+      },
       enabled: (options?.enabled ?? true) && family !== undefined,
     }),
   );

@@ -1,4 +1,5 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { CalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -17,7 +18,7 @@ const PROCEDURE: CaptureProcedure = {
   ],
 };
 
-const OUTPUT_SCHEMA = { blocks: { par: { spec: { type: "number" as const } } } };
+const OUTPUT_SCHEMA: CalibrationOutputSchema = { blocks: { par: { spec: { type: "number" } } } };
 
 describe("ReleaseCalibrationDefinitionUseCase", () => {
   const testApp = TestHarness.App;

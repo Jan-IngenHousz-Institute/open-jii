@@ -83,14 +83,14 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
   // Test runs rely on nothing, so a draft stays open to edits however often it has run.
   it("edits a draft after any number of test runs", async () => {
     const definitionId = await create();
-    for (const status of ["computed", "computed"] as const) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const run = await runRepository.create({
         definitionId,
         definitionVersionId: null,
         deviceId,
         requestedBy: userId,
         inputSource: "bench_wizard",
-        status,
+        status: "computed",
       });
       assertSuccess(run);
     }

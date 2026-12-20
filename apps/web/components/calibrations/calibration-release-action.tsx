@@ -43,12 +43,7 @@ export function CalibrationReleaseAction({ definition }: CalibrationReleaseActio
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={isSaving}
-        onClick={() => setIsConfirming(true)}
-      >
+      <Button variant="outline" size="sm" disabled={isSaving} onClick={() => setIsConfirming(true)}>
         <Lock className="mr-2 h-4 w-4" />
         {t("iot.calibration.detail.release")}
       </Button>

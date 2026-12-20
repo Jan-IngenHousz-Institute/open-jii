@@ -12,7 +12,10 @@ import {
 
 import { TestHarness } from "../test/test-harness";
 
-const MIGRATIONS = resolve(import.meta.dirname, "../../../../packages/database/postgres/migrations");
+const MIGRATIONS = resolve(
+  import.meta.dirname,
+  "../../../../packages/database/postgres/migrations",
+);
 const BACKFILL_MARKER = "-- Hand-added backfill.";
 
 /**

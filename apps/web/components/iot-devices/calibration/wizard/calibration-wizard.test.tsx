@@ -1031,9 +1031,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       const [shown] = vi.mocked(toast).mock.calls[0];
       render(<>{shown.description}</>);
-      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench")).not.toHaveClass(
-        "font-mono",
-      );
+      expect(
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+      ).not.toHaveClass("font-mono");
     });
 
     it("names both serials when recording a run is refused for another unit", async () => {

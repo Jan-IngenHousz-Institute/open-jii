@@ -61,8 +61,7 @@ export default function CalibrationDefinitionLayout({
   const canDelete =
     data !== undefined && data.capabilities.canManage && data.runCount === 0 && !isBench;
   // Releasing ends the edits, so it is offered to whoever can still make them.
-  const canRelease =
-    data !== undefined && data.capabilities.canUpdate && data.isDraft && !isBench;
+  const canRelease = data !== undefined && data.capabilities.canUpdate && data.isDraft && !isBench;
 
   const benchAction = support.serial ? (
     benchButton

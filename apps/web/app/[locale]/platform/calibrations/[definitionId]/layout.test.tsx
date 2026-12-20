@@ -36,7 +36,9 @@ describe("CalibrationDefinitionLayout", () => {
     expect(
       await screen.findByRole("button", { name: "iot.calibration.detail.release" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /iot\.calibration\.detail\.duplicate/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /iot\.calibration\.detail\.duplicate/ }),
+    ).toBeInTheDocument();
   });
 
   it("offers no Release once the calibration is released", async () => {

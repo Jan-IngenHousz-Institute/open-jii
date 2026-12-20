@@ -220,14 +220,15 @@ export class IotCalibrationDefinitionRepository {
   ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        const [definition] = await tx
+        const definitions = await tx
           .select()
           .from(calibrationDefinitions)
           .where(eq(calibrationDefinitions.id, definitionId))
           .for("update");
-        if (definition === undefined) {
+        if (definitions.length === 0) {
           return null;
         }
+        const definition = definitions[0];
 
         const [version] = await tx
           .insert(calibrationDefinitionVersions)
