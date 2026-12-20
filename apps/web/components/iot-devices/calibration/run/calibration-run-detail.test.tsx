@@ -87,6 +87,17 @@ describe("CalibrationRunDetail", () => {
     expect(screen.queryByText(/MiniPAR bench v/)).toBeNull();
   });
 
+  it("names version 2 on a run of the second release", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({ id: RUN_ID, deviceId: DEVICE_ID, definitionVersion: 2 }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v2")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.runs.testRun")).toBeNull();
+  });
+
   it("shows no Test run badge on a run of a released calibration", async () => {
     renderDetail();
 
