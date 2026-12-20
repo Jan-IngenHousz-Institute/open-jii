@@ -156,11 +156,17 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     return `${command}${DECLARED_LINE_ENDINGS[this.declaration.lineEnding]}`;
   }
 
+  /** A board that echoes what it is sent answers with the echo first, so that line is skipped. */
   private async ask(command: string, timeoutMs: number): Promise<string> {
     const transport = this.requireTransport();
     this.rxBuffer = "";
     await transport.send(this.terminated(command));
-    return this.awaitLine(timeoutMs);
+
+    const deadline = Date.now() + timeoutMs;
+    const first = await this.awaitLine(timeoutMs);
+    const isEcho = first === command.trim();
+
+    return isEcho ? this.awaitLine(deadline - Date.now()) : first;
   }
 
   private requireTransport(): ITransportAdapter {

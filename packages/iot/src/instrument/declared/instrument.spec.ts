@@ -110,6 +110,23 @@ describe("DeclaredBenchInstrument", () => {
       await expect(instrument.identify()).resolves.toBe("RIGOL TECHNOLOGIES,DP711");
     });
 
+    // A REPL or a sketch that echoes its input answers with the command first.
+    it("skips an echo of the identity command and takes the line after it", async () => {
+      const transport = replying({ "*IDN?\r\n": `*IDN?\r\n${IDN_REPLY}` });
+      const instrument = await connected(transport);
+
+      await expect(instrument.identify()).resolves.toBe(
+        "RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05",
+      );
+    });
+
+    it("rejects an echo with nothing after it within the timeout", async () => {
+      const transport = replying({ "*IDN?\r\n": "*IDN?\r\n" });
+      const instrument = await connected(transport);
+
+      await expect(instrument.identify()).rejects.toThrow("Rigol lamp supply did not answer");
+    });
+
     it("rejects when nothing answers the identity command", async () => {
       const instrument = await connected(createMockTransport());
 
@@ -202,6 +219,13 @@ describe("DeclaredBenchInstrument", () => {
 
       await expect(instrument.read("current_out")).resolves.toBe(2.398);
       expect(transport.send).toHaveBeenCalledWith("MEAS:CURR?\r\n");
+    });
+
+    it("skips an echo of the reading's command and reads the line after it", async () => {
+      const transport = replying({ "MEAS:CURR?\r\n": "MEAS:CURR?\r\nCURR:2.398\r\n" });
+      const instrument = await connected(transport);
+
+      await expect(instrument.read("current_out")).resolves.toBe(2.398);
     });
 
     it("quotes a reply the pattern does not match", async () => {
