@@ -172,6 +172,43 @@ describe("CalibrationRunDetail", () => {
     expect(screen.queryByText("iot.calibration.run.runSettings")).toBeNull();
   });
 
+  it("lists the bench instruments the run recorded", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        instruments: [
+          {
+            role: "lamp",
+            connected: true,
+            model: "kiprim-dc",
+            identityLine: "KIPRIM,DC310S,25011669,FV:V5.2.0",
+            acceptedByOperator: false,
+          },
+        ],
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.run.benchInstruments")).toBeInTheDocument();
+    expect(screen.getByText("KIPRIM,DC310S,25011669,FV:V5.2.0")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["recorded before runs kept them", null],
+    ["with no bench instruments", []],
+  ])("shows no bench instruments for a run %s", async (_label, instruments) => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({ id: RUN_ID, deviceId: DEVICE_ID, instruments }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.benchInstruments")).toBeNull();
+  });
+
   it("returns to the list", async () => {
     const onBack = renderDetail();
 

@@ -9,7 +9,10 @@ import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/use
 import { useLocale } from "@/hooks/useLocale";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 
-import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  RecordedBenchInstrumentList,
+  SkippedSeriesList,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -20,6 +23,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
+import { CalibrationRunInstruments } from "./calibration-run-instruments";
 import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
 import { CalibrationWriteRecord } from "./calibration-write-record";
@@ -79,6 +83,8 @@ export function CalibrationRunDetail({
   const settings = run?.params ?? {};
   const hasSettings = Object.keys(settings).length > 0;
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
+  const instruments: RecordedBenchInstrumentList = run?.instruments ?? [];
+  const hasInstruments = instruments.length > 0;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
@@ -264,6 +270,8 @@ export function CalibrationRunDetail({
             <ul className="space-y-1.5">{skipped.map(renderSkipped)}</ul>
           </PanelCard>
         )}
+
+        {hasInstruments && <CalibrationRunInstruments instruments={instruments} />}
 
         {hasInfo && (
           <PanelCard title={t("iot.calibration.run.deviceState")}>
