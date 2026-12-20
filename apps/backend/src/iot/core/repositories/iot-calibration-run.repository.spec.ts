@@ -311,8 +311,8 @@ describe("IotCalibrationRunRepository", () => {
           { command: "reboot", reply: "FW: MAC:A0B1C2D3E4F5\nFW: 1.1.3" },
         ],
         led: [
-          { command: "set_act, 0.8000", reply: null },
-          { command: "reboot", reply: "FW: MAC:A0B1C2D3E4F5\nFW: 1.1.3", replyCut: true },
+          { command: "set_act, 0.8000", reply: null, error: "Ambit refused set_act: range" },
+          { command: "reboot", reply: "FW: MAC:A0B1C2D3E4F5\nFW: 1.1.3", cut: true },
         ],
       };
 
@@ -325,6 +325,28 @@ describe("IotCalibrationRunRepository", () => {
       const read = await repository.findCalibrationById(approved.id);
       assertSuccess(read);
       expect(read.value?.writes.map((write) => write.exchanges)).toEqual([exchanges]);
+    });
+
+    it("lists a device's calibrations as the full list does, without each write's exchanges", async () => {
+      const approved = await approveTwoBlocks();
+      const written = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true }, led: { verified: false } }),
+      );
+      assertSuccess(written);
+
+      const full = await repository.listCalibrationsByDevice(deviceId);
+      const summaries = await repository.listCalibrationSummariesByDevice(deviceId);
+      assertSuccess(full);
+      assertSuccess(summaries);
+
+      expect(summaries.value[0].writes[0]).not.toHaveProperty("exchanges");
+      expect(summaries.value).toEqual(
+        full.value.map(({ writes, ...calibration }) => ({
+          ...calibration,
+          writes: writes.map(({ exchanges: _exchanges, ...write }) => write),
+        })),
+      );
     });
 
     it("reads an entry logged before reports kept commands as missing, not as none sent", async () => {

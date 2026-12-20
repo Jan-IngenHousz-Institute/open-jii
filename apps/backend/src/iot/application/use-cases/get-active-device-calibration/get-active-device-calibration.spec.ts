@@ -124,7 +124,11 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     const written = await runRepository.markWritten(calibrationId, {
       writeId: crypto.randomUUID(),
       reportedBy: userId,
-      exchanges: {},
+      // What is in force reads the verdicts only, whatever the exchanges hold.
+      exchanges: {
+        par: [{ command: "cal_par_slope,0.96", reply: "0.96" }],
+        led: [{ command: "set_act, 0.2400", reply: null, error: "Ambit refused set_act: range" }],
+      },
       writeResults: {
         par: { verified: true },
         led: { verified: false, error: "readback disagreed" },
