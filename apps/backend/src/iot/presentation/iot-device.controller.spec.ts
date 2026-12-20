@@ -486,6 +486,58 @@ describe("IotDeviceController", () => {
     });
   });
 
+  describe("updateIotDevice", () => {
+    it("renames the device for someone who may manage it (200)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit Logger 01" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDevice> = await testApp
+        .patch(path)
+        .withAuth(userId)
+        .send({ name: "Ambit 01" })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.id).toBe(device.id);
+      expect(response.body.name).toBe("Ambit 01");
+    });
+
+    it("refuses a 'Can view' grantee and a stranger (403)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit 01" });
+      const viewer = await testApp.createTestUser({});
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: device.id,
+        granteeType: "user",
+        granteeId: viewer,
+        role: "viewer",
+      });
+      const stranger = await testApp.createTestUser({ name: "Stranger" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      await testApp
+        .patch(path)
+        .withAuth(viewer)
+        .send({ name: "Mine" })
+        .expect(StatusCodes.FORBIDDEN);
+      await testApp
+        .patch(path)
+        .withAuth(stranger)
+        .send({ name: "Mine" })
+        .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it.each([
+      ["no name", {}],
+      ["an empty name", { name: "" }],
+      ["a name longer than registration takes", { name: "a".repeat(256) }],
+    ])("refuses a rename with %s (400)", async (_case, body) => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit 01" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      await testApp.patch(path).withAuth(userId).send(body).expect(StatusCodes.BAD_REQUEST);
+    });
+  });
+
   describe("getIotDeviceActivity", () => {
     it("returns the pipeline-computed last data arrival (200)", async () => {
       vi.spyOn(databricksAdapter, "getDeviceExperimentIds").mockResolvedValue(success([]));
@@ -1257,6 +1309,15 @@ describe("IotDeviceController", () => {
           testApp
             .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId }))
             .withAuth(uid),
+      },
+      {
+        name: "rename device",
+        action: "manage",
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .patch(testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId }))
+            .withAuth(uid)
+            .send({ name: "Renamed" }),
       },
       {
         name: "delete device",

@@ -75,6 +75,7 @@ import { RotateIotCredentialsUseCase } from "./application/use-cases/rotate-iot-
 import { RotateIotDeviceGroupCredentialsUseCase } from "./application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
 import { UpdateCalibrationDefinitionUseCase } from "./application/use-cases/update-calibration-definition/update-calibration-definition";
 import { UpdateIotDeviceGroupUseCase } from "./application/use-cases/update-iot-device-group/update-iot-device-group";
+import { UpdateIotDeviceUseCase } from "./application/use-cases/update-iot-device/update-iot-device";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { AWS_PORT } from "./core/ports/aws.port";
 import { IOT_DATABRICKS_PORT } from "./core/ports/databricks.port";
@@ -141,6 +142,7 @@ import { IotController } from "./presentation/iot.controller";
     GetDeviceBatteryUseCase,
     GetDevicePayloadStatsUseCase,
     GetDeviceObservedExperimentsUseCase,
+    UpdateIotDeviceUseCase,
     DeleteIotDeviceUseCase,
     IssueIotCredentialsUseCase,
     RevokeIotCredentialsUseCase,
