@@ -410,6 +410,11 @@ export function serialsMatch(reported: string, registered: string): boolean {
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.
 export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
+  /**
+   * The released version the bench tool worked from. Without one, the run records the latest
+   * released version, and is a test run only while nothing was ever released.
+   */
+  definitionVersion: z.number().int().positive().optional(),
   blocks: zCalibrationBlocks,
   payload: zCalibrationRunPayload.optional(),
   params: zCalibrationRunParams.optional(),

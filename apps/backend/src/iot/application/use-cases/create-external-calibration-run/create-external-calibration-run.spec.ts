@@ -92,8 +92,8 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     expect(result.value.finishedAt).not.toBeNull();
   });
 
-  // The Ambit bench tool uploads here, so a run of a draft is a test run like the wizard's.
-  it("records a submission against a draft as a test run", async () => {
+  // The Ambit bench tool uploads here, so a calibration never released takes test runs.
+  it("records a submission against a calibration never released as a test run", async () => {
     const result = await submit();
 
     assertSuccess(result);
@@ -122,10 +122,11 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     expect(result.value.definitionVersionId).toBe(versionId);
   });
 
-  // New version makes the calibration a draft again, and the intake follows part 1's rule.
-  it("records a test run checked against the draft once a new version is open", async () => {
+  // A bench tool works from released calibrations, so opening a new version leaves its runs
+  // approvable: with no number named, the run records the latest release and its checks.
+  it("records the latest released version while a new version is open", async () => {
     const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
-    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
     assertSuccess(await definitionRepository.openDraft(definitionId));
     assertSuccess(
       await definitionRepository.update(definitionId, {
@@ -133,13 +134,45 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       }),
     );
 
-    const result = await submit({
-      blocks: { par: { status: "computed", coefficients: { gain: 2 } } },
-    });
+    const result = await submit();
 
     assertSuccess(result);
-    expect(result.value.definitionVersionId).toBeNull();
-    expect(result.value.definitionVersion).toBeNull();
+    expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  // The range does not apply to a named version either: the tool's own drivers ran it.
+  it("records the version a submission names, checked against that version", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitionRepository.update(definitionId, { maxFirmwareVersion: "1.1.4" }));
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    assertSuccess(
+      await definitionRepository.update(definitionId, {
+        maxFirmwareVersion: null,
+        outputSchema: { blocks: { par: { gain: { type: "number" } } } },
+      }),
+    );
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit({ definitionVersion: 1, firmwareVersion: "2.0.0" });
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  it("refuses a version that is not released", async () => {
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(
+      await testApp.module.get(IotCalibrationDefinitionRepository).openDraft(definitionId),
+    );
+
+    const result = await submit({ definitionVersion: 2 });
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.message).toBe("Version 2 of this calibration is not released");
   });
 
   it("re-validates submitted blocks against the definition's bounds", async () => {
@@ -263,7 +296,7 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     });
 
     // A test run cannot be approved, so nobody is asked to.
-    it("tells nobody about a submission against a draft", async () => {
+    it("tells nobody about a submission against a calibration never released", async () => {
       const draft = await testApp.module.get(IotCalibrationDefinitionRepository).create(
         {
           family: "minipar",
