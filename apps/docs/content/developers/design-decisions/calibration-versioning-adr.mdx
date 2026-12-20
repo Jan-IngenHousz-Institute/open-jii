@@ -55,8 +55,10 @@ Separate the editable draft from the version runs rely on, as workbooks do.
    calibration.
 
 Calibrations that existed before this change were released as version 1 when they
-had a run that reached computed, approved or rejected, dated at their first run and
-released by their creator, with their runs pointed at that version. Every other
+had a run that produced coefficients: one that reached computed or approved, or a
+rejected run with a computed block. A rejected run alone is not enough, because a
+reviewer closes a failed run by rejecting it. Each was dated at its first run and
+released by its creator, with its runs pointed at that version. Every other
 calibration became a draft, and its earlier runs test runs.
 
 ## Consequences
@@ -93,5 +95,9 @@ calibration became a draft, and its earlier runs test runs.
   which makes it a draft again by the same rule.
 - A run's `definitionVersion` is read from the calibration's own `version`; once a
   calibration has more than one version it should come from the run's version row.
+- Run creation, the sandbox call, approval and the bench intake still read the
+  calibration's own row, not the version the run records. That is safe only while a
+  released row cannot change; revising a released calibration must switch them to the
+  run's version row.
 
 See [Calibration](/guide/devices-protocols/calibration) for the researcher workflow.

@@ -53,9 +53,9 @@ else owns: the copy is yours. A procedure no run has recorded can be removed wit
 
 A new or duplicated procedure is a draft. Run it at the bench from its own page with
 **Run at the bench**: each run of a draft is a test run, which shows its fit but can
-never be approved or written to a device, so nobody is asked to approve it. You can
-keep editing a draft between test runs, as often as you like. A test run can still be
-rejected to close it.
+never be approved or written to a device, so nobody is asked to approve it. Its review
+offers only **Reject**, to close it, with a note that the procedure has to be released
+first. You can keep editing a draft between test runs, as often as you like.
 
 When the procedure works, select **Release** on its page. The confirmation says how
 many test runs the draft has; releasing does not need any. Once released, the
@@ -103,7 +103,8 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    applies the computed coefficients to the device's record, replacing any
    earlier ones for the same block.
    **Reject** applies nothing and keeps the run on record. Only a run that
-   produced coefficients can be approved, and never a test run of a draft.
+   produced coefficients can be approved. A test run of a draft offers only
+   **Reject**.
    Approving does not touch the hardware.
 5. **Write.** **Write to device** writes each approved block and confirms it by
    reading it back. A block that is not confirmed may have reached the device in
@@ -128,8 +129,8 @@ device**, or were **Written but not confirmed**. The device's overview has a
 Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the review and any write.
 Opening a session that is still waiting for a decision gives you **Approve** and
-**Reject**. A session that was approved but never written offers **Write to
-device**, so you can write it later from the bench.
+**Reject**, or only **Reject** for a test run. A session that was approved but never
+written offers **Write to device**, so you can write it later from the bench.
 
 When a session of a released procedure computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
