@@ -1580,6 +1580,31 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(reportSpy.params.calibrationId).toBe(applied.id);
       expect(device.sent).toContain("get_cal_par");
     });
+
+    // The name step is a capture step, and this session never runs the capture.
+    it("is not held back by a name it never sends", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, { body: namingDefinition("minipar") });
+      attachMiniPar([]);
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          deviceName="Bench,7"
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+      );
+
+      await screen.findByText("iot.calibration.connect.connected");
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      expect(
+        screen.queryByRole("link", { name: "iot.calibration.connect.name.openDevice" }),
+      ).toBeNull();
+    });
   });
 
   // A sitting binds the rig once and passes many units through it, so it neither asks which

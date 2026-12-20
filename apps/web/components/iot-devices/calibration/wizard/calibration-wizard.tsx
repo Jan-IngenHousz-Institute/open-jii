@@ -231,7 +231,8 @@ export function CalibrationWizard({
   const nameMaxLength =
     writableFamily === null ? undefined : DEVICE_NAME_MAX_LENGTH[writableFamily];
   const isNameWritten =
-    definition.data !== undefined && writesDeviceName(definition.data.captureProcedure);
+    definition.data !== undefined &&
+    writesDeviceName(definition.data.captureProcedure, isWriteOnly);
   // Settled before Next, so a name the unit cannot take sends nothing to the bench at all.
   const nameRule =
     isNameWritten && nameMaxLength !== undefined && runDeviceId !== null

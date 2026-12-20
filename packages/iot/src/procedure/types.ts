@@ -154,9 +154,10 @@ export function stepsWriteDeviceName(steps: ProcedureStep[]): boolean {
   );
 }
 
-/** Either phase may write it; both need a name the unit can take before the session starts. */
-export function writesDeviceName(procedure: CaptureProcedure): boolean {
-  return stepsWriteDeviceName([...procedure.steps, ...(procedure.verify ?? [])]);
+/** Whether a session sends the name: one that only writes runs the verify phase alone. */
+export function writesDeviceName(procedure: CaptureProcedure, isWriteOnly: boolean): boolean {
+  const verify = procedure.verify ?? [];
+  return stepsWriteDeviceName(isWriteOnly ? verify : [...procedure.steps, ...verify]);
 }
 
 export function requiredSeriesNames(procedure: CaptureProcedure): string[] {
