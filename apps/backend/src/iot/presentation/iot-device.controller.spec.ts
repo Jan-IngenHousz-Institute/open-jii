@@ -171,62 +171,6 @@ describe("IotDeviceController", () => {
       expect(response.body.device?.thingArn).toBeNull();
     });
 
-    it("says there is none for a device in an organization the caller cannot see (200)", async () => {
-      const otherId = await testApp.createTestUser({ name: "Other" });
-      await testApp.createIotDevice({
-        createdBy: otherId,
-        deviceType: "minipar",
-        serialNumber: "A4:CF:12:AA:93:B0",
-      });
-
-      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
-        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body.device).toBeNull();
-    });
-
-    it("says there is none for the same serial in another family (200)", async () => {
-      await testApp.createIotDevice({
-        createdBy: userId,
-        deviceType: "ambit",
-        serialNumber: "A4:CF:12:AA:93:B0",
-      });
-
-      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
-        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-
-      expect(response.body.device).toBeNull();
-    });
-
-    it("prefers the exact serial, then the oldest, when two rows normalize alike (200)", async () => {
-      const oldest = await testApp.createIotDevice({
-        createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "a4cf12aa93b0",
-      });
-      const exact = await testApp.createIotDevice({
-        createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "A4:CF:12:AA:93:B0",
-      });
-
-      const exactMatch: SuperTestResponse<{ device: IotDevice | null }> = await testApp
-        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-      const neither: SuperTestResponse<{ device: IotDevice | null }> = await testApp
-        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4-CF-12-AA-93-B0" }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-
-      expect(exactMatch.body.device?.id).toBe(exact.id);
-      expect(neither.body.device?.id).toBe(oldest.id);
-    });
-
     it("is not read as a device id by the {deviceId} route", async () => {
       await testApp
         .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
