@@ -60,6 +60,9 @@ export const zIotDevice = z.object({
   createdBy: z.string().guid(),
   organizationId: z.string().guid().nullable(),
   visibility: z.enum(["private", "public"]),
+  /** When the device was marked as a unit the lab calibrates others against; null when unmarked. */
+  benchReferenceAt: z.string().datetime().nullable(),
+  benchReferenceBy: z.string().guid().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -87,11 +90,14 @@ export const zIotDeviceList = z.array(zIotDeviceWithConnectivity);
 
 export const zIotDeviceSort = zListSort(z.enum(["name", "status", "family", "registered"]));
 
+export const zBenchReferenceMark = z.enum(["marked", "unmarked"]);
+
 export const zIotDeviceFilterQuery = z
   .object({
     search: z.string().optional(),
     status: zListFilter(zIotDeviceRung).optional(),
     family: zListFilter(zSensorFamily).optional(),
+    benchReference: zListFilter(zBenchReferenceMark).optional(),
     sort: zIotDeviceSort.optional(),
   })
   .merge(zPaginationQuery);
@@ -105,6 +111,7 @@ export const zIotDevicePaginatedList = zPaginated(zIotDeviceWithConnectivity).ex
 export const zIotDeviceListResponse = z.union([zIotDeviceList, zIotDevicePaginatedList]);
 
 export type IotDeviceSort = z.infer<typeof zIotDeviceSort>;
+export type BenchReferenceMark = z.infer<typeof zBenchReferenceMark>;
 export type IotDeviceFilterQuery = z.infer<typeof zIotDeviceFilterQuery>;
 export type IotDevicePaginatedList = z.infer<typeof zIotDevicePaginatedList>;
 export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
@@ -120,6 +127,7 @@ export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
  */
 export const zIotDeviceDetail = zIotDeviceWithConnectivity.extend({
   capabilities: zResourceCapabilities,
+  benchReferenceByName: z.string().optional(),
 });
 
 /**
