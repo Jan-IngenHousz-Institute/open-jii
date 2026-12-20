@@ -82,6 +82,19 @@ describe("parseAmbitBootDump", () => {
     expect(info.lightSlope).toBeCloseTo(1.1893, 4);
   });
 
+  // The seeded Ambit carries brackets and spaces, at the 14 characters an Ambit keeps.
+  it("reads the seeded Ambit's name whole, brackets and all", () => {
+    const info = parsed(
+      DUMP.replace("NEW AmbitV004 Ready", "NEW [Seed] Ambit 1 Ready").replace(
+        "Name:AmbitV004",
+        "Name:[Seed] Ambit 1",
+      ),
+    );
+
+    expect(info.name).toBe("[Seed] Ambit 1");
+    expect(info.lightSlope).toBeCloseTo(1.1893, 4);
+  });
+
   it("reads firmware build metadata, keeping a date that contains spaces", () => {
     const info = parsed(DUMP);
 

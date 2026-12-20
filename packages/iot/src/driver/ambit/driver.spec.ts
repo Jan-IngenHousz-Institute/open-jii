@@ -773,6 +773,17 @@ describe("AmbitDriver sensor_id", () => {
       expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(2);
     });
 
+    it("wakes and reads back the seeded Ambit's name whole, brackets and all", async () => {
+      const transport = tableTransport({
+        "hello\n": "NEW [Seed] Ambit 1 Ready FW:1.1.4\n",
+        "reboot\n": `NEW [Seed] Ambit 1 Ready\n${named("[Seed] Ambit 1")}`,
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readName()).toBe("[Seed] Ambit 1");
+    });
+
     // The unit may hold the new name by now, so the old one must not come back as current.
     it("forgets the name it booted with once a restart yields no usable dump", async () => {
       const table: Partial<Record<string, string>> = {
