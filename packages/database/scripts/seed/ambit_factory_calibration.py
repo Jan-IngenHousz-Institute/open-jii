@@ -116,7 +116,7 @@ def assess_affine_fit(x, y, drive):
         reasons.append("the sweep must span a non-zero device and reference range")
 
     if finite and len(x) >= 2:
-        order = sorted(range(len(drive)), key=drive.__getitem__)
+        order = sorted(range(len(drive)), key=lambda i: drive[i])
         ordered_x = [x[i] for i in order]
         ordered_y = [y[i] for i in order]
         if any(b - a < -MAX_MONOTONIC_REVERSAL * x_span for a, b in zip(ordered_x, ordered_x[1:])):
