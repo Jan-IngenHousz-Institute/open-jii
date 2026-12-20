@@ -18,6 +18,12 @@ const DEFAULT_READ_TIMEOUT_MS = 2_000;
 /** A soft reboot's banner arrives in bursts; this much silence means it has finished. */
 const REBOOT_QUIET_MS = 300;
 
+/** How a MicroPython build names its version and board when its REPL starts. */
+const FIRMWARE_BANNER_PREFIX = "MicroPython v";
+
+/** Joins the raw-REPL banner to the firmware banner, so one identity string carries both. */
+const IDENTITY_SEPARATOR = " | ";
+
 export class MicroPythonParReference implements BenchInstrument {
   readonly model = "micropython-par-reference";
   readonly identityToken = MICROPYTHON_IDENTITY_TOKEN;
@@ -60,9 +66,11 @@ export class MicroPythonParReference implements BenchInstrument {
 
     // Leave raw mode whatever answered, so a foreign board is not left in a state its tooling does not expect.
     await transport.send(MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT);
-    // The reboot prints a banner of its own; the first read must not find it in the buffer.
-    await this.awaitQuiet(REBOOT_QUIET_MS, this.identifyTimeoutMs);
-    return banner[0];
+    // The raw prompt is the same on every board; only the reboot's banner names the firmware.
+    const reboot = await this.awaitQuiet(REBOOT_QUIET_MS, this.identifyTimeoutMs);
+    const firmware = this.firmwareBanner(reboot);
+
+    return firmware === undefined ? banner[0] : `${banner[0]}${IDENTITY_SEPARATOR}${firmware}`;
   }
 
   applySetpoint(name: string, _value: number): Promise<void> {
@@ -129,18 +137,20 @@ export class MicroPythonParReference implements BenchInstrument {
   }
 
   /**
-   * Resolve once the board has said nothing for `quietMs`, or after `maxMs` regardless.
-   * A soft reboot prints its banner over the next few hundred milliseconds, and the
-   * first read would otherwise take that banner for its answer.
+   * Resolve with what the board said once it has said nothing for `quietMs`, or after
+   * `maxMs` regardless, and empty the buffer. A soft reboot prints its banner over the
+   * next few hundred milliseconds, and the first read would otherwise take that banner
+   * for its answer.
    */
-  private awaitQuiet(quietMs: number, maxMs: number): Promise<void> {
-    return new Promise<void>((resolve) => {
+  private awaitQuiet(quietMs: number, maxMs: number): Promise<string> {
+    return new Promise<string>((resolve) => {
       const finish = () => {
         clearTimeout(quiet);
         clearTimeout(deadline);
         this.onChunk = undefined;
+        const heard = this.rxBuffer;
         this.rxBuffer = "";
-        resolve();
+        resolve(heard);
       };
       let quiet = setTimeout(finish, quietMs);
       const deadline = setTimeout(finish, maxMs);
@@ -150,6 +160,13 @@ export class MicroPythonParReference implements BenchInstrument {
         quiet = setTimeout(finish, quietMs);
       };
     });
+  }
+
+  private firmwareBanner(heard: string): string | undefined {
+    return heard
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.startsWith(FIRMWARE_BANNER_PREFIX));
   }
 
   private pendingLines(): string[] {

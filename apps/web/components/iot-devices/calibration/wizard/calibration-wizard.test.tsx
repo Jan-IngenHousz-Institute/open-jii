@@ -776,7 +776,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             role: "par_ref",
             connected: true,
             model: new MicroPythonParReference().model,
-            identityLine: "raw REPL; CTRL-B to exit",
+            identityLine:
+              "raw REPL; CTRL-B to exit | MicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico with RP2040",
             acceptedByOperator: false,
           },
         ],

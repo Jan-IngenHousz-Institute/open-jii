@@ -29,6 +29,9 @@ const REFERENCE_BANNER = `${new MicroPythonParReference().identityToken}; CTRL-B
 
 const PROMPT = ">>> ";
 
+/** What the board prints as it soft-reboots out of raw mode. */
+const REBOOT_BANNER = `MPY: soft reboot\r\nMicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico with RP2040\r\n${PROMPT}`;
+
 const SYNTAX_ERROR = `Traceback (most recent call last):\r\n  File "<stdin>", line 1\r\nSyntaxError: invalid syntax\r\n${PROMPT}`;
 
 const NO_VALUE_LEFT = "NameError: name 'getPAR' isn't defined";
@@ -106,7 +109,7 @@ export function referencePort(values: number[]): FakePort {
     }
 
     if (payload === MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT) {
-      return undefined;
+      return REBOOT_BANNER;
     }
 
     if (payload === MICROPYTHON_COMMANDS.GET_PAR) {
