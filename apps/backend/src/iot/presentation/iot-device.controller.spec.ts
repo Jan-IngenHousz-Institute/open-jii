@@ -431,17 +431,29 @@ describe("IotDeviceController", () => {
 
       expect(response.body.id).toBe(device.id);
       // The owner of the device's org holds every action through that role, and no
-      // grant of their own, so there is nothing for them to leave. `canTransfer`
-      // is false even for them: a device's AWS Thing and certificate are
-      // provisioned against its organization, so there is no transfer route.
+      // grant of their own, so there is nothing for them to leave. Owning the
+      // organization is also the authority to move the device out of it.
       expect(response.body.capabilities).toEqual({
         canContribute: true,
         canUpdate: true,
         canManage: true,
         canShare: true,
         canLeave: false,
-        canTransfer: false,
+        canTransfer: true,
       });
+    });
+
+    it("offers nobody the transfer of a phone's own device", async () => {
+      const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: phone.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.capabilities.canManage).toBe(true);
+      expect(response.body.capabilities.canTransfer).toBe(false);
     });
 
     it("reports a 'Can view' grantee as read-only, with a grant of their own to leave", async () => {
@@ -490,6 +502,8 @@ describe("IotDeviceController", () => {
       // certificate on hardware they do not own.
       expect(response.body.capabilities.canManage).toBe(true);
       expect(response.body.capabilities.canShare).toBe(true);
+      // Moving it out of the owner's organization is not theirs to do.
+      expect(response.body.capabilities.canTransfer).toBe(false);
     });
 
     it("returns 403 for another user's private device", async () => {
