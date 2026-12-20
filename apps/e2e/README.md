@@ -64,10 +64,9 @@ each simulated instrument, written from the instrument's firmware. These specs s
   no spec covers that case.
 - `calibration-multispeq-led.spec.ts` runs the MultispeQ LED calibration from Connect to Done, with
   a simulated MultispeQ seated on a simulated tool board. The MultispeQ reports its id as four hex
-  bytes, which no seeded serial matches, so the spec runs it as a bench sitting from the
-  calibration's own page and names the device by hand. The platform writes no MultispeQ
-  coefficients, so the run ends approved on record, and each LED's fitted line is checked against
-  the one the simulated LED was given.
+  bytes, and the seed registers the device under that id, so the wizard matches the unit on the
+  device's Calibration tab. The platform writes no MultispeQ coefficients, so the run ends approved
+  on record, and each LED's fitted line is checked against the one the simulated LED was given.
 - `calibration-minipar-no-spectrometer.spec.ts` runs the manual MiniPAR PAR calibration on a unit
   whose firmware found a spectrometer it does not support, and checks that the wizard stops on the
   unit's own reason, `MiniPAR replied unsupported_device_at_0x39`.

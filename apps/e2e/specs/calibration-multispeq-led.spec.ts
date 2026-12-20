@@ -26,15 +26,13 @@ const LEDS = new Map<number, LedTruth>([
   [5, { channel: 5, slope: 0.058, intercept: -11.6 }],
 ]);
 
-/** The firmware prints the id as four hex bytes, which no seeded serial can match. */
+/** The firmware prints the id as four hex bytes, as the seed registers this unit. */
 const IDENTITY = { deviceId: 0x0a1b2c3d, batteryPercent: 87 };
 
 function relativeError(actual: number, expected: number): number {
   return Math.abs(actual / expected - 1);
 }
 
-// The device's own Calibration tab holds the unit to the seeded serial and refuses it as the
-// wrong one, so the run goes through a bench sitting, where the operator names the device.
 test("runs the seeded MultispeQ LED calibration on the tool board from Connect to Done", async ({
   page,
   serialBench,
@@ -50,17 +48,15 @@ test("runs the seeded MultispeQ LED calibration on the tool board from Connect t
   const deviceId = await wizard.openCalibrationTab(MULTISPEQ);
   const definitionId = await api.definitionId(MULTISPEQ_LED_PROCEDURE);
   const approvedBefore = await api.approvedRuns(deviceId, definitionId);
-
-  await wizard.openSitting(definitionId);
+  await wizard.start(MULTISPEQ_LED_PROCEDURE);
   await wizard.connectDevice(serialBench, "multispeq-01");
-  await wizard.nameDevice(MULTISPEQ);
+  await expect(page.getByText(/^This unit reports serial /)).toHaveCount(0);
   await wizard.connectRole(serialBench, "tool-board", "calitool");
   await wizard.continue();
 
   await wizard.acknowledge(/Seat the sensor on the tool board/);
-  await wizard.reviewSitting(1);
   await wizard.approveOnRecord(LEDS.size);
-  await wizard.closeSitting();
+  await wizard.closeOnRecord();
 
   expect(board.state).toMatchObject({ gain: 1, atime: 200, astep: 200, ledEnabled: false });
   for (const [led, truth] of LEDS) {
