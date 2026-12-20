@@ -68,6 +68,7 @@ describe("IotBenchInstrumentDeclarationController", () => {
     });
   const listPath = () =>
     `${testApp.resolveOrpcPath(contract.iot.listBenchInstrumentDeclarations)}?organizationId=${organizationId}`;
+  const myListPath = () => testApp.resolveOrpcPath(contract.iot.listMyBenchInstrumentDeclarations);
 
   async function declare(): Promise<SuperTestResponse<BenchInstrumentDeclaration>> {
     return testApp
@@ -196,6 +197,16 @@ describe("IotBenchInstrumentDeclarationController", () => {
 
       expect(response.body.map(({ id }) => id)).toEqual([declarationId]);
     });
+
+    it("lists a member the declarations of all their organizations in one read (200)", async () => {
+      const response: SuperTestResponse<BenchInstrumentDeclaration[]> = await testApp
+        .get(myListPath())
+        .withAuth(member)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.map(({ id }) => id)).toEqual([declarationId]);
+      expect(response.body[0].organizationId).toBe(organizationId);
+    });
   });
 
   // The refusal for a declaration that exists is the refusal for one that does not, so a
@@ -233,6 +244,18 @@ describe("IotBenchInstrumentDeclarationController", () => {
     ])("refuses a %s the organization's list (403)", async (_label, caller) => {
       await testApp.get(listPath()).withAuth(caller()).expect(StatusCodes.FORBIDDEN);
     });
+
+    it.each([
+      ["stranger", () => stranger],
+      ["member of another organization", () => otherMember],
+    ])("lists a %s none of the organization's declarations (200)", async (_label, caller) => {
+      const response: SuperTestResponse<BenchInstrumentDeclaration[]> = await testApp
+        .get(myListPath())
+        .withAuth(caller())
+        .expect(StatusCodes.OK);
+
+      expect(response.body).toEqual([]);
+    });
   });
 
   // The gate sits in front of every handler, so even an admin gets nothing from it.
@@ -247,6 +270,10 @@ describe("IotBenchInstrumentDeclarationController", () => {
         {
           name: "listBenchInstrumentDeclarations",
           call: () => testApp.get(listPath()).withAuth(admin),
+        },
+        {
+          name: "listMyBenchInstrumentDeclarations",
+          call: () => testApp.get(myListPath()).withAuth(admin),
         },
         {
           name: "getBenchInstrumentDeclaration",

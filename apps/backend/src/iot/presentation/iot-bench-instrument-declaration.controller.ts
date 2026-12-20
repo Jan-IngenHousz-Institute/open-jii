@@ -15,6 +15,7 @@ import { CreateBenchInstrumentDeclarationUseCase } from "../application/use-case
 import { GetBenchInstrumentDeclarationRevisionUseCase } from "../application/use-cases/get-bench-instrument-declaration-revision/get-bench-instrument-declaration-revision";
 import { GetBenchInstrumentDeclarationUseCase } from "../application/use-cases/get-bench-instrument-declaration/get-bench-instrument-declaration";
 import { ListBenchInstrumentDeclarationsUseCase } from "../application/use-cases/list-bench-instrument-declarations/list-bench-instrument-declarations";
+import { ListMyBenchInstrumentDeclarationsUseCase } from "../application/use-cases/list-my-bench-instrument-declarations/list-my-bench-instrument-declarations";
 import { UpdateBenchInstrumentDeclarationUseCase } from "../application/use-cases/update-bench-instrument-declaration/update-bench-instrument-declaration";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -30,6 +31,7 @@ export class IotBenchInstrumentDeclarationController {
     private readonly createBenchInstrumentDeclarationUseCase: CreateBenchInstrumentDeclarationUseCase,
     private readonly updateBenchInstrumentDeclarationUseCase: UpdateBenchInstrumentDeclarationUseCase,
     private readonly listBenchInstrumentDeclarationsUseCase: ListBenchInstrumentDeclarationsUseCase,
+    private readonly listMyBenchInstrumentDeclarationsUseCase: ListMyBenchInstrumentDeclarationsUseCase,
     private readonly getBenchInstrumentDeclarationUseCase: GetBenchInstrumentDeclarationUseCase,
     private readonly getBenchInstrumentDeclarationRevisionUseCase: GetBenchInstrumentDeclarationRevisionUseCase,
   ) {}
@@ -52,6 +54,21 @@ export class IotBenchInstrumentDeclarationController {
         return throwOrpcFailure(result, this.logger, "listBenchInstrumentDeclarations");
       },
     );
+  }
+
+  @Implement(iotCalibrationContract.listMyBenchInstrumentDeclarations)
+  listMyBenchInstrumentDeclarations(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.listMyBenchInstrumentDeclarations).handler(async () => {
+      await this.requireCalibration(session, "listMyBenchInstrumentDeclarations");
+
+      const result = await this.listMyBenchInstrumentDeclarationsUseCase.execute(session.user.id);
+
+      if (result.isSuccess()) {
+        return formatDatesList(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "listMyBenchInstrumentDeclarations");
+    });
   }
 
   @Implement(iotCalibrationContract.getBenchInstrumentDeclaration)

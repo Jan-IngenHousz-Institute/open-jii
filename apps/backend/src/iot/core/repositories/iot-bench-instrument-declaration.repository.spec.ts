@@ -214,6 +214,34 @@ describe("IotBenchInstrumentDeclarationRepository", () => {
     expect(listed.value[1].latestRevision).toMatchObject({ revision: 2, name: "Older, revised" });
   });
 
+  it("lists the declarations of every organization a user belongs to, and none of another", async () => {
+    const own = await declare({ ...LAMP_SUPPLY, name: "Own lab" });
+    const secondLab = await testApp.createOrganization();
+    await testApp.addOrganizationMember(secondLab, userId);
+    const fromSecondLab = await repository.create(
+      { ...LAMP_SUPPLY, name: "Second lab" },
+      userId,
+      secondLab,
+    );
+    assertSuccess(fromSecondLab);
+    await repository.addRevision(own.id, { ...LAMP_SUPPLY, name: "Own lab, revised" }, userId);
+    const stranger = await testApp.createTestUser({ name: "Other Lab" });
+    const otherLab = await testApp.createOrganization();
+    await testApp.addOrganizationMember(otherLab, stranger);
+    await repository.create(LAMP_SUPPLY, stranger, otherLab);
+
+    const listed = await repository.listByMember(userId);
+    assertSuccess(listed);
+
+    expect(listed.value.map(({ id }) => id).sort()).toEqual(
+      [own.id, fromSecondLab.value.id].sort(),
+    );
+    expect(listed.value.find(({ id }) => id === own.id)?.latestRevision).toMatchObject({
+      revision: 2,
+      name: "Own lab, revised",
+    });
+  });
+
   it("lists a declaration's revisions newest first", async () => {
     const declaration = await declare();
     await repository.addRevision(declaration.id, { ...LAMP_SUPPLY, name: "Revised" }, userId);

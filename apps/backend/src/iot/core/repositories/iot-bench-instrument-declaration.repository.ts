@@ -10,6 +10,7 @@ import {
   desc,
   ensurePersonalOrganization,
   eq,
+  organizationMembers,
   sql,
 } from "@repo/database";
 import type { DbOrTx, DatabaseInstance } from "@repo/database";
@@ -149,6 +150,34 @@ export class IotBenchInstrumentDeclarationRepository {
           eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
         )
         .where(eq(benchInstrumentDeclarations.organizationId, organizationId))
+        .orderBy(
+          benchInstrumentDeclarations.id,
+          desc(benchInstrumentDeclarationRevisions.revision),
+        );
+
+      return rows
+        .map((row) => this.toDto(row))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    });
+  }
+
+  /** Every organization the user belongs to, newest declaration first, each with its latest revision. */
+  async listByMember(userId: string): Promise<Result<BenchInstrumentDeclarationDto[]>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .selectDistinctOn([benchInstrumentDeclarations.id], DECLARATION_WITH_REVISION)
+        .from(benchInstrumentDeclarations)
+        .innerJoin(
+          organizationMembers,
+          and(
+            eq(organizationMembers.organizationId, benchInstrumentDeclarations.organizationId),
+            eq(organizationMembers.userId, userId),
+          ),
+        )
+        .innerJoin(
+          benchInstrumentDeclarationRevisions,
+          eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
+        )
         .orderBy(
           benchInstrumentDeclarations.id,
           desc(benchInstrumentDeclarationRevisions.revision),

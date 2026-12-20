@@ -187,6 +187,16 @@ export const iotCalibrationContract = {
     )
     .input(zListBenchInstrumentDeclarationsQuery)
     .output(zBenchInstrumentDeclarationList),
+  // Every organization the caller belongs to, in one read: a bench resolves a role from all of them.
+  listMyBenchInstrumentDeclarations: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/users/me/bench-instrument-declarations",
+        successStatus: 200,
+      }),
+    )
+    .output(zBenchInstrumentDeclarationList),
   getBenchInstrumentDeclaration: oc
     .meta(
       openapi({
