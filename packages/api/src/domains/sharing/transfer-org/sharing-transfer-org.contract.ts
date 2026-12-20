@@ -14,10 +14,11 @@ import {
  * gone.
  *
  * Its own contract rather than part of the collaborator routes: this is not a
- * grant operation, and its resource-type set is narrower (no devices).
+ * grant operation, and its resource-type set is narrower (no device groups).
  * Authorization is inside the use-case — owner/admin of the source organization
  * plus membership of the target, with a grant-holder admitted only when the source
- * organization has no living owner left.
+ * organization has no living owner left. A phone's own device is refused, and a
+ * device moves only for callers the `device-transfer` flag admits.
  *
  * There is no acceptance handshake on the target side: transferring in is treated
  * like creating in, which any member may already do.
