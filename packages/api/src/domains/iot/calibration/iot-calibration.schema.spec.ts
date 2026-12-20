@@ -7,6 +7,7 @@ import {
   MAX_SERIES_CELL_TEXT,
   zCalibrationBlocks,
   zCalibrationOutputSchema,
+  zCalibrationRunDetail,
   zCalibrationRunParams,
   zCalibrationRunPayload,
   zAmbitDeviceState,
@@ -538,6 +539,59 @@ describe("zCalibrationRunParams", () => {
   });
 });
 
+describe("zCalibrationRunDetail", () => {
+  const run = {
+    id: "44444444-4444-4444-8444-444444444444",
+    definitionId: "22222222-2222-4222-8222-222222222222",
+    definitionVersion: 1,
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    requestedBy: "55555555-5555-4555-8555-555555555555",
+    inputSource: "bench_wizard",
+    status: "approved",
+    blocks: null,
+    skippedSeries: null,
+    instruments: null,
+    preInfo: null,
+    postInfo: null,
+    firmwareVersion: null,
+    errorMessage: null,
+    reviewedBy: "77777777-7777-4777-8777-777777777777",
+    reviewedAt: "2026-09-01T10:05:00.000Z",
+    finishedAt: "2026-09-01T10:00:05.000Z",
+    createdAt: "2026-09-01T10:00:00.000Z",
+    updatedAt: "2026-09-01T10:05:00.000Z",
+    payload: null,
+    params: null,
+    requestedByName: "Ada Bench",
+    reviewedByName: "Lin Reviewer",
+  };
+
+  it("names who ran the run and who reviewed it", () => {
+    const result = zCalibrationRunDetail.safeParse(run);
+
+    expect(result.data?.requestedByName).toBe("Ada Bench");
+    expect(result.data?.reviewedByName).toBe("Lin Reviewer");
+  });
+
+  it("carries no reviewer name for a run nobody has reviewed", () => {
+    const result = zCalibrationRunDetail.safeParse({
+      ...run,
+      status: "computed",
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewedByName: null,
+    });
+
+    expect(result.data?.reviewedByName).toBeNull();
+  });
+
+  it("refuses a run detail that leaves the names out", () => {
+    const { requestedByName: _requested, reviewedByName: _reviewed, ...withoutNames } = run;
+
+    expect(zCalibrationRunDetail.safeParse(withoutNames).success).toBe(false);
+  });
+});
+
 describe("serialsMatch", () => {
   // An Ambit prints its MAC as twelve hex digits; a registrar may have typed it with colons.
   it("matches a serial however its separators and case were written", () => {
@@ -675,6 +729,7 @@ describe("zDeviceCalibration", () => {
         id: "66666666-6666-4666-8666-666666666666",
         reportedAt: "2026-09-01T10:06:00.000Z",
         reportedBy: "55555555-5555-4555-8555-555555555555",
+        reportedByName: "Ada Bench",
         reportedSerial: null,
         results: { par: { verified: true } },
         exchanges: { par: [{ command: "cal_par_slope,0.96", reply: "0.96" }] },
@@ -701,7 +756,7 @@ describe("zDeviceCalibration", () => {
   });
 
   it("carries a backfilled write with no reporting person", () => {
-    const backfilled = { ...calibration.writes[0], reportedBy: null };
+    const backfilled = { ...calibration.writes[0], reportedBy: null, reportedByName: null };
     const result = zDeviceCalibration.safeParse({
       ...calibration,
       writtenSerial: null,
@@ -709,6 +764,12 @@ describe("zDeviceCalibration", () => {
     });
 
     expect(result.data?.writes).toEqual([backfilled]);
+  });
+
+  it("names who reported each write", () => {
+    const result = zDeviceCalibration.safeParse({ ...calibration, writtenSerial: null });
+
+    expect(result.data?.writes[0].reportedByName).toBe("Ada Bench");
   });
 
   it("carries a write recorded before reports kept commands as missing, not as none", () => {

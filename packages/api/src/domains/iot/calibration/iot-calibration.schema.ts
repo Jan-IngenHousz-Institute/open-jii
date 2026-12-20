@@ -367,6 +367,9 @@ export const zCalibrationRunParams = z.record(z.string(), zCalibrationRunParamVa
 export const zCalibrationRunDetail = zCalibrationRun.extend({
   payload: zCalibrationRunPayload.nullable(),
   params: zCalibrationRunParams.nullable(),
+  // Built by the server, so a reader who may not read the people's profiles still sees who.
+  requestedByName: z.string().nullable(),
+  reviewedByName: z.string().nullable(),
 });
 
 const RUN_PARAMS_MAX_KEYS = 64;
@@ -485,6 +488,7 @@ export const zCalibrationWrite = z.object({
   reportedAt: z.string().datetime(),
   // Null for a write recorded before reports named who made them.
   reportedBy: z.string().guid().nullable(),
+  reportedByName: z.string().nullable(),
   reportedSerial: zReportedSerial.nullable(),
   results: zCalibrationWriteResults,
   // Null for a write recorded before reports kept the commands and replies.
