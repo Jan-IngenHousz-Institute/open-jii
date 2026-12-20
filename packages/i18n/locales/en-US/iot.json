@@ -842,6 +842,7 @@
         "writtenAt": "Written {{date}}, every block verified",
         "verificationTitle": "Check with the new coefficients",
         "writeToDevice": "Write to device",
+        "export": "Export",
         "skippedTitle": "Steps the bench skipped",
         "writtenSerial": "The written unit reported serial <serial>{{serial}}</serial>.",
         "writtenSerialNone": "The written unit reported no serial.",

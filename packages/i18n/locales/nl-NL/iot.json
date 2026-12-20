@@ -842,6 +842,7 @@
         "writtenAt": "Geschreven op {{date}}, elk blok geverifieerd",
         "verificationTitle": "Controle met de nieuwe coëfficiënten",
         "writeToDevice": "Naar het apparaat schrijven",
+        "export": "Exporteren",
         "skippedTitle": "Stappen die de opstelling heeft overgeslagen",
         "writtenSerial": "Het beschreven exemplaar meldde serienummer <serial>{{serial}}</serial>.",
         "writtenSerialNone": "Het beschreven exemplaar meldde geen serienummer.",

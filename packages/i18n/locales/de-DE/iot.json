@@ -842,6 +842,7 @@
         "writtenAt": "Geschrieben am {{date}}, jeder Block verifiziert",
         "verificationTitle": "Prüfung mit den neuen Koeffizienten",
         "writeToDevice": "Auf das Gerät schreiben",
+        "export": "Exportieren",
         "skippedTitle": "Vom Messplatz übersprungene Schritte",
         "writtenSerial": "Das beschriebene Gerät meldete die Seriennummer <serial>{{serial}}</serial>.",
         "writtenSerialNone": "Das beschriebene Gerät meldete keine Seriennummer.",
