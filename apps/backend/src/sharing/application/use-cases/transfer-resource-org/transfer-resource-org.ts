@@ -50,9 +50,7 @@ export class TransferResourceOrgUseCase {
     const decision = await this.authz.can(userId, { resourceType, resourceId, action: "manage" });
     if (!decision.allow) {
       return failure(
-        decision.reason === "not-found"
-          ? TransferRefusal.notFound()
-          : TransferRefusal.notManager(),
+        decision.reason === "not-found" ? TransferRefusal.notFound() : TransferRefusal.notManager(),
       );
     }
 

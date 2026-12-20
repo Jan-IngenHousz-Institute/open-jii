@@ -56,7 +56,12 @@ describe("device transfer", () => {
     targetOrganizationId: string,
   ) =>
     testApp
-      .post(testApp.resolveOrpcPath(contract.sharing.transferResourceOrganization, { resourceType, id }))
+      .post(
+        testApp.resolveOrpcPath(contract.sharing.transferResourceOrganization, {
+          resourceType,
+          id,
+        }),
+      )
       .withAuth(userId)
       .send({ targetOrganizationId });
 

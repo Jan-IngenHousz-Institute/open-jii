@@ -260,6 +260,8 @@ describe("TransferResourceOrgUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(StatusCodes.FORBIDDEN);
+    // Refused under lock, with the same reason code the gate gives.
+    expect(result.error.code).toBe("TRANSFER_NOT_MANAGER");
     expect(await owningOrgOf(macro.id)).toBe(organizationId);
   });
 
@@ -538,9 +540,7 @@ describe("TransferResourceOrgUseCase", () => {
       });
 
     const bind = (experimentId: string, deviceId: string) =>
-      testApp.database
-        .insert(experimentDevices)
-        .values({ experimentId, deviceId, addedBy: owner });
+      testApp.database.insert(experimentDevices).values({ experimentId, deviceId, addedBy: owner });
 
     async function groupWith(deviceId: string, organizationId: string) {
       const [group] = await testApp.database
@@ -750,7 +750,10 @@ describe("TransferResourceOrgUseCase", () => {
       assertSuccess(await useCase.execute(owner, "device", device.id, partnerStation));
 
       const [runAfter] = await testApp.database
-        .select({ requestedBy: calibrationRuns.requestedBy, reviewedBy: calibrationRuns.reviewedBy })
+        .select({
+          requestedBy: calibrationRuns.requestedBy,
+          reviewedBy: calibrationRuns.reviewedBy,
+        })
         .from(calibrationRuns)
         .where(eq(calibrationRuns.id, run.id));
       expect(runAfter).toEqual({ requestedBy: operator, reviewedBy: owner });

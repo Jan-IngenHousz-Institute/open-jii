@@ -160,15 +160,14 @@ export class SharingController {
   transferResourceOrganization(@Session() session: UserSession) {
     return implement(sharingTransferOrgContract.transferResourceOrganization).handler(
       async ({ input }) => {
-        const isDevice = input.resourceType === "device";
-        const isDeviceTransferEnabled =
-          !isDevice ||
-          (await this.analyticsPort.isFeatureFlagEnabled(
+        const isClosedDeviceTransfer =
+          input.resourceType === "device" &&
+          !(await this.analyticsPort.isFeatureFlagEnabled(
             FEATURE_FLAGS.DEVICE_TRANSFER,
             session.user,
           ));
 
-        if (!isDeviceTransferEnabled) {
+        if (isClosedDeviceTransfer) {
           return throwOrpcError(
             TransferRefusal.disabled(),
             this.logger,

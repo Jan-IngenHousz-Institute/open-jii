@@ -44,8 +44,6 @@ export async function resolveResourceCapabilities(
     // gate. Asked only when it can be true, since it costs another two queries —
     // and device groups have no transfer route to enable.
     canTransfer:
-      isTransferable &&
-      manage.allow &&
-      (await authz.canTransferOut(userId, manage.organizationId)),
+      isTransferable && manage.allow && (await authz.canTransferOut(userId, manage.organizationId)),
   };
 }
