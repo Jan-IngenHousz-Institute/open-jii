@@ -222,6 +222,36 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(result.value.instruments).toBeNull();
   });
 
+  it("records the unit's name before and after the run wrote it", async () => {
+    const unitName = { before: "NoName", after: "Greenhouse PAR 7" };
+
+    const result = await run({ unitName });
+
+    assertSuccess(result);
+    expect(result.value.unitName).toEqual(unitName);
+  });
+
+  it("records no unit name for a run that wrote none", async () => {
+    const result = await run();
+
+    assertSuccess(result);
+    expect(result.value.unitName).toBeNull();
+  });
+
+  // The name is evidence of the write; the device comes from the request alone.
+  it("records the run against the requested device whatever name the unit took", async () => {
+    await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "minipar",
+      name: "Greenhouse PAR 7",
+    });
+
+    const result = await run({ unitName: { before: "NoName", after: "Greenhouse PAR 7" } });
+
+    assertSuccess(result);
+    expect(result.value.deviceId).toBe(deviceId);
+  });
+
   // A definition with runs cannot be edited, so this record is the only place the
   // failing line ever appears to the script's author.
   it("keeps the script's traceback with a failed run", async () => {

@@ -9,6 +9,7 @@ import {
   zCalibrationWriteResults,
   zRecordedBenchInstrumentList,
   zSkippedSeriesList,
+  zUnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   AppliedCalibrationBlocks,
@@ -18,6 +19,7 @@ import type {
   CalibrationWriteResults,
   RecordedBenchInstrumentList,
   SkippedSeriesList,
+  UnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   and,
@@ -52,6 +54,7 @@ interface InsertRunDto {
   blocks?: CalibrationBlocks;
   skippedSeries?: SkippedSeriesList;
   instruments?: RecordedBenchInstrumentList;
+  unitName?: UnitNameWrite;
   preInfo?: Record<string, unknown>;
   postInfo?: Record<string, unknown>;
   firmwareVersion?: string;
@@ -315,6 +318,7 @@ export class IotCalibrationRunRepository {
       skippedSeries: run.skippedSeries == null ? null : zSkippedSeriesList.parse(run.skippedSeries),
       instruments:
         run.instruments == null ? null : zRecordedBenchInstrumentList.parse(run.instruments),
+      unitName: run.unitName == null ? null : zUnitNameWrite.parse(run.unitName),
       preInfo: this.asRecordOrNull(run.preInfo),
       postInfo: this.asRecordOrNull(run.postInfo),
     };
