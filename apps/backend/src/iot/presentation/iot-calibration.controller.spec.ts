@@ -249,6 +249,7 @@ describe("IotCalibrationController", () => {
           isDraft: false,
           releasedAt: released.body.createdAt,
           releasedBy: userId,
+          releasedByName: "Bench Operator",
           visibility: "public",
         });
       });

@@ -75,11 +75,17 @@ export type CalibrationDefinitionVersionDto = z.infer<
   typeof selectCalibrationDefinitionVersionSchema
 >;
 
+/** A version row read with the name of whoever released it. */
+export type CalibrationReleaseDto = CalibrationDefinitionVersionDto & {
+  releasedByName?: string;
+};
+
 /** Whether the definition is still a draft, and once released, when and by whom. */
 export interface CalibrationReleaseStateDto {
   isDraft: boolean;
   releasedAt: Date | null;
   releasedBy: string | null;
+  releasedByName?: string;
 }
 
 export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & CalibrationReleaseStateDto;
