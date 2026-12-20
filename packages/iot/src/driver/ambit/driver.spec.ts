@@ -887,14 +887,16 @@ describe("AmbitDriver cmd 35", () => {
   });
 
   it("leaves no byte of the reading for the next text command to read as its reply", async () => {
-    // Bytes of a float that happen to be printable, the way a payload can decode as text.
+    // Bytes of a float that happen to be printable, the way a payload can decode as text. The
+    // frame's end byte opens a UTF-8 sequence, so the decoder hands it out as U+FFFD at the
+    // head of the next reply.
     const frame = specRawReplyFrame(
       specRawPayload({ ...LIT_POINT, par: 1.8371863922478115e25, parTier2: 3.2e-4 }),
     );
     const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[frame]]);
     vi.mocked(transport.send).mockImplementation((payload: string) => {
       const reply = payload === "temp\n" ? "23.10\t22.80\t23.05\n" : HELLO_REPLY;
-      setTimeout(() => transport.simulateData(reply), 0);
+      setTimeout(() => transport.simulateBytes(new TextEncoder().encode(reply)), 0);
       return Promise.resolve();
     });
     const driver = fastDriver();

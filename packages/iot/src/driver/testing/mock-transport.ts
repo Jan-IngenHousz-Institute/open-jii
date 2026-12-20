@@ -5,7 +5,10 @@ import type { ITransportAdapter } from "../../transport/interface.ts";
 export type MockTransport = ITransportAdapter & {
   simulateData: (data: string) => void;
   sendBytes: (data: Uint8Array) => Promise<void>;
-  /** Hands the chunk over as bytes, then as the text a decoder makes of it, as web serial does. */
+  /**
+   * Hands the chunk over as bytes, then as text from one streaming decoder, as web serial
+   * does: a sequence cut at a chunk's end comes out with the next chunk.
+   */
   simulateBytes: (data: Uint8Array) => void;
 };
 
@@ -13,6 +16,7 @@ export type MockTransport = ITransportAdapter & {
 export function createMockTransport(): MockTransport {
   let dataCallback: ((data: string) => void) | undefined;
   let bytesCallback: ((data: Uint8Array) => void) | undefined;
+  const decoder = new TextDecoder();
 
   return {
     isConnected: vi.fn().mockReturnValue(true),
@@ -31,7 +35,7 @@ export function createMockTransport(): MockTransport {
     },
     simulateBytes(data: Uint8Array) {
       bytesCallback?.(data);
-      dataCallback?.(new TextDecoder().decode(data));
+      dataCallback?.(decoder.decode(data, { stream: true }));
     },
   };
 }

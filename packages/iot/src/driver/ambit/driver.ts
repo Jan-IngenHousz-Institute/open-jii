@@ -103,20 +103,14 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   }
 
   private handleDataReceived(data: string): void {
-    this.lastTrafficAt = Date.now();
-
-    // A binary reply decoded as text is noise that would read as the next command's reply.
-    const isBinaryReplyOpen = this.binaryReply !== undefined;
-    if (isBinaryReplyOpen) {
-      return;
-    }
-
-    // The sleep loop emits non-ASCII idle/boot bytes; strip them before they
-    // corrupt a reply.
+    // The sleep loop emits non-ASCII idle/boot bytes, and a cmd 35 reply's end byte leaves
+    // the decoder as U+FFFD at the head of the next chunk; strip them before they corrupt
+    // a reply.
     let clean = "";
     for (const ch of data) {
       if (ch.charCodeAt(0) <= 127) clean += ch;
     }
+    this.lastTrafficAt = Date.now();
     this.rxBuffer += clean;
 
     if (this.rxBuffer.length > this.maxBufferSize) {
@@ -342,7 +336,8 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
 
   /**
    * Binary cmd 35 on the session the text commands use, as the bench holds one port across
-   * a sweep. Whatever the reply leaves in the text buffer is dropped with it.
+   * a sweep. Its bytes also arrive decoded as text, which the next command clears before it
+   * sends.
    */
   private async readSpecRaw(timeoutMs: number): Promise<AmbitSpecRawReading> {
     const sendBytes = this.transport?.sendBytes?.bind(this.transport);
@@ -358,7 +353,6 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     } finally {
       this.binaryReply = undefined;
       this.onBinaryChunk = undefined;
-      this.rxBuffer = "";
     }
   }
 
