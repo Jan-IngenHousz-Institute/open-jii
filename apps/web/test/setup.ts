@@ -146,7 +146,8 @@ vi.mock("@repo/i18n", () => ({
     t: (key: string, options?: Record<string, unknown>) =>
       (key === "signInMethods.passkeysCount" ||
         key === "sharing.collaboratorCount" ||
-        key === "workbooks.publishVersionUsedBy") &&
+        key === "workbooks.publishVersionUsedBy" ||
+        key === "iot.calibration.detail.releaseHint") &&
       typeof options?.count === "number"
         ? `${key}:${options.count}`
         : (key === "workbooks.publishVersionConfirmTitle" ||

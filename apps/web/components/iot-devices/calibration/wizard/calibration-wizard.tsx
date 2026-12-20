@@ -155,7 +155,8 @@ export function CalibrationWizard({
   // by the operator rather than by the port.
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
 
-  const definitions = useCalibrationDefinitions(family);
+  // A draft is never offered on a device; it runs as a test run from its own page.
+  const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
   const definition = useCalibrationDefinition(definitionId);
   const capture = useCalibrationCapture(
     definition.data?.captureProcedure,
@@ -310,8 +311,12 @@ export function CalibrationWizard({
       const calibration = await approveRun.mutateAsync({ runId: run.id });
       setApplied(calibration);
       setStep("write");
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.approveFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t)} />,
+        variant: "destructive",
+      });
     }
   }
 

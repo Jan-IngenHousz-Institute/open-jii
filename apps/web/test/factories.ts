@@ -1454,8 +1454,12 @@ export function createCalibrationDefinitionDetail(
 ): CalibrationDefinitionDetail {
   return {
     ...createCalibrationDefinition(overrides),
+    isDraft: true,
+    releasedAt: null,
+    releasedBy: null,
     capabilities: createCapabilities(),
     runCount: 0,
+    testRunCount: 0,
     ...overrides,
   };
 }
@@ -1470,7 +1474,13 @@ export function createCalibrationDefinitionSummary(
     minFirmwareVersion: _minimum,
     ...summary
   } = createCalibrationDefinition();
-  return { ...summary, ...overrides };
+  return {
+    ...summary,
+    isDraft: false,
+    releasedAt: "2026-09-02T00:00:00.000Z",
+    releasedBy: summary.createdBy,
+    ...overrides,
+  };
 }
 
 export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): CalibrationRun {
@@ -1478,6 +1488,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     id: crypto.randomUUID(),
     definitionId: crypto.randomUUID(),
     definitionVersion: 1,
+    definitionVersionId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
     requestedBy: crypto.randomUUID(),
     inputSource: "bench_wizard",

@@ -550,10 +550,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     );
 
     await waitFor(() => {
-      expect(vi.mocked(toast)).toHaveBeenCalledWith({
-        title: "iot.calibration.review.approveFailed",
-        variant: "destructive",
-      });
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "iot.calibration.review.approveFailed",
+          variant: "destructive",
+        }),
+      );
     });
     expect(screen.getByRole("button", { name: "iot.calibration.review.approve" })).toBeEnabled();
   });
@@ -1002,6 +1004,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     function refusal(code: string, message: string, details?: unknown) {
       return { defined: false, code: "BAD_REQUEST", status: 400, message, data: { code, details } };
     }
+
+    it("says why a test run cannot be approved", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({
+          deviceId: DEVICE_ID,
+          definitionId: DEFINITION_ID,
+          definitionVersionId: null,
+        }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: refusal("TEST_RUN_NOT_APPROVABLE", "Test run", { definitionName: "MiniPAR bench" }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench")).not.toHaveClass(
+        "font-mono",
+      );
+    });
 
     it("names both serials when recording a run is refused for another unit", async () => {
       attachMiniPar([420, 150, 8.33]);

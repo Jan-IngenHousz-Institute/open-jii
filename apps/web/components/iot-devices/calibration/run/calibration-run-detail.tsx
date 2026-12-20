@@ -1,12 +1,14 @@
 "use client";
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationRun";
 import { useDeviceCalibrations } from "@/hooks/iot/useDeviceCalibrations/useDeviceCalibrations";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 
 import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -83,8 +85,12 @@ export function CalibrationRunDetail({
   async function approve() {
     try {
       await approveRun.mutateAsync({ runId });
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.approveFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t)} />,
+        variant: "destructive",
+      });
     }
   }
 

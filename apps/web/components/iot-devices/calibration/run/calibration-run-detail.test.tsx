@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationRunDetail } from "./calibration-run-detail";
 
@@ -199,6 +200,34 @@ describe("CalibrationRunDetail", () => {
         expect(approveSpy.called).toBe(true);
       });
       expect(approveSpy.params.runId).toBe(RUN_ID);
+    });
+
+    // A test run tried a draft; the refusal reads as the sentence written for its code.
+    it("says why a test run cannot be approved", async () => {
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: {
+          defined: false,
+          code: "BAD_REQUEST",
+          status: 400,
+          message: "A test run of a draft calibration cannot be approved",
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "MiniPAR bench" } },
+        },
+      });
+      renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+      ).not.toHaveClass("font-mono");
     });
 
     it("rejects it from the record", async () => {
