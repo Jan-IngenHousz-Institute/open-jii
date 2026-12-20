@@ -1,5 +1,5 @@
 import { createCalibrationRun } from "@/test/factories";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -48,6 +48,59 @@ describe("CalibrationRunsList", () => {
 
     expect(screen.getByText("MiniPAR bench")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.run.definitionUnknown")).toBeInTheDocument();
+  });
+
+  // A test run ran a draft, which has no version of its own to name.
+  it("labels a test run where a released run shows its version", () => {
+    render(
+      <CalibrationRunsList
+        runs={[
+          createCalibrationRun({
+            definitionId: DEFINITION_ID,
+            definitionVersion: null,
+            definitionVersionId: null,
+          }),
+          createCalibrationRun({ definitionId: DEFINITION_ID }),
+        ]}
+        definitionNames={new Map([[DEFINITION_ID, "MiniPAR bench"]])}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    const [testRun, released] = screen.getAllByRole("listitem");
+    expect(within(testRun).getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(within(testRun).queryByText(/iot\.calibration\.runs\.definition/)).toBeNull();
+    expect(within(released).getByText("iot.calibration.runs.definition:1")).toBeInTheDocument();
+    expect(within(released).queryByText("iot.calibration.runs.testRun")).toBeNull();
+  });
+
+  // Runs of version 1 and version 2 sit side by side once a new version is released.
+  it("names the version each run used, version 2 beside a test run of the next draft", () => {
+    render(
+      <CalibrationRunsList
+        runs={[
+          createCalibrationRun({
+            definitionId: DEFINITION_ID,
+            definitionVersion: null,
+            definitionVersionId: null,
+          }),
+          createCalibrationRun({ definitionId: DEFINITION_ID, definitionVersion: 2 }),
+          createCalibrationRun({ definitionId: DEFINITION_ID, definitionVersion: 1 }),
+        ]}
+        definitionNames={new Map([[DEFINITION_ID, "MiniPAR bench"]])}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    const [testRun, second, first] = screen.getAllByRole("listitem");
+    expect(within(testRun).getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(within(second).getByText("iot.calibration.runs.definition:2")).toBeInTheDocument();
+    expect(within(second).queryByText("iot.calibration.runs.testRun")).toBeNull();
+    expect(within(first).getByText("iot.calibration.runs.definition:1")).toBeInTheDocument();
   });
 
   it("shows a failed session's error", () => {

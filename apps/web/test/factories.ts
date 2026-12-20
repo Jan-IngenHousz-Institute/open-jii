@@ -49,6 +49,8 @@ import type {
   CalibrationDefinition,
   CalibrationDefinitionDetail,
   CalibrationDefinitionSummary,
+  CalibrationDefinitionVersion,
+  CalibrationDefinitionVersionSummary,
   CalibrationRun,
   CalibrationRunDetail,
   DeviceCalibration,
@@ -1440,6 +1442,7 @@ export function createCalibrationDefinition(
       },
     },
     minFirmwareVersion: null,
+    maxFirmwareVersion: null,
     organizationId: null,
     visibility: "public",
     createdBy: crypto.randomUUID(),
@@ -1454,8 +1457,13 @@ export function createCalibrationDefinitionDetail(
 ): CalibrationDefinitionDetail {
   return {
     ...createCalibrationDefinition(overrides),
+    isDraft: true,
+    releasedAt: null,
+    releasedBy: null,
+    latestReleasedVersion: null,
     capabilities: createCapabilities(),
     runCount: 0,
+    testRunCount: 0,
     ...overrides,
   };
 }
@@ -1468,9 +1476,48 @@ export function createCalibrationDefinitionSummary(
     script: _script,
     outputSchema: _schema,
     minFirmwareVersion: _minimum,
+    maxFirmwareVersion: _maximum,
     ...summary
   } = createCalibrationDefinition();
-  return { ...summary, ...overrides };
+  return {
+    ...summary,
+    isDraft: false,
+    releasedAt: "2026-09-02T00:00:00.000Z",
+    releasedBy: summary.createdBy,
+    latestReleasedVersion: summary.version,
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionVersion(
+  overrides: Partial<CalibrationDefinitionVersion> = {},
+): CalibrationDefinitionVersion {
+  const { id, captureProcedure, script, outputSchema, createdBy } = createCalibrationDefinition();
+  return {
+    id: crypto.randomUUID(),
+    definitionId: id,
+    version: 1,
+    captureProcedure,
+    script,
+    outputSchema,
+    minFirmwareVersion: null,
+    maxFirmwareVersion: null,
+    createdBy,
+    createdAt: "2026-09-02T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionVersionSummary(
+  overrides: Partial<CalibrationDefinitionVersionSummary> = {},
+): CalibrationDefinitionVersionSummary {
+  const {
+    captureProcedure: _procedure,
+    script: _script,
+    outputSchema: _schema,
+    ...summary
+  } = createCalibrationDefinitionVersion();
+  return { ...summary, releasedByName: "Bench Lead", ...overrides };
 }
 
 export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): CalibrationRun {
@@ -1478,6 +1525,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     id: crypto.randomUUID(),
     definitionId: crypto.randomUUID(),
     definitionVersion: 1,
+    definitionVersionId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
     requestedBy: crypto.randomUUID(),
     inputSource: "bench_wizard",

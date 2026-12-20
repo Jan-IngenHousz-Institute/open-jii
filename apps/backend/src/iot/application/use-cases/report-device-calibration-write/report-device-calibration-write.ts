@@ -120,7 +120,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     return success(updated.value);
   }
 
-  /** Only series the procedure's verify phase produces; anything else is not this calibration's check. */
+  /** Only series the verify phase of the version the run ran produces; anything else is not its check. */
   private async checkVerificationSeries(
     runId: string,
     verification: NonNullable<ReportDeviceCalibrationWriteBody["verification"]>,
@@ -132,15 +132,20 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!run.value) {
       return failure(AppError.notFound("Calibration run not found"));
     }
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
+
+    const versionId = run.value.definitionVersionId;
+    if (versionId === null) {
+      return failure(AppError.badRequest("A test run is never written to a device"));
     }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
+    const version = await this.definitionRepository.findVersionById(versionId);
+    if (version.isFailure()) {
+      return failure(version.error);
+    }
+    if (!version.value) {
+      return failure(AppError.notFound("Calibration version not found"));
     }
 
-    const issue = verificationSeriesIssue(definition.value.captureProcedure, verification);
+    const issue = verificationSeriesIssue(version.value.captureProcedure, verification);
     if (issue) {
       return failure(AppError.badRequest(issue));
     }

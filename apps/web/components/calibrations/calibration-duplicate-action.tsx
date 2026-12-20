@@ -70,6 +70,9 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
         ...(definition.minFirmwareVersion === null
           ? {}
           : { minFirmwareVersion: definition.minFirmwareVersion }),
+        ...(definition.maxFirmwareVersion === null
+          ? {}
+          : { maxFirmwareVersion: definition.maxFirmwareVersion }),
       },
       {
         onError: (error) => {

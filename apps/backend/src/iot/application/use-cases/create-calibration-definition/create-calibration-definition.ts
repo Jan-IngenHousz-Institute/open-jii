@@ -40,6 +40,7 @@ export class CreateCalibrationDefinitionUseCase {
         // API creates permanently open, and older firmware answers unknown commands with
         // numbers that look like readings.
         minFirmwareVersion: body.minFirmwareVersion ?? null,
+        maxFirmwareVersion: body.maxFirmwareVersion ?? null,
       },
       userId,
       body.organizationId ?? null,

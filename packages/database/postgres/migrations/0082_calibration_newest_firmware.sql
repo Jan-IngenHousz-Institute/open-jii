@@ -1,0 +1,2 @@
+ALTER TABLE "calibration_definition_versions" ADD COLUMN "max_firmware_version" varchar(32);--> statement-breakpoint
+ALTER TABLE "calibration_definitions" ADD COLUMN "max_firmware_version" varchar(32);

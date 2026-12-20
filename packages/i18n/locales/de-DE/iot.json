@@ -796,7 +796,8 @@
       "runs": {
         "title": "Messbank-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testlauf"
       },
       "run": {
         "back": "Alle Sitzungen",
@@ -913,7 +914,9 @@
         "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
         "restartFailed": "Der Ambit hat nach dem Neustart nicht wieder geantwortet: {{message}}",
         "restartRetry": "Neu starten und erneut lesen",
-        "unitNamed": "Meldet {{serial}}"
+        "unitNamed": "Meldet {{serial}}",
+        "runsVersion": "Diese Einheit verwendet Version {{version}}.",
+        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",
@@ -958,6 +961,7 @@
         "reject": "Ablehnen",
         "approveFailed": "Dieser Lauf konnte nicht freigegeben werden.",
         "rejectFailed": "Dieser Lauf konnte nicht abgelehnt werden.",
+        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie zuerst die Kalibrierung fest.",
         "previousUnknown": "vorher nichts in Kraft",
         "previousLabel": "vorher",
         "unchanged": "unverändert",
@@ -1063,17 +1067,27 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "frozen_one": "Ein Lauf hat diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
-        "frozen_other": "{{count}} Läufe haben diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Wählen Sie Neue Version, um sie in einem Entwurf der nächsten Version zu ändern.",
+        "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können die Kalibrierung zwischen ihnen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
+        "draftBadge": "Entwurf",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Kein Lauf hat sie protokolliert, daher ist sonst nichts betroffen.",
         "deleteSuccess": "Kalibrierung gelöscht",
+        "release": "Festschreiben",
+        "releaseTitle": "Diese Kalibrierung festschreiben?",
+        "releaseHint_zero": "Sie hat keine Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_one": "Sie hat 1 Testlauf. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_other": "Sie hat {{count}} Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseSuccess": "Kalibrierung festgeschrieben",
         "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
         "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
-        "problemStep": "Schritt {{position}}"
+        "problemStep": "Schritt {{position}}",
+        "draftNext": "Version {{version}} ist ein Entwurf. Am Messplatz ausführen auf dieser Seite probiert Version {{version}} als Testlauf aus. Kalibrieren auf einem Gerät verwendet weiter Version {{released}}, bis Sie die neue Version festschreiben.",
+        "newVersion": "Neue Version",
+        "newVersionSuccess": "Version {{version}} ist als Entwurf geöffnet"
       },
       "rig": {
         "hint": "Jedes Instrument belegt am Messplatz einen eigenen seriellen Anschluss. Eine Rolle umzubenennen benennt sie in jedem Schritt um, der sie verwendet.",
@@ -1221,7 +1235,13 @@
       "trial": {
         "action": "Am Messplatz ausführen",
         "title": "Kalibrierung ausführen",
-        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben."
+        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben.",
+        "chooseTitle": "Was soll laufen?",
+        "chooseHint": "Version {{version}} ist ein Entwurf. Probieren Sie sie als Testlauf aus, oder kalibrieren Sie mit einer festgeschriebenen Version.",
+        "draftOption": "Der Entwurf, Version {{version}}",
+        "draftOptionHint": "Ein Testlauf. Seine Anpassung wird angezeigt, kann aber nicht freigegeben oder auf das Gerät geschrieben werden.",
+        "releasedOption": "Die festgeschriebene Version, die zur Einheit passt",
+        "releasedOptionHint": "Version {{version}} oder eine frühere, je nach Firmware der Einheit. Ihre Läufe können freigegeben und geschrieben werden."
       },
       "produces": {
         "hint": "Ein Block wird als Einheit auf ein Gerät geschrieben und als Einheit geprüft. Die Namen, die die Plattform schreiben kann, werden hier angeboten; Min und Max sind die Werte, gegen die eine Anpassung bei der Prüfung geprüft wird.",
@@ -1275,7 +1295,9 @@
         "saved": "Kalibrierung aktualisiert",
         "waiting": "Wartezeit pro Durchlauf",
         "waitingValue": "{{duration}}",
-        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners"
+        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners",
+        "newestFirmware": "Neueste Firmware",
+        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Einheit speichern."
       },
       "seam": {
         "produces": "Die Aufnahme erfasst",
@@ -1327,6 +1349,15 @@
         "numbers": "Zahlen durch Kommas getrennt, höchstens {{max}}.",
         "points": "Punkte durch Kommas getrennt, höchstens {{max}}.",
         "wholeNumber": "Muss eine ganze Zahl sein."
+      },
+      "versions": {
+        "title": "Versionen",
+        "released": "Am {{date}} von {{name}} festgeschrieben",
+        "appliesTo": "Gilt für {{range}}",
+        "ranges": "Kalibrieren auf einem Gerät verwendet die neueste festgeschriebene Version, die zur Firmware der Einheit passt: {{ranges, list(type: unit)}}.",
+        "rangeOf": "Version {{version}} für {{range}}",
+        "dialogTitle": "Version {{version}}",
+        "readOnly": "Eine festgeschriebene Version ist schreibgeschützt. Die Läufe, die sie aufgezeichnet haben, stützen sich weiter darauf."
       }
     },
     "workbookBar": {

@@ -19,6 +19,7 @@ import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.sche
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
 import {
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   experimentMembers,
@@ -920,6 +921,28 @@ export class TestHarness {
       })
       .returning();
     return definition;
+  }
+
+  /** Releases the definition's current version, as the release route does; returns the version row's id. */
+  public async releaseCalibrationDefinition(definitionId: string, releasedBy: string) {
+    const [definition] = await this.database
+      .select()
+      .from(calibrationDefinitions)
+      .where(eq(calibrationDefinitions.id, definitionId));
+    const [version] = await this.database
+      .insert(calibrationDefinitionVersions)
+      .values({
+        definitionId,
+        version: definition.version,
+        captureProcedure: definition.captureProcedure,
+        script: definition.script,
+        outputSchema: definition.outputSchema,
+        minFirmwareVersion: definition.minFirmwareVersion,
+        maxFirmwareVersion: definition.maxFirmwareVersion,
+        createdBy: releasedBy,
+      })
+      .returning();
+    return version.id;
   }
 
   public async createWorkbook(data: {

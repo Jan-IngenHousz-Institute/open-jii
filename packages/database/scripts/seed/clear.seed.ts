@@ -12,6 +12,7 @@ import {
   experimentMembers,
   experimentDevices,
   flows,
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   deviceGroups,
@@ -119,6 +120,10 @@ export async function clearSeedData() {
     await db
       .delete(calibrationRuns)
       .where(inArray(calibrationRuns.definitionId, seedDefinitionIds));
+    // Released versions would cascade with their definition; deleted here so the order reads.
+    await db
+      .delete(calibrationDefinitionVersions)
+      .where(inArray(calibrationDefinitionVersions.definitionId, seedDefinitionIds));
     // Shares of a definition are polymorphic, so nothing cascades them.
     await db
       .delete(resourceGrants)

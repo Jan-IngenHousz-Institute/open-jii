@@ -30,6 +30,17 @@ const PROCEDURE: CaptureProcedure = {
   ],
 };
 
+const RENAMED_CHECK: CaptureProcedure = {
+  ...PROCEDURE,
+  verify: [
+    {
+      kind: "read",
+      series: "par_verify",
+      read: [{ instrument: "dut", command: "par", as: "par" }],
+    },
+  ],
+};
+
 describe("ReportDeviceCalibrationWriteUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: ReportDeviceCalibrationWriteUseCase;
@@ -37,6 +48,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   let calibrationId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
   let deviceSerial: string;
 
   beforeAll(async () => {
@@ -69,10 +81,12 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
 
     const runRepository = testApp.module.get(IotCalibrationRunRepository);
     const run = await runRepository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -328,6 +342,41 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     expect(result.error.message).toContain("par_sweep");
   });
 
+  // The unit was written by version 1, so version 1's verify phase is the check it ran,
+  // whatever a later version calls its series.
+  it("checks the verification against the version the run ran", async () => {
+    const definitions = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitions.openDraft(definitionId));
+    assertSuccess(await definitions.update(definitionId, { captureProcedure: RENAMED_CHECK }));
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitions.openDraft(definitionId));
+
+    const ranCheck = await useCase.execute(
+      {
+        calibrationId,
+        writeId: crypto.randomUUID(),
+        exchanges: {},
+        writeResults: { par: { verified: true } },
+        verification: { par_check: [{ par: 402.9, par_ref: 402.2 }] },
+      },
+      userId,
+    );
+    const newerCheck = await useCase.execute(
+      {
+        calibrationId,
+        writeId: crypto.randomUUID(),
+        exchanges: {},
+        writeResults: { par: { verified: true } },
+        verification: { par_verify: [{ par: 402.9 }] },
+      },
+      userId,
+    );
+
+    assertSuccess(ranCheck);
+    assertFailure(newerCheck);
+    expect(newerCheck.error.message).toContain("par_verify");
+  });
+
   // The verify phase retakes readings exactly as the capture phase does. Refusing the
   // companion series loses the whole report, and with it the record that coefficients
   // reached the device.
@@ -354,6 +403,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const runRepository = testApp.module.get(IotCalibrationRunRepository);
     const next = await runRepository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",

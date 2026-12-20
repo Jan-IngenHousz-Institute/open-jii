@@ -91,7 +91,7 @@ export interface CalibrationRunExportFile {
     error: string | null;
   };
   device: { id: string; name: string | null; serialNumber: string };
-  calibration: { id: string; name: string | null; version: number };
+  calibration: { id: string; name: string | null; version: number | null };
   ranBy: ExportedPerson;
   review: ExportedReview | null;
   settings: CalibrationRunParams | null;
@@ -170,7 +170,7 @@ export class CalibrationRunExport {
       calibration: {
         id: run.definitionId,
         name: this.unlessWithheld("calibration.name", calibrationName),
-        version: run.definitionVersion,
+        version: this.known("calibration.version", run.definitionVersion),
       },
       ranBy: this.person(run.requestedBy, run.requestedByName),
       review: this.review(),

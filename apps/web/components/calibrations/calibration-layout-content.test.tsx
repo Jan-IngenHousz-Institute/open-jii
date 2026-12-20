@@ -16,8 +16,8 @@ function Body({ status }: { status: AutosaveStatus | null }) {
   return <p>body</p>;
 }
 
-function renderLayout(runCount: number, status: AutosaveStatus | null = "idle") {
-  const definition = createCalibrationDefinitionDetail({ name: "PAR bench", runCount });
+function renderLayout(isDraft: boolean, status: AutosaveStatus | null = "idle") {
+  const definition = createCalibrationDefinitionDetail({ name: "PAR bench", isDraft });
 
   render(
     <AutosaveStatusProvider>
@@ -33,8 +33,18 @@ function renderLayout(runCount: number, status: AutosaveStatus | null = "idle") 
 }
 
 describe("CalibrationLayoutContent", () => {
-  it("renames in place while nothing has run the definition", async () => {
-    renderLayout(0);
+  it("marks a draft beside its name", () => {
+    renderLayout(true);
+    expect(screen.getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+  });
+
+  it("shows no Draft badge on a released definition", () => {
+    renderLayout(false);
+    expect(screen.queryByText("iot.calibration.detail.draftBadge")).toBeNull();
+  });
+
+  it("renames a draft in place, however often it has run", async () => {
+    renderLayout(true);
 
     await userEvent.click(screen.getByText("PAR bench"));
 
@@ -42,10 +52,10 @@ describe("CalibrationLayoutContent", () => {
     expect(screen.getByText("autosave.saved")).toBeInTheDocument();
   });
 
-  // The server refuses every edit once a run points at the definition, and the name is an
-  // edit like any other.
-  it("will not rename a definition a run already points at", async () => {
-    renderLayout(2);
+  // The server refuses every edit once the definition is released, and the name is an edit
+  // like any other.
+  it("will not rename a released definition", async () => {
+    renderLayout(false);
 
     await userEvent.click(screen.getByText("PAR bench"));
 
@@ -56,7 +66,7 @@ describe("CalibrationLayoutContent", () => {
 
   it("says nothing while the document below reports no save state", () => {
     // A draft that will not validate is not saving and is not saved.
-    renderLayout(0, null);
+    renderLayout(true, null);
 
     expect(screen.queryByText("autosave.saved")).toBeNull();
   });

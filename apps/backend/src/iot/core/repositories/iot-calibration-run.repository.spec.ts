@@ -35,6 +35,7 @@ describe("IotCalibrationRunRepository", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -62,6 +63,8 @@ describe("IotCalibrationRunRepository", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -75,6 +78,7 @@ describe("IotCalibrationRunRepository", () => {
   const createComputedRun = async () => {
     const run = await repository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -115,6 +119,39 @@ describe("IotCalibrationRunRepository", () => {
     const listed = await repository.listByDevice(deviceId);
     assertSuccess(listed);
     expect(listed.value.map((row) => row.id)).toContain(run.id);
+  });
+
+  // The number is the version row's, so a run keeps it after the calibration moves on.
+  it("reads a run's version number from the version it recorded", async () => {
+    const run = await createComputedRun();
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+
+    const found = await repository.findById(run.id);
+    const listed = await repository.listByDevice(deviceId);
+
+    assertSuccess(found);
+    expect(found.value?.definitionVersion).toBe(1);
+    assertSuccess(listed);
+    expect(listed.value.find((row) => row.id === run.id)?.definitionVersion).toBe(1);
+  });
+
+  it("gives a test run no version number", async () => {
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    const created = await repository.create({
+      definitionId,
+      definitionVersionId: null,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(created);
+
+    const listed = await repository.listByDevice(deviceId);
+
+    expect(created.value.definitionVersion).toBeNull();
+    assertSuccess(listed);
+    expect(listed.value.map((row) => row.definitionVersion)).toEqual([null]);
   });
 
   it("approves a run and supersedes the previous active calibration", async () => {
@@ -160,6 +197,7 @@ describe("IotCalibrationRunRepository", () => {
   it("keeps rejected and skipped blocks on the run while applying only computed ones", async () => {
     const run = await repository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
