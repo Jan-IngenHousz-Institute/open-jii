@@ -21477,6 +21477,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "releasedByName": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -24543,6 +24546,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "releasedByName": {
+                      "type": "string"
                     },
                     "capabilities": {
                       "type": "object",
