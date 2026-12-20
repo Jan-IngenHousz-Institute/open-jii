@@ -10,7 +10,7 @@ import { parseBaselineReply } from "./response-parsers.ts";
 // prettier-ignore
 export const AMBIT_COMMANDS = {
   // Connection / status
-  HELLO:        "hello",        // "NEW <name> Ready" (name hardcoded in firmware)
+  HELLO:        "hello",        // "NEW <name> Ready", the name set_name stored as of the last boot
   CHECK:        "check",        // multi-line hardware diagnostics
   REBOOT:       "reboot",       // ESP.restart(); boot log + config dump follows
   CLEAN_NVS:    "clean_nvs",    // wipe persisted calibration ("NVS cleaned")
