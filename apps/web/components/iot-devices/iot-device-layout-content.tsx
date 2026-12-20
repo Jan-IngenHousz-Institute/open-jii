@@ -1,13 +1,17 @@
 "use client";
 
+import { InlineEditableTitle } from "@/components/shared/inline-editable-title";
+import { useUpdateIotDevice } from "@/hooks/iot/useUpdateIotDevice/useUpdateIotDevice";
 import { useLocale } from "@/hooks/useLocale";
 import { presentDevice, resolveDevicePrimaryLabel } from "@/util/device-presentation";
 import { hasManagedFirmware } from "@/util/firmware-family";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { parseApiError } from "~/util/apiError";
 
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { ConnectivityDot } from "./device-connectivity";
 import { DeviceHeaderActions } from "./device-header-actions";
@@ -28,12 +32,24 @@ export function IotDeviceLayoutContent({
 }: IotDeviceLayoutContentProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
+  const { mutateAsync: updateDevice, isPending: isRenaming } = useUpdateIotDevice();
 
   // Prefer the registry name, then product name, then the localized fallback.
   const displayName = resolveDevicePrimaryLabel(
     presentDevice({ name: device.name, family: device.deviceType, id: device.serialNumber }),
     t,
   );
+
+  const handleNameSave = async (name: string) => {
+    await updateDevice(
+      { deviceId, name },
+      {
+        onError: (error) => {
+          toast({ description: parseApiError(error)?.message, variant: "destructive" });
+        },
+      },
+    );
+  };
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -48,9 +64,13 @@ export function IotDeviceLayoutContent({
 
         <div className="flex min-w-0 flex-wrap items-start gap-3 lg:flex-nowrap lg:items-center">
           <div className="flex min-w-0 flex-1 basis-full flex-col gap-2 xl:flex-row xl:items-center">
-            <h1 className="text-foreground min-w-0 break-words text-2xl font-semibold">
-              {displayName}
-            </h1>
+            <InlineEditableTitle
+              name={displayName}
+              hasAccess={device.capabilities.canManage}
+              onSave={handleNameSave}
+              isPending={isRenaming}
+              headingLevel={1}
+            />
             <div
               data-slot="device-status-summary"
               className="flex w-full shrink-0 flex-wrap items-center gap-3 xl:w-auto"
