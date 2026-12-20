@@ -139,6 +139,48 @@ describe("MiniParConsole", () => {
     );
   });
 
+  describe("without a working spectrometer", () => {
+    function unitWith(spectrometer: "UnknownAt0x39" | "None") {
+      const bench = new BenchModel(11);
+      bench.setLight(600);
+      return new MiniParConsole("minipar", bench.miniParSensor(TRUTH), TRUTH, "NoName", spectrometer);
+    }
+
+    const UNSUPPORTED = '{"spectrometer":{"error":"unsupported_device_at_0x39"}}';
+    const ABSENT = '{"spectrometer":{"error":"not_available"}}';
+
+    it.each(["par_raw", "par", "spec", "spec_raw"])(
+      "refuses %s for a chip it does not support",
+      (cmd) => {
+        expect(answer(unitWith("UnknownAt0x39"), `${cmd}\n`)).toBe(`${UNSUPPORTED}\r\n`);
+      },
+    );
+
+    it.each(["par_raw", "par", "spec", "spec_raw"])("refuses %s with no chip at all", (cmd) => {
+      expect(answer(unitWith("None"), `${cmd}\n`)).toBe(`${ABSENT}\r\n`);
+    });
+
+    it("refuses each repeat of par, joined as the readings would be", () => {
+      expect(answer(unitWith("UnknownAt0x39"), "par,3\n")).toBe(
+        `${UNSUPPORTED};${UNSUPPORTED};${UNSUPPORTED}\r\n`,
+      );
+    });
+
+    it("names what it found in status, with no settings", () => {
+      expect(answer(unitWith("UnknownAt0x39"), "status\n")).toBe(
+        "model=UnknownAt0x39,available=0\r\n",
+      );
+      expect(answer(unitWith("None"), "spec_status\n")).toBe("model=None,available=0\r\n");
+    });
+
+    it("still answers hello and the commands that do not read the chip", () => {
+      const unit = unitWith("UnknownAt0x39");
+
+      expect(answer(unit, "hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
+      expect(answer(unit, "get_cal_par\n")).toBe("slope=1.100000,intercept=-4.200000\r\n");
+    });
+  });
+
   it("echoes a written slope and intercept at two decimals while storing the full value", () => {
     const { unit } = unitOnBench();
 

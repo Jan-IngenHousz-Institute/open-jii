@@ -80,6 +80,18 @@ const BME_SETTERS = [
   "bme_set_temp_comp",
 ];
 
+/**
+ * What the firmware found at the spectrometer's address at boot, by the name its status prints:
+ * the AS7341 it drives, a chip it does not support, or nothing.
+ */
+export type SpectrometerAtBoot = "AS7341" | "UnknownAt0x39" | "None";
+
+/** spectrometerPrepareLegacyCommand()'s refusals, which a spectrometer command prints instead of a reading. */
+const SPECTROMETER_REFUSALS: Record<Exclude<SpectrometerAtBoot, "AS7341">, string> = {
+  UnknownAt0x39: '{"spectrometer":{"error":"unsupported_device_at_0x39"}}',
+  None: '{"spectrometer":{"error":"not_available"}}',
+};
+
 /** The line the firmware keeps in flash: par = slope * par_raw + intercept. */
 export interface ParLine {
   slope: number;
@@ -167,12 +179,14 @@ export class MiniParConsole implements SimulatedUnit {
    * spectral calibration had written them, and the line it holds when plugged in, which the
    * firmware reloads from flash at boot. Without one it holds the firmware's default line.
    * A bench tells two references apart by the name each was given, which flash keeps too.
+   * A unit whose spectrometer did not start at boot refuses every command that reads it.
    */
   constructor(
     readonly id: string,
     private readonly sensor: SpectralSensor,
     heldLine: ParLine = { slope: 1, intercept: 0 },
     persistedName = DEFAULT_NAME,
+    private readonly spectrometer: SpectrometerAtBoot = MODEL,
   ) {
     this.name = persistedName.slice(0, NAME_MAX_CHARS);
     this.parCoefficients = Array.from({ length: STORED_CHANNELS }, (_, index) =>
@@ -239,8 +253,16 @@ export class MiniParConsole implements SimulatedUnit {
     throw new Error(`The simulated MiniPAR does not answer "${cmd}" yet`);
   }
 
-  /** Each reading is printed as soon as it is taken; printRepeated prints the ';' before it measures the next. */
+  /**
+   * Each reading is printed as soon as it is taken; printRepeated prints the ';' before it
+   * measures the next. Without a chip each repeat prints the refusal and measures nothing.
+   */
   private measured(count: number, printOne: () => string): ReplySegment[] {
+    if (this.spectrometer !== MODEL) {
+      const refusal = SPECTROMETER_REFUSALS[this.spectrometer];
+      return [{ afterMs: 0, text: Array.from({ length: count }, () => refusal).join(";") }];
+    }
+
     return Array.from({ length: count }, (_, index) => ({
       afterMs: READING_MS,
       text: `${printOne()}${index < count - 1 ? ";" : ""}`,
@@ -287,6 +309,9 @@ export class MiniParConsole implements SimulatedUnit {
   }
 
   private status(): string {
+    if (this.spectrometer !== MODEL) {
+      return `model=${this.spectrometer},available=0`;
+    }
     return `model=${MODEL},available=1,atime=${ATIME},astep=${ASTEP},gain=${GAIN_REGISTER}`;
   }
 
