@@ -151,10 +151,10 @@ export class SharingController {
   }
 
   /**
-   * Move a resource to another organization. No `@CanAccess` guard for the same
-   * reason as the rest of this controller — the resource type is a runtime path
-   * value — and the gate is more than access anyway: see the use-case. A device
-   * moves only for callers the `device-transfer` flag admits.
+   * Move a resource to another organization. No `@CanAccess` guard, for the same
+   * reason as the rest of this controller: the resource type is a runtime path
+   * value. The gate is more than access anyway, see the use-case. A device moves
+   * only for callers the `device-transfer` flag admits.
    */
   @Implement(sharingTransferOrgContract.transferResourceOrganization)
   transferResourceOrganization(@Session() session: UserSession) {
