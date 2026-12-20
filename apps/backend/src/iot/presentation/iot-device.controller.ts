@@ -24,6 +24,7 @@ import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get
 import { GetIotDeviceUseCase } from "../application/use-cases/get-iot-device/get-iot-device";
 import { GetIotFleetMonitoringUseCase } from "../application/use-cases/get-iot-fleet-monitoring/get-iot-fleet-monitoring";
 import { IssueIotCredentialsUseCase } from "../application/use-cases/issue-iot-credentials/issue-iot-credentials";
+import { LookupIotDeviceUseCase } from "../application/use-cases/lookup-iot-device/lookup-iot-device";
 import { RegisterIotDeviceUseCase } from "../application/use-cases/register-iot-device/register-iot-device";
 import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-iot-device/reinstate-iot-device";
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
@@ -39,6 +40,7 @@ export class IotDeviceController {
     private readonly bulkRegisterIotDevicesUseCase: BulkRegisterIotDevicesUseCase,
     private readonly ensureMobileDeviceUseCase: EnsureMobileDeviceUseCase,
     private readonly getIotDeviceUseCase: GetIotDeviceUseCase,
+    private readonly lookupIotDeviceUseCase: LookupIotDeviceUseCase,
     private readonly getIotDeviceActivityUseCase: GetIotDeviceActivityUseCase,
     private readonly getDeviceMonitoringUseCase: GetDeviceMonitoringUseCase,
     private readonly getIotFleetMonitoringUseCase: GetIotFleetMonitoringUseCase,
@@ -71,6 +73,21 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "getIotFleetMonitoring");
+    });
+  }
+
+  // Declared before the {deviceId} routes for the same reason. The repository scopes the
+  // lookup to devices the caller can see, so no device guard applies.
+  @Implement(iotContract.lookupIotDevice)
+  lookupIotDevice(@Session() session: UserSession) {
+    return implement(iotContract.lookupIotDevice).handler(async ({ input }) => {
+      const result = await this.lookupIotDeviceUseCase.execute(input, session.user.id);
+
+      if (result.isSuccess()) {
+        return { device: result.value === null ? null : formatDates(result.value) };
+      }
+
+      return throwOrpcFailure(result, this.logger, "lookupIotDevice");
     });
   }
 

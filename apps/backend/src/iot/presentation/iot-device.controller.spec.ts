@@ -10,6 +10,7 @@ import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 import type { DeviceAction } from "@repo/api/domains/iot/device-actions";
 import type {
   BulkRegisterIotDevicesResult,
+  DeviceOnboardingConfig,
   IotDevice,
   IotDeviceDetail,
   IotDeviceList,
@@ -43,6 +44,7 @@ import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot
 import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
+import { IotCalibrationRunRepository } from "../core/repositories/iot-calibration-run.repository";
 
 const RETURNED_THING = {
   thingName: "ambyte_TEST-SERIAL",
@@ -93,7 +95,8 @@ describe("IotDeviceController", () => {
         .send(registerBody)
         .expect(StatusCodes.CREATED);
 
-      expect(response.body.thingName).toBe(RETURNED_THING.thingName);
+      expect(response.body.thingName).toBe("ambyte_AA:BB:CC:DD:EE:FF");
+      expect(response.body.thingArn).toBeNull();
       expect(response.body.status).toBe("registered");
     });
 
@@ -144,6 +147,246 @@ describe("IotDeviceController", () => {
         .withAuth(userId)
         .send(registerBody)
         .expect(StatusCodes.CONFLICT);
+    });
+  });
+
+  describe("lookupIotDevice", () => {
+    const lookupPath = (query: { deviceType: string; serialNumber: string }) =>
+      `${testApp.resolveOrpcPath(contract.iot.lookupIotDevice)}?${new URLSearchParams(query).toString()}`;
+
+    it("finds a device the caller can see by family and serial, ignoring separators and case (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "a4cf12aa93b0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device?.id).toBe(device.id);
+      expect(response.body.device?.thingArn).toBeNull();
+    });
+
+    it("says there is none for a device in an organization the caller cannot see (200)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Other" });
+      await testApp.createIotDevice({
+        createdBy: otherId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+    });
+
+    it("says there is none for the same serial in another family (200)", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: "A4:CF:12:AA:93:B0",
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+    });
+
+    it("prefers the exact serial, then the oldest, when two rows normalize alike (200)", async () => {
+      const oldest = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "a4cf12aa93b0",
+      });
+      const exact = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+      });
+
+      const exactMatch: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:AA:93:B0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const neither: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4-CF-12-AA-93-B0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(exactMatch.body.device?.id).toBe(exact.id);
+      expect(neither.body.device?.id).toBe(oldest.id);
+    });
+
+    it("is not read as a device id by the {deviceId} route", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+    });
+
+    it("returns 400 for a serial with no letter or digit", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "::" }))
+        .withAuth(userId)
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("returns 401 when unauthenticated", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withoutAuth()
+        .expect(StatusCodes.UNAUTHORIZED);
+    });
+  });
+
+  describe("reason codes in production", () => {
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "production");
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("refuses a serial another organization holds with SERIAL_IN_OTHER_ORGANIZATION (409)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({
+        createdBy: otherId,
+        serialNumber: registerBody.serialNumber,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("another organization");
+      expect(response.body.message).not.toContain("Rival");
+      expect(response.body.data).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: registerBody.serialNumber },
+      });
+    });
+
+    it("refuses credentials for a MiniPAR with FAMILY_NEVER_CONNECTS (400)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId: device.id }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+
+      expect(response.body.data).toEqual({
+        code: "FAMILY_NEVER_CONNECTS",
+        details: { deviceType: "minipar", productName: "MiniPAR" },
+      });
+    });
+
+    it("refuses deleting a device with runs with DEVICE_HAS_CALIBRATION_RUNS (409)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "minipar" });
+      const definition = await testApp.createCalibrationDefinition({
+        name: "PAR slope",
+        createdBy: userId,
+      });
+      const run = await testApp.module.get(IotCalibrationRunRepository).create({
+        definitionId: definition.id,
+        deviceId: device.id,
+        requestedBy: userId,
+        inputSource: "external_bench",
+        status: "computed",
+      });
+      expect(run.isSuccess()).toBe(true);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .delete(testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId: device.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("Retire it instead");
+      expect(response.body.data).toEqual({
+        code: "DEVICE_HAS_CALIBRATION_RUNS",
+        details: { runCount: 1 },
+      });
+    });
+  });
+
+  // The Ambyte flash GUI registers, issues credentials and onboards, in that order, and
+  // reads the thing name from the register response.
+  describe("the Ambyte flash GUI's order", () => {
+    const ENDPOINT = "abc123-ats.iot.eu-central-1.amazonaws.com";
+    const CERT = {
+      certificateId: "cert-gw",
+      certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/cert-gw",
+      certificatePem: "PEM",
+      publicKey: "PUB",
+      privateKey: "KEY",
+    };
+
+    it("registers, issues and onboards one Ambyte under the thing name registration returned", async () => {
+      const createThing = vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
+        Promise.resolve(
+          success({
+            thingName: input.thingName,
+            thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
+          }),
+        ),
+      );
+      const attachPrincipal = vi
+        .spyOn(awsAdapter, "attachThingPrincipal")
+        .mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "createDeviceCertificate").mockResolvedValue(success(CERT));
+      vi.spyOn(awsAdapter, "attachDevicePolicies").mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "getIotDataEndpoint").mockResolvedValue(success(ENDPOINT));
+      const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+
+      const registered: SuperTestResponse<IotDevice> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ serialNumber: "E8:F6:0A:B1:1D:D4", deviceType: "ambyte" })
+        .expect(StatusCodes.CREATED);
+      const thingName = registered.body.thingName;
+
+      expect(thingName).toBe("ambyte_E8:F6:0A:B1:1D:D4");
+      expect(createThing).not.toHaveBeenCalled();
+
+      const deviceId = registered.body.id;
+      const issued: SuperTestResponse<typeof CERT> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.CREATED);
+
+      expect(issued.body.privateKey).toBe("KEY");
+      expect(createThing).toHaveBeenCalledWith(expect.objectContaining({ thingName }));
+      expect(attachPrincipal).toHaveBeenCalledWith(thingName, CERT.certificateArn);
+
+      const onboarded: SuperTestResponse<DeviceOnboardingConfig> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.onboardDevice, { deviceId }))
+        .withAuth(userId)
+        .send({ experimentIds: [experiment.id] })
+        .expect(StatusCodes.OK);
+
+      expect(onboarded.body.thingName).toBe(thingName);
+      expect(onboarded.body.endpoint).toBe(ENDPOINT);
+      expect(onboarded.body.experiments[0].topicPrefix).toBe(
+        `experiment/data_ingest/v1/${experiment.id}/ambyte`,
+      );
     });
   });
 

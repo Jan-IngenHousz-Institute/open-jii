@@ -80,7 +80,13 @@ export class IssueIotDeviceGroupCredentialsUseCase {
   ): Promise<IotDeviceGroupCredentialRowDto> {
     const thingName = thingByDeviceId.get(deviceId) ?? null;
     if (thingName === null) {
-      return { deviceId, thingName: null, credentials: null, error: "Not a member of this group" };
+      return {
+        deviceId,
+        thingName: null,
+        credentials: null,
+        error: "Not a member of this group",
+        reason: null,
+      };
     }
 
     const decision = await this.authorizationService.can(userId, {
@@ -94,12 +100,19 @@ export class IssueIotDeviceGroupCredentialsUseCase {
         thingName,
         credentials: null,
         error: "Only devices you manage can be issued credentials",
+        reason: null,
       };
     }
 
     const result = await this.issueCredentials.execute(deviceId, userId);
     return result.isSuccess()
-      ? { deviceId, thingName, credentials: result.value, error: null }
-      : { deviceId, thingName, credentials: null, error: result.error.message };
+      ? { deviceId, thingName, credentials: result.value, error: null, reason: null }
+      : {
+          deviceId,
+          thingName,
+          credentials: null,
+          error: result.error.message,
+          reason: AppError.reasonRefusal(result.error),
+        };
   }
 }

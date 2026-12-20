@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
@@ -7,17 +8,17 @@ import { AppError, Result, failure, success } from "../../../../common/utils/fp-
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
-import { AWS_PORT } from "../../../core/ports/aws.port";
-import type { AwsPort } from "../../../core/ports/aws.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 
+/**
+ * Registers a device under the thing name it will have. The thing itself is created when
+ * credentials are first issued, so registering needs no cloud.
+ */
 @Injectable()
 export class RegisterIotDeviceUseCase {
   private readonly logger = new Logger(RegisterIotDeviceUseCase.name);
 
   constructor(
-    @Inject(AWS_PORT)
-    private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly outboxRepository: ExperimentDataOutboxRepository,
     private readonly outboxWorker: ExperimentDataOutboxWorker,
@@ -40,33 +41,19 @@ export class RegisterIotDeviceUseCase {
       return failure(existing.error);
     }
     if (existing.value) {
-      return failure(
-        AppError.conflict(
-          `A device with serial number ${body.serialNumber} is already registered`,
-          ErrorCodes.IOT_DEVICE_ALREADY_EXISTS,
-        ),
+      return this.refuseRegisteredSerial(
+        existing.value,
+        body.serialNumber,
+        userId,
+        targetOrganizationId,
       );
     }
 
-    const thingName = this.buildThingName(body.deviceType, body.serialNumber);
-    const thingResult = await this.awsPort.createThing({
-      thingName,
-      attributes: {
-        deviceType: body.deviceType,
-        serialNumber: body.serialNumber,
-      },
-    });
-    if (thingResult.isFailure()) {
-      return failure(thingResult.error);
-    }
-
-    const thing = thingResult.value;
     const createResult = await this.deviceRepository.transaction(async (tx) => {
       const device = await this.deviceRepository.create(
         tx,
         {
-          thingName: thing.thingName,
-          thingArn: thing.thingArn,
+          thingName: this.buildThingName(body.deviceType, body.serialNumber),
           serialNumber: body.serialNumber,
           name: body.name ?? null,
           deviceType: body.deviceType,
@@ -81,13 +68,47 @@ export class RegisterIotDeviceUseCase {
     });
 
     if (createResult.isFailure()) {
-      // Roll back the Thing so AWS does not keep an orphan when the row cannot be persisted.
-      await this.awsPort.deleteThing(thing.thingName);
       return failure(createResult.error);
     }
 
     this.outboxWorker.nudge();
     return success(createResult.value);
+  }
+
+  // A device held in another organization is refused without naming that organization or
+  // anyone in it; the caller learns only that its owner has to move it.
+  private async refuseRegisteredSerial(
+    device: IotDeviceDto,
+    serialNumber: string,
+    userId: string,
+    targetOrganizationId: string | null | undefined,
+  ): Promise<Result<IotDeviceDto>> {
+    const organization = await this.deviceRepository.registrationOrganization(
+      userId,
+      targetOrganizationId,
+    );
+    if (organization.isFailure()) {
+      return failure(organization.error);
+    }
+
+    const isHeldElsewhere = device.organizationId !== organization.value;
+    if (isHeldElsewhere) {
+      return failure(
+        AppError.reason(
+          `A device with serial number ${serialNumber} is registered to another organization. Ask its owner to move it.`,
+          "SERIAL_IN_OTHER_ORGANIZATION",
+          { serialNumber },
+          StatusCodes.CONFLICT,
+        ),
+      );
+    }
+
+    return failure(
+      AppError.conflict(
+        `A device with serial number ${serialNumber} is already registered`,
+        ErrorCodes.IOT_DEVICE_ALREADY_EXISTS,
+      ),
+    );
   }
 
   // AWS IoT thing names allow [a-zA-Z0-9:_-]; sanitise so MAC-style serials are safe.

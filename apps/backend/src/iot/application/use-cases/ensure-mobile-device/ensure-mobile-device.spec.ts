@@ -72,6 +72,19 @@ describe("EnsureMobileDeviceUseCase", () => {
     expect(attach).toHaveBeenCalledWith(THING_NAME, IDENTITY_ID);
   });
 
+  it("still creates the phone's thing and stores its ARN, since the phone uploads under it", async () => {
+    const createThing = vi.spyOn(awsAdapter, "createThing");
+
+    const result = await useCase.execute(body, userId);
+
+    assertSuccess(result);
+    expect(createThing).toHaveBeenCalledWith({
+      thingName: THING_NAME,
+      attributes: { deviceType: "mobile", serialNumber: INSTALL_ID },
+    });
+    expect(result.value.thingArn).toBe(RETURNED_THING.thingArn);
+  });
+
   describe("the registry's lakehouse copy", () => {
     const owed = () => testApp.database.select().from(experimentDataOutbox);
 

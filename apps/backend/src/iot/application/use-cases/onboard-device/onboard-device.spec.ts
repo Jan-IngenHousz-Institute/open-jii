@@ -11,6 +11,7 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
 import { OnboardDeviceUseCase } from "./onboard-device";
 
@@ -103,6 +104,23 @@ describe("OnboardDeviceUseCase", () => {
     const bound = await repository.listExperimentsByDevice(device.id);
     assertSuccess(bound);
     expect(bound.value).toHaveLength(1);
+  });
+
+  it("refuses a device whose thing was never created before asking AWS for the endpoint", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "ambyte",
+      thingArn: null,
+    });
+
+    const result = await useCase.execute(device.id, [], userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("IOT_CREDENTIALS_INVALID_STATE");
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
   it("re-onboarding with an empty body returns the full config without new bindings", async () => {

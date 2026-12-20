@@ -324,8 +324,46 @@ describe("IotDeviceGroupController", () => {
           thingName: device.thingName,
           credentials: CERT,
           error: null,
+          reason: null,
         },
       ]);
+    });
+
+    describe("in production", () => {
+      beforeEach(() => {
+        vi.stubEnv("NODE_ENV", "production");
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("lists a MiniPAR with FAMILY_NEVER_CONNECTS and its values (200)", async () => {
+        const group = await createGroup();
+        const sensor = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "minipar",
+          thingArn: null,
+        });
+        await addMember(group.id, sensor.id);
+
+        const response: SuperTestResponse<{
+          devices: { deviceId: string; reason: unknown }[];
+        }> = await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.issueIotDeviceGroupCredentials, {
+              groupId: group.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ deviceIds: [sensor.id] })
+          .expect(StatusCodes.OK);
+
+        expect(response.body.devices[0].reason).toEqual({
+          code: "FAMILY_NEVER_CONNECTS",
+          details: { deviceType: "minipar", productName: "MiniPAR" },
+        });
+      });
     });
 
     it("revokes the selection with per-device outcomes (200)", async () => {

@@ -3,6 +3,7 @@ import { Injectable, Inject } from "@nestjs/common";
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
+  asc,
   desc,
   deleteResourceGrants,
   eq,
@@ -211,6 +212,46 @@ export class IotDeviceRepository {
         .limit(1);
       return results.length === 0 ? null : results[0];
     });
+  }
+
+  /**
+   * A unit by its family and serial, among the devices the caller can see. Serials compare as
+   * `serialsMatch` does: letters and digits only, case ignored. Until serials are unique per
+   * family two rows can match; the one stored exactly as asked wins, then the oldest.
+   */
+  async findVisibleByFamilyAndSerial(
+    userId: string,
+    deviceType: IotDeviceDto["deviceType"],
+    serialNumber: string,
+  ): Promise<Result<IotDeviceDto | null>> {
+    return tryCatch(async () => {
+      const storedSerial = sql`lower(regexp_replace(${iotDevices.serialNumber}, '[^A-Za-z0-9]', '', 'g'))`;
+      const askedSerial = sql`lower(regexp_replace(${serialNumber}::text, '[^A-Za-z0-9]', '', 'g'))`;
+      const results = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(
+          and(
+            eq(iotDevices.deviceType, deviceType),
+            eq(storedSerial, askedSerial),
+            this.visibleCondition(userId),
+          ),
+        )
+        .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
+        .limit(1);
+      return results.length === 0 ? null : results[0];
+    });
+  }
+
+  /** The organization a registration lands in: the one asked for, else the creator's personal one. */
+  async registrationOrganization(
+    userId: string,
+    targetOrganizationId: string | null | undefined,
+  ): Promise<Result<string>> {
+    return tryCatch(
+      async () =>
+        targetOrganizationId ?? (await ensurePersonalOrganization(this.database, { id: userId })),
+    );
   }
 
   // Not owner-scoped: an experiment's publishers resolve to their registry rows
