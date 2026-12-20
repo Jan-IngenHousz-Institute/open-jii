@@ -2,6 +2,7 @@ import {
   IoTClient,
   CreateThingCommand,
   DeleteThingCommand,
+  DescribeThingCommand,
   AddThingToThingGroupCommand,
   CreateKeysAndCertificateCommand,
   AttachThingPrincipalCommand,
@@ -12,6 +13,7 @@ import {
   ListThingPrincipalsCommand,
   SearchIndexCommand,
   InvalidRequestException,
+  ResourceAlreadyExistsException,
 } from "@aws-sdk/client-iot";
 import type { SearchIndexCommandInput } from "@aws-sdk/client-iot";
 import { mockClient } from "aws-sdk-client-mock";
@@ -81,6 +83,40 @@ describe("AwsIotService", () => {
         thingName: input.thingName,
         thingGroupName: awsConfig.deviceThingGroupName,
       });
+    });
+
+    it("reads a thing that already exists with other attributes, and puts it in the group again", async () => {
+      const thingArn = "arn:aws:iot:eu-central-1:123456789012:thing/AMBYTE_E8:F6:0A:B1:1D:D4";
+      iotMock.on(CreateThingCommand).rejects(
+        new ResourceAlreadyExistsException({
+          message: "Thing already exists with different attributes",
+          $metadata: {},
+        }),
+      );
+      iotMock.on(DescribeThingCommand).resolves({ thingName: input.thingName, thingArn });
+      iotMock.on(AddThingToThingGroupCommand).resolves({});
+
+      const result = await service.createThing(input);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ thingName: input.thingName, thingArn });
+      expect(iotMock.commandCalls(DescribeThingCommand)[0].args[0].input).toEqual({
+        thingName: input.thingName,
+      });
+      expect(iotMock.commandCalls(AddThingToThingGroupCommand)).toHaveLength(1);
+    });
+
+    it("fails when the thing it was told exists cannot be read", async () => {
+      iotMock
+        .on(CreateThingCommand)
+        .rejects(new ResourceAlreadyExistsException({ message: "exists", $metadata: {} }));
+      iotMock.on(DescribeThingCommand).resolves({ thingName: input.thingName });
+
+      const result = await service.createThing(input);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_CREATE_THING_FAILED);
+      expect(iotMock.commandCalls(AddThingToThingGroupCommand)).toHaveLength(0);
     });
 
     it("fails and skips group attachment when CreateThing returns an incomplete response", async () => {
