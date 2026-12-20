@@ -2,8 +2,8 @@
  * Ambit console commands, sourced from the firmware's `do_command.h`
  * (Jan-IngenHousz-Institute/ambit, the tree the factory bench flashes) and from the
  * bench procedure itself.
- * The text console is the only host-facing contract; the binary UART protocol
- * (cmd 33 GET_INFO, arrun traces) is Ambyte-gateway-facing and out of scope.
+ * The text console is the host-facing contract. Of the binary UART protocol, which faces
+ * the Ambyte gateway, only cmd 35 is read: no text command reports the tier-2 PAR.
  */
 import { parseBaselineReply } from "./response-parsers.ts";
 
@@ -23,6 +23,7 @@ export const AMBIT_COMMANDS = {
   ARRUN2:       "arrun2",       // arrun2,1,0,2,0,<nh>,<nl>,<fh>,<fl>,<act>,1,\n, two lines, ADPD trace
   BASELINE:     "baseline",     // baseline,0  measures the six-channel ADPD dark vector, persists nothing
   GET_SPEC_CAL: "get_spec_cal", // spectral calibration, one key:value line each; v1.1.4 answers BAD COMMAND
+  GET_SPEC_RAW: "get_spec_raw", // binary cmd 35, framed by the driver: raw counts, chan, par, par_tier2
 
   // Calibration writers (persist to NVS; the firmware replies NOTHING)
   SET_SPEC:     "set_spec",     // set_spec,<float>  PAR gain
@@ -32,6 +33,8 @@ export const AMBIT_COMMANDS = {
 
   // Writers that do answer
   SET_BASELINE: "set_baseline", // set_baseline,v1,..,v6 (no spaces); persists the dark vector
+  SET_PAR_SLOPE: "set_par_slope", // set_par_slope,<float>  tier-3 PAR slope, from 1.2.0
+  SET_PAR_ICEPT: "set_par_icept", // set_par_icept,<float>  tier-3 PAR intercept, from 1.2.0
   SET_CURRENTS: "set_currents", // set_currents,0,0,0,  zeroes the pulse currents
 } as const;
 
@@ -54,6 +57,13 @@ export const AMBIT_NAME_MAX_LENGTH = 14;
 
 /** The only line that acknowledges a `set_baseline`; anything else is a refusal. */
 export const AMBIT_BASELINE_SAVED = "Baseline saved and verified";
+
+/**
+ * The only lines that acknowledge the tier-3 writers. The firmware answers `rejected` for a
+ * value outside its bounds and `save failed: <reason>` when the store fails.
+ */
+export const AMBIT_PAR_SLOPE_SAVED = "PAR slope saved and verified";
+export const AMBIT_PAR_INTERCEPT_SAVED = "PAR intercept saved and verified";
 
 /** Carried by the line acknowledging a `set_currents`. */
 export const AMBIT_CURRENTS_SET = "Currents set";
@@ -121,6 +131,12 @@ export const AMBIT_COMMAND_OVERRIDES: Record<string, AmbitCommandOverride> = {
   // A refusal is a complete line too, so any line ends the wait and the caller
   // reads what the device said instead of waiting out the deadline.
   [AMBIT_COMMANDS.SET_BASELINE]: {
+    isComplete: (buffer) => completedLines(buffer).trim().length > 0,
+  },
+  [AMBIT_COMMANDS.SET_PAR_SLOPE]: {
+    isComplete: (buffer) => completedLines(buffer).trim().length > 0,
+  },
+  [AMBIT_COMMANDS.SET_PAR_ICEPT]: {
     isComplete: (buffer) => completedLines(buffer).trim().length > 0,
   },
 };

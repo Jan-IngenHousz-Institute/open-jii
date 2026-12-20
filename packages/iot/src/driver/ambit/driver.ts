@@ -38,6 +38,13 @@ import { ambitDeviceState } from "./device-state.ts";
 import type { AmbitDeviceState, AmbitSpectralCalibrationRead } from "./device-state.ts";
 import type { AmbitStreamEvents } from "./interface.ts";
 import { AMBIT_REPLY_PARSERS, parseSpecCalReply } from "./response-parsers.ts";
+import {
+  SPEC_RAW_REPLY_BYTES,
+  afterReplyStart,
+  decodeSpecRawReply,
+  specRawCommandFrame,
+} from "./spec-raw.ts";
+import type { AmbitSpecRawReading } from "./spec-raw.ts";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,6 +67,9 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
 
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
+  /** Bytes of the binary reply being read; undefined while the console speaks text. */
+  private binaryReply: Uint8Array | undefined;
+  private onBinaryChunk: (() => void) | undefined;
   private lastTrafficAt = 0;
   /** eFuse MAC from the last trace, remembered for identity reporting. */
   private sensorId: string | undefined;
@@ -77,6 +87,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     await super.initialize(transport);
     this.rxBuffer = "";
     transport.onDataReceived((data) => this.handleDataReceived(data));
+    transport.onBytesReceived?.((data) => this.handleBytesReceived(data));
 
     // Best-effort wake so the first real command does not race the sleep
     // loop; a failure surfaces on that first command instead of here.
@@ -88,13 +99,20 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   }
 
   private handleDataReceived(data: string): void {
+    this.lastTrafficAt = Date.now();
+
+    // A binary reply decoded as text is noise that would read as the next command's reply.
+    const isBinaryReplyOpen = this.binaryReply !== undefined;
+    if (isBinaryReplyOpen) {
+      return;
+    }
+
     // The sleep loop emits non-ASCII idle/boot bytes; strip them before they
     // corrupt a reply.
     let clean = "";
     for (const ch of data) {
       if (ch.charCodeAt(0) <= 127) clean += ch;
     }
-    this.lastTrafficAt = Date.now();
     this.rxBuffer += clean;
 
     if (this.rxBuffer.length > this.maxBufferSize) {
@@ -104,6 +122,18 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
       return;
     }
     this.onChunk?.();
+  }
+
+  private handleBytesReceived(data: Uint8Array): void {
+    if (this.binaryReply === undefined) {
+      return;
+    }
+
+    const joined = new Uint8Array(this.binaryReply.length + data.length);
+    joined.set(this.binaryReply);
+    joined.set(data, this.binaryReply.length);
+    this.binaryReply = joined;
+    this.onBinaryChunk?.();
   }
 
   /** RX hooks over this driver's buffer for the shared reply collector. */
@@ -270,27 +300,102 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
           return { success: true, data: { acknowledged: token } as T };
         }
 
-        const override = AMBIT_COMMAND_OVERRIDES[token] ?? {};
-        const reply = await this.sendAndCollect(
-          payload,
-          override.quietWindowMs ?? this.quietWindowMs,
-          options?.timeoutMs ?? override.timeoutMs ?? this.defaultTimeoutMs,
-          override.isComplete,
-        );
-        const text = reply.trim();
-
-        if (text.includes(AMBIT_BAD_COMMAND)) {
-          throw new AmbitCommandRejected(token);
-        }
-
-        const parsed = AMBIT_REPLY_PARSERS[token]?.(text);
-        return { success: true, data: (parsed ?? text) as T };
+        const reply =
+          token === AMBIT_COMMANDS.GET_SPEC_RAW
+            ? await this.readSpecRaw(options?.timeoutMs ?? this.defaultTimeoutMs)
+            : await this.readTextReply(token, payload, options);
+        return { success: true, data: reply as T };
       } catch (error) {
         return {
           success: false,
           error: error instanceof Error ? error : new Error(String(error)),
         };
       }
+    });
+  }
+
+  /** A console reply, structured where a parser knows the command, else its text. */
+  private async readTextReply(
+    token: string,
+    payload: string,
+    options?: ExecuteOptions,
+  ): Promise<unknown> {
+    const override = AMBIT_COMMAND_OVERRIDES[token] ?? {};
+    const reply = await this.sendAndCollect(
+      payload,
+      override.quietWindowMs ?? this.quietWindowMs,
+      options?.timeoutMs ?? override.timeoutMs ?? this.defaultTimeoutMs,
+      override.isComplete,
+    );
+    const text = reply.trim();
+
+    if (text.includes(AMBIT_BAD_COMMAND)) {
+      throw new AmbitCommandRejected(token);
+    }
+
+    return AMBIT_REPLY_PARSERS[token]?.(text) ?? text;
+  }
+
+  /**
+   * Binary cmd 35 on the session the text commands use, as the bench holds one port across
+   * a sweep. Whatever the reply leaves in the text buffer is dropped with it.
+   */
+  private async readSpecRaw(timeoutMs: number): Promise<AmbitSpecRawReading> {
+    const sendBytes = this.transport?.sendBytes?.bind(this.transport);
+    if (!sendBytes) {
+      throw new Error("This connection carries only text, so the Ambit's cmd 35 cannot be read");
+    }
+
+    this.binaryReply = new Uint8Array();
+    this.lastTrafficAt = Date.now();
+    try {
+      await sendBytes(specRawCommandFrame());
+      return decodeSpecRawReply(await this.collectSpecRawReply(timeoutMs));
+    } finally {
+      this.binaryReply = undefined;
+      this.onBinaryChunk = undefined;
+      this.rxBuffer = "";
+    }
+  }
+
+  /**
+   * Ends on a whole reading, or once the device falls quiet after the start byte, so a
+   * shorter answer is decoded and refused rather than waited out.
+   */
+  private collectSpecRawReply(timeoutMs: number): Promise<Uint8Array> {
+    return new Promise((resolve, reject) => {
+      let quietTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const overallTimer = setTimeout(() => {
+        clearTimeout(quietTimer);
+        reject(new Error("The Ambit did not answer cmd 35 in time"));
+      }, timeoutMs);
+
+      const finish = (reply: Uint8Array) => {
+        clearTimeout(overallTimer);
+        clearTimeout(quietTimer);
+        this.onBinaryChunk = undefined;
+        resolve(reply);
+      };
+
+      const check = () => {
+        const afterStart = afterReplyStart(this.binaryReply ?? new Uint8Array());
+        if (afterStart === null) {
+          return;
+        }
+
+        if (afterStart.length >= SPEC_RAW_REPLY_BYTES) {
+          finish(afterStart.subarray(0, SPEC_RAW_REPLY_BYTES));
+          return;
+        }
+
+        clearTimeout(quietTimer);
+        quietTimer = setTimeout(() => finish(afterStart), this.quietWindowMs);
+      };
+
+      // Bytes that arrived while the frame was still being written are already held.
+      this.onBinaryChunk = check;
+      check();
     });
   }
 
