@@ -26854,6 +26854,30 @@
                         }
                       ]
                     }
+                  },
+                  "unitName": {
+                    "type": "object",
+                    "properties": {
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "before",
+                      "after"
+                    ]
                   }
                 },
                 "required": [
@@ -27086,6 +27110,38 @@
                         }
                       ]
                     },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -27184,6 +27240,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -27440,6 +27497,38 @@
                           }
                         ]
                       },
+                      "unitName": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "before": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "after": {
+                                "type": "string",
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "preInfo": {
                         "anyOf": [
                           {
@@ -27538,6 +27627,7 @@
                       "blocks",
                       "skippedSeries",
                       "instruments",
+                      "unitName",
                       "preInfo",
                       "postInfo",
                       "firmwareVersion",
@@ -27980,6 +28070,38 @@
                         }
                       ]
                     },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -28078,6 +28200,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -28333,6 +28456,38 @@
                         }
                       ]
                     },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -28526,6 +28681,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -29036,6 +29192,38 @@
                         }
                       ]
                     },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "preInfo": {
                       "anyOf": [
                         {
@@ -29134,6 +29322,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
