@@ -201,7 +201,7 @@ describe("CalibrationDefinitionDetail", () => {
     expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
   });
 
-  it("falls back to an unnamed account when the releaser has no name", async () => {
+  it("falls back to an unnamed account when the detail carries no releaser name", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
       body: { ...definition, ...RELEASED, releasedByName: undefined },
     });

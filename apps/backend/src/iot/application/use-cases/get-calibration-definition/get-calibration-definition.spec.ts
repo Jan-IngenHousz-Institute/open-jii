@@ -123,6 +123,7 @@ describe("GetCalibrationDefinitionUseCase", () => {
     assertSuccess(result);
     expect(result.value.isDraft).toBe(false);
     expect(result.value.releasedBy).toBe(releaserId);
+    expect(result.value.releasedByName).toBe("Unknown User");
   });
 
   it("reports a missing definition", async () => {
