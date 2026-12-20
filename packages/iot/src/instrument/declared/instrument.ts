@@ -1,6 +1,7 @@
 /** One class for every declared instrument: the declaration supplies its commands and limits. */
 import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
-import type { ITransportAdapter } from "../../transport/interface.ts";
+import { GENERIC_SERIAL_DEFAULTS } from "../../driver/generic/config.ts";
+import type { ITransportAdapter, SerialPortSettings } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
 import type { BenchInstrument } from "../interface.ts";
@@ -30,6 +31,9 @@ export class DeclaredBenchInstrument implements BenchInstrument {
   readonly setpoints: readonly DeclaredSetpoint[];
   readonly readings: readonly DeclaredReading[];
 
+  /** The declared baud rate, with 8 data bits, one stop bit and no parity. */
+  readonly serialSettings: SerialPortSettings;
+
   private transport: ITransportAdapter | undefined;
   private readonly log: Logger;
   private readonly identifyTimeoutMs: number;
@@ -46,6 +50,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     this.identityToken = declaration.identityText;
     this.setpoints = declaration.setpoints;
     this.readings = declaration.readings;
+    this.serialSettings = { ...GENERIC_SERIAL_DEFAULTS, baudRate: declaration.baudRate };
     this.log = logger ?? defaultLogger;
     this.identifyTimeoutMs = config?.identifyTimeoutMs ?? DEFAULT_IDENTIFY_TIMEOUT_MS;
     this.readTimeoutMs = config?.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS;

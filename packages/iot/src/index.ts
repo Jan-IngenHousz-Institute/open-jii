@@ -18,7 +18,12 @@ export {
   getDeviceTransportSupport,
   isTransportSupported,
 } from "./core/types.ts";
-export type { ITransportAdapter, TransportAdapterFactory } from "./transport/interface.ts";
+export type {
+  ITransportAdapter,
+  IReopenableTransportAdapter,
+  SerialPortSettings,
+  TransportAdapterFactory,
+} from "./transport/interface.ts";
 export type { IDeviceDriver, CommandResult, ExecuteOptions } from "./driver/driver-base.ts";
 export { DeviceDriver, DEFAULT_MAX_BUFFER_SIZE } from "./driver/driver-base.ts";
 export type { ICommandExecutor } from "./core/command-executor.ts";
@@ -150,11 +155,16 @@ export {
   BENCH_INSTRUMENTS,
   identifyBenchInstrument,
   benchInstrumentForHandshake,
+  declarationsForHandshake,
+  identifyDeclaredInstrument,
+  askPort,
 } from "./instrument/registry.ts";
 export type {
   BenchInstrumentFactory,
   BenchIdentification,
   BenchUnrecognised,
+  DeclaredIdentification,
+  DeclaredUnrecognised,
 } from "./instrument/registry.ts";
 
 // What a definition may declare, summarised from the registries that decide it.

@@ -20,5 +20,18 @@ export interface ITransportAdapter {
   disconnect(): Promise<void>;
 }
 
+/** What a serial port is opened at; data bits, stop bits and parity default to 8, 1 and none. */
+export interface SerialPortSettings {
+  baudRate: number;
+  dataBits?: 7 | 8;
+  stopBits?: 1 | 2;
+  parity?: "none" | "even" | "odd";
+}
+
+/** A serial transport that opens the port it holds again at other settings, without the operator picking it again. */
+export interface IReopenableTransportAdapter extends ITransportAdapter {
+  reopen(settings: SerialPortSettings): Promise<IReopenableTransportAdapter>;
+}
+
 /** Factory function type for creating transport adapters */
 export type TransportAdapterFactory = (deviceId: string) => Promise<ITransportAdapter>;

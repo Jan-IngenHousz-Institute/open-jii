@@ -382,6 +382,57 @@ describe("WebSerialAdapter", () => {
     });
   });
 
+  describe("reopen", () => {
+    it("closes the port and opens the same one at other settings", async () => {
+      const reader = createMockReader();
+      const writer = createMockWriter();
+      const port = createMockPort(reader, writer);
+      reader.read.mockImplementation(
+        () =>
+          new Promise(() => {
+            /* never resolves: waiting for data */
+          }),
+      );
+      const adapter = await WebSerialAdapter.connect(port as unknown as SerialPort);
+
+      const reopened = await adapter.reopen({
+        baudRate: 9600,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      });
+
+      expect(port.close).toHaveBeenCalledOnce();
+      expect(port.open).toHaveBeenLastCalledWith({
+        baudRate: 9600,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      });
+      expect(adapter.isConnected()).toBe(false);
+      expect(reopened.isConnected()).toBe(true);
+    });
+
+    it("opens a port that was already closed without closing it again", async () => {
+      const reader = createMockReader();
+      const writer = createMockWriter();
+      const port = createMockPort(reader, writer);
+      reader.read.mockImplementation(
+        () =>
+          new Promise(() => {
+            /* never resolves: waiting for data */
+          }),
+      );
+      const adapter = await WebSerialAdapter.connect(port as unknown as SerialPort);
+      await adapter.disconnect();
+
+      await adapter.reopen({ baudRate: 57600 });
+
+      expect(port.close).toHaveBeenCalledOnce();
+      expect(port.open).toHaveBeenLastCalledWith({ baudRate: 57600 });
+    });
+  });
+
   describe("requestAndConnect", () => {
     it("should throw when Web Serial is not supported", async () => {
       Object.defineProperty(globalThis, "navigator", {

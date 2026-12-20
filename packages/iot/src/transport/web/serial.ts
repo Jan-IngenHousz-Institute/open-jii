@@ -4,7 +4,7 @@
  */
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
-import type { ITransportAdapter } from "../interface.ts";
+import type { IReopenableTransportAdapter, SerialPortSettings } from "../interface.ts";
 
 // Web Serial API type declarations
 declare global {
@@ -52,7 +52,7 @@ interface SerialOptions {
  * Supported: Chrome, Edge, Opera (desktop only)
  * NOT supported: Mobile browsers, Firefox, Safari
  */
-export class WebSerialAdapter implements ITransportAdapter {
+export class WebSerialAdapter implements IReopenableTransportAdapter {
   private port: SerialPort | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
@@ -174,6 +174,19 @@ export class WebSerialAdapter implements ITransportAdapter {
 
     this.connected = false;
     this.statusCallback?.(false);
+  }
+
+  /** The same port at other settings: the browser cannot change a baud rate on an open port. */
+  async reopen(settings: SerialPortSettings): Promise<WebSerialAdapter> {
+    const port = this.port;
+    if (!port) {
+      throw new Error("Serial port was never opened");
+    }
+
+    if (this.connected) {
+      await this.disconnect();
+    }
+    return WebSerialAdapter.connect(port, settings, this.log);
   }
 
   /**

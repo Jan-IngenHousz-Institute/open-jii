@@ -1,9 +1,12 @@
 /** Matches a procedure's declared rig to what is plugged in, by identity reply. */
-import type { ITransportAdapter } from "../transport/interface.ts";
+import type { IReopenableTransportAdapter, ITransportAdapter } from "../transport/interface.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { CalitoolSpectralBoard } from "./calitool/instrument.ts";
+import { DECLARED_LINE_ENDINGS } from "./declared/declaration.ts";
+import type { BenchInstrumentDeclaration, DeclaredLineEnding } from "./declared/declaration.ts";
+import { DeclaredBenchInstrument } from "./declared/instrument.ts";
 import type { BenchInstrument } from "./interface.ts";
-import { identityMatches } from "./interface.ts";
+import { handshakeMatches, identityMatches } from "./interface.ts";
 import { KiprimDcSource } from "./kiprim/instrument.ts";
 import { MicroPythonParReference } from "./micropython-par/instrument.ts";
 import { MiniParReference } from "./minipar-reference/instrument.ts";
@@ -149,4 +152,112 @@ export function benchInstrumentForHandshake(handshake: string): BenchInstrument 
     }
   }
   return null;
+}
+
+/**
+ * The declarations a role may be bound to, chosen without touching hardware: those whose identity
+ * text carries the role's handshake, so a reply that carries the identity text carries it too.
+ */
+export function declarationsForHandshake<T extends BenchInstrumentDeclaration>(
+  declarations: readonly T[],
+  handshake: string,
+): T[] {
+  return declarations.filter((declaration) =>
+    handshakeMatches(declaration.identityText, handshake),
+  );
+}
+
+export interface DeclaredIdentification {
+  kind: "identified";
+  instrument: DeclaredBenchInstrument;
+  reply: string;
+
+  /** The port as reopened at the identified declaration's settings. */
+  transport: IReopenableTransportAdapter;
+}
+
+export interface DeclaredUnrecognised {
+  kind: "unrecognised";
+
+  /** The port as last reopened, for the caller to release. */
+  transport: IReopenableTransportAdapter;
+}
+
+/**
+ * Ask each candidate in turn on the port reopened at its own settings, stopping at the first
+ * whose reply carries its identity text. Kept out of identifyBenchInstrument, so a declared
+ * command reaches only the port of a role the declaration was chosen for.
+ */
+export async function identifyDeclaredInstrument(
+  transport: IReopenableTransportAdapter,
+  candidates: readonly BenchInstrumentDeclaration[],
+  logger?: Logger,
+): Promise<DeclaredIdentification | DeclaredUnrecognised> {
+  let port = transport;
+
+  for (const declaration of candidates) {
+    const instrument = new DeclaredBenchInstrument(declaration, undefined, logger);
+    port = await port.reopen(instrument.serialSettings);
+    await instrument.initialize(port);
+    try {
+      const reply = await instrument.identify();
+      if (identityMatches(instrument, reply)) {
+        return { kind: "identified", instrument, reply, transport: port };
+      }
+    } catch {
+      // A silent or malformed answer just means "not this one".
+    }
+    // Dropped, not destroyed: destroy() sends the safe command of an instrument that is not there.
+  }
+
+  return { kind: "unrecognised", transport: port };
+}
+
+/** Long enough for an instrument reset by the port opening to come back and answer. */
+const ASK_PORT_TIMEOUT_MS = 2_000;
+
+/** How long a port stays silent after a complete line before its answer counts as whole. */
+const ASK_PORT_QUIET_MS = 150;
+
+/**
+ * Send one command and keep every line the port answers, trimmed and without an echo of the
+ * command, until the port has gone quiet after a line or the time is up.
+ */
+export function askPort(
+  transport: ITransportAdapter,
+  command: string,
+  lineEnding: DeclaredLineEnding,
+): Promise<string[]> {
+  const sent = command.trim();
+  let heard = "";
+  const linesHeard = () =>
+    heard
+      .split(/\r\n|\r|\n/)
+      .slice(0, -1)
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && line !== sent);
+
+  return new Promise<string[]>((resolve, reject) => {
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      clearTimeout(deadline);
+      clearTimeout(quiet);
+      resolve(linesHeard());
+    };
+    const deadline = setTimeout(finish, ASK_PORT_TIMEOUT_MS);
+
+    transport.onDataReceived((data) => {
+      heard = (heard + data).slice(0, MAX_PROBE_TRANSCRIPT);
+      if (linesHeard().length > 0) {
+        clearTimeout(quiet);
+        quiet = setTimeout(finish, ASK_PORT_QUIET_MS);
+      }
+    });
+
+    transport.send(`${command}${DECLARED_LINE_ENDINGS[lineEnding]}`).catch((error: unknown) => {
+      clearTimeout(deadline);
+      clearTimeout(quiet);
+      reject(error instanceof Error ? error : new Error(String(error)));
+    });
+  });
 }
