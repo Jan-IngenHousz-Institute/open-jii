@@ -194,4 +194,42 @@ describe("CalibrationOperatorPrompt", () => {
 
     expect(resolve).toHaveBeenCalledWith("LOT-42");
   });
+
+  it("shows the name about to be written beside the unit's current one", async () => {
+    const resolve = vi.fn();
+    render(
+      <CalibrationOperatorPrompt
+        request={{
+          kind: "confirmName",
+          change: { name: "Ambit 07", current: "AmbitV003" },
+          resolve,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.prompt.confirmName")).toBeInTheDocument();
+    expect(screen.getByText("AmbitV003")).toBeInTheDocument();
+    expect(screen.getByText("Ambit 07")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.prompt.writeName" }));
+
+    expect(resolve).toHaveBeenCalledWith(true);
+  });
+
+  it("cancels the write from the name prompt", async () => {
+    const resolve = vi.fn();
+    render(
+      <CalibrationOperatorPrompt
+        request={{ kind: "confirmName", change: { name: "Ambit 07", current: undefined }, resolve }}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.prompt.nameNotReported")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "iot.calibration.prompt.cancelName" }),
+    );
+
+    expect(resolve).toHaveBeenCalledWith(false);
+  });
 });

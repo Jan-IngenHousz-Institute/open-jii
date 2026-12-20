@@ -58,15 +58,23 @@ const SERIAL = "A4:CF:12:AA:93:B0";
  * sends is kept so the test can assert the exact console traffic a bench
  * session produces.
  */
-function miniparConsole(readings: number[], calibratedPar = 398.1) {
+function miniparConsole(
+  readings: number[],
+  calibratedPar = 398.1,
+  /** What the unit keeps of a name it is sent; a faithful one keeps all of it. */
+  keepName = (name: string) => name,
+) {
   const sent: string[] = [];
   const queue = [...readings];
-  const stored = { slope: 1, intercept: 0 };
+  const stored = { slope: 1, intercept: 0, name: "Bench-7" };
   let deliver: ((data: string) => void) | undefined;
 
   function reply(line: string): string {
     const [command, value] = line.split(",");
     switch (command) {
+      case "set_name":
+        stored.name = keepName(line.slice(line.indexOf(",") + 1));
+        return `\n${stored.name}\n`;
       case "par_raw":
         return `\n${(queue.shift() ?? 0).toFixed(2)}\n`;
       case "par":
@@ -82,7 +90,7 @@ function miniparConsole(readings: number[], calibratedPar = 398.1) {
       case "hello":
         return "\nMiniPAR,1.03\n";
       case "get_name":
-        return "\nBench-7\n";
+        return `\n${stored.name}\n`;
       default:
         return "error:unknown_command\n";
     }
@@ -110,12 +118,12 @@ function miniparConsole(readings: number[], calibratedPar = 398.1) {
 const DEFINITION = createCalibrationDefinition({ id: DEFINITION_ID, family: "minipar" });
 
 /** The boot dump in the firmware's shape, carrying what the unit holds by then. */
-function ambitBootDump(stored: { spec: number; act: number }): string {
+function ambitBootDump(stored: { spec: number; act: number; name: string }): string {
   return [
     "rst:0x1 boot:0x13",
     "Calibration: ADPD: 1021\t987\t1103\t954\t1200\t1015",
     "Calibration: Act_50:983\tAct_100:2032\tAct_150:3121\tAct_200:4174\tAct_250:5233",
-    `Calibration: Name:Ambit 01\tActinic:${stored.act.toFixed(6)}\tSpec:${stored.spec.toFixed(6)}` +
+    `Calibration: Name:${stored.name}\tActinic:${stored.act.toFixed(6)}\tSpec:${stored.spec.toFixed(6)}` +
       "\tEmit:0.991000\tSun:1.000000\tTemp_offset:-0.350000\tTemp_slope:1.002000",
     `MLX: ${Array.from({ length: 14 }, (_, index) => 100 + index).join("\t")}\t`,
     "FW: MAC:f5e4d3c2b1a0\tSize:1245184\tDate:Mar  5 2026",
@@ -138,7 +146,7 @@ interface AmbitConsoleOptions {
  */
 function ambitConsole({ restarts = [], refusesSpec = false }: AmbitConsoleOptions = {}) {
   const sent: string[] = [];
-  const stored = { spec: 1, act: 1 };
+  const stored = { spec: 1, act: 1, name: "Ambit 01" };
   const scripted = [...restarts];
   let deliver: ((data: string) => void) | undefined;
 
@@ -154,6 +162,10 @@ function ambitConsole({ restarts = [], refusesSpec = false }: AmbitConsoleOption
       case "set_spec":
         if (refusesSpec) return "Spec out of range\n";
         stored.spec = Number(value);
+        return "";
+      // Silent, and only in the dump once the unit restarts.
+      case "set_name":
+        stored.name = line.slice(line.indexOf(",") + 1);
         return "";
       default:
         return "BAD COMMAND\n";
@@ -247,6 +259,24 @@ const AUTOMATED_DEFINITION = createCalibrationDefinition({
     ],
   },
 });
+
+/** The name step on its own, the way the seeded Ambit calibration opens. */
+function namingDefinition(family: "minipar" | "ambit") {
+  return createCalibrationDefinition({
+    id: DEFINITION_ID,
+    family,
+    captureProcedure: {
+      instruments: [{ role: "dut" }],
+      steps: [
+        {
+          kind: "read",
+          series: "unit_name",
+          read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+        },
+      ],
+    },
+  });
+}
 
 type Connections = ReturnType<typeof useIotConnections>;
 
@@ -1314,6 +1344,77 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       vi.useRealTimers();
     });
 
+    // The Connect restart already printed the name the unit holds; only the readback costs another.
+    it("shows the name the Connect restart read and restarts once more to read the new one back", async () => {
+      server.mount(contract.iot.getCalibrationDefinition, { body: namingDefinition("ambit") });
+      const console = await attachAmbit();
+      const { createSpy } = mountAmbitSession();
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="ambit"
+          deviceName="Ambit 07"
+          presetDefinitionId={DEFINITION_ID}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.connect.restartRead", {}, { timeout: 5_000 }),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      const question = await screen.findByText("iot.calibration.prompt.confirmName");
+      const prompt = within(question.parentElement ?? question);
+      expect(prompt.getByText("Ambit 01")).toBeInTheDocument();
+      expect(prompt.getByText("Ambit 07")).toBeInTheDocument();
+      expect(restartsIn(console.sent)).toBe(1);
+
+      await userEvent.click(
+        prompt.getByRole("button", { name: "iot.calibration.prompt.writeName" }),
+      );
+      await waitFor(() => expect(createSpy.called).toBe(true), { timeout: 5_000 });
+
+      expect(createSpy.body).toMatchObject({
+        unitName: { before: "Ambit 01", after: "Ambit 07" },
+        payload: { unit_name: [{ name: "Ambit 07" }] },
+      });
+      expect(consoleTraffic(console.sent)).toEqual([
+        "reboot",
+        "get_spec_cal",
+        "set_name,Ambit 07",
+        "reboot",
+      ]);
+    });
+
+    it.each([
+      ["takes a name at the Ambit's 14 characters", "Ambit 07 row 3", false],
+      ["refuses one a character over", "Ambit 07 row 3b", true],
+    ])("%s", async (_case, deviceName, isRefused) => {
+      server.mount(contract.iot.getCalibrationDefinition, { body: namingDefinition("ambit") });
+      await attachAmbit();
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="ambit"
+          deviceName={deviceName}
+          presetDefinitionId={DEFINITION_ID}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.connect.restartRead", {}, { timeout: 5_000 }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("iot.calibration.connect.name.tooLong", { exact: false }) !== null,
+      ).toBe(isRefused);
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toHaveProperty(
+        "disabled",
+        isRefused,
+      );
+    });
+
     it("records the unit before the session and after the write, restarting it once for each", async () => {
       const console = await attachAmbit();
       const { createSpy, reportSpy } = mountAmbitSession();
@@ -1483,6 +1584,143 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   // A sitting binds the rig once and passes many units through it, so it neither asks which
   // device is coming nor decides anything between them.
+  describe("a procedure that writes the device's name", () => {
+    function renderNamingWizard(deviceName: string | null) {
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          deviceName={deviceName}
+          presetDefinitionId={DEFINITION_ID}
+          onClose={vi.fn()}
+        />,
+      );
+    }
+
+    function mountRun() {
+      return server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+    }
+
+    async function startRun() {
+      await screen.findByText("iot.calibration.connect.connected");
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+    }
+
+    beforeEach(() => {
+      server.mount(contract.iot.getCalibrationDefinition, { body: namingDefinition("minipar") });
+    });
+
+    it("writes the record's name once the operator confirms it over the unit's own, and records both", async () => {
+      const console = attachMiniPar([]);
+      const createSpy = mountRun();
+      renderNamingWizard("Greenhouse PAR 7");
+
+      await startRun();
+
+      expect(await screen.findByText("iot.calibration.prompt.confirmName")).toBeInTheDocument();
+      expect(screen.getByText("Bench-7")).toBeInTheDocument();
+      expect(screen.getByText("Greenhouse PAR 7")).toBeInTheDocument();
+      expect(console.sent).toEqual(["get_name"]);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "iot.calibration.prompt.writeName" }),
+      );
+
+      await waitFor(() => expect(createSpy.called).toBe(true));
+      expect(createSpy.body).toMatchObject({
+        payload: { unit_name: [{ name: "Greenhouse PAR 7" }] },
+        unitName: { before: "Bench-7", after: "Greenhouse PAR 7" },
+      });
+      expect(console.sent).toEqual(["get_name", "set_name,Greenhouse PAR 7", "get_name"]);
+    });
+
+    it("ends the run without writing when the operator cancels the name", async () => {
+      const console = attachMiniPar([]);
+      const createSpy = mountRun();
+      renderNamingWizard("Greenhouse PAR 7");
+
+      await startRun();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.cancelName" }),
+      );
+
+      expect(await screen.findByText("iot.calibration.capture.aborted")).toBeInTheDocument();
+      expect(console.sent).toEqual(["get_name"]);
+      expect(createSpy.called).toBe(false);
+    });
+
+    it("fails the step with both names when the unit reads back another", async () => {
+      const console = miniparConsole([], 398.1, (name) => name.slice(0, 10));
+      const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+      driver.initialize(console.transport);
+      mountConnections({
+        connections: [
+          {
+            id: "conn-1",
+            label: "MiniPAR",
+            family: "minipar",
+            identity: { family: "minipar", raw: {} },
+            driver,
+          },
+        ],
+      });
+      const createSpy = mountRun();
+      renderNamingWizard("Greenhouse PAR 7");
+
+      await startRun();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.writeName" }),
+      );
+
+      expect(
+        await screen.findByText("errors.reason.UNIT_NAME_MISMATCH:Greenhouse PAR 7:Greenhouse"),
+      ).toBeInTheDocument();
+      expect(createSpy.called).toBe(false);
+    });
+
+    // Refused before Next, so not even the unit's current name is asked for.
+    it.each([
+      ["no name in its record", null, "missing"],
+      ["a comma in its name", "Bench,7", "comma"],
+      ["a name a character over the MiniPAR's 19", "Greenhouse PAR 7 row", "tooLong"],
+    ])(
+      "refuses a device with %s at Connect, sends nothing, and points at its page",
+      async (_case, deviceName, rule) => {
+        const console = attachMiniPar([]);
+        renderNamingWizard(deviceName);
+
+        expect(
+          await screen.findByText(`iot.calibration.connect.name.${rule}`, { exact: false }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "iot.calibration.connect.name.openDevice" }),
+        ).toHaveAttribute("href", `/en-US/platform/devices/${DEVICE_ID}`);
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        expect(console.sent).toEqual([]);
+      },
+    );
+
+    it("takes a name at the MiniPAR's 19 characters", async () => {
+      attachMiniPar([]);
+      renderNamingWizard("Greenhouse PAR 7 ro");
+
+      await screen.findByText("iot.calibration.connect.connected");
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      expect(
+        screen.queryByRole("link", { name: "iot.calibration.connect.name.openDevice" }),
+      ).toBeNull();
+    });
+  });
+
   describe("a sitting, with no device named up front", () => {
     const REGISTERED = createIotDevice({
       deviceType: "minipar",
@@ -1615,6 +1853,36 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
       expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
       expect(screen.getByText("iot.calibration.sitting.recordedOf")).toBeInTheDocument();
+    });
+
+    // The unit calls itself what another device in the fleet is named; the run still goes to
+    // the device the operator chose, and takes that device's name.
+    it("records the run against the device chosen, whatever name the unit holds", async () => {
+      const chosen = createIotDevice({ deviceType: "minipar", name: "Greenhouse PAR 7" });
+      const namesake = createIotDevice({ deviceType: "minipar", name: "Bench-7" });
+      server.mount(contract.iot.listIotDevices, { body: [namesake, chosen] });
+      server.mount(contract.iot.getCalibrationDefinition, { body: namingDefinition("minipar") });
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: chosen.id, definitionId: DEFINITION_ID }),
+      });
+      const console = attachMiniPar([]);
+      renderSitting();
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await userEvent.click(await screen.findByRole("radio", { name: /Greenhouse PAR 7/ }));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.writeName" }),
+      );
+
+      await waitFor(() => expect(createSpy.called).toBe(true));
+      expect(createSpy.params.deviceId).toBe(chosen.id);
+      expect(createSpy.body).toMatchObject({
+        unitName: { before: "Bench-7", after: "Greenhouse PAR 7" },
+      });
+      expect(console.sent).toContain("set_name,Greenhouse PAR 7");
     });
 
     // Picking off the wrong side of the table is as easy by hand as by port, and only

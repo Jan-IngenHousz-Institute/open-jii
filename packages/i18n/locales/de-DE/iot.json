@@ -818,6 +818,10 @@
         "instrumentMissing": "Nicht verbunden",
         "instrumentSerial": "Seriennummer {{serial}}",
         "instrumentAccepted": "Von Hand für diese Rolle akzeptiert",
+        "unitName": "Name auf dem Gerät",
+        "unitNameBefore": "Vor dem Schreiben",
+        "unitNameAfter": "Nach dem Schreiben zurückgelesen",
+        "unitNameNone": "Keiner gemeldet",
         "deviceState": "Gerätezustand",
         "infoBefore": "Vor der Sitzung",
         "infoAfter": "Nach dem Schreiben",
@@ -893,7 +897,16 @@
         "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
         "restartFailed": "Der Ambit hat nach dem Neustart nicht wieder geantwortet: {{message}}",
         "restartRetry": "Neu starten und erneut lesen",
-        "unitNamed": "Meldet {{serial}}"
+        "unitNamed": "Meldet {{serial}}",
+        "name": {
+          "missing": "Dieses Gerät hat in seinem Datensatz keinen Namen. Das Verfahren schreibt den Namen auf das Gerät, daher kann der Lauf erst starten, wenn es einen hat.",
+          "lineBreak": "Der Name dieses Geräts enthält einen Zeilenumbruch, der den Befehl an das Gerät vorzeitig beenden würde. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "notPrintable": "Der Name dieses Geräts enthält ein Zeichen außerhalb einfacher ASCII-Buchstaben, Ziffern, Satzzeichen und Leerzeichen. Das Gerät kann es nicht speichern, daher kann der Lauf erst starten, wenn der Name geändert ist.",
+          "comma": "Der Name dieses Geräts enthält ein Komma, das das Gerät als Beginn eines weiteren Befehls liest. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "edgeSpace": "Der Name dieses Geräts beginnt oder endet mit einem Leerzeichen, das das Gerät verwirft. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "tooLong": "Der Name dieses Geräts ist länger als die {{max}} Zeichen, die das Gerät behält. Der Lauf kann erst starten, wenn der Name gekürzt ist.",
+          "openDevice": "Namen auf der Geräteseite ändern"
+        }
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",
@@ -907,7 +920,13 @@
         "confirmReading": "Diesen Messwert übernehmen?",
         "confirmReadingAt": "Messwert bei {{stimulus}} übernehmen?",
         "keepReading": "Übernehmen",
-        "retakeReading": "Erneut messen"
+        "retakeReading": "Erneut messen",
+        "confirmName": "Den Namen aus dem Datensatz auf das angeschlossene Gerät schreiben?",
+        "nameCurrent": "Jetzt auf dem Gerät",
+        "nameNew": "Aus dem Datensatz des Geräts",
+        "nameNotReported": "Nicht gemeldet",
+        "writeName": "Namen schreiben",
+        "cancelName": "Lauf abbrechen"
       },
       "capture": {
         "step": "Schritt {{index}} von {{total}}: {{description}}",

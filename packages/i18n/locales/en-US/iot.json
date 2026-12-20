@@ -818,6 +818,10 @@
         "instrumentMissing": "Not connected",
         "instrumentSerial": "Serial {{serial}}",
         "instrumentAccepted": "Accepted for this role by hand",
+        "unitName": "Name on the unit",
+        "unitNameBefore": "Before the write",
+        "unitNameAfter": "Read back after the write",
+        "unitNameNone": "None reported",
         "deviceState": "Device state",
         "infoBefore": "Before the session",
         "infoAfter": "After the write",
@@ -893,7 +897,16 @@
         "restartIncomplete": "Part of the Ambit's configuration could not be read. The record keeps what was read and marks it incomplete.",
         "restartFailed": "The Ambit did not come back after restarting: {{message}}",
         "restartRetry": "Restart and read again",
-        "unitNamed": "Reports {{serial}}"
+        "unitNamed": "Reports {{serial}}",
+        "name": {
+          "missing": "This device has no name in its record. The procedure writes the name onto the unit, so the run cannot start until it has one.",
+          "lineBreak": "This device's name contains a line break, which would end the command to the unit early. The run cannot start until the name is changed.",
+          "notPrintable": "This device's name contains a character other than plain ASCII letters, digits, punctuation and spaces. The unit cannot store it, so the run cannot start until the name is changed.",
+          "comma": "This device's name contains a comma, which the unit reads as the start of another command. The run cannot start until the name is changed.",
+          "edgeSpace": "This device's name starts or ends with a space, which the unit drops. The run cannot start until the name is changed.",
+          "tooLong": "This device's name is longer than the {{max}} characters the unit keeps. The run cannot start until the name is shortened.",
+          "openDevice": "Change the name on the device page"
+        }
       },
       "prompt": {
         "confirmLabel": "Type {{token}} to continue",
@@ -907,7 +920,13 @@
         "confirmReading": "Keep this reading?",
         "confirmReadingAt": "Keep this reading at {{stimulus}}?",
         "keepReading": "Keep",
-        "retakeReading": "Take it again"
+        "retakeReading": "Take it again",
+        "confirmName": "Write this device's name onto the unit?",
+        "nameCurrent": "On the unit now",
+        "nameNew": "From the device's record",
+        "nameNotReported": "Not reported",
+        "writeName": "Write the name",
+        "cancelName": "Cancel the run"
       },
       "capture": {
         "step": "Step {{index}} of {{total}}: {{description}}",

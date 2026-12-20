@@ -1147,7 +1147,8 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "UNIT_NAME_MISMATCH": "Het exemplaar las de naam {{unitName}} terug, maar dit apparaat staat geregistreerd als {{registeredName}}."
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",

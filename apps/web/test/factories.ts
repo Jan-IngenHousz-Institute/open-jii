@@ -1491,6 +1491,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     },
     skippedSeries: null,
     instruments: null,
+    unitName: null,
     preInfo: null,
     postInfo: null,
     firmwareVersion: "1.03",

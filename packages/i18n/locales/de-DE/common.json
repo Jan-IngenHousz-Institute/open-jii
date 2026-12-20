@@ -1147,7 +1147,8 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "UNIT_NAME_MISMATCH": "Das Gerät meldete nach dem Schreiben den Namen {{unitName}}, registriert ist dieses Gerät aber als {{registeredName}}."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

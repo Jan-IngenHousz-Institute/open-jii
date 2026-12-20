@@ -3,10 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { CaptureProcedure, IDeviceDriver, ITransportAdapter } from "@repo/iot";
 import {
+  AmbitDriver,
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MINIPAR_COMMANDS,
   MicroPythonParReference,
+  MiniParDriver,
   MiniParReference,
 } from "@repo/iot";
 
@@ -347,6 +349,24 @@ describe("useCalibrationRig", () => {
 
       expect(result.current.bindings.dut?.read).toBe(minipar);
       expect(result.current.bindings.dut?.setpoint).toBeUndefined();
+    });
+
+    // The name write's limits and readback are the family driver's own.
+    it.each([
+      ["an Ambit", new AmbitDriver(), 14],
+      ["a MiniPAR", new MiniParDriver(), 19],
+    ])("binds %s's name with its family's limit", (_family, driver, maxLength) => {
+      const { result } = renderHook(() => useCalibrationRig(PROCEDURE, driver));
+
+      expect(result.current.bindings.dut?.name?.maxLength).toBe(maxLength);
+    });
+
+    it("binds no name for a family that takes none", () => {
+      const { driver } = fakeAmbit();
+
+      const { result } = renderHook(() => useCalibrationRig(PROCEDURE, driver));
+
+      expect(result.current.bindings.dut?.name).toBeUndefined();
     });
 
     it("binds nothing while no device is connected", () => {

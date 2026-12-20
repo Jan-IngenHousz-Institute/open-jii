@@ -28,6 +28,7 @@ import { CalibrationAmbitSnapshot } from "./calibration-ambit-snapshot";
 import { CalibrationRunInstruments } from "./calibration-run-instruments";
 import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
+import { CalibrationRunUnitName } from "./calibration-run-unit-name";
 import { CalibrationWriteRecord } from "./calibration-write-record";
 
 interface CalibrationRunDetailProps {
@@ -280,6 +281,8 @@ export function CalibrationRunDetail({
         )}
 
         {hasInstruments && <CalibrationRunInstruments instruments={instruments} />}
+
+        {run.unitName !== null && <CalibrationRunUnitName unitName={run.unitName} />}
 
         {hasInfo && (
           <PanelCard title={t("iot.calibration.run.deviceState")}>

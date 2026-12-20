@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import type { OperatorPort, OperatorReading, PromptNext } from "@repo/iot";
+import type { NameChange, OperatorPort, OperatorReading, PromptNext } from "@repo/iot";
 
 export type OperatorRequest =
   | {
@@ -25,6 +25,11 @@ export type OperatorRequest =
       reading: OperatorReading;
       resolve: (kept: boolean) => void;
       reject: (reason: Error) => void;
+    }
+  | {
+      kind: "confirmName";
+      change: NameChange;
+      resolve: (accepted: boolean) => void;
     };
 
 /** Bridges the interpreter's operator port to React state; only one request is ever open. */
@@ -90,16 +95,29 @@ export function useCalibrationOperator() {
           pendingRef.current = request;
           setPending(request);
         }),
+      confirmName: (change) =>
+        new Promise<boolean>((resolve) => {
+          const request: OperatorRequest = {
+            kind: "confirmName",
+            change,
+            resolve: (accepted) => {
+              settle();
+              resolve(accepted);
+            },
+          };
+          pendingRef.current = request;
+          setPending(request);
+        }),
     }),
     [settle],
   );
 
-  // Leaving mid-prompt: an open acknowledge is declined and anything awaiting an answer
+  // Leaving mid-prompt: an open question is declined and anything awaiting an answer
   // fails, so the run aborts either way rather than capturing with nobody at the bench.
   const cancel = useCallback(() => {
     const request = pendingRef.current;
     if (!request) return;
-    if (request.kind === "acknowledge") {
+    if (request.kind === "acknowledge" || request.kind === "confirmName") {
       request.resolve(false);
     } else {
       request.reject(new Error("The operator left the bench before answering"));

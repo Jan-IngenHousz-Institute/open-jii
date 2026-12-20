@@ -818,6 +818,10 @@
         "instrumentMissing": "Niet verbonden",
         "instrumentSerial": "Serienummer {{serial}}",
         "instrumentAccepted": "Handmatig geaccepteerd voor deze rol",
+        "unitName": "Naam op het exemplaar",
+        "unitNameBefore": "Vóór het schrijven",
+        "unitNameAfter": "Teruggelezen na het schrijven",
+        "unitNameNone": "Geen gemeld",
         "deviceState": "Apparaatstatus",
         "infoBefore": "Voor de sessie",
         "infoAfter": "Na het schrijven",
@@ -893,7 +897,16 @@
         "restartIncomplete": "Een deel van de configuratie van de Ambit kon niet worden gelezen. Het record bewaart wat wel is gelezen en markeert het als onvolledig.",
         "restartFailed": "De Ambit kwam niet terug na het opnieuw opstarten: {{message}}",
         "restartRetry": "Opnieuw opstarten en lezen",
-        "unitNamed": "Meldt {{serial}}"
+        "unitNamed": "Meldt {{serial}}",
+        "name": {
+          "missing": "Dit apparaat heeft geen naam in zijn record. De procedure schrijft de naam op het exemplaar, dus de run kan pas starten als het er een heeft.",
+          "lineBreak": "De naam van dit apparaat bevat een regeleinde, waardoor de opdracht aan het exemplaar te vroeg zou eindigen. De run kan pas starten als de naam is aangepast.",
+          "notPrintable": "De naam van dit apparaat bevat een teken buiten gewone ASCII-letters, cijfers, leestekens en spaties. Het exemplaar kan dat niet opslaan, dus de run kan pas starten als de naam is aangepast.",
+          "comma": "De naam van dit apparaat bevat een komma, die het exemplaar leest als het begin van een volgende opdracht. De run kan pas starten als de naam is aangepast.",
+          "edgeSpace": "De naam van dit apparaat begint of eindigt met een spatie, die het exemplaar laat vallen. De run kan pas starten als de naam is aangepast.",
+          "tooLong": "De naam van dit apparaat is langer dan de {{max}} tekens die het exemplaar bewaart. De run kan pas starten als de naam is ingekort.",
+          "openDevice": "Naam wijzigen op de apparaatpagina"
+        }
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",
@@ -907,7 +920,13 @@
         "confirmReading": "Deze meting behouden?",
         "confirmReadingAt": "Meting bij {{stimulus}} behouden?",
         "keepReading": "Behouden",
-        "retakeReading": "Opnieuw meten"
+        "retakeReading": "Opnieuw meten",
+        "confirmName": "De naam van dit apparaat op het exemplaar schrijven?",
+        "nameCurrent": "Nu op het exemplaar",
+        "nameNew": "Uit het record van het apparaat",
+        "nameNotReported": "Niet gemeld",
+        "writeName": "Naam schrijven",
+        "cancelName": "Run annuleren"
       },
       "capture": {
         "step": "Stap {{index}} van {{total}}: {{description}}",

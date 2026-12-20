@@ -8,7 +8,7 @@ import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 
-import { describeApiError, parseApiError } from "./apiError";
+import { describeApiError, describeReason, parseApiError } from "./apiError";
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -145,6 +145,30 @@ describe("describeApiError", () => {
       kind: "message",
       text: "Port closed",
     });
+  });
+});
+
+// The bench raises a reason code of its own when a unit reads back another name.
+describe("describeReason", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads a code the bench raised as the code's sentence", () => {
+    const names = { registeredName: "Ambit 07", unitName: "Ambit 0" };
+
+    expect(describeReason("UNIT_NAME_MISMATCH", names, translate())).toEqual({
+      kind: "reason",
+      text: "errors.reason.UNIT_NAME_MISMATCH:Ambit 07:Ambit 0",
+    });
+  });
+
+  it("reads nothing for no code, an unlisted code, or values that do not parse", () => {
+    const t = translate();
+
+    expect(describeReason(undefined, {}, t)).toBeUndefined();
+    expect(describeReason("BAD_REQUEST", {}, t)).toBeUndefined();
+    expect(describeReason("UNIT_NAME_MISMATCH", { registeredName: "Ambit 07" }, t)).toBeUndefined();
   });
 });
 

@@ -80,14 +80,33 @@ export function describeApiError(
 ): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
-    if (values.success) {
-      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
-    }
+  const reason = describeReason(parsed?.code, parsed?.details, t);
+  if (reason !== undefined) {
+    return reason;
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/**
+ * The sentence for a code `REASON_CODES` lists, with values its schema accepts, wherever the
+ * code was raised: by the server, or by the bench itself. Undefined for anything else.
+ */
+export function describeReason(
+  code: string | undefined,
+  details: unknown,
+  t: ReturnType<typeof useTranslation>["t"],
+): ApiErrorText | undefined {
+  if (code === undefined || !isReasonCode(code)) {
+    return undefined;
+  }
+
+  const values = REASON_CODES[code].safeParse(details);
+  if (!values.success) {
+    return undefined;
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return { kind: "reason", text: t(key, values.data) };
 }
