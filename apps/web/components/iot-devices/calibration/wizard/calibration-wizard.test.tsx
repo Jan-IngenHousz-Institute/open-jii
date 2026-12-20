@@ -1511,7 +1511,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   // The check runs whether or not the write's own report landed, so the retry carries both.
   it("retries a failed report of a checked write under the write's own id, with the check", async () => {
-    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION_WITH_CHECK });
+    mountProcedure(DEFINITION_WITH_CHECK);
     attachMiniPar([420, 150, 8.33]);
     server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -1644,7 +1644,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     }
 
     beforeEach(() => {
-      server.mount(contract.iot.getCalibrationDefinition, { body: AMBIT_DEFINITION });
+      mountProcedure(AMBIT_DEFINITION);
     });
 
     afterEach(() => {
@@ -1871,6 +1871,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
       );
 
       // Version 1's check: the operator's reference beside the calibrated read.
