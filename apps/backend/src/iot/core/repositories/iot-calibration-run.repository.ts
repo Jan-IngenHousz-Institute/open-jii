@@ -19,6 +19,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   and,
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   desc,
@@ -133,11 +134,11 @@ export class IotCalibrationRunRepository {
   async listByDevice(deviceId: string): Promise<Result<CalibrationRunSummaryDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
-        .select({ run: runSummaryColumns, definitionVersion: calibrationDefinitions.version })
+        .select({ run: runSummaryColumns, definitionVersion: calibrationDefinitionVersions.version })
         .from(calibrationRuns)
-        .innerJoin(
-          calibrationDefinitions,
-          eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+        .leftJoin(
+          calibrationDefinitionVersions,
+          eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
         )
         .where(eq(calibrationRuns.deviceId, deviceId))
         .orderBy(desc(calibrationRuns.createdAt));
@@ -279,12 +280,12 @@ export class IotCalibrationRunRepository {
     return this.database
       .select({
         run: calibrationRuns,
-        definitionVersion: calibrationDefinitions.version,
+        definitionVersion: calibrationDefinitionVersions.version,
       })
       .from(calibrationRuns)
-      .innerJoin(
-        calibrationDefinitions,
-        eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+      .leftJoin(
+        calibrationDefinitionVersions,
+        eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
       );
   }
 
@@ -296,7 +297,7 @@ export class IotCalibrationRunRepository {
   /** jsonb columns come back untyped; the contract schemas are the narrowing gate. */
   private parseRun(row: {
     run: typeof calibrationRuns.$inferSelect;
-    definitionVersion: number;
+    definitionVersion: number | null;
   }): CalibrationRunWithVersionDto {
     return {
       ...row.run,

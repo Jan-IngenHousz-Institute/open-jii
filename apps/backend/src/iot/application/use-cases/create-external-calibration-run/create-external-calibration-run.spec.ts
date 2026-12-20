@@ -107,6 +107,39 @@ describe("CreateExternalCalibrationRunUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  // A bench tool drives the unit with its own drivers, so no version's range applies to it.
+  it("records a released version for firmware outside its range", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitionRepository.update(definitionId, { maxFirmwareVersion: "1.1.4" }));
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit({ firmwareVersion: "2.0.0" });
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+  });
+
+  // New version makes the calibration a draft again, and the intake follows part 1's rule.
+  it("records a test run checked against the draft once a new version is open", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    assertSuccess(
+      await definitionRepository.update(definitionId, {
+        outputSchema: { blocks: { par: { gain: { type: "number" } } } },
+      }),
+    );
+
+    const result = await submit({
+      blocks: { par: { status: "computed", coefficients: { gain: 2 } } },
+    });
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBeNull();
+    expect(result.value.definitionVersion).toBeNull();
   });
 
   it("re-validates submitted blocks against the definition's bounds", async () => {

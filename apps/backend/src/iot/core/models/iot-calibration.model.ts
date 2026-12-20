@@ -87,8 +87,8 @@ export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & Calibra
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
 
-/** Run row plus the version of the definition that produced it (join-derived). */
-export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number };
+/** Run row plus the number of the version it recorded (join-derived); null for a test run. */
+export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number | null };
 
 /** A run as a list shows it: the readings stay with the single run, which is the only place the wire carries them. */
 export type CalibrationRunSummaryDto = Omit<CalibrationRunWithVersionDto, "payload">;

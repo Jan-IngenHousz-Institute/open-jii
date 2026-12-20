@@ -938,6 +938,7 @@ export class TestHarness {
         script: definition.script,
         outputSchema: definition.outputSchema,
         minFirmwareVersion: definition.minFirmwareVersion,
+        maxFirmwareVersion: definition.maxFirmwareVersion,
         createdBy: releasedBy,
       })
       .returning();

@@ -50,7 +50,6 @@ export class ApproveCalibrationRunUseCase {
       return failure(AppError.badRequest("Only a computed run can be approved"));
     }
 
-    // Re-validated at the gate: the bounds are what a coefficient is about to be trusted against.
     const definition = await this.definitionRepository.findById(run.value.definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
@@ -60,7 +59,8 @@ export class ApproveCalibrationRunUseCase {
     }
 
     // A test run tried a draft that may still change, so nothing may rely on it.
-    const isTestRun = run.value.definitionVersionId === null;
+    const versionId = run.value.definitionVersionId;
+    const isTestRun = versionId === null;
     if (isTestRun) {
       return failure(
         AppError.reason(
@@ -71,7 +71,17 @@ export class ApproveCalibrationRunUseCase {
       );
     }
 
-    const violations = validateCalibrationBlocks(run.value.blocks, definition.value.outputSchema);
+    // Re-validated at the gate against the version the run ran, not a newer one released or
+    // drafted since: its bounds are what a coefficient is about to be trusted against.
+    const version = await this.definitionRepository.findVersionById(versionId);
+    if (version.isFailure()) {
+      return failure(version.error);
+    }
+    if (!version.value) {
+      return failure(AppError.notFound("Calibration version not found"));
+    }
+
+    const violations = validateCalibrationBlocks(run.value.blocks, version.value.outputSchema);
     if (violations.length > 0) {
       return failure(
         AppError.badRequest(`Run blocks fail the output schema: ${violations.join("; ")}`),

@@ -82,7 +82,14 @@ export class CreateExternalCalibrationRunUseCase {
       );
     }
 
-    const violations = validateCalibrationBlocks(body.blocks, definition.value.outputSchema);
+    // A run of a draft is a test run: it records no version and can never be approved.
+    const release = await this.definitionRepository.findCurrentRelease(body.definitionId);
+    if (release.isFailure()) {
+      return failure(release.error);
+    }
+
+    const outputSchema = release.value?.outputSchema ?? definition.value.outputSchema;
+    const violations = validateCalibrationBlocks(body.blocks, outputSchema);
     if (violations.length > 0) {
       return failure(
         AppError.badRequest(`Submitted blocks failed validation: ${violations.join("; ")}`),
@@ -90,12 +97,6 @@ export class CreateExternalCalibrationRunUseCase {
     }
     if (!hasComputedBlock(body.blocks)) {
       return failure(AppError.badRequest("No submitted block produced coefficients"));
-    }
-
-    // A run of a draft is a test run: it records no version and can never be approved.
-    const release = await this.definitionRepository.findCurrentRelease(body.definitionId);
-    if (release.isFailure()) {
-      return failure(release.error);
     }
 
     const run = await this.runRepository.create({

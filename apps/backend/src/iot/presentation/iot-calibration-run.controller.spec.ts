@@ -182,6 +182,48 @@ describe("IotCalibrationRunController", () => {
           details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
         });
       });
+
+      it("returns 400 FIRMWARE_OUT_OF_RANGE for firmware past the named version's newest", async () => {
+        const ranged = (
+          await createDefinition({ ...DEFINITION_BODY, maxFirmwareVersion: "1.05" })
+        ).body.id;
+        await releaseDefinition(ranged);
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+          .withAuth(userId)
+          .send({ definitionId: ranged, definitionVersion: 1, payload: PAYLOAD, firmwareVersion: "1.06" })
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body.data).toEqual({
+          code: "FIRMWARE_OUT_OF_RANGE",
+          details: {
+            firmwareVersion: "1.06",
+            ranges: [{ version: 1, minFirmwareVersion: null, maxFirmwareVersion: "1.05" }],
+          },
+        });
+      });
+    });
+
+    // Calibrate on a device keeps running version 1 while version 2 is a draft.
+    it("records the version a run names while a new version is open as a draft (201)", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, { definitionId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.OK);
+
+      const numbered: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD })
+        .expect(StatusCodes.CREATED);
+      const unnumbered = await createRun(definitionId);
+
+      expect(numbered.body).toMatchObject({ definitionVersion: 1, status: "computed" });
+      expect(numbered.body.definitionVersionId).not.toBeNull();
+      expect(unnumbered.body).toMatchObject({ definitionVersion: null, definitionVersionId: null });
+      await approveRun(numbered.body.id);
     });
 
     // An external bench brings its own blocks; the platform records them

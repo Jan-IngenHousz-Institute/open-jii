@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { CalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, eq } from "@repo/database";
 
 import {
@@ -64,7 +65,12 @@ describe("CreateCalibrationRunUseCase", () => {
   // sends and how it maps what comes back onto the run.
   let awsPort: AwsPort;
   let sandboxResult: Awaited<ReturnType<AwsPort["invokeLambda"]>>;
-  let sentEvent: { series?: unknown; params?: unknown } | null;
+  let sentEvent: {
+    series?: unknown;
+    params?: unknown;
+    script?: unknown;
+    outputSchema?: unknown;
+  } | null;
 
   const createDefinition = async (overrides: Record<string, unknown> = {}) => {
     const definition = await definitionRepository.create(
@@ -150,6 +156,99 @@ describe("CreateCalibrationRunUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+    expect(sentEvent).toMatchObject({ script: "submit({})", outputSchema: OUTPUT_SCHEMA });
+  });
+
+  // Version 2 is a draft that renames the captured series and changes the script and schema,
+  // while Calibrate on a device keeps running version 1.
+  describe("with a new version open as a draft", () => {
+    const DRAFT_PROCEDURE: CaptureProcedure = {
+      instruments: [{ role: "dut" }],
+      steps: [
+        {
+          kind: "read",
+          series: "par_counts",
+          read: [{ instrument: "dut", command: "get_par", as: "counts" }],
+        },
+      ],
+    };
+    const DRAFT_SCHEMA: CalibrationOutputSchema = { blocks: { par: { gain: { type: "number" } } } };
+    let versionOneId: string;
+
+    beforeEach(async () => {
+      versionOneId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+      assertSuccess(await definitionRepository.openDraft(definitionId));
+      assertSuccess(
+        await definitionRepository.update(definitionId, {
+          captureProcedure: DRAFT_PROCEDURE,
+          script: "submit({ v: 2 })",
+          outputSchema: DRAFT_SCHEMA,
+        }),
+      );
+    });
+
+    it("runs the version the body names with that version's steps, script and schema", async () => {
+      const result = await run({ definitionVersion: 1 });
+
+      assertSuccess(result);
+      expect(result.value.definitionVersionId).toBe(versionOneId);
+      expect(result.value.definitionVersion).toBe(1);
+      expect(sentEvent).toMatchObject({ script: "submit({})", outputSchema: OUTPUT_SCHEMA });
+    });
+
+    it("runs the draft as a test run when the body names no version", async () => {
+      const result = await run({ payload: { par_counts: [{ counts: 1480 }] } });
+
+      assertSuccess(result);
+      expect(result.value.definitionVersionId).toBeNull();
+      expect(result.value.definitionVersion).toBeNull();
+      expect(sentEvent).toMatchObject({ script: "submit({ v: 2 })", outputSchema: DRAFT_SCHEMA });
+    });
+
+    it("checks the readings against the steps of the version it runs", async () => {
+      const result = await run({ definitionVersion: 1, payload: { par_counts: [{ counts: 1 }] } });
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(sentEvent).toBeNull();
+    });
+
+    it("refuses a version that is not released, the draft's own number included", async () => {
+      const result = await run({ definitionVersion: 2 });
+
+      assertFailure(result);
+      expect(result.error.message).toBe("Version 2 of this calibration is not released");
+      expect(sentEvent).toBeNull();
+    });
+  });
+
+  describe("a numbered run's firmware range", () => {
+    beforeEach(async () => {
+      assertSuccess(
+        await definitionRepository.update(definitionId, {
+          minFirmwareVersion: "1.03",
+          maxFirmwareVersion: "1.05",
+        }),
+      );
+      await testApp.releaseCalibrationDefinition(definitionId, userId);
+    });
+
+    it("admits firmware at either edge of the version's range", async () => {
+      assertSuccess(await run({ definitionVersion: 1, firmwareVersion: "1.03" }));
+      assertSuccess(await run({ definitionVersion: 1, firmwareVersion: "1.05" }));
+    });
+
+    it("refuses firmware past the version's newest with the version route's code", async () => {
+      const result = await run({ definitionVersion: 1, firmwareVersion: "1.06" });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("FIRMWARE_OUT_OF_RANGE");
+      expect(result.error.details).toEqual({
+        firmwareVersion: "1.06",
+        ranges: [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" }],
+      });
+    });
   });
 
   it("accepts a payload missing only optional series", async () => {
@@ -374,6 +473,15 @@ describe("CreateCalibrationRunUseCase", () => {
       const result = await run({ definitionId: gated });
       assertFailure(result);
       expect(result.error.message).toContain("did not report a version");
+    });
+
+    it("refuses a device past the definition's newest", async () => {
+      const gated = await createDefinition({ maxFirmwareVersion: "1.05" });
+      const result = await run({ definitionId: gated, firmwareVersion: "1.06" });
+      assertFailure(result);
+      expect(result.error.message).toBe(
+        "This calibration applies up to firmware 1.05; the device reports 1.06",
+      );
     });
 
     it("admits a device at or above the minimum", async () => {

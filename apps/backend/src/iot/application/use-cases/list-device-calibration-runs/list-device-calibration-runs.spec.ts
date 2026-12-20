@@ -25,6 +25,7 @@ describe("ListDeviceCalibrationRunsUseCase", () => {
   let deviceId: string;
   let otherDeviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -54,6 +55,7 @@ describe("ListDeviceCalibrationRunsUseCase", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -67,7 +69,7 @@ describe("ListDeviceCalibrationRunsUseCase", () => {
   const seedRun = async (targetDeviceId: string) => {
     const run = await runRepository.create({
       definitionId,
-      definitionVersionId: null,
+      definitionVersionId,
       deviceId: targetDeviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",

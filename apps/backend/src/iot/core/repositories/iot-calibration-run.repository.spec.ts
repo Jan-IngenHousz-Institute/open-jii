@@ -104,6 +104,39 @@ describe("IotCalibrationRunRepository", () => {
     expect(listed.value.map((row) => row.id)).toContain(run.id);
   });
 
+  // The number is the version row's, so a run keeps it after the calibration moves on.
+  it("reads a run's version number from the version it recorded", async () => {
+    const run = await createComputedRun();
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+
+    const found = await repository.findById(run.id);
+    const listed = await repository.listByDevice(deviceId);
+
+    assertSuccess(found);
+    expect(found.value?.definitionVersion).toBe(1);
+    assertSuccess(listed);
+    expect(listed.value.find((row) => row.id === run.id)?.definitionVersion).toBe(1);
+  });
+
+  it("gives a test run no version number", async () => {
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    const created = await repository.create({
+      definitionId,
+      definitionVersionId: null,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(created);
+
+    const listed = await repository.listByDevice(deviceId);
+
+    expect(created.value.definitionVersion).toBeNull();
+    assertSuccess(listed);
+    expect(listed.value.map((row) => row.definitionVersion)).toEqual([null]);
+  });
+
   it("approves a run and supersedes the previous active calibration", async () => {
     const first = await createComputedRun();
     const firstApproved = await repository.approve(first.id, deviceId, APPLIED, userId);

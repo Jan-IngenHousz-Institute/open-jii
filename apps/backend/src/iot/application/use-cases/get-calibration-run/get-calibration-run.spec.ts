@@ -46,11 +46,15 @@ describe("GetCalibrationRunUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    const definitionVersionId = await testApp.releaseCalibrationDefinition(
+      definition.value[0].id,
+      userId,
+    );
 
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
       definitionId: definition.value[0].id,
       deviceId: device.id,
-      definitionVersionId: null,
+      definitionVersionId,
 
       requestedBy: userId,
       inputSource: "bench_wizard",

@@ -46,6 +46,7 @@ describe("ReleaseCalibrationDefinitionUseCase", () => {
         script: "submit({})",
         outputSchema: OUTPUT_SCHEMA,
         minFirmwareVersion: "1.03",
+        maxFirmwareVersion: "1.05",
       },
       userId,
     );
@@ -73,6 +74,7 @@ describe("ReleaseCalibrationDefinitionUseCase", () => {
       script: "submit({})",
       outputSchema: OUTPUT_SCHEMA,
       minFirmwareVersion: "1.03",
+      maxFirmwareVersion: "1.05",
       createdBy: userId,
     });
     expect(released.value.createdAt).toBeInstanceOf(Date);
@@ -99,6 +101,35 @@ describe("ReleaseCalibrationDefinitionUseCase", () => {
     const testRuns = await definitionRepository.countTestRuns(definitionId);
     assertSuccess(testRuns);
     expect(testRuns.value).toBe(1);
+  });
+
+  it("releases a new version as the next number and keeps the earlier one as it was", async () => {
+    assertSuccess(await useCase.execute(definitionId, userId));
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    assertSuccess(
+      await definitionRepository.update(definitionId, {
+        script: "submit({ v: 2 })",
+        minFirmwareVersion: "1.06",
+        maxFirmwareVersion: null,
+      }),
+    );
+
+    const released = await useCase.execute(definitionId, userId);
+
+    assertSuccess(released);
+    expect(released.value).toMatchObject({
+      version: 2,
+      script: "submit({ v: 2 })",
+      minFirmwareVersion: "1.06",
+      maxFirmwareVersion: null,
+    });
+    const earlier = await definitionRepository.findRelease(definitionId, 1);
+    assertSuccess(earlier);
+    expect(earlier.value).toMatchObject({
+      script: "submit({})",
+      minFirmwareVersion: "1.03",
+      maxFirmwareVersion: "1.05",
+    });
   });
 
   it("refuses to release the same version twice", async () => {

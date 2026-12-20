@@ -239,11 +239,92 @@ export class IotCalibrationDefinitionRepository {
             script: definition.script,
             outputSchema: definition.outputSchema,
             minFirmwareVersion: definition.minFirmwareVersion,
+            maxFirmwareVersion: definition.maxFirmwareVersion,
             createdBy: userId,
           })
           .returning();
         return this.parseVersion(version);
       });
+    });
+  }
+
+  /**
+   * Opens the next version as a draft. Raising the number leaves it without a version row, and
+   * the row still holds the latest release, which is what the draft starts from. The lock is the
+   * one release and edit take, so the three cannot cross. A calibration has at most one draft, so
+   * on a draft nothing changes. Null means not found.
+   */
+  async openDraft(definitionId: string): Promise<Result<CalibrationDefinitionDto | null>> {
+    return tryCatch(async () => {
+      return this.database.transaction(async (tx) => {
+        const locked = await tx
+          .select(definitionColumns)
+          .from(calibrationDefinitions)
+          .where(eq(calibrationDefinitions.id, definitionId))
+          .for("update");
+        if (locked.length === 0) {
+          return null;
+        }
+
+        const raised = await tx
+          .update(calibrationDefinitions)
+          .set({ version: sql`${calibrationDefinitions.version} + 1` })
+          .where(
+            and(
+              eq(calibrationDefinitions.id, definitionId),
+              exists(
+                tx
+                  .select({ id: calibrationDefinitionVersions.id })
+                  .from(calibrationDefinitionVersions)
+                  .where(this.isCurrentVersion()),
+              ),
+            ),
+          )
+          .returning();
+        return this.parseRows(raised.length > 0 ? raised : locked)[0];
+      });
+    });
+  }
+
+  /** Every released version of the definition, the highest number first. */
+  async listReleases(definitionId: string): Promise<Result<CalibrationDefinitionVersionDto[]>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(calibrationDefinitionVersions)
+        .where(eq(calibrationDefinitionVersions.definitionId, definitionId))
+        .orderBy(desc(calibrationDefinitionVersions.version));
+      return rows.map((row) => this.parseVersion(row));
+    });
+  }
+
+  /** One released version by its number; null when that number is not released. */
+  async findRelease(
+    definitionId: string,
+    version: number,
+  ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(calibrationDefinitionVersions)
+        .where(
+          and(
+            eq(calibrationDefinitionVersions.definitionId, definitionId),
+            eq(calibrationDefinitionVersions.version, version),
+          ),
+        );
+      return rows.length > 0 ? this.parseVersion(rows[0]) : null;
+    });
+  }
+
+  /** The version a run recorded. */
+  async findVersionById(versionId: string): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(calibrationDefinitionVersions)
+        .where(eq(calibrationDefinitionVersions.id, versionId));
+      return rows.length > 0 ? this.parseVersion(rows[0]) : null;
     });
   }
 

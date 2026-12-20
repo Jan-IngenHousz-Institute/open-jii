@@ -8,6 +8,7 @@ import type {
   CalibrationDefinitionDetail,
   CalibrationDefinitionSummary,
   CalibrationDefinitionVersion,
+  CalibrationDefinitionVersionSummary,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, eq } from "@repo/database";
 
@@ -314,6 +315,201 @@ describe("IotCalibrationController", () => {
       });
     });
 
+    describe("versions", () => {
+      const releasePath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.releaseCalibrationDefinition, { definitionId });
+      const draftPath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, { definitionId });
+      const editPath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.updateCalibrationDefinition, { definitionId });
+      const fittingPath = (definitionId: string) =>
+        testApp.resolveOrpcPath(contract.iot.getCalibrationVersionForFirmware, { definitionId });
+
+      /** Version 1 applies up to 1.05, version 2 from 1.06 on. */
+      async function createTwoVersions(): Promise<string> {
+        const created = await createDefinition({
+          ...DEFINITION_BODY,
+          minFirmwareVersion: "1.03",
+          maxFirmwareVersion: "1.05",
+        });
+        const definitionId = created.body.id;
+        await testApp.post(releasePath(definitionId)).withAuth(userId).send({}).expect(201);
+        await testApp.post(draftPath(definitionId)).withAuth(userId).send({}).expect(200);
+        await testApp
+          .patch(editPath(definitionId))
+          .withAuth(userId)
+          .send({ minFirmwareVersion: "1.06", maxFirmwareVersion: null, script: "submit({ v: 2 })" })
+          .expect(200);
+        await testApp.post(releasePath(definitionId)).withAuth(userId).send({}).expect(201);
+        return definitionId;
+      }
+
+      it("opens version 2 as a draft that can be edited again (200)", async () => {
+        const created = await createDefinition();
+        await testApp.post(releasePath(created.body.id)).withAuth(userId).send({});
+
+        const draft: SuperTestResponse<CalibrationDefinition> = await testApp
+          .post(draftPath(created.body.id))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.OK);
+        expect(draft.body).toMatchObject({ id: created.body.id, version: 2 });
+
+        const again: SuperTestResponse<CalibrationDefinition> = await testApp
+          .post(draftPath(created.body.id))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.OK);
+        expect(again.body.version).toBe(2);
+
+        const edited: SuperTestResponse<CalibrationDefinition> = await testApp
+          .patch(editPath(created.body.id))
+          .withAuth(userId)
+          .send({ maxFirmwareVersion: "1.05" })
+          .expect(StatusCodes.OK);
+        expect(edited.body.maxFirmwareVersion).toBe("1.05");
+      });
+
+      it("returns 403 on New version to someone who cannot edit it", async () => {
+        const created = await createDefinition();
+        await testApp.post(releasePath(created.body.id)).withAuth(userId).send({});
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+        await testApp
+          .post(draftPath(created.body.id))
+          .withAuth(outsider)
+          .send({})
+          .expect(StatusCodes.FORBIDDEN);
+      });
+
+      it("refuses a newest firmware below the oldest when created or edited (400)", async () => {
+        await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDefinition))
+          .withAuth(userId)
+          .send({ ...DEFINITION_BODY, minFirmwareVersion: "1.06", maxFirmwareVersion: "1.05" })
+          .expect(StatusCodes.BAD_REQUEST);
+
+        const created = await createDefinition();
+        await testApp
+          .patch(editPath(created.body.id))
+          .withAuth(userId)
+          .send({ minFirmwareVersion: "1.06", maxFirmwareVersion: "1.05" })
+          .expect(StatusCodes.BAD_REQUEST);
+      });
+
+      it("lists each released version with its range and who released it (200)", async () => {
+        const definitionId = await createTwoVersions();
+
+        const response: SuperTestResponse<CalibrationDefinitionVersionSummary[]> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionVersions, { definitionId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+
+        expect(response.body).toMatchObject([
+          { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null, createdBy: userId },
+          { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05", createdBy: userId },
+        ]);
+        expect(response.body[0]).not.toHaveProperty("script");
+        expect(typeof response.body[0].createdAt).toBe("string");
+      });
+
+      it("returns one earlier version read-only, and 404 for a number not released", async () => {
+        const definitionId = await createTwoVersions();
+        const versionPath = (version: string) =>
+          testApp.resolveOrpcPath(contract.iot.getCalibrationDefinitionVersion, {
+            definitionId,
+            version,
+          });
+
+        const response: SuperTestResponse<CalibrationDefinitionVersion> = await testApp
+          .get(versionPath("1"))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(response.body).toMatchObject({
+          version: 1,
+          script: "submit({})",
+          captureProcedure: PROCEDURE,
+          maxFirmwareVersion: "1.05",
+        });
+
+        await testApp.get(versionPath("3")).withAuth(userId).expect(StatusCodes.NOT_FOUND);
+      });
+
+      it("answers the released version whose range holds the unit's firmware (200)", async () => {
+        const definitionId = await createTwoVersions();
+
+        const pick = async (query: object) => {
+          const response: SuperTestResponse<CalibrationDefinitionVersion> = await testApp
+            .get(fittingPath(definitionId))
+            .query(query)
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+          return response.body;
+        };
+
+        expect(await pick({})).toMatchObject({ version: 2, script: "submit({ v: 2 })" });
+        expect(await pick({ firmware: "1.05" })).toMatchObject({
+          version: 1,
+          script: "submit({})",
+          outputSchema: DEFINITION_BODY.outputSchema,
+          captureProcedure: PROCEDURE,
+          minFirmwareVersion: "1.03",
+          maxFirmwareVersion: "1.05",
+          createdBy: userId,
+        });
+        expect(await pick({ firmware: "1.06-rc1" })).toMatchObject({ version: 2 });
+      });
+
+      describe("in production", () => {
+        beforeEach(() => {
+          vi.stubEnv("NODE_ENV", "production");
+        });
+
+        afterEach(() => {
+          vi.unstubAllEnvs();
+        });
+
+        it("refuses firmware no released version holds with the code and every range (400)", async () => {
+          const definitionId = await createTwoVersions();
+
+          const response = await testApp
+            .get(fittingPath(definitionId))
+            .query({ firmware: "1.02" })
+            .withAuth(userId)
+            .expect(StatusCodes.BAD_REQUEST);
+
+          expect(response.body).toMatchObject({
+            data: {
+              code: "FIRMWARE_OUT_OF_RANGE",
+              details: {
+                firmwareVersion: "1.02",
+                ranges: [
+                  { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+                  { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+                ],
+              },
+            },
+          });
+        });
+
+        it("refuses a calibration with no released version with its own code (404)", async () => {
+          const created = await createDefinition();
+
+          const response = await testApp
+            .get(fittingPath(created.body.id))
+            .withAuth(userId)
+            .expect(StatusCodes.NOT_FOUND);
+
+          expect(response.body).toMatchObject({
+            data: {
+              code: "CALIBRATION_NOT_RELEASED",
+              details: { definitionName: "PAR bench calibration" },
+            },
+          });
+        });
+      });
+    });
+
     // A definition is a shared recipe, public unless its owner withdraws it.
     it("serves another user's definition while it is public, and 403 once private", async () => {
       const created = await createDefinition();
@@ -435,6 +631,48 @@ describe("IotCalibrationController", () => {
               )
               .withAuth(userId)
               .send({}),
+        },
+        {
+          name: "createCalibrationDraft",
+          call: () =>
+            testApp
+              .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, { definitionId }))
+              .withAuth(userId)
+              .send({}),
+        },
+        {
+          name: "listCalibrationDefinitionVersions",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionVersions, {
+                  definitionId,
+                }),
+              )
+              .withAuth(userId),
+        },
+        {
+          name: "getCalibrationDefinitionVersion",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.getCalibrationDefinitionVersion, {
+                  definitionId,
+                  version: "1",
+                }),
+              )
+              .withAuth(userId),
+        },
+        {
+          name: "getCalibrationVersionForFirmware",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.getCalibrationVersionForFirmware, {
+                  definitionId,
+                }),
+              )
+              .withAuth(userId),
         },
         {
           name: "deleteCalibrationDefinition",
