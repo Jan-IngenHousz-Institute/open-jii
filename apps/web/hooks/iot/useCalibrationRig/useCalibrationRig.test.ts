@@ -2,7 +2,12 @@ import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { renderHook, act, assertExists } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { CaptureProcedure, IDeviceDriver, IReopenableTransportAdapter } from "@repo/iot";
+import type {
+  CaptureProcedure,
+  IDeviceDriver,
+  IReopenableTransportAdapter,
+  SerialPortSettings,
+} from "@repo/iot";
 import {
   DECLARED_MODEL_PREFIX,
   KIPRIM_COMMANDS,
@@ -22,10 +27,15 @@ import {
 import type { RigRole, RigRoleStatus } from "./useCalibrationRig";
 import { useCalibrationRig } from "./useCalibrationRig";
 
-const mockOpenSerialPort = vi.fn<() => Promise<IReopenableTransportAdapter>>();
+const mockOpenSerialPort =
+  vi.fn<(settings: SerialPortSettings) => Promise<IReopenableTransportAdapter>>();
 
-vi.mock("../useIotCommunication/useIotCommunication", () => ({
-  openSerialPort: () => mockOpenSerialPort(),
+// The browser's port picker, so a test sees the settings a port was really opened with.
+vi.mock("@repo/iot/transport/web", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  WebSerialAdapter: {
+    requestAndConnect: (settings: SerialPortSettings) => mockOpenSerialPort(settings),
+  },
 }));
 
 const SUPPLY_HANDSHAKE = new KiprimDcSource().identityToken;
@@ -742,11 +752,18 @@ describe("useCalibrationRig", () => {
         model: LAMP_MODEL,
         declaration: { name: LAMP.name, organizationId: LAMP_DECLARATION.organizationId },
       });
-      expect(port.openings.map(({ settings }) => settings)).toEqual([
-        { baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none" },
-        { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
+      expect(mockOpenSerialPort).toHaveBeenCalledExactlyOnceWith({
+        baudRate: 115200,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      });
+      expect(port.openings.slice(1)).toEqual([
+        {
+          settings: { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
+          sent: ["*IDN?\r\n"],
+        },
       ]);
-      expect(port.openings[1].sent).toEqual(["*IDN?\r\n"]);
     });
 
     it("sends the declaration's setpoints and safe command to its role's port and no other", async () => {
