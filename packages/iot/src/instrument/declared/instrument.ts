@@ -22,6 +22,7 @@ export interface DeclaredInstrumentConfig {
 
 const DEFAULT_IDENTIFY_TIMEOUT_MS = 2_000;
 const DEFAULT_READ_TIMEOUT_MS = 2_000;
+const MAX_READING_REPLY_LENGTH = 256;
 
 export class DeclaredBenchInstrument implements BenchInstrument {
   readonly model: string;
@@ -104,6 +105,14 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     }
 
     const reply = await this.ask(reading.command, timeoutMs ?? this.readTimeoutMs);
+    // The pattern runs on the page's one thread, and a long line gives a backtracking
+    // pattern room to stall it before the stop path can send the safe command.
+    if (reply.length > MAX_READING_REPLY_LENGTH) {
+      throw new Error(
+        `${this.declaration.name} answered ${reading.name} with ${reply.length} characters, more than the ${MAX_READING_REPLY_LENGTH} a reading may be`,
+      );
+    }
+
     const match = new RegExp(reading.pattern).exec(reply);
     if (!match) {
       throw new Error(

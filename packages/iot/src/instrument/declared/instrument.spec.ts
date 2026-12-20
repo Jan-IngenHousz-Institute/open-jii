@@ -237,6 +237,23 @@ describe("DeclaredBenchInstrument", () => {
       );
     });
 
+    // The pattern would match this line and read a number; the length refuses it first.
+    it("refuses a reply line over 256 characters without applying the pattern", async () => {
+      const transport = replying({ "MEAS:CURR?\r\n": `CURR:${"1".repeat(252)}\r\n` });
+      const instrument = await connected(transport);
+
+      await expect(instrument.read("current_out")).rejects.toThrow(
+        "Rigol lamp supply answered current_out with 257 characters, more than the 256 a reading may be",
+      );
+    });
+
+    it("reads a reply line of exactly 256 characters", async () => {
+      const transport = replying({ "MEAS:CURR?\r\n": `CURR:${"1".repeat(251)}\r\n` });
+      const instrument = await connected(transport);
+
+      await expect(instrument.read("current_out")).resolves.toBe(Number("1".repeat(251)));
+    });
+
     it("refuses a reading it was not declared with", async () => {
       const instrument = await connected(createMockTransport());
 
