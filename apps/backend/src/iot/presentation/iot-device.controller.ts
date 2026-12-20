@@ -29,6 +29,7 @@ import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-io
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
 import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
 import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "../application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
 
 @Controller()
 export class IotDeviceController {
@@ -50,6 +51,7 @@ export class IotDeviceController {
     private readonly rotateIotCredentialsUseCase: RotateIotCredentialsUseCase,
     private readonly retireIotDeviceUseCase: RetireIotDeviceUseCase,
     private readonly reinstateIotDeviceUseCase: ReinstateIotDeviceUseCase,
+    private readonly setIotDeviceBenchReferenceUseCase: SetIotDeviceBenchReferenceUseCase,
     private readonly authz: AuthorizationService,
     private readonly dataSource: DeviceDataSourceService,
   ) {}
@@ -365,6 +367,50 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "reinstateIotDevice");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.markBenchReference.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.markIotDeviceBenchReference)
+  markIotDeviceBenchReference(@Session() session: UserSession) {
+    return implement(iotContract.markIotDeviceBenchReference).handler(async ({ input }) => {
+      const result = await this.setIotDeviceBenchReferenceUseCase.execute(
+        input.deviceId,
+        session.user.id,
+        true,
+      );
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "markIotDeviceBenchReference");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.markBenchReference.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.unmarkIotDeviceBenchReference)
+  unmarkIotDeviceBenchReference(@Session() session: UserSession) {
+    return implement(iotContract.unmarkIotDeviceBenchReference).handler(async ({ input }) => {
+      const result = await this.setIotDeviceBenchReferenceUseCase.execute(
+        input.deviceId,
+        session.user.id,
+        false,
+      );
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "unmarkIotDeviceBenchReference");
     });
   }
 }

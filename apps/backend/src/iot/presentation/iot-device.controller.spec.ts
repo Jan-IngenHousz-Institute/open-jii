@@ -40,6 +40,7 @@ import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-io
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
 import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
 import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "../application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
 import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
@@ -400,6 +401,35 @@ describe("IotDeviceController", () => {
       expect(response.body.items[0].createdAt).toEqual(expect.any(String));
     });
 
+    it("filters on the bench reference mark", async () => {
+      const reference = await testApp.createIotDevice({
+        createdBy: userId,
+        benchReferenceBy: userId,
+      });
+      const underTest = await testApp.createIotDevice({ createdBy: userId });
+
+      const marked: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: "marked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const unmarked: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: "unmarked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const either: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: ["marked", "unmarked"] })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(marked.body.items.map((device) => device.id)).toEqual([reference.id]);
+      expect(marked.body.items[0].benchReferenceBy).toBe(userId);
+      expect(unmarked.body.items.map((device) => device.id)).toEqual([underTest.id]);
+      expect(either.body.totalCount).toBe(2);
+    });
+
     it("returns 401 when unauthenticated", async () => {
       await testApp
         .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
@@ -498,6 +528,48 @@ describe("IotDeviceController", () => {
       const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
 
       await testApp.get(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("names who marked the device as a bench reference, and when", async () => {
+      const marker = await testApp.createTestUser({ name: "Ada Lovelace" });
+      const device = await testApp.createIotDevice({ createdBy: userId, benchReferenceBy: marker });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceBy).toBe(marker);
+      expect(response.body.benchReferenceAt).toBe(device.benchReferenceAt?.toISOString());
+      expect(response.body.benchReferenceByName).toBe("Ada Lovelace");
+    });
+
+    it("anonymizes a marker whose profile is deactivated", async () => {
+      const marker = await testApp.createTestUser({ name: "Ada Lovelace", activated: false });
+      const device = await testApp.createIotDevice({ createdBy: userId, benchReferenceBy: marker });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceByName).toBe("Unknown User");
+    });
+
+    it("carries no marker for an unmarked device", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceAt).toBeNull();
+      expect(response.body.benchReferenceBy).toBeNull();
+      expect(response.body.benchReferenceByName).toBeUndefined();
     });
 
     it("deletes the user's device (204)", async () => {
@@ -1192,6 +1264,27 @@ describe("IotDeviceController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    it("marks a device as a bench reference and removes the mark (200)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: device.id,
+      });
+
+      const marked: SuperTestResponse<IotDevice> = await testApp
+        .post(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const unmarked: SuperTestResponse<IotDevice> = await testApp
+        .delete(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(marked.body.benchReferenceBy).toBe(userId);
+      expect(marked.body.benchReferenceAt).toEqual(expect.any(String));
+      expect(unmarked.body.benchReferenceBy).toBeNull();
+      expect(unmarked.body.benchReferenceAt).toBeNull();
+    });
+
     it("refuses to retire or reinstate below manage (403)", async () => {
       const device = await testApp.createIotDevice({ createdBy: userId });
       const stranger = await testApp.createTestUser({ name: "Stranger" });
@@ -1416,6 +1509,32 @@ describe("IotDeviceController", () => {
         request: (deviceId: string, uid: string) =>
           testApp
             .post(testApp.resolveOrpcPath(contract.iot.reinstateIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "mark it as a bench reference",
+        row: "markBenchReference",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(SetIotDeviceBenchReferenceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "remove its bench reference mark",
+        row: "markBenchReference",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(SetIotDeviceBenchReferenceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(
+              testApp.resolveOrpcPath(contract.iot.unmarkIotDeviceBenchReference, { deviceId }),
+            )
             .withAuth(uid),
       },
     ] satisfies {

@@ -827,6 +827,8 @@ export class TestHarness {
     certificateArn?: string;
     visibility?: "private" | "public";
     organizationId?: string;
+    /** Marks the device as a bench reference set by this user. */
+    benchReferenceBy?: string;
   }) {
     const serialNumber = data.serialNumber ?? faker.string.alphanumeric(12);
     const thingName = data.thingName ?? `test-device_${faker.string.uuid()}`;
@@ -849,6 +851,9 @@ export class TestHarness {
         createdBy: data.createdBy,
         organizationId,
         ...(data.visibility ? { visibility: data.visibility } : {}),
+        ...(data.benchReferenceBy
+          ? { benchReferenceAt: new Date(), benchReferenceBy: data.benchReferenceBy }
+          : {}),
       })
       .returning();
     return device;

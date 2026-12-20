@@ -73,6 +73,7 @@ import { RevokeIotCredentialsUseCase } from "./application/use-cases/revoke-iot-
 import { RevokeIotDeviceGroupCredentialsUseCase } from "./application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotCredentialsUseCase } from "./application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "./application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "./application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
 import { UpdateCalibrationDefinitionUseCase } from "./application/use-cases/update-calibration-definition/update-calibration-definition";
 import { UpdateIotDeviceGroupUseCase } from "./application/use-cases/update-iot-device-group/update-iot-device-group";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
@@ -146,6 +147,7 @@ import { IotController } from "./presentation/iot.controller";
     RevokeIotCredentialsUseCase,
     RetireIotDeviceUseCase,
     ReinstateIotDeviceUseCase,
+    SetIotDeviceBenchReferenceUseCase,
     RotateIotCredentialsUseCase,
     OnboardDeviceUseCase,
     OnboardIotDeviceGroupUseCase,

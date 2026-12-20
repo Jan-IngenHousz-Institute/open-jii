@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import type { IotDeviceDetailDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
@@ -18,7 +19,10 @@ export class GetIotDeviceUseCase {
     private readonly experimentDeviceRepository: ExperimentDeviceRepository,
   ) {}
 
-  async execute(deviceId: string, userId: string): Promise<Result<IotDeviceWithConnectivityDto>> {
+  async execute(
+    deviceId: string,
+    userId: string,
+  ): Promise<Result<IotDeviceWithConnectivityDto & IotDeviceDetailDto>> {
     this.logger.log({
       msg: "Getting device",
       operation: "getIotDevice",
@@ -26,7 +30,7 @@ export class GetIotDeviceUseCase {
       userId,
     });
 
-    const deviceResult = await this.deviceRepository.findById(deviceId);
+    const deviceResult = await this.deviceRepository.findDetailById(deviceId);
     if (deviceResult.isFailure()) {
       return failure(deviceResult.error);
     }
