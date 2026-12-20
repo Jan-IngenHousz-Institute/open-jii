@@ -498,6 +498,13 @@ submit(blocks)
           { role: "emit_ref", handshake: "Emit_LED", model: "minipar-reference" },
         ],
         steps: [
+          // The bench names the unit first, as the Calibratron does, but from the device's
+          // record rather than from what the operator types.
+          {
+            kind: "read",
+            series: "unit_name",
+            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+          },
           {
             kind: "operator",
             prompt:
