@@ -1147,7 +1147,14 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "TRANSFER_DISABLED": "Das Verschieben von Geräten steht Ihnen noch nicht zur Verfügung.",
+      "TRANSFER_NOT_FOUND": "Dieses Element existiert nicht mehr, oder Sie können es nicht sehen.",
+      "TRANSFER_NOT_MANAGER": "Sie benötigen „Kann bearbeiten“ für dieses Element, um es zu verschieben.",
+      "TRANSFER_PHONE_DEVICE": "Das eigene Gerät eines Telefons bleibt bei der Person, deren App es registriert hat, und kann daher nicht verschoben werden.",
+      "TRANSFER_SAME_ORGANIZATION": "Dieses Element gehört bereits zu dieser Organisation.",
+      "TRANSFER_NOT_SOURCE_ADMIN": "Nur ein Eigentümer oder Administrator der Organisation, der dieses Element gehört, kann es verschieben.",
+      "TRANSFER_NOT_TARGET_MEMBER": "Sie können dieses Element nur in eine Organisation verschieben, der Sie angehören."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

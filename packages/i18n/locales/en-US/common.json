@@ -1147,7 +1147,14 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "TRANSFER_DISABLED": "Moving devices is not available to you yet.",
+      "TRANSFER_NOT_FOUND": "This item no longer exists, or you cannot see it.",
+      "TRANSFER_NOT_MANAGER": "You need Can edit on this item to move it.",
+      "TRANSFER_PHONE_DEVICE": "A phone's own device stays with the person whose app registered it, so it cannot move.",
+      "TRANSFER_SAME_ORGANIZATION": "This item already belongs to that organization.",
+      "TRANSFER_NOT_SOURCE_ADMIN": "Only an owner or admin of the organization that owns this item can move it.",
+      "TRANSFER_NOT_TARGET_MEMBER": "You can only move this item to an organization you belong to."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

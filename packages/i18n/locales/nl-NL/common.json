@@ -1147,7 +1147,14 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "TRANSFER_DISABLED": "Apparaten verplaatsen is voor u nog niet beschikbaar.",
+      "TRANSFER_NOT_FOUND": "Dit item bestaat niet meer, of u kunt het niet zien.",
+      "TRANSFER_NOT_MANAGER": "U hebt „Kan bewerken” op dit item nodig om het te verplaatsen.",
+      "TRANSFER_PHONE_DEVICE": "Het eigen apparaat van een telefoon blijft bij de persoon wiens app het registreerde, dus het kan niet worden verplaatst.",
+      "TRANSFER_SAME_ORGANIZATION": "Dit item hoort al bij die organisatie.",
+      "TRANSFER_NOT_SOURCE_ADMIN": "Alleen een eigenaar of beheerder van de organisatie die dit item bezit, kan het verplaatsen.",
+      "TRANSFER_NOT_TARGET_MEMBER": "U kunt dit item alleen verplaatsen naar een organisatie waar u lid van bent."
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",
