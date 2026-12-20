@@ -48,9 +48,8 @@ interface ResourceTransferDialogProps {
  *
  * Team grants of the source organization are dropped by the transfer: a team
  * cannot hold access outside the organization it belongs to. So is the receiving
- * organization's own grant. User grants, visibility and data survive, as the note says,
- * except on a device, which also leaves the old organization's experiments and groups and
- * its members' grants, so a device has its own note.
+ * organization's own grant. User grants, visibility and data survive, as the note says.
+ * A device leaves more behind, so it has a note of its own.
  *
  * The flow only; its trigger belongs to whatever displays the owning organization,
  * so that value is both the answer and the way to change it.
