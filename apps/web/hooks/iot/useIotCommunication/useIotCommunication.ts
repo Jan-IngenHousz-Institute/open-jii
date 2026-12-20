@@ -4,12 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
-import type {
-  IDeviceDriver,
-  IReopenableTransportAdapter,
-  ITransportAdapter,
-  SerialPortSettings,
-} from "@repo/iot";
+import type { IDeviceDriver, IReopenableTransportAdapter, ITransportAdapter } from "@repo/iot";
 import {
   identifyDevice,
   AmbitDriver,
@@ -66,10 +61,8 @@ export async function createAdapter(
 }
 
 /** A port opened with no family in mind: bench instruments are not registered devices. */
-export function openSerialPort(
-  settings: SerialPortSettings = GENERIC_SERIAL_DEFAULTS,
-): Promise<IReopenableTransportAdapter> {
-  return WebSerialAdapter.requestAndConnect(settings);
+export function openSerialPort(): Promise<IReopenableTransportAdapter> {
+  return WebSerialAdapter.requestAndConnect(GENERIC_SERIAL_DEFAULTS);
 }
 
 export function createDriver(sensorFamily: SensorFamily): IDeviceDriver {
