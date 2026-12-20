@@ -28,6 +28,7 @@ describe("useReportDeviceCalibrationWrite", () => {
       calibrationId: CALIBRATION_ID,
       writeId: WRITE_ID,
       writeResults: { par: { verified: true } },
+      exchanges: { par: [{ command: "cal_par_slope,0.96", reply: "0.96" }] },
     });
 
     await waitFor(() => {
@@ -48,6 +49,7 @@ describe("useReportDeviceCalibrationWrite", () => {
       result.current.mutateAsync({
         calibrationId: CALIBRATION_ID,
         writeId: WRITE_ID,
+        exchanges: {},
         writeResults: { par: { verified: true } },
       }),
     ).rejects.toBeDefined();

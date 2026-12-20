@@ -22,6 +22,7 @@ function write(id: string, reportedAt: string, overrides = {}) {
     reportedBy: OPERATOR_ID,
     reportedSerial: null,
     results: { par: { verified: true } },
+    exchanges: null,
     ...overrides,
   };
 }

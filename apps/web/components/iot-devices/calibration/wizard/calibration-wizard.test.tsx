@@ -264,6 +264,7 @@ function renderWizard(onClose = vi.fn()) {
 
 /** The id a write report names its write by. */
 const writeIdOf = zReportDeviceCalibrationWriteBody.pick({ writeId: true });
+const exchangesOf = zReportDeviceCalibrationWriteBody.pick({ exchanges: true });
 
 /** Write to device opens a confirmation; its Write is what writes. */
 async function writeToDevice() {
@@ -411,6 +412,13 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(reportSpy.callCount).toBe(2);
     expect(reportSpy.calls[0].body).toMatchObject({
       writeResults: { par: { verified: true } },
+      exchanges: {
+        par: [
+          { command: "cal_par_slope,0.96" },
+          { command: "cal_par_intercept,-1.08" },
+          { command: "get_cal_par" },
+        ],
+      },
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
     expect(reportSpy.calls[0].body).not.toHaveProperty("verification");
@@ -1262,6 +1270,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(failedSpy.callCount).toBe(1);
     const { writeId } = writeIdOf.parse(failedSpy.body);
     expect(reportSpy.callCount).toBe(1);
+    const { exchanges } = exchangesOf.parse(reportSpy.body);
+    expect(exchanges.par.map(({ command }) => command)).toContain("get_cal_par");
+    expect(exchanges).toEqual(exchangesOf.parse(failedSpy.body).exchanges);
     expect(reportSpy.body).toMatchObject({
       writeId,
       writeResults: { par: { verified: true } },
