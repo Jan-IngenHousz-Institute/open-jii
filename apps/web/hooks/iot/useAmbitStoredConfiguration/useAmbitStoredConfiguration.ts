@@ -50,8 +50,7 @@ export function useAmbitStoredConfiguration(driver: IDeviceDriver | undefined, e
     );
   }, [ambit, attempt]);
 
-  const isCurrent =
-    outcome !== null && outcome.driver === ambit && outcome.attempt === attempt;
+  const isCurrent = outcome !== null && outcome.driver === ambit && outcome.attempt === attempt;
   const settled = isCurrent ? outcome.read : null;
   const read: StoredConfigurationRead =
     ambit === undefined ? { kind: "notNeeded" } : (settled ?? { kind: "reading" });

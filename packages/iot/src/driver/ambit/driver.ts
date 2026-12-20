@@ -362,7 +362,8 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
    * dump standing, marked incomplete.
    */
   async readDeviceState(bootDump?: string): Promise<AmbitDeviceState> {
-    const info = bootDump === undefined ? await this.readDeviceInfo() : parseAmbitBootDump(bootDump);
+    const info =
+      bootDump === undefined ? await this.readDeviceInfo() : parseAmbitBootDump(bootDump);
     if (info === null) {
       throw new Error("Ambit printed no configuration after restarting");
     }

@@ -54,7 +54,9 @@ export function ambitDeviceState(
     ...(info.name !== undefined ? { name: info.name } : {}),
     coefficients,
     ...(info.mlxCalibration !== undefined ? { mlxCoefficients: info.mlxCalibration } : {}),
-    ...(info.actinicCurve !== undefined ? { actinicCurve: Object.fromEntries(Object.entries(info.actinicCurve)) } : {}),
+    ...(info.actinicCurve !== undefined
+      ? { actinicCurve: Object.fromEntries(Object.entries(info.actinicCurve)) }
+      : {}),
     ...(info.adpdCalibration !== undefined ? { baseline: info.adpdCalibration } : {}),
     ...(spectralCalibration !== undefined ? { spectralCalibration } : {}),
     isComplete: isDumpWhole && spectralCalibration !== undefined,

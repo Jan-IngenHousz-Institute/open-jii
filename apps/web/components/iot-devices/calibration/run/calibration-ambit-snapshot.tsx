@@ -25,7 +25,9 @@ export function CalibrationAmbitSnapshot({ title, state }: CalibrationAmbitSnaps
   const spectral = state.spectralCalibration;
 
   function renderNotPrinted() {
-    return <span className="text-muted-foreground">{t("iot.calibration.run.ambitNotPrinted")}</span>;
+    return (
+      <span className="text-muted-foreground">{t("iot.calibration.run.ambitNotPrinted")}</span>
+    );
   }
 
   function renderLine([key, value]: [string, number | number[]]) {

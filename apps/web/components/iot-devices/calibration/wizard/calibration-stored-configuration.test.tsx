@@ -39,7 +39,9 @@ describe("CalibrationStoredConfiguration", () => {
   });
 
   it("confirms a whole configuration is on record", () => {
-    render(<CalibrationStoredConfiguration read={{ kind: "read", state: STATE }} onRetry={vi.fn()} />);
+    render(
+      <CalibrationStoredConfiguration read={{ kind: "read", state: STATE }} onRetry={vi.fn()} />,
+    );
 
     expect(screen.getByText("iot.calibration.connect.restartRead")).toBeInTheDocument();
   });
