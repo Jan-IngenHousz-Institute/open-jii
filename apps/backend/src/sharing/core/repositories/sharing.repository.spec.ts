@@ -11,6 +11,7 @@ import {
   resourceGrants,
 } from "@repo/database";
 
+import { AuthorizationService } from "../../../authorization/authorization.service";
 import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import { SharingRepository } from "./sharing.repository";
@@ -380,6 +381,27 @@ describe("SharingRepository", () => {
         "Cannot create resources with a closed account. Please sign in again.",
       );
       expect(await stateOf(device.id)).toEqual(before);
+    });
+
+    it("seeds the mover's grant after the old organization's member grants go", async () => {
+      const { device, labMember, outsider } = await deviceInLab();
+      // A plain member of a destination with a living owner is seeded an admin grant.
+      // The mover also belongs to the old organization, so a grant seeded before the
+      // sweep would be swept with the other members' grants.
+      const destination = await testApp.createOrganization();
+      const destinationOwner = await testApp.createTestUser({ name: "Destination owner" });
+      await testApp.addOrganizationMember(destination, destinationOwner, "owner");
+      await testApp.addOrganizationMember(destination, owner, "member");
+
+      const result = await moveDevice(device.id, destination);
+
+      assertSuccess(result);
+      const decision = await testApp.module
+        .get(AuthorizationService)
+        .can(owner, { resourceType: "device", resourceId: device.id, action: "manage" });
+      expect(decision).toMatchObject({ allow: true, reason: "resource-grant:user" });
+      expect(result.value.removedGranteeIds).toEqual([labMember]);
+      expect((await stateOf(device.id)).granteeIds).toEqual([outsider, owner].sort());
     });
 
     it("leaves a device with no owning organization bound and grouped everywhere", async () => {
