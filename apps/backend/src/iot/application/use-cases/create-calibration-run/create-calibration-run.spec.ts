@@ -251,6 +251,58 @@ describe("CreateCalibrationRunUseCase", () => {
     });
   });
 
+  describe("a released calibration run without a number", () => {
+    let versionOneId: string;
+
+    beforeEach(async () => {
+      assertSuccess(await definitionRepository.update(definitionId, { minFirmwareVersion: "1.03" }));
+      versionOneId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+      assertSuccess(await definitionRepository.openDraft(definitionId));
+      assertSuccess(
+        await definitionRepository.update(definitionId, {
+          minFirmwareVersion: "1.06",
+          script: "submit({ v: 2 })",
+        }),
+      );
+      await testApp.releaseCalibrationDefinition(definitionId, userId);
+    });
+
+    it("runs the latest version whose range holds the unit's firmware", async () => {
+      const result = await run({ firmwareVersion: "1.05" });
+
+      assertSuccess(result);
+      expect(result.value.definitionVersionId).toBe(versionOneId);
+      expect(result.value.definitionVersion).toBe(1);
+      expect(sentEvent).toMatchObject({ script: "submit({})" });
+    });
+
+    it("runs the latest version when the unit reports firmware both hold", async () => {
+      const result = await run({ firmwareVersion: "1.07" });
+
+      assertSuccess(result);
+      expect(result.value.definitionVersion).toBe(2);
+    });
+
+    it("holds a unit that reports no firmware to the latest version's range", async () => {
+      const result = await run();
+
+      assertFailure(result);
+      expect(result.error.message).toBe(
+        "This calibration requires firmware 1.06; the device did not report a version",
+      );
+    });
+
+    it("refuses a unit no version fits in plain words", async () => {
+      const result = await run({ firmwareVersion: "1.02" });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("BAD_REQUEST");
+      expect(result.error.message).toBe(
+        "This calibration requires firmware 1.06; the device reports 1.02",
+      );
+    });
+  });
+
   it("accepts a payload missing only optional series", async () => {
     const result = await run();
     assertSuccess(result);

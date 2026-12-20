@@ -43,9 +43,7 @@ export class CalibrationVersionResolver {
       return success(releases.value[0]);
     }
 
-    const fitting = releases.value.find(
-      (release) => firmwareRangeIssue(release, firmware) === null,
-    );
+    const fitting = this.latestHolding(releases.value, firmware);
     if (!fitting) {
       return failure(
         this.outOfRange(
@@ -56,6 +54,27 @@ export class CalibrationVersionResolver {
       );
     }
     return success(fitting);
+  }
+
+  /**
+   * The version a run that names none relies on: the latest release whose range holds the
+   * firmware, or the latest when none does or the unit reported none, so the run's own range
+   * check refuses the unit in plain words. Only for a released calibration.
+   */
+  async forRun(
+    definitionId: string,
+    firmware: string | undefined,
+  ): Promise<Result<CalibrationDefinitionVersionDto>> {
+    const releases = await this.definitionRepository.listReleases(definitionId);
+    if (releases.isFailure()) {
+      return failure(releases.error);
+    }
+
+    const latest = releases.value[0];
+    if (firmware === undefined) {
+      return success(latest);
+    }
+    return success(this.latestHolding(releases.value, firmware) ?? latest);
   }
 
   /** The released version a run names by number, refused when its range does not hold the firmware. */
@@ -84,6 +103,10 @@ export class CalibrationVersionResolver {
         ? AppError.badRequest(issue)
         : this.outOfRange(issue, firmware, releases.value),
     );
+  }
+
+  private latestHolding(releases: CalibrationDefinitionVersionDto[], firmware: string) {
+    return releases.find((release) => firmwareRangeIssue(release, firmware) === null);
   }
 
   private outOfRange(

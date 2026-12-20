@@ -170,6 +170,33 @@ describe("CalibrationVersionResolver", () => {
     expect(picked.error.details).toEqual({ definitionName: "MiniPAR PAR calibration" });
   });
 
+  describe("forRun", () => {
+    beforeEach(async () => {
+      await releaseVersions(
+        { minFirmwareVersion: "1.03", maxFirmwareVersion: null },
+        { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+      );
+    });
+
+    it("answers the latest version whose range holds the firmware", async () => {
+      const release = await resolver.forRun(definition.id, "1.05");
+
+      assertSuccess(release);
+      expect(release.value.version).toBe(1);
+    });
+
+    // The run's own range check then refuses the unit, as it always has.
+    it("answers the latest version when none holds the firmware or none was reported", async () => {
+      const outside = await resolver.forRun(definition.id, "1.02");
+      const unreported = await resolver.forRun(definition.id, undefined);
+
+      assertSuccess(outside);
+      expect(outside.value.version).toBe(2);
+      assertSuccess(unreported);
+      expect(unreported.value.version).toBe(2);
+    });
+  });
+
   describe("byNumber", () => {
     beforeEach(async () => {
       await releaseVersions(

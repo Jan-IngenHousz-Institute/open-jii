@@ -384,7 +384,8 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   /**
    * The released version to run, as the version route picked it for the unit's firmware.
-   * Without one, a draft runs as a test run and a released calibration runs its latest version.
+   * Without one, a draft runs as a test run and a released calibration runs its latest version
+   * whose range holds the unit's firmware.
    */
   definitionVersion: z.number().int().positive().optional(),
   payload: zCalibrationRunPayload,

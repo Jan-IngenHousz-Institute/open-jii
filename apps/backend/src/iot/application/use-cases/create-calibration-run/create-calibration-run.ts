@@ -171,7 +171,7 @@ export class CreateCalibrationRunUseCase {
   /**
    * A numbered run is the version the version route picked for the unit's firmware. Without a
    * number, a draft runs as a test run, which records no version and can never be approved, and
-   * a released calibration runs its latest version.
+   * a released calibration runs its latest version whose range holds the unit's firmware.
    */
   private async resolveRunnable(
     definition: CalibrationDefinitionDto,
@@ -189,20 +189,35 @@ export class CreateCalibrationRunUseCase {
       return success(this.runnableRelease(release.value));
     }
 
-    const release = await this.definitionRepository.findCurrentRelease(definition.id);
-    if (release.isFailure()) {
-      return failure(release.error);
+    const runnable = await this.unnumberedRunnable(definition, body.firmwareVersion);
+    if (runnable.isFailure()) {
+      return failure(runnable.error);
     }
 
-    const runnable: RunnableCalibration = release.value
-      ? this.runnableRelease(release.value)
-      : { ...definition, versionId: null };
-
-    const firmwareIssue = firmwareRangeIssue(runnable, body.firmwareVersion);
+    const firmwareIssue = firmwareRangeIssue(runnable.value, body.firmwareVersion);
     if (firmwareIssue) {
       return failure(AppError.badRequest(firmwareIssue));
     }
-    return success(runnable);
+    return success(runnable.value);
+  }
+
+  private async unnumberedRunnable(
+    definition: CalibrationDefinitionDto,
+    firmware: string | undefined,
+  ): Promise<Result<RunnableCalibration>> {
+    const current = await this.definitionRepository.findCurrentRelease(definition.id);
+    if (current.isFailure()) {
+      return failure(current.error);
+    }
+    if (!current.value) {
+      return success({ ...definition, versionId: null });
+    }
+
+    const release = await this.versionResolver.forRun(definition.id, firmware);
+    if (release.isFailure()) {
+      return failure(release.error);
+    }
+    return success(this.runnableRelease(release.value));
   }
 
   private runnableRelease(release: CalibrationDefinitionVersionDto): RunnableCalibration {
