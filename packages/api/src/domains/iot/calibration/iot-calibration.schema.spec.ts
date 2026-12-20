@@ -8,6 +8,7 @@ import {
   zCalibrationOutputSchema,
   zCalibrationRunParams,
   zCalibrationRunPayload,
+  zAmbitDeviceState,
   zCreateCalibrationRunBody,
   zCreateExternalCalibrationRunBody,
   zFirmwareVersion,
@@ -269,6 +270,63 @@ describe("zReportedFirmwareVersion", () => {
   // A suffix cannot buy a version more room than a declared floor gets.
   it("rejects a version longer than the contract allows", () => {
     expect(zReportedFirmwareVersion.safeParse(`1.2.3-${"a".repeat(40)}`).success).toBe(false);
+  });
+});
+
+describe("zAmbitDeviceState", () => {
+  const state = {
+    family: "ambit",
+    mac: "f5e4d3c2b1a0",
+    firmwareVersion: "1.1.3",
+    name: "Ambit 01",
+    coefficients: { spec: 1.1893, act: 0.2412 },
+    actinicCurve: { "50": 983 },
+    baseline: [1021, 987, 1103, 954, 1200, 1015],
+    spectralCalibration: { reported: false },
+    isComplete: false,
+  };
+
+  it("reads an Ambit's stored configuration", () => {
+    expect(zAmbitDeviceState.safeParse(state).success).toBe(true);
+  });
+
+  it("reads the spectral calibration where the firmware reported one", () => {
+    const reported = {
+      ...state,
+      spectralCalibration: { reported: true, values: { spec_offset: [0, 1], par_slope: 1.05 } },
+    };
+    expect(zAmbitDeviceState.safeParse(reported).success).toBe(true);
+  });
+
+  // Another family's info stays a plain record, shown as it is today.
+  it("does not read another family's identity reply", () => {
+    expect(zAmbitDeviceState.safeParse({ helloReply: "MiniPAR,1.1,1.03" }).success).toBe(false);
+  });
+
+  // Ten channels per vector at the nine significant digits the firmware prints.
+  it("fits the run's device info cap with every field at full width", () => {
+    const channels = Array.from({ length: 10 }, () => -0.123456789);
+    const full = {
+      ...state,
+      mlxCoefficients: Array.from({ length: 14 }, () => -2147483648),
+      spectralCalibration: {
+        reported: true,
+        values: {
+          spec_offset: channels,
+          spec_sens: channels,
+          par_weight: channels,
+          par_slope: -0.123456789,
+          par_intercept: -0.123456789,
+        },
+      },
+    };
+    const result = zCreateCalibrationRunBody.safeParse({
+      deviceId: "11111111-1111-4111-8111-111111111111",
+      definitionId: "22222222-2222-4222-8222-222222222222",
+      payload: {},
+      preInfo: full,
+    });
+    expect(result.success).toBe(true);
   });
 });
 

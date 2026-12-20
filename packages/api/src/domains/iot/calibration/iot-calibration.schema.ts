@@ -265,6 +265,34 @@ const zInfoRecord = z
   });
 
 /**
+ * How an Ambit run's device info reads: the boot dump's fields as printed and the spectral
+ * calibration `get_spec_cal` adds. Kept in the free record above, so another family's info is
+ * untouched; a record that parses as this is shown field by field.
+ */
+export const zAmbitDeviceState = z.object({
+  family: z.literal("ambit"),
+  mac: z.string().optional(),
+  firmwareVersion: z.string().optional(),
+  firmwareDate: z.string().optional(),
+  name: z.string().optional(),
+  coefficients: z.record(z.string(), z.number()),
+  mlxCoefficients: z.array(z.number()).optional(),
+  actinicCurve: z.record(z.string(), z.number()).optional(),
+  baseline: z.array(z.number()).optional(),
+  // Firmware that predates `get_spec_cal` answers it as an unknown command.
+  spectralCalibration: z
+    .discriminatedUnion("reported", [
+      z.object({
+        reported: z.literal(true),
+        values: z.record(z.string(), z.union([z.number(), z.array(z.number())])),
+      }),
+      z.object({ reported: z.literal(false) }),
+    ])
+    .optional(),
+  isComplete: z.boolean(),
+});
+
+/**
  * An optional step the bench could not run, and why: a reference that was not plugged in,
  * a gated step the operator declined. Without it the record shows a series missing and
  * nothing about whether that was the plan.
@@ -661,6 +689,7 @@ export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
 export type RecordedBenchInstrument = z.infer<typeof zRecordedBenchInstrument>;
 export type RecordedBenchInstrumentList = z.infer<typeof zRecordedBenchInstrumentList>;
+export type AmbitDeviceState = z.infer<typeof zAmbitDeviceState>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
