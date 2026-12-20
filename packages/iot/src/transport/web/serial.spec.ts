@@ -82,6 +82,29 @@ function createMockPort(
   };
 }
 
+/** A port of the adapter's own type over real streams, which a reopen replaces as a browser's does. */
+function streamPort() {
+  const open = vi.fn<SerialPort["open"]>(() => {
+    port.readable = new ReadableStream<Uint8Array>();
+    port.writable = new WritableStream<Uint8Array>();
+    return Promise.resolve();
+  });
+  const close = vi.fn<SerialPort["close"]>(() => {
+    port.readable = null;
+    port.writable = null;
+    return Promise.resolve();
+  });
+  const port: SerialPort = {
+    readable: null,
+    writable: null,
+    open,
+    close,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  return { port, open, close };
+}
+
 function asMockSerial(): { requestPort: ReturnType<typeof vi.fn> } {
   return navigator.serial as unknown as { requestPort: ReturnType<typeof vi.fn> };
 }
@@ -384,16 +407,8 @@ describe("WebSerialAdapter", () => {
 
   describe("reopen", () => {
     it("closes the port and opens the same one at other settings", async () => {
-      const reader = createMockReader();
-      const writer = createMockWriter();
-      const port = createMockPort(reader, writer);
-      reader.read.mockImplementation(
-        () =>
-          new Promise(() => {
-            /* never resolves: waiting for data */
-          }),
-      );
-      const adapter = await WebSerialAdapter.connect(port as unknown as SerialPort);
+      const { port, open, close } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
 
       const reopened = await adapter.reopen({
         baudRate: 9600,
@@ -402,8 +417,8 @@ describe("WebSerialAdapter", () => {
         parity: "none",
       });
 
-      expect(port.close).toHaveBeenCalledOnce();
-      expect(port.open).toHaveBeenLastCalledWith({
+      expect(close).toHaveBeenCalledOnce();
+      expect(open).toHaveBeenLastCalledWith({
         baudRate: 9600,
         dataBits: 8,
         stopBits: 1,
@@ -414,22 +429,14 @@ describe("WebSerialAdapter", () => {
     });
 
     it("opens a port that was already closed without closing it again", async () => {
-      const reader = createMockReader();
-      const writer = createMockWriter();
-      const port = createMockPort(reader, writer);
-      reader.read.mockImplementation(
-        () =>
-          new Promise(() => {
-            /* never resolves: waiting for data */
-          }),
-      );
-      const adapter = await WebSerialAdapter.connect(port as unknown as SerialPort);
+      const { port, open, close } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
       await adapter.disconnect();
 
       await adapter.reopen({ baudRate: 57600 });
 
-      expect(port.close).toHaveBeenCalledOnce();
-      expect(port.open).toHaveBeenLastCalledWith({ baudRate: 57600 });
+      expect(close).toHaveBeenCalledOnce();
+      expect(open).toHaveBeenLastCalledWith({ baudRate: 57600 });
     });
   });
 
