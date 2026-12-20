@@ -1626,6 +1626,8 @@ export const calibrationDefinitions = pgTable(
     outputSchema: jsonb("output_schema").notNull(),
     // Runs on older firmware are refused.
     minFirmwareVersion: varchar("min_firmware_version", { length: 32 }),
+    // Runs on newer firmware are refused; null is open-ended.
+    maxFirmwareVersion: varchar("max_firmware_version", { length: 32 }),
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "restrict",
     }),
@@ -1657,6 +1659,7 @@ export const calibrationDefinitionVersions = pgTable(
     script: text("script").notNull(),
     outputSchema: jsonb("output_schema").notNull(),
     minFirmwareVersion: varchar("min_firmware_version", { length: 32 }),
+    maxFirmwareVersion: varchar("max_firmware_version", { length: 32 }),
     ...timestamps,
     createdBy: uuid("created_by")
       .references(() => users.id)
