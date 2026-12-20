@@ -663,10 +663,10 @@ describe("runCaptureProcedure", () => {
         context({ rig: { dut: { read: driver }, lamp } }),
       );
 
-      const cells = result.payload.par_sweep.map((row): unknown =>
-        typeof row.spec_raw === "string" ? JSON.parse(row.spec_raw) : row.spec_raw,
-      );
-      expect(cells).toEqual([
+      const cells = result.payload.par_sweep.map((row) => row.spec_raw);
+      expect(cells.map((cell) => typeof cell)).toEqual(["string", "string"]);
+      const texts = cells.filter((cell) => typeof cell === "string");
+      expect(texts.map((text): unknown => JSON.parse(text))).toEqual([
         expect.objectContaining({ par_tier2: 398.25, clip_mask: 0, flags: 0 }),
         expect.objectContaining({ par_tier2: 398.25, clip_mask: 0b1_0000_0001, flags: 0b10 }),
       ]);
