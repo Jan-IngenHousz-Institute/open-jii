@@ -68,7 +68,7 @@ export function bindDeviceName(driver: IDeviceDriver): NameTarget | undefined {
   if (driver instanceof MiniParDriver) {
     return {
       maxLength: MINIPAR_NAME_MAX_LENGTH,
-      currentName: () => driver.readName(),
+      currentName: () => driver.currentName(),
       readName: () => driver.readName(),
     };
   }

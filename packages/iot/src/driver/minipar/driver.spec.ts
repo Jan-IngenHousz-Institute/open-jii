@@ -199,6 +199,19 @@ describe("MiniParDriver", () => {
     expect(await driver.readName()).toBe("Greenhouse PAR 7");
   });
 
+  it("takes the name the unit holds as its current one", async () => {
+    driver.initialize(tableTransport({ "get_name\n": "\r\nGreenhouse PAR 7\r\n" }));
+
+    expect(await driver.currentName()).toBe("Greenhouse PAR 7");
+  });
+
+  // The same rule that keeps the default out of the unit's identity.
+  it("reports no current name while the unit holds the firmware's default", async () => {
+    driver.initialize(tableTransport({ "get_name\n": "\r\nNoName\r\n" }));
+
+    expect(await driver.currentName()).toBeUndefined();
+  });
+
   it("fails a name read the unit does not answer", async () => {
     driver.initialize(tableTransport({}));
 

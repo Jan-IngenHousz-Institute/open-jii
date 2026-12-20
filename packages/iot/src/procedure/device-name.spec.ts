@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AMBIT_NAME_MAX_LENGTH } from "../driver/ambit/commands.ts";
 import { AmbitDriver } from "../driver/ambit/driver.ts";
@@ -51,5 +51,15 @@ describe("bindDeviceName", () => {
 
   it("binds nothing for a family that takes no name", () => {
     expect(bindDeviceName(new MultispeqDriver())).toBeUndefined();
+  });
+
+  // Only the name before the write: a record named like the default still reads back whole.
+  it("takes a MiniPAR still holding the firmware's default as having no name before the write", async () => {
+    const driver = new MiniParDriver();
+    vi.spyOn(driver, "readName").mockResolvedValue("NoName");
+    const naming = bindDeviceName(driver);
+
+    expect(await naming?.currentName()).toBeUndefined();
+    expect(await naming?.readName()).toBe("NoName");
   });
 });

@@ -23,6 +23,9 @@ import type { MiniParStreamEvents } from "./interface.ts";
 /** RX silence that completes a LINE-mode reply lacking a newline. */
 const LINE_QUIET_MS = 200;
 
+/** The name the firmware holds until one is set: the unit has not been named. */
+const DEFAULT_NAME = /noname/i;
+
 export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
   override readonly family: SensorFamily = "minipar";
 
@@ -161,7 +164,7 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
       }
     }
 
-    // Best-effort persisted name; the default is "NoName".
+    // Best-effort persisted name.
     const named = await this.execute<string>(MINIPAR_COMMANDS.GET_NAME, { timeoutMs: 2_000 });
     const deviceName =
       named.success && typeof named.data === "string" && named.data.trim() !== ""
@@ -170,19 +173,25 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
 
     return {
       family: this.family,
-      name: deviceName && !/noname/i.test(deviceName) ? deviceName : name,
+      name: deviceName && !DEFAULT_NAME.test(deviceName) ? deviceName : name,
       firmwareVersion,
       raw: { helloReply: text, deviceName },
     };
   }
 
-  /** The name the unit holds now; "NoName" until one is set. */
+  /** The name the unit holds now, as `get_name` prints it; "NoName" until one is set. */
   async readName(): Promise<string> {
     const result = await this.execute<unknown>(MINIPAR_COMMANDS.GET_NAME);
     if (!result.success) {
       throw result.error ?? new Error("MiniPAR did not answer get_name");
     }
     return typeof result.data === "string" ? result.data : "";
+  }
+
+  /** The name the unit holds now, or none while it still holds the firmware's default. */
+  async currentName(): Promise<string | undefined> {
+    const name = await this.readName();
+    return DEFAULT_NAME.test(name) ? undefined : name;
   }
 
   override async destroy(): Promise<void> {
