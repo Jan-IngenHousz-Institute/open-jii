@@ -601,6 +601,139 @@ describe("AmbitDriver sensor_id", () => {
     });
   });
 
+  describe("stored configuration", () => {
+    const BOOT_DUMP = [
+      "rst:0x1 boot:0x13",
+      "Calibration: ADPD: 1021\t987\t1103\t954\t1200\t1015",
+      "Calibration: Name:Ambit 01\tActinic:0.2412\tSpec:1.1893\tEmit:0.9910",
+      "FW: MAC:f5e4d3c2b1a0\tSize:1245184\tDate:Mar  5 2026",
+      "FW: 1.1.3",
+      "",
+    ].join("\n");
+
+    const SPEC_CAL = [
+      "spec_offset:0,0.5,1",
+      "spec_sens:1,1.25,2",
+      "par_weight:0.1,0.2,0.3",
+      "par_slope:1.05",
+      "par_intercept:-0.25",
+      "",
+    ].join("\n");
+
+    it("reads the spectral calibration as printed", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": SPEC_CAL });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readSpectralCalibration()).toEqual({
+        reported: true,
+        values: {
+          spec_offset: [0, 0.5, 1],
+          spec_sens: [1, 1.25, 2],
+          par_weight: [0.1, 0.2, 0.3],
+          par_slope: 1.05,
+          par_intercept: -0.25,
+        },
+      });
+    });
+
+    // v1.1.4 predates the command; its units stay usable and say nothing about it.
+    it("reports no spectral calibration where the firmware does not know the command", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "get_spec_cal\n": "BAD COMMAND\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readSpectralCalibration()).toEqual({ reported: false });
+    });
+
+    it("refuses a spectral calibration that arrived cut short", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "get_spec_cal\n": "spec_offset:0,0.5,1\nspec_sens:1,\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await expect(driver.readSpectralCalibration()).rejects.toThrow(/could not be read/);
+    });
+
+    it("restarts the unit for its dump, then reads the spectral calibration", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "reboot\n": BOOT_DUMP,
+        "get_spec_cal\n": "BAD COMMAND\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState();
+
+      expect(state).toMatchObject({
+        family: "ambit",
+        mac: "f5e4d3c2b1a0",
+        name: "Ambit 01",
+        firmwareVersion: "1.1.3",
+        spectralCalibration: { reported: false },
+      });
+      expect(vi.mocked(transport.send).mock.calls.map(([payload]) => payload)).toEqual([
+        "hello\n",
+        "reboot\n",
+        "get_spec_cal\n",
+      ]);
+    });
+
+    // The dump's MAC is byte-reversed against INFO's, so it never names the unit.
+    it("leaves the unit's identity alone", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "reboot\n": BOOT_DUMP,
+        "get_spec_cal\n": SPEC_CAL,
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await driver.readDeviceState();
+
+      expect((await driver.getDeviceIdentity()).deviceId).toBeUndefined();
+    });
+
+    it("reads a dump the caller already holds without restarting the unit", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": SPEC_CAL });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState(BOOT_DUMP);
+
+      expect(state.name).toBe("Ambit 01");
+      expect(state.spectralCalibration).toMatchObject({ reported: true });
+      expect(vi.mocked(transport.send).mock.calls.map(([payload]) => payload)).not.toContain(
+        "reboot\n",
+      );
+    });
+
+    it("keeps the dump, incomplete, when the spectral read fails", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": "garbled\n" });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState(BOOT_DUMP);
+
+      expect(state.name).toBe("Ambit 01");
+      expect(state.isComplete).toBe(false);
+    });
+
+    it("fails with a message when the unit printed nothing after restarting", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": "rst:0x1\n" });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await expect(driver.readDeviceState()).rejects.toThrow(/no configuration/);
+    });
+  });
+
   it("leaves a firmware-supplied device_id alone", async () => {
     const protocol = [{ label: "arrun,1,0,2,0,0,9,0,1,0,1" }];
     const withDeviceId = TRACE.replace('"device_name"', '"device_id":"FW-SET","device_name"');

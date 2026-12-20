@@ -112,7 +112,8 @@ function parseCalibrationLine(payload: string): AmbitDeviceInfo {
     return { actinicCurve };
   }
 
-  const name = pairs.get("Name");
+  // Free text an operator sets, so it runs to the tab like `info1` does: `Ambit 01` stays whole.
+  const name = keyValuePairs(payload, true).get("Name");
   const lightSlope = toFloat(pairs.get("Spec"));
   const actLedCoeff = toFloat(pairs.get("Actinic"));
   const emitCoeff = toFloat(pairs.get("Emit"));

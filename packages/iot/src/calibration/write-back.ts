@@ -96,6 +96,8 @@ export interface FamilyCalibrationWriters {
 export interface WriteCalibrationOptions {
   /** Injected so tests do not wait out real pauses. */
   sleep?: (ms: number) => Promise<void>;
+  /** The reply a shared readback drew, so a caller can record what the device held without asking again. */
+  onSharedReadback?: (command: string, reply: unknown) => void;
 }
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -359,7 +361,8 @@ export async function writeCalibrationBlocks(
       : { verified: false, error: `The platform cannot write calibrations to a ${family} device` };
   }
 
-  for (const [block, error] of await readBackShared(driver, pending, pacer)) {
+  const disagreements = await readBackShared(driver, pending, pacer, options.onSharedReadback);
+  for (const [block, error] of disagreements) {
     results[block] = { verified: false, error };
   }
 
@@ -551,6 +554,7 @@ async function readBackShared(
   driver: IDeviceDriver,
   pending: PendingReadback[],
   pacer: WritePacer,
+  onReply: WriteCalibrationOptions["onSharedReadback"],
 ): Promise<Map<string, string>> {
   const replies = new Map<string, CommandResult<unknown>>();
   const failures = new Map<string, string>();
@@ -560,6 +564,9 @@ async function readBackShared(
     if (!reply) {
       reply = await sendReadback(driver, readback.command, pacer);
       replies.set(readback.command, reply);
+      if (reply.success) {
+        onReply?.(readback.command, reply.data);
+      }
     }
 
     const disagreement = checkReadback(reply, readback, block, written);

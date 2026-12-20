@@ -528,6 +528,18 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     ]);
   });
 
+  // The record of what the unit holds afterwards comes from this dump, not a second restart.
+  it("hands the dump it read back to the caller", async () => {
+    const transport = ambitConsole();
+    await driver.initialize(transport);
+    const onSharedReadback = vi.fn();
+
+    await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, { ...noSleep, onSharedReadback });
+
+    expect(onSharedReadback).toHaveBeenCalledTimes(1);
+    expect(onSharedReadback).toHaveBeenCalledWith("reboot", expect.stringContaining("Spec:1.1893"));
+  });
+
   // The baseline is the one Ambit writer that answers, and only one line counts.
   it("reports the baseline unverified with what the device said instead", async () => {
     const transport = ambitConsole({ set_baseline: "Baseline mismatch: channel 3\n" });
