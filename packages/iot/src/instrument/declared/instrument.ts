@@ -77,14 +77,21 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     if (!setpoint) {
       throw new Error(`${this.declaration.name} has no setpoint "${name}"`);
     }
-    if (!Number.isFinite(value) || value < setpoint.min || value > setpoint.max) {
+
+    // Rounding to the declared decimals can carry a value inside the limits past them:
+    // 6.65 at one decimal goes out as 6.7. So the number sent is held to the limits too.
+    const formatted = value.toFixed(setpoint.decimals);
+    const isWithinLimits = (candidate: number) =>
+      candidate >= setpoint.min && candidate <= setpoint.max;
+    const isAllowed =
+      Number.isFinite(value) && isWithinLimits(value) && isWithinLimits(Number(formatted));
+    if (!isAllowed) {
       throw new Error(
         `Setpoint ${name} must be between ${setpoint.min} and ${setpoint.max} ${setpoint.unit}`,
       );
     }
 
     const transport = this.requireTransport();
-    const formatted = value.toFixed(setpoint.decimals);
     await transport.send(
       this.terminated(setpoint.command.replace(DECLARED_VALUE_PLACEHOLDER, formatted)),
     );

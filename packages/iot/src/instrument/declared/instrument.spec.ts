@@ -155,6 +155,27 @@ describe("DeclaredBenchInstrument", () => {
       expect(transport.send).not.toHaveBeenCalled();
     });
 
+    // Inside the limits as asked, outside them once rounded to the declared decimals.
+    it.each([
+      [6.65, 1],
+      [6.6, 0],
+      [0.5, 0],
+    ])(
+      "refuses the maximum %s asked at %s decimals, which rounds past it, before anything is sent",
+      async (max, decimals) => {
+        const transport = createMockTransport();
+        const instrument = await connected(transport, {
+          ...LAMP_SUPPLY,
+          setpoints: [{ ...LAMP_SUPPLY.setpoints[0], max, decimals }],
+        });
+
+        await expect(instrument.applySetpoint("current_a", max)).rejects.toThrow(
+          `Setpoint current_a must be between 0 and ${max} A`,
+        );
+        expect(transport.send).not.toHaveBeenCalled();
+      },
+    );
+
     it("refuses a setpoint it was not declared with, before anything is sent", async () => {
       const transport = createMockTransport();
       const instrument = await connected(transport);
