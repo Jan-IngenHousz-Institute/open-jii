@@ -9,7 +9,11 @@ import {
   DECLARED_MODEL_PREFIX,
   DECLARED_VALUE_PLACEHOLDER,
 } from "./declaration.ts";
-import type { BenchInstrumentDeclaration, DeclaredReading, DeclaredSetpoint } from "./declaration.ts";
+import type {
+  BenchInstrumentDeclaration,
+  DeclaredReading,
+  DeclaredSetpoint,
+} from "./declaration.ts";
 
 export interface DeclaredInstrumentConfig {
   identifyTimeoutMs?: number;
@@ -53,7 +57,9 @@ export class DeclaredBenchInstrument implements BenchInstrument {
       this.rxBuffer += data;
       // A miswired port can stream indefinitely; the instrument only owes one short line.
       if (this.rxBuffer.length > DEFAULT_MAX_BUFFER_SIZE) {
-        this.log.error(`${this.declaration.name} receive buffer exceeded max size, discarding data`);
+        this.log.error(
+          `${this.declaration.name} receive buffer exceeded max size, discarding data`,
+        );
         this.rxBuffer = "";
         return;
       }
@@ -98,11 +104,11 @@ export class DeclaredBenchInstrument implements BenchInstrument {
       );
     }
 
-    // An optional group that took no part in the match captures nothing, and an empty
+    // An optional group that took no part in the match comes back undefined, and an empty
     // capture would read as zero.
-    const captured: string | undefined = match[1];
+    const [, captured = ""] = match;
     const value = Number(captured);
-    const isNumber = captured !== undefined && captured.trim() !== "" && Number.isFinite(value);
+    const isNumber = captured.trim() !== "" && Number.isFinite(value);
     if (!isNumber) {
       throw new Error(
         `${this.declaration.name} answered "${reply}" to ${reading.name}, not a number`,

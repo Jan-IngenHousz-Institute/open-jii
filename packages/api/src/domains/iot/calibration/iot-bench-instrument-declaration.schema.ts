@@ -105,7 +105,10 @@ function refineDeclaration(declaration: DeclarationFields, ctx: z.RefinementCtx)
 
   const names = new Set<string>();
   const entries = [
-    ...declaration.setpoints.map(({ name }, index) => ({ name, path: ["setpoints", index, "name"] })),
+    ...declaration.setpoints.map(({ name }, index) => ({
+      name,
+      path: ["setpoints", index, "name"],
+    })),
     ...declaration.readings.map(({ name }, index) => ({ name, path: ["readings", index, "name"] })),
   ];
   for (const { name, path } of entries) {

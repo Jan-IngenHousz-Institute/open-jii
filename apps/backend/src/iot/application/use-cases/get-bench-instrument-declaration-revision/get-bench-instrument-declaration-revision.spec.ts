@@ -43,7 +43,11 @@ describe("GetBenchInstrumentDeclarationRevisionUseCase", () => {
     assertSuccess(created);
     declarationId = created.value.id;
     assertSuccess(
-      await repository.addRevision(declarationId, { ...LAMP_SUPPLY, safeCommand: "CURR 0" }, member),
+      await repository.addRevision(
+        declarationId,
+        { ...LAMP_SUPPLY, safeCommand: "CURR 0" },
+        member,
+      ),
     );
   });
 

@@ -21,9 +21,7 @@ const LAMP_SUPPLY: BenchInstrumentDeclarationContent = {
   setpoints: [
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
-  readings: [
-    { name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" },
-  ],
+  readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" }],
   safeCommand: "OUTP OFF",
 };
 

@@ -17,16 +17,14 @@ const LAMP_SUPPLY: BenchInstrumentDeclaration = {
   setpoints: [
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
-  readings: [
-    { name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^CURR:(.*)$" },
-  ],
+  readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^CURR:(.*)$" }],
   safeCommand: "OUTP OFF",
 };
 
 const IDN_REPLY = "RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05\r\n";
 
 /** Answers specific payloads; anything else stays silent. */
-function replying(replies: Record<string, string>): MockTransport {
+function replying(replies: Partial<Record<string, string>>): MockTransport {
   const transport = createMockTransport();
   vi.mocked(transport.send).mockImplementation((sent: string) => {
     const reply = replies[sent];
@@ -269,7 +267,11 @@ describe("DeclaredBenchInstrument", () => {
     it("discards an oversized receive buffer instead of growing it", async () => {
       const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       const transport = createMockTransport();
-      const instrument = new DeclaredBenchInstrument(LAMP_SUPPLY, { identifyTimeoutMs: 50 }, logger);
+      const instrument = new DeclaredBenchInstrument(
+        LAMP_SUPPLY,
+        { identifyTimeoutMs: 50 },
+        logger,
+      );
       await instrument.initialize(transport);
 
       transport.simulateData("x".repeat(DEFAULT_MAX_BUFFER_SIZE + 1));

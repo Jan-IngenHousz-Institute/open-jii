@@ -149,7 +149,10 @@ export class IotBenchInstrumentDeclarationRepository {
           eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
         )
         .where(eq(benchInstrumentDeclarations.organizationId, organizationId))
-        .orderBy(benchInstrumentDeclarations.id, desc(benchInstrumentDeclarationRevisions.revision));
+        .orderBy(
+          benchInstrumentDeclarations.id,
+          desc(benchInstrumentDeclarationRevisions.revision),
+        );
 
       return rows
         .map((row) => this.toDto(row))
