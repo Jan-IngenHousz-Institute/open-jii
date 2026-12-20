@@ -1,3 +1,4 @@
+import type { DeviceNameRule } from "./device-name.ts";
 import type { CaptureResult, SeriesCell, SeriesRow, SetpointValue } from "./types.ts";
 
 /** How a procedure reaches the person at the bench; the interpreter never draws anything. */
@@ -40,6 +41,40 @@ export class ProcedureStopped extends Error {
   }
 }
 
+/** Raised before anything reaches the bench when the device's name cannot be written as it is. */
+export class DeviceNameRefused extends Error {
+  constructor(
+    readonly rule: DeviceNameRule,
+    readonly maxLength: number,
+  ) {
+    super(`The device's name cannot be written to the unit: ${rule}`);
+    this.name = "DeviceNameRefused";
+  }
+}
+
+/** The values of a `UNIT_NAME_MISMATCH`: the name written and the one the unit read back. */
+export interface UnitNameMismatchDetails {
+  registeredName: string;
+  unitName: string;
+}
+
+/** The unit read back another name than the one written; carries its reason code and values. */
+export class UnitNameMismatch extends Error {
+  readonly code = "UNIT_NAME_MISMATCH";
+
+  constructor(readonly details: UnitNameMismatchDetails) {
+    super(`The unit holds the name "${details.unitName}", not "${details.registeredName}"`);
+    this.name = "UnitNameMismatch";
+  }
+}
+
+/** A name about to be written onto the unit, beside the one it holds now. */
+export interface NameChange {
+  name: string;
+  /** Undefined when the unit reported none. */
+  current: string | undefined;
+}
+
 /**
  * What the run does by itself the moment a prompt is answered: the columns it reads from
  * instruments next, in order, up to the next thing it has to ask for. An operator who
@@ -63,6 +98,9 @@ export interface OperatorPort {
    * standing over an automated sweep.
    */
   confirmReading(reading: OperatorReading): Promise<boolean>;
+
+  /** Returning false ends the run with nothing written. */
+  confirmName(change: NameChange): Promise<boolean>;
 }
 
 /** One captured point, offered back to the operator who produced it. */

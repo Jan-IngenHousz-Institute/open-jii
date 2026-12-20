@@ -32,7 +32,7 @@ export const MINIPAR_COMMANDS = {
   SPEC_SET_ATIME: "spec_set_atime", // 0-255 or "error:*"
   SPEC_SET_ASTEP: "spec_set_astep",
   SPEC_SET_GAIN:  "spec_set_gain",
-  SET_NAME:       "set_name",       // set_name,<string <=20>
+  SET_NAME:       "set_name",       // set_name,<string>: replies the name it kept
   GET_NAME:       "get_name",
 
   // Calibration writers and their readbacks
@@ -42,3 +42,6 @@ export const MINIPAR_COMMANDS = {
   SET_SPEC_COEFF:    "set_spec_coeff",    // set_spec_coeff,<ch>,<v>: {"spectrometer_coeff":{"channel":<ch>,"value":<6dp>}}
   GET_SPEC_COEFF:    "get_spec_coeff",    // all 18 channel coefficients as CSV, 6dp
 } as const;
+
+/** The longest name a MiniPAR keeps whole: `set_name` copies into a 20-byte buffer, terminator included. */
+export const MINIPAR_NAME_MAX_LENGTH = 19;

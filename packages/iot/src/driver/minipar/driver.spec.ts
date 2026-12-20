@@ -193,6 +193,18 @@ describe("MiniParDriver", () => {
     });
   });
 
+  it("reads the name the unit holds with get_name", async () => {
+    driver.initialize(tableTransport({ "get_name\n": "\r\nGreenhouse PAR 7\r\n" }));
+
+    expect(await driver.readName()).toBe("Greenhouse PAR 7");
+  });
+
+  it("fails a name read the unit does not answer", async () => {
+    driver.initialize(tableTransport({}));
+
+    await expect(driver.readName()).rejects.toThrow(/timeout|did not answer/i);
+  });
+
   it("clears buffered state and disconnects when destroyed", async () => {
     const transport = tableTransport({});
     driver.initialize(transport);

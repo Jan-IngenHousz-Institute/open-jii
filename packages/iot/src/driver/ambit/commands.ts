@@ -28,7 +28,7 @@ export const AMBIT_COMMANDS = {
   SET_SPEC:     "set_spec",     // set_spec,<float>  PAR gain
   SET_ACT:      "set_act",      // set_act,<float>   actinic LED gain
   SET_EMIT:     "set_emit",     // set_emit,<float>
-  SET_NAME:     "set_name",     // set_name,<string <=15>
+  SET_NAME:     "set_name",     // set_name,<string>, keeps AMBIT_NAME_MAX_LENGTH characters
 
   // Writers that do answer
   SET_BASELINE: "set_baseline", // set_baseline,v1,..,v6 (no spaces); persists the dark vector
@@ -45,6 +45,12 @@ export const AMBIT_SILENT_COMMANDS: readonly string[] = [
   AMBIT_COMMANDS.SET_EMIT,
   AMBIT_COMMANDS.SET_NAME,
 ];
+
+/**
+ * The longest name an Ambit keeps whole. `set_name` reads at most 15 characters and then
+ * ends the string on the 15th, so a 15th character is dropped without a word.
+ */
+export const AMBIT_NAME_MAX_LENGTH = 14;
 
 /** The only line that acknowledges a `set_baseline`; anything else is a refusal. */
 export const AMBIT_BASELINE_SAVED = "Baseline saved and verified";

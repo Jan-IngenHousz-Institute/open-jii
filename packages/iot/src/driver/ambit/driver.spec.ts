@@ -734,6 +734,46 @@ describe("AmbitDriver sensor_id", () => {
     });
   });
 
+  describe("name", () => {
+    const named = (name: string) =>
+      `Calibration: Name:${name}\tActinic:0.2412\tSpec:1.1893\tEmit:0.9910\nFW: 1.1.3\n`;
+
+    function sentCommands(transport: MockTransport): string[] {
+      return vi.mocked(transport.send).mock.calls.map(([payload]) => payload);
+    }
+
+    // The Connect step already restarted the unit for its configuration.
+    it("takes the current name from the boot dump already read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(1);
+    });
+
+    it("restarts the unit for its current name when no dump was read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport)).toContain("reboot\n");
+    });
+
+    // A written name only reaches the dump after a restart, so the readback never reuses one.
+    it("restarts the unit to read the name back", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 07") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.readName()).toBe("Ambit 07");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(2);
+    });
+  });
+
   it("leaves a firmware-supplied device_id alone", async () => {
     const protocol = [{ label: "arrun,1,0,2,0,0,9,0,1,0,1" }];
     const withDeviceId = TRACE.replace('"device_name"', '"device_id":"FW-SET","device_name"');

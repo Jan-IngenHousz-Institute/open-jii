@@ -176,6 +176,15 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     };
   }
 
+  /** The name the unit holds now; "NoName" until one is set. */
+  async readName(): Promise<string> {
+    const result = await this.execute<unknown>(MINIPAR_COMMANDS.GET_NAME);
+    if (!result.success) {
+      throw result.error ?? new Error("MiniPAR did not answer get_name");
+    }
+    return typeof result.data === "string" ? result.data : "";
+  }
+
   override async destroy(): Promise<void> {
     this.rxBuffer = "";
     this.onChunk = undefined;

@@ -8,6 +8,9 @@ export const DUT_ROLE = "dut";
 /** Reserved column carrying the setpoint on every sweep row. */
 export const SWEEP_STIMULUS_COLUMN = "stimulus";
 
+/** Filled from the device's record, in a command sent to the device under test. */
+export const DEVICE_NAME_PLACEHOLDER = "{device.name}";
+
 export interface RigInstrument {
   role: string;
   /** Substring the instrument's identity reply must contain. Absent for the dut. */
@@ -115,10 +118,19 @@ export interface SkippedSeries {
   reason: string;
 }
 
+/** What the unit was called before a name write, and what it read back after it. */
+export interface UnitNameWrite {
+  /** Null when the unit reported no name. */
+  before: string | null;
+  after: string;
+}
+
 export interface CaptureResult {
   payload: CapturePayload;
   /** Optional steps that did not run, and why, for the run record. */
   skipped: SkippedSeries[];
+  /** Present when the run wrote the device's name onto the unit. */
+  unitName?: UnitNameWrite;
 }
 
 export function isInstrumentStimulus(stimulus: Stimulus): stimulus is InstrumentStimulus {
@@ -127,6 +139,24 @@ export function isInstrumentStimulus(stimulus: Stimulus): stimulus is Instrument
 
 export function isInstrumentRead(read: ProcedureRead): read is InstrumentRead {
   return "instrument" in read;
+}
+
+export function commandWritesDeviceName(command: string | undefined): boolean {
+  return command?.includes(DEVICE_NAME_PLACEHOLDER) ?? false;
+}
+
+/** Whether a run of these steps writes the device's name onto the unit. */
+export function stepsWriteDeviceName(steps: ProcedureStep[]): boolean {
+  return steps.some(
+    (step) =>
+      (step.kind === "read" || step.kind === "sweep") &&
+      step.read.some((read) => isInstrumentRead(read) && commandWritesDeviceName(read.command)),
+  );
+}
+
+/** Either phase may write it; both need a name the unit can take before the session starts. */
+export function writesDeviceName(procedure: CaptureProcedure): boolean {
+  return stepsWriteDeviceName([...procedure.steps, ...(procedure.verify ?? [])]);
 }
 
 export function requiredSeriesNames(procedure: CaptureProcedure): string[] {
