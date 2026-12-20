@@ -28513,6 +28513,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "requestedByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reviewedByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -28536,7 +28548,9 @@
                     "createdAt",
                     "updatedAt",
                     "payload",
-                    "params"
+                    "params",
+                    "requestedByName",
+                    "reviewedByName"
                   ],
                   "additionalProperties": false
                 }
@@ -28737,6 +28751,12 @@
                               }
                             ]
                           },
+                          "reportedByName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "reportedSerial": {
                             "anyOf": [
                               {
@@ -28822,6 +28842,7 @@
                           "id",
                           "reportedAt",
                           "reportedBy",
+                          "reportedByName",
                           "reportedSerial",
                           "results",
                           "exchanges"
@@ -29653,6 +29674,12 @@
                                 }
                               ]
                             },
+                            "reportedByName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "reportedSerial": {
                               "anyOf": [
                                 {
@@ -29738,6 +29765,7 @@
                             "id",
                             "reportedAt",
                             "reportedBy",
+                            "reportedByName",
                             "reportedSerial",
                             "results",
                             "exchanges"
@@ -30216,6 +30244,12 @@
                               }
                             ]
                           },
+                          "reportedByName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "reportedSerial": {
                             "anyOf": [
                               {
@@ -30301,6 +30335,7 @@
                           "id",
                           "reportedAt",
                           "reportedBy",
+                          "reportedByName",
                           "reportedSerial",
                           "results",
                           "exchanges"
