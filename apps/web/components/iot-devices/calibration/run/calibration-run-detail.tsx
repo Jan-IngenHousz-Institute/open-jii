@@ -80,6 +80,8 @@ export function CalibrationRunDetail({
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
+  // A test run tried a draft; it can be rejected, but only a released calibration's run is approved.
+  const isTestRun = run?.definitionVersionId === null;
   const isUnwritten = applied?.writtenToDeviceAt === null;
 
   async function approve() {
@@ -166,7 +168,7 @@ export function CalibrationRunDetail({
     }
     if (isUndecided) {
       return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -177,10 +179,7 @@ export function CalibrationRunDetail({
             {rejectRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.review.reject")}
           </Button>
-          <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
-            {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-            {t("iot.calibration.review.approve")}
-          </Button>
+          {renderApprove()}
         </div>
       );
     }
@@ -192,6 +191,18 @@ export function CalibrationRunDetail({
       );
     }
     return undefined;
+  }
+
+  function renderApprove() {
+    if (isTestRun) {
+      return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
+    }
+    return (
+      <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
+        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {t("iot.calibration.review.approve")}
+      </Button>
+    );
   }
 
   function factsOf(session: NonNullable<typeof run>): [string, string][] {

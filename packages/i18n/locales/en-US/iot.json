@@ -910,6 +910,7 @@
         "reject": "Reject",
         "approveFailed": "Could not approve this run.",
         "rejectFailed": "Could not reject this run.",
+        "testRun": "A test run cannot be approved. Release the calibration first.",
         "previousUnknown": "nothing in force before",
         "previousLabel": "was",
         "unchanged": "unchanged",

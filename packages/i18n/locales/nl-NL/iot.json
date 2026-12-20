@@ -910,6 +910,7 @@
         "reject": "Afwijzen",
         "approveFailed": "Deze run kon niet worden goedgekeurd.",
         "rejectFailed": "Deze run kon niet worden afgewezen.",
+        "testRun": "Een testrun kan niet worden goedgekeurd. Geef eerst de kalibratie vrij.",
         "previousUnknown": "eerder niets van kracht",
         "previousLabel": "eerder",
         "unchanged": "ongewijzigd",

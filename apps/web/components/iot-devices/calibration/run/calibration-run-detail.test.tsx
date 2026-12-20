@@ -200,10 +200,29 @@ describe("CalibrationRunDetail", () => {
         expect(approveSpy.called).toBe(true);
       });
       expect(approveSpy.params.runId).toBe(RUN_ID);
+      expect(screen.queryByText("iot.calibration.review.testRun")).toBeNull();
     });
 
-    // A test run tried a draft; the refusal reads as the sentence written for its code.
-    it("says why a test run cannot be approved", async () => {
+    it("offers only Reject on a test run, and says why", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          definitionVersionId: null,
+        }),
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // The platform stays the guard; its refusal reads as the sentence written for its code.
+    it("says why the platform refused an approval", async () => {
       server.mount(contract.iot.approveCalibrationRun, {
         status: 400,
         body: {
