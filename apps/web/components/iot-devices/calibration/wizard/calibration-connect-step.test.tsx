@@ -121,12 +121,14 @@ describe("CalibrationConnectStep", () => {
   it("names the instrument a connected row answered with, and offers to disconnect it", async () => {
     const rig = renderStep(
       stubRig([
-        role({ status: {
+        role({
+          status: {
             kind: "connected",
             model: "kiprim-dc",
             reply: "KIPRIM,DC310S",
             acceptedByOperator: false,
-          } }),
+          },
+        }),
       ]),
     );
 
