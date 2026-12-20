@@ -876,7 +876,11 @@
       "failed": "Diese Ressource konnte nicht übertragen werden.",
       "membershipHint": "Du kannst nur an eine Organisation übertragen, der du angehörst.",
       "personalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die über die aktuelle Organisation Zugriff haben, verlieren ihn — nur direkt geteilte Personen behalten ihn.",
-      "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit."
+      "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit.",
+      "deviceNote": "Das Gerät verlässt jedes Experiment und jede Gruppe der aktuellen Organisation, und wer es nur über diese Organisation erreicht hat, verliert den Zugriff. Seine Kalibrierläufe und sein Zertifikat ziehen mit um, aber die Läufe verweisen weiter auf die Kalibrierungen der aktuellen Organisation.",
+      "deviceExperimentsWarning_one": "Dieses Gerät ist mit {{count}} Experiment der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und das Experiment führt das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und das Experiment ändert, an das sie sendet.",
+      "deviceExperimentsWarning_other": "Dieses Gerät ist mit {{count}} Experimenten der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und die Experimente führen das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und die Experimente ändert, an die sie sendet.",
+      "devicePersonalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die dieses Gerät über die aktuelle Organisation erreichen, verlieren den Zugriff, auch Mitglieder, für die es direkt freigegeben ist. Nur Personen außerhalb dieser Organisation behalten eine direkte Freigabe."
     },
     "acceptInvitation": {
       "roleLabel": "Sie treten bei als",

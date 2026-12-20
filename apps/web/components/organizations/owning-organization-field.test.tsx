@@ -172,11 +172,14 @@ describe("<OwningOrganizationField />", () => {
     await waitFor(() => {
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          description: "You are not allowed to transfer this resource",
+          title: "organizations.transfer.failed",
           variant: "destructive",
         }),
       );
     });
+    const [{ description }] = vi.mocked(toast).mock.calls[0];
+    render(<>{description}</>);
+    expect(screen.getByText("You are not allowed to transfer this resource")).toBeVisible();
   });
 
   it("says so rather than offering an empty picker when there is nowhere to go", async () => {

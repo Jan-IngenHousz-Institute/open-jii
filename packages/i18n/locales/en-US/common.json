@@ -876,7 +876,11 @@
       "failed": "Could not transfer this resource.",
       "membershipHint": "You can only transfer to an organization you belong to.",
       "personalNote": "Your personal workspace is yours alone. Everyone who reaches this through the current organization loses access — only people it is shared with directly keep it.",
-      "personalCaption": "Only you. No organization members come with it."
+      "personalCaption": "Only you. No organization members come with it.",
+      "deviceNote": "The device leaves every experiment and group of the current organization, and people who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations.",
+      "deviceExperimentsWarning_one": "This device is linked to {{count}} experiment of the current organization. A deployed Ambyte keeps sending to it, and the experiment keeps listing the device as sending without onboarding, until someone visits the unit and changes the experiment it sends to.",
+      "deviceExperimentsWarning_other": "This device is linked to {{count}} experiments of the current organization. A deployed Ambyte keeps sending to them, and the experiments keep listing the device as sending without onboarding, until someone visits the unit and changes the experiments it sends to.",
+      "devicePersonalNote": "Your personal workspace is yours alone. Everyone who reaches this device through the current organization loses access, including its members the device was shared with directly. Only people outside that organization keep a direct share."
     },
     "acceptInvitation": {
       "roleLabel": "You would join as",

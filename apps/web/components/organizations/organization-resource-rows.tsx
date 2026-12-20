@@ -212,8 +212,8 @@ function ResourceRow({
   const locale = useLocale();
 
   const meta = resourceMetaBadge(resource, t);
-  // Neither a device nor a device group has a transfer route, so they get no control
-  // rather than one that refuses.
+  // A device group has no transfer route and a device moves from its own page, so neither
+  // gets a control here.
   const transferableAs = onTransfer ? transferableType(resource.type) : null;
 
   return (
