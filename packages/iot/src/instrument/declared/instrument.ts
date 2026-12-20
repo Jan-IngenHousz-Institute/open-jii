@@ -30,6 +30,7 @@ const MAX_READING_REPLY_LENGTH = 256;
 
 export class DeclaredBenchInstrument implements BenchInstrument {
   readonly model: string;
+  readonly label: string;
   readonly identityToken: string;
   readonly setpoints: readonly DeclaredSetpoint[];
   readonly readings: readonly DeclaredReading[];
@@ -50,6 +51,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     logger?: Logger,
   ) {
     this.model = `${DECLARED_MODEL_PREFIX}${declaration.declarationId}`;
+    this.label = declaration.name;
     this.identityToken = declaration.identityText;
     this.setpoints = declaration.setpoints;
     this.readings = declaration.readings;
