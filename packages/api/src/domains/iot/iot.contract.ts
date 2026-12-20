@@ -30,6 +30,7 @@ import {
   zBulkRegisterIotDevicesResult,
   zRegisterIotDeviceBody,
   zRegisterIotDeviceResponse,
+  zUpdateIotDeviceBody,
 } from "./iot.schema.ts";
 
 export const iotContract = {
@@ -115,6 +116,10 @@ export const iotContract = {
     )
     .input(zMonitoringRangeQuery)
     .output(zDeviceMonitoring),
+  updateIotDevice: oc
+    .meta(openapi({ method: "PATCH", path: "/api/v1/devices/{deviceId}", successStatus: 200 }))
+    .input(zIotDevicePathParam.merge(zUpdateIotDeviceBody))
+    .output(zIotDevice),
   deleteIotDevice: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 }))
     .input(zIotDevicePathParam)

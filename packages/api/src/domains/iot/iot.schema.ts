@@ -151,6 +151,9 @@ export const zRegisterIotDeviceBody = z.object({
 
 export const zRegisterIotDeviceResponse = zIotDevice;
 
+// A rename takes the name registration takes, required rather than optional.
+export const zUpdateIotDeviceBody = zRegisterIotDeviceBody.pick({ name: true }).required();
+
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
 export const zBulkRegisterIotDevicesBody = z.object({
@@ -546,6 +549,7 @@ export type IotDeviceActivity = z.infer<typeof zIotDeviceActivity>;
 export type IotDeviceDetail = z.infer<typeof zIotDeviceDetail>;
 export type IotDeviceList = z.infer<typeof zIotDeviceList>;
 export type RegisterIotDeviceBody = z.infer<typeof zRegisterIotDeviceBody>;
+export type UpdateIotDeviceBody = z.infer<typeof zUpdateIotDeviceBody>;
 export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesBody>;
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;
