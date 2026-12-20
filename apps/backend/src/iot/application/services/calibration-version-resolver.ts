@@ -43,7 +43,9 @@ export class CalibrationVersionResolver {
       return success(releases.value[0]);
     }
 
-    const fitting = releases.value.find((release) => firmwareRangeIssue(release, firmware) === null);
+    const fitting = releases.value.find(
+      (release) => firmwareRangeIssue(release, firmware) === null,
+    );
     if (!fitting) {
       return failure(
         this.outOfRange(
@@ -69,9 +71,7 @@ export class CalibrationVersionResolver {
 
     const release = releases.value.find((candidate) => candidate.version === version);
     if (!release) {
-      return failure(
-        AppError.badRequest(`Version ${version} of this calibration is not released`),
-      );
+      return failure(AppError.badRequest(`Version ${version} of this calibration is not released`));
     }
 
     const issue = firmwareRangeIssue(release, firmware);

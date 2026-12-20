@@ -32,8 +32,8 @@ import { DeleteIotDeviceGroupUseCase } from "./application/use-cases/delete-iot-
 import { DeleteIotDeviceUseCase } from "./application/use-cases/delete-iot-device/delete-iot-device";
 import { EnsureMobileDeviceUseCase } from "./application/use-cases/ensure-mobile-device/ensure-mobile-device";
 import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-active-device-calibration/get-active-device-calibration";
-import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationDefinitionVersionUseCase } from "./application/use-cases/get-calibration-definition-version/get-calibration-definition-version";
+import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationRunUseCase } from "./application/use-cases/get-calibration-run/get-calibration-run";
 import { GetCalibrationVersionForFirmwareUseCase } from "./application/use-cases/get-calibration-version-for-firmware/get-calibration-version-for-firmware";
 import { GetDeviceBatteryUseCase } from "./application/use-cases/get-device-battery/get-device-battery";

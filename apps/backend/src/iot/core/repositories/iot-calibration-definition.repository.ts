@@ -318,7 +318,9 @@ export class IotCalibrationDefinitionRepository {
   }
 
   /** The version a run recorded. */
-  async findVersionById(versionId: string): Promise<Result<CalibrationDefinitionVersionDto | null>> {
+  async findVersionById(
+    versionId: string,
+  ): Promise<Result<CalibrationDefinitionVersionDto | null>> {
     return tryCatch(async () => {
       const rows = await this.database
         .select()

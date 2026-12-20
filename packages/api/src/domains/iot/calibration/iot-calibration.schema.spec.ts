@@ -323,9 +323,9 @@ describe("zCreateCalibrationRunBody's version", () => {
   };
 
   it("carries the number the version route picked", () => {
-    expect(zCreateCalibrationRunBody.parse({ ...body, definitionVersion: 2 }).definitionVersion).toBe(
-      2,
-    );
+    expect(
+      zCreateCalibrationRunBody.parse({ ...body, definitionVersion: 2 }).definitionVersion,
+    ).toBe(2);
   });
 
   it("leaves the number out of a body that names none", () => {

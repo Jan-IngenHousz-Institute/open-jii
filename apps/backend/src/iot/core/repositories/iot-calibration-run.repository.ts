@@ -134,7 +134,10 @@ export class IotCalibrationRunRepository {
   async listByDevice(deviceId: string): Promise<Result<CalibrationRunSummaryDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
-        .select({ run: runSummaryColumns, definitionVersion: calibrationDefinitionVersions.version })
+        .select({
+          run: runSummaryColumns,
+          definitionVersion: calibrationDefinitionVersions.version,
+        })
         .from(calibrationRuns)
         .leftJoin(
           calibrationDefinitionVersions,

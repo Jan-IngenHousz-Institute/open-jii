@@ -338,7 +338,11 @@ describe("IotCalibrationController", () => {
         await testApp
           .patch(editPath(definitionId))
           .withAuth(userId)
-          .send({ minFirmwareVersion: "1.06", maxFirmwareVersion: null, script: "submit({ v: 2 })" })
+          .send({
+            minFirmwareVersion: "1.06",
+            maxFirmwareVersion: null,
+            script: "submit({ v: 2 })",
+          })
           .expect(200);
         await testApp.post(releasePath(definitionId)).withAuth(userId).send({}).expect(201);
         return definitionId;
@@ -401,7 +405,11 @@ describe("IotCalibrationController", () => {
         const definitionId = await createTwoVersions();
 
         const response: SuperTestResponse<CalibrationDefinitionVersionSummary[]> = await testApp
-          .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionVersions, { definitionId }))
+          .get(
+            testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionVersions, {
+              definitionId,
+            }),
+          )
           .withAuth(userId)
           .expect(StatusCodes.OK);
 

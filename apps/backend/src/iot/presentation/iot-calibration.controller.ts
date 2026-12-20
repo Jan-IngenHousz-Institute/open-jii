@@ -16,8 +16,8 @@ import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set
 import { CreateCalibrationDefinitionUseCase } from "../application/use-cases/create-calibration-definition/create-calibration-definition";
 import { CreateCalibrationDraftUseCase } from "../application/use-cases/create-calibration-draft/create-calibration-draft";
 import { DeleteCalibrationDefinitionUseCase } from "../application/use-cases/delete-calibration-definition/delete-calibration-definition";
-import { GetCalibrationDefinitionUseCase } from "../application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationDefinitionVersionUseCase } from "../application/use-cases/get-calibration-definition-version/get-calibration-definition-version";
+import { GetCalibrationDefinitionUseCase } from "../application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationVersionForFirmwareUseCase } from "../application/use-cases/get-calibration-version-for-firmware/get-calibration-version-for-firmware";
 import { ListCalibrationDefinitionVersionsUseCase } from "../application/use-cases/list-calibration-definition-versions/list-calibration-definition-versions";
 import { ListCalibrationDefinitionsUseCase } from "../application/use-cases/list-calibration-definitions/list-calibration-definitions";

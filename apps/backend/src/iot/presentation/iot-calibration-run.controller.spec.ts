@@ -184,15 +184,19 @@ describe("IotCalibrationRunController", () => {
       });
 
       it("returns 400 FIRMWARE_OUT_OF_RANGE for firmware past the named version's newest", async () => {
-        const ranged = (
-          await createDefinition({ ...DEFINITION_BODY, maxFirmwareVersion: "1.05" })
-        ).body.id;
+        const ranged = (await createDefinition({ ...DEFINITION_BODY, maxFirmwareVersion: "1.05" }))
+          .body.id;
         await releaseDefinition(ranged);
 
         const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
           .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
           .withAuth(userId)
-          .send({ definitionId: ranged, definitionVersion: 1, payload: PAYLOAD, firmwareVersion: "1.06" })
+          .send({
+            definitionId: ranged,
+            definitionVersion: 1,
+            payload: PAYLOAD,
+            firmwareVersion: "1.06",
+          })
           .expect(StatusCodes.BAD_REQUEST);
 
         expect(response.body.data).toEqual({
