@@ -948,7 +948,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     expect(transport.sent).toEqual(["get_spec_cal"]);
   });
 
-  // write_tier3_with_readback: |held - written| <= 1e-4 * max(1, |written|).
+  // |held - written| <= 1e-4 * max(1, |written|).
   it.each([
     [
       "a slope just inside 1e-4 of itself",
@@ -969,7 +969,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
       { parIntercept: 0.00013 },
       false,
     ],
-  ])("holds %s to the Calibratron's tolerance", async (_case, coefficients, held, verified) => {
+  ])("holds %s to 1e-4 of max(1, written)", async (_case, coefficients, held, verified) => {
     const transport = ambitConsole({
       get_spec_cal: (_line, previousSends) =>
         ambitSpecCal(previousSends === 1 ? { ...transport.state, ...held } : transport.state),

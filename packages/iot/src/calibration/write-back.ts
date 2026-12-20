@@ -80,7 +80,7 @@ const DEFAULT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-5, absolute
 /** The four decimals Ambit's gains go on the wire with. */
 const AMBIT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-4, absolute: 5e-5 };
 
-/** The Ambit Calibratron's tier-3 check: 1e-4 of the value written, or of 1 below that. */
+/** A PAR slope or intercept reads back within 1e-4 of the value written, or of 1 below that. */
 const AMBIT_TIER3_READBACK_TOLERANCE: ReadbackTolerance = {
   relative: 1e-4,
   absolute: 0,
@@ -263,7 +263,7 @@ function ambitBootDumpReadback(
   };
 }
 
-/** Six decimals, as the Ambit Calibratron sends the tier-3 pair: `set_par_slope,1.052300`. */
+/** Six decimals on the wire: `set_par_slope,1.052300`. */
 const ambitTier3OnTheWire = (value: number): string => value.toFixed(6);
 
 /** The firmware's bounds, applied to the value the wire will carry rather than the one behind it. */

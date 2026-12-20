@@ -157,8 +157,8 @@ import math
 from qc import assess_origin_fit
 
 # PAR on firmware 1.2.0 and later is par = slope * par_tier2 + intercept, where par_tier2 is
-# the firmware's weighted sum of its ten offset-corrected channels. The pair is fitted the
-# way the Ambit Calibratron fits it (calibrate_tier3, assess_affine_fit in spec_cal.py).
+# the firmware's weighted sum of its ten offset-corrected channels. The pair is fitted by least
+# squares on the usable sweep points, and each gate below names its threshold when it fails.
 MIN_POINTS = 4
 MIN_R2 = 0.995
 MAX_NRMSE = 0.03
@@ -175,8 +175,8 @@ FLAG_CONDITIONS = {
     3: "an acquisition fault",
 }
 
-# The firmware's own arithmetic, recomputed from the raw counts and get_spec_cal, as
-# verify_firmware_math does: f32 on the device against f64 here.
+# The firmware's own arithmetic, recomputed from the raw counts and get_spec_cal: f32 on the
+# device against f64 here.
 SPEC_TICK_MS = 2.78e-3
 HIGH_GAIN_FROM_CHANNEL = 4
 MATH_RTOL = 2e-3
