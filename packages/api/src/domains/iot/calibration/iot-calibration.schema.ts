@@ -601,7 +601,7 @@ export function firmwareRangeIssue(
 }
 
 /** A range whose newest is below its oldest holds no firmware at all. */
-function isFirmwareRangeOrdered(range: {
+export function isFirmwareRangeOrdered(range: {
   minFirmwareVersion?: string | null;
   maxFirmwareVersion?: string | null;
 }): boolean {

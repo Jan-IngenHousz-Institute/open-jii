@@ -117,6 +117,31 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
     expect(released.value?.script).toBe("submit({})");
   });
 
+  // The contract sees one end of the range in the body; the other is stored.
+  it("refuses an edit that leaves the newest firmware below the stored oldest", async () => {
+    const definitionId = await create();
+    assertSuccess(await useCase.execute(definitionId, { minFirmwareVersion: "1.06" }, userId));
+
+    const lowered = await useCase.execute(definitionId, { maxFirmwareVersion: "1.05" }, userId);
+    const raised = await useCase.execute(definitionId, { maxFirmwareVersion: "1.06" }, userId);
+
+    assertFailure(lowered);
+    expect(lowered.error.statusCode).toBe(400);
+    expect(lowered.error.message).toBe("The newest firmware 1.05 must not be below the oldest 1.06");
+    assertSuccess(raised);
+    expect(raised.value).toMatchObject({ minFirmwareVersion: "1.06", maxFirmwareVersion: "1.06" });
+  });
+
+  it("refuses an edit that raises the oldest firmware above the stored newest", async () => {
+    const definitionId = await create();
+    assertSuccess(await useCase.execute(definitionId, { maxFirmwareVersion: "1.05" }, userId));
+
+    const result = await useCase.execute(definitionId, { minFirmwareVersion: "1.06" }, userId);
+
+    assertFailure(result);
+    expect(result.error.message).toBe("The newest firmware 1.05 must not be below the oldest 1.06");
+  });
+
   it("allows a rename onto a name another definition holds", async () => {
     const definitionId = await create();
     await create("Spectral bench calibration");
