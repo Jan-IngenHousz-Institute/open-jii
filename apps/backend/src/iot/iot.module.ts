@@ -34,6 +34,7 @@ import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-a
 import { GetBenchInstrumentDeclarationRevisionUseCase } from "./application/use-cases/get-bench-instrument-declaration-revision/get-bench-instrument-declaration-revision";
 import { GetBenchInstrumentDeclarationUseCase } from "./application/use-cases/get-bench-instrument-declaration/get-bench-instrument-declaration";
 import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
+import { GetCalibrationRigDeclarationUseCase } from "./application/use-cases/get-calibration-rig-declaration/get-calibration-rig-declaration";
 import { GetCalibrationRunUseCase } from "./application/use-cases/get-calibration-run/get-calibration-run";
 import { GetDeviceBatteryUseCase } from "./application/use-cases/get-device-battery/get-device-battery";
 import { GetDeviceFirmwareHistoryUseCase } from "./application/use-cases/get-device-firmware-history/get-device-firmware-history";
@@ -196,6 +197,7 @@ import { IotController } from "./presentation/iot.controller";
     ListMyBenchInstrumentDeclarationsUseCase,
     GetBenchInstrumentDeclarationUseCase,
     GetBenchInstrumentDeclarationRevisionUseCase,
+    GetCalibrationRigDeclarationUseCase,
     CalibrationRunNotifier,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,

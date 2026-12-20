@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { zBenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type { RigDeclarationRef } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import {
   and,
   benchInstrumentDeclarationRevisions,
@@ -10,16 +11,19 @@ import {
   desc,
   ensurePersonalOrganization,
   eq,
+  inArray,
   organizationMembers,
   sql,
 } from "@repo/database";
 import type { DbOrTx, DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import type {
   BenchInstrumentDeclarationDto,
   BenchInstrumentDeclarationRevisionDto,
   BenchInstrumentDeclarationRevisionSummaryDto,
+  CalibrationRigDeclarationDto,
 } from "../models/iot-bench-instrument-declaration.model";
 
 type DeclarationRow = typeof benchInstrumentDeclarations.$inferSelect;
@@ -27,6 +31,10 @@ type RevisionRow = typeof benchInstrumentDeclarationRevisions.$inferSelect;
 
 /** One refusal for a declaration that does not exist and for one the caller may not see. */
 export const DECLARATION_NOT_FOUND_MESSAGE = "Bench instrument declaration not found";
+
+/** One refusal for a revision another organization declared and for one that does not exist. */
+export const RIG_DECLARATION_OUTSIDE_ORGANIZATION_MESSAGE =
+  "A rig role names a declared instrument this calibration's organization cannot read";
 
 const DECLARATION_WITH_REVISION = {
   declaration: benchInstrumentDeclarations,
@@ -222,6 +230,88 @@ export class IotBenchInstrumentDeclarationRepository {
         );
 
       return rows.length > 0 ? this.parseRevision(rows[0]) : null;
+    });
+  }
+
+  async findRigRevision(
+    declarationId: string,
+    revision: number,
+  ): Promise<Result<CalibrationRigDeclarationDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({
+          revision: benchInstrumentDeclarationRevisions,
+          organizationId: benchInstrumentDeclarations.organizationId,
+          organizationName: owningOrganizationNameSql("bench_instrument_declarations"),
+        })
+        .from(benchInstrumentDeclarationRevisions)
+        .innerJoin(
+          benchInstrumentDeclarations,
+          eq(benchInstrumentDeclarations.id, benchInstrumentDeclarationRevisions.declarationId),
+        )
+        .where(
+          and(
+            eq(benchInstrumentDeclarationRevisions.declarationId, declarationId),
+            eq(benchInstrumentDeclarationRevisions.revision, revision),
+          ),
+        );
+
+      if (rows.length === 0) {
+        return null;
+      }
+
+      const [{ organizationId, organizationName }] = rows;
+      return { ...this.parseRevision(rows[0].revision), organizationId, organizationName };
+    });
+  }
+
+  /**
+   * The roles whose revision is not stored for a declaration of the organization, so a rig can
+   * name only instruments its calibration's organization may read. No organization means the
+   * user's personal workspace, as it does for a new calibration.
+   */
+  async rolesOutsideOrganization(
+    refs: readonly { role: string; declaration: RigDeclarationRef }[],
+    targetOrganizationId: string | null,
+    userId: string,
+  ): Promise<Result<string[]>> {
+    return tryCatch(async () => {
+      if (refs.length === 0) {
+        return [];
+      }
+
+      const organizationId =
+        targetOrganizationId ?? (await ensurePersonalOrganization(this.database, { id: userId }));
+
+      const held = await this.database
+        .select({
+          declarationId: benchInstrumentDeclarationRevisions.declarationId,
+          revision: benchInstrumentDeclarationRevisions.revision,
+        })
+        .from(benchInstrumentDeclarationRevisions)
+        .innerJoin(
+          benchInstrumentDeclarations,
+          eq(benchInstrumentDeclarations.id, benchInstrumentDeclarationRevisions.declarationId),
+        )
+        .where(
+          and(
+            eq(benchInstrumentDeclarations.organizationId, organizationId),
+            inArray(
+              benchInstrumentDeclarationRevisions.declarationId,
+              refs.map(({ declaration }) => declaration.id),
+            ),
+          ),
+        );
+
+      return refs
+        .filter(
+          ({ declaration }) =>
+            !held.some(
+              (row) =>
+                row.declarationId === declaration.id && row.revision === declaration.revision,
+            ),
+        )
+        .map(({ role }) => role);
     });
   }
 

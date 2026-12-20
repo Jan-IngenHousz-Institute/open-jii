@@ -16,6 +16,7 @@ import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set
 import { CreateCalibrationDefinitionUseCase } from "../application/use-cases/create-calibration-definition/create-calibration-definition";
 import { DeleteCalibrationDefinitionUseCase } from "../application/use-cases/delete-calibration-definition/delete-calibration-definition";
 import { GetCalibrationDefinitionUseCase } from "../application/use-cases/get-calibration-definition/get-calibration-definition";
+import { GetCalibrationRigDeclarationUseCase } from "../application/use-cases/get-calibration-rig-declaration/get-calibration-rig-declaration";
 import { ListCalibrationDefinitionsUseCase } from "../application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { UpdateCalibrationDefinitionUseCase } from "../application/use-cases/update-calibration-definition/update-calibration-definition";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
@@ -31,6 +32,7 @@ export class IotCalibrationController {
     private readonly createCalibrationDefinitionUseCase: CreateCalibrationDefinitionUseCase,
     private readonly listCalibrationDefinitionsUseCase: ListCalibrationDefinitionsUseCase,
     private readonly getCalibrationDefinitionUseCase: GetCalibrationDefinitionUseCase,
+    private readonly getCalibrationRigDeclarationUseCase: GetCalibrationRigDeclarationUseCase,
     private readonly deleteCalibrationDefinitionUseCase: DeleteCalibrationDefinitionUseCase,
     private readonly updateCalibrationDefinitionUseCase: UpdateCalibrationDefinitionUseCase,
     private readonly setVisibilityUseCase: SetVisibilityUseCase,
@@ -83,6 +85,29 @@ export class IotCalibrationController {
 
       return throwOrpcFailure(result, this.logger, "getCalibrationDefinition");
     });
+  }
+
+  // Whoever may read the calibration may read the declared revisions its rig names, and only those.
+  @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
+  @Implement(iotCalibrationContract.getCalibrationRigDeclaration)
+  getCalibrationRigDeclaration(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.getCalibrationRigDeclaration).handler(
+      async ({ input }) => {
+        await this.requireCalibration(session, "getCalibrationRigDeclaration");
+
+        const result = await this.getCalibrationRigDeclarationUseCase.execute(
+          input.definitionId,
+          input.declarationId,
+          input.revision,
+        );
+
+        if (result.isSuccess()) {
+          return formatDates(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "getCalibrationRigDeclaration");
+      },
+    );
   }
 
   @CanCreateInOrg()

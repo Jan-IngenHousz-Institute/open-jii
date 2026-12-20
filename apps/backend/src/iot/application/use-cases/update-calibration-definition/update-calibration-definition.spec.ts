@@ -2,6 +2,7 @@ import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-cal
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import { IotBenchInstrumentDeclarationRepository } from "../../../core/repositories/iot-bench-instrument-declaration.repository";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { CreateCalibrationDefinitionUseCase } from "../create-calibration-definition/create-calibration-definition";
@@ -131,6 +132,80 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
 
     assertFailure(updated);
     expect(updated.error.statusCode).toBe(404);
+  });
+
+  describe("a rig role that names a declared instrument", () => {
+    const declareIn = async (organizationId: string, declaredBy: string) => {
+      const declared = await testApp.module.get(IotBenchInstrumentDeclarationRepository).create(
+        {
+          name: "Rigol lamp supply",
+          identityCommand: "*IDN?",
+          identityText: "RIGOL",
+          baudRate: 9600,
+          lineEnding: "crlf",
+          setpoints: [
+            {
+              name: "current_a",
+              unit: "A",
+              command: "CURR {value}",
+              min: 0,
+              max: 6.6,
+              decimals: 3,
+            },
+          ],
+          readings: [],
+          safeCommand: "OUTP OFF",
+        },
+        declaredBy,
+        organizationId,
+      );
+      assertSuccess(declared);
+      return declared.value.id;
+    };
+
+    const naming = (id: string): CaptureProcedure => ({
+      ...PROCEDURE,
+      instruments: [
+        { role: "dut" },
+        { role: "lamp", handshake: "RIGOL", declaration: { id, revision: 1 } },
+      ],
+    });
+
+    it("stores a role naming a revision of the calibration's organization", async () => {
+      const definitionId = await create();
+      const declarationId = await declareIn(await testApp.personalOrganizationId(userId), userId);
+
+      const updated = await useCase.execute(
+        definitionId,
+        { captureProcedure: naming(declarationId) },
+        userId,
+      );
+
+      assertSuccess(updated);
+      expect(updated.value.captureProcedure.instruments[1]).toMatchObject({
+        declaration: { id: declarationId, revision: 1 },
+      });
+    });
+
+    it("refuses a declaration of another organization and keeps the stored rig", async () => {
+      const definitionId = await create();
+      const otherLab = await testApp.createOrganization("Other Lab");
+      const otherMember = await testApp.createTestUser({ name: "Other Lab Member" });
+      await testApp.addOrganizationMember(otherLab, otherMember, "owner");
+      const declarationId = await declareIn(otherLab, otherMember);
+
+      const updated = await useCase.execute(
+        definitionId,
+        { captureProcedure: naming(declarationId) },
+        userId,
+      );
+
+      assertFailure(updated);
+      expect(updated.error.statusCode).toBe(400);
+      const reread = await definitionRepository.findById(definitionId);
+      assertSuccess(reread);
+      expect(reread.value?.captureProcedure.instruments).toEqual([{ role: "dut" }]);
+    });
   });
 
   it("leaves the stored procedure parseable after an edit", async () => {
