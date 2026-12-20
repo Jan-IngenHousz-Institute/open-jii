@@ -34,7 +34,8 @@ it finishes leaves no run on record.
 
 **Calibrations** in the sidebar lists the procedures you can see, with their
 device family, visibility and when they were last updated, and a **Draft** badge
-beside the name of any procedure not yet released. A procedure says which device
+beside the name of any procedure whose current version is a draft. That includes a
+released procedure with its next version open. A procedure says which device
 family it is for, which instruments the bench needs, the steps it walks, the
 coefficients it produces and the script that fits them. Its page shows these as
 **The rig it needs**, **Capture**, **How it fits** and **Check after the write**,
@@ -94,8 +95,10 @@ the firmware the unit reports, and the details say which version that is for eac
 range. A unit that reports no firmware runs the latest released version. Nothing ties
 a device or an experiment to one version: once a new version is released, the next
 calibration of each unit uses it if its firmware fits. When firmware changes how a
-device stores its coefficients, release a new version for that firmware and end the
-earlier version's range at the last firmware it fits.
+device stores its coefficients, release a new version whose **Minimum firmware** is the
+first firmware that needs it. Where two ranges overlap, the higher version wins, so
+units on that firmware or later run the new version and units on older firmware keep
+running the earlier one.
 
 While a draft is open, **Run at the bench** on the procedure's page asks what to run:
 the draft, as a test run, or the released version that fits the unit, whose runs can
