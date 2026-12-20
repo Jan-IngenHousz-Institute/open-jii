@@ -70,10 +70,12 @@ interface AmbitState {
   spec: number;
   act: number;
   adpd: number[];
+  parSlope: number;
+  parIntercept: number;
 }
 
 /** The dump `reboot` prints, carrying the coefficients the device holds by then. */
-function ambitBootDump(state: AmbitState): string {
+function ambitBootDump(state: Pick<AmbitState, "spec" | "act" | "adpd">): string {
   return [
     "rst:0x1 boot:0x13",
     `Calibration: ADPD: ${state.adpd.join("\t")}`,
@@ -84,19 +86,43 @@ function ambitBootDump(state: AmbitState): string {
   ].join("\n");
 }
 
+/** `get_spec_cal` as the firmware prints it, `%.9g` throughout. */
+function ambitSpecCal(state: AmbitState): string {
+  const vector = (value: number) => new Array<number>(10).fill(value).join(",");
+  return [
+    `spec_offset:${vector(0.002)}`,
+    `spec_sens:${vector(35)}`,
+    `par_weight:${vector(40)}`,
+    `par_slope:${String(Number(state.parSlope.toPrecision(9)))}`,
+    `par_intercept:${String(Number(state.parIntercept.toPrecision(9)))}`,
+    "",
+  ].join("\n");
+}
+
 /**
  * An Ambit console as the firmware behaves: the gain writers answer nothing at all,
- * the baseline writer answers its one fixed line, and `reboot` prints what the device
- * now holds. The wake handshake belongs to the driver, so only the write-back's own
- * lines are recorded.
+ * the baseline and tier-3 writers answer their one line, `reboot` prints what the device
+ * now holds and `get_spec_cal` the tier-3 pair. The wake handshake belongs to the driver,
+ * so only the write-back's own lines are recorded. An override is a fixed reply, or one
+ * worked out from the line and how many times the command was sent before.
  */
-function ambitConsole(overrides: Partial<Record<string, string>> = {}): MockTransport & {
+function ambitConsole(
+  overrides: Partial<
+    Record<string, string | ((line: string, previousSends: number) => string)>
+  > = {},
+): MockTransport & {
   sent: string[];
   state: AmbitState;
 } {
   const transport = createMockTransport();
   const sent: string[] = [];
-  const state: AmbitState = { spec: 1, act: 1, adpd: [0, 0, 0, 0, 0, 0] };
+  const state: AmbitState = {
+    spec: 1,
+    act: 1,
+    adpd: [0, 0, 0, 0, 0, 0],
+    parSlope: 1,
+    parIntercept: 0,
+  };
 
   function reply(line: string): string {
     const [name, ...args] = line.split(",");
@@ -112,6 +138,14 @@ function ambitConsole(overrides: Partial<Record<string, string>> = {}): MockTran
       case "set_baseline":
         state.adpd = args.map(Number);
         return "Baseline saved and verified\n";
+      case "set_par_slope":
+        state.parSlope = Number(args[0]);
+        return "PAR slope saved and verified\n";
+      case "set_par_icept":
+        state.parIntercept = Number(args[0]);
+        return "PAR intercept saved and verified\n";
+      case "get_spec_cal":
+        return ambitSpecCal(state);
       case "reboot":
         return ambitBootDump(state);
       default:
@@ -122,10 +156,13 @@ function ambitConsole(overrides: Partial<Record<string, string>> = {}): MockTran
   vi.mocked(transport.send).mockImplementation((payload: string) => {
     const line = payload.trim();
     const [name = ""] = line.split(",");
+    const previousSends = sent.filter((earlier) => earlier.split(",")[0] === name).length;
     if (name !== "hello") {
       sent.push(line);
     }
-    const answer = overrides[name] ?? reply(line);
+    const override = overrides[name];
+    const answer =
+      typeof override === "function" ? override(line, previousSends) : (override ?? reply(line));
     setTimeout(() => transport.simulateData(answer), 0);
     return Promise.resolve();
   });
@@ -140,6 +177,7 @@ const AMBIT_BLOCKS = {
   led: { coefficients: { act: 0.2412 } },
   baseline: { coefficients: { channels: AMBIT_BASELINE } },
 };
+const AMBIT_TIER3_BLOCKS = { par: { coefficients: { slope: 1.0523, intercept: -0.48 } } };
 const SPECTRAL = [
   0.00785574, 0.00343847, 0.00284895, 0.00289513, 0.00246484, 0.00230161, 0.0025635, 0.000852164,
   -0.000739113, 0,
@@ -173,6 +211,10 @@ describe("canWriteCalibration", () => {
 
   it("accepts the Ambit gain and baseline blocks", () => {
     expect(canWriteCalibration("ambit", AMBIT_BLOCKS)).toBe(true);
+  });
+
+  it("accepts an Ambit PAR block of slope and intercept", () => {
+    expect(writableCalibrationBlocks("ambit", AMBIT_TIER3_BLOCKS)).toEqual(["par"]);
   });
 
   it("refuses a family with no writers", () => {
@@ -746,5 +788,224 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
     expect(results.baseline.error).toMatch(/needs 6 values, not 3/);
     expect(transport.sent).toEqual([]);
+  });
+});
+
+describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
+  let driver: AmbitDriver;
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+  });
+
+  it("reads the pair before writing, writes both, and reads them back from get_spec_cal", async () => {
+    const transport = ambitConsole();
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+
+    expect(results).toEqual({ par: { verified: true } });
+    expect(transport.sent).toEqual([
+      "get_spec_cal",
+      "set_par_slope,1.052300",
+      "set_par_icept,-0.480000",
+      "get_spec_cal",
+    ]);
+    expect(transport.state).toMatchObject({ parSlope: 1.0523, parIntercept: -0.48 });
+  });
+
+  it.each([
+    ["a slope of zero", { slope: 0, intercept: 0 }, /"par.slope" goes on the wire as 0.000000/],
+    ["a negative slope", { slope: -1.2, intercept: 0 }, /PAR slope in \(0, 100\]/],
+    ["a slope over 100", { slope: 100.000001, intercept: 0 }, /as 100.000001/],
+    ["a slope that rounds to zero on the wire", { slope: 4e-7, intercept: 0 }, /as 0.000000/],
+    ["a slope that is not a number", { slope: Number.NaN, intercept: 0 }, /as NaN/],
+    ["an intercept over 500", { slope: 1, intercept: 500.000001 }, /PAR intercept within ±500/],
+    [
+      "an intercept under -500",
+      { slope: 1, intercept: -512.5 },
+      /"par.intercept" goes on the wire/,
+    ],
+  ])("refuses %s before sending anything", async (_case, coefficients, error) => {
+    const transport = ambitConsole();
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients } },
+      noSleep,
+    );
+
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toMatch(error);
+    expect(transport.sent).toEqual([]);
+  });
+
+  it("takes a slope of exactly 100 and an intercept of exactly -500, the firmware's own bounds", async () => {
+    const transport = ambitConsole();
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients: { slope: 100, intercept: -500 } } },
+      noSleep,
+    );
+
+    expect(results.par).toEqual({ verified: true });
+  });
+
+  it.each([
+    ["rejected", "PAR slope rejected"],
+    ["a failed store", "PAR slope save failed: ESP_ERR_NVS_NOT_ENOUGH_SPACE"],
+  ])(
+    "counts a slope the unit answered with %s as not written, and writes the pair back",
+    async (_case, answer) => {
+      const transport = ambitConsole({
+        set_par_slope: (line, previousSends) => {
+          if (previousSends === 0) {
+            return `${answer}\n`;
+          }
+          transport.state.parSlope = Number(line.split(",")[1]);
+          return "PAR slope saved and verified\n";
+        },
+      });
+      await driver.initialize(transport);
+
+      const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+
+      expect(results.par.verified).toBe(false);
+      expect(results.par.error).toBe(
+        `Device did not confirm "par.slope": replied ${JSON.stringify(answer)}; what the device held before ("par.slope" 1.000000, "par.intercept" 0.000000) was written back and read back`,
+      );
+      expect(transport.sent).toEqual([
+        "get_spec_cal",
+        "set_par_slope,1.052300",
+        "set_par_slope,1.000000",
+        "set_par_icept,0.000000",
+        "get_spec_cal",
+      ]);
+    },
+  );
+
+  it("writes the previous pair back when the unit reads back other values", async () => {
+    const transport = ambitConsole({
+      get_spec_cal: (_line, previousSends) =>
+        ambitSpecCal(
+          previousSends === 1 ? { ...transport.state, parSlope: 1.06 } : transport.state,
+        ),
+    });
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+
+    expect(results.par).toEqual({
+      verified: false,
+      error:
+        'Device holds 1.06 for "par.slope" after writing 1.052300; what the device held before ("par.slope" 1.000000, "par.intercept" 0.000000) was written back and read back',
+    });
+    expect(transport.sent).toEqual([
+      "get_spec_cal",
+      "set_par_slope,1.052300",
+      "set_par_icept,-0.480000",
+      "get_spec_cal",
+      "set_par_slope,1.000000",
+      "set_par_icept,0.000000",
+      "get_spec_cal",
+    ]);
+    expect(transport.state).toMatchObject({ parSlope: 1, parIntercept: 0 });
+  });
+
+  it("says so when the previous pair did not read back either", async () => {
+    const transport = ambitConsole({
+      get_spec_cal: (_line, previousSends) =>
+        ambitSpecCal(
+          previousSends === 0 ? transport.state : { ...transport.state, parIntercept: 3.5 },
+        ),
+    });
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+
+    expect(results.par.error).toBe(
+      'Device holds 3.5 for "par.intercept" after writing -0.480000; writing back what the device held before failed: Device holds 3.5 for "par.intercept" after writing 0.000000',
+    );
+  });
+
+  it("writes nothing when it cannot read what the unit holds first", async () => {
+    const transport = ambitConsole({ get_spec_cal: "BAD COMMAND\n" });
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+
+    expect(results.par).toEqual({
+      verified: false,
+      error:
+        'Could not read what the device holds for "par" before writing, so nothing was written: Ambit rejected the command: get_spec_cal',
+    });
+    expect(transport.sent).toEqual(["get_spec_cal"]);
+  });
+
+  // write_tier3_with_readback: |held - written| <= 1e-4 * max(1, |written|).
+  it.each([
+    [
+      "a slope just inside 1e-4 of itself",
+      { slope: 2.5, intercept: 1 },
+      { parSlope: 2.50024 },
+      true,
+    ],
+    ["a slope past that", { slope: 2.5, intercept: 1 }, { parSlope: 2.5003 }, false],
+    [
+      "an intercept near zero just inside 1e-4",
+      { slope: 1, intercept: 0.00002 },
+      { parIntercept: 0.000115 },
+      true,
+    ],
+    [
+      "an intercept near zero past 1e-4",
+      { slope: 1, intercept: 0.00002 },
+      { parIntercept: 0.00013 },
+      false,
+    ],
+  ])("holds %s to the Calibratron's tolerance", async (_case, coefficients, held, verified) => {
+    const transport = ambitConsole({
+      get_spec_cal: (_line, previousSends) =>
+        ambitSpecCal(previousSends === 1 ? { ...transport.state, ...held } : transport.state),
+    });
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients } },
+      noSleep,
+    );
+
+    expect(results.par.verified).toBe(verified);
+  });
+
+  // The gain stays for units before 1.2.0, read back from the boot dump as before.
+  it("writes a gain and the pair in one block, each read back from where the unit reports it", async () => {
+    const transport = ambitConsole();
+    await driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients: { spec: 1.1893, slope: 1.0523, intercept: -0.48 } } },
+      noSleep,
+    );
+
+    expect(results).toEqual({ par: { verified: true } });
+    expect(transport.sent).toEqual([
+      "get_spec_cal",
+      "set_spec, 1.1893",
+      "set_par_slope,1.052300",
+      "set_par_icept,-0.480000",
+      "get_spec_cal",
+      "reboot",
+    ]);
   });
 });
