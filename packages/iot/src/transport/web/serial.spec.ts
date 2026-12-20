@@ -174,6 +174,44 @@ describe("WebSerialAdapter", () => {
     });
   });
 
+  describe("bytes", () => {
+    it("writes bytes above 127 as they are, where text would encode them as two", async () => {
+      const reader = createMockReader();
+      const writer = createMockWriter();
+      const port = createMockPort(reader, writer);
+
+      const adapter = new WebSerialAdapter(port as unknown as SerialPort);
+      // @ts-expect-error accessing private field for testing
+      adapter.writer = writer;
+
+      const frame = new Uint8Array([0xa0, 35, 0, 0, 0, 0, 0, 0, 0]);
+      await adapter.sendBytes(frame);
+
+      expect(writer.write).toHaveBeenCalledWith(frame);
+    });
+
+    it("hands each chunk over as bytes before it is decoded as text", async () => {
+      const reader = createMockReader();
+      const writer = createMockWriter();
+      const port = createMockPort(reader, writer);
+      const adapter = new WebSerialAdapter(port as unknown as SerialPort);
+      const bytes: Uint8Array[] = [];
+      const text: string[] = [];
+      adapter.onBytesReceived((chunk) => bytes.push(chunk));
+      adapter.onDataReceived((chunk) => text.push(chunk));
+
+      const chunk = new Uint8Array([0xa1, 0x01, 0xff, 0xf0]);
+      reader.read
+        .mockResolvedValueOnce({ value: chunk, done: false })
+        .mockResolvedValueOnce({ value: new Uint8Array(), done: true });
+      // @ts-expect-error accessing private
+      await adapter.startReading();
+
+      expect(bytes).toEqual([chunk]);
+      expect(text.join("")).not.toContain("\u00a1");
+    });
+  });
+
   describe("onDataReceived", () => {
     it("should store the callback", () => {
       const reader = createMockReader();

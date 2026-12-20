@@ -58,6 +58,7 @@ export class WebSerialAdapter implements ITransportAdapter {
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private connected = false;
   private dataCallback?: (data: string) => void;
+  private bytesCallback?: (data: Uint8Array) => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
   private reading = false;
 
@@ -98,6 +99,7 @@ export class WebSerialAdapter implements ITransportAdapter {
           break;
         }
 
+        this.bytesCallback?.(value);
         const text = decoder.decode(value, { stream: true });
         this.dataCallback?.(text);
       }
@@ -131,6 +133,18 @@ export class WebSerialAdapter implements ITransportAdapter {
 
   onDataReceived(callback: (data: string) => void): void {
     this.dataCallback = callback;
+  }
+
+  async sendBytes(data: Uint8Array): Promise<void> {
+    if (!this.writer) {
+      throw new Error("Writer not initialized");
+    }
+
+    await this.writer.write(data);
+  }
+
+  onBytesReceived(callback: (data: Uint8Array) => void): void {
+    this.bytesCallback = callback;
   }
 
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
