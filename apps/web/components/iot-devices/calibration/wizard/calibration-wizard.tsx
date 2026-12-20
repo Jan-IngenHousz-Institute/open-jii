@@ -188,6 +188,8 @@ export function CalibrationWizard({
 
   const connection = capture.connection;
   const hasDefinition = definition.data !== undefined;
+  // A calibration private to the organization a device left still reaches the device by id.
+  const isProcedureUnreadable = isWriteOnly && definition.isError;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -757,6 +759,7 @@ export function CalibrationWizard({
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
+          isProcedureUnreadable={isProcedureUnreadable}
         />
         {renderRestFailure()}
       </div>

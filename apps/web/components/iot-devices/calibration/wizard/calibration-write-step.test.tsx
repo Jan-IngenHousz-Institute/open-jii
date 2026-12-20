@@ -16,6 +16,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     isVerifying: false,
     verification: null,
     verificationError: null,
+    isProcedureUnreadable: false,
     ...overrides,
   };
   render(<CalibrationWriteStep {...props} />);
@@ -53,6 +54,22 @@ describe("CalibrationWriteStep", () => {
     renderStep({ results: { par: { verified: false, error: "readback disagreed" } } });
 
     expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
+  });
+
+  // A calibration private to the organization a moved device left reaches the new owners by
+  // id alone, so they write its coefficients with no procedure to check them with.
+  it("says the check was not run once written, when the procedure cannot be read", () => {
+    renderStep({ isProcedureUnreadable: true });
+    expect(screen.queryByText("iot.calibration.write.checkNotRun")).toBeNull();
+
+    renderStep({ isProcedureUnreadable: true, results: { par: { verified: true } } });
+    expect(screen.getByText("iot.calibration.write.checkNotRun")).toBeInTheDocument();
+  });
+
+  it("says nothing about a skipped check when the procedure can be read", () => {
+    renderStep({ results: { par: { verified: true } } });
+
+    expect(screen.queryByText("iot.calibration.write.checkNotRun")).toBeNull();
   });
 
   it("says nothing about partial writes when every block was confirmed", () => {

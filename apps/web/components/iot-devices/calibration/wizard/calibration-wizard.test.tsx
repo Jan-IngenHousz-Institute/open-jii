@@ -1150,6 +1150,34 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(reportSpy.params.calibrationId).toBe(applied.id);
       expect(device.sent).toContain("get_cal_par");
     });
+
+    // After a device moves, a calibration private to the organization it left still names
+    // the coefficients by id, but its procedure is closed to the new owners.
+    it("says the check was not run when the calibration cannot be read", async () => {
+      attachMiniPar([]);
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      server.mount(contract.iot.getCalibrationDefinition, { status: 403 });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        body: { ...applied, writtenToDeviceAt: "2026-09-02T09:00:00.000Z" },
+      });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      );
+
+      expect(await screen.findByText("iot.calibration.write.checkNotRun")).toBeInTheDocument();
+    });
   });
 
   // A sitting binds the rig once and passes many units through it, so it neither asks which
