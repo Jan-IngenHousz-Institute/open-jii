@@ -411,10 +411,21 @@ export function useCalibrationRig(
           return;
         }
 
-        await holdUnrecognised(role, generation, transport, {
-          kind: "unrecognised",
-          replies: identification.replies,
-        });
+        // The one saved declaration that did not answer is the one to edit. Among several, any
+        // could be the one meant, so the port stays unrecognised.
+        const unanswered =
+          candidates.length === 1
+            ? declarationsRef.current.find(({ id }) => id === candidates[0].declarationId)
+            : undefined;
+        const status: RigRoleStatus = unanswered
+          ? {
+              kind: "declarationUnanswered",
+              declaration: unanswered,
+              replies: declaredIdentification.replies,
+            }
+          : { kind: "unrecognised", replies: identification.replies };
+
+        await holdUnrecognised(role, generation, transport, status);
       } catch (error) {
         await releasePort(transport);
         report({ kind: "failed", message: messageOf(error) });

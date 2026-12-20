@@ -825,6 +825,39 @@ describe("useCalibrationRig", () => {
       expect(lamp.transport.isConnected()).toBe(false);
     });
 
+    it("offers the one saved declaration for a role to edit when its instrument answers something else", async () => {
+      const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")).toEqual({
+        kind: "declarationUnanswered",
+        declaration: LAMP_DECLARATION,
+        replies: ["KEYSIGHT TECHNOLOGIES,E36312A"],
+      });
+      expect(port.transport.isConnected()).toBe(false);
+    });
+
+    it("leaves a port unrecognised when several saved declarations were tried and none answered", async () => {
+      const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+      const otherUnit = createBenchInstrumentDeclaration({
+        latestRevision: { ...LAMP, baudRate: 19200 },
+      });
+
+      const { result } = renderHook(() =>
+        useCalibrationRig(DECLARED_RIG, undefined, {
+          declarations: [LAMP_DECLARATION, otherUnit],
+        }),
+      );
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
+      expect(port.openings.map(({ settings }) => settings.baudRate)).toEqual([115200, 9600, 19200]);
+    });
+
     it("leaves a declaration out of a role whose handshake its identity text does not carry", async () => {
       const lamp = declaredPort(LAMP);
       mockOpenSerialPort.mockResolvedValue(lamp.transport);
