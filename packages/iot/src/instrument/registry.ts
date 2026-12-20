@@ -167,9 +167,10 @@ export function declarationsForHandshake<T extends BenchInstrumentDeclaration>(
   );
 }
 
-export interface DeclaredIdentification {
+export interface DeclaredIdentification<T extends BenchInstrumentDeclaration> {
   kind: "identified";
   instrument: DeclaredBenchInstrument;
+  declaration: T;
   reply: string;
 
   /** The port as reopened at the identified declaration's settings. */
@@ -188,11 +189,11 @@ export interface DeclaredUnrecognised {
  * whose reply carries its identity text. Kept out of identifyBenchInstrument, so a declared
  * command reaches only the port of a role the declaration was chosen for.
  */
-export async function identifyDeclaredInstrument(
+export async function identifyDeclaredInstrument<T extends BenchInstrumentDeclaration>(
   transport: IReopenableTransportAdapter,
-  candidates: readonly BenchInstrumentDeclaration[],
+  candidates: readonly T[],
   logger?: Logger,
-): Promise<DeclaredIdentification | DeclaredUnrecognised> {
+): Promise<DeclaredIdentification<T> | DeclaredUnrecognised> {
   let port = transport;
 
   for (const declaration of candidates) {
@@ -202,7 +203,7 @@ export async function identifyDeclaredInstrument(
     try {
       const reply = await instrument.identify();
       if (identityMatches(instrument, reply)) {
-        return { kind: "identified", instrument, reply, transport: port };
+        return { kind: "identified", instrument, declaration, reply, transport: port };
       }
     } catch {
       // A silent or malformed answer just means "not this one".

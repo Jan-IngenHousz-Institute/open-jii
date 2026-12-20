@@ -278,8 +278,8 @@ describe("bench instrument registry", () => {
     }
 
     function identifiedDeclared(
-      result: DeclaredIdentification | DeclaredUnrecognised,
-    ): DeclaredIdentification {
+      result: DeclaredIdentification<BenchInstrumentDeclaration> | DeclaredUnrecognised,
+    ): DeclaredIdentification<BenchInstrumentDeclaration> {
       if (result.kind !== "identified") {
         throw new Error("No declared instrument was identified");
       }
@@ -321,6 +321,7 @@ describe("bench instrument registry", () => {
       expect(identification.instrument.model).toBe(
         `${DECLARED_MODEL_PREFIX}${REFERENCE.declarationId}`,
       );
+      expect(identification.declaration).toBe(REFERENCE);
       expect(port.openings.map(({ settings, sent }) => [settings.baudRate, sent])).toEqual([
         [115200, []],
         [9600, ["*IDN?\r\n"]],
