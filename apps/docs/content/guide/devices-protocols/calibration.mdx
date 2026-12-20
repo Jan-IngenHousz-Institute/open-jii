@@ -38,8 +38,8 @@ beside the name of any procedure not yet released. A procedure says which device
 family it is for, which instruments the bench needs, the steps it walks, the
 coefficients it produces and the script that fits them. Its page shows these as
 **The rig it needs**, **Capture**, **How it fits** and **Check after the write**,
-with the version, the device family and minimum firmware in the details beside
-them. A run on firmware older than that minimum is refused.
+with its versions, the device family and the minimum and newest firmware in the
+details beside them. A run on firmware outside that range is refused.
 
 Use **Filter** to narrow the list by family or visibility, and select a column
 heading to sort it.
@@ -65,12 +65,43 @@ When the procedure works, select **Release** on its page. The confirmation says 
 many test runs the draft has; releasing does not need any. Once released, the
 procedure can no longer be edited, its page says when it was released and by whom,
 and runs from then on rely on it: they can be approved and written as usual.
-Releasing cannot be undone, so use **Duplicate** to change a released procedure. Only
-people who can edit a draft can release it.
+Releasing cannot be undone. To change a released procedure, open a new version of it,
+as the next section describes. Only people who can edit a draft can release it.
 
 Releasing is not publishing. Publishing, in the details beside the procedure, changes
 who can see it; releasing freezes it for runs. **Calibrate** on a device offers only
-released procedures.
+procedures with a released version.
+
+## Versions and firmware ranges
+
+A procedure's first release is version 1. To change it, select **New version** on its
+page. That opens version 2 as a draft on the same page, starting from version 1, and
+the page says: "Version 2 is a draft. Run at the bench on this page tries version 2 as
+a test run. Calibrate on a device keeps using version 1 until you release it." Edit
+and try the draft as you would a first one, then select **Release**. A procedure has
+at most one draft at a time. Only people who can edit a procedure see **New version**;
+anyone else can still **Duplicate** it.
+
+The **Versions** list in the details names each released version, who released it and
+when, and the firmware it applies to, with an open draft marked **Draft**. Select an
+earlier version to read it. A released version cannot be changed, and the runs that
+recorded it keep relying on it.
+
+Each version applies to a range of firmware, from **Minimum firmware** to **Newest
+firmware**, where **Any** leaves that end open. The newest cannot be below the
+minimum. **Calibrate** on a device runs the latest released version whose range holds
+the firmware the unit reports, and the details say which version that is for each
+range. A unit that reports no firmware runs the latest released version. Nothing ties
+a device or an experiment to one version: once a new version is released, the next
+calibration of each unit uses it if its firmware fits. When firmware changes how a
+device stores its coefficients, release a new version for that firmware and end the
+earlier version's range at the last firmware it fits.
+
+While a draft is open, **Run at the bench** on the procedure's page asks what to run:
+the draft, as a test run, or the released version that fits the unit, whose runs can
+be approved and written. With only a draft, or only released versions, it runs that
+without asking. Each run shows the version it used, on its own page and in **Bench
+sessions**.
 
 <Callout type="warn">
   A calibration procedure is **public** from the moment it is created, including one made with **New
@@ -83,8 +114,8 @@ released procedures.
 Start from the device's **Calibration** tab with **Calibrate**, or from a
 procedure's page with **Run at the bench**. The wizard has six steps.
 
-1. **Procedure.** Pick the procedure for this device. Only released procedures
-   are listed.
+1. **Procedure.** Pick the procedure for this device. Only procedures with a
+   released version are listed, each with the number of its latest release.
 2. **Connect.** Select **Connect device** and choose the device's port, then
    connect each instrument the procedure needs. The run cannot start until the
    device answers as the family the procedure is for and every required
@@ -94,6 +125,12 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
    asks **Which device is this?** when the firmware does not report one.
+   The wizard first shows the instruments of the latest released version. Once
+   the device reports its firmware, it switches to the version that fits and says
+   which version the unit runs; if that version needs other instruments, the
+   connected ones are released and you connect them again. A unit on firmware no
+   released version covers is refused here, before anything is measured, with the
+   firmware each released version applies to.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
