@@ -821,7 +821,7 @@
         "deviceState": "Gerätezustand",
         "infoBefore": "Vor der Sitzung",
         "infoAfter": "Nach dem Schreiben",
-        "ambitIncomplete": "Unvollständig: Der Ambit hat aufgehört, bevor er alles gemeldet hatte.",
+        "ambitIncomplete": "Unvollständig: Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden.",
         "ambitMac": "MAC",
         "ambitFirmware": "Firmware-Build",
         "ambitFirmwareBuilt": "{{version}}, erstellt {{date}}",
@@ -890,7 +890,7 @@
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "restartReading": "Dieser Ambit startet neu, damit seine gespeicherte Konfiguration festgehalten wird. Es kann bis zu 20 Sekunden dauern, bis er wieder antwortet.",
         "restartRead": "Die gespeicherte Konfiguration des Ambit ist für diese Sitzung festgehalten.",
-        "restartIncomplete": "Der Ambit hat aufgehört, bevor er seine ganze Konfiguration gemeldet hatte. Der Datensatz behält, was er ausgegeben hat, und kennzeichnet ihn als unvollständig.",
+        "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
         "restartFailed": "Der Ambit hat nach dem Neustart nicht wieder geantwortet: {{message}}",
         "restartRetry": "Neu starten und erneut lesen",
         "unitNamed": "Meldet {{serial}}"

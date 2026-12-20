@@ -821,7 +821,7 @@
         "deviceState": "Device state",
         "infoBefore": "Before the session",
         "infoAfter": "After the write",
-        "ambitIncomplete": "Incomplete: the Ambit stopped before it had reported everything.",
+        "ambitIncomplete": "Incomplete: part of the Ambit's configuration could not be read.",
         "ambitMac": "MAC",
         "ambitFirmware": "Firmware build",
         "ambitFirmwareBuilt": "{{version}}, built {{date}}",
@@ -890,7 +890,7 @@
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
         "restartReading": "This Ambit restarts so its stored configuration goes on record. It can take up to 20 seconds to come back.",
         "restartRead": "The Ambit's stored configuration is on record for this session.",
-        "restartIncomplete": "The Ambit stopped before it had reported its whole configuration. The record keeps what it printed and marks it incomplete.",
+        "restartIncomplete": "Part of the Ambit's configuration could not be read. The record keeps what was read and marks it incomplete.",
         "restartFailed": "The Ambit did not come back after restarting: {{message}}",
         "restartRetry": "Restart and read again",
         "unitNamed": "Reports {{serial}}"

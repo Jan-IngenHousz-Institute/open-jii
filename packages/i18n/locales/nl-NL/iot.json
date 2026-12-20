@@ -821,7 +821,7 @@
         "deviceState": "Apparaatstatus",
         "infoBefore": "Voor de sessie",
         "infoAfter": "Na het schrijven",
-        "ambitIncomplete": "Onvolledig: de Ambit stopte voordat hij alles had gemeld.",
+        "ambitIncomplete": "Onvolledig: een deel van de configuratie van de Ambit kon niet worden gelezen.",
         "ambitMac": "MAC",
         "ambitFirmware": "Firmwarebuild",
         "ambitFirmwareBuilt": "{{version}}, gebouwd {{date}}",
@@ -890,7 +890,7 @@
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "restartReading": "Deze Ambit start opnieuw op zodat zijn opgeslagen configuratie wordt vastgelegd. Het kan tot 20 seconden duren voordat hij terug is.",
         "restartRead": "De opgeslagen configuratie van de Ambit is vastgelegd voor deze sessie.",
-        "restartIncomplete": "De Ambit stopte voordat hij zijn hele configuratie had gemeld. Het record bewaart wat hij afdrukte en markeert het als onvolledig.",
+        "restartIncomplete": "Een deel van de configuratie van de Ambit kon niet worden gelezen. Het record bewaart wat wel is gelezen en markeert het als onvolledig.",
         "restartFailed": "De Ambit kwam niet terug na het opnieuw opstarten: {{message}}",
         "restartRetry": "Opnieuw opstarten en lezen",
         "unitNamed": "Meldt {{serial}}"
