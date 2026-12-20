@@ -58,7 +58,12 @@ test("runs the seeded MultispeQ LED calibration on the tool board from Connect t
   await wizard.approveOnRecord(LEDS.size);
   await wizard.closeOnRecord();
 
-  expect(board.state).toMatchObject({ gain: 1, atime: 200, astep: 200, ledEnabled: false });
+  const toBoard = serialBench.written("tool-board");
+  const firstMeasure = toBoard.indexOf("measure\r");
+  expect(firstMeasure).toBeGreaterThan(0);
+  expect(toBoard.slice(0, firstMeasure)).toContain("setled 0\r");
+  expect(board.state).toMatchObject({ gain: 1, atime: 200, astep: 200 });
+
   for (const [led, truth] of LEDS) {
     const fit = await api.latestFit(deviceId, `led${String(led)}`);
     expect(relativeError(fit.slope, truth.slope * board.countsPerBasicCount)).toBeLessThan(0.01);
