@@ -1668,6 +1668,7 @@ export const calibrationRuns = pgTable(
     // Optional steps the bench could not run, and why; a missing series is otherwise mute.
     skippedSeries: jsonb("skipped_series"),
     instruments: jsonb("instruments"),
+    unitName: jsonb("unit_name"),
     preInfo: jsonb("pre_info"),
     postInfo: jsonb("post_info"),
     firmwareVersion: varchar("firmware_version", { length: 64 }),
