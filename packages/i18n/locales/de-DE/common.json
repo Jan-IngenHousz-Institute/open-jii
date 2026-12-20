@@ -1149,8 +1149,14 @@
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
       "TEST_RUN_NOT_APPROVABLE": "Dies ist ein Testlauf von {{definitionName}}, einer Kalibrierung, die noch ein Entwurf ist, daher kann er nicht freigegeben werden. Schreiben Sie die Kalibrierung fest und führen Sie sie erneut aus, um dieses Gerät zu kalibrieren.",
-      "FIRMWARE_OUT_OF_RANGE": "Keine festgeschriebene Version dieser Kalibrierung gilt für Firmware {{firmwareVersion}}. Die festgeschriebenen Versionen gelten für {{ranges}}.",
+      "FIRMWARE_OUT_OF_RANGE": "Keine festgeschriebene Version dieser Kalibrierung gilt für Firmware {{firmwareVersion}}. Die festgeschriebenen Versionen gelten für {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest."
+    },
+    "firmwareRange": {
+      "between": "{{oldest}} bis {{newest}}",
+      "from": "{{oldest}} und neuer",
+      "upTo": "bis {{newest}}",
+      "any": "jede Firmware"
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

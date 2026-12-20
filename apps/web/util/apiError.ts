@@ -1,7 +1,9 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
+import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -66,6 +68,8 @@ export function parseApiError(
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 /** A sentence the app wrote for a reason code, or the server's own message. */
 export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
 
@@ -74,20 +78,45 @@ export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message";
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
  * any page's `t` finds it. Anything else reads as the server's message.
  */
-export function describeApiError(
-  error: unknown,
-  t: ReturnType<typeof useTranslation>["t"],
-): ApiErrorText {
+export function describeApiError(error: unknown, t: Translate): ApiErrorText {
   const parsed = parseApiError(error);
 
   if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
     const values = REASON_CODES[parsed.code].safeParse(parsed.details);
     if (values.success) {
       const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
+      return { kind: "reason", text: t(key, sentenceValues(values.data, t)) };
     }
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
+function sentenceValues(values: ReasonCodeDetails<ReasonCode>, t: Translate) {
+  if (!("ranges" in values)) {
+    return values;
+  }
+
+  const ranges = values.ranges
+    .toSorted((a, b) => a.version - b.version)
+    .map((range) => firmwareRangeInWords(range, t));
+  return { ...values, ranges: [...new Set(ranges)] };
+}
+
+function firmwareRangeInWords(
+  { minFirmwareVersion: oldest, maxFirmwareVersion: newest }: FirmwareRange,
+  t: Translate,
+) {
+  if (oldest !== null && newest !== null) {
+    return t("errors.firmwareRange.between", { oldest, newest });
+  }
+  if (oldest !== null) {
+    return t("errors.firmwareRange.from", { oldest });
+  }
+  if (newest !== null) {
+    return t("errors.firmwareRange.upTo", { newest });
+  }
+  return t("errors.firmwareRange.any");
 }
