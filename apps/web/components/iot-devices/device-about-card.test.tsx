@@ -11,9 +11,8 @@ import { DeviceAboutCard } from "./device-about-card";
 
 const ORGANIZATION_ID = "33333333-3333-4333-8333-333333333333";
 
-function renderCard(canTransfer: boolean, deviceType: "ambyte" | "mobile" = "ambyte") {
+function renderCard(canTransfer: boolean) {
   const device = createIotDeviceDetail({
-    deviceType,
     organizationId: ORGANIZATION_ID,
     organizationName: "Plant Sensing Lab",
     capabilities: createCapabilities({ canShare: false, canTransfer }),
@@ -38,26 +37,21 @@ describe("DeviceAboutCard", () => {
     expect(screen.getByRole("link", { name: "Plant Sensing Lab" })).toBeVisible();
   });
 
-  // The server decides who holds `canTransfer` on a device; the card mirrors its answer.
-  it.each([
-    ["an owner of the owning organization", true],
-    ["an admin of the owning organization", true],
-    ["a Can-edit holder once nobody in the owning organization can act", true],
-    ["a Can-edit holder while the owning organization can still act", false],
-    ["a viewer", false],
-  ])("shows Transfer to %s only when the server offers it", (_who, canTransfer) => {
-    renderCard(canTransfer);
+  // Who holds `canTransfer` on a device, a phone's own included, is the server's to decide
+  // and is tested there; the card only mirrors that answer behind the flag.
+  it("shows Transfer when the server offers it and the flag is on", () => {
+    renderCard(true);
 
-    expect(transferButton() !== null).toBe(canTransfer);
+    expect(transferButton()).toBeVisible();
   });
 
-  it("shows no Transfer on a phone's own device, which the server never offers", () => {
-    renderCard(false, "mobile");
+  it("hides Transfer when the server does not offer it", () => {
+    renderCard(false);
 
     expect(transferButton()).not.toBeInTheDocument();
   });
 
-  it("shows no Transfer while the device-transfer flag is off", () => {
+  it("hides Transfer while the device-transfer flag is off", () => {
     vi.mocked(useFeatureFlagEnabled).mockReturnValue(false);
 
     renderCard(true);
@@ -65,5 +59,13 @@ describe("DeviceAboutCard", () => {
     expect(useFeatureFlagEnabled).toHaveBeenCalledWith(FEATURE_FLAGS.DEVICE_TRANSFER);
     expect(transferButton()).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Plant Sensing Lab" })).toBeVisible();
+  });
+
+  it("hides Transfer while the flag is still loading", () => {
+    vi.mocked(useFeatureFlagEnabled).mockReturnValue(undefined);
+
+    renderCard(true);
+
+    expect(transferButton()).not.toBeInTheDocument();
   });
 });
