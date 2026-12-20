@@ -64,6 +64,7 @@ function rowFor(value: string) {
 describe("CalibrationDefinitionDetail", () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ locale: "en-US", definitionId: definition.id });
+    server.mount(contract.iot.listCalibrationDefinitionVersions, { body: [] });
   });
 
   // The rig, the schema and the script are one document: a rename that reaches into the
@@ -199,6 +200,34 @@ describe("CalibrationDefinitionDetail", () => {
     expect(await screen.findByText("iot.calibration.detail.draft")).toBeInTheDocument();
     expect(screen.queryByText(RELEASED_NOTICE)).toBeNull();
     expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
+  });
+
+  it("tells an author which version a device keeps using while the next one is a draft", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: { ...definition, version: 2, latestReleasedVersion: 1 },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.draftNext:2:1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
+    expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
+  });
+
+  // New version is theirs to select only if they can edit; anyone else takes a copy.
+  it("gives a reader of a released calibration the notice that keeps Duplicate", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: {
+        ...definition,
+        ...RELEASED,
+        capabilities: { ...definition.capabilities, canUpdate: false },
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.readOnly")).toBeInTheDocument();
+    expect(screen.queryByText(RELEASED_NOTICE)).toBeNull();
   });
 
   it("falls back to an unnamed account when the detail carries no releaser name", async () => {

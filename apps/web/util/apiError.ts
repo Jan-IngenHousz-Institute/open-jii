@@ -105,7 +105,7 @@ function sentenceValues(values: ReasonCodeDetails<ReasonCode>, t: Translate) {
   return { ...values, ranges: [...new Set(ranges)] };
 }
 
-function firmwareRangeInWords(
+export function firmwareRangeInWords(
   { minFirmwareVersion: oldest, maxFirmwareVersion: newest }: FirmwareRange,
   t: Translate,
 ) {

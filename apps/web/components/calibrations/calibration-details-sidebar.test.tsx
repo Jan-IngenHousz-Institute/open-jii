@@ -1,10 +1,16 @@
-import { createCalibrationDefinitionDetail, readOnlyCapabilities } from "@/test/factories";
+import {
+  createCalibrationDefinitionDetail,
+  createCalibrationDefinitionVersion,
+  createCalibrationDefinitionVersionSummary,
+  readOnlyCapabilities,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor } from "@/test/test-utils";
+import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDetailsSidebar } from "./calibration-details-sidebar";
 
@@ -12,7 +18,26 @@ function renderSidebar(definition = createCalibrationDefinitionDetail()) {
   render(<CalibrationDetailsSidebar definitionId={definition.id} definition={definition} />);
 }
 
+// Version 1 for firmware up to 1.05, and version 2 for 1.06 and later, released after it.
+const VERSION_1 = createCalibrationDefinitionVersionSummary({
+  version: 1,
+  minFirmwareVersion: "1.03",
+  maxFirmwareVersion: "1.05",
+  releasedByName: "Ada Bench",
+  createdAt: "2026-11-02T10:00:00.000Z",
+});
+const VERSION_2 = createCalibrationDefinitionVersionSummary({
+  version: 2,
+  minFirmwareVersion: "1.06",
+  releasedByName: "Bo Lab",
+  createdAt: "2026-12-01T10:00:00.000Z",
+});
+
 describe("CalibrationDetailsSidebar", () => {
+  beforeEach(() => {
+    server.mount(contract.iot.listCalibrationDefinitionVersions, { body: [] });
+  });
+
   // A calibration method is worth more to the institute the further it travels, so it
   // carries the same owner and publish controls every other shared resource has.
   it("says who owns it and offers publishing", () => {
@@ -110,20 +135,142 @@ describe("CalibrationDetailsSidebar", () => {
   it("marks a draft beside its version", () => {
     renderSidebar(createCalibrationDefinitionDetail({ isDraft: true }));
 
-    expect(screen.getByText("iot.calibration.sidebar.version")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.versions.title")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+  });
+
+  describe("the Versions list", () => {
+    beforeEach(() => {
+      server.mount(contract.iot.listCalibrationDefinitionVersions, {
+        body: [VERSION_2, VERSION_1],
+      });
+    });
+
+    it("lists the open draft as Draft, then each release with who, when and its firmware", async () => {
+      renderSidebar(
+        createCalibrationDefinitionDetail({ isDraft: true, version: 3, latestReleasedVersion: 2 }),
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      });
+      const items = screen.getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("iot.calibration.runs.definition:3");
+      expect(within(items[0]).getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+      expect(items[1]).toHaveTextContent("iot.calibration.runs.definition:2");
+      expect(items[1]).toHaveTextContent("Bo Lab");
+      expect(items[1]).toHaveTextContent(
+        "iot.calibration.versions.appliesTo:errors.firmwareRange.from",
+      );
+      expect(items[2]).toHaveTextContent("iot.calibration.runs.definition:1");
+      expect(items[2]).toHaveTextContent("Ada Bench");
+      expect(items[2]).toHaveTextContent(
+        "iot.calibration.versions.appliesTo:errors.firmwareRange.between",
+      );
+      expect(within(items[2]).queryByText("iot.calibration.detail.draftBadge")).toBeNull();
+    });
+
+    // The sentence lists every range, each against the version that holds it.
+    it("names the released versions' ranges in one sentence", async () => {
+      renderSidebar(createCalibrationDefinitionDetail({ isDraft: false, version: 2 }));
+
+      expect(
+        await screen.findByText(
+          "iot.calibration.versions.ranges:iot.calibration.versions.rangeOf:2:errors.firmwareRange.from,iot.calibration.versions.rangeOf:1:errors.firmwareRange.between",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("opens an earlier version read-only, and leaves the one the page shows as text", async () => {
+      const versionSpy = server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: createCalibrationDefinitionVersion({
+          version: 1,
+          captureProcedure: {
+            instruments: [
+              { role: "dut" },
+              { role: "lamp", handshake: "KIPRIM", model: "kiprim-dc" },
+            ],
+            steps: [{ kind: "set", instrument: "lamp", set: "current_a", value: 0 }],
+          },
+        }),
+      });
+      renderSidebar(createCalibrationDefinitionDetail({ isDraft: false, version: 2 }));
+
+      expect(await screen.findByText("iot.calibration.runs.definition:2")).not.toHaveRole("button");
+      await userEvent.click(
+        screen.getByRole("button", { name: "iot.calibration.runs.definition:1" }),
+      );
+
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText("iot.calibration.versions.dialogTitle:1"),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText("iot.calibration.versions.readOnly")).toBeInTheDocument();
+      expect(await within(dialog).findByText("KIPRIM")).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole("button", { name: "iot.calibration.rig.handshake" }),
+      ).toBeNull();
+      expect(versionSpy.params).toMatchObject({ version: "1" });
+    });
+  });
+
+  it("saves the newest firmware once the author leaves the field, and reads empty as any", async () => {
+    const definition = createCalibrationDefinitionDetail({ maxFirmwareVersion: null });
+    const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, {
+      body: { ...definition, maxFirmwareVersion: "1.05" },
+    });
+    renderSidebar(definition);
+
+    const field = screen.getByLabelText("iot.calibration.sidebar.newestFirmware");
+    expect(field).toHaveAttribute("placeholder", "iot.calibration.sidebar.firmwarePlaceholder");
+    await userEvent.type(field, "1.05");
+    await userEvent.tab();
+
+    await waitFor(() => {
+      expect(updateSpy.called).toBe(true);
+    });
+    expect(updateSpy.body).toEqual({ maxFirmwareVersion: "1.05" });
+  });
+
+  it("shows the server's refusal of a newest firmware below the oldest", async () => {
+    const definition = createCalibrationDefinitionDetail({ minFirmwareVersion: "1.06" });
+    server.mount(contract.iot.updateCalibrationDefinition, {
+      status: 400,
+      body: {
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "The newest firmware 1.05 must not be below the oldest 1.06",
+      },
+    });
+    renderSidebar(definition);
+
+    await userEvent.type(screen.getByLabelText("iot.calibration.sidebar.newestFirmware"), "1.05");
+    await userEvent.tab();
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        description: "The newest firmware 1.05 must not be below the oldest 1.06",
+        variant: "destructive",
+      });
+    });
   });
 
   // The server refuses every edit once the definition is released, so a field that looked
   // editable would only end in an error.
   it("reads the family and the firmware floor as text once it is released", () => {
     renderSidebar(
-      createCalibrationDefinitionDetail({ isDraft: false, minFirmwareVersion: "1.03" }),
+      createCalibrationDefinitionDetail({
+        isDraft: false,
+        minFirmwareVersion: "1.03",
+        maxFirmwareVersion: "1.05",
+      }),
     );
 
     expect(screen.queryByRole("combobox", { name: "iot.calibration.sidebar.family" })).toBeNull();
     expect(screen.queryByDisplayValue("1.03")).toBeNull();
     expect(screen.getByText("1.03")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("1.05")).toBeNull();
+    expect(screen.getByText("1.05")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.detail.draftBadge")).toBeNull();
   });
 

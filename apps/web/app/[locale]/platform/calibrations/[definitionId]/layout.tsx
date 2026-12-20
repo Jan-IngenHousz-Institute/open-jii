@@ -3,6 +3,7 @@
 import { CalibrationDeleteAction } from "@/components/calibrations/calibration-delete-action";
 import { CalibrationDuplicateAction } from "@/components/calibrations/calibration-duplicate-action";
 import { CalibrationLayoutContent } from "@/components/calibrations/calibration-layout-content";
+import { CalibrationNewVersionAction } from "@/components/calibrations/calibration-new-version-action";
 import { CalibrationReleaseAction } from "@/components/calibrations/calibration-release-action";
 import { PlatformHeaderDetail } from "@/components/navigation/site-header/platform-header-context";
 import { PageContainer } from "@/components/page-container";
@@ -62,6 +63,9 @@ export default function CalibrationDefinitionLayout({
     data !== undefined && data.capabilities.canManage && data.runCount === 0 && !isBench;
   // Releasing ends the edits, so it is offered to whoever can still make them.
   const canRelease = data !== undefined && data.capabilities.canUpdate && data.isDraft && !isBench;
+  // An open draft is the page itself, so a second one is never offered.
+  const canOpenVersion =
+    data !== undefined && data.capabilities.canUpdate && !data.isDraft && !isBench;
 
   const benchAction = support.serial ? (
     benchButton
@@ -84,6 +88,7 @@ export default function CalibrationDefinitionLayout({
       {canDelete && <CalibrationDeleteAction definition={data} />}
       {canDuplicate && <CalibrationDuplicateAction definition={data} />}
       {canRelease && <CalibrationReleaseAction definition={data} />}
+      {canOpenVersion && <CalibrationNewVersionAction definition={data} />}
       {benchAction}
     </>
   );

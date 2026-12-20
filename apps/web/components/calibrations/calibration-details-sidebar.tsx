@@ -28,7 +28,7 @@ import {
 } from "@repo/ui/components/select";
 import { toast } from "@repo/ui/hooks/use-toast";
 
-import { CalibrationDraftBadge } from "./calibration-draft-badge";
+import { CalibrationVersionsField } from "./calibration-versions-field";
 import { phaseSummary } from "./procedure-summary";
 
 /** Families disagree on shape: "1.03" and "1.1.3" are both whole versions. */
@@ -51,13 +51,16 @@ export function CalibrationDetailsSidebar({
 
   const familyId = useId();
   const firmwareId = useId();
+  const newestId = useId();
   const [firmware, setFirmware] = useState(definition.minFirmwareVersion ?? "");
+  const [newest, setNewest] = useState(definition.maxFirmwareVersion ?? "");
 
   // Capability, not ownership: publishing is manage, moving it out is transfer.
   const { canUpdate, canManage, canTransfer } = definition.capabilities;
   // A release closes the definition to every edit the server takes, these fields included.
   const canEdit = canUpdate && definition.isDraft;
   const isFirmwareMalformed = firmware !== "" && !FIRMWARE_PATTERN.test(firmware);
+  const isNewestMalformed = newest !== "" && !FIRMWARE_PATTERN.test(newest);
 
   const capture = phaseSummary(definition.captureProcedure, "steps");
   const verify = phaseSummary(definition.captureProcedure, "verify");
@@ -87,6 +90,16 @@ export function CalibrationDetailsSidebar({
     void save({ minFirmwareVersion: next });
   }
 
+  // The server holds both ends against each other, so an inverted range comes back as its refusal.
+  function handleNewestBlur() {
+    const next = newest === "" ? null : newest;
+    if (isNewestMalformed || next === definition.maxFirmwareVersion) {
+      return;
+    }
+
+    void save({ maxFirmwareVersion: next });
+  }
+
   function renderFamilyOption(family: CalibrationFamily) {
     return (
       <SelectItem key={family} value={family}>
@@ -105,13 +118,7 @@ export function CalibrationDetailsSidebar({
         <p className="text-muted-foreground font-mono text-sm">{definition.id}</p>
       </div>
 
-      <div className="space-y-1">
-        <h4 className="text-sm font-medium">{t("iot.calibration.sidebar.version")}</h4>
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          {t("iot.calibration.runs.definition", { version: definition.version })}
-          <CalibrationDraftBadge isDraft={definition.isDraft} />
-        </div>
-      </div>
+      <CalibrationVersionsField definition={definition} />
 
       <div className="space-y-1">
         <Label htmlFor={familyId}>{t("iot.calibration.sidebar.family")}</Label>
@@ -158,6 +165,35 @@ export function CalibrationDetailsSidebar({
           {isFirmwareMalformed
             ? t("iot.calibration.sidebar.firmwareInvalid")
             : t("iot.calibration.sidebar.firmwareHint")}
+        </p>
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor={newestId}>{t("iot.calibration.sidebar.newestFirmware")}</Label>
+        {canEdit ? (
+          <Input
+            id={newestId}
+            value={newest}
+            onChange={(event) => setNewest(event.target.value)}
+            onBlur={handleNewestBlur}
+            disabled={isUpdating}
+            placeholder={t("iot.calibration.sidebar.firmwarePlaceholder")}
+            aria-invalid={isNewestMalformed}
+            className="font-mono"
+          />
+        ) : (
+          <p className="text-muted-foreground font-mono text-sm">
+            {definition.maxFirmwareVersion ?? t("iot.calibration.sidebar.firmwarePlaceholder")}
+          </p>
+        )}
+        <p
+          className={
+            isNewestMalformed ? "text-destructive text-xs" : "text-muted-foreground text-xs"
+          }
+        >
+          {isNewestMalformed
+            ? t("iot.calibration.sidebar.firmwareInvalid")
+            : t("iot.calibration.sidebar.newestFirmwareHint")}
         </p>
       </div>
 

@@ -33,6 +33,8 @@ const definition = createCalibrationDefinitionDetail({
   name: "PAR bench",
   family: "minipar",
   description: "Three light levels and darkness",
+  minFirmwareVersion: "1.03",
+  maxFirmwareVersion: "1.05",
   runCount: 4,
 });
 
@@ -56,6 +58,8 @@ describe("CalibrationDuplicateAction", () => {
         captureProcedure: definition.captureProcedure,
         script: definition.script,
         outputSchema: definition.outputSchema,
+        minFirmwareVersion: "1.03",
+        maxFirmwareVersion: "1.05",
       });
     });
 

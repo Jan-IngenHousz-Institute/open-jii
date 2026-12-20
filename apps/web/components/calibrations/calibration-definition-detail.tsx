@@ -113,7 +113,8 @@ export function CalibrationDefinitionDetail() {
   // Runs rely on a released version, so the server refuses the edit. The page has to refuse
   // it too, or every field invites a change that never lands.
   const isFrozen = definition?.isDraft === false;
-  const canEdit = (definition?.capabilities.canUpdate ?? false) && !isFrozen;
+  const canUpdate = definition?.capabilities.canUpdate ?? false;
+  const canEdit = canUpdate && !isFrozen;
   const releasedOn =
     definition?.releasedAt == null
       ? null
@@ -179,6 +180,14 @@ export function CalibrationDefinitionDetail() {
   }
 
   const current = edited;
+  const releasedVersion = definition.latestReleasedVersion;
+  const draftNotice =
+    releasedVersion === null
+      ? t("iot.calibration.detail.draft")
+      : t("iot.calibration.detail.draftNext", {
+          version: definition.version,
+          released: releasedVersion,
+        });
   const captured = producedSeries(current.captureProcedure, "steps");
   const capture = phaseSummary(current.captureProcedure, "steps");
   const verify = phaseSummary(current.captureProcedure, "verify");
@@ -188,8 +197,17 @@ export function CalibrationDefinitionDetail() {
     ...new Set(issues.map((issue) => `${locateIssue(issue.path, current, t)}: ${issue.message}`)),
   ];
 
-  // Only someone who can edit a draft is told they can keep editing it.
+  // Only someone who can edit is told to keep editing a draft or to open a new version; anyone
+  // else can only take a copy.
   function renderNotice() {
+    if (!canUpdate) {
+      return (
+        <Alert>
+          <Lock className="size-4" aria-hidden />
+          <AlertDescription>{t("iot.calibration.detail.readOnly")}</AlertDescription>
+        </Alert>
+      );
+    }
     if (isFrozen) {
       return (
         <Alert>
@@ -200,18 +218,10 @@ export function CalibrationDefinitionDetail() {
         </Alert>
       );
     }
-    if (!canEdit) {
-      return (
-        <Alert>
-          <Lock className="size-4" aria-hidden />
-          <AlertDescription>{t("iot.calibration.detail.readOnly")}</AlertDescription>
-        </Alert>
-      );
-    }
     return (
       <Alert>
         <FlaskConical className="size-4" aria-hidden />
-        <AlertDescription>{t("iot.calibration.detail.draft")}</AlertDescription>
+        <AlertDescription>{draftNotice}</AlertDescription>
       </Alert>
     );
   }
