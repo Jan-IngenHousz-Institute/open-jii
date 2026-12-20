@@ -14,6 +14,8 @@ export interface RigInstrument {
   handshake?: string;
   /** The bench instrument expected here; absent means any that answers the handshake. */
   model?: string;
+  /** A lab's declared instrument in place of a model, at the revision whose commands a run sends. */
+  declaration?: { id: string; revision: number };
 }
 
 /** A sweep setpoint: a scalar, a label, or a compound of several axes. */
