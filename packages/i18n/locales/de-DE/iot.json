@@ -875,7 +875,58 @@
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
-        "unitNamed": "Meldet {{serial}}"
+        "unitNamed": "Meldet {{serial}}",
+        "roleDeclare": "Instrument deklarieren",
+        "roleDeclaredIn": "Deklariert in {{organization}}"
+      },
+      "declare": {
+        "title": "Instrument deklarieren",
+        "description": "Fordern Sie das Instrument am Anschluss von {{role}} auf, sich zu melden, und legen Sie dann fest, was der Prüfstand ihm senden darf. Die Rolle verbindet sich damit, wenn seine Antwort {{handshake}} enthält.",
+        "baudRateLabel": "Baudrate",
+        "lineEndingLabel": "Zeilenende",
+        "lineEndings": {
+          "lf": "LF",
+          "crlf": "CR LF",
+          "cr": "CR"
+        },
+        "frameHint": "Der Anschluss öffnet mit 8 Datenbits, einem Stoppbit und ohne Parität. Jeder Befehl endet mit diesem Zeilenende.",
+        "identityCommandLabel": "Identifikationsbefehl",
+        "identityCommandPlaceholder": "*IDN?",
+        "send": "Senden",
+        "askFailed": "Der Anschluss konnte nicht abgefragt werden: {{message}}",
+        "noReply": "Der Anschluss hat nichts zurückgesendet. Prüfen Sie Baudrate und Zeilenende und senden Sie erneut.",
+        "replyHeading": "Antwort",
+        "replyHint": "Wählen Sie die Zeile, die dieses Instrument nennt, und kürzen Sie sie auf den Teil, der gleich bleibt.",
+        "pickLine": "{{line}} als Identifikationstext verwenden",
+        "identityTextLabel": "Identifikationstext",
+        "identityTextHint": "Text, den die Antwort dieses Instruments immer enthält und die keines anderen.",
+        "nameLabel": "Name",
+        "namePlaceholder": "Lampennetzteil",
+        "setpointsHeading": "Sollwerte",
+        "readingsHeading": "Messwerte",
+        "addSetpoint": "Sollwert hinzufügen",
+        "addReading": "Messwert hinzufügen",
+        "remove": "Entfernen",
+        "setpoint": {
+          "name": "Name",
+          "unit": "Einheit",
+          "command": "Befehl",
+          "commandHint": "Schreiben Sie {value} an die Stelle der Zahl. Der Prüfstand lehnt einen Wert außerhalb der Grenzen ab, bevor etwas gesendet wird.",
+          "min": "Minimum",
+          "max": "Maximum",
+          "decimals": "Nachkommastellen"
+        },
+        "reading": {
+          "name": "Name",
+          "unit": "Einheit",
+          "command": "Befehl",
+          "pattern": "Muster",
+          "patternHint": "Ein regulärer Ausdruck mit einer Erfassungsgruppe um die Zahl in der Antwort."
+        },
+        "safeCommandLabel": "Sicherer Befehl",
+        "safeCommandHint": "Wird gesendet, wenn ein Lauf stoppt oder endet, damit das Instrument sicher zurückbleibt.",
+        "submit": "Deklarieren und verbinden",
+        "saveError": "Das Instrument konnte nicht deklariert werden."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",

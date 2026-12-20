@@ -875,7 +875,58 @@
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
-        "unitNamed": "Meldt {{serial}}"
+        "unitNamed": "Meldt {{serial}}",
+        "roleDeclare": "Instrument declareren",
+        "roleDeclaredIn": "Gedeclareerd in {{organization}}"
+      },
+      "declare": {
+        "title": "Instrument declareren",
+        "description": "Vraag het instrument op de poort van {{role}} zich te melden en geef daarna aan wat de bank het mag sturen. De rol verbindt ermee als het antwoord {{handshake}} bevat.",
+        "baudRateLabel": "Baudrate",
+        "lineEndingLabel": "Regeleinde",
+        "lineEndings": {
+          "lf": "LF",
+          "crlf": "CR LF",
+          "cr": "CR"
+        },
+        "frameHint": "De poort opent met 8 databits, één stopbit en geen pariteit. Elke opdracht eindigt met dit regeleinde.",
+        "identityCommandLabel": "Identificatieopdracht",
+        "identityCommandPlaceholder": "*IDN?",
+        "send": "Versturen",
+        "askFailed": "De poort kon niet worden bevraagd: {{message}}",
+        "noReply": "De poort stuurde niets terug. Controleer de baudrate en het regeleinde en verstuur opnieuw.",
+        "replyHeading": "Antwoord",
+        "replyHint": "Kies de regel die dit instrument noemt en kort hem in tot het deel dat altijd gelijk blijft.",
+        "pickLine": "{{line}} gebruiken als identificatietekst",
+        "identityTextLabel": "Identificatietekst",
+        "identityTextHint": "Tekst die altijd in het antwoord van dit instrument staat, en in dat van geen ander.",
+        "nameLabel": "Naam",
+        "namePlaceholder": "Voeding van de lamp",
+        "setpointsHeading": "Instelwaarden",
+        "readingsHeading": "Metingen",
+        "addSetpoint": "Instelwaarde toevoegen",
+        "addReading": "Meting toevoegen",
+        "remove": "Verwijderen",
+        "setpoint": {
+          "name": "Naam",
+          "unit": "Eenheid",
+          "command": "Opdracht",
+          "commandHint": "Schrijf {value} waar het getal komt. De bank weigert een waarde buiten de grenzen voordat er iets wordt verstuurd.",
+          "min": "Minimum",
+          "max": "Maximum",
+          "decimals": "Decimalen"
+        },
+        "reading": {
+          "name": "Naam",
+          "unit": "Eenheid",
+          "command": "Opdracht",
+          "pattern": "Patroon",
+          "patternHint": "Een reguliere expressie met één vanggroep rond het getal in het antwoord."
+        },
+        "safeCommandLabel": "Veilige opdracht",
+        "safeCommandHint": "Wordt verstuurd als een meting stopt of eindigt, zodat het instrument veilig achterblijft.",
+        "submit": "Declareren en verbinden",
+        "saveError": "Het instrument kon niet worden gedeclareerd."
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",

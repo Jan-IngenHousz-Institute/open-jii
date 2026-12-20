@@ -875,7 +875,58 @@
         "unitConfirmed": "Serial {{serial}} matches this device's record.",
         "wrongUnit": "This unit reports serial {{reported}}, but this device is registered as {{expected}}. Coefficients would go to the wrong unit, so the run cannot start.",
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
-        "unitNamed": "Reports {{serial}}"
+        "unitNamed": "Reports {{serial}}",
+        "roleDeclare": "Declare instrument",
+        "roleDeclaredIn": "Declared in {{organization}}"
+      },
+      "declare": {
+        "title": "Declare instrument",
+        "description": "Ask the instrument on the {{role}} port to name itself, then say what the bench may send it. The role connects to it when its reply carries {{handshake}}.",
+        "baudRateLabel": "Baud rate",
+        "lineEndingLabel": "Line ending",
+        "lineEndings": {
+          "lf": "LF",
+          "crlf": "CR LF",
+          "cr": "CR"
+        },
+        "frameHint": "The port opens with 8 data bits, one stop bit and no parity. Every command ends with this line ending.",
+        "identityCommandLabel": "Identity command",
+        "identityCommandPlaceholder": "*IDN?",
+        "send": "Send",
+        "askFailed": "The port could not be asked: {{message}}",
+        "noReply": "The port sent nothing back. Check the baud rate and line ending, then send again.",
+        "replyHeading": "Reply",
+        "replyHint": "Pick the line that names this instrument, then shorten it to the part that stays the same.",
+        "pickLine": "Use {{line}} as the identity text",
+        "identityTextLabel": "Identity text",
+        "identityTextHint": "Text the instrument's reply always carries, and no other instrument's does.",
+        "nameLabel": "Name",
+        "namePlaceholder": "Lamp supply",
+        "setpointsHeading": "Setpoints",
+        "readingsHeading": "Readings",
+        "addSetpoint": "Add setpoint",
+        "addReading": "Add reading",
+        "remove": "Remove",
+        "setpoint": {
+          "name": "Name",
+          "unit": "Unit",
+          "command": "Command",
+          "commandHint": "Write {value} where the number goes. The bench refuses a value outside the limits before sending anything.",
+          "min": "Minimum",
+          "max": "Maximum",
+          "decimals": "Decimals"
+        },
+        "reading": {
+          "name": "Name",
+          "unit": "Unit",
+          "command": "Command",
+          "pattern": "Pattern",
+          "patternHint": "A regular expression with one capture group around the number in the reply."
+        },
+        "safeCommandLabel": "Safe command",
+        "safeCommandHint": "Sent when a run stops or ends, so the instrument is left safe.",
+        "submit": "Declare and connect",
+        "saveError": "The instrument could not be declared."
       },
       "prompt": {
         "confirmLabel": "Type {{token}} to continue",

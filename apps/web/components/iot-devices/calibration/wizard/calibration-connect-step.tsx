@@ -6,13 +6,16 @@ import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { Loader2 } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 
+import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
+import { CalibrationDeclaredOwner } from "./calibration-declared-owner";
 import { CalibrationPortRow } from "./calibration-port-row";
 import type { PortState } from "./calibration-port-row";
 
@@ -56,6 +59,7 @@ export function CalibrationConnectStep({
   const { t } = useTranslation("iot");
   const support = useIotBrowserSupport(family);
   const benchHeadingId = useId();
+  const [declaringRole, setDeclaringRole] = useState<RigRole>();
 
   const isConnected = connection !== undefined;
   const wrongFamilyMessage =
@@ -253,17 +257,29 @@ export function CalibrationConnectStep({
         return (
           <Alert variant="destructive">
             <AlertDescription>
-              {t("iot.calibration.connect.roleMismatch", { model: status.model })}
+              {t("iot.calibration.connect.roleMismatch", {
+                model: status.declaration?.name ?? status.model,
+              })}
               <span className="mt-1 block font-mono text-xs">{status.reply}</span>
             </AlertDescription>
           </Alert>
         );
+      // What the port answered is what an instrument is declared from, so the two sit together.
       case "unrecognised":
         return (
           <Alert variant="destructive">
-            <AlertDescription>
-              {t("iot.calibration.connect.roleUnrecognised")}
+            <AlertDescription className="space-y-2">
+              <span className="block">{t("iot.calibration.connect.roleUnrecognised")}</span>
               {status.replies.map(renderReply)}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPortActionBlocked}
+                onClick={() => setDeclaringRole(role)}
+              >
+                {t("iot.calibration.connect.roleDeclare")}
+              </Button>
             </AlertDescription>
           </Alert>
         );
@@ -285,10 +301,23 @@ export function CalibrationConnectStep({
     const status = role.status;
     // A unit held for the operator's decision still has its port open.
     const holdsPort = status.kind === "connected" || status.kind === "nameMismatch";
+    // A declared instrument goes by the name its lab gave it, beside the lab that owns it.
     const detail =
-      status.kind === "connected"
-        ? renderDetail(t("iot.calibration.connect.roleConnected"), status.model)
-        : renderDetail(t("iot.calibration.connect.roleHandshake"), role.handshake);
+      status.kind === "connected" ? (
+        <>
+          {renderDetail(
+            t("iot.calibration.connect.roleConnected"),
+            status.declaration?.name ?? status.model,
+          )}
+          {status.declaration !== undefined && (
+            <span className="block">
+              <CalibrationDeclaredOwner organizationId={status.declaration.organizationId} />
+            </span>
+          )}
+        </>
+      ) : (
+        renderDetail(t("iot.calibration.connect.roleHandshake"), role.handshake)
+      );
 
     return (
       <li key={role.role}>
@@ -339,10 +368,24 @@ export function CalibrationConnectStep({
     );
   }
 
+  function closeDeclare() {
+    setDeclaringRole(undefined);
+  }
+
+  function connectDeclared(role: string, declaration: BenchInstrumentDeclaration) {
+    void rig.connectDeclaration(role, declaration);
+  }
+
   return (
     <div className="space-y-6">
       {renderDevice()}
       {renderBench()}
+      <CalibrationDeclareDialog
+        role={declaringRole}
+        onOpenChange={closeDeclare}
+        ask={rig.askRole}
+        onDeclared={connectDeclared}
+      />
     </div>
   );
 }

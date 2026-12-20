@@ -29,6 +29,8 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
     ),
     isConnecting: roles.some((entry) => entry.status.kind === "connecting"),
     connectRole: vi.fn(() => Promise.resolve()),
+    askRole: vi.fn(() => Promise.resolve([])),
+    connectDeclaration: vi.fn(() => Promise.resolve()),
     acceptRole: vi.fn(),
     disconnectRole: vi.fn(() => Promise.resolve()),
     rest: vi.fn(() => Promise.resolve()),
