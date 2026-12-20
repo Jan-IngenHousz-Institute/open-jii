@@ -210,7 +210,16 @@ describe("writeCalibrationBlocks", () => {
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
-    expect(results).toEqual({ par: { verified: true } });
+    expect(results).toEqual({
+      par: {
+        verified: true,
+        exchanges: [
+          { command: "cal_par_slope,0.96", reply: "0.96" },
+          { command: "cal_par_intercept,-1.08", reply: "-1.08" },
+          { command: "get_cal_par", reply: "slope=0.960000,intercept=-1.080000" },
+        ],
+      },
+    });
     expect(transport.sent).toEqual([
       "cal_par_slope,0.96",
       "cal_par_intercept,-1.08",
@@ -233,7 +242,7 @@ describe("writeCalibrationBlocks", () => {
       noSleep,
     );
 
-    expect(results).toEqual({ par: { verified: true } });
+    expect(results).toEqual({ par: { verified: true, exchanges: expect.any(Array) } });
     expect(transport.sent).toEqual([
       "cal_par_slope,0.963412",
       "cal_par_intercept,-1.0826",
@@ -280,6 +289,22 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
   });
 
+  it("keeps the commands sent and the replies got up to where a block broke off", async () => {
+    const transport = miniparConsole({ cal_par_intercept: "\n0.00\n" });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par).toEqual({
+      verified: false,
+      error: expect.stringMatching(/did not confirm "par.intercept"/),
+      exchanges: [
+        { command: "cal_par_slope,0.96", reply: "0.96" },
+        { command: "cal_par_intercept,-1.08", reply: "0.00" },
+      ],
+    });
+  });
+
   // The echo can agree while the stored value does not; the readback is the last word.
   it("reports a block unverified when the readback disagrees with what was written", async () => {
     const transport = miniparConsole({ get_cal_par: "\nslope=0.950000,intercept=-1.080000\n" });
@@ -318,7 +343,7 @@ describe("writeCalibrationBlocks", () => {
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
-    expect(results).toEqual({ par: { verified: true } });
+    expect(results).toEqual({ par: { verified: true, exchanges: expect.any(Array) } });
   });
 
   it("reports a block unverified when the device stops answering at the readback", async () => {
@@ -329,6 +354,7 @@ describe("writeCalibrationBlocks", () => {
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/timeout/i);
+    expect(results.par.exchanges).toContainEqual({ command: "get_cal_par", reply: null });
   });
 
   it("stops a block at its first failure so a half-written block is never good", async () => {
@@ -359,7 +385,7 @@ describe("writeCalibrationBlocks", () => {
 
       const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, { sleep });
 
-      expect(results).toEqual({ spec: { verified: true } });
+      expect(results).toEqual({ spec: { verified: true, exchanges: expect.any(Array) } });
       expect(transport.sent.slice(0, 2)).toEqual([
         "set_spec_coeff,0,0.00785574",
         "set_spec_coeff,1,0.00343847",
@@ -387,7 +413,7 @@ describe("writeCalibrationBlocks", () => {
 
       const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
 
-      expect(results).toEqual({ spec: { verified: true } });
+      expect(results).toEqual({ spec: { verified: true, exchanges: expect.any(Array) } });
     });
 
     it("stops the array at the first entry the device does not confirm", async () => {
@@ -445,7 +471,11 @@ describe("writeCalibrationBlocks", () => {
       noSleep,
     );
 
-    expect(results.tph).toEqual({ verified: false, error: 'No writers for block "tph"' });
+    expect(results.tph).toEqual({
+      verified: false,
+      error: 'No writers for block "tph"',
+      exchanges: [],
+    });
     expect(transport.sent).toEqual([]);
   });
 
@@ -515,10 +545,21 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
     const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
 
+    const dump = ambitBootDump({ spec: 1.1893, act: 0.2412, adpd: AMBIT_BASELINE }).trim();
+    const reboot = { command: "reboot", reply: dump };
     expect(results).toEqual({
-      par: { verified: true },
-      led: { verified: true },
-      baseline: { verified: true },
+      par: { verified: true, exchanges: [{ command: "set_spec, 1.1893", reply: null }, reboot] },
+      led: { verified: true, exchanges: [{ command: "set_act, 0.2412", reply: null }, reboot] },
+      baseline: {
+        verified: true,
+        exchanges: [
+          {
+            command: "set_baseline,1021,987,1103,954,1200,1015",
+            reply: "Baseline saved and verified",
+          },
+          reboot,
+        ],
+      },
     });
     expect(transport.sent).toEqual([
       "set_spec, 1.1893",
@@ -542,6 +583,12 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
     expect(results.baseline.verified).toBe(false);
     expect(results.baseline.error).toMatch(/Baseline mismatch: channel 3/);
+    expect(results.baseline.exchanges).toEqual([
+      {
+        command: "set_baseline,1021,987,1103,954,1200,1015",
+        reply: "Baseline mismatch: channel 3",
+      },
+    ]);
     expect(transport.sent).toEqual(["set_baseline,1021,987,1103,954,1200,1015"]);
   });
 
@@ -557,8 +604,12 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/holds 1.18 for "par.spec" after writing 1.1893/);
-    expect(results.led).toEqual({ verified: true });
-    expect(results.baseline).toEqual({ verified: true });
+    expect(results.led).toMatchObject({ verified: true });
+    expect(results.baseline).toMatchObject({ verified: true });
+    expect(results.par.exchanges.map(({ command }) => command)).toEqual([
+      "set_spec, 1.1893",
+      "reboot",
+    ]);
     // Nothing follows the reboot: the device keeps what it was given.
     expect(transport.sent).toEqual([
       "set_spec, 1.1893",
@@ -614,7 +665,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
       noSleep,
     );
 
-    expect(results.par).toEqual({ verified: true });
+    expect(results.par).toMatchObject({ verified: true });
     expect(transport.sent).toEqual(["set_spec, 1.1893", "reboot"]);
   });
 

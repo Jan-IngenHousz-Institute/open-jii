@@ -172,6 +172,7 @@ export type {
   CoefficientValue,
   CoefficientWriteResult,
   CoefficientWriter,
+  DeviceExchange,
   FamilyCalibrationWriters,
   WriteCalibrationOptions,
 } from "./calibration/write-back.ts";
