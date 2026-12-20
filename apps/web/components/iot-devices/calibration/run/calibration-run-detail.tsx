@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import { personName } from "@/components/people/person-name";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationRun";
@@ -68,6 +69,7 @@ export function CalibrationRunDetail({
   onWriteToDevice,
 }: CalibrationRunDetailProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
 
   const { data: run, isLoading, isError } = useCalibrationRun(runId);
@@ -219,6 +221,10 @@ export function CalibrationRunDetail({
           ? t("iot.calibration.run.sourceWizard")
           : t("iot.calibration.run.sourceExternal"),
       ],
+      [
+        t("iot.calibration.run.requestedBy"),
+        personName({ displayName: session.requestedByName }, tCommon),
+      ],
     ];
 
     if (session.finishedAt !== null) {
@@ -227,10 +233,15 @@ export function CalibrationRunDetail({
         new Date(session.finishedAt).toLocaleString(locale),
       ]);
     }
+    // A run still waiting for its review has no reviewer and no review time.
     if (session.reviewedAt !== null) {
+      const isApproved = session.status === "approved";
       facts.push([
-        t("iot.calibration.run.reviewed"),
-        new Date(session.reviewedAt).toLocaleString(locale),
+        isApproved ? t("iot.calibration.run.approved") : t("iot.calibration.run.rejected"),
+        t("iot.calibration.run.reviewedBy", {
+          date: new Date(session.reviewedAt).toLocaleString(locale),
+          name: personName({ displayName: session.reviewedByName }, tCommon),
+        }),
       ]);
     }
     if (session.firmwareVersion !== null) {

@@ -29,6 +29,7 @@ const VERIFIED_REPORT = {
   id: "66666666-6666-4666-8666-666666666666",
   reportedAt: "2026-09-01T10:06:00.000Z",
   reportedBy: null,
+  reportedByName: null,
   reportedSerial: null,
   results: { par: { verified: true } },
   exchanges: null,
@@ -76,6 +77,69 @@ describe("CalibrationRunDetail", () => {
     // What this run replaced is not what the device holds today, so no coefficient is
     // shown as a change from anything.
     expect(screen.queryByText("iot.calibration.review.previousUnknown")).toBeNull();
+  });
+
+  describe("who ran it and how it was reviewed", () => {
+    const REVIEWED_BY = /^iot\.calibration\.run\.reviewedBy:/;
+    const REVIEWED = {
+      reviewedBy: "77777777-7777-4777-8777-777777777777",
+      reviewedAt: "2026-09-01T10:05:00.000Z",
+      reviewedByName: "Lin Reviewer",
+    };
+
+    function mountRun(overrides: Parameters<typeof createCalibrationRunDetail>[0]) {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({ id: RUN_ID, deviceId: DEVICE_ID, ...overrides }),
+      });
+    }
+
+    it("names who ran the session and who approved it, and when", async () => {
+      mountRun({ status: "approved", requestedByName: "Ada Bench", ...REVIEWED });
+
+      renderDetail();
+
+      expect(await screen.findByText("Ada Bench")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.run.requestedBy")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.run.approved")).toBeInTheDocument();
+      const review = screen.getByText(REVIEWED_BY);
+      expect(review).toHaveTextContent(/:Lin Reviewer$/);
+      expect(review).toHaveTextContent(new Date(REVIEWED.reviewedAt).toLocaleString("en-US"));
+      expect(screen.queryByText("iot.calibration.run.rejected")).toBeNull();
+    });
+
+    it("names who rejected it", async () => {
+      mountRun({ status: "rejected", ...REVIEWED });
+
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.rejected")).toBeInTheDocument();
+      expect(screen.getByText(REVIEWED_BY)).toHaveTextContent(/:Lin Reviewer$/);
+      expect(screen.queryByText("iot.calibration.run.approved")).toBeNull();
+    });
+
+    it("shows no review on a run still waiting for one", async () => {
+      mountRun({ status: "computed" });
+
+      renderDetail();
+
+      expect(await screen.findByText("Bench Operator")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.run.approved")).toBeNull();
+      expect(screen.queryByText("iot.calibration.run.rejected")).toBeNull();
+      expect(screen.queryByText(REVIEWED_BY)).toBeNull();
+    });
+
+    // The names come with the run, so a reader who may not read profiles still sees the record.
+    it("falls back to an unnamed account for a person without a name, never an id", async () => {
+      const profile = server.mount(contract.users.getUserProfile, { status: 403 });
+      mountRun({ status: "approved", ...REVIEWED, requestedByName: null, reviewedByName: null });
+
+      renderDetail();
+
+      expect(await screen.findByText("common.unnamedAccount")).toBeInTheDocument();
+      expect(screen.getByText(REVIEWED_BY)).toHaveTextContent(/:common\.unnamedAccount$/);
+      expect(screen.queryByText(REVIEWED.reviewedBy, { exact: false })).toBeNull();
+      expect(profile.called).toBe(false);
+    });
   });
 
   // Approval and the write are separate events; a run can be approved on record with

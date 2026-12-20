@@ -1516,6 +1516,8 @@ export function createCalibrationRunDetail(
       ],
     },
     params: null,
+    requestedByName: "Bench Operator",
+    reviewedByName: null,
     ...overrides,
   };
 }
