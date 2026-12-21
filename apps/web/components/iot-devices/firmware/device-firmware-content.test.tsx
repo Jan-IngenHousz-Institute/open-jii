@@ -245,6 +245,7 @@ describe("DeviceFirmwareContent", () => {
     render(<DeviceFirmwareContent />);
 
     expect(await screen.findByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.guide.bench")).toBeInTheDocument();
   });
 
   it("offers no flash to a viewer who may not flash the device", async () => {
@@ -254,6 +255,7 @@ describe("DeviceFirmwareContent", () => {
 
     expect((await screen.findAllByText("v1.4.0")).length).toBeGreaterThan(0);
     expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
   });
 
   it("offers no flash on an Ambyte, whose flash is not switched on", async () => {
@@ -263,5 +265,6 @@ describe("DeviceFirmwareContent", () => {
 
     expect(await screen.findByText("iot.devices.firmware.latest")).toBeInTheDocument();
     expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
   });
 });
