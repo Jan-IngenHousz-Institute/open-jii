@@ -47,7 +47,9 @@ function member(
   };
 }
 
-type Script = (report: MemberFlashReport) => Promise<{ end: MemberFlashEnd; unitReturn: UnitReturn }>;
+type Script = (
+  report: MemberFlashReport,
+) => Promise<{ end: MemberFlashEnd; unitReturn: UnitReturn }>;
 
 const succeeds =
   (port: SerialPort): Script =>
@@ -141,10 +143,12 @@ function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
 describe("GroupBenchFlashRun", () => {
   it("flashes members in turn on one port each, going on past a failure and a lost port", async () => {
     const back = fakePort();
-    const run = runOver(
-      [member("a1"), member("a2"), member("a3"), member("m1", "minipar")],
-      { a1: succeeds(back), a2: fails, a3: losesPort, m1: succeeds(fakePort()) },
-    );
+    const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "minipar")], {
+      a1: succeeds(back),
+      a2: fails,
+      a3: losesPort,
+      m1: succeeds(fakePort()),
+    });
 
     await run.run.run();
 
