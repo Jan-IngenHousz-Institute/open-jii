@@ -68,16 +68,18 @@ Exports are created for one table at a time.
 
 ### Device
 
-In researcher-facing copy, handheld hardware requiring regular human operation,
-such as a MultispeQ. Some technical interfaces use “device” more broadly for
-registered IoT hardware.
+Any unit registered to an organization, whatever its family: a MultispeQ, an
+Ambyte, an Ambit, a MiniPAR, a phone or a generic device. Its page shows its
+family, its serial, its device identifier and how far its setup has come. See
+**Unit** and **Register**.
 
 ### Device status
 
 How far a device's setup has come: Registered (in the registry, no certificate),
 Provisioned (certificate issued), Onboarded (bound to an experiment). Revoked means
 the certificate was withdrawn; Retired means it was taken out of service on purpose
-and keeps its history. Broker connectivity is shown separately.
+and keeps its history. Broker connectivity is shown separately. A MiniPAR, an Ambit
+and a MultispeQ are never issued credentials, so they stay Registered.
 
 ### Directory
 
@@ -101,6 +103,14 @@ settings. The create form has no species field; species belongs in metadata.
 Principles for making digital research outputs Findable, Accessible,
 Interoperable, and Reusable. FAIR does not mean that every dataset must be fully
 open, and public visibility alone does not establish FAIR compliance.
+
+### Issue credentials
+
+Creating a device's certificate, and its **thing** on the broker if it has none
+yet, from the device's **Credentials** tab. Only a device that connects to the
+broker itself, such as an Ambyte or a generic device, is issued credentials. A
+MiniPAR, an Ambit and a MultispeQ never connect to the broker, and a phone signs in
+through the app, so their device page has no Credentials tab.
 
 ### Join request
 
@@ -170,6 +180,13 @@ The record of where data came from and what happened to it: experiment, device,
 contributor, protocol, workbook version, timestamp, source system, transformations,
 annotations, and export or migration context.
 
+### Register
+
+Adding a unit to an organization as a device, by its family and serial.
+Registering stores the device identifier the unit will connect under, but creates
+nothing on the broker until credentials are issued. A serial that another
+organization already holds is refused, without naming who holds it.
+
 ### Sensor
 
 In researcher-facing copy, autonomous hardware that records observations over
@@ -181,6 +198,18 @@ hardware; that technical field name does not make the Ambyte gateway a sensor.
 
 A named subgroup of one organization's members, used to share with a group in one
 step. Teams are flat, and deleting one withdraws every share it held.
+
+### Thing
+
+The identity a device connects to the broker as. The device page calls its name
+the **device identifier**. Registering stores the name, and issuing credentials
+creates the thing under it.
+
+### Unit
+
+A physical sensor or gateway, identified by its family and the serial it reports,
+such as one MiniPAR or one Ambyte. A unit becomes a device once it is registered
+to an organization.
 
 ### Visibility
 
