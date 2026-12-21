@@ -26,4 +26,20 @@ export class GithubAdapter {
 
     return this.releasesService.listReleases(repository);
   }
+
+  /** Only the family's configured repository is reachable, so this cannot proxy anything else. */
+  downloadFirmwareAsset(
+    family: FirmwareFamily,
+    version: string,
+    asset: string,
+  ): Promise<Result<File>> {
+    const repository = this.githubConfig.repositoryFor(family);
+    if (repository === undefined) {
+      return Promise.resolve(
+        failure(AppError.notFound(`No firmware repository is configured for ${family}`)),
+      );
+    }
+
+    return this.releasesService.downloadAsset(repository, version, asset);
+  }
 }
