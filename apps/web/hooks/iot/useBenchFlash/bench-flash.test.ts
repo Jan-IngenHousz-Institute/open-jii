@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { BootloaderUnit, FlashBootloader, FlashPlan, FlashProgress } from "@repo/iot";
 import { AmbitManifest, FLASH_FAMILY_SPECS, Md5 } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
-import type { BenchFlashResult, BenchFlashStage, RestartReport } from "./bench-flash";
+import type { BenchFlashResult, BenchFlashStage, RestartReport, UnitRestart } from "./bench-flash";
+import { SerialUnitRestart } from "./serial-unit-restart";
 
 const DEVICE_SERIAL = "94A9901C2B3D";
 const UNIT_MAC = "94:a9:90:1c:2b:3d";
@@ -98,6 +100,7 @@ interface Session {
   bootloader?: FakeAmbitBootloader;
   files?: typeof RELEASE_FILES;
   report?: RestartReport;
+  restart?: UnitRestart;
 }
 
 async function flashOnce({
@@ -105,6 +108,7 @@ async function flashOnce({
   files = RELEASE_FILES,
   released = RELEASE_FILES,
   report,
+  restart,
 }: Session = {}) {
   const unit = bootloader ?? new FakeAmbitBootloader(PARTITION_TABLE);
   const manifest = AmbitManifest.parse(await manifestJson(released));
@@ -135,7 +139,7 @@ async function flashOnce({
         return Promise.resolve();
       },
     },
-    restart: {
+    restart: restart ?? {
       awaitReport: (deadline) => {
         deadlines.push(deadline);
         return Promise.resolve(report ?? { version: "1.4.0", printed: "Ambit Ready FW:1.4.0" });
@@ -316,6 +320,41 @@ describe("BenchFlash", () => {
       code: "RESTART_TIMEOUT",
       values: { seconds: 180 },
       deviceMessage: "ESP-ROM:esp32c3-api1-20210207\nwaiting for download",
+    });
+  });
+
+  it("never finishes the row on the answer of another Ambit granted before the flash", async () => {
+    const serialPort = (): SerialPort => ({
+      readable: null,
+      writable: null,
+      open: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+      getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+      setSignals: () => Promise.resolve(),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    const flashed = serialPort();
+    const other = serialPort();
+    let clock = 0;
+    // The flashed unit never comes back; the other one runs the release's version.
+    const restart = new SerialUnitRestart(flashed, [flashed, other], () => undefined, {
+      read: (candidate) =>
+        Promise.resolve(candidate === other ? { version: "1.4.0", printed: "" } : undefined),
+      grantedPorts: () => Promise.resolve([other]),
+      pause: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      now: () => clock,
+    });
+
+    const { result } = await flashOnce({ restart });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "RESTART_TIMEOUT",
+      values: { seconds: 180 },
     });
   });
 

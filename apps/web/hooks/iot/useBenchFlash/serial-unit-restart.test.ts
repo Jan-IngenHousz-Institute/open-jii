@@ -23,15 +23,19 @@ interface FakeSerial {
   backAt?: number;
   granted: SerialPort[];
   replies: UnitReply[];
+  asked?: SerialPort[];
 }
 
 /** A clock that moves only when the restart check pauses. */
-function fakeAccess({ opens, backAt = 0, granted, replies }: FakeSerial): SerialAccess {
+function fakeAccess({ opens, backAt = 0, granted, replies, asked = [] }: FakeSerial): SerialAccess {
   let clock = 0;
 
   return {
     read: (candidate) => {
       const isBack = clock >= backAt && opens.has(candidate);
+      if (isBack) {
+        asked.push(candidate);
+      }
       return Promise.resolve(isBack ? (replies.shift() ?? { printed: "" }) : undefined);
     },
     grantedPorts: () => Promise.resolve(granted),
@@ -43,9 +47,14 @@ function fakeAccess({ opens, backAt = 0, granted, replies }: FakeSerial): Serial
   };
 }
 
-function check(flashed: SerialPort, serial: FakeSerial) {
+function check(flashed: SerialPort, serial: FakeSerial, grantedBefore = [flashed]) {
   const routes: PortReturnRoute[] = [];
-  const restart = new SerialUnitRestart(flashed, (route) => routes.push(route), fakeAccess(serial));
+  const restart = new SerialUnitRestart(
+    flashed,
+    grantedBefore,
+    (route) => routes.push(route),
+    fakeAccess(serial),
+  );
   return { restart, routes };
 }
 
@@ -64,7 +73,7 @@ describe("SerialUnitRestart", () => {
     expect(routes).toEqual(["same-port", "same-port"]);
   });
 
-  it("takes the one other granted port with the same USB ids", async () => {
+  it("takes the one port granted since the reset with the same USB ids", async () => {
     const flashed = port();
     const returned = port();
     const { restart, routes } = check(flashed, {
@@ -76,6 +85,26 @@ describe("SerialUnitRestart", () => {
     await restart.awaitReport(60_000);
 
     expect(routes).toEqual(["granted-port"]);
+  });
+
+  it("never asks another Ambit on the bench that was granted before the reset", async () => {
+    const flashed = port();
+    const other = port();
+    const asked: SerialPort[] = [];
+    const { restart, routes } = check(
+      flashed,
+      {
+        opens: new Set([other]),
+        granted: [other],
+        replies: [{ version: "1.4.0", printed: "Ready FW:1.4.0" }],
+        asked,
+      },
+      [flashed, other],
+    );
+
+    expect(await restart.awaitReport(6_000)).toEqual({ printed: "" });
+    expect(asked).toEqual([]);
+    expect(routes).toEqual(["choose-again", "choose-again"]);
   });
 
   it("takes the port a person chose again", async () => {

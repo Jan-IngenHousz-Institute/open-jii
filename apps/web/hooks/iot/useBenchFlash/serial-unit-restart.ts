@@ -13,17 +13,28 @@ const BOOT_WAIT_MS = 2000;
 /**
  * Gets the flashed unit's port back and asks the unit which firmware it runs, until it answers
  * with a version or the deadline passes. A USB Serial/JTAG unit drops off the bus on reset, so
- * the port comes back as the same object, as another granted port with the same ids, or only
- * once a person chooses it again.
+ * the port comes back as the same object, as a newly granted port with the same ids, or only
+ * once a person chooses it again. Every ESP32 on USB Serial/JTAG shares those ids, so a port
+ * granted before the reset is another unit on the bench.
  */
 export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
 
   constructor(
     private readonly port: SerialPort,
+    private readonly grantedBefore: readonly SerialPort[],
     private readonly onRoute: (route: PortReturnRoute) => void,
     private readonly access: SerialAccess,
   ) {}
+
+  /** Notes the ports granted before the unit is reset out. */
+  static async watch(
+    port: SerialPort,
+    onRoute: (route: PortReturnRoute) => void,
+    access: SerialAccess,
+  ): Promise<SerialUnitRestart> {
+    return new SerialUnitRestart(port, await access.grantedPorts(), onRoute, access);
+  }
 
   /** The port a person chose again after neither route found it. */
   offer(port: SerialPort): void {
@@ -72,16 +83,13 @@ export class SerialUnitRestart implements UnitRestart {
     return reply === undefined ? undefined : { reply, route: "granted-port" };
   }
 
-  /** The one other granted port with the flashed port's USB ids, if exactly one exists. */
+  /** The one port granted since the reset with the flashed port's USB ids, if exactly one exists. */
   private async grantedTwin(): Promise<SerialPort | undefined> {
     const { usbVendorId, usbProductId } = this.port.getInfo();
     const twins = (await this.access.grantedPorts()).filter((candidate) => {
       const info = candidate.getInfo();
-      return (
-        candidate !== this.port &&
-        info.usbVendorId === usbVendorId &&
-        info.usbProductId === usbProductId
-      );
+      const isNew = candidate !== this.port && !this.grantedBefore.includes(candidate);
+      return isNew && info.usbVendorId === usbVendorId && info.usbProductId === usbProductId;
     });
 
     return twins.length === 1 ? twins[0] : undefined;

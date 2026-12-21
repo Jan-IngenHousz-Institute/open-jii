@@ -137,7 +137,7 @@ export function useBenchFlash(target: FlashTarget) {
         return;
       }
 
-      const restart = new SerialUnitRestart(port, setRoute, serialAccess);
+      const restart = await SerialUnitRestart.watch(port, setRoute, serialAccess);
       restartRef.current = restart;
 
       const benchFlash = new BenchFlash({
