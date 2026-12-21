@@ -7,6 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
+import { changeRequired, hasChanges, zRowRevision } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -61,6 +62,7 @@ export const zProtocol = z.object({
   forkedFrom: z.string().guid().nullish(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
   organizationId: z.string().guid().nullable(),
   /**
    * Display name of the owning organization, `null` for a personal workspace.
@@ -144,17 +146,20 @@ export const zCreateProtocolRequestBody = z.object({
   visibility: zVisibility.optional(),
 });
 
-export const zUpdateProtocolRequestBody = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Name is required")
-    .max(255, "Name must be at most 255 characters")
-    .optional(),
-  description: z.string().optional(),
-  code: zJsonValue.optional(),
-  family: zProtocolFamily.optional(),
-});
+export const zUpdateProtocolRequestBody = z
+  .object({
+    expectedRevision: zRowRevision.optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(255, "Name must be at most 255 characters")
+      .optional(),
+    description: z.string().optional(),
+    code: zJsonValue.optional(),
+    family: zProtocolFamily.optional(),
+  })
+  .refine(hasChanges, changeRequired);
 
 // Error response
 export const zProtocolErrorResponse = z.object({

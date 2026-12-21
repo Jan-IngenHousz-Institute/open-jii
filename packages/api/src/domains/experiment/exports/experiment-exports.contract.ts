@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../../shared/disclosure.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zExperimentExportDownloadLinksResponse,
@@ -23,13 +23,13 @@ export const experimentExportsContract = {
     )
     .input(zExperimentIdPathParam.and(zExperimentInitiateExportBody))
     .output(zExperimentInitiateExportResponse),
-  listExports: firstPartyOnly("file-attribution")
+  listExports: excludedFromBasicReads("file-attribution")
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiments/{id}/data/exports", successStatus: 200 }),
     )
     .input(zExperimentIdPathParam.and(zExperimentListExportsQuery))
     .output(zExperimentListExportsResponse),
-  getExportDownloadLinks: firstPartyOnly("access-link")
+  getExportDownloadLinks: nonDelegable
     .meta(
       openapi({
         method: "GET",

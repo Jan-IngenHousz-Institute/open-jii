@@ -1,3 +1,5 @@
+import { sql } from "@repo/database";
+
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import type { CreateLocationDto } from "../models/experiment-locations.model";
@@ -290,6 +292,45 @@ describe("LocationRepository", () => {
   });
 
   describe("replaceExperimentLocations", () => {
+    it("serializes concurrent replacements even when there are no location rows to lock", async () => {
+      const replace = (name: string) =>
+        repository.replaceExperimentLocations(experimentId, [
+          { experimentId, name, latitude: 10, longitude: 10 },
+        ]);
+      let second: ReturnType<typeof replace> | undefined;
+      let completed = false;
+      let blocked = false;
+      // Start the competing transaction after the first DELETE but before its INSERT.
+      vi.spyOn(repository, "createMany").mockImplementationOnce(async (locations, tx) => {
+        if (!tx) throw new Error("Replacement requires a transaction");
+        second = replace("Second").then((result) => {
+          completed = true;
+          return result;
+        });
+        await vi.waitFor(
+          async () => {
+            const waiting = await tx.execute(sql`
+              SELECT 1 FROM pg_locks
+              WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            `);
+            blocked = waiting.length > 0;
+            expect(blocked || completed).toBe(true);
+          },
+          { timeout: 3000 },
+        );
+        return repository.createMany(locations, tx);
+      });
+      const first = await replace("First");
+      const last = await second;
+      assertSuccess(first);
+      if (!last) throw new Error("The competing replacement did not start");
+      assertSuccess(last);
+      const stored = await repository.findByExperimentId(experimentId);
+      assertSuccess(stored);
+      expect(stored.value).toEqual(last.value);
+      expect(blocked).toBe(true);
+    });
+
     it("should replace all locations with new ones", async () => {
       // Arrange - create initial locations
       const initialLocations: CreateLocationDto[] = [

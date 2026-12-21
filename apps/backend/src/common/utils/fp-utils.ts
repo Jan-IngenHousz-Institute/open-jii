@@ -3,7 +3,9 @@ import { isAxiosError } from "axios";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
+import type { MissingWorkbookSource } from "@repo/api/domains/workbook/workbook-version.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+import { staleSourceError } from "@repo/api/shared/revision";
 
 /**
  * Result type that represents either a success or failure
@@ -281,6 +283,10 @@ export class AppError extends Error {
     return new AppError(message, code, StatusCodes.BAD_REQUEST, details);
   }
 
+  static staleSource(): AppError {
+    return AppError.conflict(staleSourceError.stale_source.message, "stale_source");
+  }
+
   static conflict(
     message = "Resource already exists",
     code = "CONFLICT",
@@ -459,5 +465,15 @@ export function validate<T>(schema: z.ZodType<T>, data: unknown): Result<T> {
 export class ProtocolValidationError extends AppError {
   constructor(readonly issues: { rule: string; path: string }[]) {
     super("Protocol validation failed", "BAD_REQUEST", 400);
+  }
+}
+
+export class MissingWorkbookSourceError extends AppError {
+  constructor(readonly source: MissingWorkbookSource) {
+    super(
+      `Cell ${source.cellNumber} references missing ${source.kind} ${source.referenceId}. Replace or remove that cell in the workbook draft.`,
+      "missing_workbook_source",
+      StatusCodes.CONFLICT,
+    );
   }
 }

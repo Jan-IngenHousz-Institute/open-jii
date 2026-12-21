@@ -341,14 +341,20 @@ export class MacroRepository {
   }
 
   async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
+    const { expectedRevision: revision, ...changes } = data;
     return tryCatch(async () => {
       // The filename is based on the macro ID hash and should not change during updates
       const results = await this.database
         .update(macros)
         .set({
-          ...data,
+          ...changes,
         })
-        .where(eq(macros.id, id))
+        .where(
+          and(
+            eq(macros.id, id),
+            revision === undefined ? undefined : sql`${macros.revision}::text = ${revision}`,
+          ),
+        )
         .returning(macroColumns);
 
       // Best-effort cache invalidation — must not mask a successful write

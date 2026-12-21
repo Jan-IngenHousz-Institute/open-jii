@@ -1,14 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type { WorkbookPaginatedList } from "@repo/api/domains/workbook/workbook.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { eq, experiments, resourceGrants, workbookVersions } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
-import { assertSuccess, success, failure, AppError } from "../../common/utils/fp-utils";
+import { success, failure, AppError } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { MockAnalyticsAdapter, SuperTestResponse } from "../../test/test-harness";
 import { CreateWorkbookUseCase } from "../application/use-cases/create-workbook/create-workbook";
@@ -21,7 +23,6 @@ import { PublishIfDriftedUseCase } from "../application/use-cases/publish-if-dri
 import { UpdateWorkbookUseCase } from "../application/use-cases/update-workbook/update-workbook";
 import type { WorkbookVersionDto } from "../core/models/workbook-version.model";
 import type { WorkbookDto } from "../core/models/workbook.model";
-import { WorkbookVersionRepository } from "../core/repositories/workbook-version.repository";
 
 // Inferred from the contract's output schema, so any drift in the envelope fails here.
 type WorkbookPage = WorkbookPaginatedList;
@@ -71,6 +72,7 @@ describe("WorkbookController", () => {
   });
 
   const mockWorkbook = (overrides?: Partial<WorkbookDto>): WorkbookDto => ({
+    revision: "1",
     id: faker.string.uuid(),
     name: "Test Workbook",
     description: "A test workbook",
@@ -373,6 +375,27 @@ describe("WorkbookController", () => {
     });
   });
 
+  it("accepts only one concurrent workbook save per revision", async () => {
+    const userId = await testApp.createTestUser();
+    const resource = await testApp.createWorkbook({ createdBy: userId, name: "Original" });
+    expect(resource.revision).toBe("1");
+    const path = testApp.resolveOrpcPath(contract.workbooks.updateWorkbook, { id: resource.id });
+    const update = (name: string | undefined, expectedRevision?: string) =>
+      testApp.patch(path).withAuth(userId).send({ name, expectedRevision });
+    await update(undefined, "1").expect(400);
+    const results = await Promise.all([update("First", "1"), update("Second", "1")]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.status === 409)?.body).toMatchObject({
+      code: "stale_source",
+      message: expect.stringMatching(/Refresh/) as unknown,
+    });
+    const read = z.object({ name: z.string(), revision: zRowRevision });
+    const winner = read.parse(results.find((r) => r.status === 200)?.body);
+    expect(winner.revision).toBe("2");
+    await update("Invalid", "999999999999999999999999").expect(409);
+    expect(read.parse((await testApp.get(path).withAuth(userId).expect(200)).body)).toEqual(winner);
+    expect(read.parse((await update("Legacy").expect(200)).body).revision).toBe("3");
+  });
   describe("updateWorkbook", () => {
     it("should update a workbook", async () => {
       // Create a real workbook owned by the caller so the @CanAccess guard
@@ -648,10 +671,14 @@ describe("WorkbookController", () => {
       const path = testApp.resolveOrpcPath(contract.workbooks.publishWorkbookVersion, {
         id: workbookId,
       });
-      const response = await testApp.post(path).withAuth(testUserId).expect(StatusCodes.OK);
+      const response = await testApp
+        .post(path)
+        .withAuth(testUserId)
+        .send({ expectedRevision: "3" })
+        .expect(StatusCodes.OK);
 
       expect(response.body).toMatchObject({ id: version.id, workbookId, version: 2 });
-      expect(execute).toHaveBeenCalledWith(workbookId, testUserId);
+      expect(execute).toHaveBeenCalledWith(workbookId, testUserId, { expectedRevision: "3" });
     });
 
     it("should return 404 for non-existent workbook", async () => {
@@ -767,17 +794,14 @@ describe("WorkbookController", () => {
     const SECRET_CELL_TEXT = "private workbook cell content";
     const SECRET_SNAPSHOT_CODE = "private protocol snapshot code";
 
-    let versionRepo: WorkbookVersionRepository;
-
     beforeEach(() => {
-      versionRepo = testApp.module.get(WorkbookVersionRepository);
       vi.spyOn(testApp.module.get(AuthorizationService), "can").mockRestore();
       vi.spyOn(getWorkbookVersionUseCase, "execute").mockRestore();
     });
 
     /** A real version row, so the lookup runs against real data rather than a stub. */
     async function seedVersion(workbookId: string, cellText: string, snapshotCode: string) {
-      const created = await versionRepo.create({
+      const created = await testApp.createWorkbookVersion({
         workbookId,
         version: 1,
         cells: [{ id: "md1", type: "markdown", content: cellText, isCollapsed: false }],
@@ -790,8 +814,7 @@ describe("WorkbookController", () => {
         },
         createdBy: testUserId,
       });
-      assertSuccess(created);
-      return created.value;
+      return created;
     }
 
     it("returns not-found for a version of a private workbook the caller cannot read", async () => {

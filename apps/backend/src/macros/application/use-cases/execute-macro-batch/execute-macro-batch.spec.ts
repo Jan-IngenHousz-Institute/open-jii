@@ -277,10 +277,21 @@ describe("ExecuteMacroBatchUseCase", () => {
         items: [
           { id: "item-1", macro_id: macroId, workbook_version_id: version1, data: {} },
           { id: "item-2", macro_id: macroId, workbook_version_id: version2, data: {} },
+          {
+            id: "item-3",
+            macro_id: macroId.toUpperCase(),
+            workbook_version_id: version1.toUpperCase(),
+            data: {},
+          },
         ],
       });
 
       assertSuccess(result);
+      expect(result.value.results.map((item) => item.macro_id)).toEqual([
+        macroId,
+        macroId,
+        macroId.toUpperCase(),
+      ]);
       expect(liveSpy).toHaveBeenCalledWith([]);
       expect(invokeSpy).toHaveBeenCalledTimes(2);
       expect(invokeSpy).toHaveBeenCalledWith(

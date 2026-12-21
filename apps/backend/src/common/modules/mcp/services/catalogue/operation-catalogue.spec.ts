@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
 import { basicRead } from "@repo/api/shared/basic-read";
-import { firstPartyOnly } from "@repo/api/shared/disclosure";
+import { excludedFromBasicReads } from "@repo/api/shared/disclosure";
 
 import {
   candidates,
@@ -150,8 +150,8 @@ describe("operation catalogue", () => {
         "Invalid basic read declaration",
       ],
       [
-        firstPartyOnly("device-state").meta(route).input(input).output(result),
-        "First-party disclosure (device-state)",
+        excludedFromBasicReads("device-state").meta(route).input(input).output(result),
+        "Excluded from basic reads (device-state)",
       ],
       [
         read

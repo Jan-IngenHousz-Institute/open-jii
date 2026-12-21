@@ -94,7 +94,9 @@ export class ExecuteMacroBatchUseCase {
 
     for (const group of groupResults) {
       group.results.forEach((result, i) => {
-        allResults[group.indexes[i]] = result;
+        const index = group.indexes[i];
+        // One pinned script can serve items with differently cased UUIDs.
+        allResults[index] = { ...result, macro_id: request.items[index].macro_id };
       });
       if (group.error) {
         errors.push(group.error);
