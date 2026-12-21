@@ -946,6 +946,7 @@
         "verifying": "Het apparaat wordt uitgelezen met de nieuwe coëfficiënten…",
         "verificationStopped": "De controle is voortijdig gestopt: {{reason}}. De hierboven geschreven coëfficiënten blijven staan.",
         "disconnected": "Het apparaat is losgekoppeld. Verbind het opnieuw en schrijf nogmaals.",
+        "procedureUnreadable": "Er kan niets worden geschreven omdat u deze kalibratie niet kunt openen: vraag de auteur om haar met u of met de organisatie van het apparaat te delen.",
         "retryReport": "Het schrijven opnieuw vastleggen",
         "finishUnrecorded": "Afronden zonder vastleggen",
         "reconnect": "Apparaat opnieuw verbinden",

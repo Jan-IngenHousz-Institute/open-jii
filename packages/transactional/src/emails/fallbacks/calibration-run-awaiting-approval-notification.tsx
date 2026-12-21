@@ -5,7 +5,7 @@ import { EmailLayout } from "../../components/email-layout.tsx";
 
 export interface CalibrationRunAwaitingApprovalNotificationProps {
   deviceName: string;
-  definitionName: string;
+  definitionName?: string;
   actor: string;
   calibrationUrl: string;
   senderName?: string;
@@ -13,6 +13,14 @@ export interface CalibrationRunAwaitingApprovalNotificationProps {
   baseUrl: string;
   unsubscribe?: EmailUnsubscribe;
 }
+
+export const calibrationRunAwaitingApprovalPreview = (
+  deviceName: string,
+  definitionName: string | undefined,
+) =>
+  definitionName
+    ? `A ${definitionName} calibration of ${deviceName} is waiting for approval`
+    : `A calibration of ${deviceName} is waiting for approval`;
 
 export const CalibrationRunAwaitingApprovalNotification = ({
   deviceName,
@@ -26,7 +34,7 @@ export const CalibrationRunAwaitingApprovalNotification = ({
 }: CalibrationRunAwaitingApprovalNotificationProps) => {
   return (
     <EmailLayout
-      preview={`A ${definitionName} calibration of ${deviceName} is waiting for approval`}
+      preview={calibrationRunAwaitingApprovalPreview(deviceName, definitionName)}
       senderName={senderName}
       host={host}
       baseUrl={baseUrl}
@@ -37,9 +45,16 @@ export const CalibrationRunAwaitingApprovalNotification = ({
           A calibration is waiting for your approval
         </Text>
         <Text className="mb-6 mt-0 text-center text-[16px] leading-relaxed text-gray-600">
-          {actor} ran the <strong>{definitionName}</strong> calibration of{" "}
-          <strong>{deviceName}</strong> on openJII. Nothing changes on the device until someone who
-          manages it approves the result. Review the coefficients and approve or reject the run.
+          {actor} ran{" "}
+          {definitionName ? (
+            <>
+              the <strong>{definitionName}</strong> calibration
+            </>
+          ) : (
+            "a calibration"
+          )}{" "}
+          of <strong>{deviceName}</strong> on openJII. Nothing changes on the device until someone
+          who manages it approves the result. Review the coefficients and approve or reject the run.
         </Text>
         <Section className="mb-6 text-center">
           <Button

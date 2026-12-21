@@ -4,7 +4,7 @@ import {
   createDeviceCalibration,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -300,6 +300,28 @@ describe("CalibrationRunDetail", () => {
       renderDetail();
 
       expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // The write is checked against the procedure, so a manager who cannot open it is not
+    // sent into a write that would leave the check out.
+    it("offers nothing to write while the procedure cannot be read", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      });
+      const definitionRead = server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(definitionRead.called).toBe(true);
+      });
       expect(
         screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeNull();

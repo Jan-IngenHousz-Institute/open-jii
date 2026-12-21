@@ -65,6 +65,20 @@ describe("CalibrationDuplicateAction", () => {
     });
   });
 
+  it("makes the copy private, even of a public calibration", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
+    const spy = server.mount(contract.iot.createCalibrationDefinition, {
+      body: createCalibrationDefinition({ visibility: "private" }),
+    });
+
+    render(<CalibrationDuplicateAction definition={{ ...definition, visibility: "public" }} />);
+    await userEvent.click(screen.getByRole("button", { name: /duplicate/i }));
+
+    await waitFor(() => {
+      expect(spy.body).toMatchObject({ visibility: "private" });
+    });
+  });
+
   // One name is one calibration, so a second copy cannot reuse the first one's name.
   it("numbers the copy when the plain name is taken", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, {

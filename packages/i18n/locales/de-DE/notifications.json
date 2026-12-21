@@ -96,6 +96,7 @@
     "resource_moved_organization_personal": "{{actor}} hat {{resourceName}} in ihren persönlichen Arbeitsbereich verschoben",
     "workbook_version_published": "Version {{version}} von {{workbookName}} ist für {{experimentName}} verfügbar",
     "calibration_run_awaiting_approval": "Eine {{definitionName}}-Kalibrierung von {{deviceName}} wartet auf Freigabe",
+    "calibration_run_awaiting_approval_unnamed": "Eine Kalibrierung von {{deviceName}} wartet auf Freigabe",
     "calibration_run_approved": "{{actor}} hat die {{definitionName}}-Kalibrierung von {{deviceName}} freigegeben",
     "calibration_run_rejected": "{{actor}} hat die {{definitionName}}-Kalibrierung von {{deviceName}} abgelehnt",
     "api_key_created": "Ihrem Konto wurde ein neuer API-Schlüssel hinzugefügt: {{keyName}}",

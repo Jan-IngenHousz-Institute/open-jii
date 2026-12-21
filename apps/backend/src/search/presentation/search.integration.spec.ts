@@ -161,6 +161,50 @@ describe.each(protocolEras)("search and experiment tools over %s", (era) => {
     },
   );
 
+  // Search runs its own form of the access predicate, so it has to refuse a private
+  // calibration exactly as opening one does.
+  it("keeps another user's private calibration out of search and finds it for its author", async () => {
+    const authorId = await app.createTestUser({
+      email: `calibrations-enabled-${crypto.randomUUID()}@example.com`,
+    });
+    const otherId = await app.createTestUser({
+      email: `calibrations-enabled-${crypto.randomUUID()}@example.com`,
+    });
+    const privateCalibration = await app.createCalibrationDefinition({
+      name: "Chlorophyll bench calibration",
+      createdBy: authorId,
+      visibility: "private",
+    });
+    const publicCalibration = await app.createCalibrationDefinition({
+      name: "Chlorophyll field calibration",
+      createdBy: authorId,
+      visibility: "public",
+    });
+    const authorClient = await connect(authorId);
+    const otherClient = await connect(otherId);
+    const name = TOOL_REGISTRY.search.name;
+    const resultIds = (structuredContent: unknown) =>
+      z
+        .object({ results: z.array(z.object({ id: z.string() })) })
+        .parse(structuredContent)
+        .results.map(({ id }) => id);
+
+    try {
+      const forAuthor = await authorClient.callTool({ name, arguments: { query: "chlorophyll" } });
+      const forOther = await otherClient.callTool({ name, arguments: { query: "chlorophyll" } });
+
+      expect(resultIds(forAuthor.structuredContent)).toEqual(
+        expect.arrayContaining([privateCalibration.id, publicCalibration.id]),
+      );
+      // The public one shows calibrations are searched for this user at all.
+      expect(resultIds(forOther.structuredContent)).toContain(publicCalibration.id);
+      expect(resultIds(forOther.structuredContent)).not.toContain(privateCalibration.id);
+    } finally {
+      await authorClient.close();
+      await otherClient.close();
+    }
+  });
+
   it("pages only the experiments each researcher can open", async () => {
     const userId = await app.createTestUser();
     const otherId = await app.createTestUser();
