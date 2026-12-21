@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zImportFromOrcidBody,
   zImportFromOrcidResponse,
@@ -19,6 +19,8 @@ import {
   zListInvitationsQuery,
   zMarkWhatsNewSeenBody,
   zSearchUsersQuery,
+  zSetAffiliationFromRorBody,
+  zSetAffiliationFromRorResponse,
   zUser,
   zUserIdPathParam,
   zUserProfileResponse,
@@ -39,7 +41,7 @@ export const userContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/users/profile", successStatus: 201 }))
     .input(zCreateUserProfileBody)
     .output(zCreateUserProfileResponse),
-  getUserProfile: firstPartyOnly("account")
+  getUserProfile: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/users/{id}/profile", successStatus: 200 }))
     .input(zUserIdPathParam)
     .output(zUserProfileResponse),
@@ -60,11 +62,21 @@ export const userContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/users/me/orcid-import", successStatus: 200 }))
     .input(zImportFromOrcidBody)
     .output(zImportFromOrcidResponse),
+  /**
+   * Sets the caller's affiliation to ROR's name for the record and its identifier, both from
+   * the backend's own read; `shownName` only refuses with 409 a name the caller did not see.
+   * 400 for a record that is not active or a name too long to store, 403 for a deactivated
+   * profile, 404 for a record ROR does not know or no profile, 503 when ROR cannot be reached.
+   */
+  setAffiliationFromRor: oc
+    .meta(openapi({ method: "PUT", path: "/api/v1/users/me/affiliation", successStatus: 200 }))
+    .input(zSetAffiliationFromRorBody)
+    .output(zSetAffiliationFromRorResponse),
   deleteUser: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 }))
     .input(zUserIdPathParam)
     .output(z.void()),
-  getDeletionBlockers: firstPartyOnly("administration")
+  getDeletionBlockers: excludedFromBasicReads("administration")
     .meta(
       openapi({ method: "GET", path: "/api/v1/users/{id}/deletion-blockers", successStatus: 200 }),
     )
@@ -84,7 +96,7 @@ export const userContract = {
     )
     .input(zInvitationIdPathParam)
     .output(z.void()),
-  getWhatsNewSeen: firstPartyOnly("account")
+  getWhatsNewSeen: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/whats-new/seen", successStatus: 200 }))
     .output(zWhatsNewSeenResponse),
   markWhatsNewSeen: oc

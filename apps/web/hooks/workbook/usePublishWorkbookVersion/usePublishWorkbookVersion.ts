@@ -1,3 +1,4 @@
+import { useWorkbookSourceMessage } from "@/hooks/workbook/useWorkbookSourceMessage";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { flushProtocols, UnsavedProtocolEdits } from "~/lib/protocol-code-registry";
@@ -16,6 +17,7 @@ export type UsePublishWorkbookVersionOptions = Pick<
  * because its `isUpgradable` flag turns false once the new version matches the draft.
  */
 export function usePublishWorkbookVersion(options: UsePublishWorkbookVersionOptions = {}) {
+  const sourceMessage = useWorkbookSourceMessage();
   const queryClient = useQueryClient();
   const { t } = useTranslation(["workbook", "common"]);
 
@@ -36,7 +38,7 @@ export function usePublishWorkbookVersion(options: UsePublishWorkbookVersionOpti
             error instanceof UnsavedProtocolEdits
               ? t("workbooks.unsavedProtocols")
               : getOpenAPIError(error)
-                ? t("workbooks.publishVersionFailed")
+                ? (sourceMessage(error) ?? t("workbooks.publishVersionFailed"))
                 : t("common.errors.serverError"),
           variant: "destructive",
         });

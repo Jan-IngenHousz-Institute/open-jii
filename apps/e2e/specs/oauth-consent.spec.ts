@@ -26,10 +26,7 @@ test("approves or declines a named app and remembers approval", async ({ page, b
     await expect(page.getByText(seedEmail, { exact: false })).toBeVisible();
     await expect(
       page.getByText(
-        "Can read what you can open in openJII, including your name and email address",
-        {
-          exact: true,
-        },
+        `If you approve, ${appName} can read what you can open in openJII, including private experiments, measurements and visible contributor details.`,
       ),
     ).toBeVisible();
     await expect(page.getByText("Unverified app")).toBeVisible();

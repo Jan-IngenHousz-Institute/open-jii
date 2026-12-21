@@ -6,6 +6,8 @@ import type { MockInstance } from "vitest";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+import type { DeviceAction } from "@repo/api/domains/iot/device-actions";
 import type {
   BulkRegisterIotDevicesResult,
   IotDevice,
@@ -26,9 +28,18 @@ import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.a
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
+import { DeleteIotDeviceUseCase } from "../application/use-cases/delete-iot-device/delete-iot-device";
+import { GetDeviceMonitoringUseCase } from "../application/use-cases/get-device-monitoring/get-device-monitoring";
 import { GetDeviceObservedExperimentsUseCase } from "../application/use-cases/get-device-observed-experiments/get-device-observed-experiments";
+import { GetIotDeviceActivityUseCase } from "../application/use-cases/get-iot-device-activity/get-iot-device-activity";
 import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get-iot-device-firmware-history/get-iot-device-firmware-history";
+import { GetIotDeviceUseCase } from "../application/use-cases/get-iot-device/get-iot-device";
+import { IssueIotCredentialsUseCase } from "../application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { ListIotDevicesUseCase } from "../application/use-cases/list-iot-devices/list-iot-devices";
+import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-iot-device/reinstate-iot-device";
+import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
+import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
+import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
@@ -84,6 +95,25 @@ describe("IotDeviceController", () => {
 
       expect(response.body.thingName).toBe(RETURNED_THING.thingName);
       expect(response.body.status).toBe("registered");
+    });
+
+    it("gives a member who registers a device into their organization Can edit on it", async () => {
+      const ownerId = await testApp.createTestUser({ name: "Org Owner" });
+      const organizationId = await testApp.createOrganization();
+      await testApp.addOrganizationMember(organizationId, ownerId, "owner");
+      await testApp.addOrganizationMember(organizationId, userId, "member");
+
+      const registered: SuperTestResponse<IotDevice> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ ...registerBody, organizationId })
+        .expect(StatusCodes.CREATED);
+
+      const detail: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: registered.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(detail.body.capabilities.canManage).toBe(true);
     });
 
     it("returns 401 when unauthenticated", async () => {
@@ -1241,6 +1271,209 @@ describe("IotDeviceController", () => {
       });
 
       await testApp.delete(path).withAuth(userId).expect(StatusCodes.BAD_REQUEST);
+    });
+  });
+
+  describe("device action access", () => {
+    const RANGE = {
+      from: "2026-07-15T00:00:00.000Z",
+      to: "2026-08-14T00:00:00.000Z",
+      bucket: "day",
+    };
+    const stopped = failure(AppError.badRequest("Stopped after the guard"));
+
+    const routes = [
+      {
+        name: "see its details",
+        row: "viewDetails",
+        stub: () =>
+          vi.spyOn(testApp.module.get(GetIotDeviceUseCase), "execute").mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "see its activity",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetIotDeviceActivityUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getIotDeviceActivity, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "see the experiments it fed",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetDeviceObservedExperimentsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.listDeviceObservedExperiments, { deviceId }))
+            .withAuth(uid)
+            .query({ from: RANGE.from, to: RANGE.to }),
+      },
+      {
+        name: "see its monitoring",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetDeviceMonitoringUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getDeviceMonitoring, { deviceId }))
+            .withAuth(uid)
+            .query(RANGE),
+      },
+      {
+        name: "see its firmware history",
+        row: "viewFirmwareHistory",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetIotDeviceFirmwareHistoryUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getDeviceFirmwareHistory, { deviceId }))
+            .withAuth(uid)
+            .query(RANGE),
+      },
+      {
+        name: "delete it",
+        row: "delete",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(DeleteIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "issue its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(IssueIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId }))
+            .withAuth(uid)
+            .send({}),
+      },
+      {
+        name: "rotate its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RotateIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.rotateIotCredentials, { deviceId }))
+            .withAuth(uid)
+            .send({}),
+      },
+      {
+        name: "revoke its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RevokeIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(testApp.resolveOrpcPath(contract.iot.revokeIotCredentials, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "retire it",
+        row: "retire",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RetireIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.retireIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "reinstate it",
+        row: "reinstate",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(ReinstateIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.reinstateIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+    ] satisfies {
+      name: string;
+      row: DeviceAction;
+      stub: () => unknown;
+      request: (deviceId: string, uid: string) => unknown;
+    }[];
+
+    function isReadRow({ row }: { row: DeviceAction }) {
+      return DEVICE_ACTION_ACCESS[row].access === "read";
+    }
+
+    async function deviceGrantedTo(role: "viewer" | "admin") {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const grantee = await testApp.createTestUser({});
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: device.id,
+        granteeType: "user",
+        granteeId: grantee,
+        role,
+      });
+
+      return { deviceId: device.id, grantee };
+    }
+
+    it.each(routes.filter(isReadRow))(
+      "lets a Can view grantee $name",
+      async ({ stub, request }) => {
+        const execute = stub();
+        const { deviceId, grantee } = await deviceGrantedTo("viewer");
+
+        await request(deviceId, grantee).expect(StatusCodes.BAD_REQUEST);
+
+        expect(execute).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(routes.filter((route) => !isReadRow(route)))(
+      "refuses a Can view grantee who would $name (403)",
+      async ({ stub, request }) => {
+        const execute = stub();
+        const { deviceId, grantee } = await deviceGrantedTo("viewer");
+
+        await request(deviceId, grantee).expect(StatusCodes.FORBIDDEN);
+
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)("lets a Can edit grantee $name", async ({ stub, request }) => {
+      const execute = stub();
+      const { deviceId, grantee } = await deviceGrantedTo("admin");
+
+      await request(deviceId, grantee).expect(StatusCodes.BAD_REQUEST);
+
+      expect(execute).toHaveBeenCalledOnce();
     });
   });
 

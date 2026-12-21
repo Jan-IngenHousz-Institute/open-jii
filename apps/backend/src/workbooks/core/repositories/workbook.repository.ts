@@ -421,13 +421,17 @@ export class WorkbookRepository {
   }
 
   async update(id: string, data: UpdateWorkbookDto): Promise<Result<WorkbookDto[]>> {
+    const { expectedRevision: revision, ...changes } = data;
     return tryCatch(async () => {
       const results = await this.database
         .update(workbooks)
-        .set({
-          ...data,
-        })
-        .where(eq(workbooks.id, id))
+        .set(changes)
+        .where(
+          and(
+            eq(workbooks.id, id),
+            revision === undefined ? undefined : sql`${workbooks.revision}::text = ${revision}`,
+          ),
+        )
         .returning(workbookColumns);
 
       return results as unknown as WorkbookDto[];

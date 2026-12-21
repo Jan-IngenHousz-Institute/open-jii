@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import { useSession } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import ExperimentDesignPage from "./experiment-design-content";
 
@@ -355,6 +356,30 @@ describe("ExperimentDesignPage", () => {
       expect(screen.getByTestId("workbook-editor")).toBeInTheDocument();
     });
     expect(screen.queryByTestId("workbook-draft-editor")).not.toBeInTheDocument();
+  });
+
+  it("explains a missing macro when autosave cannot upgrade the experiment", async () => {
+    mountWithWorkbook();
+    server.mount(contract.experiments.upgradeWorkbookVersion, {
+      status: 409,
+      body: {
+        defined: true,
+        status: 409,
+        code: "missing_workbook_source",
+        message: "Missing",
+        data: { kind: "macro", referenceId: crypto.randomUUID(), cellNumber: 2 },
+      },
+    });
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(<ExperimentDesignPage params={defaultProps.params} />);
+    await user.click(await screen.findByTestId("trigger-save"));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        description: "workbooks.missingMacro",
+        variant: "destructive",
+      }),
+    );
   });
 
   it("auto-upgrades the experiment's pinned version when a draft edit is saved", async () => {

@@ -6,6 +6,7 @@ import { useLocale } from "@/hooks/useLocale";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { useTranslation } from "@repo/i18n";
 import { NavTabs, NavTabsList, NavTabsTrigger } from "@repo/ui/components/nav-tabs";
 
@@ -61,14 +62,16 @@ export function IotDeviceDetailTabs({
   const isCalibrationEnabled = useIsCalibrationEnabled();
 
   const basePath = `/${locale}/platform/devices/${deviceId}`;
+  const mayManageCredentials = allowsDeviceAction({ canManage }, "manageCredentials");
+  const mayOnboard = allowsDeviceAction({ canManage }, "onboard");
   const tabs = DEVICE_TABS.filter((tab) => {
     if (tab.value === "collaborators") return canShare || canLeave;
-    if (tab.value === "credentials") return canManage && !isMobileFamily;
+    if (tab.value === "credentials") return mayManageCredentials && !isMobileFamily;
     // Hidden, not shown-then-redirected: gating parity with Credentials.
-    if (tab.value === "onboarding") return canManage && !isMobileFamily;
+    if (tab.value === "onboarding") return mayOnboard && !isMobileFamily;
     if (tab.value === "firmware") return hasManagedFirmware;
-    // Coefficients are written to hardware: manage, and never a phone.
-    if (tab.value === "calibration") return isCalibrationEnabled && canManage && !isMobileFamily;
+    // A phone has no coefficients to write.
+    if (tab.value === "calibration") return isCalibrationEnabled && !isMobileFamily;
     return true;
   });
   // Match all routes first so a filtered-out tab does not highlight Overview.

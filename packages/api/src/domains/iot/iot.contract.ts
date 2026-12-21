@@ -3,7 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../shared/disclosure.ts";
 import {
   zDeviceExperimentList,
   zDeviceFirmwareHistory,
@@ -33,10 +33,10 @@ import {
 } from "./iot.schema.ts";
 
 export const iotContract = {
-  getCredentials: oc
+  getCredentials: nonDelegable
     .meta(openapi({ method: "GET", path: "/api/v1/iot/credentials", successStatus: 200 }))
     .output(zIotCredentials),
-  getUploadUrl: oc
+  getUploadUrl: nonDelegable
     .meta(openapi({ method: "POST", path: "/api/v1/iot/upload-url", successStatus: 200 }))
     .input(zIotUploadUrlRequest)
     .output(zIotUploadUrl),
@@ -65,7 +65,7 @@ export const iotContract = {
   // Fleet-scoped warehouse facts for the devices overview. The static path
   // segment must be registered before GET /devices/{deviceId} so it can never
   // be read as a device id.
-  getIotFleetMonitoring: firstPartyOnly("device-state")
+  getIotFleetMonitoring: excludedFromBasicReads("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
@@ -83,7 +83,7 @@ export const iotContract = {
     .output(zIotDeviceDetail),
   // Pipeline-computed last data arrival; served apart from the device detail so
   // list/detail never wait on the SQL warehouse.
-  getIotDeviceActivity: firstPartyOnly("device-state")
+  getIotDeviceActivity: excludedFromBasicReads("device-state")
     .meta(
       openapi({ method: "GET", path: "/api/v1/devices/{deviceId}/activity", successStatus: 200 }),
     )
@@ -92,7 +92,7 @@ export const iotContract = {
   // One warehouse scan for the reported version, split out of the monitoring
   // fan-out so a caller that only needs firmware does not pay for sessions,
   // throughput, battery and measurements too.
-  getDeviceFirmwareHistory: firstPartyOnly("device-state")
+  getDeviceFirmwareHistory: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -119,7 +119,7 @@ export const iotContract = {
     .meta(openapi({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 }))
     .input(zIotDevicePathParam)
     .output(z.void()),
-  issueIotCredentials: oc
+  issueIotCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",
@@ -129,7 +129,7 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam)
     .output(zIssueIotCredentialsResponse),
-  rotateIotCredentials: oc
+  rotateIotCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",
@@ -190,7 +190,7 @@ export const iotContract = {
   // The same resource through the warehouse's eyes: what the device's stored
   // rows claim it fed, windowed. Separate from the binding list above so a
   // cheap relationship read never waits on a warehouse scan.
-  listDeviceObservedExperiments: firstPartyOnly("device-state")
+  listDeviceObservedExperiments: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",

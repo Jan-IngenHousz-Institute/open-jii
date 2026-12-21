@@ -35,6 +35,7 @@ export class SetWorkbookVersionUseCase {
     experimentId: string,
     versionId: string,
     userId: string,
+    expectedVersionId?: string,
   ): Promise<Result<SetWorkbookVersionResult>> {
     const experimentResult = await this.experimentRepository.findOne(experimentId);
 
@@ -85,18 +86,12 @@ export class SetWorkbookVersionUseCase {
         );
       }
 
-      // Refresh the materialised flow row first, then re-pin. If the flow
-      // upsert fails, the experiment stays on the old (consistent) version
-      // rather than pointing at a version whose flow never updated.
-      const flowResult = await this.flowRepository.upsert(
+      const updateResult = await this.experimentRepository.changeWorkbook(
         experimentId,
-        cellsToFlowGraph(target.cells),
+        { workbookId: experiment.workbookId, workbookVersionId: expectedVersionId },
+        { workbookId: experiment.workbookId, workbookVersionId: target.id },
+        (tx) => this.flowRepository.upsert(experimentId, cellsToFlowGraph(target.cells), tx),
       );
-      if (flowResult.isFailure()) return flowResult;
-
-      const updateResult = await this.experimentRepository.update(experimentId, {
-        workbookVersionId: target.id,
-      });
       if (updateResult.isFailure()) return updateResult;
 
       this.logger.log({

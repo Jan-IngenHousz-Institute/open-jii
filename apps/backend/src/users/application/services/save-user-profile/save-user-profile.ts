@@ -3,7 +3,7 @@ import { Injectable } from "@nestjs/common";
 import type { Result } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
-import type { CreateUserProfileDto, OrcidImport } from "../../../core/models/user.model";
+import type { CreateUserProfileDto, TrustedProfileWrite } from "../../../core/models/user.model";
 import { UserRepository } from "../../../core/repositories/user.repository";
 
 type SavedProfile = Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">;
@@ -20,14 +20,14 @@ export class SaveUserProfileService {
   async save(
     userId: string,
     data: CreateUserProfileDto,
-    imported?: OrcidImport,
+    trusted?: TrustedProfileWrite,
   ): Promise<Result<SavedProfile>> {
     const result = await this.userRepository.transaction(async (tx) => {
       const profile = await this.userRepository.createOrUpdateUserProfile(
         tx,
         userId,
         data,
-        imported,
+        trusted,
       );
       await this.outboxRepository.owe(tx, [
         { recordType: "contributor", recordId: userId, experimentId: null },

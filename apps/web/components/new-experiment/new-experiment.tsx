@@ -4,6 +4,7 @@ import { useLeaveGuard } from "@/components/navigation/list-departure/list-depar
 import { useAttachWorkbook } from "@/hooks/experiment/useAttachWorkbook/useAttachWorkbook";
 import { useExperimentCreate } from "@/hooks/experiment/useExperimentCreate/useExperimentCreate";
 import { useLocale } from "@/hooks/useLocale";
+import { useWorkbookSourceMessage } from "@/hooks/workbook/useWorkbookSourceMessage";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 
@@ -72,6 +73,7 @@ export function NewExperimentForm() {
   );
 
   const pendingWorkbookId = useRef<string | undefined>(undefined);
+  const sourceMessage = useWorkbookSourceMessage();
   const attachWorkbook = useAttachWorkbook();
 
   const { mutate: createExperiment, isPending } = useExperimentCreate({
@@ -81,9 +83,18 @@ export function NewExperimentForm() {
         attachWorkbook.mutate(
           { id: experimentId, workbookId: pendingWorkbookId.current },
           {
-            onSettled: () => {
+            onSettled: (_data, error) => {
               setIsSubmitting(true);
-              toast({ description: t("experiments.experimentCreated") });
+              const description = sourceMessage(error);
+              if (description) {
+                toast({
+                  title: t("experiments.experimentCreated"),
+                  description,
+                  variant: "destructive",
+                });
+              } else {
+                toast({ description: t("experiments.experimentCreated") });
+              }
               router.push(`/${locale}/platform/experiments/${experimentId}`);
             },
           },

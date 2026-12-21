@@ -1348,6 +1348,9 @@ importers:
       '@repo/iot':
         specifier: workspace:*
         version: link:../../packages/iot
+      '@repo/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@repo/multispeq-protocol':
         specifier: workspace:*
         version: link:../../packages/multispeq-protocol

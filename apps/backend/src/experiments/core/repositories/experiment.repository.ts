@@ -73,6 +73,7 @@ import {
   UpdateExperimentDto,
   ExperimentDto,
 } from "../models/experiment.model";
+import { LocationRepository } from "./experiment-location.repository";
 
 export interface ExperimentListFilter extends ListingFilter {
   userId: string;
@@ -136,10 +137,11 @@ export class ExperimentRepository {
     @Inject("DATABASE")
     private readonly database: DatabaseInstance,
     private readonly authz: AuthorizationService,
+    private readonly locationRepository: LocationRepository,
   ) {}
 
   /**
-   * Insert, seed creator control, and grant the picked collaborators in one
+   * Insert the experiment, locations, creator control and collaborator grants in one
    * transaction; a failure anywhere leaves no experiment at all. An unselectable
    * `collaboratorUserIds` entry fails the whole create with a 400.
    */
@@ -166,6 +168,17 @@ export class ExperimentRepository {
 
         await seedCreatorControl(tx, "experiment", results[0].id, organizationId, userId);
         await this.grantCollaborators(tx, results[0].id, collaboratorUserIds, userId);
+
+        if (createExperimentDto.locations?.length) {
+          const locations = await this.locationRepository.createMany(
+            createExperimentDto.locations.map((location) => ({
+              ...location,
+              experimentId: results[0].id,
+            })),
+            tx,
+          );
+          if (locations.isFailure()) throw AppError.badRequest("Failed to associate locations");
+        }
 
         return results;
       });
@@ -562,6 +575,39 @@ export class ExperimentRepository {
 
       return result[0];
     });
+  }
+
+  async changeWorkbook(
+    experimentId: string,
+    expected: { workbookId: string | null; workbookVersionId?: string | null },
+    next: { workbookId: null } | { workbookId: string; workbookVersionId: string },
+    refreshFlow: (tx: DbOrTx) => Promise<Result<unknown>>,
+  ): Promise<Result<ExperimentDto>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const updated = await tx
+          .update(experiments)
+          .set(next)
+          .where(
+            and(
+              eq(experiments.id, experimentId),
+              expected.workbookId === null
+                ? isNull(experiments.workbookId)
+                : eq(experiments.workbookId, expected.workbookId),
+              expected.workbookVersionId === undefined
+                ? undefined
+                : expected.workbookVersionId === null
+                  ? isNull(experiments.workbookVersionId)
+                  : eq(experiments.workbookVersionId, expected.workbookVersionId),
+            ),
+          )
+          .returning(experimentColumns);
+        if (!updated.length) throw AppError.staleSource();
+        const flow = await refreshFlow(tx);
+        if (flow.isFailure()) throw flow.error;
+        return updated[0];
+      }),
+    );
   }
 
   async update(

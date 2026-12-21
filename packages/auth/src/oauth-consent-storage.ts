@@ -1,10 +1,14 @@
+import { tryGetCurrentAuthEndpointContext } from "@better-auth/core/context";
 import type { BetterAuthOptions, DBAdapter } from "better-auth";
 import { APIError } from "better-auth/api";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 import {
+  agentWrites,
   and,
+  gt,
   eq,
   inArray,
   isLivingUser,
@@ -15,7 +19,16 @@ import {
   sql,
   verifications,
 } from "@repo/database";
+import { API_POLICY, API_READ } from "@repo/mcp/tool-registry";
 
+import {
+  agentWritesEnabled,
+  validApiScopes,
+  withoutWrites,
+  mcpDispatchTimeoutMs,
+  mcpResource,
+  MCP_SCOPES,
+} from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { recordOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import {
@@ -112,6 +125,80 @@ export async function removeAuthorizationCodes(tx: DbOrTx, userId: string, clien
   }
 }
 
+// Only a selection on the current consent form can add API access.
+// A legacy approval remains narrow even if its client asks for more later.
+function selectedPolicy(approval: ApprovalGrant) {
+  const invalid = () => {
+    throw new APIError("BAD_REQUEST", { error: "invalid_scope" });
+  };
+  if (!validApiScopes(approval.scopes)) return invalid();
+  if (!approval.scopes.includes(API_READ)) return 1;
+  const endpoint = tryGetCurrentAuthEndpointContext();
+  const body = z
+    .object({ accept: z.literal(true), oauth_query: z.string(), scope: z.string() })
+    .safeParse(endpoint?.body).data;
+  const requested = body && new URLSearchParams(body.oauth_query).get("scope")?.split(" ");
+  const selected = body?.scope.split(" ");
+  if (
+    !approval.resources?.includes(mcpResource) ||
+    endpoint?.headers?.get("x-openjii-write-policy") !== String(API_POLICY) ||
+    approval.scopes.some((scope) => !requested?.includes(scope) || !selected?.includes(scope)) ||
+    (!agentWritesEnabled && approval.scopes.includes(MCP_SCOPES.write))
+  )
+    return invalid();
+  return API_POLICY;
+}
+
+function canIssue(scopes: string[], policy: number) {
+  return (
+    validApiScopes(scopes) &&
+    (!scopes.includes(API_READ) || policy === API_POLICY) &&
+    (agentWritesEnabled || !scopes.includes(MCP_SCOPES.write))
+  );
+}
+
+function grantsWrites(grant: ApprovalGrant) {
+  return (
+    grant.scopes.includes(MCP_SCOPES.read) &&
+    grant.scopes.includes(MCP_SCOPES.write) &&
+    grant.resources?.includes(mcpResource) === true
+  );
+}
+
+function writeReference(grant: { id: string; writeGrantVersion: number }) {
+  return `${grant.id}:${grant.writeGrantVersion}`;
+}
+
+// Wait outside the revocation transaction so dispatch sees the new permission and can finish.
+async function waitForPendingWrites(database: DatabaseInstance, userId: string, clientId: string) {
+  const deadline = performance.now() + mcpDispatchTimeoutMs;
+  const reservations = await database
+    .select({ id: agentWrites.id })
+    .from(agentWrites)
+    .where(
+      and(
+        eq(agentWrites.userId, userId),
+        eq(agentWrites.clientId, clientId),
+        eq(agentWrites.outcome, "pending"),
+        gt(
+          agentWrites.createdAt,
+          sql`statement_timestamp() - ${mcpDispatchTimeoutMs} * interval '1 millisecond'`,
+        ),
+      ),
+    );
+  if (!reservations.length) return;
+  const ids = reservations.map(({ id }) => id);
+  while (performance.now() < deadline) {
+    await delay(50);
+    const pending = await database
+      .select({ id: agentWrites.id })
+      .from(agentWrites)
+      .where(and(inArray(agentWrites.id, ids), eq(agentWrites.outcome, "pending")))
+      .limit(1);
+    if (!pending.length) return;
+  }
+}
+
 async function revokeNarrowedGrant(
   tx: Transaction,
   before: ApprovalGrant,
@@ -156,6 +243,7 @@ function userToken({ model, data }: CreateInput<unknown>) {
     userId,
     clientId: z.string().parse(textField(data, "clientId")),
     grant: approvalGrant.parse(data),
+    reference: textField(data, "referenceId"),
   };
 }
 
@@ -190,6 +278,17 @@ async function committedWrite(
   approval: z.infer<typeof writtenApproval>,
   before?: ApprovalGrant,
 ): Promise<OAuthApprovalWrite> {
+  if (approval.scopes.includes(MCP_SCOPES.write)) {
+    const endpoint = tryGetCurrentAuthEndpointContext();
+    const selected = z.object({ scope: z.string() }).safeParse(endpoint?.body).data;
+    if (
+      !agentWritesEnabled ||
+      !approval.scopes.includes(MCP_SCOPES.read) ||
+      !selected?.scope.split(" ").includes(MCP_SCOPES.write)
+    ) {
+      throw new APIError("BAD_REQUEST", { error: "invalid_scope" });
+    }
+  }
   const [{ writeId }] = await tx.execute<{ writeId: string }>(
     sql`select pg_current_xact_id()::text as "writeId"`,
   );
@@ -208,14 +307,26 @@ async function committedWrite(
 function storedCode({ model, data }: CreateInput<unknown>) {
   const value = model === "verification" ? textField(data, "value") : undefined;
   if (value === undefined || readCodeOwner(value) === undefined) return undefined;
-  return codeGrant.safeParse(JSON.parse(value)).data ?? null;
+  const raw = z.record(z.string(), z.unknown()).parse(JSON.parse(value));
+  const parsed = codeGrant.safeParse(raw);
+  return parsed.success ? { ...parsed.data, raw } : null;
+}
+
+function writeRequested() {
+  const request = z
+    .object({ oauth_query: z.string() })
+    .safeParse(tryGetCurrentAuthEndpointContext()?.body).data;
+  return (
+    request &&
+    new URLSearchParams(request.oauth_query).get("scope")?.split(" ").includes(MCP_SCOPES.write)
+  );
 }
 
 async function updateApproval<T>(
   tx: Transaction,
   adapter: DBAdapter,
   input: ApprovalUpdate,
-  before: ApprovalGrant,
+  before: ApprovalGrant & { writePolicyVersion: number },
 ) {
   const updated = await adapter.update<T>({
     ...input,
@@ -228,8 +339,29 @@ async function updateApproval<T>(
   });
   if (!updated) return { row: updated, write: undefined };
   const after = writtenApproval.parse(updated);
+  const hadWrite = grantsWrites(before);
+  const hasWrite = grantsWrites(after);
+  const writePolicyVersion = selectedPolicy(after);
+  const rotate =
+    hadWrite !== hasWrite ||
+    writePolicyVersion !== before.writePolicyVersion ||
+    before.scopes.includes(API_READ) !== after.scopes.includes(API_READ);
+  if (rotate || writeRequested()) {
+    await tx
+      .update(oauthConsents)
+      .set({
+        writePolicyVersion,
+        writeGrantVersion: rotate ? sql`${oauthConsents.writeGrantVersion} + 1` : undefined,
+        writeDeclined: !!writeRequested() && !hasWrite,
+      })
+      .where(eq(oauthConsents.id, after.id));
+  }
   await revokeNarrowedGrant(tx, before, after);
-  return { row: updated, write: await committedWrite(tx, after, before) };
+  return {
+    row: updated,
+    write: await committedWrite(tx, after, before),
+    revoked: hadWrite && rotate,
+  };
 }
 
 export function withOAuthConsentStorage(
@@ -244,13 +376,28 @@ export function withOAuthConsentStorage(
     async findOne<T>(input: Parameters<DBAdapter["findOne"]>[0]): Promise<T | null> {
       const id = approvalTargetId(input);
       if (id !== undefined && !oauthConsentId.safeParse(id).success) return null;
-      return adapter.findOne<T>(input);
+      const row = await adapter.findOne<T>(input);
+      if (
+        !agentWritesEnabled &&
+        input.model === "oauthRefreshToken" &&
+        row &&
+        typeof row === "object" &&
+        "scopes" in row &&
+        Array.isArray(row.scopes)
+      ) {
+        return {
+          ...row,
+          scopes: withoutWrites(z.array(z.string()).parse(row.scopes)),
+          ...(!row.scopes.includes(API_READ) && { referenceId: null }),
+        };
+      }
+      return row;
     },
     async create<T extends Record<string, unknown>, R = T>(input: CreateInput<T>): Promise<R> {
       const userId = approvalUserId(input);
       const clientId = userId === undefined ? undefined : textField(input.data, "clientId");
       if (userId !== undefined && clientId !== undefined) {
-        const { row, write } = await database.transaction(async (tx) => {
+        const { row, write, revoked } = await database.transaction(async (tx) => {
           await assertOpenAccount(tx, userId);
           // A first approval has no row to lock. Recheck after serializing creates for this pair.
           await tx.execute(
@@ -274,11 +421,24 @@ export function withOAuthConsentStorage(
             );
           }
           const created = await transactionAdapter.create<T, R>(input);
+          const approval = writtenApproval.parse(created);
+          const writePolicyVersion = selectedPolicy(approval);
+          if (writeRequested() || writePolicyVersion === API_POLICY) {
+            await tx
+              .update(oauthConsents)
+              .set({
+                writePolicyVersion,
+                writeDeclined: !!writeRequested() && !grantsWrites(approval),
+              })
+              .where(eq(oauthConsents.id, approval.id));
+          }
           return {
             row: created,
-            write: await committedWrite(tx, writtenApproval.parse(created)),
+            revoked: false,
+            write: await committedWrite(tx, approval),
           };
         });
+        if (write && revoked) await waitForPendingWrites(database, write.userId, write.clientId);
         if (write) await recordOAuthApprovalWrite(write);
         return row ?? unwrittenAdapterRow<R>();
       }
@@ -289,7 +449,12 @@ export function withOAuthConsentStorage(
           // Keep the account, approval and token lock order used during grant removal.
           await lockUserAccount(tx, token.userId);
           const approval = await lockedApproval(tx, token.userId, token.clientId, "share");
-          if (!approval || !approvalCovers(approval, token.grant)) {
+          if (
+            !approval ||
+            !approvalCovers(approval, token.grant) ||
+            !canIssue(token.grant.scopes, approval.writePolicyVersion) ||
+            (token.grant.scopes.includes(API_READ) && token.reference !== writeReference(approval))
+          ) {
             throw new APIError("BAD_REQUEST", {
               error: "invalid_grant",
               error_description: "The approval does not cover this grant.",
@@ -316,14 +481,23 @@ export function withOAuthConsentStorage(
           })
         )
           return unwrittenAdapterRow<R>();
-        return adapterOver(tx).create<T, R>(input);
+        const requested = code.query.scope?.split(" ") ?? [];
+        if (!canIssue(requested, approval.writePolicyVersion)) return unwrittenAdapterRow<R>();
+        if (!requested.includes(API_READ)) {
+          return adapterOver(tx).create<T, R>(input);
+        }
+
+        // Better Auth carries this server-only value through token refresh. A reconnect
+        // gets a different consent ID, so it cannot reactivate a disconnected token.
+        const value = JSON.stringify({ ...code.raw, referenceId: writeReference(approval) });
+        return adapterOver(tx).create<T, R>({ ...input, data: { ...input.data, value } });
       });
     },
     async update<T>(input: ApprovalUpdate): Promise<T | null> {
       const id = approvalTargetId(input);
       if (id === undefined) return adapter.update<T>(input);
 
-      const { row, write } = await database.transaction(async (tx) => {
+      const { row, write, revoked } = await database.transaction(async (tx) => {
         const owner = firstRow(
           await tx
             .select({ userId: oauthConsents.userId })
@@ -340,6 +514,7 @@ export function withOAuthConsentStorage(
               scopes: oauthConsents.scopes,
               resources: oauthConsents.resources,
               requestedUserInfoClaims: oauthConsents.requestedUserInfoClaims,
+              writePolicyVersion: oauthConsents.writePolicyVersion,
             })
             .from(oauthConsents)
             .where(eq(oauthConsents.id, id))
@@ -348,6 +523,7 @@ export function withOAuthConsentStorage(
         if (!before) return { row: null, write: undefined };
         return updateApproval<T>(tx, adapterOver(tx), input, before);
       });
+      if (write && revoked) await waitForPendingWrites(database, write.userId, write.clientId);
       if (write) await recordOAuthApprovalWrite(write);
       return row;
     },
@@ -356,18 +532,21 @@ export function withOAuthConsentStorage(
       if (id === undefined) return adapter.delete(input);
 
       // Consent and token removal: drop it when Better Auth 1.8 lands (better-auth/better-auth#10386).
-      await database.transaction(async (tx) => {
-        const removed = await tx
-          .delete(oauthConsents)
-          .where(eq(oauthConsents.id, id))
-          .returning({ userId: oauthConsents.userId, clientId: oauthConsents.clientId });
+      const revoked = await database.transaction(async (tx) => {
+        const removed = await tx.delete(oauthConsents).where(eq(oauthConsents.id, id)).returning({
+          userId: oauthConsents.userId,
+          clientId: oauthConsents.clientId,
+          scopes: oauthConsents.scopes,
+        });
         if (!removed.length) return;
-        const [{ userId, clientId }] = removed;
+        const [{ userId, clientId, scopes }] = removed;
         if (!userId) return;
 
         // Code removal: keep until upstream drops codes with consent (better-auth/better-auth#11318).
         await removeAuthorizationCodes(tx, userId, clientId);
+        return scopes.includes(MCP_SCOPES.write) ? { userId, clientId } : undefined;
       });
+      if (revoked) await waitForPendingWrites(database, revoked.userId, revoked.clientId);
     },
   };
 }

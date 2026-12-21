@@ -3,8 +3,16 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import {
+  editError,
+  requireEdit,
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+  zRowRevision,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
+  missingWorkbookSourceError,
   zWorkbookVersion,
   zWorkbookVersionIdPathParam,
   zWorkbookVersionList,
@@ -44,11 +52,23 @@ export const workbookContract = {
     .output(zWorkbookDetail),
   createWorkbook: oc
     .meta(openapi({ method: "POST", path: "/api/v1/workbooks", successStatus: 201 }))
-    .input(zCreateWorkbookRequestBody)
+    .input(withoutUnsupportedWriteOptions(zCreateWorkbookRequestBody))
     .output(zWorkbook),
   updateWorkbook: oc
-    .meta(openapi({ method: "PATCH", path: "/api/v1/workbooks/{id}", successStatus: 200 }))
-    .input(zWorkbookIdPathParam.merge(zUpdateWorkbookRequestBody))
+    .errors({ ...editError, ...staleSourceError })
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/workbooks/{id}",
+        successStatus: 200,
+        spec: requireEdit,
+      }),
+    )
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateWorkbookRequestBody.safeExtend(zWorkbookIdPathParam.shape),
+      ),
+    )
     .output(zWorkbook),
   deleteWorkbook: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/workbooks/{id}", successStatus: 204 }))
@@ -68,8 +88,13 @@ export const workbookContract = {
     .input(zWorkbookIdPathParam)
     .output(zWorkbookVersionList),
   publishWorkbookVersion: oc
+    .errors({ ...staleSourceError, ...missingWorkbookSourceError })
     .meta(openapi({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
-    .input(zWorkbookIdPathParam)
+    .input(
+      withoutUnsupportedWriteOptions(
+        zWorkbookIdPathParam.extend({ expectedRevision: zRowRevision.optional() }),
+      ),
+    )
     .output(zWorkbookVersion),
   getWorkbookVersion: basicRead(
     "Read a published snapshot using the workbook ID and versionId. Inspect its cells, metadata and any saved protocol or macro snapshots.",

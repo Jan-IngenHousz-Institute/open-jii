@@ -13,6 +13,17 @@ const otherWorkbook = createWorkbook({ id: "wb-2", name: "Other Workbook" });
 const v1 = createWorkbookVersionSummary({ id: "ver-1", workbookId: "wb-1", version: 1 });
 const v2 = createWorkbookVersionSummary({ id: "ver-2", workbookId: "wb-1", version: 2 });
 
+const missingProtocol = {
+  status: 409,
+  body: {
+    defined: true,
+    status: 409,
+    code: "missing_workbook_source",
+    message: "Do not display server text",
+    data: { kind: "protocol", referenceId: crypto.randomUUID(), cellNumber: 2 },
+  },
+};
+
 const defaultProps = {
   experimentId: "exp-1",
   locale: "en-US",
@@ -217,9 +228,12 @@ describe("LinkedWorkbookCard", () => {
     expect(toast).not.toHaveBeenCalledWith({ description: "flow.versionUpgraded" });
   });
 
-  it("shows error toast when upgrade fails", async () => {
+  it.each([
+    { response: { status: 500 }, description: "flow.upgradeFailed" },
+    { response: missingProtocol, description: "workbooks.missingProtocol" },
+  ])("shows error toast when upgrade fails ($description)", async ({ response, description }) => {
     mountDefaults();
-    server.mount(contract.experiments.upgradeWorkbookVersion, { status: 500 });
+    server.mount(contract.experiments.upgradeWorkbookVersion, response);
     const user = userEvent.setup();
     render(<LinkedWorkbookCard {...defaultProps} />);
     await waitFor(() => expect(screen.getByText(/v2 is available/)).toBeInTheDocument());
@@ -232,7 +246,7 @@ describe("LinkedWorkbookCard", () => {
 
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
-        description: "flow.upgradeFailed",
+        description,
         variant: "destructive",
       }),
     );
@@ -358,30 +372,36 @@ describe("LinkedWorkbookCard", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("shows an error toast when attaching a changed workbook fails", async () => {
-    mountDefaults();
-    server.mount(contract.experiments.attachWorkbook, { status: 500 });
-    const user = userEvent.setup();
-    render(<LinkedWorkbookCard {...defaultProps} />);
-    await waitFor(() => expect(screen.getByText("Test Workbook")).toBeInTheDocument());
+  it.each([
+    { response: { status: 500 }, description: "flow.attachFailed" },
+    { response: missingProtocol, description: "workbooks.missingProtocol" },
+  ])(
+    "shows an error toast when attaching a changed workbook fails ($description)",
+    async ({ response, description }) => {
+      mountDefaults();
+      server.mount(contract.experiments.attachWorkbook, response);
+      const user = userEvent.setup();
+      render(<LinkedWorkbookCard {...defaultProps} />);
+      await waitFor(() => expect(screen.getByText("Test Workbook")).toBeInTheDocument());
 
-    await user.click(screen.getByText("flow.changeWorkbook"));
-    await user.click(screen.getByRole("combobox"));
-    await user.click(screen.getByText("Other Workbook"));
-    await user.click(screen.getByRole("button", { name: /flow\.attach/ }));
+      await user.click(screen.getByText("flow.changeWorkbook"));
+      await user.click(screen.getByRole("combobox"));
+      await user.click(screen.getByText("Other Workbook"));
+      await user.click(screen.getByRole("button", { name: /flow\.attach/ }));
 
-    const confirmBtn = screen
-      .getAllByText("flow.confirmChange")
-      .find((el) => el.closest("[role='alertdialog']"));
-    if (confirmBtn) await user.click(confirmBtn);
+      const confirmBtn = screen
+        .getAllByText("flow.confirmChange")
+        .find((el) => el.closest("[role='alertdialog']"));
+      if (confirmBtn) await user.click(confirmBtn);
 
-    await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        description: "flow.attachFailed",
-        variant: "destructive",
-      }),
-    );
-  });
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith({
+          description,
+          variant: "destructive",
+        }),
+      );
+    },
+  );
 
   it("changes workbook via attach confirm dialog", async () => {
     mountDefaults();

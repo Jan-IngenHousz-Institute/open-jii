@@ -4,6 +4,7 @@ import { COMMON_ERROR_STATUSES } from "@orpc/client";
 export const openAPIErrorStatuses = {
   ...COMMON_ERROR_STATUSES,
   stale_source: 409,
+  missing_workbook_source: 409,
   idempotency_conflict: 409,
   access_lost: 403,
   rate_limited: 429,

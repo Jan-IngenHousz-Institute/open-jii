@@ -18,6 +18,7 @@ import {
   zProfileLinks,
   zProfileInterest,
   zProfileInterests,
+  zSetAffiliationFromRorBody,
 } from "./user.schema.ts";
 
 describe("User Schema", () => {
@@ -242,6 +243,61 @@ describe("User Schema", () => {
       expect(() =>
         zCreateUserProfileBody.parse({ expectedLinks: [{ label: "x".repeat(1001), url: "" }] }),
       ).toThrow();
+    });
+
+    it("drops an affiliation identifier, which only a ROR pick or an ORCID import writes", () => {
+      expect(
+        zCreateUserProfileBody.parse({ affiliation: "KNUST", affiliationRor: "00cb23x68" }),
+      ).toEqual({ affiliation: "KNUST" });
+    });
+  });
+
+  describe("zSetAffiliationFromRorBody", () => {
+    const body = {
+      rorId: "00cb23x68",
+      shownName: "Kwame Nkrumah University of Science and Technology",
+      expectedAffiliation: "KNUST, Kumasi",
+      expectedAffiliationRor: null,
+    };
+
+    it("takes an identifier and the name the caller was shown", () => {
+      expect(zSetAffiliationFromRorBody.parse(body)).toEqual(body);
+    });
+
+    it.each(["https://ror.org/00cb23x68", "00CB23X68", "0cb23x68"])(
+      "refuses %s as an identifier",
+      (rorId) => {
+        expect(zSetAffiliationFromRorBody.safeParse({ ...body, rorId }).success).toBe(false);
+      },
+    );
+
+    it("refuses a body without the name it was shown, or with an empty one", () => {
+      expect(zSetAffiliationFromRorBody.safeParse({ rorId: body.rorId }).success).toBe(false);
+      expect(zSetAffiliationFromRorBody.safeParse({ ...body, shownName: "" }).success).toBe(false);
+    });
+
+    it("takes a shown name longer than an affiliation holds, so the route can say why", () => {
+      const shownName = "x".repeat(201);
+      expect(zSetAffiliationFromRorBody.parse({ ...body, shownName })).toEqual({
+        ...body,
+        shownName,
+      });
+    });
+
+    it("refuses a body without the affiliation and identifier the pick started from", () => {
+      const { expectedAffiliation: _a, ...noAffiliation } = body;
+      const { expectedAffiliationRor: _r, ...noIdentifier } = body;
+      expect(zSetAffiliationFromRorBody.safeParse(noAffiliation).success).toBe(false);
+      expect(zSetAffiliationFromRorBody.safeParse(noIdentifier).success).toBe(false);
+    });
+
+    it("takes a stored affiliation the field rule would refuse, bounded only in size", () => {
+      const expected = { expectedAffiliation: "x".repeat(1000), expectedAffiliationRor: "old" };
+      expect(zSetAffiliationFromRorBody.parse({ ...body, ...expected })).toMatchObject(expected);
+      expect(
+        zSetAffiliationFromRorBody.safeParse({ ...body, expectedAffiliation: "x".repeat(1001) })
+          .success,
+      ).toBe(false);
     });
   });
 

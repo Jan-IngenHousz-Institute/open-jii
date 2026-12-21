@@ -75,6 +75,7 @@ export class ExperimentWorkbooksController {
         input.id,
         input.versionId,
         session.user.id,
+        input.expectedVersionId,
       );
       if (result.isSuccess()) {
         return result.value;

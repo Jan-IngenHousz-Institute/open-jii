@@ -98,6 +98,8 @@ sign in with either one.
 
 ## Approve an app connection
 
+To start the request from your app, follow [Connect an assistant](/guide/get-started/connect-an-assistant).
+
 When an app asks to connect to openJII, sign in and complete your profile if
 needed. openJII shows which account is signed in, names the app, and lists what
 it may do.
@@ -106,17 +108,51 @@ Check the app's hostname and where the browser will return before you approve.
 openJII marks the app as **Unverified app**. If the callback is local, the page
 shows that it returns to a service on your device.
 
-Read the list before you decide. With read access, the app can read what you can
-open in openJII, including your name and email address. The app can also ask to
-see your name and, if you have one, your profile picture. If it says the app stays connected after you sign out,
+Read the list before you decide. Basic read access lets the app read what you
+can open in openJII, including private experiments, measurements and visible
+contributor details. It also includes your name, email address, organization
+memberships and roles. The app can also request your profile picture.
+openJII sends the requested data to the app and its provider.
+
+If the page says the app stays connected after you sign out,
 the app keeps access when you sign out of openJII. If the app goes 30 days
 without using the connection, it loses access and needs to ask to connect again.
 
-- Select **Approve** to return to the app with the connection in place.
-- Select **Decline** to return to the app without making a connection.
+Some apps ask for extra API permissions. Leave the boxes unchecked to grant
+only the basic permissions listed on the page. Select **Allow API reads**
+before you can select **Allow API changes**.
 
-To [disconnect an app](/guide/get-started/account-security-api-keys#connected-apps),
-open **Account → Security → Connected apps**.
+- **Allow API reads** lets the app use approved API queries to read private
+  records, contact details and device information you can view. If you give
+  the app a join code, it can preview the experiment. It cannot fetch or create
+  a join code, request temporary cloud credentials or get signed links to upload
+  files or download exports through this connection. openJII may send searches
+  for places and research organizations to third-party services.
+- **Allow API changes** lets the app act on your behalf. Depending on your
+  permissions and enabled features, it can create, share or delete work, run
+  analyses, change device settings, revoke device or group credentials and
+  even delete your own account. It can redeem a code it already has or revoke
+  a join code for an experiment you can share. It cannot issue or rotate
+  device or group credentials. The usual account deletion checks apply.
+  API defaults apply. For example, a workbook created without a visibility
+  setting is public.
+
+New operations can become available to the app after review. Only grant these
+permissions to an app you trust. openJII won't ask you to approve each action.
+
+Select **Approve** to grant the permissions shown. If you're reconnecting, select
+each optional permission you want to keep. Approving with an option unchecked
+removes that permission. **Decline** leaves an existing connection unchanged.
+
+If openJII cannot verify the permissions, select **Retry** to check them again
+or **Decline** to leave the connection unchanged. You can approve only after
+openJII has checked both the request and your existing permissions.
+
+If you approved without **Allow API changes**, reconnecting may skip that
+choice. Ask the app to request changes again with a fresh consent prompt
+(`prompt=consent`). If the app has no such option,
+[disconnect it](/guide/get-started/account-security-api-keys#connected-apps)
+and reconnect. Select both API permissions before approving.
 
 If openJII cannot read the request, you'll see **Could not connect the app**.
 No connection is made. Start a new connection from the app.

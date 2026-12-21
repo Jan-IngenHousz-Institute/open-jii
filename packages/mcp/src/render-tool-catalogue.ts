@@ -25,8 +25,8 @@ export function renderToolCatalogue(entries: readonly ToolEntry[]): string {
       "Use `tools/list` on the authenticated MCP endpoint for the full list, including " +
       "API reads such as `workbooks_listWorkbookVersions` that the server derives from oRPC.",
     ...sections,
-    "## Not in the first release",
-    "Every tool in this release is read-only. The first tool that makes changes will have its own permission and confirmation step.",
+    "## Permissions",
+    "Changes require approval for both `openjii:api:read` and `openjii:api:write`, plus the base read and write scopes. Ask before each write. The client controls confirmation prompts.",
     "",
   ].join("\n\n");
 }

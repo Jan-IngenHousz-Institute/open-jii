@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { snapshotFor } from "@repo/api/domains/workbook/workbook-reference";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
 
 import { BranchCellComponent } from "./cells/branch-cell";
@@ -62,7 +63,7 @@ export function CellRenderer({
           executionStatus={executionStatus}
           executionError={executionError}
           readOnly={readOnly}
-          snapshot={entitySnapshots?.protocols[cell.payload.protocolId]}
+          snapshot={snapshotFor(entitySnapshots?.protocols, cell.payload.protocolId)}
         />
       );
     case "command":
@@ -87,7 +88,7 @@ export function CellRenderer({
           executionStatus={executionStatus}
           executionError={executionError}
           readOnly={readOnly}
-          snapshot={entitySnapshots?.macros[cell.payload.macroId]}
+          snapshot={snapshotFor(entitySnapshots?.macros, cell.payload.macroId)}
         />
       );
     case "question":
@@ -114,7 +115,7 @@ export function CellRenderer({
           producer={producer}
           protocolSnapshot={
             entitySnapshots && producer?.type === "protocol"
-              ? (entitySnapshots.protocols[producer.payload.protocolId] ?? null)
+              ? (snapshotFor(entitySnapshots.protocols, producer.payload.protocolId) ?? null)
               : undefined
           }
         />

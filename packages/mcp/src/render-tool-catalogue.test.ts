@@ -44,8 +44,8 @@ it("renders the full catalogue for a fixed set of tools", () => {
       "- `fetch`: Reads one item. Requires `openjii:read`. Built by OJD-1002.",
       "## Reading data",
       "No tool yet.",
-      "## Not in the first release",
-      "Every tool in this release is read-only. The first tool that makes changes will have its own permission and confirmation step.",
+      "## Permissions",
+      "Changes require approval for both `openjii:api:read` and `openjii:api:write`, plus the base read and write scopes. Ask before each write. The client controls confirmation prompts.",
       "",
     ].join("\n\n"),
   );
@@ -70,7 +70,7 @@ it("lists every registered tool under its catalogue heading", () => {
       }),
   );
 
-  for (const heading of [...Object.values(headings), "Not in the first release"]) {
+  for (const heading of [...Object.values(headings), "Permissions"]) {
     expect(sections.has(heading), heading).toBe(true);
   }
   expect(sections.get("Account")?.join("\n")).toMatch(/^- `who_am_i`:.+Requires `openjii:read`\./m);

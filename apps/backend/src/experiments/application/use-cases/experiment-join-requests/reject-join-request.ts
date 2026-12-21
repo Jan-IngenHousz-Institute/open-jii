@@ -100,6 +100,10 @@ export class RejectJoinRequestUseCase {
         return failure(AppError.internal("Failed to reject join request"));
       }
 
+      if (!rejectResult.value) {
+        return failure(AppError.conflict("Join request is no longer pending", ErrorCodes.CONFLICT));
+      }
+
       const rejected = rejectResult.value;
 
       const dispatched = await this.notifications.dispatch({
