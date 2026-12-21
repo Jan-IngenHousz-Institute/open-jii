@@ -43,11 +43,12 @@ describe("DeviceGroupDetailTabs", () => {
     expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
   });
 
-  it("hides credentials when no member's family holds any", () => {
+  it("hides credentials and onboarding when no member's family holds credentials", () => {
     renderTabs({ holdsCredentials: false });
 
     expect(screen.queryByText("iot.devices.detailTabs.credentials")).not.toBeInTheDocument();
-    expect(screen.getByText("iot.devices.detailTabs.onboarding")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.detailTabs.onboarding")).not.toBeInTheDocument();
+    expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
   });
 
   it("highlights no tab when the active route is filtered out", () => {

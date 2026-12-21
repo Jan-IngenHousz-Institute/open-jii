@@ -35,7 +35,7 @@ describe("DeviceGroupLayoutContent", () => {
     expect(heading.parentElement?.querySelectorAll("p")).toHaveLength(0);
   });
 
-  it("offers a group of one Ambyte and two Ambits the Credentials tab", async () => {
+  it("offers a group of one Ambyte and two Ambits the Credentials and Onboarding tabs", async () => {
     server.mount(contract.iot.listIotDeviceGroupMembers, {
       body: [
         createDeviceGroupMember({ deviceType: "ambyte" }),
@@ -48,6 +48,9 @@ describe("DeviceGroupLayoutContent", () => {
 
     expect(
       await screen.findByRole("tab", { name: "iot.devices.detailTabs.credentials" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "iot.devices.detailTabs.onboarding" }),
     ).toBeInTheDocument();
   });
 });
