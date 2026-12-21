@@ -33,9 +33,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 const FIRMWARE_LOOKBACK = "last30d" as const;
 
 /**
- * Read-only firmware surface: what this device runs, what was flashed onto it at
- * a bench, what JII has published, and how an update reaches it. Rollouts are
- * started from a reviewed workflow, never from here.
+ * Firmware surface: what this device runs, a flash at the bench for whoever may
+ * flash it, what was flashed onto it at a bench, what JII has published, and how
+ * an update reaches it. Rollouts are started from a reviewed workflow, never from
+ * here.
  */
 export default function DeviceFirmwarePage() {
   const { t } = useTranslation("iot");
