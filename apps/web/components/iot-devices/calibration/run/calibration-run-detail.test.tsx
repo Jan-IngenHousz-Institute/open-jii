@@ -45,7 +45,8 @@ function renderDetail(onBack = vi.fn()) {
       runId={RUN_ID}
       deviceId={DEVICE_ID}
       {...DEVICE}
-      canManage={false}
+      mayApprove={false}
+      mayReject={false}
       onBack={onBack}
     />,
   );
@@ -58,7 +59,8 @@ function renderManaged(onWriteToDevice = vi.fn()) {
       runId={RUN_ID}
       deviceId={DEVICE_ID}
       {...DEVICE}
-      canManage
+      mayApprove
+      mayReject
       onBack={vi.fn()}
       onWriteToDevice={onWriteToDevice}
     />,
@@ -568,11 +570,38 @@ describe("CalibrationRunDetail", () => {
       });
     });
 
+    it.each([
+      { mayApprove: true, mayReject: false, shown: "approve", hidden: "reject" },
+      { mayApprove: false, mayReject: true, shown: "reject", hidden: "approve" },
+    ])(
+      "offers only $shown when only its row allows it",
+      async ({ mayApprove, mayReject, shown, hidden }) => {
+        render(
+          <CalibrationRunDetail
+            runId={RUN_ID}
+            deviceId={DEVICE_ID}
+            {...DEVICE}
+            mayApprove={mayApprove}
+            mayReject={mayReject}
+            onBack={vi.fn()}
+          />,
+        );
+
+        expect(
+          await screen.findByRole("button", { name: `iot.calibration.review.${shown}` }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: `iot.calibration.review.${hidden}` }),
+        ).toBeNull();
+      },
+    );
+
     it("offers no decision without device manage rights", async () => {
       renderDetail();
 
       expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.reject" })).toBeNull();
     });
 
     it("offers no decision once the run has been decided", async () => {
@@ -611,6 +640,19 @@ describe("CalibrationRunDetail", () => {
         definitionId: APPROVED.definitionId,
         definitionVersion: 2,
       });
+    });
+
+    it("offers no write without device manage rights", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      });
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
     });
 
     it("offers nothing to write once the coefficients are on the device", async () => {
@@ -721,7 +763,8 @@ describe("CalibrationRunDetail", () => {
           runId={RUN_ID}
           deviceId={DEVICE_ID}
           {...DEVICE}
-          canManage={false}
+          mayApprove={false}
+          mayReject={false}
           onBack={vi.fn()}
         />,
         { queryClient },

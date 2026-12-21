@@ -471,6 +471,45 @@ describe("CreateCalibrationRunUseCase", () => {
 
       assertSuccess(result);
     });
+
+    describe("a MultispeQ registered under its full Bluetooth address", () => {
+      let multispeqId: string;
+      let multispeqDefinitionId: string;
+
+      beforeEach(async () => {
+        const device = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "multispeq",
+          serialNumber: "A0:B1:C2:D3:E4:F5",
+        });
+        multispeqId = device.id;
+        multispeqDefinitionId = await createDefinition({ family: "multispeq" });
+      });
+
+      it.each(["a0:b1:c2:d3", "c2:d3:e4:f5"])(
+        "accepts the four bytes %s it reports, at either end of its address",
+        async (reportedSerial) => {
+          const result = await run({
+            deviceId: multispeqId,
+            definitionId: multispeqDefinitionId,
+            reportedSerial,
+          });
+
+          assertSuccess(result);
+        },
+      );
+
+      it("refuses four bytes that fit neither end with UNIT_MISMATCH", async () => {
+        const result = await run({
+          deviceId: multispeqId,
+          definitionId: multispeqDefinitionId,
+          reportedSerial: "b1:c2:d3:e4",
+        });
+
+        assertFailure(result);
+        expect(result.error.code).toBe("UNIT_MISMATCH");
+      });
+    });
   });
 
   describe("a MultispeQ's SPAD calibration", () => {

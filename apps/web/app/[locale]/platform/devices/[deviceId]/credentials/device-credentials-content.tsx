@@ -8,6 +8,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { useRouter } from "next/navigation";
 import { use, useEffect } from "react";
 
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { useTranslation } from "@repo/i18n";
 
 interface DeviceCredentialsPageProps {
@@ -25,14 +26,15 @@ export default function DeviceCredentialsPage({ params }: DeviceCredentialsPageP
   const detailPath = `/${locale}/platform/devices/${deviceId}`;
   // Only once the capabilities are actually in hand: "not yet known" must not read
   // as "nothing to show here".
-  const hasNoSurface = !!data && (!data.capabilities.canManage || data.deviceType === "mobile");
+  const mayManageCredentials = !!data && allowsDeviceAction(data.capabilities, "manageCredentials");
+  const hasNoSurface = !!data && (!mayManageCredentials || data.deviceType === "mobile");
 
   useEffect(() => {
     // `replace`, not `push`: this route is not somewhere to come back to.
     if (hasNoSurface) router.replace(detailPath);
   }, [hasNoSurface, detailPath, router]);
 
-  if (!data?.capabilities.canManage || data.deviceType === "mobile") return null;
+  if (!data || !mayManageCredentials || data.deviceType === "mobile") return null;
 
   return (
     <div>

@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import {
@@ -79,13 +81,19 @@ export class RotateIotDeviceGroupCredentialsUseCase {
   ): Promise<IotDeviceGroupCredentialRowDto> {
     const thingName = thingByDeviceId.get(deviceId) ?? null;
     if (thingName === null) {
-      return { deviceId, thingName: null, credentials: null, error: "Not a member of this group" };
+      return {
+        deviceId,
+        thingName: null,
+        credentials: null,
+        error: "Not a member of this group",
+        reason: null,
+      };
     }
 
     const decision = await this.authorizationService.can(userId, {
       resourceType: "device",
       resourceId: deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.manageCredentials.access,
     });
     if (!decision.allow) {
       return {
@@ -93,12 +101,19 @@ export class RotateIotDeviceGroupCredentialsUseCase {
         thingName,
         credentials: null,
         error: "Only devices you manage can have their certificate rotated",
+        reason: null,
       };
     }
 
     const result = await this.rotateCredentials.execute(deviceId, userId);
     return result.isSuccess()
-      ? { deviceId, thingName, credentials: result.value, error: null }
-      : { deviceId, thingName, credentials: null, error: result.error.message };
+      ? { deviceId, thingName, credentials: result.value, error: null, reason: null }
+      : {
+          deviceId,
+          thingName,
+          credentials: null,
+          error: result.error.message,
+          reason: AppError.reasonRefusal(result.error),
+        };
   }
 }

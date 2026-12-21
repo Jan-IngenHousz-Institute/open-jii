@@ -4,6 +4,7 @@ import { StatusCodes } from "http-status-codes";
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -49,7 +50,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     const decision = await this.authz.can(userId, {
       resourceType: "device",
       resourceId: applied.deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.writeCalibration.access,
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Reporting a write requires device manage rights"));

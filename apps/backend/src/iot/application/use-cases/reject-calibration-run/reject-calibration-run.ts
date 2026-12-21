@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type { CalibrationRunWithVersionDto } from "../../../core/models/iot-calibration.model";
@@ -33,7 +35,7 @@ export class RejectCalibrationRunUseCase {
     const decision = await this.authz.can(userId, {
       resourceType: "device",
       resourceId: run.value.deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.rejectCalibration.access,
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Rejecting a calibration requires device manage rights"));

@@ -679,7 +679,7 @@ describe("serialsMatch", () => {
   // An Ambit prints its MAC as twelve hex digits; a registrar may have typed it with colons.
   it("matches a serial however its separators and case were written", () => {
     expect(serialsMatch("a4cf12aa93b0", "A4:CF:12:AA:93:B0", "ambit")).toBe(true);
-    expect(serialsMatch("MSQ-0042", "msq0042", "minipar")).toBe(true);
+    expect(serialsMatch("MSQ-0042", "msq0042", "multispeq")).toBe(true);
   });
 
   it("refuses a different unit, and an identifier that says nothing", () => {
@@ -687,31 +687,25 @@ describe("serialsMatch", () => {
     expect(serialsMatch("--", "a4cf12aa93b0", "ambit")).toBe(false);
   });
 
-  // Only a MultispeQ reports part of its address; any other family must give the whole serial.
-  it("holds every other family to the whole serial", () => {
-    expect(serialsMatch("a4:cf:12:aa", "A4:CF:12:AA:93:B0", "ambit")).toBe(false);
-  });
+  describe("a MultispeQ registered under its full Bluetooth address", () => {
+    const ADDRESS = "A0:B1:C2:D3:E4:F5";
 
-  describe("for a MultispeQ, which reports four bytes of its Bluetooth address", () => {
-    const address = "A4:CF:12:AA:93:B0";
-
-    it("fits a serial whose first four bytes they are", () => {
-      expect(serialsMatch("a4:cf:12:aa", address, "multispeq")).toBe(true);
+    it("matches the four bytes it reports over USB at either end of the address", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "multispeq")).toBe(true);
+      expect(serialsMatch("C2D3E4F5", ADDRESS, "multispeq")).toBe(true);
     });
 
-    it("fits a serial whose last four bytes they are", () => {
-      expect(serialsMatch("12:aa:93:b0", address, "multispeq")).toBe(true);
+    // A phone reads the whole address over Bluetooth.
+    it("matches the whole address, as any serial matches", () => {
+      expect(serialsMatch("a0b1c2d3e4f5", ADDRESS, "multispeq")).toBe(true);
     });
 
-    it("refuses four bytes from the middle of the address, or from another unit", () => {
-      expect(serialsMatch("cf:12:aa:93", address, "multispeq")).toBe(false);
-      expect(serialsMatch("12:aa:93:b1", address, "multispeq")).toBe(false);
+    it("refuses four bytes that fit neither end", () => {
+      expect(serialsMatch("b1:c2:d3:e4", ADDRESS, "multispeq")).toBe(false);
     });
 
-    it("refuses anything but four bytes, the whole address included", () => {
-      expect(serialsMatch("a4cf12aa93b0", address, "multispeq")).toBe(false);
-      expect(serialsMatch("a4:cf:12", address, "multispeq")).toBe(false);
-      expect(serialsMatch("::", address, "multispeq")).toBe(false);
+    it("holds four bytes to the whole serial in any other family", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "ambit")).toBe(false);
     });
   });
 });

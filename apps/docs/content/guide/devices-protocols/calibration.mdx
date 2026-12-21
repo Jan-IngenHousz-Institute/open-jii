@@ -20,10 +20,24 @@ it finishes leaves no run on record.
 
 ## What you need
 
-- A device registered in **Devices** that you can contribute to. Recording a
-  bench run requires contribute access; approving, rejecting or writing it needs
-  **Can edit** on the device, or Owner or Admin of the organization that owns it.
-  Only people who can manage a device see its **Calibration** tab.
+- A device registered in **Devices** that you can view. Anyone who can view a
+  device sees its **Calibration** tab, with its bench sessions and the
+  calibration in force. What else you can do there depends on your access to the
+  device:
+
+  | Action                                              | Access needed                                           |
+  | --------------------------------------------------- | ------------------------------------------------------- |
+  | See the bench sessions and the calibration in force | **Can view**                                            |
+  | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
+  | Approve or reject a session                         | **Can edit**                                            |
+  | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
+
+  Owners and Admins of the organization that holds the device have **Can edit**
+  on it, and anyone with **Can edit** can give it to you on the device's
+  **Collaborators** tab. Without it, the tab says so in place of **Calibrate**.
+  Seeing the device through an experiment it is bound to, or a public
+  calibration procedure, never lets you calibrate.
+
 - A Chromium-based browser on a desktop. The browser is the bridge to the
   hardware over Web Serial; without Web Serial, **Run at the bench** stays
   disabled.
@@ -125,12 +139,16 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    instrument is connected. Started from a device, the wizard also checks the
    serial number the unit reports against that device's record, and a different
    serial stops the run; a unit that reports no serial cannot be checked, so make
-   sure the right one is on the port. A MultispeQ reports four bytes of its
-   Bluetooth address, which match when they are the first four or the last four
-   of the address it is registered under. Started from a procedure's page, the
-   wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one, or when
-   a MultispeQ's four bytes fit more than one registered MultispeQ.
+   sure the right one is on the port. Started from a procedure's page, the
+   wizard looks the serial the unit reports up among the devices you can see,
+   or asks **Which device is this?** when the firmware does not report one. A
+   MultispeQ reports four bytes of its Bluetooth address, so the wizard asks
+   which MultispeQ it is too, listing only those whose address starts or ends
+   with them. A unit that matches no device you can see is offered **Register
+   this unit**: register it there, with the family and serial
+   filled in, and the run is recorded against the new device without connecting
+   again. See
+   [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
    An instrument that is the model a role expects but answers to another name,
    such as a reference that still carries its default name, is held on its port
    until you select **Accept for this role** or **Disconnect**. The bench never
@@ -184,12 +202,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
-MiniPAR and Ambit coefficients can be written to the device, and so can a
-MultispeQ's SPAD coefficients; [MultispeQ](/guide/devices-protocols/multispeq)
-says how to run the SPAD calibration with the chlorophyll cards. Every other
-calibration, including a MultispeQ's LED calibration on the tool board and any
-calibration of another family, is approved on record only, and the write step
-says so.
+Only MiniPAR and Ambit coefficients can be written to the device. For every
+other family, including MultispeQ, the write step says the calibration is
+approved on record only.
 
 ## What is in force
 

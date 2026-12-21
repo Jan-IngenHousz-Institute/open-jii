@@ -75,10 +75,37 @@ describe("IssueIotDeviceGroupCredentialsUseCase", () => {
       thingName: pending.thingName,
       credentials: CERT,
       error: null,
+      reason: null,
     });
     // A live certificate blocks issuing: that row fails, the batch does not.
     expect(byId.get(active.id)?.credentials).toBeNull();
     expect(byId.get(active.id)?.error).toContain("already has a certificate");
+    expect(byId.get(active.id)?.reason).toBeNull();
+  });
+
+  it("lists a MiniPAR, an Ambit and a MultispeQ with FAMILY_NEVER_CONNECTS and its values", async () => {
+    vi.spyOn(awsAdapter, "createDeviceCertificate").mockResolvedValue(success(CERT));
+    vi.spyOn(awsAdapter, "attachThingPrincipal").mockResolvedValue(success(undefined));
+    vi.spyOn(awsAdapter, "attachDevicePolicies").mockResolvedValue(success(undefined));
+    const gateway = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+    const sensors = await Promise.all(
+      (["minipar", "ambit", "multispeq"] as const).map((deviceType) =>
+        testApp.createIotDevice({ createdBy: userId, deviceType, thingArn: null }),
+      ),
+    );
+    const groupId = await seedGroup([gateway.id, ...sensors.map((sensor) => sensor.id)]);
+
+    const result = await useCase.execute(groupId, undefined, userId);
+
+    assertSuccess(result);
+    const byId = new Map(result.value.devices.map((row) => [row.deviceId, row]));
+    expect(byId.get(gateway.id)?.credentials).toEqual(CERT);
+    expect(sensors.map((sensor) => byId.get(sensor.id)?.reason)).toEqual([
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "Ambit" } },
+      { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MultispeQ" } },
+    ]);
+    expect(byId.get(sensors[0].id)?.error).toContain("never connects to the broker");
   });
 
   it("runs a repeated selection id only once", async () => {
@@ -109,6 +136,7 @@ describe("IssueIotDeviceGroupCredentialsUseCase", () => {
         thingName: null,
         credentials: null,
         error: "Not a member of this group",
+        reason: null,
       },
     ]);
   });

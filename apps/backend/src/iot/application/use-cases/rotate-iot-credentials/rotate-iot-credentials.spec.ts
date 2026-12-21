@@ -5,6 +5,7 @@ import { assertFailure, assertSuccess, failure, success } from "../../../../comm
 import { AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { RotateIotCredentialsUseCase } from "./rotate-iot-credentials";
 
@@ -103,6 +104,23 @@ describe("RotateIotCredentialsUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(400);
+  });
+
+  it("refuses a device whose thing was never created with no AWS call", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "ambyte",
+      thingArn: null,
+    });
+
+    const result = await useCase.execute(device.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("IOT_CREDENTIALS_INVALID_STATE");
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
   it("reverts to active when the new certificate cannot be created", async () => {

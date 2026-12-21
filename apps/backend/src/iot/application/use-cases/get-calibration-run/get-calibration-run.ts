@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type { CalibrationRunDetailDto } from "../../../core/models/iot-calibration.model";
@@ -25,7 +27,7 @@ export class GetCalibrationRunUseCase {
     const decision = await this.authz.can(userId, {
       resourceType: "device",
       resourceId: run.value.deviceId,
-      action: "read",
+      action: DEVICE_ACTION_ACCESS.viewCalibrationHistory.access,
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("You do not have access to this device"));

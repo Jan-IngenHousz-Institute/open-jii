@@ -492,4 +492,57 @@ describe("ExperimentDeviceController", () => {
       .withAuth(userId)
       .expect(StatusCodes.BAD_REQUEST);
   });
+
+  describe("device action access", () => {
+    async function grantDevice(deviceId: string, role: "viewer" | "admin") {
+      const grantee = await testApp.createTestUser({});
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: deviceId,
+        granteeType: "user",
+        granteeId: grantee,
+        role,
+      });
+
+      return grantee;
+    }
+
+    it("refuses a Can view grantee onboarding (403) and onboards for a Can edit grantee (200)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, status: "active" });
+      const viewer = await grantDevice(device.id, "viewer");
+      const editor = await grantDevice(device.id, "admin");
+      const { experiment: viewerExperiment } = await testApp.createExperiment({
+        name: "Viewer's",
+        userId: viewer,
+      });
+      const { experiment: editorExperiment } = await testApp.createExperiment({
+        name: "Editor's",
+        userId: editor,
+      });
+
+      await testApp
+        .post(onboardPath(device.id))
+        .withAuth(viewer)
+        .send({ experimentIds: [viewerExperiment.id] })
+        .expect(StatusCodes.FORBIDDEN);
+      await testApp
+        .post(onboardPath(device.id))
+        .withAuth(editor)
+        .send({ experimentIds: [editorExperiment.id] })
+        .expect(StatusCodes.OK);
+    });
+
+    it("lets a Can view grantee and a Can edit grantee list the experiments a device serves (200)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, status: "active" });
+      const path = testApp.resolveOrpcPath(contract.iot.listDeviceExperiments, {
+        deviceId: device.id,
+      });
+
+      for (const role of ["viewer", "admin"] as const) {
+        const grantee = await grantDevice(device.id, role);
+
+        await testApp.get(path).withAuth(grantee).expect(StatusCodes.OK);
+      }
+    });
+  });
 });

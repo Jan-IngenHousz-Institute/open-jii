@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { BulkRegisterIotDevicesBody } from "@repo/api/domains/iot/iot.schema";
+import type { ReasonRefusal } from "@repo/api/shared/errors";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
@@ -13,6 +14,7 @@ export interface BulkRegisteredIotDeviceDto {
   serialNumber: string;
   device: IotDeviceDto | null;
   error: string | null;
+  reason: ReasonRefusal | null;
 }
 
 export interface BulkRegisterIotDevicesDto {
@@ -64,8 +66,13 @@ export class BulkRegisterIotDevicesUseCase {
 
       devices.push(
         result.isSuccess()
-          ? { serialNumber: device.serialNumber, device: result.value, error: null }
-          : { serialNumber: device.serialNumber, device: null, error: result.error.message },
+          ? { serialNumber: device.serialNumber, device: result.value, error: null, reason: null }
+          : {
+              serialNumber: device.serialNumber,
+              device: null,
+              error: result.error.message,
+              reason: AppError.reasonRefusal(result.error),
+            },
       );
     }
 

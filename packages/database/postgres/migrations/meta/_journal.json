@@ -582,6 +582,13 @@
       "when": 1797790505327,
       "tag": "0082_calibration_newest_firmware",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797851697725,
+      "tag": "0083_device_thing_arn_nullable",
+      "breakpoints": true
     }
   ]
 }

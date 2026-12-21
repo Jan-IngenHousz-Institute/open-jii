@@ -2,13 +2,18 @@
 
 import { Hand, Loader2, Play, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  offersRegister,
+  registerPrefill,
+} from "~/components/iot-devices/calibration/wizard/unit-on-port";
 import { RegisterIotDeviceDialog } from "~/components/iot-devices/register-iot-device-dialog";
+import { UnitLookupFailed } from "~/components/iot-devices/unit-lookup-failed";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useAutoConnectionType } from "~/hooks/iot/useAutoConnectionType";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
 import { useIotCommunication } from "~/hooks/iot/useIotCommunication/useIotCommunication";
-import { useIotDevices } from "~/hooks/iot/useIotDevices/useIotDevices";
 import { useIotProtocolExecution } from "~/hooks/iot/useIotProtocolExecution/useIotProtocolExecution";
+import { useUnitOnPort } from "~/hooks/iot/useUnitOnPort/useUnitOnPort";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
@@ -51,11 +56,6 @@ export function IotProtocolRunner({
   );
   const [tested, setTested] = useState<string>();
 
-  // The register stitch: hardware just tested here can enter the registry
-  // without retyping its serial. Only offered when the serial is readable and
-  // matches nothing already registered; a failed registry read hides the
-  // stitch rather than guessing.
-
   // A Bluetooth Classic-only device is BLE-incapable, so Web Bluetooth cannot
   // reach it and the user must be directed to USB/serial. This is derived from
   // the IoT transport capability flags, not a hard-coded family.
@@ -74,34 +74,47 @@ export function IotProtocolRunner({
     useIotCommunication(sensorFamily, connectionType);
 
   const mismatch = identity && (identity.family !== sensorFamily || identity.commandsOnly);
-  const serialInHand = deviceInfo?.device_id?.trim() ?? "";
-  const { data: registeredDevices, isSuccess: registryLoaded } = useIotDevices({
-    enabled: isConnected && serialInHand !== "",
+  // The register stitch: hardware just tested here enters the registry without retyping its
+  // serial, matched by family and serial as the calibration bench matches it. A unit that may
+  // be one the operator can see, or whose lookup failed, is not offered it.
+  const reportedSerial = isConnected && deviceInfo ? (deviceInfo.device_id ?? "") : undefined;
+  const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(reportedSerial, sensorFamily, {
+    enabled: !mismatch,
   });
-  const isUnregistered =
-    registryLoaded &&
-    serialInHand !== "" &&
-    !registeredDevices.some((registered) => registered.serialNumber === serialInHand);
+  const isUnitMatched = sensorFamily !== "mobile" && !mismatch;
+  const isRegisterOffered = isUnitMatched && offersRegister(onPort);
+  const isUnitLookupFailed = isUnitMatched && onPort.kind === "failed";
+  // A unit that reports no serial cannot be looked up, so the link may sit under a registered one.
+  const registerLabel =
+    onPort.kind === "unnamed"
+      ? t("iot.protocolRunner.registerUnnamed")
+      : t("iot.protocolRunner.registerDevice");
+  const prefill = registerPrefill(onPort);
+
+  function openRegister() {
+    setRegisterOpen(true);
+  }
 
   function renderRegisterStitch() {
-    if (!isUnregistered) {
+    if (isUnitLookupFailed) {
+      return <UnitLookupFailed onRetry={retryUnitLookup} />;
+    }
+    if (!isRegisterOffered) {
       return undefined;
     }
     return (
-      <Button
-        type="button"
-        variant="link"
-        size="sm"
-        className="w-full"
-        onClick={() => {
-          setRegisterOpen(true);
-        }}
-      >
+      <Button type="button" variant="link" size="sm" className="w-full" onClick={openRegister}>
         <Plus className="size-4" aria-hidden />
-        {t("iot.protocolRunner.registerDevice")}
+        {registerLabel}
       </Button>
     );
   }
+
+  // The new device needs nothing from this page; the unit's lookup finds it and the stitch goes.
+  function keepTesting() {
+    setRegisterOpen(false);
+  }
+
   const { executeProtocol } = useIotProtocolExecution(driver, isConnected, sensorFamily);
 
   // Disconnect when sensor family changes
@@ -244,11 +257,13 @@ export function IotProtocolRunner({
       {/* Keyed by serial: the form captures its defaults at mount, so a device
           connecting after first render must remount the dialog to be prefilled. */}
       <RegisterIotDeviceDialog
-        key={serialInHand}
+        key={`${prefill.serialNumber}|${prefill.reportedAddressPart ?? ""}`}
         open={registerOpen}
         onOpenChange={setRegisterOpen}
-        defaultSerialNumber={serialInHand}
+        defaultSerialNumber={prefill.serialNumber}
         defaultDeviceType={sensorFamily === "mobile" ? undefined : sensorFamily}
+        reportedAddressPart={prefill.reportedAddressPart}
+        onRegistered={keepTesting}
       />
     </div>
   );

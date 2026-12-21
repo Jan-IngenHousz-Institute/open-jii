@@ -5,7 +5,12 @@ import {
   isReasonCode,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
+  zDeviceHasCalibrationRunsDetails,
+  zFamilyNeverConnectsDetails,
   zFirmwareOutOfRangeDetails,
+  zReasonRefusal,
+  zSerialInOtherOrganizationDetails,
+  zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
@@ -29,6 +34,22 @@ describe("REASON_CODES", () => {
 
   it("lists CALIBRATION_NOT_RELEASED with its values schema", () => {
     expect(REASON_CODES.CALIBRATION_NOT_RELEASED).toBe(zCalibrationNotReleasedDetails);
+  });
+
+  it("lists FAMILY_NEVER_CONNECTS with its values schema", () => {
+    expect(REASON_CODES.FAMILY_NEVER_CONNECTS).toBe(zFamilyNeverConnectsDetails);
+  });
+
+  it("lists DEVICE_HAS_CALIBRATION_RUNS with its values schema", () => {
+    expect(REASON_CODES.DEVICE_HAS_CALIBRATION_RUNS).toBe(zDeviceHasCalibrationRunsDetails);
+  });
+
+  it("lists SERIAL_IN_OTHER_ORGANIZATION with its values schema", () => {
+    expect(REASON_CODES.SERIAL_IN_OTHER_ORGANIZATION).toBe(zSerialInOtherOrganizationDetails);
+  });
+
+  it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
+    expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
   });
 });
 
@@ -78,6 +99,39 @@ describe("zTestRunNotApprovableDetails", () => {
     });
 
     expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+  });
+});
+
+describe("zFamilyNeverConnectsDetails", () => {
+  it("keeps the product name and drops any other field", () => {
+    const values = { productName: "MiniPAR", deviceId: "d-1" };
+
+    expect(zFamilyNeverConnectsDetails.parse(values)).toEqual({ productName: "MiniPAR" });
+  });
+});
+
+describe("zDeviceHasCalibrationRunsDetails", () => {
+  it("refuses a run count of zero", () => {
+    expect(zDeviceHasCalibrationRunsDetails.safeParse({ runCount: 0 }).success).toBe(false);
+  });
+});
+
+describe("zSerialInOtherOrganizationDetails", () => {
+  it("drops any field that would name the owner", () => {
+    const result = zSerialInOtherOrganizationDetails.parse({
+      serialNumber: "A4:CF:12:AA:93:B0",
+      organizationId: "o-1",
+    });
+
+    expect(result).toEqual({ serialNumber: "A4:CF:12:AA:93:B0" });
+  });
+});
+
+describe("zReasonRefusal", () => {
+  it("carries a code and its values as data", () => {
+    const refusal = { code: "FAMILY_NEVER_CONNECTS", details: { productName: "Ambit" } };
+
+    expect(zReasonRefusal.parse(refusal)).toEqual(refusal);
   });
 });
 

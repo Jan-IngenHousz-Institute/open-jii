@@ -35,7 +35,8 @@
       "connectToDeviceDescription": "Connect to a device and test your protocol before saving",
       "browserNotSupported": "Your browser doesn't support Web Bluetooth or Web Serial APIs.",
       "tryDifferentBrowser": "Try using Chrome, Edge, or Opera on desktop.",
-      "registerDevice": "Register this device"
+      "registerDevice": "Register this device",
+      "registerUnnamed": "Not registered yet? Register this device"
     },
     "deviceIdentity": {
       "unknown": "Unknown device",
@@ -257,6 +258,10 @@
         "description": "Try a different search term or status filter.",
         "clear": "Clear filters"
       },
+      "unitLookup": {
+        "failed": "The platform could not be asked which device this unit is.",
+        "retry": "Ask again"
+      },
       "bulkDialog": {
         "open": "Bulk register",
         "title": "Bulk register devices",
@@ -264,6 +269,7 @@
         "serialsLabel": "Serial numbers",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, North gate",
         "serialsHint": "One device per line: the serial alone, or serial, name.",
+        "multispeqHint": "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5, so a line with only the four bytes it reports is invalid.",
         "overCap": "{{count}} devices; at most 100 per batch",
         "registryError": "The device registry could not be loaded, so pasted serials cannot be checked.",
         "tooManyLines": "Only the first {{max}} lines are read; split larger batches.",
@@ -314,7 +320,10 @@
         "submit": "Register",
         "createSuccess": "Device registered",
         "createError": "Failed to register device",
-        "createSuccessNext": "Next: activate it with a certificate."
+        "createSuccessNext": "Next: activate it with a certificate.",
+        "multispeqReported": "This MultispeQ reports only {{reported}}, four bytes of its Bluetooth address. Type its full address, which the Bluetooth settings of a phone or computer it is paired with list.",
+        "multispeqAddress": "Type the MultispeQ's full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "This address neither starts nor ends with {{reported}}, the bytes this MultispeQ reported. Check that it is this unit's address."
       },
       "remove": {
         "title": "Delete device",
@@ -772,6 +781,7 @@
       "title": "Calibration",
       "description": "What this device measures against a reference, the coefficients in force, and every bench session on record.",
       "loadError": "Could not load calibration data.",
+      "editAccessNeeded": "Calibrating, approving and writing need Can edit access on this device. Ask an owner or admin of its organization to give it to you.",
       "status": {
         "running": "Running",
         "computed": "Computed",
@@ -1342,7 +1352,10 @@
         "alreadyDone": "{{unit}} has already had its turn in this sitting.",
         "whichDevice": "Which device is this?",
         "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name.",
-        "whichDeviceAmbiguous": "This MultispeQ reports {{serial}}, four bytes of its Bluetooth address, and more than one registered device has an address that starts or ends with them. Name the device it is."
+        "whichDevicePartHint": "This MultispeQ reports only {{reported}}, part of its Bluetooth address, so the run has to be recorded against a device you name.",
+        "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
+        "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
+        "register": "Register this unit"
       },
       "invalid": {
         "number": "Must be a number.",

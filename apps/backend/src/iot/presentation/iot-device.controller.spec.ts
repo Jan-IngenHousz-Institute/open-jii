@@ -6,8 +6,11 @@ import type { MockInstance } from "vitest";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+import type { DeviceAction } from "@repo/api/domains/iot/device-actions";
 import type {
   BulkRegisterIotDevicesResult,
+  DeviceOnboardingConfig,
   IotDevice,
   IotDeviceDetail,
   IotDeviceList,
@@ -26,16 +29,27 @@ import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.a
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
+import { DeleteIotDeviceUseCase } from "../application/use-cases/delete-iot-device/delete-iot-device";
+import { GetDeviceMonitoringUseCase } from "../application/use-cases/get-device-monitoring/get-device-monitoring";
 import { GetDeviceObservedExperimentsUseCase } from "../application/use-cases/get-device-observed-experiments/get-device-observed-experiments";
+import { GetIotDeviceActivityUseCase } from "../application/use-cases/get-iot-device-activity/get-iot-device-activity";
 import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get-iot-device-firmware-history/get-iot-device-firmware-history";
+import { GetIotDeviceUseCase } from "../application/use-cases/get-iot-device/get-iot-device";
+import { IssueIotCredentialsUseCase } from "../application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { ListIotDevicesUseCase } from "../application/use-cases/list-iot-devices/list-iot-devices";
+import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-iot-device/reinstate-iot-device";
+import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
+import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
+import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
+import { IotCalibrationRunRepository } from "../core/repositories/iot-calibration-run.repository";
 
 const RETURNED_THING = {
   thingName: "ambyte_TEST-SERIAL",
   thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_TEST-SERIAL",
+  created: true,
 };
 
 describe("IotDeviceController", () => {
@@ -82,8 +96,28 @@ describe("IotDeviceController", () => {
         .send(registerBody)
         .expect(StatusCodes.CREATED);
 
-      expect(response.body.thingName).toBe(RETURNED_THING.thingName);
+      expect(response.body.thingName).toBe("ambyte_AA:BB:CC:DD:EE:FF");
+      expect(response.body.thingArn).toBeNull();
       expect(response.body.status).toBe("registered");
+    });
+
+    it("gives a member who registers a device into their organization Can edit on it", async () => {
+      const ownerId = await testApp.createTestUser({ name: "Org Owner" });
+      const organizationId = await testApp.createOrganization();
+      await testApp.addOrganizationMember(organizationId, ownerId, "owner");
+      await testApp.addOrganizationMember(organizationId, userId, "member");
+
+      const registered: SuperTestResponse<IotDevice> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ ...registerBody, organizationId })
+        .expect(StatusCodes.CREATED);
+
+      const detail: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: registered.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(detail.body.capabilities.canManage).toBe(true);
     });
 
     it("returns 401 when unauthenticated", async () => {
@@ -117,20 +151,230 @@ describe("IotDeviceController", () => {
     });
   });
 
-  describe("bulkRegisterIotDevices", () => {
-    const bulkPath = () => testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices);
+  describe("lookupIotDevice", () => {
+    const lookupPath = (query: { deviceType: string; serialNumber: string }) =>
+      `${testApp.resolveOrpcPath(contract.iot.lookupIotDevice)}?${new URLSearchParams(query).toString()}`;
 
+    it("finds a device the caller can see by family and serial, ignoring separators and case (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "a4cf12aa93b0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device?.id).toBe(device.id);
+      expect(response.body.device?.thingArn).toBeNull();
+    });
+
+    it("is not read as a device id by the {deviceId} route", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+    });
+
+    it("returns 400 for a serial with no letter or digit", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "::" }))
+        .withAuth(userId)
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("returns 401 when unauthenticated", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withoutAuth()
+        .expect(StatusCodes.UNAUTHORIZED);
+    });
+  });
+
+  describe("reason codes in production", () => {
     beforeEach(() => {
-      // The batch persists several rows, so each Thing must keep its own name.
-      vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
+      vi.stubEnv("NODE_ENV", "production");
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("refuses another spelling of a serial the organization holds with SERIAL_ALREADY_REGISTERED (409)", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CREATED);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ ...registerBody, serialNumber: "aabbccddeeff" })
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.data).toEqual({
+        code: "SERIAL_ALREADY_REGISTERED",
+        details: { serialNumber: "aabbccddeeff" },
+      });
+    });
+
+    it("refuses a serial another organization holds with SERIAL_IN_OTHER_ORGANIZATION (409)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({
+        createdBy: otherId,
+        serialNumber: registerBody.serialNumber,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("another organization");
+      expect(response.body.message).not.toContain("Rival");
+      expect(response.body.data).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: registerBody.serialNumber },
+      });
+    });
+
+    it("lists a bulk row another organization holds with SERIAL_IN_OTHER_ORGANIZATION (200)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({ createdBy: otherId, serialNumber: "S-1" });
+
+      const response: SuperTestResponse<BulkRegisterIotDevicesResult> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices))
+        .withAuth(userId)
+        .send({ devices: [{ serialNumber: "S-1" }], deviceType: "ambyte" })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.devices[0].error).not.toContain("Rival");
+      expect(response.body.devices[0].reason).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: "S-1" },
+      });
+    });
+
+    it("refuses credentials for a MiniPAR with FAMILY_NEVER_CONNECTS (400)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId: device.id }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+
+      expect(response.body.data).toEqual({
+        code: "FAMILY_NEVER_CONNECTS",
+        details: { productName: "MiniPAR" },
+      });
+    });
+
+    it("refuses deleting a device with runs with DEVICE_HAS_CALIBRATION_RUNS (409)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "minipar" });
+      const definition = await testApp.createCalibrationDefinition({
+        name: "PAR slope",
+        createdBy: userId,
+      });
+      const run = await testApp.module.get(IotCalibrationRunRepository).create({
+        definitionId: definition.id,
+        definitionVersionId: null,
+        deviceId: device.id,
+        requestedBy: userId,
+        inputSource: "external_bench",
+        status: "computed",
+      });
+      expect(run.isSuccess()).toBe(true);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .delete(testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId: device.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("Retire it instead");
+      expect(response.body.data).toEqual({
+        code: "DEVICE_HAS_CALIBRATION_RUNS",
+        details: { runCount: 1 },
+      });
+    });
+  });
+
+  // The Ambyte flash GUI registers, issues credentials and onboards, in that order, and
+  // reads the thing name from the register response.
+  describe("the Ambyte flash GUI's order", () => {
+    const ENDPOINT = "abc123-ats.iot.eu-central-1.amazonaws.com";
+    const CERT = {
+      certificateId: "cert-gw",
+      certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/cert-gw",
+      certificatePem: "PEM",
+      publicKey: "PUB",
+      privateKey: "KEY",
+    };
+
+    it("registers, issues and onboards one Ambyte under the thing name registration returned", async () => {
+      const createThing = vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
         Promise.resolve(
           success({
             thingName: input.thingName,
             thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
+            created: true,
           }),
         ),
       );
+      const attachPrincipal = vi
+        .spyOn(awsAdapter, "attachThingPrincipal")
+        .mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "createDeviceCertificate").mockResolvedValue(success(CERT));
+      vi.spyOn(awsAdapter, "attachDevicePolicies").mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "getIotDataEndpoint").mockResolvedValue(success(ENDPOINT));
+      const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+
+      const registered: SuperTestResponse<IotDevice> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ serialNumber: "E8:F6:0A:B1:1D:D4", deviceType: "ambyte" })
+        .expect(StatusCodes.CREATED);
+      const thingName = registered.body.thingName;
+
+      expect(thingName).toBe("ambyte_E8:F6:0A:B1:1D:D4");
+      expect(createThing).not.toHaveBeenCalled();
+
+      const deviceId = registered.body.id;
+      const issued: SuperTestResponse<typeof CERT> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.CREATED);
+
+      expect(issued.body.privateKey).toBe("KEY");
+      expect(createThing).toHaveBeenCalledWith(expect.objectContaining({ thingName }));
+      expect(attachPrincipal).toHaveBeenCalledWith(thingName, CERT.certificateArn);
+
+      const onboarded: SuperTestResponse<DeviceOnboardingConfig> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.onboardDevice, { deviceId }))
+        .withAuth(userId)
+        .send({ experimentIds: [experiment.id] })
+        .expect(StatusCodes.OK);
+
+      expect(onboarded.body.thingName).toBe(thingName);
+      expect(onboarded.body.endpoint).toBe(ENDPOINT);
+      expect(onboarded.body.experiments[0].topicPrefix).toBe(
+        `experiment/data_ingest/v1/${experiment.id}/ambyte`,
+      );
     });
+  });
+
+  describe("bulkRegisterIotDevices", () => {
+    const bulkPath = () => testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices);
 
     async function bulkRegister(
       body: object,
@@ -1241,6 +1485,209 @@ describe("IotDeviceController", () => {
       });
 
       await testApp.delete(path).withAuth(userId).expect(StatusCodes.BAD_REQUEST);
+    });
+  });
+
+  describe("device action access", () => {
+    const RANGE = {
+      from: "2026-07-15T00:00:00.000Z",
+      to: "2026-08-14T00:00:00.000Z",
+      bucket: "day",
+    };
+    const stopped = failure(AppError.badRequest("Stopped after the guard"));
+
+    const routes = [
+      {
+        name: "see its details",
+        row: "viewDetails",
+        stub: () =>
+          vi.spyOn(testApp.module.get(GetIotDeviceUseCase), "execute").mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "see its activity",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetIotDeviceActivityUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getIotDeviceActivity, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "see the experiments it fed",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetDeviceObservedExperimentsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.listDeviceObservedExperiments, { deviceId }))
+            .withAuth(uid)
+            .query({ from: RANGE.from, to: RANGE.to }),
+      },
+      {
+        name: "see its monitoring",
+        row: "viewMonitoring",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetDeviceMonitoringUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getDeviceMonitoring, { deviceId }))
+            .withAuth(uid)
+            .query(RANGE),
+      },
+      {
+        name: "see its firmware history",
+        row: "viewFirmwareHistory",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(GetIotDeviceFirmwareHistoryUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .get(testApp.resolveOrpcPath(contract.iot.getDeviceFirmwareHistory, { deviceId }))
+            .withAuth(uid)
+            .query(RANGE),
+      },
+      {
+        name: "delete it",
+        row: "delete",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(DeleteIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "issue its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(IssueIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId }))
+            .withAuth(uid)
+            .send({}),
+      },
+      {
+        name: "rotate its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RotateIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.rotateIotCredentials, { deviceId }))
+            .withAuth(uid)
+            .send({}),
+      },
+      {
+        name: "revoke its certificate",
+        row: "manageCredentials",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RevokeIotCredentialsUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(testApp.resolveOrpcPath(contract.iot.revokeIotCredentials, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "retire it",
+        row: "retire",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(RetireIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.retireIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "reinstate it",
+        row: "reinstate",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(ReinstateIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.reinstateIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+    ] satisfies {
+      name: string;
+      row: DeviceAction;
+      stub: () => unknown;
+      request: (deviceId: string, uid: string) => unknown;
+    }[];
+
+    function isReadRow({ row }: { row: DeviceAction }) {
+      return DEVICE_ACTION_ACCESS[row].access === "read";
+    }
+
+    async function deviceGrantedTo(role: "viewer" | "admin") {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const grantee = await testApp.createTestUser({});
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: device.id,
+        granteeType: "user",
+        granteeId: grantee,
+        role,
+      });
+
+      return { deviceId: device.id, grantee };
+    }
+
+    it.each(routes.filter(isReadRow))(
+      "lets a Can view grantee $name",
+      async ({ stub, request }) => {
+        const execute = stub();
+        const { deviceId, grantee } = await deviceGrantedTo("viewer");
+
+        await request(deviceId, grantee).expect(StatusCodes.BAD_REQUEST);
+
+        expect(execute).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(routes.filter((route) => !isReadRow(route)))(
+      "refuses a Can view grantee who would $name (403)",
+      async ({ stub, request }) => {
+        const execute = stub();
+        const { deviceId, grantee } = await deviceGrantedTo("viewer");
+
+        await request(deviceId, grantee).expect(StatusCodes.FORBIDDEN);
+
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)("lets a Can edit grantee $name", async ({ stub, request }) => {
+      const execute = stub();
+      const { deviceId, grantee } = await deviceGrantedTo("admin");
+
+      await request(deviceId, grantee).expect(StatusCodes.BAD_REQUEST);
+
+      expect(execute).toHaveBeenCalledOnce();
     });
   });
 

@@ -5,6 +5,7 @@ import {
   hasComputedBlock,
   validateCalibrationBlocks,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -40,7 +41,7 @@ export class ApproveCalibrationRunUseCase {
     const decision = await this.authz.can(userId, {
       resourceType: "device",
       resourceId: run.value.deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.approveCalibration.access,
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Approving a calibration requires device manage rights"));

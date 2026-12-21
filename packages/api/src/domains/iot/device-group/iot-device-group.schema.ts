@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { zReasonRefusal } from "../../../shared/errors.ts";
 import { zListFilter, zListSort, zPageInfo, zPaginationQuery } from "../../../shared/listing.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
 import {
@@ -208,6 +209,8 @@ export const zIotDeviceGroupCredentialRow = z.object({
   thingName: z.string().nullable(),
   credentials: zIssueIotCredentialsResponse.nullable(),
   error: z.string().nullable(),
+  // Set when the row's error is a refusal under a listed reason code.
+  reason: zReasonRefusal.nullable(),
 });
 
 export const zIotDeviceGroupCredentialsResult = z.object({

@@ -31,6 +31,7 @@ export const AWS_PORT = Symbol("AWS_PORT");
 export interface AwsPort {
   getIotCredentials(userId: string): Promise<Result<IotCredentials>>;
   getIotUploadUrl(experimentId: string): Promise<Result<IotUploadUrl>>;
+  /** Returns the thing that already exists under the name instead of failing on it. */
   createThing(input: CreateThingInput): Promise<Result<CreatedThing>>;
   deleteThing(thingName: string): Promise<Result<void>>;
   createDeviceCertificate(): Promise<Result<CertificateResult>>;

@@ -6,6 +6,8 @@ export interface CreateThingInput {
 export interface CreatedThing {
   thingName: string;
   thingArn: string;
+  /** False when the name held a thing with other attributes, which is returned instead. */
+  created: boolean;
 }
 
 export interface CertificateResult {
