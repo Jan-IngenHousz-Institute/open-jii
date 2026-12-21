@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { ListExperimentVisualizationsQuery } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { STALE_LIST_CURSOR } from "@repo/api/shared/errors";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
@@ -46,9 +47,11 @@ export class ListExperimentVisualizationsUseCase {
     const visualizationsResult = await this.experimentVisualizationRepository.listVisualizations(
       experimentId,
       query,
+      userId,
     );
 
     if (visualizationsResult.isFailure()) {
+      if (visualizationsResult.error.code === STALE_LIST_CURSOR) return visualizationsResult;
       this.logger.error({
         msg: "Failed to retrieve visualizations for experiment",
         errorCode: ErrorCodes.EXPERIMENT_VISUALIZATIONS_LIST_FAILED,

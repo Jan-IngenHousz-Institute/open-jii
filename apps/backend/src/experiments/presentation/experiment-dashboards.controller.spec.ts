@@ -3,7 +3,7 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import { zExperimentDashboardSummary } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
-import { experimentDashboards } from "@repo/database";
+import { eq, experimentDashboards } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
@@ -119,6 +119,42 @@ describe("ExperimentDashboardsController", () => {
     expect(page.body).toEqual([expect.objectContaining({ id: ids[50] })]);
     const unrelated = await testApp.createTestUser({});
     await testApp.get(path).withAuth(unrelated).expect(StatusCodes.FORBIDDEN);
+  });
+
+  it("keeps the next dashboard reachable after a deletion, including tied creation times", async () => {
+    const ids = Array.from({ length: 3 }, () => faker.string.uuid())
+      .sort()
+      .reverse();
+    await testApp.database.insert(experimentDashboards).values(
+      ids.map((id) => ({
+        id,
+        experimentId: readableExperimentId,
+        createdBy: testUserId,
+        name: "Board " + id,
+        createdAt: new Date("2026-01-01"),
+      })),
+    );
+    const path = testApp.resolveOrpcPath(contract.experiments.listExperimentDashboardSummaries, {
+      id: readableExperimentId,
+    });
+    const page = (afterId?: string) =>
+      testApp.get(path).query({ limit: 2, afterId }).withAuth(testUserId);
+    const first = await page().expect(StatusCodes.OK);
+    const rows = zExperimentDashboardSummary.array().parse(first.body);
+    expect(rows.map((row) => row.id)).toEqual(ids.slice(0, 2));
+    await testApp.database
+      .delete(experimentDashboards)
+      .where(eq(experimentDashboards.id, rows[0].id));
+    const next = await page(rows[1].id).expect(StatusCodes.OK);
+    expect(next.body).toEqual([expect.objectContaining({ id: ids[2] })]);
+    const end = await page(ids[2]).expect(StatusCodes.OK);
+    expect(end.body).toEqual([]);
+    const stale = await page(rows[0].id).expect(StatusCodes.CONFLICT);
+    expect(stale.body).toMatchObject({
+      defined: true,
+      code: "CONFLICT",
+      data: { code: "STALE_LIST_CURSOR" },
+    });
   });
 
   describe("listDashboards", () => {

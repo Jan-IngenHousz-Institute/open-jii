@@ -12,7 +12,6 @@ import {
   experimentVisualizations,
   desc,
   profiles,
-  sql,
   getTableColumns,
   inArray,
 } from "@repo/database";
@@ -29,6 +28,7 @@ import type {
   UpdateExperimentVisualizationDto,
 } from "../models/experiment-visualizations.model";
 import { selectExperimentVisualizationSchema } from "../models/experiment-visualizations.model";
+import { afterExperimentItem, checkEmptyContinuation } from "./experiment-list-cursor";
 
 const { searchVector: _searchVector, ...visualizationColumns } =
   getTableColumns(experimentVisualizations);
@@ -58,6 +58,7 @@ export class ExperimentVisualizationRepository {
       limit,
       offset,
     }: ListExperimentVisualizationsQuery = zListExperimentVisualizationsQuery.parse({}),
+    userId?: string,
   ): Promise<Result<ExperimentVisualizationDto[]>> {
     return tryCatch(async () => {
       const page: ExperimentVisualizationDto[] = [];
@@ -68,16 +69,6 @@ export class ExperimentVisualizationRepository {
       // page slot nor hide later charts. Stop fetching as soon as the page is full.
       let batchSize = skip ? Math.min(256, skip + limit) : limit;
       for (;;) {
-        // Compare timestamps in Postgres. Passing them through Date loses microseconds.
-        const anchor = cursor
-          ? this.database
-              .select({
-                createdAt: experimentVisualizations.createdAt,
-                id: experimentVisualizations.id,
-              })
-              .from(experimentVisualizations)
-              .where(visualizationInExperiment(experimentId, cursor))
-          : undefined;
         const rows = await this.database
           .select({
             experiment_visualizations: visualizationColumns,
@@ -92,14 +83,21 @@ export class ExperimentVisualizationRepository {
               eq(experimentVisualizations.experimentId, experimentId),
               selectedIds ? inArray(experimentVisualizations.id, selectedIds) : undefined,
               chartFamily ? eq(experimentVisualizations.chartFamily, chartFamily) : undefined,
-              anchor
-                ? sql`(${experimentVisualizations.createdAt}, ${experimentVisualizations.id}) < ${anchor}`
-                : undefined,
+              afterExperimentItem(this.database, experimentVisualizations, experimentId, cursor),
             ),
           )
           .orderBy(desc(experimentVisualizations.createdAt), desc(experimentVisualizations.id))
           .limit(batchSize);
 
+        if (cursor && rows.length === 0) {
+          await checkEmptyContinuation(
+            this.database,
+            experimentVisualizations,
+            experimentId,
+            cursor,
+            userId,
+          );
+        }
         for (const row of rows) {
           const visualization = this.parseVisualization({
             ...row.experiment_visualizations,

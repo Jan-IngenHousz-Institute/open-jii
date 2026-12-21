@@ -134,8 +134,10 @@ For example, `experiments.listExperimentVisualizations` returns the newest
 charts first. Use `chartFamily` to narrow the list, or pass up to 100 comma-separated
 chart IDs in `ids` to load specific charts from this experiment. A page holds 50 charts by
 default and up to 100. To continue, pass the last chart's `id` as `afterId`,
-keep the same experiment and filter, and leave `offset` at zero. If the last
-chart was deleted, restart from the first page. For a numbered page, use
+keep the same experiment and filter, and leave `offset` at zero. If someone
+deletes that chart, the API returns HTTP 409 with `STALE_LIST_CURSOR`.
+Discard the partial list and restart from the first page. An empty page
+ends the list. For a numbered page, use
 `offset` to skip readable charts.
 
 An app can also read an item at its address. It gets the same answer as

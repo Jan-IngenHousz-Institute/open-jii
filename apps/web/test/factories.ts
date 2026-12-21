@@ -20,6 +20,7 @@ import type {
   ExperimentDashboardLayout,
   ExperimentDashboardWidget,
   ExperimentDashboard,
+  ExperimentDashboardSummary,
   ExperimentFilterWidget,
   ExperimentRichTextWidget,
   ExperimentTableWidget,
@@ -45,7 +46,10 @@ import type {
   ExperimentPlaceSearchResult,
 } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import type { ExperimentTransferRequest } from "@repo/api/domains/experiment/transfer-requests/experiment-transfer-requests.schema";
-import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type {
+  ExperimentVisualization,
+  ExperimentVisualizationSummary,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type {
   ActiveDeviceCalibration,
   CalibrationDefinition,
@@ -847,6 +851,20 @@ type VisualizationOverrides = Omit<Partial<ExperimentVisualization>, "config"> &
   config?: object;
 };
 
+export function createVisualizationSummary(
+  overrides: Partial<ExperimentVisualizationSummary> = {},
+): ExperimentVisualizationSummary {
+  vizSeq++;
+  return {
+    id: crypto.randomUUID(),
+    name: `Visualization ${vizSeq}`,
+    description: null,
+    chartType: "line",
+    updatedAt: "2024-01-15T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
 export function createVisualization(
   overrides: VisualizationOverrides = {},
 ): ExperimentVisualization {
@@ -1308,6 +1326,21 @@ export function createExperimentDashboard(
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-01-15T00:00:00.000Z",
     ...rest,
+  };
+}
+
+export function createExperimentDashboardSummary(
+  overrides: Partial<ExperimentDashboardSummary> = {},
+): ExperimentDashboardSummary {
+  dashboardSeq++;
+  const { preview } = overrides;
+  return {
+    id: overrides.id ?? preview?.id ?? uuid(),
+    name: overrides.name ?? preview?.name ?? `Dashboard ${dashboardSeq}`,
+    createdByName: overrides.createdByName ?? preview?.createdByName,
+    updatedAt: overrides.updatedAt ?? preview?.updatedAt ?? "2025-01-15T00:00:00.000Z",
+    widgetCount: overrides.widgetCount ?? 0,
+    preview,
   };
 }
 

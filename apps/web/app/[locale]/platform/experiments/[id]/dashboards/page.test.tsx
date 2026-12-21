@@ -1,4 +1,8 @@
-import { createExperimentAccess, createExperimentDashboard } from "@/test/factories";
+import {
+  createExperimentAccess,
+  createExperimentDashboard,
+  createExperimentDashboardSummary,
+} from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
@@ -40,11 +44,7 @@ describe("ExperimentDashboardsPage", () => {
     const b = createExperimentDashboard({ experimentId, name: "Wellness board" });
     mountAccess();
     server.mount(contract.experiments.listExperimentDashboardSummaries, {
-      body: [a, b].map((board) => ({
-        ...board,
-        widgetCount: board.widgets.length,
-        preview: board,
-      })),
+      body: [a, b].map((preview) => createExperimentDashboardSummary({ preview })),
     });
 
     render(<ExperimentDashboardsPage />);
@@ -57,12 +57,12 @@ describe("ExperimentDashboardsPage", () => {
 
   it("shows a recent edit on a later API page in both the table and highlights", async () => {
     mountAccess();
-    const first = Array.from({ length: 1000 }, (_, i) => ({
-      id: String(i),
-      name: "Earlier " + i,
-      updatedAt: "2026-01-01T00:00:00Z",
-      widgetCount: 0,
-    }));
+    const first = Array.from({ length: 1000 }, (_, i) =>
+      createExperimentDashboardSummary({
+        name: "Earlier " + i,
+        updatedAt: "2026-01-01T00:00:00Z",
+      }),
+    );
     const latest = createExperimentDashboard({
       experimentId,
       name: "Last page edit",
@@ -70,11 +70,11 @@ describe("ExperimentDashboardsPage", () => {
     });
     const list = server.mount(contract.experiments.listExperimentDashboardSummaries, {
       body: ({ query }: SpyCall) =>
-        query.offset === "0" ? first : [{ ...latest, widgetCount: 0, preview: latest }],
+        !query.afterId ? first : [createExperimentDashboardSummary({ preview: latest })],
     });
     render(<ExperimentDashboardsPage />);
     await waitFor(() => expect(screen.getAllByText("Last page edit")).toHaveLength(2));
-    expect(list.calls.map((call) => call.query.offset)).toEqual(["0", "1000"]);
+    expect(list.calls.map((call) => call.query.afterId)).toEqual([undefined, first[999].id]);
     expect(document.querySelectorAll("tbody tr")).toHaveLength(20);
   });
 

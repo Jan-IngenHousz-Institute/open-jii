@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import { staleListCursorError } from "../../../shared/errors.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentVisualizationBody,
@@ -20,6 +21,7 @@ export const experimentVisualizationsContract = {
   // The web list needs compact rows and a few live previews. Keep the public
   // chart response and MCP tool schema independent of this presentation.
   listExperimentVisualizationSummaries: oc
+    .errors(staleListCursorError)
     .meta({ name: "openjii/interactive", init: (meta) => ({ ...meta, published: false }) })
     .meta(
       openapi({
@@ -38,6 +40,7 @@ export const experimentVisualizationsContract = {
   listExperimentVisualizations: basicRead(
     "Find charts for an experiment. Filter by chartFamily or comma-separated ids. Use limit and offset for paging, or pass the last chart ID as afterId to continue.",
   )
+    .errors(staleListCursorError)
     .meta(
       openapi({
         method: "GET",

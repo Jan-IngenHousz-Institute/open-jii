@@ -1,7 +1,7 @@
 import { connectMcpClient } from "@nestjs/mcp/testing";
 
 import type { ListExperimentVisualizationsQuery } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { experimentVisualizations } from "@repo/database";
+import { eq, experimentVisualizations } from "@repo/database";
 
 import { protocolEras, useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import { operationToolName } from "./operation-name";
@@ -90,6 +90,12 @@ it.each(protocolEras)("pages readable charts by family over %s MCP", async (era)
     expect((await call({ offset: 100 })).structuredContent).toMatchObject({
       result: [{ name: "Older 3" }, { name: "Older 2" }, { name: "Older 1" }, { name: "Older 0" }],
     });
+    await app.database
+      .delete(experimentVisualizations)
+      .where(eq(experimentVisualizations.id, first));
+    const stale = await call({ afterId: first });
+    expect(stale.isError).toBe(true);
+    expect(JSON.stringify(stale.content)).toContain("Restart from the first page");
   } finally {
     await client.close();
   }

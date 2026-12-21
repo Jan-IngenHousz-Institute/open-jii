@@ -1,20 +1,37 @@
+import { parseApiError } from "@/util/apiError";
+
+import { STALE_LIST_CURSOR } from "@repo/api/shared/errors";
+
 const SUMMARY_PAGE_SIZE = 1000;
 
 interface SummaryPage {
   limit: number;
-  offset: number;
   afterId?: string;
 }
 
-// Lists sort locally across every page. Ignore duplicates if a concurrent edit
-// shifts a boundary, and stop if a server ever repeats a full page.
+// The collector handles a stale cursor itself. Don't multiply its restart
+// budget by the query client's normal three retries.
+export function retrySummaryQuery(failureCount: number, error: unknown) {
+  return failureCount < 3 && parseApiError(error)?.code !== STALE_LIST_CURSOR;
+}
+
 export async function collectSummaries<T extends { id: string }>(
   loadPage: (page: SummaryPage) => Promise<T[]>,
 ): Promise<T[]> {
   const rows = new Map<string, T>();
   let afterId: string | undefined;
-  for (let offset = 0; ; offset += SUMMARY_PAGE_SIZE) {
-    const page = await loadPage({ limit: SUMMARY_PAGE_SIZE, offset, afterId });
+  let restarted = false;
+  for (;;) {
+    let page: T[];
+    try {
+      page = await loadPage({ limit: SUMMARY_PAGE_SIZE, afterId });
+    } catch (error) {
+      if (!afterId || restarted || parseApiError(error)?.code !== STALE_LIST_CURSOR) throw error;
+      restarted = true;
+      rows.clear();
+      afterId = undefined;
+      continue;
+    }
     const previousSize = rows.size;
     for (const row of page) rows.set(row.id, row);
     if (page.length !== SUMMARY_PAGE_SIZE || rows.size === previousSize) return [...rows.values()];

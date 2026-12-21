@@ -18,12 +18,14 @@ import type { AddressInfo } from "node:net";
 import { addAbortSignal } from "node:stream";
 import { z } from "zod";
 
+import { staleListCursorError } from "@repo/api/shared/errors";
 import { zRowRevision } from "@repo/api/shared/revision";
 
 import { runAsAgent } from "../../../../config/agent-requests";
 import type { BridgedRequest } from "../../../../config/agent-requests";
 import { bindOperationPrincipal } from "../auth/operation-principal";
 import type { OperationPrincipal } from "../auth/operation-principal";
+import { OperationGuidance } from "./operation-guidance";
 
 /** How long one operation may run inside the backend, answer included. */
 export const OPERATION_TIMEOUT_MS = 10_000;
@@ -460,6 +462,15 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
         }
         if (access === "write") throw new UnconfirmedWrite(status);
         throw new HttpException(STATUS_CODES[status] ?? "Request refused", status);
+      }
+      if (
+        access === "read" &&
+        status === 409 &&
+        refusal.data.defined === true &&
+        refusal.data.code === "CONFLICT" &&
+        staleListCursorError.CONFLICT.data.safeParse(refusal.data.data).success
+      ) {
+        throw new OperationGuidance(status, staleListCursorError.CONFLICT.message);
       }
       throw new NativeReadRefusal(refusal.data.message, status);
     }

@@ -38,6 +38,7 @@ export class ExperimentDashboardsController {
           session.user.id,
           input.limit,
           input.offset,
+          input.afterId,
         );
         if (result.isFailure()) return throwOrpcFailure(result, this.logger);
         const previews = listPreviews(result.value);

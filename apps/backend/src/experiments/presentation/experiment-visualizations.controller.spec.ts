@@ -191,6 +191,37 @@ describe("ExperimentVisualizationsController", () => {
       await testApp.get(path).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
     });
 
+    it("distinguishes a deleted chart cursor from the end of the list", async () => {
+      const last = await insertVisualization(validDataConfig, new Date("2026-01-01"));
+      const first = await insertVisualization(validDataConfig, new Date("2026-01-02"));
+      const paths = [
+        contract.experiments.listExperimentVisualizationSummaries,
+        contract.experiments.listExperimentVisualizations,
+      ].map((route) => testApp.resolveOrpcPath(route, { id: readableExperimentId }));
+      await testApp.database
+        .delete(experimentVisualizations)
+        .where(eq(experimentVisualizations.id, first.id));
+
+      for (const path of paths) {
+        const end = await testApp
+          .get(path)
+          .query({ afterId: last.id })
+          .withAuth(testUserId)
+          .expect(StatusCodes.OK);
+        expect(end.body).toEqual([]);
+        const stale = await testApp
+          .get(path)
+          .query({ afterId: first.id })
+          .withAuth(testUserId)
+          .expect(StatusCodes.CONFLICT);
+        expect(stale.body).toMatchObject({
+          defined: true,
+          code: "CONFLICT",
+          data: { code: "STALE_LIST_CURSOR" },
+        });
+      }
+    });
+
     it("rejects malformed or oversized dashboard ID lists", async () => {
       const path = testApp.resolveOrpcPath(contract.experiments.listExperimentVisualizations, {
         id: readableExperimentId,
@@ -652,7 +683,7 @@ describe("ExperimentVisualizationsController", () => {
   });
 
   describe("experiment ownership", () => {
-    it("returns the same 404 before and after a chart is saved in another experiment", async () => {
+    it("treats a private chart like a missing chart on direct and continuation reads", async () => {
       const otherUserId = await testApp.createTestUser({});
       const { experiment: otherExperiment } = await testApp.createExperiment({
         name: "Private experiment",
@@ -665,7 +696,20 @@ describe("ExperimentVisualizationsController", () => {
         visualizationId,
       });
       const get = () => testApp.get(path).withAuth(testUserId).expect(StatusCodes.NOT_FOUND);
+      const list = testApp.resolveOrpcPath(
+        contract.experiments.listExperimentVisualizationSummaries,
+        {
+          id: readableExperimentId,
+        },
+      );
+      const continuation = () =>
+        testApp
+          .get(list)
+          .query({ afterId: visualizationId })
+          .withAuth(testUserId)
+          .expect(StatusCodes.CONFLICT);
       const missing = await get();
+      const missingCursor = await continuation();
 
       const chart = createTestVisualizationData();
       await testApp.database.insert(experimentVisualizations).values({
@@ -678,6 +722,7 @@ describe("ExperimentVisualizationsController", () => {
 
       const foreign = await get();
       expect(foreign.body).toEqual(missing.body);
+      expect((await continuation()).body).toEqual(missingCursor.body);
     });
 
     it.each(["update", "delete"] as const)(

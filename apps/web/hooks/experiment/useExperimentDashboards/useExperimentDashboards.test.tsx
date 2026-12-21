@@ -1,11 +1,35 @@
-import { createExperimentDashboard, resetFactories } from "@/test/factories";
+import {
+  createExperimentDashboard,
+  createExperimentDashboardSummary,
+  resetFactories,
+} from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { describe, it, expect, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
-import { useExperimentDashboards } from "./useExperimentDashboards";
+import { useDashboardSummaries, useExperimentDashboards } from "./useExperimentDashboards";
+
+it("keeps the unread dashboard when an earlier row is deleted between summary pages", async () => {
+  const boards = Array.from({ length: 1001 }, () => createExperimentDashboardSummary());
+  const last = boards[1000];
+  const list = server.mount(contract.experiments.listExperimentDashboardSummaries, {
+    body: ({ query }: SpyCall) => {
+      const start = query.afterId
+        ? boards.findIndex((board) => board.id === query.afterId) + 1
+        : Number(query.offset) || 0;
+      const page = boards.slice(start, start + Number(query.limit));
+      if (boards.length === 1001) boards.shift();
+      return page;
+    },
+  });
+  const { result } = renderHook(() => useDashboardSummaries("exp-1"));
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.at(-1)).toEqual(last);
+  expect(list.callCount).toBe(2);
+});
 
 describe("useExperimentDashboards", () => {
   beforeEach(() => {

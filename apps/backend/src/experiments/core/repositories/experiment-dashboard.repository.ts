@@ -1,6 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import { eq, experimentDashboards, desc, profiles, getTableColumns } from "@repo/database";
+import { and, eq, experimentDashboards, desc, profiles, getTableColumns } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
@@ -13,6 +13,7 @@ import type {
   CreateExperimentDashboardDto,
   UpdateExperimentDashboardDto,
 } from "../models/experiment-dashboards.model";
+import { afterExperimentItem, checkEmptyContinuation } from "./experiment-list-cursor";
 
 const { searchVector: _searchVector, ...dashboardColumns } = getTableColumns(experimentDashboards);
 
@@ -27,6 +28,7 @@ export class ExperimentDashboardRepository {
     experimentId: string,
     limit: number,
     offset: number,
+    cursor?: { afterId: string; userId: string },
   ): Promise<Result<ExperimentDashboardDto[]>> {
     return tryCatch(async () => {
       const results = await this.database
@@ -37,11 +39,25 @@ export class ExperimentDashboardRepository {
         })
         .from(experimentDashboards)
         .leftJoin(profiles, eq(experimentDashboards.createdBy, profiles.userId))
-        .where(eq(experimentDashboards.experimentId, experimentId))
+        .where(
+          and(
+            eq(experimentDashboards.experimentId, experimentId),
+            afterExperimentItem(this.database, experimentDashboards, experimentId, cursor?.afterId),
+          ),
+        )
         .orderBy(desc(experimentDashboards.createdAt), desc(experimentDashboards.id))
         .limit(limit)
         .offset(offset);
 
+      if (cursor && results.length === 0) {
+        await checkEmptyContinuation(
+          this.database,
+          experimentDashboards,
+          experimentId,
+          cursor.afterId,
+          cursor.userId,
+        );
+      }
       return results.map((r) => this.toDashboardDto(r));
     });
   }

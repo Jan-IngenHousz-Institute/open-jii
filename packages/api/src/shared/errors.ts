@@ -37,3 +37,11 @@ export const nameConflict = {
     data: z.object({ code: z.literal("REPOSITORY_DUPLICATE") }),
   },
 };
+
+export const STALE_LIST_CURSOR = "STALE_LIST_CURSOR";
+export const staleListCursorError = {
+  CONFLICT: {
+    message: "The last item is no longer available. Restart from the first page.",
+    data: z.object({ code: z.literal(STALE_LIST_CURSOR) }),
+  },
+};

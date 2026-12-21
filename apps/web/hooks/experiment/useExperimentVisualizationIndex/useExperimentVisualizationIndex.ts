@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { ExperimentVisualizationList } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { collectSummaries } from "../list-summaries";
+import { collectSummaries, retrySummaryQuery } from "../list-summaries";
 
 const STALE_TIME = 2 * 60 * 1000;
 const VISUALIZATION_PAGE_SIZE = 100;
@@ -41,6 +41,7 @@ export function allExperimentVisualizationsOptions(experimentId: string) {
   return queryOptions({
     queryKey: [...key, "summaries"],
     staleTime: STALE_TIME,
+    retry: retrySummaryQuery,
     queryFn: ({ signal }) =>
       collectSummaries(({ limit, afterId }) =>
         orpcClient.experiments.listExperimentVisualizationSummaries(

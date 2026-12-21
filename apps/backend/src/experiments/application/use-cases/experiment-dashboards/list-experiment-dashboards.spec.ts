@@ -76,7 +76,7 @@ describe("ListExperimentDashboardsUseCase", () => {
       expect(result.value).toHaveLength(2);
       expect(result.value[0]).toMatchObject({ name: "Dashboard 1" });
       expect(result.value[1]).toMatchObject({ name: "Dashboard 2" });
-      expect(listSpy).toHaveBeenCalledWith(experiment.id, 50, 0);
+      expect(listSpy).toHaveBeenCalledWith(experiment.id, 50, 0, undefined);
     });
 
     it("should forward custom limit and offset to the repository", async () => {
@@ -91,7 +91,7 @@ describe("ListExperimentDashboardsUseCase", () => {
 
       await useCase.execute(experiment.id, testUserId, 10, 20);
 
-      expect(listSpy).toHaveBeenCalledWith(experiment.id, 10, 20);
+      expect(listSpy).toHaveBeenCalledWith(experiment.id, 10, 20, undefined);
     });
 
     it("should return empty array when there are no dashboards", async () => {

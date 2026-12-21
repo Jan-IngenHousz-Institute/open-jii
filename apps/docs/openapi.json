@@ -12794,6 +12794,23 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The last item is no longer available. Restart from the first page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -15495,7 +15512,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict2"
+                      "$ref": "#/components/schemas/Conflict3"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -15662,7 +15679,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict2"
+                      "$ref": "#/components/schemas/Conflict3"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -15714,7 +15731,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict2"
+                      "$ref": "#/components/schemas/Conflict3"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -47071,6 +47088,44 @@
         ]
       },
       "Conflict2": {
+        "title": "CONFLICT",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "CONFLICT"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "STALE_LIST_CURSOR"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "const": 409
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
+      },
+      "Conflict3": {
         "title": "CONFLICT",
         "type": "object",
         "properties": {

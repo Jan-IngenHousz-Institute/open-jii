@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { STALE_LIST_CURSOR } from "@repo/api/shared/errors";
+
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentDashboardDto } from "../../../core/models/experiment-dashboards.model";
@@ -20,6 +22,7 @@ export class ListExperimentDashboardsUseCase {
     userId: string,
     limit: number,
     offset: number,
+    afterId?: string,
   ): Promise<Result<ExperimentDashboardDto[]>> {
     this.logger.log({
       msg: "Listing dashboards of experiment",
@@ -49,9 +52,11 @@ export class ListExperimentDashboardsUseCase {
       experimentId,
       limit,
       offset,
+      afterId ? { afterId, userId } : undefined,
     );
 
     if (dashboardsResult.isFailure()) {
+      if (dashboardsResult.error.code === STALE_LIST_CURSOR) return dashboardsResult;
       this.logger.error({
         msg: "Failed to retrieve dashboards for experiment",
         errorCode: ErrorCodes.EXPERIMENT_DASHBOARDS_LIST_FAILED,

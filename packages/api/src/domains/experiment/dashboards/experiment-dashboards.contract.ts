@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import { staleListCursorError } from "../../../shared/errors.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentDashboardBody,
@@ -18,6 +19,7 @@ import {
 
 export const experimentDashboardsContract = {
   listExperimentDashboardSummaries: oc
+    .errors(staleListCursorError)
     .meta({ name: "openjii/interactive", init: (meta) => ({ ...meta, published: false }) })
     .meta(
       openapi({
@@ -28,6 +30,7 @@ export const experimentDashboardsContract = {
     )
     .input(
       zExperimentIdPathParam.extend({
+        afterId: z.string().guid().optional(),
         limit: z.coerce.number().int().positive().max(1000).default(1000),
         offset: z.coerce.number().int().nonnegative().default(0),
       }),
