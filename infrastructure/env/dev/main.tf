@@ -418,11 +418,12 @@ module "databricks_workspace" {
 }
 
 # Workers keep 8 GB per core: Python UDF workers run outside Spark's heap and cannot
-# spill, and the end state has not yet run on long-lived clusters. r6id is the newest
-# r generation the disk cache runs on, and spot rarely reclaims it. The driver runs no
-# tasks, so it skips local NVMe, but it needs four cores: on two, the Spark driver often
-# misses its 300-second startup timeout. It needs 32 GB too: on 16 it ran in swap, and its
-# full garbage collections paused every flow for seconds.
+# spill, and the end state has not yet run on long-lived clusters. r7gd is the Graviton
+# counterpart of production's r6id: the same local NVMe and disk cache, and spot rarely
+# reclaims either. The driver runs no tasks, so it skips local NVMe, but it needs four
+# cores: on two, the Spark driver often misses its 300-second startup timeout. It needs
+# 32 GB too: on 16 it ran in swap, and its full garbage collections paused every flow
+# for seconds.
 module "node_cluster_policy" {
   source = "../../modules/databricks/cluster-policy"
 
