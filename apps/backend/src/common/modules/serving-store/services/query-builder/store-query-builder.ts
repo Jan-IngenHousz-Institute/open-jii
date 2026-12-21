@@ -212,22 +212,29 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /** Whether the statement names a table rather than a view, which the reader's row policy guards. */
   readsTables(): boolean {
-    return this.finalTable !== undefined || this.pathsTable() !== undefined || this.joinsTable;
+    return (
+      this.finalTable !== undefined || this.tableInPlaceOfView() !== undefined || this.joinsTable
+    );
   }
 
   /**
    * The table a page's read takes in place of its view, with FINAL, where it filters, sorts or lists
    * the distinct values of a path into a JSON payload: through the view the store reads the whole
-   * payload of every row to take one path. The reader's row policy keeps it to the experiment the
-   * read sends, as it keeps a chart's.
+   * payload of every row to take one path. A page sorted up the key column its rows run along takes
+   * it too, since only the table's own FINAL reads rows in the key's order; through the view the
+   * store sorts every row. The reader's row policy keeps it to the experiment the read sends, as it
+   * keeps a chart's.
    */
-  private pathsTable(): string | undefined {
+  private tableInPlaceOfView(): string | undefined {
     const sorted = this.ordering === undefined ? [] : [this.ordering.column];
     const listed = this.isDistinct ? this.outputColumns().map(({ name }) => name) : [];
     const namesPath = [...this.filterColumns, ...sorted, ...listed].some((name) =>
       this.isPayloadPath(name),
     );
-    return namesPath ? this.viewedTable : undefined;
+    // FINAL reads no key in reverse order, so a page sorted down gains nothing from the table.
+    const isPageUpKey =
+      this.isSortedPage() && this.ordering?.direction !== "DESC" && this.sortsAlongKey();
+    return namesPath || isPageUpKey ? this.viewedTable : undefined;
   }
 
   /** A field of a payload the store holds as JSON, or such a payload read whole as its value. */
@@ -238,13 +245,13 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /** What a statement reads its rows from: the view, or the table in its place. */
   private source(): string {
-    const table = this.pathsTable();
+    const table = this.tableInPlaceOfView();
     return table === undefined ? this.fromClause : `${table} FINAL`;
   }
 
   /** The conditions with the read's experiment, where it reads the table in place of the view. */
   private scoped(conditions: string[]): string[] {
-    return this.pathsTable() === undefined
+    return this.tableInPlaceOfView() === undefined
       ? conditions
       : [...conditions, `experiment_id = ${this.experiment}`];
   }
@@ -1406,9 +1413,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     // Through FINAL, the store reads every column of every matching row before it applies LIMIT.
     // A sorted page therefore finds its rows' keys first, reading only the key columns, and then
     // reads just those rows. A key names one row, so the outer statement needs no LIMIT.
-    const isSortedPage =
-      this.ordering !== undefined && this.limitValue !== undefined && !this.isDistinct;
-    if (isSortedPage) {
+    if (this.isSortedPage()) {
       const key = this.key.join(", ");
       // Rows with equal sort values come in no fixed order, so a row on a page boundary could land
       // on two pages or on none. The key, unique per row, fixes the order.
@@ -1459,6 +1464,10 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
       limitClause,
       offsetClause,
     ]);
+  }
+
+  private isSortedPage(): boolean {
+    return this.ordering !== undefined && this.limitValue !== undefined && !this.isDistinct;
   }
 
   /** Whether the statement reads the chart's table by itself, where the store takes a PREWHERE. */
@@ -1582,7 +1591,7 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
 
   /** The rows' source under an alias, which comes before FINAL. */
   private aliasedSource(alias: string): string {
-    const table = this.finalTable ?? this.pathsTable();
+    const table = this.finalTable ?? this.tableInPlaceOfView();
     return table === undefined ? `${this.fromClause} AS ${alias}` : `${table} AS ${alias} FINAL`;
   }
 
