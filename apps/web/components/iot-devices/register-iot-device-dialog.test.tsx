@@ -150,17 +150,19 @@ describe("RegisterIotDeviceDialog", () => {
         },
       });
       const onRegistered = vi.fn();
+      const onOpenChange = vi.fn();
       const user = userEvent.setup();
 
       render(
         <RegisterIotDeviceDialog
           open
-          onOpenChange={vi.fn()}
+          onOpenChange={onOpenChange}
           defaultSerialNumber="A4:CF:12:AA:93:B0"
           defaultDeviceType="minipar"
           onRegistered={onRegistered}
         />,
       );
+      await user.type(screen.getByLabelText("iot.devices.dialog.nameLabel"), "Bench unit");
       await submit(user);
 
       expect(
@@ -169,6 +171,11 @@ describe("RegisterIotDeviceDialog", () => {
       expect(screen.getByText("iot.devices.dialog.createError")).toBeInTheDocument();
       expect(onRegistered).not.toHaveBeenCalled();
       expect(toast).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+      expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
+        "A4:CF:12:AA:93:B0",
+      );
+      expect(screen.getByLabelText("iot.devices.dialog.nameLabel")).toHaveValue("Bench unit");
     });
   });
 

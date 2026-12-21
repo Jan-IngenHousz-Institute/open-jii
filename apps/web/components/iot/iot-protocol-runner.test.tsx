@@ -691,6 +691,8 @@ describe("IotProtocolRunner", () => {
       });
 
       render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
+      // Mounting connected runs the family-change disconnect once; only later calls count.
+      mockDisconnect.mockClear();
       await user.click(await screen.findByRole("button", REGISTER));
       await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
 
@@ -698,6 +700,7 @@ describe("IotProtocolRunner", () => {
         expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
       });
       expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+      expect(mockDisconnect).not.toHaveBeenCalled();
     });
 
     // A MiniPAR and an Ambit report no serial yet, so the operator types it.
