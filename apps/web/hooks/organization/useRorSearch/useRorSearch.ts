@@ -50,13 +50,17 @@ export function useRorSearch(term: string, pauseMs = 300): RorSearch {
   // Under the same key, so the open list shows the answer and later reads find it.
   const askAfresh = () => {
     if (!isAsked) return;
+    // A search still in flight for this text would be joined, and the flag never sent.
     queryClient
-      .fetchQuery({
-        queryKey,
-        queryFn: ({ signal }) =>
-          orpc.organizations.searchRorOrganizations.call({ ...input, fresh: "true" }, { signal }),
-        staleTime: 0,
-      })
+      .cancelQueries({ queryKey })
+      .then(() =>
+        queryClient.fetchQuery({
+          queryKey,
+          queryFn: ({ signal }) =>
+            orpc.organizations.searchRorOrganizations.call({ ...input, fresh: "true" }, { signal }),
+          staleTime: 0,
+        }),
+      )
       // A failure is the query's own state, which the list shows.
       .catch(() => undefined);
   };

@@ -1,11 +1,13 @@
 import { useCreateUserProfile } from "@/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { useGetUserProfile } from "@/hooks/profile/useGetUserProfile/useGetUserProfile";
 import { useSetAffiliationFromRor } from "@/hooks/profile/useSetAffiliationFromRor/useSetAffiliationFromRor";
+import { orpc } from "@/lib/orpc";
 import {
   createEditableProfile,
   createRorOrganization,
   createUserProfileResponse,
 } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
   act,
@@ -16,6 +18,7 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -668,6 +671,48 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     await waitFor(() => expect(saved.callCount).toBe(1));
     expect(saved.body).toMatchObject({ rorId: "00cb23x68", shownName: RENAMED });
     await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
+  });
+
+  it("asks ROR afresh even while an ordinary search for the same text is still in flight", async () => {
+    const RENAMED = "Kwame Nkrumah University of Science & Technology (KNUST)";
+    offer([KNUST]);
+    const rendered = await renderField();
+    await openAndType(rendered, "kwame nkr");
+    const oldRow = await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
+    server.mount(contract.users.setAffiliationFromRor, {
+      status: 409,
+      delay: 200,
+      body: {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "ROR record 00cb23x68 has changed: name",
+        data: { code: "ROR_RECORD_CHANGED" },
+      },
+    });
+    // An ordinary search that never answers, as a refetch that overlaps the pick can be.
+    const asked: Record<string, string>[] = [];
+    server.use(
+      http.get(`${API_URL}/api/v1/ror/organizations`, async ({ request }) => {
+        const query = Object.fromEntries(new URL(request.url).searchParams);
+        asked.push(query);
+        if (query.fresh !== "true") await delay("infinite");
+        return HttpResponse.json({ organizations: [{ ...KNUST, name: RENAMED }] });
+      }),
+    );
+
+    await rendered.user.click(oldRow);
+    void rendered.queryClient.invalidateQueries({
+      queryKey: orpc.organizations.searchRorOrganizations.key(),
+    });
+
+    await waitFor(
+      () => expect(asked).toEqual([{ query: "kwame nkr" }, { query: "kwame nkr", fresh: "true" }]),
+      FIND,
+    );
+    expect(
+      await within(dropdown()).findByRole("option", { name: /\(KNUST\)/ }, FIND),
+    ).toBeVisible();
   });
 
   it("after a pick refused for a record ROR no longer lists as active, drops it from the open list", async () => {
