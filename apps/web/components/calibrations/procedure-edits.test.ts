@@ -107,6 +107,21 @@ describe("uniqueRole", () => {
     expect(uniqueRole("kiprim_dc", ["kiprim_dc"])).toBe("kiprim_dc_2");
     expect(uniqueRole("kiprim_dc", ["kiprim_dc", "kiprim_dc_2"])).toBe("kiprim_dc_3");
   });
+
+  it("cuts a long name so the role and its number stay a valid identifier", () => {
+    const name = "rigol dp832 programmable linear dc power supply for the lamp bench, left";
+    expect(name).toHaveLength(72);
+
+    const first = uniqueRole(name, []);
+    const second = uniqueRole(name, [first]);
+    const rig = addInstrument(addInstrument(procedure, { role: first, handshake: "RIGOL" }), {
+      role: second,
+      handshake: "RIGOL",
+    });
+
+    expect(zCaptureProcedure.safeParse(rig).success).toBe(true);
+    expect(second).toBe(`${first}_2`);
+  });
 });
 
 describe("step edits", () => {

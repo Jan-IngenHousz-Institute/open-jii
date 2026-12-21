@@ -237,9 +237,15 @@ export function removeInstrument(procedure: CaptureProcedure, role: string): Cap
   };
 }
 
+// A role identifier holds 64 characters; the stem leaves room for a suffix up to "_99".
+const ROLE_STEM_LENGTH = 61;
+
 /** A role name derived from a model, numbered until nothing else holds it. */
 export function uniqueRole(base: string, taken: string[]): string {
-  const stem = base.replace(/[^a-z0-9_]+/g, "_").replace(/^[^a-z]+/, "");
+  const stem = base
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, ROLE_STEM_LENGTH);
 
   return uniqueName(stem === "" ? "instrument" : stem, taken);
 }
