@@ -1,3 +1,4 @@
+import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createCapabilities,
@@ -10,14 +11,17 @@ import {
 import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { usePathname } from "next/navigation";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
+import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { FlashUnitContent } from "./flash-unit-content";
 
@@ -499,6 +503,42 @@ describe("FlashUnitContent", () => {
 
     await waitFor(() => expect(register.called).toBe(true));
     expect(register.body).toMatchObject({ serialNumber: MAC, deviceType: "ambit" });
+  });
+
+  it("answers the create hotkey with its own Register for the unit, and nothing before there is one", async () => {
+    vi.mocked(usePathname).mockReturnValue("/en-US/platform/devices/flash");
+    const created = createIotDevice({ name: null, serialNumber: MAC, deviceType: "ambit" });
+    serveDevice(created);
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const register = server.mount(contract.iot.registerIotDevice, { body: created });
+    stubSerial();
+    const user = userEvent.setup();
+    const { router } = render(
+      <SidebarProvider>
+        <DevicesLayout>
+          <FlashUnitContent />
+        </DevicesLayout>
+        <ShortcutsRoot locale="en-US" />
+      </SidebarProvider>,
+    );
+
+    fireEvent.keyDown(document.body, { key: "c" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await chooseThePort();
+    await screen.findByRole("button", { name: "iot.devices.flashUnit.register" });
+    fireEvent.keyDown(document.body, { key: "c" });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(
+      within(dialog).getByRole("textbox", { name: "iot.devices.dialog.serialLabel" }),
+    ).toHaveValue(MAC);
+    await user.click(within(dialog).getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() => expect(register.called).toBe(true));
+    expect(await screen.findByText(`iot.devices.flashUnit.matched:${MAC}`)).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("asks the unit again once its port drops for a moment and comes back as the same port", async () => {

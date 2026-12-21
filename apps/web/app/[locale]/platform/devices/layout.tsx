@@ -6,8 +6,13 @@ import { useLocale } from "@/hooks/useLocale";
 import { usePathname } from "next/navigation";
 
 export default function DevicesLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const locale = useLocale();
+  // Flash a unit registers its unit in place, since leaving the page would drop the unit's port.
+  const isFlashPage = pathname === `/${locale}/platform/devices/flash`;
+
   return (
-    <DevicesRegisterProvider>
+    <DevicesRegisterProvider answersCreateRequests={!isFlashPage}>
       <DevicesLayoutInner>{children}</DevicesLayoutInner>
     </DevicesRegisterProvider>
   );

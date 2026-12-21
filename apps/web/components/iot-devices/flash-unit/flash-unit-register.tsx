@@ -1,8 +1,9 @@
 "use client";
 
+import { useCreateRequest } from "@/components/shortcuts/create-request";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
@@ -16,14 +17,17 @@ interface FlashUnitRegisterProps {
   onRegistered: (device: IotDevice) => void;
 }
 
-/** A unit nobody registered is registered where it sits, and the page keeps its port. */
+/**
+ * A unit nobody registered is registered where it sits, and the page keeps its port. The
+ * section's create requests open this Register while it is offered.
+ */
 export function FlashUnitRegister({ family, serial, onRegistered }: FlashUnitRegisterProps) {
   const { t } = useTranslation("iot");
   const [isOpen, setIsOpen] = useState(false);
 
-  function openDialog() {
-    setIsOpen(true);
-  }
+  const openDialog = useCallback(() => setIsOpen(true), []);
+
+  useCreateRequest("devices", openDialog);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
