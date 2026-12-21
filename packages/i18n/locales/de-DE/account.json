@@ -62,6 +62,7 @@
       "linkAddressInvalid": "Geben Sie eine vollständige Adresse ein, die mit https:// oder http:// beginnt",
       "countOfMax": "{{count}} von {{max}}",
       "tooLong": "Höchstens {{max}} Zeichen. Dies sind {{count}}.",
+      "affiliationSuggestions": "Organisationen in ROR",
       "affiliationHelp": "Vorschläge stammen aus dem Research Organization Registry (ROR). Sie können auch behalten, was Sie eingeben.",
       "affiliationUseTyped": "„{{text}}“ wie eingegeben verwenden",
       "affiliationNotLinked": "Nicht mit einem ROR-Eintrag verknüpft",

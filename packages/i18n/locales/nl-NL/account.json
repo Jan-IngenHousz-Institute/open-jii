@@ -62,6 +62,7 @@
       "linkAddressInvalid": "Vul een volledig adres in dat begint met https:// of http://",
       "countOfMax": "{{count}} van {{max}}",
       "tooLong": "Houd het bij {{max}} tekens. Dit zijn er {{count}}.",
+      "affiliationSuggestions": "Organisaties in ROR",
       "affiliationHelp": "Suggesties komen uit het Research Organization Registry (ROR). Je kunt ook houden wat je typt.",
       "affiliationUseTyped": "“{{text}}” gebruiken zoals getypt",
       "affiliationNotLinked": "Niet gekoppeld aan een ROR-record",

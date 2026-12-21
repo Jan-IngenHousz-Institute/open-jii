@@ -48,6 +48,18 @@ export interface FieldSuggestions {
   /** Closes the editor and puts focus back on the line. */
   finish: () => void;
   isPending: boolean;
+  /** Connects the suggestions to the box while they are drawn, `null` to let go. */
+  setBox: (box: SuggestionBox | null) => void;
+}
+
+/** What the suggestions tell the box: the keys they take and the suggestion they point at. */
+export interface SuggestionBox {
+  /** Hears the box's keys while the list is open, before the field; a key it takes it prevents. */
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** The id of the list the suggestions are in, while one is shown. */
+  controls?: string;
+  /** The id of the suggestion Enter would pick. */
+  activeDescendant?: string;
 }
 
 type InlineEditableProfileFieldProps = BaseProps &
@@ -87,6 +99,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   const [error, setError] = useState<string | null>(null);
   const [hasTyped, setHasTyped] = useState(false);
   const [isListOpen, setIsListOpen] = useState(false);
+  const [box, setBox] = useState<SuggestionBox | null>(null);
   const returnFocus = useRef(false);
   const isEmpty = !value?.trim();
   const displayValue = isEmpty ? emptyValue : value;
@@ -180,6 +193,15 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Enter and Escape while an input method is composing belong to it, not to the editor.
     if (event.nativeEvent.isComposing) return;
+    if (isListOpen && box) {
+      box.onKeyDown(event);
+      if (event.defaultPrevented) return;
+    }
+    if (suggestions && event.key === "ArrowDown" && !isListOpen && editedValue.length > 0) {
+      event.preventDefault();
+      setIsListOpen(true);
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       void saveValue();
@@ -243,6 +265,15 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
       aria-describedby={error ? errorId : undefined}
       autoFocus
       onKeyDown={handleInputKeyDown}
+      {...(suggestions
+        ? {
+            role: "combobox",
+            "aria-autocomplete": "list" as const,
+            "aria-expanded": isListOpen,
+            "aria-controls": isListOpen ? box?.controls : undefined,
+            "aria-activedescendant": isListOpen ? box?.activeDescendant : undefined,
+          }
+        : {})}
     />
   );
 
@@ -259,6 +290,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
           save: () => void saveValue(),
           finish: () => closeEditor(true),
           isPending,
+          setBox,
         })}
       </Popover>
     ) : (

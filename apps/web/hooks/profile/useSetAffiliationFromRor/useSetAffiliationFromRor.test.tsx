@@ -79,11 +79,11 @@ describe("useSetAffiliationFromRor", () => {
     expect(vi.mocked(toast)).toHaveBeenCalledTimes(1);
   });
 
-  it("asks ROR again for the list after a renamed record", async () => {
-    server.mount(
-      contract.users.setAffiliationFromRor,
-      failure(409, "CONFLICT", "ROR_RECORD_CHANGED"),
-    );
+  it.each([
+    ["a renamed record", failure(409, "CONFLICT", "ROR_RECORD_CHANGED")],
+    ["a record no longer active", failure(400, "BAD_REQUEST", "ROR_RECORD_NOT_ACTIVE")],
+  ])("asks ROR again for the list after %s", async (_, answer) => {
+    server.mount(contract.users.setAffiliationFromRor, answer);
     const searchKey = orpc.organizations.searchRorOrganizations.queryKey({
       input: { query: "kwame nkr" },
     });

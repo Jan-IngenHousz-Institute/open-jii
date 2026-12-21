@@ -479,6 +479,118 @@ describe("RorOrganizationsService", () => {
     });
   });
 
+  describe("a fresh record read", () => {
+    const renamed = () =>
+      record({ names: [{ lang: "en", types: ["ror_display"], value: "Wageningen UR" }] });
+
+    /** Caches a search for "wageningen" and, with it, a copy of its record. */
+    async function searchedOnce() {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+      assertSuccess(await service.search("wageningen"));
+    }
+
+    it("asks ROR although a copy is cached, and its answer replaces the copy", async () => {
+      await searchedOnce();
+      const scope = nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+      const cachedAfter = await service.getRecord("04qw24q55");
+
+      expect(scope.isDone()).toBe(true);
+      assertSuccess(fresh);
+      expect(fresh.value.organization.name).toBe("Wageningen UR");
+      assertSuccess(cachedAfter);
+      expect(cachedAfter.value.organization.name).toBe("Wageningen UR");
+    });
+
+    it("writes a 404 over the copy", async () => {
+      await searchedOnce();
+      nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(404, {});
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+      const cachedAfter = await service.getRecord("04qw24q55");
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_RECORD_NOT_FOUND");
+      assertFailure(cachedAfter);
+      expect(cachedAfter.error.code).toBe("ROR_RECORD_NOT_FOUND");
+    });
+
+    it.each([
+      ["with a copy cached", true],
+      ["with no copy cached", false],
+    ])("drops no cached search, %s", async (_, withCopy) => {
+      await searchedOnce();
+      if (!withCopy) await testApp.module.get<Cache>(ROR_CACHE).del("ror-record:04qw24q55");
+      nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+      assertSuccess(await service.getRecord("04qw24q55", { fresh: true }));
+      const again = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
+
+      const searched = await service.search("wageningen");
+
+      assertSuccess(searched);
+      expect(searched.value[0]?.name).toBe("Wageningen University & Research");
+      expect(again.isDone()).toBe(false);
+    });
+
+    it("is refused while ROR has paused us, without asking", async () => {
+      await searchedOnce();
+      service.pausedUntil = Date.now() + 60_000;
+      const scope = nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_UNAVAILABLE");
+      expect(scope.isDone()).toBe(false);
+    });
+
+    it("marks a failure as a cached read does, and does not ask again at once", async () => {
+      await searchedOnce();
+      let calls = 0;
+      nock(ROR)
+        .get(`${SEARCH_PATH}/04qw24q55`)
+        .times(2)
+        .reply(() => {
+          calls += 1;
+          return [500, {}];
+        });
+
+      const first = await service.getRecord("04qw24q55", { fresh: true });
+      const second = await service.getRecord("04qw24q55", { fresh: true });
+
+      assertFailure(first);
+      expect(first.error.code).toBe("ROR_UNAVAILABLE");
+      assertFailure(second);
+      expect(second.error.code).toBe("ROR_UNAVAILABLE");
+      expect(calls).toBe(1);
+    });
+  });
+
+  describe("forgetting the searches", () => {
+    it("has the next search asked of ROR again", async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+      assertSuccess(await service.search("wageningen"));
+      const again = nock(ROR).get(SEARCH_PATH).query(true).reply(200, { items: [] });
+
+      await service.forgetSearches();
+      const searched = await service.search("wageningen");
+
+      assertSuccess(searched);
+      expect(searched.value).toEqual([]);
+      expect(again.isDone()).toBe(true);
+    });
+  });
+
   describe("the pause after a 429", () => {
     const START = Date.UTC(2026, 11, 14, 12, 0, 0);
     let clock = START;

@@ -164,8 +164,11 @@ export class RorOrganizationsService {
     return success(organizations);
   }
 
-  async getRecord(rorId: string): Promise<Result<RorRecord>> {
-    const cached = await this.readCache<CachedRecord>(`${RECORD_PREFIX}${rorId}`);
+  /** `fresh` asks ROR even with a copy cached, still within the pause and a failure's back-off. */
+  async getRecord(rorId: string, { fresh = false } = {}): Promise<Result<RorRecord>> {
+    const cached = fresh
+      ? undefined
+      : await this.readCache<CachedRecord>(`${RECORD_PREFIX}${rorId}`);
     if (cached) {
       return this.found(cached.record, rorId);
     }
@@ -207,6 +210,16 @@ export class RorOrganizationsService {
       });
       await this.writeCache(`${RECORD_FAILED_PREFIX}${rorId}`, true, FAILURE_TTL_MS);
       return failure(this.unavailable());
+    }
+  }
+
+  /** For a list shown from a search that a fresh read has proved stale. */
+  async forgetSearches(): Promise<void> {
+    // The store offers no listing or prefix delete, so all of ROR's entries go; it holds no others.
+    try {
+      await this.cache.clear();
+    } catch (error) {
+      this.logger.warn({ msg: "Cache clear failed", error: describe(error).error });
     }
   }
 

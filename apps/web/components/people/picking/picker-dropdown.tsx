@@ -3,12 +3,13 @@
 import { Building2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
+import { useCallback } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { PopoverContent } from "@repo/ui/components/popover";
-import { cn } from "@repo/ui/lib/utils";
+import { cn, cva } from "@repo/ui/lib/utils";
 
 import { NameLine, PersonIdentity } from "../person-identity";
 import type { PickerRow } from "./picking-rule";
@@ -33,7 +34,45 @@ type PickerDropdownProps<V> = Omit<ComponentProps<typeof PopoverContent>, "child
   extraRow?: ReactNode;
   /** Said under the rows, or in place of nothing found, when there is no extra row. */
   note?: string;
+  /** Makes the rows a list a box points into, as a combobox's suggestions are. */
+  listbox?: { id: string; label: string };
+  /** The row the box's keys are on: drawn as hovered and scrolled into view. */
+  highlightedKey?: string | null;
 };
+
+/** The id of a row of a `listbox` dropdown, which the box names as its active one. */
+export function pickerOptionId(listboxId: string, key: string): string {
+  return `${listboxId}-option-${key}`;
+}
+
+const dropdownVariants = cva(
+  "max-h-[300px] w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw_-_2rem))] max-w-[calc(100vw_-_2rem)]",
+  {
+    variants: {
+      // A footer stays in view, so only the list above it scrolls.
+      withFooter: {
+        true: "flex flex-col overflow-hidden",
+        false: "overflow-y-auto",
+      },
+    },
+    defaultVariants: { withFooter: false },
+  },
+);
+
+// The Button base is nowrap, and a row's badges and reasons have to wrap.
+const rowVariants = cva(
+  "hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left disabled:opacity-60",
+  {
+    variants: {
+      // As the row looks under the pointer, the ghost button's dark hover included.
+      highlighted: {
+        true: "bg-muted text-accent-foreground dark:bg-accent/50",
+        false: "",
+      },
+    },
+    defaultVariants: { highlighted: false },
+  },
+);
 
 /** A picker's dropdown: the popover sized to its box, and the list for what was typed. */
 export function PickerDropdown<V>({
@@ -50,9 +89,14 @@ export function PickerDropdown<V>({
   emptyMessage,
   extraRow,
   note,
+  listbox,
+  highlightedKey,
   ...props
 }: PickerDropdownProps<V>) {
   const { t } = useTranslation();
+  const scrollIntoView = useCallback((row: HTMLButtonElement | null) => {
+    row?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const list = () => {
     if (!browsable && term.trim().length < 2) {
@@ -87,21 +131,34 @@ export function PickerDropdown<V>({
       );
     }
     return (
-      <div className="py-2">
-        {rows.map((row) => (
-          <Button
-            key={row.key}
-            type="button"
-            variant="ghost"
-            disabled={disabled || row.unavailableReason !== null}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onPick(row.value)}
-            // The Button base is nowrap, and a row's badges and reasons have to wrap.
-            className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left disabled:opacity-60"
-          >
-            <RowBody row={row} />
-          </Button>
-        ))}
+      <div
+        className="py-2"
+        {...(listbox ? { role: "listbox", id: listbox.id, "aria-label": listbox.label } : {})}
+      >
+        {rows.map((row) => {
+          const highlighted = highlightedKey != null && row.key === highlightedKey;
+          return (
+            <Button
+              key={row.key}
+              ref={highlighted ? scrollIntoView : undefined}
+              type="button"
+              variant="ghost"
+              disabled={disabled || row.unavailableReason !== null}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onPick(row.value)}
+              className={rowVariants({ highlighted })}
+              {...(listbox
+                ? {
+                    role: "option",
+                    id: pickerOptionId(listbox.id, row.key),
+                    "aria-selected": highlighted,
+                  }
+                : {})}
+            >
+              <RowBody row={row} />
+            </Button>
+          );
+        })}
         {extraRow ? (
           <div className="border-border border-t">{extraRow}</div>
         ) : note ? (
@@ -114,12 +171,7 @@ export function PickerDropdown<V>({
   return (
     <PopoverContent
       align="start"
-      className={cn(
-        "max-h-[300px] w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw_-_2rem))] max-w-[calc(100vw_-_2rem)]",
-        footer ? "flex flex-col overflow-hidden" : "overflow-y-auto",
-        "p-0",
-        className,
-      )}
+      className={cn(dropdownVariants({ withFooter: !!footer }), "p-0", className)}
       onOpenAutoFocus={(e) => e.preventDefault()}
       // The opening focus reaches the outside listener, and an anchor has no trigger exemption.
       onInteractOutside={(event) => {

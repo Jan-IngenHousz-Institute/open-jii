@@ -68,7 +68,7 @@ describe("UserController affiliation from ROR", () => {
       .expect(StatusCodes.CREATED);
 
   const offer = (record: RorRecord = RECORD) =>
-    vi.spyOn(port, "getOrganization").mockResolvedValue(success(record));
+    vi.spyOn(port, "readOrganizationAfresh").mockResolvedValue(success(record));
 
   const pick = (id: string = userId, body: Record<string, unknown> = {}) =>
     testApp
@@ -182,7 +182,7 @@ describe("UserController affiliation from ROR", () => {
     });
 
     it("answers 503 when ROR cannot be reached and writes nothing", async () => {
-      vi.spyOn(port, "getOrganization").mockResolvedValue(
+      vi.spyOn(port, "readOrganizationAfresh").mockResolvedValue(
         failure(AppError.unavailable("ROR could not be reached", "ROR_UNAVAILABLE")),
       );
 

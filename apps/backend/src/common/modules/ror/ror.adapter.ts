@@ -17,4 +17,12 @@ export class RorAdapter {
   getOrganization(rorId: string): Promise<Result<RorRecord>> {
     return this.organizationsService.getRecord(rorId);
   }
+
+  readOrganizationAfresh(rorId: string): Promise<Result<RorRecord>> {
+    return this.organizationsService.getRecord(rorId, { fresh: true });
+  }
+
+  forgetCachedSearches(): Promise<void> {
+    return this.organizationsService.forgetSearches();
+  }
 }

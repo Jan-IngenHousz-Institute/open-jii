@@ -10,6 +10,11 @@ export function isRorRecordChanged(error: unknown): boolean {
   return parseApiError(error)?.code === "ROR_RECORD_CHANGED";
 }
 
+/** A pick's refusal for a record ROR now marks inactive or withdrawn. */
+export function isRorRecordNotActive(error: unknown): boolean {
+  return parseApiError(error)?.code === "ROR_RECORD_NOT_ACTIVE";
+}
+
 /** A pick's refusal when the affiliation was saved elsewhere since the editor opened. */
 export function isAffiliationChanged(error: unknown): boolean {
   return parseApiError(error)?.code === "AFFILIATION_CHANGED";

@@ -1,6 +1,7 @@
 import {
   isAffiliationChanged,
   isRorRecordChanged,
+  isRorRecordNotActive,
   isRorUnavailable,
 } from "@/hooks/organization/ror-error";
 import { orpc } from "@/lib/orpc";
@@ -22,8 +23,9 @@ export function useSetAffiliationFromRor() {
       },
       onError: (error) => {
         const changed = isRorRecordChanged(error);
-        // The list showed a name ROR no longer holds, so it is asked again.
-        if (changed) {
+        // The list showed a name ROR no longer holds, or a record it no longer lists, so it is
+        // asked again.
+        if (changed || isRorRecordNotActive(error)) {
           void queryClient.invalidateQueries({
             queryKey: orpc.organizations.searchRorOrganizations.key(),
           });

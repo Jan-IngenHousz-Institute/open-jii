@@ -113,8 +113,9 @@ async function renderField({
 type Rendered = Awaited<ReturnType<typeof renderField>>;
 
 /** The dropdown, rendered in a portal outside the field. */
-const dropdown = () => screen.getByRole("dialog", { name: "" });
-const box = ({ field }: Rendered) => field.getByRole("textbox", { name: LABEL });
+const SUGGESTIONS = "settings.ProfileInformationCard.affiliationSuggestions";
+const dropdown = () => screen.getByRole("dialog", { name: SUGGESTIONS });
+const box = ({ field }: Rendered) => field.getByRole("combobox", { name: LABEL });
 const line = ({ field }: Rendered) => field.getByRole("button", { name: new RegExp(LABEL) });
 
 async function openAndType(rendered: Rendered, text: string) {
@@ -210,9 +211,9 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
 
-    const knust = await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    const knust = await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
     expect(knust).toHaveTextContent("Kumasi, Ghana");
-    expect(within(dropdown()).getByRole("button", { name: /Kabwe, Zambia/ })).toBeVisible();
+    expect(within(dropdown()).getByRole("option", { name: /Kabwe, Zambia/ })).toBeVisible();
   });
 
   it("saves a picked record with its identifier and the name shown, and closes", async () => {
@@ -221,7 +222,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() => expect(rendered.pick.callCount).toBe(1));
@@ -232,7 +233,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
       expectedAffiliationRor: null,
     });
     expect(rendered.profileSave.callCount).toBe(0);
-    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
   });
 
   it("sends the stored identifier with the affiliation it was saved with", async () => {
@@ -241,7 +242,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() => expect(rendered.pick.callCount).toBe(1));
@@ -255,7 +256,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     offer();
     const rendered = await renderField();
     await openAndType(rendered, "kwame nkr");
-    const row = await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    const row = await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
 
     // An import in another tab, which the page's next read of the profile shows.
     server.mount(contract.users.getUserProfile, {
@@ -278,7 +279,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() =>
@@ -301,7 +302,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     });
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
     await waitFor(() =>
       expect(vi.mocked(toast)).toHaveBeenCalledWith({
@@ -315,7 +316,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
       body: { affiliation: NAME, affiliationRor: "00cb23x68" },
     });
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() => expect(second.callCount).toBe(1));
@@ -323,14 +324,14 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
       expectedAffiliation: "Wageningen University & Research",
       expectedAffiliationRor: "04qw24q55",
     });
-    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
   });
 
   it("closes onto the new affiliation with its chip, the line keeping focus, when the profile answers late", async () => {
     offer();
     const rendered = await renderField();
     await openAndType(rendered, "kwame nkr");
-    const row = await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    const row = await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
     // The refreshed profile takes a while to answer, as it can on a slow connection.
     server.mount(contract.users.getUserProfile, {
       body: profile(NAME, "00cb23x68"),
@@ -338,7 +339,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     });
 
     await rendered.user.click(row);
-    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull(), {
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull(), {
       timeout: 3000,
     });
 
@@ -357,7 +358,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() => expect(box(rendered)).toBeEnabled());
@@ -383,13 +384,13 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     const rendered = await renderField();
 
     await openAndType(rendered, "kwame nkr");
-    await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
     await save(rendered);
 
     await waitFor(() => expect(rendered.profileSave.callCount).toBe(1));
     expect(rendered.profileSave.body).toEqual({ affiliation: "kwame nkr" });
     expect(rendered.pick.callCount).toBe(0);
-    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
   });
 
   it("clears the affiliation when the box is emptied and saved", async () => {
@@ -424,11 +425,11 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     const rendered = await renderField();
 
     await openAndType(rendered, STORED);
-    await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
     expect(within(dropdown()).queryByRole("button", { name: new RegExp(USE_TYPED) })).toBeNull();
     await rendered.user.keyboard("{Enter}");
 
-    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
     expect(rendered.profileSave.callCount).toBe(0);
     expect(rendered.pick.callCount).toBe(0);
   });
@@ -442,12 +443,12 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     const rendered = await renderField();
 
     await openAndType(rendered, "Nyankpala Farmers' Research Group");
-    await within(dropdown()).findByRole("button", { name: /Farmers group 9/ }, FIND);
+    await within(dropdown()).findByRole("option", { name: /Farmers group 9/ }, FIND);
     const typed = within(dropdown()).getByRole("button", { name: new RegExp(USE_TYPED) });
     const list = dropdown().querySelector<HTMLElement>("[data-picker-list]");
     if (!list) throw new Error("The dropdown has no scrolling list");
 
-    expect(within(list).getAllByRole("button", { name: /Farmers group/ })).toHaveLength(10);
+    expect(within(list).getAllByRole("option", { name: /Farmers group/ })).toHaveLength(10);
     expect(list).toHaveClass("overflow-y-auto");
     expect(list.contains(typed)).toBe(false);
   });
@@ -524,7 +525,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "xx");
 
-    const row = await within(dropdown()).findByRole("button", { name: /x{201}/ }, FIND);
+    const row = await within(dropdown()).findByRole("option", { name: /x{201}/ }, FIND);
     expect(row).toBeDisabled();
     expect(row).toHaveTextContent("settings.ProfileInformationCard.affiliationTooLongForOpenJii");
   });
@@ -534,15 +535,15 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     const rendered = await renderField();
 
     await openAndType(rendered, "kwame nkr");
-    await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+    await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
     await rendered.user.keyboard("{Escape}");
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: SUGGESTIONS })).toBeNull());
     expect(box(rendered)).toHaveValue("kwame nkr");
 
     await rendered.user.keyboard("{Escape}");
 
-    expect(rendered.field.queryByRole("textbox")).toBeNull();
+    expect(rendered.field.queryByRole("combobox")).toBeNull();
     expect(rendered.profileSave.callCount).toBe(0);
   });
 
@@ -553,11 +554,11 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
 
     await waitFor(() => expect(box(rendered)).toBeDisabled());
-    expect(within(dropdown()).getByRole("button", { name: /Kabwe, Zambia/ })).toBeDisabled();
+    expect(within(dropdown()).getByRole("option", { name: /Kabwe, Zambia/ })).toBeDisabled();
     expect(within(dropdown()).getByRole("button", { name: new RegExp(USE_TYPED) })).toBeDisabled();
     expect(rendered.field.getByRole("button", { name: "settings.save" })).toBeDisabled();
     expect(rendered.field.getByRole("button", { name: "settings.cancel" })).toBeDisabled();
@@ -570,7 +571,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await openAndType(rendered, "kwame nkr");
     await rendered.user.click(
-      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+      await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND),
     );
     await waitFor(() => expect(box(rendered)).toBeDisabled());
     // A browser takes focus from a box that is turned off; here it goes somewhere outside.
@@ -590,7 +591,198 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     await openAndType(rendered, "Somewhere else");
     await rendered.user.click(document.body);
 
-    expect(rendered.field.queryByRole("textbox")).toBeNull();
+    expect(rendered.field.queryByRole("combobox")).toBeNull();
     expect(rendered.profileSave.callCount).toBe(0);
+  });
+
+  it("after a pick refused for a record ROR renamed, lists the new name and saves a pick of it", async () => {
+    const RENAMED = "Kwame Nkrumah University of Science & Technology (KNUST)";
+    offer([KNUST]);
+    const rendered = await renderField();
+    await openAndType(rendered, "kwame nkr");
+    const oldRow = await within(dropdown()).findByRole("option", { name: new RegExp(NAME) }, FIND);
+    server.mount(contract.users.setAffiliationFromRor, {
+      status: 409,
+      body: {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "ROR record 00cb23x68 has changed: name",
+        data: { code: "ROR_RECORD_CHANGED" },
+      },
+    });
+    // What ROR answers when the search is asked again.
+    const searchedAgain = offer([{ ...KNUST, name: RENAMED }]);
+
+    await rendered.user.click(oldRow);
+
+    const newRow = await within(dropdown()).findByRole("option", { name: /\(KNUST\)/ }, FIND);
+    expect(searchedAgain.callCount).toBeGreaterThan(0);
+    expect(within(dropdown()).queryByRole("option", { name: new RegExp(`^${NAME}`) })).toBeNull();
+    const saved = server.mount(contract.users.setAffiliationFromRor, {
+      body: { affiliation: RENAMED, affiliationRor: "00cb23x68" },
+    });
+    await rendered.user.click(newRow);
+
+    await waitFor(() => expect(saved.callCount).toBe(1));
+    expect(saved.body).toMatchObject({ rorId: "00cb23x68", shownName: RENAMED });
+    await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
+  });
+
+  it("after a pick refused for a record ROR no longer lists as active, drops it from the open list", async () => {
+    offer([KABWE, KNUST]);
+    const rendered = await renderField();
+    await openAndType(rendered, "kwame nkr");
+    const withdrawn = await within(dropdown()).findByRole(
+      "option",
+      { name: new RegExp(NAME) },
+      FIND,
+    );
+    server.mount(contract.users.setAffiliationFromRor, {
+      status: 400,
+      body: {
+        defined: false,
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "ROR record 00cb23x68 is withdrawn, not active",
+        data: { code: "ROR_RECORD_NOT_ACTIVE" },
+      },
+    });
+    // What ROR answers when the search is asked again.
+    const searchedAgain = offer([KABWE]);
+
+    await rendered.user.click(withdrawn);
+
+    await waitFor(() =>
+      expect(within(dropdown()).queryByRole("option", { name: new RegExp(NAME) })).toBeNull(),
+    );
+    expect(searchedAgain.callCount).toBeGreaterThan(0);
+    expect(within(dropdown()).getByRole("option", { name: /Kabwe, Zambia/ })).toBeVisible();
+    expect(box(rendered)).toHaveValue("kwame nkr");
+  });
+
+  describe("from the keyboard alone", () => {
+    const TOO_LONG = createRorOrganization({ rorId: "0aaaaaa00", name: "x".repeat(201) });
+
+    /** Opens the editor from the line with Enter, on an empty affiliation, and types. */
+    async function typeWithKeys(organizations = [KABWE, KNUST]) {
+      offer(organizations);
+      const rendered = await renderField({ value: null });
+      line(rendered).focus();
+      await rendered.user.keyboard("{Enter}");
+      await rendered.user.keyboard("kwame nkr");
+      await within(dropdown()).findAllByRole("option", {}, FIND);
+      return rendered;
+    }
+
+    const highlighted = () =>
+      within(dropdown()).queryByRole("option", { selected: true })?.textContent ?? null;
+
+    it("picks the first row with Arrow Down and Enter, sending its record and the pair the editor opened on", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}{Enter}");
+
+      await waitFor(() => expect(rendered.pick.callCount).toBe(1));
+      expect(rendered.pick.body).toEqual({
+        rorId: "02ykdz073",
+        shownName: "Kwame Nkrumah University",
+        expectedAffiliation: null,
+        expectedAffiliationRor: null,
+      });
+      expect(rendered.profileSave.callCount).toBe(0);
+      await waitFor(() => expect(rendered.field.queryByRole("combobox")).toBeNull());
+      await waitFor(() => expect(line(rendered)).toHaveFocus());
+    });
+
+    it("picks the second row with Arrow Down twice", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+      await waitFor(() => expect(rendered.pick.callCount).toBe(1));
+      expect(rendered.pick.body).toMatchObject({ rorId: "00cb23x68", shownName: NAME });
+    });
+
+    it("skips a greyed row", async () => {
+      const rendered = await typeWithKeys([TOO_LONG, KNUST]);
+
+      await rendered.user.keyboard("{ArrowDown}");
+
+      expect(highlighted()).toMatch(new RegExp(NAME));
+    });
+
+    it("keeps the focus in the box, which points at the highlighted row of a named list", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}");
+
+      const option = within(dropdown()).getByRole("option", { selected: true });
+      const list = within(dropdown()).getByRole("listbox", { name: SUGGESTIONS });
+      expect(box(rendered)).toHaveFocus();
+      expect(box(rendered)).toHaveAttribute("aria-expanded", "true");
+      expect(box(rendered)).toHaveAttribute("aria-controls", list.id);
+      expect(box(rendered)).toHaveAttribute("aria-activedescendant", option.id);
+      expect(list).toContainElement(option);
+      expect(option).toHaveClass("bg-muted");
+      expect(option.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("saves the typed text with Enter after Arrow Up from the first row", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}{ArrowUp}");
+      expect(highlighted()).toBeNull();
+      expect(box(rendered)).not.toHaveAttribute("aria-activedescendant");
+      await rendered.user.keyboard("{Enter}");
+
+      await waitFor(() => expect(rendered.profileSave.callCount).toBe(1));
+      expect(rendered.profileSave.body).toEqual({ affiliation: "kwame nkr" });
+      expect(rendered.pick.callCount).toBe(0);
+    });
+
+    it("saves the typed text with Enter after typing moved off the highlight", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}u");
+      // The same rows come back for the longer text, so only typing can have moved the highlight.
+      await waitFor(() => expect(rendered.field.getByRole("combobox")).toHaveValue("kwame nkru"));
+      await within(dropdown()).findAllByRole("option", {}, FIND);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(await within(dropdown()).findAllByRole("option", {}, FIND)).toHaveLength(2);
+      expect(highlighted()).toBeNull();
+      await rendered.user.keyboard("{Enter}");
+
+      await waitFor(() => expect(rendered.profileSave.callCount).toBe(1));
+      expect(rendered.profileSave.body).toEqual({ affiliation: "kwame nkru" });
+      expect(rendered.pick.callCount).toBe(0);
+    });
+
+    it("clears the highlight with Escape, and Arrow Down opens the list again with none", async () => {
+      const rendered = await typeWithKeys();
+
+      await rendered.user.keyboard("{ArrowDown}{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: SUGGESTIONS })).toBeNull());
+      expect(box(rendered)).toHaveAttribute("aria-expanded", "false");
+      await rendered.user.keyboard("{ArrowDown}");
+
+      expect(await within(dropdown()).findAllByRole("option", {}, FIND)).toHaveLength(2);
+      expect(highlighted()).toBeNull();
+      await rendered.user.keyboard("{Enter}");
+      await waitFor(() => expect(rendered.profileSave.callCount).toBe(1));
+      expect(rendered.pick.callCount).toBe(0);
+    });
+
+    it("does nothing more while a pick runs", async () => {
+      const rendered = await typeWithKeys();
+      const held = server.mount(contract.users.setAffiliationFromRor, { delay: "infinite" });
+
+      await rendered.user.keyboard("{ArrowDown}{Enter}");
+      await waitFor(() => expect(box(rendered)).toBeDisabled());
+      await rendered.user.keyboard("{ArrowDown}{Enter}");
+
+      expect(held.callCount).toBe(1);
+      expect(rendered.profileSave.callCount).toBe(0);
+    });
   });
 });

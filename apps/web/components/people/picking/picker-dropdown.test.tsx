@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 
-import { PickerDropdown, PickerExtraRow } from "./picker-dropdown";
+import { PickerDropdown, PickerExtraRow, pickerOptionId } from "./picker-dropdown";
 
 const idle = { isLoading: false, isError: false, onRetry: vi.fn() };
 
@@ -159,6 +159,43 @@ describe("<PickerDropdown />", () => {
       expect(inDropdown().getByRole("button", { name: /Too long for openJII/ })).toBeDisabled();
       await userEvent.click(inDropdown().getByRole("button", { name: /KNUST/ }));
       expect(onPick).toHaveBeenCalledWith("a");
+    });
+
+    it("adds no list role, row ids or highlight unless asked", () => {
+      render(<Harness rows={[createPickerRow({ key: "a", label: "KNUST" })]} />);
+
+      expect(
+        dropdown().querySelector("[role=listbox], [role=option], [aria-selected], [id]"),
+      ).toBeNull();
+      expect(inDropdown().getByRole("button", { name: /KNUST/ }).className).not.toMatch(
+        /(^|\s)bg-muted(\s|$)/,
+      );
+    });
+
+    it("makes the rows options of a named list, the highlighted one selected, drawn as hovered and brought into view", () => {
+      const rows = [
+        createPickerRow({ key: "a", label: "KNUST" }),
+        createPickerRow({ key: "b", label: "Kabwe" }),
+      ];
+      const { rerender } = render(
+        <Harness rows={rows} listbox={{ id: "list", label: "Organizations" }} />,
+      );
+
+      const list = inDropdown().getByRole("listbox", { name: "Organizations" });
+      expect(list).toHaveAttribute("id", "list");
+      expect(within(list).getAllByRole("option")).toHaveLength(2);
+      expect(within(list).queryByRole("option", { selected: true })).toBeNull();
+
+      rerender(
+        <Harness rows={rows} listbox={{ id: "list", label: "Organizations" }} highlightedKey="b" />,
+      );
+
+      const option = within(list).getByRole("option", { selected: true });
+      expect(option).toHaveAttribute("id", pickerOptionId("list", "b"));
+      expect(option).toHaveTextContent("Kabwe");
+      expect(option).toHaveClass("bg-muted");
+      expect(option.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+      expect(within(list).getByRole("option", { name: /KNUST/ })).not.toHaveClass("bg-muted");
     });
 
     it("turns every row off while disabled", () => {

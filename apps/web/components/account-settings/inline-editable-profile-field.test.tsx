@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { BriefcaseBusiness } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { zProfilePosition } from "@repo/api/domains/user/user.schema";
 import { PopoverContent } from "@repo/ui/components/popover";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
+import type { FieldSuggestions } from "./inline-editable-profile-field";
 
 function renderField(
   overrides: Partial<React.ComponentProps<typeof InlineEditableProfileField>> = {},
@@ -529,14 +530,125 @@ describe("InlineEditableProfileField with suggestions", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it("makes the box a combobox that says whether its list is open", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+
+    expect(screen.getByRole("combobox", { name: "Position" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(box()).toHaveAttribute("aria-autocomplete", "list");
+    await user.type(box(), "s");
+    expect(box()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the list again with Arrow Down while the box holds text", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.type(box(), "s");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(list()).toBeNull());
+
+    await user.keyboard("{ArrowDown}");
+
+    expect(openList()).toBeVisible();
+    expect(box()).toHaveFocus();
+  });
+
+  describe("connected to the box", () => {
+    /** A list that takes Enter, and names a list and a row for the box. */
+    function Connected({ editor, heard }: { editor: FieldSuggestions; heard: string[] }) {
+      const { setBox } = editor;
+      useEffect(() => {
+        setBox({
+          onKeyDown: (event) => {
+            heard.push(event.key);
+            if (event.key === "Enter") event.preventDefault();
+          },
+          controls: "the-list",
+          activeDescendant: "the-row",
+        });
+        return () => setBox(null);
+      }, [setBox, heard]);
+      return (
+        <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+          <p>list</p>
+        </PopoverContent>
+      );
+    }
+
+    function connect() {
+      const heard: string[] = [];
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(
+        <InlineEditableProfileField
+          label="Affiliation"
+          value="KNUST"
+          emptyValue="Add your affiliation"
+          onSave={onSave}
+          suggestions={(editor) => <Connected editor={editor} heard={heard} />}
+        />,
+      );
+      return { heard, onSave, user: userEvent.setup() };
+    }
+
+    it("hears the box's keys first while the list is open, and a key it takes the field leaves", async () => {
+      const { heard, onSave, user } = connect();
+      await user.click(screen.getByRole("button", { name: /KNUST/ }));
+      await user.type(screen.getByRole("combobox"), "s");
+
+      await user.keyboard("{ArrowDown}{Enter}");
+
+      // The "s" that opened the list came before it was open.
+      expect(heard).toEqual(["ArrowDown", "Enter"]);
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByRole("combobox")).toHaveValue("KNUSTs");
+    });
+
+    it("points the box at the list and its row only while the list is open", async () => {
+      const { heard, user } = connect();
+      await user.click(screen.getByRole("button", { name: /KNUST/ }));
+      const combobox = screen.getByRole("combobox");
+      expect(combobox).not.toHaveAttribute("aria-controls");
+      expect(combobox).not.toHaveAttribute("aria-activedescendant");
+
+      await user.type(combobox, "s");
+
+      expect(combobox).toHaveAttribute("aria-controls", "the-list");
+      expect(combobox).toHaveAttribute("aria-activedescendant", "the-row");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(list()).toBeNull());
+      expect(combobox).not.toHaveAttribute("aria-activedescendant");
+      heard.length = 0;
+      await user.keyboard("{Enter}");
+      expect(heard).toEqual([]);
+    });
+
+    it("hears nothing an input method is composing", async () => {
+      const { heard, user } = connect();
+      await user.click(screen.getByRole("button", { name: /KNUST/ }));
+      await user.type(screen.getByRole("combobox"), "s");
+      heard.length = 0;
+
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", isComposing: true });
+
+      expect(heard).toEqual([]);
+    });
+  });
+
   it("has no list without the prop", async () => {
     const user = userEvent.setup();
     renderField({ value: "Loves plants" });
 
     await user.click(screen.getByRole("button"));
     await user.type(screen.getByRole("textbox"), "s");
+    await user.keyboard("{ArrowDown}");
 
     expect(list()).toBeNull();
+    for (const attribute of ["role", "aria-expanded", "aria-autocomplete", "aria-controls"]) {
+      expect(screen.getByRole("textbox")).not.toHaveAttribute(attribute);
+    }
   });
 });
 
