@@ -170,6 +170,29 @@ describe("CalibrationRunComparison", () => {
       expect(compare(runs).block).toBe("gain");
     });
 
+    it("starts on the first block that holds a coefficient on screen, past one every run skipped", () => {
+      const skippedGain = createCalibrationDefinitionRun({
+        blocks: {
+          par: { status: "computed", coefficients: { slope: 0.96 }, r2: 0.99 },
+          gain: { status: "skipped", coefficients: null, r2: null },
+        },
+      });
+
+      expect(compare([skippedGain]).block).toBe("par");
+    });
+
+    it("falls back to the first block when no block holds a coefficient", () => {
+      const allSkipped = createCalibrationDefinitionRun({
+        status: "compute_failed",
+        blocks: {
+          par: { status: "rejected", coefficients: null, r2: 0.4 },
+          gain: { status: "skipped", coefficients: null, r2: null },
+        },
+      });
+
+      expect(compare([allSkipped]).block).toBe("gain");
+    });
+
     it("draws one line per device, oldest point first", () => {
       const series = compare(runs, { block: "par" }).series("slope");
 

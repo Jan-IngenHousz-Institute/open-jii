@@ -68,16 +68,14 @@ export class CalibrationRunComparison {
     private readonly tCommon: Translate,
     private readonly locale: string,
   ) {
-    this.blocks = [...new Set(allRuns.flatMap((run) => Object.keys(run.blocks ?? {})))].sort();
-    this.block =
-      choices.block !== undefined && this.blocks.includes(choices.block)
-        ? choices.block
-        : this.blocks.at(0);
-
     this.testRunCount = allRuns.filter((run) => CalibrationRunComparison.isTestRun(run)).length;
     this.runs = choices.showTestRuns
       ? allRuns
       : allRuns.filter((run) => !CalibrationRunComparison.isTestRun(run));
+
+    this.blocks = [...new Set(allRuns.flatMap((run) => Object.keys(run.blocks ?? {})))].sort();
+    const isChosenBlockListed = choices.block !== undefined && this.blocks.includes(choices.block);
+    this.block = isChosenBlockListed ? choices.block : this.firstBlockWithCoefficients();
 
     const coefficientValues = this.runs.flatMap((run) =>
       Object.entries(this.blockOf(run)?.coefficients ?? {}),
@@ -227,6 +225,14 @@ export class CalibrationRunComparison {
         .replace(/^-+|-+$/g, "") || "untitled";
 
     return `${slug}-${format(exportedAt, "yyyy-MM-dd")}.csv`;
+  }
+
+  /** A block every run on screen skipped has nothing to plot or list, so it is not where the tab opens. */
+  private firstBlockWithCoefficients(): string | undefined {
+    const hasCoefficients = (block: string) =>
+      this.runs.some((run) => run.blocks?.[block]?.coefficients != null);
+
+    return this.blocks.find(hasCoefficients) ?? this.blocks.at(0);
   }
 
   private blockOf(run: CalibrationDefinitionRun): CalibrationRunBlockSummary | undefined {
