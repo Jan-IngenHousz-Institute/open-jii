@@ -1,4 +1,7 @@
-/** Part of a reply, which the unit prints once it has spent `afterMs` producing it. */
+/**
+ * Part of a reply, which the unit prints once it has spent `afterMs` producing it. Text on the
+ * bench is bytes, one character per byte.
+ */
 export interface ReplySegment {
   afterMs: number;
   text: string;

@@ -1,8 +1,11 @@
-/** What the page side of the bench asks of the Node side. */
+/**
+ * What the page side of the bench asks of the Node side. Bytes cross between the two as
+ * strings of one character per byte, so a binary frame arrives as it was written.
+ */
 export interface SerialHost {
   /** The unit the spec chose for this request, or null when it chose none. */
   requestPort(): Promise<string | null>;
-  write(portId: string, text: string): Promise<void>;
+  write(portId: string, bytes: string): Promise<void>;
 }
 
 export interface SimulatedPort extends EventTarget {
@@ -30,8 +33,6 @@ export interface SerialStandIn {
  * into the page, so its body may reference nothing outside itself.
  */
 export function createSerialStandIn(host: SerialHost): SerialStandIn {
-  const encoder = new TextEncoder();
-
   class StandInPort extends EventTarget implements SimulatedPort {
     readable: ReadableStream<Uint8Array> | null = null;
     writable: WritableStream<Uint8Array> | null = null;
@@ -51,7 +52,6 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
         return Promise.reject(new DOMException("The port is already open.", "InvalidStateError"));
       }
 
-      const decoder = new TextDecoder();
       this.readable = new ReadableStream<Uint8Array>({
         start: (controller) => {
           this.controller = controller;
@@ -61,7 +61,8 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
         start: (controller) => {
           this.writer = controller;
         },
-        write: (chunk) => host.write(this.portId, decoder.decode(chunk, { stream: true })),
+        write: (chunk) =>
+          host.write(this.portId, Array.from(chunk, (byte) => String.fromCharCode(byte)).join("")),
       });
       return Promise.resolve();
     }
@@ -83,7 +84,7 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
     }
 
     receive(chunk: string): void {
-      this.controller?.enqueue(encoder.encode(chunk));
+      this.controller?.enqueue(Uint8Array.from(chunk, (byte) => byte.charCodeAt(0)));
     }
 
     lose(): void {
@@ -148,7 +149,7 @@ export function serialStandInScript(): string {
   return `(() => {
   const standIn = (${createSerialStandIn.toString()})({
     requestPort: () => window.serialBenchRequestPort(),
-    write: (portId, text) => window.serialBenchWrite(portId, text),
+    write: (portId, bytes) => window.serialBenchWrite(portId, bytes),
   });
   window.serialBench = standIn;
   Object.defineProperty(Navigator.prototype, "serial", {

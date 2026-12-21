@@ -140,6 +140,33 @@ describe("the simulated serial ports", () => {
     expect(bench.failedDeliveries).toEqual(["shouter: Execution context was destroyed"]);
   });
 
+  it("carries bytes above 127 both ways as they were written, one character per byte", async () => {
+    const { bench, serial } = wiredBench();
+    bench.plug({
+      id: "framer",
+      receive: (bytes) => [{ afterMs: 0, text: `\xa1${bytes}\xf0` }],
+    });
+    bench.choose("framer");
+    const port = await serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    if (port.readable === null || port.writable === null) {
+      throw new Error("The port is not open");
+    }
+
+    const writer = port.writable.getWriter();
+    await writer.write(Uint8Array.of(0xa0, 0x23, 0, 0, 0, 0, 0, 0, 0xff));
+    writer.releaseLock();
+    const reader = port.readable.getReader();
+    const received: number[] = [];
+    while (received.length < 11) {
+      const { value } = await reader.read();
+      received.push(...(value ?? []));
+    }
+
+    expect(bench.written("framer")).toBe("\xa0\x23\0\0\0\0\0\0\xff");
+    expect(received).toEqual([0xa1, 0xa0, 0x23, 0, 0, 0, 0, 0, 0, 0xff, 0xf0]);
+  });
+
   it("keeps the reason a unit could not answer, and still throws it", () => {
     const { bench } = wiredBench();
     bench.plug({
