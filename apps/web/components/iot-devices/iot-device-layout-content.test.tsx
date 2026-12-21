@@ -3,6 +3,8 @@ import { render, screen } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+
 import { IotDeviceLayoutContent } from "./iot-device-layout-content";
 
 beforeEach(() => {
@@ -32,4 +34,25 @@ describe("IotDeviceLayoutContent", () => {
     );
     expect(screen.getByText("tab body")).toBeInTheDocument();
   });
+
+  it.each([
+    ["minipar", false],
+    ["multispeq", false],
+    ["ambyte", true],
+    ["generic", true],
+  ] satisfies [IotDevice["deviceType"], boolean][])(
+    "offers a %s the Credentials tab: %s",
+    (deviceType, hasCredentialsTab) => {
+      render(
+        <IotDeviceLayoutContent deviceId="device-1" device={createIotDeviceDetail({ deviceType })}>
+          <p>tab body</p>
+        </IotDeviceLayoutContent>,
+      );
+
+      const credentialsTab = screen.queryByRole("tab", {
+        name: "iot.devices.detailTabs.credentials",
+      });
+      expect(credentialsTab !== null).toBe(hasCredentialsTab);
+    },
+  );
 });
