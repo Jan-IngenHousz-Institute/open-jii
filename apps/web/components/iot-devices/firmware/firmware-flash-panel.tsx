@@ -2,10 +2,11 @@
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { flashChoice, isFlashableAmbitRelease, newerFirmwareVersion } from "@/util/firmware-family";
-import { Zap } from "lucide-react";
+import { Usb, Zap } from "lucide-react";
 import { useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
@@ -24,7 +25,12 @@ interface FirmwareFlashPanelProps {
   reportedVersion: string | null;
 }
 
-/** Flashes an Ambit release onto this device's unit, plugged into the bench computer. */
+type ReadyState = Extract<BenchFlashState, { kind: "ready" }>;
+
+/**
+ * Flashes an Ambit release onto this device's unit, plugged into the bench computer. The unit is
+ * asked which firmware it runs before a release is offered.
+ */
 export function FirmwareFlashPanel({
   deviceId,
   serialNumber,
@@ -33,14 +39,17 @@ export function FirmwareFlashPanel({
 }: FirmwareFlashPanelProps) {
   const { t } = useTranslation("iot");
   const { serial: hasSerial } = useIotBrowserSupport("ambit");
-  const { state, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber });
+  const { state, connect, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber });
   const { data: flashes } = useDeviceActions(deviceId, "flash", 1);
   const [pickedTag, setPickedTag] = useState<string | null>(null);
 
   // A unit flashed at the bench reports nothing over the network until it is deployed.
   const lastFlashed =
     flashes?.items.find((entry) => entry.outcome === "succeeded")?.written.version ?? null;
-  const running = newerFirmwareVersion(reportedVersion, lastFlashed);
+  const knownVersion = newerFirmwareVersion(reportedVersion, lastFlashed);
+  const unitVersion = state.kind === "ready" ? state.reported : null;
+  // The platform's versions stand in only when the unit names none.
+  const running = unitVersion ?? knownVersion;
 
   const flashable = releases.filter(isFlashableAmbitRelease);
   const newestStable = flashable.find(
@@ -51,18 +60,36 @@ export function FirmwareFlashPanel({
   );
   const choice = picked === undefined ? undefined : flashChoice(picked.version, running);
 
-  const isBusy = state.kind === "choosingPort" || state.kind === "running";
+  const isBusy =
+    state.kind === "choosingPort" || state.kind === "readingUnit" || state.kind === "running";
   const isRefused = choice === "older";
-  const canFlash = hasSerial && picked !== undefined && !isRefused && !isBusy;
+  const canChoosePort = hasSerial && !isBusy;
+  const canFlash = picked !== undefined && !isRefused;
+  const showsPortStep = state.kind !== "ready" && state.kind !== "running";
+
+  function handleChoosePort() {
+    setPickedTag(null);
+    void connect();
+  }
 
   function handleFlash() {
-    if (picked !== undefined) {
-      void flash(picked);
+    if (state.kind === "ready" && picked !== undefined) {
+      void flash(state.port, picked);
     }
   }
 
   function handleChooseAgain() {
     void chooseAgain();
+  }
+
+  function unitVersionText(reported: string | null) {
+    if (reported !== null) {
+      return t("iot.devices.firmware.flash.unitRuns", { version: reported });
+    }
+    if (knownVersion !== null) {
+      return t("iot.devices.firmware.flash.unitSilent", { version: knownVersion });
+    }
+    return t("iot.devices.firmware.flash.unitBlank");
   }
 
   function renderAction() {
@@ -83,6 +110,43 @@ export function FirmwareFlashPanel({
     );
   }
 
+  function renderPortStep() {
+    return (
+      <div className="space-y-3">
+        <p className="text-muted-foreground text-xs">
+          {hasSerial
+            ? t("iot.devices.firmware.flash.plugIn")
+            : t("iot.devices.firmware.flash.noSerial")}
+        </p>
+        <Button onClick={handleChoosePort} disabled={!canChoosePort}>
+          <Usb className="mr-2 size-4" aria-hidden />
+          {t("iot.devices.firmware.flash.choosePort")}
+        </Button>
+      </div>
+    );
+  }
+
+  function renderChoice(ready: ReadyState) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm">{unitVersionText(ready.reported)}</p>
+        <FirmwareFlashReleasePicker
+          releases={flashable}
+          picked={picked}
+          choice={choice}
+          running={running}
+          onPick={setPickedTag}
+        />
+        <div className="flex flex-wrap gap-2">
+          {renderAction()}
+          <Button variant="outline" onClick={handleChoosePort}>
+            {t("iot.devices.firmware.flash.chooseOtherPort")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   function renderBody() {
     if (flashable.length === 0) {
       return <EmptyState size="inline" description={t("iot.devices.firmware.flash.noRelease")} />;
@@ -90,20 +154,8 @@ export function FirmwareFlashPanel({
 
     return (
       <div className="space-y-4">
-        <FirmwareFlashReleasePicker
-          releases={flashable}
-          picked={picked}
-          choice={choice}
-          running={running}
-          disabled={isBusy}
-          onPick={setPickedTag}
-        />
-        <p className="text-muted-foreground text-xs">
-          {hasSerial
-            ? t("iot.devices.firmware.flash.plugIn")
-            : t("iot.devices.firmware.flash.noSerial")}
-        </p>
-        {renderAction()}
+        {state.kind === "ready" && renderChoice(state)}
+        {showsPortStep && renderPortStep()}
         <FirmwareFlashStatus state={state} onChooseAgain={handleChooseAgain} />
       </div>
     );

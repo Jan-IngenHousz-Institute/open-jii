@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { FirmwareFlashPanel } from "./firmware-flash-panel";
 
@@ -19,12 +20,30 @@ vi.mock("@/hooks/iot/useIotBrowserSupport", () => ({ useIotBrowserSupport: vi.fn
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const SERIAL = "94A9901C2B3D";
 
-const flash = vi.fn<(release: FirmwareRelease) => Promise<void>>();
+const connect = vi.fn<() => Promise<void>>();
+const flash = vi.fn<(port: SerialPort, release: FirmwareRelease) => Promise<void>>();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
+const PORT: SerialPort = {
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+  setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
+
 function withState(state: BenchFlashState) {
-  vi.mocked(useBenchFlash).mockReturnValue({ state, flash, chooseAgain });
+  vi.mocked(useBenchFlash).mockReturnValue({ state, connect, flash, chooseAgain });
 }
+
+function withUnitReporting(reported: string | null) {
+  withState({ kind: "ready", port: PORT, reported });
+}
+
+const FLASH_BUTTON = /flash\.(update|reflash):/;
 
 function mountFlashes(flashes: ReturnType<typeof createFlashAction>[] = []) {
   server.mount(contract.iot.listDeviceActions, {
@@ -57,6 +76,7 @@ async function pick(version: string) {
 }
 
 beforeEach(() => {
+  connect.mockReset().mockResolvedValue(undefined);
   flash.mockReset().mockResolvedValue(undefined);
   chooseAgain.mockReset().mockResolvedValue(undefined);
   vi.mocked(useIotBrowserSupport).mockReturnValue({
@@ -78,56 +98,17 @@ describe("FirmwareFlashPanel", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("picks the newest stable release at first and flashes it on click", async () => {
+  it("asks for the unit's port before it offers any release", async () => {
     renderPanel("1.3.0");
 
-    const button = screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ });
-    await userEvent.setup().click(button);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flash.plugIn")).toBeInTheDocument();
 
-    expect(screen.getByRole("combobox")).toHaveTextContent("v1.4.0");
-    expect(flash).toHaveBeenCalledWith(expect.objectContaining({ version: "v1.4.0" }));
-  });
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }));
 
-  it("offers only releases with a version tag and the Ambit's images", async () => {
-    renderPanel("1.3.0");
-
-    await userEvent.setup().click(screen.getByRole("combobox"));
-
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "v1.5.0-rc.1 · iot.devices.firmware.prerelease",
-      "v1.4.0",
-      "v1.3.0",
-    ]);
-  });
-
-  it("picks nothing when the unit already runs the newest release, and offers it as a reflash", async () => {
-    renderPanel("1.4.0");
-
-    expect(screen.queryByRole("button", { name: /flash\./ })).not.toBeInTheDocument();
-
-    await pick("v1.4.0");
-
-    expect(screen.getByText("iot.devices.firmware.flash.reflashHint:1.4.0")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /flash\.reflash:v1\.4\.0/ })).toBeEnabled();
-  });
-
-  it("counts a version flashed at the bench as the one the unit runs", async () => {
-    mountFlashes([createFlashAction({ written: { tag: "v1.4.0", version: "1.4.0" } })]);
-
-    renderPanel(null);
-
-    expect(await screen.findByText("iot.devices.firmware.flash.pickRelease")).toBeInTheDocument();
-  });
-
-  it("refuses a release older than the one the unit runs", async () => {
-    renderPanel("1.4.0");
-
-    await pick("v1.3.0");
-
-    expect(
-      screen.getByText("iot.devices.firmware.flash.olderRefused:v1.3.0:1.4.0"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /flash\.update:v1\.3\.0/ })).toBeDisabled();
+    expect(connect).toHaveBeenCalled();
   });
 
   it("says flashing needs a browser that reaches a serial port", () => {
@@ -142,21 +123,131 @@ describe("FirmwareFlashPanel", () => {
     renderPanel("1.3.0");
 
     expect(screen.getByText("iot.devices.firmware.flash.noSerial")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /flash\.update/ })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).toBeDisabled();
   });
 
-  it("asks for the port, then shows the connect, and keeps the picker shut while it runs", () => {
+  it("shows the port chooser and then the question to the unit, with no release offered yet", () => {
     withState({ kind: "choosingPort" });
     const { unmount } = renderPanel("1.3.0");
     expect(screen.getByText("iot.devices.firmware.flash.stage.choosingPort")).toBeInTheDocument();
     unmount();
 
+    withState({ kind: "readingUnit" });
+    renderPanel("1.3.0");
+
+    expect(screen.getByText("iot.devices.firmware.flash.stage.readingUnit")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).toBeDisabled();
+  });
+
+  it("picks the newest stable release newer than the unit's and flashes it on the chosen port", async () => {
+    withUnitReporting("1.3.0");
+    renderPanel(null);
+
+    expect(screen.getByText("iot.devices.firmware.flash.unitRuns:1.3.0")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ }));
+
+    expect(screen.getByRole("combobox")).toHaveTextContent("v1.4.0");
+    expect(flash).toHaveBeenCalledWith(PORT, expect.objectContaining({ version: "v1.4.0" }));
+  });
+
+  it("offers only releases with a version tag and the Ambit's images", async () => {
+    withUnitReporting("1.3.0");
+    renderPanel("1.3.0");
+
+    await userEvent.setup().click(screen.getByRole("combobox"));
+
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "v1.5.0-rc.1 · iot.devices.firmware.prerelease",
+      "v1.4.0",
+      "v1.3.0",
+    ]);
+  });
+
+  it("picks nothing when the unit reports the newest release, and offers it only as a reflash", async () => {
+    withUnitReporting("1.4.0");
+    renderPanel(null);
+
+    expect(screen.queryByRole("button", { name: FLASH_BUTTON })).not.toBeInTheDocument();
+
+    await pick("v1.4.0");
+
+    expect(screen.getByText("iot.devices.firmware.flash.reflashHint:1.4.0")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flash\.reflash:v1\.4\.0/ })).toBeEnabled();
+
+    await pick("v1.3.0");
+
+    expect(
+      screen.getByText("iot.devices.firmware.flash.olderRefused:v1.3.0:1.4.0"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flash\.update:v1\.3\.0/ })).toBeDisabled();
+  });
+
+  it("judges against the unit when it reports a newer version than the platform knows", async () => {
+    withUnitReporting("1.6.0");
+    renderPanel("1.3.0");
+
+    expect(screen.getByText("iot.devices.firmware.flash.pickRelease")).toBeInTheDocument();
+
+    await pick("v1.4.0");
+
+    expect(
+      screen.getByText("iot.devices.firmware.flash.olderRefused:v1.4.0:1.6.0"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ })).toBeDisabled();
+  });
+
+  it("falls back to the newer of the reported and flashed versions when the unit names none", async () => {
+    mountFlashes([createFlashAction({ written: { tag: "v1.4.0", version: "1.4.0" } })]);
+    withUnitReporting(null);
+    renderPanel("1.3.0");
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitSilent:1.4.0"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flash.pickRelease")).toBeInTheDocument();
+
+    await pick("v1.3.0");
+
+    expect(screen.getByRole("button", { name: /flash\.update:v1\.3\.0/ })).toBeDisabled();
+  });
+
+  it("treats a unit that names nothing, with no version known, as blank and refuses nothing", async () => {
+    withUnitReporting(null);
+    renderPanel(null);
+
+    expect(screen.getByText("iot.devices.firmware.flash.unitBlank")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ })).toBeEnabled();
+
+    await pick("v1.3.0");
+
+    expect(screen.queryByText(/olderRefused/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /flash\.update:v1\.3\.0/ })).toBeEnabled();
+  });
+
+  it("lets the person choose another port once the unit was read", async () => {
+    withUnitReporting("1.3.0");
+    renderPanel(null);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.chooseOtherPort" }));
+
+    expect(connect).toHaveBeenCalled();
+  });
+
+  it("shows the connect with no picker while the flash runs", () => {
     withState({ kind: "running", stage: "connecting" });
+
     renderPanel("1.3.0");
 
     expect(screen.getByText("iot.devices.firmware.flash.stage.connecting")).toBeInTheDocument();
-    expect(screen.getByRole("combobox")).toBeDisabled();
-    expect(screen.getByRole("button", { name: /flash\.update/ })).toBeDisabled();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows the write with its progress", () => {
@@ -193,18 +284,22 @@ describe("FirmwareFlashPanel", () => {
     renderPanel("1.3.0");
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.chooseAgainAction" }));
+      .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }));
 
     expect(screen.getByText("iot.devices.firmware.flash.chooseAgain")).toBeInTheDocument();
     expect(chooseAgain).toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
   });
 
-  it("says what the unit runs once it is done", () => {
+  it("says what the unit runs once it is done, and offers to choose the port again", () => {
     withState({ kind: "done", version: "1.4.0" });
 
     renderPanel("1.3.0");
 
     expect(screen.getByText("iot.devices.firmware.flash.done:1.4.0")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).toBeEnabled();
   });
 
   it.each<[string, BenchFlashFailure, string]>([

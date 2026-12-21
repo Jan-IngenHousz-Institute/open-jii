@@ -57,7 +57,7 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
           {renderStep(t("iot.devices.firmware.flash.stage.restarting"))}
           <p className="text-sm">{t("iot.devices.firmware.flash.chooseAgain")}</p>
           <Button variant="outline" size="sm" onClick={onChooseAgain}>
-            {t("iot.devices.firmware.flash.chooseAgainAction")}
+            {t("iot.devices.firmware.flash.choosePort")}
           </Button>
         </div>
       );
@@ -68,9 +68,12 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
 
   switch (state.kind) {
     case "idle":
+    case "ready":
       return null;
     case "choosingPort":
       return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
+    case "readingUnit":
+      return renderStep(t("iot.devices.firmware.flash.stage.readingUnit"));
     case "running":
       return renderRunning(state);
     case "done":

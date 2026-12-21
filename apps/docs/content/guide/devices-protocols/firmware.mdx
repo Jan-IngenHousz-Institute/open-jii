@@ -32,16 +32,22 @@ browser and records each flash on the device.
 
 ### Flash a release
 
-1. Open the device and select the **Firmware** tab. **Flash at the bench**
-   picks the newest stable release that is newer than the firmware the unit
-   runs. The panel lists only releases whose tag is a version number and that
-   carry `manifest.json` and the four images it lists.
-2. Pick another release if you need to. The version the unit already runs is
-   offered as **Reflash**, never picked for you. A release older than the one
-   the unit runs cannot be flashed, because Ambit releases name no release that
-   can safely be fallen back to.
-3. Select **Flash** (or **Reflash**) and choose the unit's port in the
-   browser's dialog.
+1. Open the device and select the **Firmware** tab. Under **Flash at the
+   bench**, select **Choose the port** and choose the unit's port in the
+   browser's dialog. The panel asks the unit which firmware it runs, then
+   closes the port again.
+2. The panel picks the newest stable release that is newer than the version
+   the unit named, from releases whose tag is a version number and that carry
+   `manifest.json` and the four images it lists. Pick another release if you
+   need to. The version the unit runs is offered as **Reflash**, never picked
+   for you. A release older than it cannot be flashed, because Ambit releases
+   name no release that can safely be fallen back to. If the unit names no
+   version, the panel judges releases against the newest version the platform
+   knows for the device, from its reports or its last flash. If the platform
+   knows none either, the unit is treated as blank: the newest stable release
+   is picked and no release is refused.
+3. Select **Flash** (or **Reflash**). The flash runs on the port you already
+   chose, without asking for it again.
 4. The page downloads the release and checks each image against the SHA-256 in
    its manifest. It then connects to the unit's bootloader and checks two
    things before writing anything: that the unit is this device, by comparing

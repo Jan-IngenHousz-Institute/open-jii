@@ -17,7 +17,6 @@ interface FirmwareFlashReleasePickerProps {
   picked: FirmwareRelease | undefined;
   choice: FlashChoice | undefined;
   running: string | null;
-  disabled: boolean;
   onPick: (tag: string) => void;
 }
 
@@ -26,7 +25,6 @@ export function FirmwareFlashReleasePicker({
   picked,
   choice,
   running,
-  disabled,
   onPick,
 }: FirmwareFlashReleasePickerProps) {
   const { t } = useTranslation("iot");
@@ -63,7 +61,7 @@ export function FirmwareFlashReleasePicker({
 
   return (
     <div className="space-y-2">
-      <Select value={picked?.version ?? ""} onValueChange={onPick} disabled={disabled}>
+      <Select value={picked?.version ?? ""} onValueChange={onPick}>
         <SelectTrigger aria-label={t("iot.devices.firmware.flash.release")}>
           <SelectValue placeholder={t("iot.devices.firmware.flash.pickRelease")} />
         </SelectTrigger>

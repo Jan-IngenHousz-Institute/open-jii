@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { contract } from "@repo/api/contract";
 import type { BootloaderUnit, FlashPlan } from "@repo/iot";
 import { Md5 } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { useBenchFlash } from "./useBenchFlash";
 
@@ -15,10 +16,14 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "94A9901C2B3D";
 
-const unit = vi.hoisted(() => ({
-  mac: "94:a9:90:1c:2b:3d",
-  memory: new Map<number, Uint8Array>(),
-}));
+const unit = vi.hoisted(() => {
+  const state: { mac: string; version?: string; memory: Map<number, Uint8Array> } = {
+    mac: "94:a9:90:1c:2b:3d",
+    version: "1.3.0",
+    memory: new Map(),
+  };
+  return state;
+});
 
 /** The ROM bootloader of the unit on the port, keeping the flash it was written. */
 vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
@@ -35,6 +40,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       for (const image of plan.images) {
         unit.memory.set(image.offset, image.data);
       }
+      unit.version = "1.4.0";
       return Promise.resolve();
     }
     leave() {
@@ -46,13 +52,20 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
   },
 }));
 
-vi.mock("./serial-unit-restart", () => ({
-  SerialUnitRestart: class {
-    awaitReport() {
-      return Promise.resolve({ version: "1.4.0", printed: "Ambit Ready FW:1.4.0" });
+/** The unit's app, which names the version it runs in its hello. */
+vi.mock("./web-serial-access", () => ({
+  WebSerialAccess: class {
+    read() {
+      return Promise.resolve({ version: unit.version, printed: "" });
     }
-    offer() {
-      return undefined;
+    grantedPorts() {
+      return Promise.resolve([]);
+    }
+    pause() {
+      return Promise.resolve();
+    }
+    now() {
+      return Date.now();
     }
   },
 }));
@@ -120,7 +133,16 @@ function stubSerial(requestPort: () => Promise<unknown>) {
   vi.stubGlobal("navigator", { ...navigator, serial: { requestPort, getPorts: vi.fn() } });
 }
 
-const port = { getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }) };
+const port: SerialPort = {
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+  setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
 
 let restoreBlobReading: () => void;
 
@@ -134,6 +156,7 @@ afterAll(() => {
 
 beforeEach(() => {
   unit.mac = "94:a9:90:1c:2b:3d";
+  unit.version = "1.3.0";
   unit.memory.clear();
   unit.memory.set(0x8000, PARTITION_TABLE);
 });
@@ -143,7 +166,7 @@ afterEach(() => {
 });
 
 describe("useBenchFlash", () => {
-  it("records the release's tag and manifest version, flashes it and records the success", async () => {
+  it("asks the chosen unit which firmware it runs before any release is downloaded", async () => {
     const assets = await serveRelease();
     const record = serveRecord();
     stubSerial(() => Promise.resolve(port));
@@ -151,8 +174,53 @@ describe("useBenchFlash", () => {
       useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
     );
 
-    await act(() => result.current.flash(createFirmwareRelease({ version: "v1.4.0-rc.3" })));
+    await act(() => result.current.connect());
 
+    expect(result.current.state).toEqual({ kind: "ready", port, reported: "1.3.0" });
+    expect(assets.called).toBe(false);
+    expect(record.start.called).toBe(false);
+  });
+
+  it("holds a unit that names no firmware as having reported none", async () => {
+    unit.version = undefined;
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+    );
+
+    await act(() => result.current.connect());
+
+    expect(result.current.state).toEqual({ kind: "ready", port, reported: null });
+  });
+
+  it("records nothing when the person closes the port chooser", async () => {
+    const assets = await serveRelease();
+    const record = serveRecord();
+    stubSerial(() => Promise.reject(new Error("No port selected by the user.")));
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+    );
+
+    await act(() => result.current.connect());
+
+    expect(result.current.state).toEqual({ kind: "idle" });
+    expect(assets.called).toBe(false);
+    expect(record.start.called).toBe(false);
+  });
+
+  it("flashes on the port already chosen, records the tag and manifest version, and the success", async () => {
+    const assets = await serveRelease();
+    const record = serveRecord();
+    const requestPort = vi.fn(() => Promise.resolve(port));
+    stubSerial(requestPort);
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+    );
+
+    await act(() => result.current.connect());
+    await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0-rc.3" })));
+
+    expect(requestPort).toHaveBeenCalledTimes(1);
     expect(result.current.state).toEqual({ kind: "done", version: "1.4.0" });
     expect(record.start.body).toEqual({ tag: "v1.4.0-rc.3", version: "1.4.0" });
     expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID, flashId: FLASH_ID });
@@ -170,12 +238,11 @@ describe("useBenchFlash", () => {
     await serveRelease();
     const record = serveRecord();
     unit.mac = "94:a9:90:1c:2b:3e";
-    stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
       useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
     );
 
-    await act(() => result.current.flash(createFirmwareRelease()));
+    await act(() => result.current.flash(port, createFirmwareRelease()));
 
     expect(result.current.state).toMatchObject({
       kind: "failed",
@@ -191,30 +258,14 @@ describe("useBenchFlash", () => {
     });
   });
 
-  it("records nothing when the person closes the port chooser", async () => {
-    const assets = await serveRelease();
-    const record = serveRecord();
-    stubSerial(() => Promise.reject(new Error("No port selected by the user.")));
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
-    );
-
-    await act(() => result.current.flash(createFirmwareRelease()));
-
-    expect(result.current.state).toEqual({ kind: "idle" });
-    expect(assets.called).toBe(false);
-    expect(record.start.called).toBe(false);
-  });
-
   it("records nothing when the release's manifest cannot be read", async () => {
     server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
     const record = serveRecord();
-    stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
       useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
     );
 
-    await act(() => result.current.flash(createFirmwareRelease()));
+    await act(() => result.current.flash(port, createFirmwareRelease()));
 
     expect(result.current.state).toEqual({ kind: "notStarted", reason: "releaseUnreadable" });
     expect(record.start.called).toBe(false);
@@ -223,12 +274,11 @@ describe("useBenchFlash", () => {
   it("writes nothing when the flash cannot be recorded", async () => {
     await serveRelease();
     server.mount(contract.iot.startDeviceFlash, { status: 403 });
-    stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
       useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
     );
 
-    await act(() => result.current.flash(createFirmwareRelease()));
+    await act(() => result.current.flash(port, createFirmwareRelease()));
 
     expect(result.current.state).toEqual({ kind: "notStarted", reason: "recordRefused" });
     expect(unit.memory.has(0x0)).toBe(false);

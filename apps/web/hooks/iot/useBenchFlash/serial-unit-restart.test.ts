@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ITransportAdapter } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { SerialUnitRestart } from "./serial-unit-restart";
-import type { PortReturnRoute, SerialAccess, UnitReply } from "./serial-unit-restart";
+import type { PortReturnRoute } from "./serial-unit-restart";
+import type { SerialAccess, UnitReply } from "./web-serial-access";
 
 const port = (usbProductId = 0x1001): SerialPort => ({
   readable: null,
@@ -15,14 +15,6 @@ const port = (usbProductId = 0x1001): SerialPort => ({
   setSignals: () => Promise.resolve(),
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
-});
-
-const adapter = (): ITransportAdapter => ({
-  isConnected: () => true,
-  send: () => Promise.resolve(),
-  onDataReceived: () => undefined,
-  onStatusChanged: () => undefined,
-  disconnect: () => Promise.resolve(),
 });
 
 interface FakeSerial {
@@ -36,10 +28,9 @@ function fakeAccess({ opens, granted, replies }: FakeSerial): SerialAccess {
   let clock = 0;
 
   return {
-    connect: (candidate) =>
-      opens.has(candidate) ? Promise.resolve(adapter()) : Promise.reject(new Error("closed")),
+    read: (candidate) =>
+      Promise.resolve(opens.has(candidate) ? (replies.shift() ?? { printed: "" }) : undefined),
     grantedPorts: () => Promise.resolve(granted),
-    identify: () => Promise.resolve(replies.shift() ?? { printed: "" }),
     pause: (ms) => {
       clock += ms;
       return Promise.resolve();

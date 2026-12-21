@@ -20,10 +20,14 @@ import type {
 } from "./bench-flash";
 import { SerialUnitRestart } from "./serial-unit-restart";
 import type { PortReturnRoute } from "./serial-unit-restart";
+import { WebSerialAccess } from "./web-serial-access";
 
 export type BenchFlashState =
   | { kind: "idle" }
   | { kind: "choosingPort" }
+  | { kind: "readingUnit" }
+  /** The unit on the chosen port was asked which firmware it runs; `reported` is null when it named none. */
+  | { kind: "ready"; port: SerialPort; reported: string | null }
   | {
       kind: "running";
       stage: BenchFlashStage;
@@ -43,6 +47,8 @@ interface FlashTarget {
 }
 
 const AMBIT = FLASH_FAMILY_SPECS.ambit;
+
+const serialAccess = new WebSerialAccess();
 
 async function readAsset(tag: string, asset: string): Promise<Uint8Array<ArrayBuffer>> {
   const file = await orpcClient.iot.downloadIotFirmwareAsset({
@@ -86,8 +92,8 @@ function flashRecord(target: FlashTarget, tag: string, version: string): BenchFl
 }
 
 /**
- * Flashes an Ambit release onto the registered unit on a bench port and records it. The port
- * chooser opens first, because it needs the click's user activation, which a download outlasts.
+ * Flashes an Ambit release onto the registered unit on a bench port and records it. The port is
+ * chosen and the unit asked which firmware it runs first, so a release is judged against it.
  */
 export function useBenchFlash(target: FlashTarget) {
   const queryClient = useQueryClient();
@@ -106,7 +112,22 @@ export function useBenchFlash(target: FlashTarget) {
     setState({ kind: "running", stage: "restarting", route });
   }, []);
 
-  const run = useCallback(
+  const connect = useCallback(async () => {
+    setState({ kind: "choosingPort" });
+
+    const port = await navigator.serial?.requestPort().catch(() => undefined);
+    if (port === undefined) {
+      setState({ kind: "idle" });
+      return;
+    }
+
+    setState({ kind: "readingUnit" });
+    const reply = await serialAccess.read(port);
+
+    setState({ kind: "ready", port, reported: reply?.version ?? null });
+  }, []);
+
+  const flash = useCallback(
     async (port: SerialPort, release: FirmwareRelease) => {
       setStage("downloading");
 
@@ -116,10 +137,10 @@ export function useBenchFlash(target: FlashTarget) {
         return;
       }
 
-      const restart = new SerialUnitRestart(port, setRoute);
+      const restart = new SerialUnitRestart(port, setRoute, serialAccess);
       restartRef.current = restart;
 
-      const flash = new BenchFlash({
+      const benchFlash = new BenchFlash({
         spec: AMBIT,
         deviceSerial: target.serialNumber,
         release: loaded,
@@ -131,7 +152,7 @@ export function useBenchFlash(target: FlashTarget) {
       });
 
       try {
-        const result = await flash.run();
+        const result = await benchFlash.run();
         setState(
           result.outcome === "succeeded"
             ? { kind: "done", version: loaded.manifest.version }
@@ -152,21 +173,6 @@ export function useBenchFlash(target: FlashTarget) {
     [queryClient, setProgress, setRoute, setStage, target],
   );
 
-  const flash = useCallback(
-    async (release: FirmwareRelease) => {
-      setState({ kind: "choosingPort" });
-
-      const port = await navigator.serial?.requestPort().catch(() => undefined);
-      if (port === undefined) {
-        setState({ kind: "idle" });
-        return;
-      }
-
-      await run(port, release);
-    },
-    [run],
-  );
-
   /** Hands a port a person chose again to the restart check that is waiting for it. */
   const chooseAgain = useCallback(async () => {
     const port = await navigator.serial?.requestPort().catch(() => undefined);
@@ -175,5 +181,5 @@ export function useBenchFlash(target: FlashTarget) {
     }
   }, []);
 
-  return { state, flash, chooseAgain };
+  return { state, connect, flash, chooseAgain };
 }
