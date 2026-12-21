@@ -3,7 +3,7 @@ title: "Firmware"
 description: "See which firmware a device runs, what JII has published for it, and flash a release onto an Ambit at the bench."
 ---
 
-{/* verified: code@ca9d471a70 2026-12-21 */}
+{/* verified: code@7e089a12ab 2026-12-21 */}
 
 MiniPAR, Ambit and Ambyte devices have a **Firmware** tab. It shows the version
 the device last reported under **On this device**, the releases written onto it
@@ -86,13 +86,20 @@ the unit on the way if nobody has. You need the same browser and cable as above.
      says so and shows no panel. **Open the device in a new tab** opens the
      device beside this page.
    - When none matches, select **Register this unit**. The dialog opens with
-     the family and the MAC filled in, and once you register, the panel shows
-     for the new device.
+     the MAC filled in and the device type fixed to the family you named, and
+     once you register, the panel shows for the new device. While the page
+     offers **Register this unit**, **Register device** from the command
+     palette or its shortcut opens the same dialog; otherwise it does nothing
+     on this page.
    - If the platform cannot be asked, the page says so and offers **Ask
      again**.
 4. Carry on from step 2 of [Flash a release](#flash-a-release). The panel works
-   on the port you chose in step 2, so you do not choose it again, and it still
-   checks that the unit on the port is the device before it writes.
+   on the port you chose in step 2: it waits for the unit to start after its
+   reset and asks it which firmware it runs, on that port or on the one the
+   browser hands back for the unit. Only if the port does not come back on its
+   own does the panel ask you to choose it again. A unit that names no version
+   within 30 seconds is judged as in step 2. The panel still checks that the
+   unit on the port is the device before it writes.
 
 Stay on the page until the flash ends: leaving it closes the port.
 
