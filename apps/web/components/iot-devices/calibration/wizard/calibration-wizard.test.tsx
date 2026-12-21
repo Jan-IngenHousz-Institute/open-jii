@@ -1109,6 +1109,52 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(reportSpy.params.calibrationId).toBe(applied.id);
   });
 
+  it("keeps the session open while a retried report is pending, and shows its failure", async () => {
+    const device = attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    server.mount(contract.iot.approveCalibrationRun, {
+      status: 201,
+      body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+    });
+    server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+    renderWizard();
+
+    await captureThreePoints();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+    );
+    expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+    const afterWrite = [...device.sent];
+
+    let release: () => void = () => undefined;
+    const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+      status: 500,
+      unblock: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "iot.calibration.write.retryReport" }),
+    );
+
+    await waitFor(() => {
+      expect(reportSpy.called).toBe(true);
+    });
+    expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeDisabled();
+
+    release();
+
+    expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iot.calibration.write.retryReport" })).toBeEnabled();
+    expect(device.sent).toEqual(afterWrite);
+  });
+
   // A run left approved when the tab closed had no later path to the hardware at all.
   describe("a session that only writes", () => {
     it("connects, writes the approved calibration and records it", async () => {

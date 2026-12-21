@@ -855,10 +855,12 @@ export function CalibrationWizard({
         />
       );
     }
+    // A retried report clears its error while it runs; Done would read its outcome before it settles.
+    const isRecording = isWriting || reportWrite.isPending;
     return (
       <CalibrationWizardActions
         primary={
-          <Button type="button" onClick={() => setStep("done")} disabled={isWriting}>
+          <Button type="button" onClick={() => setStep("done")} disabled={isRecording}>
             {t("iot.calibration.done.close")}
           </Button>
         }
