@@ -389,6 +389,7 @@
         "issue": "Certificaat uitgeven",
         "reissue": "Certificaat opnieuw uitgeven",
         "issueError": "Certificaat uitgeven mislukt",
+        "rotateError": "Certificaat roteren mislukt",
         "activeLabel": "Certificaat actief",
         "rotate": "Certificaat roteren",
         "rotateTitle": "Certificaat roteren",

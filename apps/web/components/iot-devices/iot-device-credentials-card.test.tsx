@@ -231,6 +231,33 @@ describe("IotDeviceCredentialsCard", () => {
     expect(toast).toHaveBeenCalledTimes(1);
   });
 
+  it("says why rotating failed, under its own title", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.rotateIotCredentials, {
+      status: 500,
+      body: { defined: false, code: "INTERNAL_SERVER_ERROR", status: 500, message: "Nope" },
+    });
+    render(
+      <IotDeviceCredentialsCard
+        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.credentials.rotate" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "iot.devices.credentials.rotate" }),
+    );
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.credentials.rotateError",
+        description: "Nope",
+        variant: "destructive",
+      });
+    });
+  });
+
   it("shows an error toast when revoking fails", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.revokeIotCredentials, { status: 500, body: { message: "Nope" } });

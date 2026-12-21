@@ -389,6 +389,7 @@
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
         "issueError": "Zertifikat konnte nicht ausgestellt werden",
+        "rotateError": "Zertifikat konnte nicht rotiert werden",
         "activeLabel": "Zertifikat aktiv",
         "rotate": "Zertifikat rotieren",
         "rotateTitle": "Zertifikat rotieren",

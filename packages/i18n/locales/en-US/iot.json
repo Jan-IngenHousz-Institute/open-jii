@@ -389,6 +389,7 @@
         "issue": "Issue certificate",
         "reissue": "Re-issue certificate",
         "issueError": "Failed to issue certificate",
+        "rotateError": "Failed to rotate certificate",
         "activeLabel": "Certificate active",
         "rotate": "Rotate certificate",
         "rotateTitle": "Rotate certificate",
