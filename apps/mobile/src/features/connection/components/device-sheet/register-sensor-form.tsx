@@ -36,17 +36,22 @@ export function RegisterSensorForm({ sensorKey, reportedName, onDone }: Register
   });
 
   const addressPart = sensorKey.kind === "addressPart" ? sensorKey.addressPart : undefined;
-  const address = addressPart === undefined ? "holds" : typedAddress(watch("address"), addressPart);
-  const isOtherUnit = address === "otherUnit";
+  const addressState =
+    addressPart === undefined ? "holds" : typedAddress(watch("address"), addressPart);
+  const isOtherUnit = addressState === "otherUnit";
   // A lab the operator belongs to is the likelier home for a sensor than their own workspace.
   const organization =
     organizations.find((candidate) => candidate.id === watch("organizationId")) ??
     organizations.find((candidate) => !candidate.isPersonal) ??
     organizations.find((candidate) => candidate.isPersonal);
   const isOffline = online === false;
-  const isNamed = watch("name").trim().length > 0;
+  const isNamed = isTypedName(watch("name"));
   const canRegister =
-    online === true && isNamed && address === "holds" && organization !== undefined && !isPending;
+    online === true &&
+    isNamed &&
+    addressState === "holds" &&
+    organization !== undefined &&
+    !isPending;
 
   function isTypedName(value: string) {
     return value.trim().length > 0;
