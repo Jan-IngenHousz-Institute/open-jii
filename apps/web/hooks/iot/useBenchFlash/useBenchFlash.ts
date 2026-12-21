@@ -175,9 +175,5 @@ export function useBenchFlash(target: FlashTarget) {
     }
   }, []);
 
-  const reset = useCallback(() => {
-    setState({ kind: "idle" });
-  }, []);
-
-  return { state, flash, chooseAgain, reset };
+  return { state, flash, chooseAgain };
 }

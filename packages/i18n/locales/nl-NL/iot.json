@@ -506,8 +506,7 @@
           "failed": "Het flashen stopte bij {{step}}",
           "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
           "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
-          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt.",
-          "close": "Sluiten"
+          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt."
         }
       },
       "fleet": {

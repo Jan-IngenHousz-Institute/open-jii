@@ -506,8 +506,7 @@
           "failed": "The flash stopped at {{step}}",
           "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
           "recordRefused": "The flash could not be recorded, so nothing was written.",
-          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it.",
-          "close": "Close"
+          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it."
         }
       },
       "fleet": {

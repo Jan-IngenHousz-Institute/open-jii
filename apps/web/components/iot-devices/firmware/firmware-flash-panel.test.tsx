@@ -23,12 +23,7 @@ const flash = vi.fn<(release: FirmwareRelease) => Promise<void>>();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
 function withState(state: BenchFlashState) {
-  vi.mocked(useBenchFlash).mockReturnValue({
-    state,
-    flash,
-    chooseAgain,
-    reset: vi.fn(),
-  });
+  vi.mocked(useBenchFlash).mockReturnValue({ state, flash, chooseAgain });
 }
 
 function mountFlashes(flashes: ReturnType<typeof createFlashAction>[] = []) {
