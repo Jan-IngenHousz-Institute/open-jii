@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   zBulkRegisterIotDevicesBody,
+  zBulkRegisteredIotDevice,
   zIotCredentials,
   zIotDevice,
   zIotDeviceActivity,
@@ -178,6 +179,26 @@ describe("Iot Schema", () => {
     it("rejects a blank new-group name", () => {
       expect(
         zBulkRegisterIotDevicesBody.safeParse({ ...base, group: { name: "   " } }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe("zBulkRegisteredIotDevice", () => {
+    it("carries a refused row's reason code and its values", () => {
+      expect(
+        zBulkRegisteredIotDevice.safeParse({
+          serialNumber: "S-1",
+          device: null,
+          error: "A device with serial number S-1 is registered to another organization.",
+          reason: { code: "SERIAL_IN_OTHER_ORGANIZATION", details: { serialNumber: "S-1" } },
+        }).success,
+      ).toBe(true);
+    });
+
+    it("needs the reason, null when the row has none", () => {
+      expect(
+        zBulkRegisteredIotDevice.safeParse({ serialNumber: "S-1", device: null, error: "boom" })
+          .success,
       ).toBe(false);
     });
   });

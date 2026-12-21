@@ -223,6 +223,23 @@ describe("IotDeviceController", () => {
       });
     });
 
+    it("lists a bulk row another organization holds with SERIAL_IN_OTHER_ORGANIZATION (200)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({ createdBy: otherId, serialNumber: "S-1" });
+
+      const response: SuperTestResponse<BulkRegisterIotDevicesResult> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices))
+        .withAuth(userId)
+        .send({ devices: [{ serialNumber: "S-1" }], deviceType: "ambyte" })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.devices[0].error).not.toContain("Rival");
+      expect(response.body.devices[0].reason).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: "S-1" },
+      });
+    });
+
     it("refuses credentials for a MiniPAR with FAMILY_NEVER_CONNECTS (400)", async () => {
       const device = await testApp.createIotDevice({
         createdBy: userId,
@@ -336,18 +353,6 @@ describe("IotDeviceController", () => {
 
   describe("bulkRegisterIotDevices", () => {
     const bulkPath = () => testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices);
-
-    beforeEach(() => {
-      // The batch persists several rows, so each Thing must keep its own name.
-      vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
-        Promise.resolve(
-          success({
-            thingName: input.thingName,
-            thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
-          }),
-        ),
-      );
-    });
 
     async function bulkRegister(
       body: object,

@@ -1,8 +1,9 @@
 import { faker } from "@faker-js/faker";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
-import { AppError, assertSuccess, failure, success } from "../../../../common/utils/fp-utils";
+import { AppError, assertSuccess, failure } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
 import { RegisterIotDeviceUseCase } from "../register-iot-device/register-iot-device";
@@ -29,16 +30,6 @@ describe("BulkRegisterIotDevicesUseCase", () => {
     createGroup = testApp.module.get(CreateIotDeviceGroupUseCase);
     groupRepository = testApp.module.get(IotDeviceGroupRepository);
     awsAdapter = testApp.module.get(AwsAdapter);
-
-    // Echo the thing name back so every serial in a batch stays unique.
-    vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
-      Promise.resolve(
-        success({
-          thingName: input.thingName,
-          thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
-        }),
-      ),
-    );
   });
 
   afterEach(() => {
@@ -65,8 +56,54 @@ describe("BulkRegisterIotDevicesUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices[0].device).toBeNull();
     expect(result.value.devices[0].error).toContain("already registered");
+    expect(result.value.devices[0].reason).toBeNull();
     expect(result.value.devices[1].device?.serialNumber).toBe(fresh);
     expect(result.value.devices[1].error).toBeNull();
+  });
+
+  it("registers every serial under the thing name it will have, creating no thing", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+
+    const result = await useCase.execute(
+      {
+        devices: [{ serialNumber: "AB:00:00:00:00:01" }, { serialNumber: "AB:00:00:00:00:02" }],
+        deviceType: "ambyte",
+      },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value.devices.map((row) => row.device?.thingName)).toEqual([
+      "ambyte_AB:00:00:00:00:01",
+      "ambyte_AB:00:00:00:00:02",
+    ]);
+    expect(result.value.devices.map((row) => row.device?.thingArn)).toEqual([null, null]);
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
+  });
+
+  it("carries SERIAL_IN_OTHER_ORGANIZATION on the row of a serial another organization holds", async () => {
+    const held = "AC:00:00:00:00:01";
+    const otherId = await testApp.createTestUser({ name: "Other Lab Owner" });
+    await testApp.createIotDevice({ createdBy: otherId, serialNumber: held });
+
+    const result = await useCase.execute(
+      {
+        devices: [{ serialNumber: held }, { serialNumber: "AC:00:00:00:00:02" }],
+        deviceType: "ambyte",
+      },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value.devices[0].device).toBeNull();
+    expect(result.value.devices[0].error).toContain("another organization");
+    expect(result.value.devices[0].reason).toEqual({
+      code: "SERIAL_IN_OTHER_ORGANIZATION",
+      details: { serialNumber: held },
+    });
+    expect(result.value.devices[1].reason).toBeNull();
   });
 
   it("creates a group around the batch when given a group name", async () => {

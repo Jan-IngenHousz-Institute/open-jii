@@ -17610,12 +17610,40 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "details"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
                           "serialNumber",
                           "device",
-                          "error"
+                          "error",
+                          "reason"
                         ],
                         "additionalProperties": false
                       }
