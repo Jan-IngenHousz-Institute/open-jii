@@ -7,7 +7,7 @@ import { useDeviceCalibrationRuns } from "@/hooks/iot/useDeviceCalibrationRuns/u
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useLocale } from "@/hooks/useLocale";
 import { SlidersHorizontal } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -28,7 +28,8 @@ export default function DeviceCalibrationContent() {
   const router = useRouter();
 
   const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  // In the URL, so a link from elsewhere opens a run's Session record here.
+  const selectedRunId = useSearchParams().get("run");
   // A calibration approved on record that never reached the hardware; the session it opens
   // measures nothing.
   const [writeSession, setWriteSession] = useState<CalibrationWriteSession | null>(null);
@@ -48,6 +49,7 @@ export default function DeviceCalibrationContent() {
 
   // A phone or an edge device has no coefficients to write; a direct visit leaves.
   const detailPath = `/${locale}/platform/devices/${deviceId}`;
+  const calibrationPath = `${detailPath}/calibration`;
   const hasNoSurface = device !== undefined && !isCalibrationFamily;
 
   useEffect(() => {
@@ -63,6 +65,14 @@ export default function DeviceCalibrationContent() {
   const canManage = device.capabilities.canManage;
   const serialNumber = device.serialNumber;
   const deviceName = device.name;
+
+  function openRun(runId: string) {
+    router.push(`${calibrationPath}?run=${runId}`);
+  }
+
+  function closeRun() {
+    router.push(calibrationPath);
+  }
 
   function closeWizard() {
     setIsWizardOpen(false);
@@ -95,7 +105,7 @@ export default function DeviceCalibrationContent() {
         deviceName={deviceName}
         serialNumber={serialNumber}
         canManage={canManage}
-        onBack={() => setSelectedRunId(null)}
+        onBack={closeRun}
         onWriteToDevice={canManage ? startWriteSession : undefined}
       />
     );
@@ -120,7 +130,7 @@ export default function DeviceCalibrationContent() {
             isLoading={runs.isLoading}
             isError={runs.isError}
             action={canManage ? renderCalibrateAction() : undefined}
-            onSelectRun={setSelectedRunId}
+            onSelectRun={openRun}
           />
         </div>
         <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">

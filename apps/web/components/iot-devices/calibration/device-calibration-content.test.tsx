@@ -9,7 +9,7 @@ import {
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { useParams, useRouter } from "next/navigation";
+import { ReadonlyURLSearchParams, useParams, useRouter, useSearchParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -69,9 +69,25 @@ describe("DeviceCalibrationContent", () => {
   });
 
   // A finished session keeps the readings, the fit and the write outcome; the list only
-  // carries its verdict, so the record has to be reachable from it.
-  it("opens a session on record from the list", async () => {
+  // carries its verdict, so the record has to be reachable from it, and from a link.
+  it("opens a session on record from the list through the run parameter", async () => {
     const run = createCalibrationRun({ deviceId: DEVICE_ID, status: "approved" });
+    mountDevice({ capabilities: createCapabilities({ canManage: true }) });
+    server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [run] });
+
+    render(<DeviceCalibrationContent />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /iot.calibration.status/ }));
+
+    expect(useRouter().push).toHaveBeenCalledWith(
+      `/en-US/platform/devices/${DEVICE_ID}/calibration?run=${run.id}`,
+    );
+  });
+
+  it("opens the session the run parameter names, and goes back to the list without it", async () => {
+    const run = createCalibrationRun({ deviceId: DEVICE_ID, status: "approved" });
+    vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams(`run=${run.id}`));
     mountDevice({ capabilities: createCapabilities({ canManage: true }) });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
     server.mount(contract.iot.listDeviceCalibrationRuns, { body: [run] });
@@ -82,17 +98,15 @@ describe("DeviceCalibrationContent", () => {
 
     render(<DeviceCalibrationContent />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /iot.calibration.status/ }));
-
     expect(await screen.findByText("iot.calibration.run.title")).toBeInTheDocument();
     // Nothing invites a new session while a past one is being read.
     expect(screen.queryByRole("button", { name: "iot.calibration.cta.calibrate" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "iot.calibration.run.back" }));
 
-    expect(
-      await screen.findByRole("button", { name: "iot.calibration.cta.calibrate" }),
-    ).toBeInTheDocument();
+    expect(useRouter().push).toHaveBeenCalledWith(
+      `/en-US/platform/devices/${DEVICE_ID}/calibration`,
+    );
   });
 
   it("opens the wizard from the call to action for a manager", async () => {
