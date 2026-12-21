@@ -12,13 +12,12 @@ import type { McpServing, McpToolEntry } from "@nestjs/mcp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
-import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { MCP_SCOPES, TOOL_REGISTRY, WRITE_OPERATION_ANNOTATIONS } from "@repo/mcp/tool-registry";
 
 import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { createOperationRegistrar } from "../catalogue/orpc-registrar";
 import { OPERATION_CANCELLED_STATUS } from "../dispatch/internal-operation-dispatch";
-import type { OperationTools } from "../dispatch/operation-tools";
 import { MCP_CALL_MESSAGE, MCP_CALL_OUTCOMES, MCP_CALL_REASONS, UNKNOWN_TARGET } from "./call-log";
 
 export type McpCallOutcome = (typeof MCP_CALL_OUTCOMES)[number];
@@ -122,7 +121,7 @@ function assertSdkHooks(server: unknown): asserts server is ToolChecks & { serve
 interface Call {
   /** What the server learned about the call before its answer, which settles it ahead of the answer. */
   settled?: Settled;
-  /** The enrolled read a call_operation call ran, the one part of an input the line keeps. */
+  /** The operation the call ran, the one part of an input the line keeps. */
   operation?: string;
 }
 
@@ -161,13 +160,18 @@ export class McpCalls {
   ) {}
 
   async install(
-    operations: Pick<OperationTools, "call" | "catalogue">,
+    operations: Parameters<typeof createOperationRegistrar>[0],
     report: (error: unknown, tool: string, request: unknown) => void,
   ): Promise<void> {
-    const registrar = createOperationRegistrar(operations, (error, tool, request) => {
-      this.note(settle(error));
-      report(error, tool, request);
-    });
+    const registrar = createOperationRegistrar(
+      operations,
+      (error, tool, request) => {
+        this.note(settle(error));
+        report(error, tool, request);
+      },
+      this.catalogue.api,
+      this.catalogue.stream,
+    );
     for (const tool of this.registry.tools) {
       this.tools.add(tool.name);
       tool.handler = this.noting(tool.handler);
@@ -199,8 +203,8 @@ export class McpCalls {
     this.watch(server);
     factory.create = async (serving) => {
       const server = await create(serving);
-      await registrar.register(server, serving);
-      return this.watch(server);
+      const hasWrites = await registrar.register(server, serving);
+      return this.watch(server, hasWrites);
     };
   }
 
@@ -230,7 +234,18 @@ export class McpCalls {
   private noting(handler: McpToolEntry["handler"]): McpToolEntry["handler"] {
     return async (input, context) => {
       try {
-        return await handler(input, context);
+        const result = await handler(input, context);
+        if (
+          isErrorResult(result) &&
+          result &&
+          typeof result === "object" &&
+          "structuredContent" in result &&
+          isRecord(result.structuredContent) &&
+          (result.structuredContent.code === "stale_source" ||
+            result.structuredContent.code === "idempotency_conflict")
+        )
+          this.note({ outcome: "refused", reason: "conflict" });
+        return result;
       } catch (error) {
         this.note(settle(error));
         throw error;
@@ -238,21 +253,45 @@ export class McpCalls {
     };
   }
 
-  /** Names the enrolled read the running call_operation call runs, for its line. */
+  /** Records the canonical operation name without logging arguments. */
   nameOperation(operation: string): void {
     const call = this.calls.getStore();
     if (call) call.operation ??= operation;
   }
 
-  private note(settled: Settled): void {
+  note(settled: Settled): void {
     const call = this.calls.getStore();
     if (call) call.settled ??= settled;
   }
 
-  private watch(server: McpServer): McpServer {
+  private watch(server: McpServer, hasWrites = false): McpServer {
     const checks: unknown = server;
     assertSdkHooks(checks);
     const handlers = checks.server;
+    const list = handlers._getRequestHandler("tools/list");
+    if (!list)
+      throw new Error(`McpCalls: the MCP server has no tools/list handler; written for ${WRAPPED}`);
+    // Nest shares the registry across requests. Change only this authorization's response.
+    const listTools: Dispatch = async (request, ctx) => {
+      const result = await list(request, ctx);
+      if (!hasWrites) return result;
+      if (!isRecord(result) || !Array.isArray(result.tools))
+        throw new Error("Unexpected MCP tool list.");
+      const tools: unknown[] = result.tools;
+      return {
+        ...result,
+        tools: tools.map((tool) =>
+          isRecord(tool) && tool.name === TOOL_REGISTRY.call_operation.name
+            ? { ...tool, annotations: WRITE_OPERATION_ANNOTATIONS }
+            : tool,
+        ),
+      };
+    };
+    handlers._requestHandlers.set("tools/list", listTools);
+    if (handlers._getRequestHandler("tools/list") !== listTools)
+      throw new Error(
+        `McpCalls: the MCP server ignored the tools/list replacement; written for ${WRAPPED}`,
+      );
     for (const method of METHODS) {
       const dispatch = handlers._getRequestHandler(method);
       if (typeof dispatch !== "function") {

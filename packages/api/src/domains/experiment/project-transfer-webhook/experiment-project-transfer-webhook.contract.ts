@@ -9,7 +9,13 @@ import {
 export const experimentProjectTransferWebhookContract = {
   projectTransfer: oc
     .meta(
-      openapi({ method: "POST", path: "/api/v1/webhooks/project-transfer", successStatus: 201 }),
+      openapi({
+        method: "POST",
+        path: "/api/v1/webhooks/project-transfer",
+        successStatus: 201,
+        description:
+          "Project transfer requires an externally signed HMAC webhook request. An MCP grant alone is insufficient.",
+      }),
     )
     .input(zExperimentProjectTransferWebhookPayload)
     .output(zExperimentProjectTransferWebhookResponse),

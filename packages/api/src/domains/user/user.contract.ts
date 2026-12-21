@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zImportFromOrcidBody,
   zImportFromOrcidResponse,
@@ -39,7 +39,7 @@ export const userContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/users/profile", successStatus: 201 }))
     .input(zCreateUserProfileBody)
     .output(zCreateUserProfileResponse),
-  getUserProfile: firstPartyOnly("account")
+  getUserProfile: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/users/{id}/profile", successStatus: 200 }))
     .input(zUserIdPathParam)
     .output(zUserProfileResponse),
@@ -64,7 +64,7 @@ export const userContract = {
     .meta(openapi({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 }))
     .input(zUserIdPathParam)
     .output(z.void()),
-  getDeletionBlockers: firstPartyOnly("administration")
+  getDeletionBlockers: excludedFromBasicReads("administration")
     .meta(
       openapi({ method: "GET", path: "/api/v1/users/{id}/deletion-blockers", successStatus: 200 }),
     )
@@ -84,7 +84,7 @@ export const userContract = {
     )
     .input(zInvitationIdPathParam)
     .output(z.void()),
-  getWhatsNewSeen: firstPartyOnly("account")
+  getWhatsNewSeen: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/whats-new/seen", successStatus: 200 }))
     .output(zWhatsNewSeenResponse),
   markWhatsNewSeen: oc

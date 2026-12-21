@@ -21,6 +21,7 @@ import { WorkbookRepository } from "../../../../workbooks/core/repositories/work
 import type { CreateLocationDto } from "../../../core/models/experiment-locations.model";
 import { LocationRepository } from "../../../core/repositories/experiment-location.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
+import { FlowRepository } from "../../../core/repositories/flow.repository";
 import { CreateFlowUseCase } from "../flows/create-flow";
 
 @Injectable()
@@ -30,6 +31,7 @@ export class ExecuteProjectTransferUseCase {
   constructor(
     private readonly experimentRepository: ExperimentRepository,
     private readonly locationRepository: LocationRepository,
+    private readonly flowRepository: FlowRepository,
     private readonly createFlowUseCase: CreateFlowUseCase,
     private readonly createProtocolUseCase: CreateProtocolUseCase,
     private readonly createMacroUseCase: CreateMacroUseCase,
@@ -282,7 +284,7 @@ export class ExecuteProjectTransferUseCase {
 
       // 6. Materialise a workbook from the same nodes (non-fatal).
       const cells = flowNodesToWorkbookCells(allNodes, edges);
-      if (cells.length > 0) {
+      if (cells.length > 0 && flowId) {
         const workbookResult = await this.workbookRepository.create(
           {
             name: `${data.experiment.name} - Workbook`,
@@ -301,10 +303,12 @@ export class ExecuteProjectTransferUseCase {
           );
 
           if (versionResult.isSuccess()) {
-            const linkResult = await this.experimentRepository.update(experiment.id, {
-              workbookId,
-              workbookVersionId: versionResult.value.id,
-            });
+            const linkResult = await this.experimentRepository.changeWorkbook(
+              experiment.id,
+              experiment,
+              { workbookId, workbookVersionId: versionResult.value.id },
+              (tx) => this.flowRepository.upsert(experiment.id, { nodes: allNodes, edges }, tx),
+            );
             if (linkResult.isFailure()) {
               this.logger.warn({
                 msg: "Failed to link workbook to experiment during project transfer (non-fatal)",

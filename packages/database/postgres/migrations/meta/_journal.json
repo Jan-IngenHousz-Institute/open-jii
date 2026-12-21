@@ -540,6 +540,13 @@
       "when": 1797330082301,
       "tag": "0076_profile_orcid_import",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797460821139,
+      "tag": "0077_agent_writes",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import { ConfigService } from "@nestjs/config";
 import * as crypto from "crypto";
 import type { Request } from "express";
 
+import { markGuardRefusal } from "../config/agent-requests";
 import { ErrorCodes } from "../utils/error-codes";
 import { stableStringify } from "../utils/stable-json";
 
@@ -87,6 +88,7 @@ export class HmacGuard implements CanActivate {
       return true;
     } catch (error: unknown) {
       if (error instanceof UnauthorizedException) {
+        markGuardRefusal(request);
         throw error;
       }
 

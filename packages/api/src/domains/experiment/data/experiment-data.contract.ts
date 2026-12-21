@@ -60,6 +60,7 @@ export const experimentDataContract = {
     "Query measurements with the experiment ID in params.id and the table, filters, join or aggregation in body. Use this for long filters or structured input.",
     "query",
   )
+    .meta({ name: "openjii/query", init: (meta) => ({ ...meta, query: true }) })
     .meta(
       openapi({
         method: "POST",

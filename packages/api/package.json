@@ -18,6 +18,10 @@
       "types": "./dist/transforms/*.d.ts",
       "default": "./dist/transforms/*.js"
     },
+    "./fixtures/agent-write": {
+      "types": "./dist/fixtures/agent-write.d.ts",
+      "default": "./dist/fixtures/agent-write.js"
+    },
     "./fixtures/macro-input-normalization.json": "./fixtures/macro-input-normalization.json",
     "./shared/*": {
       "types": "./dist/shared/*.d.ts",

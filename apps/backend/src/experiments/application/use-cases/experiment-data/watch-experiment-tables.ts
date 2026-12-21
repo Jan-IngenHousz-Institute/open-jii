@@ -54,6 +54,31 @@ export class WatchExperimentTablesUseCase {
     );
   }
 
+  // Delegated requests have no browser session or API key. Never reuse their
+  // checks across requests, even for the same researcher and experiment.
+  async openDelegated(
+    experimentId: string,
+    userId: string,
+    hasLiveStoreGrant: () => Promise<boolean>,
+    signal: AbortSignal,
+    onEnd: () => void,
+  ) {
+    const maySend = async () => {
+      if (signal.aborted || !(await this.canRead(experimentId, userId))) return false;
+      return (await hasLiveStoreGrant()) && !signal.aborted;
+    };
+    if (!(await maySend()) || signal.aborted) return null;
+    const opened = this.tableChanges.open(
+      experimentId,
+      userId,
+      () => maySend().catch(() => false),
+      signal,
+      // Stop an in-flight permission check from forwarding an already queued event.
+      onEnd,
+    );
+    return { opened, maySend };
+  }
+
   private async mayRead(
     experimentId: string,
     userId: string,

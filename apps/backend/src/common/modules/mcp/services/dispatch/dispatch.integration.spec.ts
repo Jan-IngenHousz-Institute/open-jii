@@ -3,11 +3,13 @@ import { HttpAdapterHost } from "@nestjs/core";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { onTestFinished } from "vitest";
 
 import { sql, workbooks } from "@repo/database";
 
 import { useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import {
+  ConfirmedWriteFailure,
   InternalOperationDispatch,
   MAX_OPERATION_RESPONSE_BYTES,
   OPERATION_CANCELLED_STATUS,
@@ -35,6 +37,107 @@ describe("internal operation dispatch", () => {
       ...limits,
     });
   }
+
+  function respondingWith(
+    answer: (response: ServerResponse) => void,
+    limits: Partial<OperationLimits> = {},
+  ) {
+    const server = createServer((_req, res) => answer(res));
+    const dispatch = new InternalOperationDispatch(
+      { httpAdapter: { getHttpServer: () => server } } as unknown as HttpAdapterHost,
+      {
+        timeoutMs: OPERATION_TIMEOUT_MS,
+        maxResponseBytes: MAX_OPERATION_RESPONSE_BYTES,
+        ...limits,
+      },
+    );
+    onTestFinished(() => dispatch.onApplicationShutdown());
+    return dispatch;
+  }
+
+  it("confirms a declared 204 exactly once and returns null without parsing a body", async () => {
+    const dispatch = respondingWith((res) => res.writeHead(204).end());
+    const onWriteConfirmed = vi.fn();
+    const onSuccess = vi.fn();
+    await expect(
+      dispatch.execute(
+        { method: "DELETE", path: "/api/v1/workbooks", noContent: true },
+        await principal(),
+        { onWriteConfirmed, onSuccess },
+        "write",
+      ),
+    ).resolves.toBeNull();
+    expect(onWriteConfirmed).toHaveBeenCalledOnce();
+    expect(onSuccess).toHaveBeenCalledWith(204, expect.any(Object));
+  });
+
+  it.each(["read", "write"] as const)(
+    "distinguishes a rejected %s response from a failed mutation",
+    async (access) => {
+      const dispatch = respondingWith((res) => res.writeHead(200).end("private"));
+      const onWriteConfirmed = vi.fn();
+      const failure = new Error("unexpected status");
+      const result = dispatch.execute(
+        { method: access === "write" ? "POST" : "GET", path: "/api/v1/workbooks" },
+        await principal(),
+        {
+          onWriteConfirmed,
+          onSuccess() {
+            throw failure;
+          },
+        },
+        access,
+      );
+      if (access === "write") {
+        await expect(result).rejects.toBeInstanceOf(ConfirmedWriteFailure);
+        expect(onWriteConfirmed).toHaveBeenCalledOnce();
+      } else {
+        await expect(result).rejects.toBe(failure);
+        expect(onWriteConfirmed).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("does not claim success when a rejected write has an oversized response", async () => {
+    const dispatch = respondingWith(
+      (res) =>
+        res
+          .writeHead(409, { "content-type": "application/json" })
+          .end(JSON.stringify({ message: "private error" })),
+      { maxResponseBytes: 8 },
+    );
+    const onWriteConfirmed = vi.fn();
+    await expect(
+      dispatch.execute(
+        { method: "POST", path: "/api/v1/workbooks" },
+        await principal(),
+        { onWriteConfirmed },
+        "write",
+      ),
+    ).rejects.toMatchObject({
+      status: 502,
+      message:
+        "Write response too large. Narrow the request. Check Connected apps before retrying.",
+    });
+    expect(onWriteConfirmed).not.toHaveBeenCalled();
+  });
+
+  it("leaves a write unconfirmed when the response headers miss the deadline", async () => {
+    const dispatch = respondingWith(() => undefined, { timeoutMs: 50 });
+    const onWriteConfirmed = vi.fn();
+    await expect(
+      dispatch.execute(
+        { method: "POST", path: "/api/v1/workbooks" },
+        await principal(),
+        { onWriteConfirmed },
+        "write",
+      ),
+    ).rejects.toMatchObject({
+      status: 504,
+      message: "Write outcome unknown. Check Connected apps before retrying.",
+    });
+    expect(onWriteConfirmed).not.toHaveBeenCalled();
+  });
 
   it("listens on the loopback address only and closes on shutdown", async () => {
     const user = await principal();

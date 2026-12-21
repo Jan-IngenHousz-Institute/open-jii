@@ -449,6 +449,54 @@ describe("ExperimentJoinRequestsController", () => {
     },
   );
 
+  it.each(["reject", "cancel"] as const)(
+    "returns conflict when approval wins immediately before %s writes",
+    async (decision) => {
+      const { experiment } = await testApp.createExperiment({
+        name: "One final decision",
+        userId: adminUserId,
+        visibility: "public",
+      });
+      const repository = testApp.module.get(ExperimentJoinRequestRepository);
+      const created = await repository.create(experiment.id, requesterUserId, undefined);
+      if (created.isFailure()) throw created.error;
+      const requestId = created.value.id;
+      const writer = new ExperimentJoinRequestRepository(testApp.database);
+      const attempt = vi
+        .spyOn(repository, "markDecided")
+        .mockImplementationOnce(async (...args) => {
+          const approved = await repository.approve(
+            requestId,
+            requesterUserId,
+            experiment.id,
+            adminUserId,
+          );
+          if (approved.isFailure()) throw approved.error;
+          expect(approved.value.outcome).toBe("approved");
+          return writer.markDecided(...args);
+        });
+
+      const params = { id: experiment.id, requestId };
+      const response =
+        decision === "reject"
+          ? testApp
+              .post(testApp.resolveOrpcPath(contract.experiments.rejectJoinRequest, params))
+              .withAuth(adminUserId)
+              .send({})
+          : testApp
+              .delete(testApp.resolveOrpcPath(contract.experiments.cancelJoinRequest, params))
+              .withAuth(requesterUserId);
+      await response.expect(StatusCodes.CONFLICT);
+      expect(attempt).toHaveBeenCalledOnce();
+      const saved = await repository.findById(requestId);
+      expect(saved.isSuccess() && saved.value).toMatchObject({
+        status: "approved",
+        decidedBy: adminUserId,
+      });
+      expect(await queuedDeliveriesFor(testApp.database, requesterUserId)).toHaveLength(0);
+    },
+  );
+
   describe("cancelJoinRequest", () => {
     it("lets the requester cancel their own pending request", async () => {
       const { experiment } = await testApp.createExperiment({

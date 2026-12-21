@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import { nonDelegable } from "../../../shared/disclosure.ts";
 import {
   zAddIotDeviceGroupMembersBody,
   zCreateIotDeviceGroupBody,
@@ -58,7 +59,7 @@ export const iotDeviceGroupContract = {
     )
     .input(zOnboardIotDeviceGroupBody)
     .output(zIotDeviceGroupOnboardResult),
-  issueIotDeviceGroupCredentials: oc
+  issueIotDeviceGroupCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",
@@ -68,7 +69,7 @@ export const iotDeviceGroupContract = {
     )
     .input(zIotDeviceGroupCredentialsBody)
     .output(zIotDeviceGroupCredentialsResult),
-  rotateIotDeviceGroupCredentials: oc
+  rotateIotDeviceGroupCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",

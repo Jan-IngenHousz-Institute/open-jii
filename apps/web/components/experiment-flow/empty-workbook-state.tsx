@@ -3,6 +3,7 @@
 import { useAttachWorkbook } from "@/hooks/experiment/useAttachWorkbook/useAttachWorkbook";
 import { useLocale } from "@/hooks/useLocale";
 import { useWorkbookCreate } from "@/hooks/workbook/useWorkbookCreate/useWorkbookCreate";
+import { useWorkbookSourceMessage } from "@/hooks/workbook/useWorkbookSourceMessage";
 import { BookOpen, LinkIcon, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -28,6 +29,7 @@ export function EmptyWorkbookState({
   const router = useRouter();
   const locale = useLocale();
 
+  const sourceMessage = useWorkbookSourceMessage();
   const attachWorkbook = useAttachWorkbook();
   const [selectedWorkbookId, setSelectedWorkbookId] = useState("");
 
@@ -40,7 +42,11 @@ export function EmptyWorkbookState({
         { id: experimentId, workbookId },
         {
           onSuccess: () => router.push(`/${locale}/platform/workbooks/${workbookId}`),
-          onError: () => toast({ description: t("flow.attachFailed"), variant: "destructive" }),
+          onError: (error) =>
+            toast({
+              description: sourceMessage(error) ?? t("flow.attachFailed"),
+              variant: "destructive",
+            }),
         },
       );
     },
@@ -58,8 +64,11 @@ export function EmptyWorkbookState({
           toast({ description: t("flow.workbookAttached") });
           setSelectedWorkbookId("");
         },
-        onError: () => {
-          toast({ description: t("flow.attachFailed"), variant: "destructive" });
+        onError: (error) => {
+          toast({
+            description: sourceMessage(error) ?? t("flow.attachFailed"),
+            variant: "destructive",
+          });
         },
       },
     );

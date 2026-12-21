@@ -3,7 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
 import {
@@ -101,7 +101,7 @@ export const iotCalibrationContract = {
     )
     .input(zCreateExternalCalibrationRunBody)
     .output(zCalibrationRun),
-  listDeviceCalibrationRuns: firstPartyOnly("device-state")
+  listDeviceCalibrationRuns: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -111,7 +111,7 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zCalibrationRunList),
-  getCalibrationRun: firstPartyOnly("device-state")
+  getCalibrationRun: excludedFromBasicReads("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-runs/{runId}", successStatus: 200 }))
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRunDetail),
@@ -138,7 +138,7 @@ export const iotCalibrationContract = {
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRun),
 
-  getActiveDeviceCalibration: firstPartyOnly("device-state")
+  getActiveDeviceCalibration: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",
@@ -148,7 +148,7 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zActiveDeviceCalibration.nullable()),
-  listDeviceCalibrations: firstPartyOnly("device-state")
+  listDeviceCalibrations: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",

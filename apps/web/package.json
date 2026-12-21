@@ -49,6 +49,7 @@
     "@repo/cms": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/iot": "workspace:*",
+    "@repo/mcp": "workspace:*",
     "@repo/multispeq-protocol": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-hotkeys": "0.10.0",
