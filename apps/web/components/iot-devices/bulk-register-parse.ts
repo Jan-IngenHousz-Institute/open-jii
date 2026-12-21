@@ -1,6 +1,7 @@
-import { zRegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
+import { isMultispeqAddress, zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
+import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
-const zSerialNumber = zRegisterIotDeviceBody.shape.serialNumber;
+const zSerialNumber = zRegisterIotDeviceFields.shape.serialNumber;
 
 /** Preview stays responsive: lines past this cap are not parsed at all. */
 export const MAX_INPUT_ROWS = 500;
@@ -31,7 +32,11 @@ export interface BulkBatch {
  * serials, duplicates within the paste, and serials already in the registry
  * are flagged per row and excluded from the submit.
  */
-export function parseBulkBatch(text: string, registeredSerials: Set<string>): BulkBatch {
+export function parseBulkBatch(
+  text: string,
+  registeredSerials: Set<string>,
+  deviceType?: RegisterIotDeviceBody["deviceType"],
+): BulkBatch {
   const rows: BulkRow[] = [];
   const seen = new Set<string>();
   let overLineLimit = false;
@@ -48,7 +53,7 @@ export function parseBulkBatch(text: string, registeredSerials: Set<string>): Bu
     const serialNumber = (separatorAt === -1 ? line : line.slice(0, separatorAt)).trim();
     const name = separatorAt === -1 ? undefined : line.slice(separatorAt + 1).trim();
 
-    const status = classifyRow(serialNumber, seen, registeredSerials);
+    const status = classifyRow(serialNumber, seen, registeredSerials, deviceType);
     if (status !== "invalid") {
       seen.add(serialNumber);
     }
@@ -84,8 +89,11 @@ function classifyRow(
   serialNumber: string,
   seen: Set<string>,
   registeredSerials: Set<string>,
+  deviceType: RegisterIotDeviceBody["deviceType"] | undefined,
 ): BulkRowStatus {
-  if (!zSerialNumber.safeParse(serialNumber).success) {
+  // A MultispeQ registers only under its full Bluetooth address, never the four bytes it reports.
+  const isMultispeqPart = deviceType === "multispeq" && !isMultispeqAddress(serialNumber);
+  if (!zSerialNumber.safeParse(serialNumber).success || isMultispeqPart) {
     return "invalid";
   }
   if (seen.has(serialNumber)) {
