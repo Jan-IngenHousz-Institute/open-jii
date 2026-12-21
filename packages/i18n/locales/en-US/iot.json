@@ -452,7 +452,8 @@
         "noFirmwareLine": "JII does not publish firmware for this device family yet.",
         "guide": {
           "title": "How updates reach this device",
-          "intro": "JII starts rollouts from a reviewed workflow; devices are never updated from this page.",
+          "intro": "JII starts rollouts from a reviewed workflow.",
+          "bench": "A unit on a bench can also be flashed over its cable from Flash at the bench, and each flash is recorded under Flashes.",
           "step1": "A release is published in the firmware repository.",
           "step2": "An operator starts a rollout, which stages it across devices and stops automatically if too many fail.",
           "step3": "The device receives an update job, downloads the image over a short-lived link, and verifies its checksum.",
@@ -477,6 +478,36 @@
             "succeeded": "Succeeded",
             "failed": "Failed"
           }
+        },
+        "flash": {
+          "title": "Flash at the bench",
+          "description": "Write a release onto this unit over its cable. The unit's settings and calibration stay where they are.",
+          "release": "Release",
+          "pickRelease": "Choose a release",
+          "noRelease": "No release can be flashed onto this unit yet.",
+          "update": "Flash {{version}}",
+          "reflash": "Reflash {{version}}",
+          "reflashHint": "This unit already runs {{version}}, so flashing it again is a reflash.",
+          "olderRefused": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so it cannot be flashed.",
+          "plugIn": "Plug the unit in by its USB cable. You choose its port when the flash starts.",
+          "noSerial": "Flashing needs a desktop browser that can reach a serial port, such as Chrome or Edge.",
+          "stage": {
+            "choosingPort": "Choose the unit's port in the browser's dialog.",
+            "downloading": "Downloading the release and checking its images",
+            "connecting": "Connecting to the unit's bootloader and checking it is this device",
+            "writingRelease": "Writing the release",
+            "writing": "Writing {{image}}",
+            "verifying": "Reading the written images back",
+            "restarting": "Waiting for the unit to restart and report its firmware"
+          },
+          "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
+          "chooseAgainAction": "Choose the port",
+          "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
+          "failed": "The flash stopped at {{step}}",
+          "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
+          "recordRefused": "The flash could not be recorded, so nothing was written.",
+          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it.",
+          "close": "Close"
         }
       },
       "fleet": {

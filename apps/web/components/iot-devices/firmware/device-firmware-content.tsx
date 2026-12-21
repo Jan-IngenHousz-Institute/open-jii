@@ -2,6 +2,7 @@
 
 import { FirmwareDeliveryGuide } from "@/components/iot-devices/firmware/firmware-delivery-guide";
 import { FirmwareFlashList } from "@/components/iot-devices/firmware/firmware-flash-list";
+import { FirmwareFlashPanel } from "@/components/iot-devices/firmware/firmware-flash-panel";
 import { FirmwareReleaseList } from "@/components/iot-devices/firmware/firmware-release-list";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
@@ -20,6 +21,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, HelpCircle } from "lucide-reac
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -88,6 +90,13 @@ export default function DeviceFirmwarePage() {
 
   const installed = latestReportedVersion(firmwareHistory?.versions ?? []);
   const latest = (releases?.releases ?? []).find((release) => release.latest) ?? null;
+
+  // Only the Ambit flashes at a bench so far; the other families switch on with their releases.
+  const mayFlash =
+    family === "ambit" &&
+    allowsDeviceAction(device.capabilities, "flashAtBench") &&
+    !isLoading &&
+    !isError;
 
   function renderReleases() {
     if (hasNoFirmwareLine) {
@@ -188,6 +197,15 @@ export default function DeviceFirmwarePage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
           <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
+
+          {mayFlash && (
+            <FirmwareFlashPanel
+              deviceId={deviceId}
+              serialNumber={device.serialNumber}
+              releases={releases?.releases ?? []}
+              reportedVersion={installed}
+            />
+          )}
 
           <FirmwareFlashList deviceId={deviceId} />
 

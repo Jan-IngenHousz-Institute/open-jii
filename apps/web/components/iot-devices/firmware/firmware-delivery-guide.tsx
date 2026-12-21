@@ -45,6 +45,7 @@ export function FirmwareDeliveryGuide({ defaultOpen = false }: FirmwareDeliveryG
 
       <CollapsibleContent className="space-y-3 px-3 pb-3">
         <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.guide.intro")}</p>
+        <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.guide.bench")}</p>
 
         <ol className="text-muted-foreground list-decimal space-y-1 pl-4 text-xs">
           {STEP_KEYS.map((step) => (

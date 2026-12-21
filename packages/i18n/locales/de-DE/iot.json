@@ -452,7 +452,8 @@
         "noFirmwareLine": "JII veröffentlicht für diese Gerätefamilie noch keine Firmware.",
         "guide": {
           "title": "Wie Updates dieses Gerät erreichen",
-          "intro": "JII startet Rollouts über einen geprüften Workflow; Geräte werden nie über diese Seite aktualisiert.",
+          "intro": "JII startet Rollouts über einen geprüften Workflow.",
+          "bench": "Ein Gerät am Arbeitsplatz kann auch über sein Kabel mit „Am Arbeitsplatz flashen“ geflasht werden, und jeder Flash-Vorgang wird unter Flash-Vorgänge erfasst.",
           "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
           "step2": "Eine Bedienperson startet ein Rollout, das gestaffelt ausgeliefert und bei zu vielen Fehlern automatisch gestoppt wird.",
           "step3": "Das Gerät erhält einen Update-Auftrag, lädt das Abbild über einen kurzlebigen Link und prüft die Prüfsumme.",
@@ -477,6 +478,36 @@
             "succeeded": "Erfolgreich",
             "failed": "Fehlgeschlagen"
           }
+        },
+        "flash": {
+          "title": "Am Arbeitsplatz flashen",
+          "description": "Schreiben Sie ein Release über das Kabel auf dieses Gerät. Die Einstellungen und die Kalibrierung des Geräts bleiben erhalten.",
+          "release": "Release",
+          "pickRelease": "Release wählen",
+          "noRelease": "Auf dieses Gerät kann noch kein Release geflasht werden.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} erneut flashen",
+          "reflashHint": "Auf diesem Gerät läuft bereits {{version}}, ein weiteres Flashen ist also ein erneutes Flashen.",
+          "olderRefused": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher kann es nicht geflasht werden.",
+          "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an. Den Port wählen Sie, wenn das Flashen beginnt.",
+          "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",
+          "stage": {
+            "choosingPort": "Wählen Sie den Port des Geräts im Dialog des Browsers.",
+            "downloading": "Release wird heruntergeladen und seine Images werden geprüft",
+            "connecting": "Verbindung zum Bootloader des Geräts und Prüfung, ob es dieses Gerät ist",
+            "writingRelease": "Release wird geschrieben",
+            "writing": "{{image}} wird geschrieben",
+            "verifying": "Die geschriebenen Images werden zurückgelesen",
+            "restarting": "Warten, bis das Gerät neu startet und seine Firmware meldet"
+          },
+          "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
+          "chooseAgainAction": "Port wählen",
+          "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
+          "failed": "Das Flashen wurde bei {{step}} abgebrochen",
+          "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
+          "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
+          "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden.",
+          "close": "Schließen"
         }
       },
       "fleet": {

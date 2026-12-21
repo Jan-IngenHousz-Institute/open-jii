@@ -452,7 +452,8 @@
         "noFirmwareLine": "JII publiceert nog geen firmware voor deze apparaatfamilie.",
         "guide": {
           "title": "Hoe updates dit apparaat bereiken",
-          "intro": "JII start uitrollen via een beoordeelde workflow; apparaten worden nooit vanaf deze pagina bijgewerkt.",
+          "intro": "JII start uitrollen via een beoordeelde workflow.",
+          "bench": "Een exemplaar op de werkbank kan ook via zijn kabel worden geflasht met Flashen op de werkbank, en elke flash wordt vastgelegd onder Flashes.",
           "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
           "step2": "Een operator start een uitrol, die gefaseerd wordt uitgeleverd en automatisch stopt bij te veel fouten.",
           "step3": "Het apparaat ontvangt een update-taak, downloadt het image via een kortlevende link en verifieert de checksum.",
@@ -477,6 +478,36 @@
             "succeeded": "Geslaagd",
             "failed": "Mislukt"
           }
+        },
+        "flash": {
+          "title": "Flashen op de werkbank",
+          "description": "Schrijf een release via de kabel naar dit exemplaar. De instellingen en kalibratie van het exemplaar blijven staan.",
+          "release": "Release",
+          "pickRelease": "Kies een release",
+          "noRelease": "Er kan nog geen release naar dit exemplaar worden geflasht.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} opnieuw flashen",
+          "reflashHint": "Dit exemplaar draait al {{version}}, dus nog eens flashen is opnieuw flashen.",
+          "olderRefused": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus deze kan niet worden geflasht.",
+          "plugIn": "Sluit het exemplaar aan met zijn USB-kabel. Je kiest de poort wanneer het flashen begint.",
+          "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",
+          "stage": {
+            "choosingPort": "Kies de poort van het exemplaar in het venster van de browser.",
+            "downloading": "De release downloaden en de images controleren",
+            "connecting": "Verbinden met de bootloader van het exemplaar en controleren of het dit apparaat is",
+            "writingRelease": "De release schrijven",
+            "writing": "{{image}} schrijven",
+            "verifying": "De geschreven images teruglezen",
+            "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt"
+          },
+          "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
+          "chooseAgainAction": "Poort kiezen",
+          "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
+          "failed": "Het flashen stopte bij {{step}}",
+          "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
+          "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
+          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt.",
+          "close": "Sluiten"
         }
       },
       "fleet": {
