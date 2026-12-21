@@ -255,3 +255,26 @@ export { identifyDevice, createConnectorForFamily } from "./core/identify-device
 // ── Logger (public DI contract) ─────────────────────
 export type { Logger } from "./utils/logger/logger.ts";
 export { defaultLogger } from "./utils/logger/logger.ts";
+
+// ── Firmware flashing; the esptool-js session is under ./flash/web ──
+export type {
+  BootloaderEntry,
+  BootloaderExit,
+  FlashChip,
+  FlashFamily,
+  FlashFamilySpec,
+  FlashRange,
+  FlashRegionSpec,
+} from "./flash/flash-families.ts";
+export {
+  FLASH_FAMILIES,
+  FLASH_FAMILY_SPECS,
+  FLASH_SECTOR_BYTES,
+  ROM_BAUD_RATE,
+  isFlashFamily,
+} from "./flash/flash-families.ts";
+export type { FlashImage, FlashRefusal } from "./flash/flash-plan.ts";
+export { FlashPlan, FlashRefusedError } from "./flash/flash-plan.ts";
+export { Md5 } from "./flash/md5.ts";
+export type { ReleaseFile, ReleaseFlashSettings } from "./flash/release-manifest.ts";
+export { ReleaseManifest, ReleaseManifestError } from "./flash/release-manifest.ts";

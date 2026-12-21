@@ -13,6 +13,10 @@
       "types": "./dist/transport/web/index.d.ts",
       "default": "./dist/transport/web/index.js"
     },
+    "./flash/web": {
+      "types": "./dist/flash/web/index.d.ts",
+      "default": "./dist/flash/web/index.js"
+    },
     "./transport/react-native": {
       "types": "./dist/transport/react-native/index.d.ts",
       "default": "./dist/transport/react-native/index.js"
