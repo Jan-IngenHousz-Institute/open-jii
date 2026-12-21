@@ -1147,7 +1147,9 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII publishes no firmware for the {{family}} family, so this device cannot be flashed.",
+      "FLASH_ALREADY_FINISHED": "This flash already has its result, so it cannot be finished again."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

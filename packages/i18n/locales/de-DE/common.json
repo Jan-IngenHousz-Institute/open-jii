@@ -1147,7 +1147,9 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII veröffentlicht keine Firmware für die Familie {{family}}, daher kann dieses Gerät nicht geflasht werden.",
+      "FLASH_ALREADY_FINISHED": "Dieser Flash-Vorgang hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

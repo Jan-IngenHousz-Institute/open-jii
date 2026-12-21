@@ -462,7 +462,22 @@
         "upToDateShort": "Up to date",
         "updateAvailableShort": "Update available",
         "reportedCaption": "Reported by the device in the last 30 days.",
-        "toolingReleases": "Tooling and other releases ({{count}})"
+        "toolingReleases": "Tooling and other releases ({{count}})",
+        "flashes": {
+          "title": "Flashes",
+          "description": "Releases written onto this unit over the cable at a bench.",
+          "empty": "No flash has been recorded for this device.",
+          "loadError": "Flashes could not be loaded.",
+          "release": "Release {{tag}}",
+          "by": "By {{name}}",
+          "stoppedAt": "Stopped at {{step}}",
+          "deviceMessage": "From the device",
+          "outcome": {
+            "started": "No result reported",
+            "succeeded": "Succeeded",
+            "failed": "Failed"
+          }
+        }
       },
       "fleet": {
         "title": "Fleet pulse",

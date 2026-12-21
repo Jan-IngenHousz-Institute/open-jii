@@ -1147,7 +1147,9 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII publiceert geen firmware voor de familie {{family}}, dus dit apparaat kan niet worden geflasht.",
+      "FLASH_ALREADY_FINISHED": "Deze flash heeft al een resultaat en kan niet nog eens worden afgerond."
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",
