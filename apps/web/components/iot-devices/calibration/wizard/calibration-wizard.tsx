@@ -42,7 +42,6 @@ import {
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults, CommandResult, IDeviceDriver } from "@repo/iot";
 import {
@@ -79,6 +78,7 @@ import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
+import { mayBeUncomparableDevice } from "./unit-on-port";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -272,17 +272,9 @@ export function CalibrationWizard({
     isSitting &&
     capture.connection !== undefined &&
     (onPort.kind === "unnamed" || onPort.kind === "partial");
-  // No lookup finds a device whose registered serial cannot be compared, so a unit the lookup
-  // missed may be one of those, which the operator names by hand.
-  const uncomparableDevices =
-    onPort.kind === "unregistered"
-      ? fleet.data?.filter(
-          (device) =>
-            device.deviceType === family && !isComparableSerial(device.serialNumber, family),
-        )
-      : undefined;
-  const isUncomparableOffered =
-    isSitting && uncomparableDevices !== undefined && uncomparableDevices.length > 0;
+  // A unit the lookup missed may be a device registered under a serial it cannot be held
+  // against, which the operator names by hand.
+  const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
   // Only a bench that measures registers a unit; a write's device is already on record.
   const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
   const isUnitLookupFailed = isSitting && onPort.kind === "failed";
@@ -767,7 +759,7 @@ export function CalibrationWizard({
       case "partial":
         return onPort.fits;
       case "unregistered":
-        return uncomparableDevices;
+        return onPort.uncomparable;
       default:
         return fleet.data?.filter((device) => device.deviceType === family);
     }
