@@ -5,6 +5,7 @@ import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { experimentDevicesContract } from "@repo/api/domains/experiment/devices/experiment-devices.contract";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 import { iotContract } from "@repo/api/domains/iot/iot.contract";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
@@ -30,7 +31,11 @@ export class ExperimentDeviceController {
     private readonly dataSource: DeviceDataSourceService,
   ) {}
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.onboard.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.onboardDevice)
   onboardDevice(@Session() session: UserSession) {
     return implement(iotContract.onboardDevice).handler(async ({ input }) => {
@@ -49,7 +54,11 @@ export class ExperimentDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewDetails.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.listDeviceExperiments)
   listDeviceExperiments(@Session() session: UserSession) {
     return implement(iotContract.listDeviceExperiments).handler(async ({ input }) => {

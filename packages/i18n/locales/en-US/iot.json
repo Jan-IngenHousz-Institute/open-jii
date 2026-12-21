@@ -772,6 +772,7 @@
       "title": "Calibration",
       "description": "What this device measures against a reference, the coefficients in force, and every bench session on record.",
       "loadError": "Could not load calibration data.",
+      "editAccessNeeded": "Calibrating, approving and writing need Can edit access on this device. Ask an owner or admin of its organization to give it to you.",
       "status": {
         "running": "Running",
         "computed": "Computed",

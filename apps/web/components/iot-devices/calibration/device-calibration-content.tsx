@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 
@@ -60,7 +61,10 @@ export default function DeviceCalibrationContent() {
     return null;
   }
 
-  const canManage = device.capabilities.canManage;
+  const mayCalibrate = allowsDeviceAction(device.capabilities, "calibrate");
+  const mayApprove = allowsDeviceAction(device.capabilities, "approveCalibration");
+  const mayReject = allowsDeviceAction(device.capabilities, "rejectCalibration");
+  const mayWrite = allowsDeviceAction(device.capabilities, "writeCalibration");
   const serialNumber = device.serialNumber;
 
   function closeWizard() {
@@ -90,9 +94,10 @@ export default function DeviceCalibrationContent() {
       <CalibrationRunDetail
         runId={runId}
         deviceId={deviceId}
-        canManage={canManage}
+        mayApprove={mayApprove}
+        mayReject={mayReject}
         onBack={() => setSelectedRunId(null)}
-        onWriteToDevice={canManage ? startWriteSession : undefined}
+        onWriteToDevice={mayWrite ? startWriteSession : undefined}
       />
     );
   }
@@ -106,6 +111,14 @@ export default function DeviceCalibrationContent() {
     );
   }
 
+  function renderEditAccessNeeded() {
+    return (
+      <p className="text-muted-foreground max-w-sm text-right text-xs">
+        {t("iot.calibration.editAccessNeeded")}
+      </p>
+    );
+  }
+
   function renderOverview() {
     return (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -115,7 +128,7 @@ export default function DeviceCalibrationContent() {
             definitionNames={definitionNames}
             isLoading={runs.isLoading}
             isError={runs.isError}
-            action={canManage ? renderCalibrateAction() : undefined}
+            action={mayCalibrate ? renderCalibrateAction() : renderEditAccessNeeded()}
             onSelectRun={setSelectedRunId}
           />
         </div>
