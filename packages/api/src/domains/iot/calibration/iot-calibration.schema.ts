@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
+import type { SensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
 import {
@@ -491,15 +492,35 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   instruments: zRecordedBenchInstrumentList.optional(),
 });
 
+/** Four bytes of a Bluetooth address, as hex digits once the separators are gone. */
+const MULTISPEQ_REPORTED_ID_DIGITS = 8;
+
 /**
  * Whether the identifier a unit announced is the platform device's serial number. A MAC is
  * printed with or without separators and in either case, so both sides are reduced to
  * their alphanumerics before comparing.
+ *
+ * A MultispeQ announces only four bytes of its Bluetooth address, and its firmware's own
+ * comments disagree on which end they come from, so they fit a serial whose first or last
+ * four bytes they are. Four bytes can fit more than one device, so they never pick a device
+ * out of several on their own.
  */
-export function serialsMatch(reported: string, registered: string): boolean {
+export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
   const normalise = (serial: string) => serial.toLowerCase().replace(/[^a-z0-9]/g, "");
   const left = normalise(reported);
-  return left.length > 0 && left === normalise(registered);
+  const right = normalise(registered);
+  if (left.length === 0) {
+    return false;
+  }
+
+  if (family !== "multispeq") {
+    return left === right;
+  }
+
+  const isFourBytes = left.length === MULTISPEQ_REPORTED_ID_DIGITS;
+  const fitsFirstBytes = right.slice(0, MULTISPEQ_REPORTED_ID_DIGITS) === left;
+  const fitsLastBytes = right.slice(-MULTISPEQ_REPORTED_ID_DIGITS) === left;
+  return isFourBytes && (fitsFirstBytes || fitsLastBytes);
 }
 
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.

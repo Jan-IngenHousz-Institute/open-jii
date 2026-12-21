@@ -1341,7 +1341,8 @@
         "recordedOf": "{{recorded}} of {{total}} recorded",
         "alreadyDone": "{{unit}} has already had its turn in this sitting.",
         "whichDevice": "Which device is this?",
-        "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name."
+        "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name.",
+        "whichDeviceAmbiguous": "This MultispeQ reports {{serial}}, four bytes of its Bluetooth address, and more than one registered device has an address that starts or ends with them. Name the device it is."
       },
       "invalid": {
         "number": "Must be a number.",

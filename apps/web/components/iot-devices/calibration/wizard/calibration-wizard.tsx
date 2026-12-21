@@ -253,6 +253,8 @@ export function CalibrationWizard({
   /** The port said nothing that names it, so the fleet cannot be searched on its behalf. */
   const isUnitUnnamed =
     isSitting && capture.connection !== undefined && onPort.kind !== "registered";
+  /** Its partial identifier fits more than one registered device, so the operator names it. */
+  const isUnitAmbiguous = onPort.kind === "ambiguous";
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
     ? fleet.data?.find((device) => device.id === runDeviceId)
@@ -348,7 +350,7 @@ export function CalibrationWizard({
     askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
-    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
+    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
   const serialAsk: SerialAsk | undefined = isAskingSerial
@@ -727,7 +729,9 @@ export function CalibrationWizard({
         <div className="space-y-1">
           <p className="text-sm font-medium">{t("iot.calibration.sitting.whichDevice")}</p>
           <p className="text-muted-foreground text-sm">
-            {t("iot.calibration.sitting.whichDeviceHint")}
+            {isUnitAmbiguous
+              ? t("iot.calibration.sitting.whichDeviceAmbiguous", { serial: onPort.serial })
+              : t("iot.calibration.sitting.whichDeviceHint")}
           </p>
         </div>
         <CalibrationDevicePicker

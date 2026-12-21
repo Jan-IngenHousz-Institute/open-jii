@@ -1341,7 +1341,8 @@
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
         "whichDevice": "Welches Gerät ist das?",
-        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden."
+        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDeviceAmbiguous": "Dieser MultispeQ meldet {{serial}}, vier Bytes seiner Bluetooth-Adresse, und mehr als ein registriertes Gerät hat eine Adresse, die damit beginnt oder endet. Benennen Sie, welches Gerät es ist."
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",

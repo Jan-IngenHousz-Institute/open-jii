@@ -53,6 +53,35 @@ const OUTPUT_SCHEMA = {
 
 const PAYLOAD = { par_sweep: [{ par_raw: 148.2 }] };
 
+/** One panel of the SPAD calibration: the spad protocol's reading and the card's typed value. */
+const SPAD_PROCEDURE: CaptureProcedure = {
+  instruments: [{ role: "dut" }],
+  protocols: { spad: [{ label: "spad", spad: [[2, 3, 6], [-1]], protocol_repeats: 1 }] },
+  steps: [
+    {
+      kind: "read",
+      series: "panel_2",
+      prompt: "Clamp panel 2",
+      read: [
+        { instrument: "dut", protocol: "spad", as: "spad" },
+        { operator: "Panel 2's SPAD value", as: "spad_ref", type: "number" },
+      ],
+    },
+  ],
+};
+
+const SPAD_OUTPUT_SCHEMA = {
+  blocks: {
+    spad: {
+      offset: { type: "number" as const },
+      scale: { type: "number" as const },
+      yint: { type: "number" as const },
+    },
+  },
+};
+
+const SPAD_PAYLOAD = { panel_2: [{ spad: '{"sample":[{"absorbance":[]}]}', spad_ref: 7.8 }] };
+
 describe("CreateCalibrationRunUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: CreateCalibrationRunUseCase;
@@ -441,6 +470,106 @@ describe("CreateCalibrationRunUseCase", () => {
       const result = await run({ deviceId: namedDeviceId, reportedSerial: "a4cf12aa93b0" });
 
       assertSuccess(result);
+    });
+  });
+
+  describe("a MultispeQ's SPAD calibration", () => {
+    let multispeqId: string;
+    let spadDefinitionId: string;
+
+    beforeEach(async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "0A:1B:2C:3D:4E:5F",
+      });
+      multispeqId = device.id;
+      spadDefinitionId = await createDefinition({
+        family: "multispeq",
+        captureProcedure: SPAD_PROCEDURE,
+        outputSchema: SPAD_OUTPUT_SCHEMA,
+      });
+      sandboxResult = success({
+        statusCode: 200,
+        payload: {
+          status: "computed",
+          blocks: {
+            spad: {
+              status: "computed",
+              coefficients: { offset: -40, scale: 85.1235, yint: -1.07 },
+            },
+          },
+        },
+      });
+    });
+
+    const runSpad = (overrides: Record<string, unknown> = {}) =>
+      useCase.execute(
+        {
+          deviceId: multispeqId,
+          definitionId: spadDefinitionId,
+          payload: SPAD_PAYLOAD,
+          ...overrides,
+        },
+        userId,
+      );
+
+    // The four bytes a MultispeQ reports may be either end of its address.
+    it("accepts a unit reporting the first or the last four bytes of the address", async () => {
+      assertSuccess(await runSpad({ reportedSerial: "0a:1b:2c:3d" }));
+      assertSuccess(await runSpad({ reportedSerial: "2c:3d:4e:5f" }));
+    });
+
+    it("refuses a unit whose four bytes fit neither end, with the wrong-unit reason", async () => {
+      const result = await runSpad({ reportedSerial: "1b:2c:3d:4e" });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("UNIT_MISMATCH");
+      expect(result.error.details).toEqual({
+        deviceSerial: "0A:1B:2C:3D:4E:5F",
+        reportedSerial: "1b:2c:3d:4e",
+      });
+    });
+
+    it("refuses the SPAD calibration on a device of another family", async () => {
+      const result = await runSpad({ deviceId });
+
+      assertFailure(result);
+      expect(result.error.message).toContain('targets family "multispeq"');
+      expect(sentEvent).toBeNull();
+    });
+
+    it("refuses a MultispeQ below the calibration's minimum firmware", async () => {
+      const gated = await createDefinition({
+        family: "multispeq",
+        captureProcedure: SPAD_PROCEDURE,
+        outputSchema: SPAD_OUTPUT_SCHEMA,
+        minFirmwareVersion: "3.211",
+      });
+
+      const result = await runSpad({ definitionId: gated, firmwareVersion: "3.2" });
+
+      assertFailure(result);
+      expect(result.error.message).toContain("requires firmware 3.211");
+      expect(sentEvent).toBeNull();
+    });
+
+    it("records a SPAD fit that failed its quality verdict as a failed run", async () => {
+      sandboxResult = success({
+        statusCode: 200,
+        payload: {
+          status: "computed",
+          blocks: {
+            spad: { status: "rejected", reason: "r² 0.912 is below 0.97" },
+          },
+        },
+      });
+
+      const result = await runSpad({ reportedSerial: "0a:1b:2c:3d" });
+
+      assertSuccess(result);
+      expect(result.value.status).toBe("compute_failed");
+      expect(result.value.blocks?.spad.status).toBe("rejected");
     });
   });
 

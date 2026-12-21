@@ -489,6 +489,127 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     expect(result.error.statusCode).toBe(403);
   });
 
+  describe("a MultispeQ's SPAD write", () => {
+    const SPAD_EXCHANGES = {
+      spad: [
+        { command: "set_spad_offset+-40+", reply: null },
+        { command: "set_spad_scale+85.1235+", reply: null },
+        { command: "set_spad_yint+-1.07+", reply: null },
+        { command: "setCalTime+5+", reply: null },
+        { command: "print_memory", reply: null },
+      ],
+    };
+    let spadCalibrationId: string;
+
+    beforeEach(async () => {
+      const multispeq = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "0A:1B:2C:3D:4E:5F",
+      });
+      const definition = await testApp.module.get(IotCalibrationDefinitionRepository).create(
+        {
+          family: "multispeq",
+          name: `SPAD calibration ${crypto.randomUUID()}`,
+          description: null,
+          captureProcedure: PROCEDURE,
+          script: "submit({})",
+          outputSchema: {
+            blocks: {
+              spad: {
+                offset: { type: "number" },
+                scale: { type: "number" },
+                yint: { type: "number" },
+              },
+            },
+          },
+          minFirmwareVersion: null,
+        },
+        userId,
+      );
+      assertSuccess(definition);
+      const versionId = await testApp.releaseCalibrationDefinition(definition.value[0].id, userId);
+
+      const runRepository = testApp.module.get(IotCalibrationRunRepository);
+      const run = await runRepository.create({
+        definitionId: definition.value[0].id,
+        definitionVersionId: versionId,
+        deviceId: multispeq.id,
+        requestedBy: userId,
+        inputSource: "bench_wizard",
+        status: "running",
+      });
+      assertSuccess(run);
+      assertSuccess(
+        await runRepository.saveResult(run.value.id, {
+          status: "computed",
+          blocks: {
+            spad: {
+              status: "computed",
+              coefficients: { offset: -40, scale: 85.1235, yint: -1.07 },
+            },
+          },
+        }),
+      );
+      const approved = await testApp.module
+        .get(ApproveCalibrationRunUseCase)
+        .execute(run.value.id, userId);
+      assertSuccess(approved);
+      spadCalibrationId = approved.value.id;
+    });
+
+    const reportSpad = (overrides: Record<string, unknown>) =>
+      useCase.execute(
+        {
+          calibrationId: spadCalibrationId,
+          writeId: crypto.randomUUID(),
+          exchanges: SPAD_EXCHANGES,
+          writeResults: { spad: { verified: true } },
+          ...overrides,
+        },
+        userId,
+      );
+
+    it("records a write the unit took when it reports either end of its address", async () => {
+      const first = await reportSpad({ reportedSerial: "0a:1b:2c:3d" });
+      assertSuccess(first);
+      expect(first.value.writtenToDeviceAt).not.toBeNull();
+
+      assertSuccess(await reportSpad({ reportedSerial: "2c:3d:4e:5f" }));
+    });
+
+    it("refuses a write by a unit whose four bytes fit neither end, and stores nothing", async () => {
+      const result = await reportSpad({ reportedSerial: "1b:2c:3d:4e" });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("UNIT_MISMATCH");
+      const stored = await testApp.module
+        .get(IotCalibrationRunRepository)
+        .findCalibrationById(spadCalibrationId);
+      assertSuccess(stored);
+      expect(stored.value?.writtenToDeviceAt).toBeNull();
+      expect(stored.value?.writes).toEqual([]);
+    });
+
+    // The setters went out, but the memory print holds another value: not a completed write.
+    it("records a write the memory print disagreed with as not completed", async () => {
+      const result = await reportSpad({
+        reportedSerial: "0a:1b:2c:3d",
+        writeResults: {
+          spad: {
+            verified: false,
+            error: 'Device holds 70 for "spad.scale" after writing 85.1235',
+          },
+        },
+      });
+
+      assertSuccess(result);
+      expect(result.value.writtenToDeviceAt).toBeNull();
+      expect(result.value.writeResults?.spad.verified).toBe(false);
+      expect(result.value.writes.map((write) => write.exchanges)).toEqual([SPAD_EXCHANGES]);
+    });
+  });
+
   it("reports a missing calibration rather than failing opaquely", async () => {
     const result = await useCase.execute(
       {

@@ -12,6 +12,8 @@ export type UnitOnPort =
   | { kind: "waiting" }
   | { kind: "unnamed" }
   | { kind: "unregistered"; serial: string }
+  /** More than one device fits a partial identifier, so none is picked for the operator. */
+  | { kind: "ambiguous"; serial: string }
   | { kind: "registered"; serial: string; device: RegisteredDevice };
 
 export function unitOnPort(
@@ -25,11 +27,17 @@ export function unitOnPort(
 
   // Family as well as serial: two families could print the same identifier, and a
   // procedure is only ever run against the family it was written for.
-  const device = (fleet ?? []).find(
+  const fitting = (fleet ?? []).filter(
     (candidate) =>
-      candidate.deviceType === family && serialsMatch(reportedSerial, candidate.serialNumber),
+      candidate.deviceType === family &&
+      serialsMatch(reportedSerial, candidate.serialNumber, family),
   );
 
+  if (fitting.length > 1) {
+    return { kind: "ambiguous", serial: reportedSerial };
+  }
+
+  const device = fitting.at(0);
   return device === undefined
     ? { kind: "unregistered", serial: reportedSerial }
     : { kind: "registered", serial: reportedSerial, device };

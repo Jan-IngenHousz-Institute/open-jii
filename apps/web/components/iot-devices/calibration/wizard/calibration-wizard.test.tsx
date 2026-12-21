@@ -34,6 +34,7 @@ import {
   KiprimDcSource,
   MiniParDriver,
   MicroPythonParReference,
+  MultispeqDriver,
 } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -2493,6 +2494,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
 
       expect(await screen.findByText("iot.calibration.sitting.whichDevice")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+    });
+
+    // Four bytes of a Bluetooth address are never a key: two MultispeQs they fit are both
+    // left for the operator to tell apart.
+    it("names neither of two MultispeQs whose addresses the reported bytes both fit", async () => {
+      server.mount(contract.iot.listIotDevices, {
+        body: [
+          createIotDevice({ deviceType: "multispeq", serialNumber: "0A:1B:2C:3D:4E:5F" }),
+          createIotDevice({ deviceType: "multispeq", serialNumber: "77:88:0A:1B:2C:3D" }),
+        ],
+      });
+      mountConnections({
+        connections: [
+          {
+            id: "conn-1",
+            label: "MultispeQ",
+            family: "multispeq",
+            identity: { family: "multispeq", deviceId: "0a:1b:2c:3d", raw: {} },
+            driver: new MultispeqDriver(),
+          },
+        ],
+      });
+      render(<CalibrationWizard family="multispeq" onClose={vi.fn()} />);
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(
+        await screen.findByText("iot.calibration.sitting.whichDeviceAmbiguous"),
+      ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
 

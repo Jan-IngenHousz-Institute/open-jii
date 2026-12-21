@@ -85,7 +85,7 @@ export class CreateCalibrationRunUseCase {
     // than recorded, and later written, against this device.
     if (
       body.reportedSerial !== undefined &&
-      !serialsMatch(body.reportedSerial, device.serialNumber)
+      !serialsMatch(body.reportedSerial, device.serialNumber, device.deviceType)
     ) {
       return failure(
         AppError.reason(

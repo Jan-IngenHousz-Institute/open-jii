@@ -36,6 +36,44 @@ describe("unitOnPort", () => {
     expect(unitOnPort("a4cf12aa93b0", "minipar", [AMBIT])).toMatchObject({ kind: "unregistered" });
   });
 
+  describe("a MultispeQ, which reports four bytes of its Bluetooth address", () => {
+    const multispeq = (id: string, serialNumber: string) => ({
+      id,
+      name: `MultispeQ ${serialNumber}`,
+      serialNumber,
+      deviceType: "multispeq",
+    });
+    const FIRST = multispeq("22222222-2222-4222-8222-222222222222", "0A:1B:2C:3D:4E:5F");
+    const LAST = multispeq("33333333-3333-4333-8333-333333333333", "77:88:0A:1B:2C:3D");
+
+    it("finds the one device whose address starts or ends with them", () => {
+      expect(unitOnPort("0a:1b:2c:3d", "multispeq", [FIRST])).toMatchObject({
+        kind: "registered",
+        device: { id: FIRST.id },
+      });
+      expect(unitOnPort("0a:1b:2c:3d", "multispeq", [LAST])).toMatchObject({
+        kind: "registered",
+        device: { id: LAST.id },
+      });
+    });
+
+    // Four bytes are never a key: two fitting devices refuse rather than pick one.
+    it("picks neither of two devices that both fit", () => {
+      expect(unitOnPort("0a:1b:2c:3d", "multispeq", [FIRST, LAST])).toEqual({
+        kind: "ambiguous",
+        serial: "0a:1b:2c:3d",
+      });
+    });
+
+    it("finds no device whose address holds them only in the middle", () => {
+      const middle = multispeq("44444444-4444-4444-8444-444444444444", "99:0A:1B:2C:3D:88");
+
+      expect(unitOnPort("0a:1b:2c:3d", "multispeq", [middle])).toMatchObject({
+        kind: "unregistered",
+      });
+    });
+  });
+
   it("copes with a fleet that has not loaded yet", () => {
     expect(unitOnPort("a4cf12aa93b0", "ambit", undefined)).toMatchObject({ kind: "unregistered" });
   });

@@ -1341,7 +1341,8 @@
         "recordedOf": "{{recorded}} van {{total}} vastgelegd",
         "alreadyDone": "{{unit}} is in deze sessie al aan de beurt geweest.",
         "whichDevice": "Welk apparaat is dit?",
-        "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst."
+        "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
+        "whichDeviceAmbiguous": "Deze MultispeQ meldt {{serial}}, vier bytes van zijn Bluetooth-adres, en meer dan één geregistreerd apparaat heeft een adres dat daarmee begint of eindigt. Wijs aan welk apparaat het is."
       },
       "invalid": {
         "number": "Moet een getal zijn.",
