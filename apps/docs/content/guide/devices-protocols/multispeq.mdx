@@ -88,11 +88,13 @@ USB cable.
 The write sets the three coefficients and the time of the SPAD calibration, then
 reads the MultispeQ's memory back to verify them.
 
-A MultispeQ reports four bytes of its Bluetooth address as its serial. The wizard
-accepts the unit on the port when those bytes are the first four or the last four
-of the address the device is registered under. Started from a procedure's page,
-when they fit more than one registered MultispeQ, the wizard asks which device
-the unit is.
+A MultispeQ reports four bytes of its Bluetooth address as its serial. From the
+device's **Calibration** tab, the wizard accepts the unit on the port when those
+bytes are the first four or the last four of the address the device is
+registered under. Started from a procedure's page, it lists the MultispeQs whose
+address starts or ends with them and asks which one it is, as
+[Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot)
+describes.
 
 Other MultispeQ calibrations, such as the LED calibration on the tool board, stay
 on record only: openJII keeps the result but does not write it to the device. For
