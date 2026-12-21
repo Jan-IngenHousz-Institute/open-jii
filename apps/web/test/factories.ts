@@ -53,6 +53,7 @@ import type {
   CalibrationRunDetail,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   IotDeviceGroupDetail,
   IotDeviceGroupListItem,
@@ -1499,6 +1500,22 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     finishedAt: "2026-09-01T10:00:05.000Z",
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: "2026-09-01T10:00:05.000Z",
+    ...overrides,
+  };
+}
+
+export function createFlashAction(overrides: Partial<FlashAction> = {}): FlashAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "flash",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: { tag: "v1.4.0", version: "1.4.0" },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
     ...overrides,
   };
 }

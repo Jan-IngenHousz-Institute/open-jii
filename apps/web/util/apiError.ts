@@ -2,6 +2,7 @@ import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -81,13 +82,27 @@ export function describeApiError(
   const parsed = parseApiError(error);
 
   if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
-    if (values.success) {
-      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
+    const sentence = describeReason(parsed.code, parsed.details, t);
+    if (sentence !== null) {
+      return { kind: "reason", text: sentence };
     }
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** The sentence for a reason code, or null when the values are not the ones its schema declares. */
+export function describeReason(
+  code: ReasonCode,
+  details: unknown,
+  t: ReturnType<typeof useTranslation>["t"],
+): string | null {
+  const values = REASON_CODES[code].safeParse(details);
+  if (!values.success) {
+    return null;
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return t(key, values.data);
 }

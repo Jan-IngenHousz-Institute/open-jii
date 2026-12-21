@@ -8,7 +8,7 @@ import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 
-import { describeApiError, parseApiError } from "./apiError";
+import { describeApiError, describeReason, parseApiError } from "./apiError";
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -145,6 +145,22 @@ describe("describeApiError", () => {
       kind: "message",
       text: "Port closed",
     });
+  });
+});
+
+describe("describeReason", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads a code's values as its sentence", () => {
+    expect(describeReason("NO_FIRMWARE_FOR_FAMILY", { family: "multispeq" }, translate())).toBe(
+      "errors.reason.NO_FIRMWARE_FOR_FAMILY:multispeq",
+    );
+  });
+
+  it("has no sentence for values the code does not declare", () => {
+    expect(describeReason("UNIT_MISMATCH", { family: "multispeq" }, translate())).toBeNull();
   });
 });
 

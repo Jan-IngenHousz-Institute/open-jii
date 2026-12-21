@@ -1,11 +1,13 @@
 "use client";
 
 import { FirmwareDeliveryGuide } from "@/components/iot-devices/firmware/firmware-delivery-guide";
+import { FirmwareFlashList } from "@/components/iot-devices/firmware/firmware-flash-list";
 import { FirmwareReleaseList } from "@/components/iot-devices/firmware/firmware-release-list";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
 import { useDeviceFirmwareHistory } from "@/hooks/iot/useDeviceFirmwareHistory/useDeviceFirmwareHistory";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIotFirmwareReleases";
@@ -30,9 +32,9 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 const FIRMWARE_LOOKBACK = "last30d" as const;
 
 /**
- * Read-only firmware surface: what this device runs, what JII has published,
- * and how an update reaches it. Rollouts are started from a reviewed workflow,
- * never from here.
+ * Read-only firmware surface: what this device runs, what was flashed onto it at
+ * a bench, what JII has published, and how an update reaches it. Rollouts are
+ * started from a reviewed workflow, never from here.
  */
 export default function DeviceFirmwarePage() {
   const { t } = useTranslation("iot");
@@ -53,6 +55,12 @@ export default function DeviceFirmwarePage() {
     isError: isHistoryError,
     isLoading: isHistoryLoading,
   } = useDeviceFirmwareHistory(deviceId, range, { enabled: isManaged });
+
+  const {
+    data: flashes,
+    isLoading: isFlashesLoading,
+    isError: isFlashesError,
+  } = useDeviceActions(deviceId, "flash", { enabled: isManaged });
 
   // Only a placeholder to keep the input typed: the query is held until the
   // device reports a family JII publishes for.
@@ -187,6 +195,12 @@ export default function DeviceFirmwarePage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
           <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
+
+          <FirmwareFlashList
+            flashes={flashes?.items}
+            isLoading={isFlashesLoading}
+            isError={isFlashesError}
+          />
 
           <PanelCard
             title={t("iot.devices.firmware.releasesTitle")}
