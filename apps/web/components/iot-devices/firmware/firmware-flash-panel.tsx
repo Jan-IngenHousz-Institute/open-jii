@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
@@ -11,7 +12,6 @@ import { useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
-import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 
@@ -24,8 +24,8 @@ interface FirmwareFlashPanelProps {
   releases: FirmwareRelease[];
   /** The newest version the device reported over the network, if any. */
   reportedVersion: string | null;
-  /** A port already chosen for this device's unit; the panel asks the unit on it at once. */
-  port?: SerialPort;
+  /** A port already chosen for this device's unit, reset since; the panel asks the unit once it is back. */
+  port?: ResetPort;
 }
 
 type ReadyState = Extract<BenchFlashState, { kind: "ready" }>;

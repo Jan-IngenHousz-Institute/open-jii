@@ -239,8 +239,9 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     const requestPort = vi.fn(() => Promise.resolve(port));
     stubSerial(requestPort);
+    const handed = { port, grantedBefore: [port] };
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }, port),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }, handed),
     );
 
     expect(result.current.state).toEqual({ kind: "readingUnit" });

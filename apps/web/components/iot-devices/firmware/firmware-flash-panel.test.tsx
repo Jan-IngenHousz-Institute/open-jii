@@ -113,6 +113,7 @@ describe("FirmwareFlashPanel", () => {
 
   it("asks the unit on a port it was handed at once, with no port to choose meanwhile", () => {
     withState({ kind: "readingUnit" });
+    const handed = { port: PORT, grantedBefore: [PORT] };
 
     render(
       <FirmwareFlashPanel
@@ -120,11 +121,14 @@ describe("FirmwareFlashPanel", () => {
         serialNumber={SERIAL}
         releases={RELEASES}
         reportedVersion={null}
-        port={PORT}
+        port={handed}
       />,
     );
 
-    expect(useBenchFlash).toHaveBeenCalledWith({ deviceId: DEVICE_ID, serialNumber: SERIAL }, PORT);
+    expect(useBenchFlash).toHaveBeenCalledWith(
+      { deviceId: DEVICE_ID, serialNumber: SERIAL },
+      handed,
+    );
     expect(screen.getByText("iot.devices.firmware.flash.stage.readingUnit")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),

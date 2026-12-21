@@ -17,6 +17,7 @@ import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { FlashUnitContent } from "./flash-unit-content";
 
@@ -25,11 +26,41 @@ const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const MAC = "94:a9:90:1c:2b:3d";
 
 const bench = vi.hoisted(() => {
-  const sessions: FakeAmbitBootloader[] = [];
-  const unit: BootloaderUnit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
-  const partitionTable = new Uint8Array([0xaa, 0x50, 0x01, 0x02]);
-  const app: { version?: string } = { version: "1.3.0" };
-  return { sessions, unit, partitionTable, app, isSilent: false };
+  const state: {
+    sessions: FakeAmbitBootloader[];
+    /** The port each bootloader session ran on, in order. */
+    sessionPorts: unknown[];
+    unit: BootloaderUnit;
+    partitionTable: Uint8Array;
+    app: { version?: string };
+    isSilent: boolean;
+    /** The ports a read opens, each from the bench clock's time given. */
+    onBus: Map<unknown, number>;
+    granted: unknown[];
+    /** Other Ambits on the bench, by port, with the version each runs. */
+    others: Map<unknown, string>;
+    /** Every port a read asked. */
+    asked: unknown[];
+    clock: number;
+    isClockRunning: boolean;
+    /** What the unit's reset out of its bootloader does to its port. */
+    afterReset: () => void;
+  } = {
+    sessions: [],
+    sessionPorts: [],
+    unit: { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" },
+    partitionTable: new Uint8Array([0xaa, 0x50, 0x01, 0x02]),
+    app: { version: "1.3.0" },
+    isSilent: false,
+    onBus: new Map(),
+    granted: [],
+    others: new Map(),
+    asked: [],
+    clock: 0,
+    isClockRunning: true,
+    afterReset: () => undefined,
+  };
+  return state;
 });
 
 /** The unit's ROM bootloader, one fake session per connection, as the flash's own tests use it. */
@@ -38,35 +69,51 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
   return {
     EsptoolBootloader: class extends FakeAmbitBootloader {
-      constructor() {
+      constructor(port: unknown) {
         super(bench.partitionTable);
         this.unit = { ...bench.unit };
         this.isSilent = bench.isSilent;
         bench.sessions.push(this);
+        bench.sessionPorts.push(port);
       }
 
       async write(plan: FlashPlan, onProgress: (progress: FlashProgress) => void) {
         await super.write(plan, onProgress);
         bench.app.version = "1.4.0";
       }
+
+      async leave() {
+        await super.leave();
+        bench.afterReset();
+      }
     },
   };
 });
 
-/** The unit's app, which names the version it runs in its hello. */
+/** The bench's ports, and the unit's app on them, which names the version it runs in its hello. */
 vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
   WebSerialAccess: class {
-    read() {
-      return Promise.resolve({ version: bench.app.version, printed: "" });
+    read(port: unknown) {
+      const backAt = bench.onBus.get(port);
+      const isBack = backAt !== undefined && bench.clock >= backAt;
+      if (!isBack) {
+        return Promise.resolve(undefined);
+      }
+
+      bench.asked.push(port);
+      const version = bench.others.get(port) ?? bench.app.version;
+      return Promise.resolve({ version, printed: "" });
     }
     grantedPorts() {
-      return Promise.resolve([]);
+      return Promise.resolve([...bench.granted]);
     }
-    pause() {
-      return Promise.resolve();
+    pause(ms: number) {
+      bench.clock += bench.isClockRunning ? ms : 0;
+      // A real turn of the event loop, so the page renders between attempts.
+      return new Promise<void>((resolve) => setTimeout(resolve, 1));
     }
     now() {
-      return Date.now();
+      return bench.clock;
     }
   },
 }));
@@ -153,7 +200,8 @@ function serveDevice(device: IotDevice, capabilities: ResourceCapabilities = cre
   return { releases, start, finish };
 }
 
-const port = {
+/** An ESP32 on USB Serial/JTAG: every one on the bench has the same ids. */
+const benchPort = (): SerialPort => ({
   readable: null,
   writable: null,
   open: () => Promise.resolve(),
@@ -162,7 +210,11 @@ const port = {
   setSignals: () => Promise.resolve(),
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
-};
+});
+
+const port = benchPort();
+/** The unit's port after a reset, when the browser hands it back as another object. */
+const twin = benchPort();
 
 function stubSerial(requestPort = vi.fn(() => Promise.resolve(port))) {
   vi.stubGlobal("navigator", {
@@ -186,6 +238,15 @@ async function chooseThePort() {
     .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }));
 }
 
+/** A registered Ambit on the port, whose unit is identified and then reset out. */
+function serveMatchedAmbit() {
+  const served = serveDevice(benchAmbit());
+  server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbit() } });
+  return served;
+}
+
+const FLASH_BUTTON = { name: "iot.devices.firmware.flash.update:v1.4.0" };
+
 const hasWrittenAnything = () => bench.sessions.some((session) => session.hasWritten);
 
 let restoreBlobReading: () => void;
@@ -200,9 +261,17 @@ afterAll(() => {
 
 beforeEach(() => {
   bench.sessions.length = 0;
+  bench.sessionPorts.length = 0;
   bench.unit = { chip: "ESP32-C3", mac: MAC };
   bench.app.version = "1.3.0";
   bench.isSilent = false;
+  bench.onBus = new Map([[port, 0]]);
+  bench.granted = [port];
+  bench.others.clear();
+  bench.asked.length = 0;
+  bench.clock = 0;
+  bench.isClockRunning = true;
+  bench.afterReset = () => undefined;
 });
 
 afterEach(() => {
@@ -390,5 +459,108 @@ describe("FlashUnitContent", () => {
     expect(finish.body).toEqual({ outcome: "succeeded" });
     expect(requestPort).toHaveBeenCalledTimes(1);
     expect(bench.sessions[0]?.calls).toEqual(["identify", "leave", "close"]);
+  });
+
+  it("asks the unit again once its port drops for a moment and comes back as the same port", async () => {
+    serveMatchedAmbit();
+    await serveRelease();
+    bench.afterReset = () => {
+      bench.onBus.set(port, bench.clock + 3_000);
+    };
+    const requestPort = stubSerial();
+    const user = userEvent.setup();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitRuns:1.3.0"),
+    ).toBeInTheDocument();
+    const flash = screen.getByRole("button", FLASH_BUTTON);
+    expect(hasWrittenAnything()).toBe(false);
+
+    await user.click(flash);
+
+    expect(await screen.findByText("iot.devices.firmware.flash.done:1.4.0")).toBeInTheDocument();
+    expect(bench.sessionPorts).toEqual([port, port]);
+    expect(requestPort).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the unit on the twin port granted after its reset, never another Ambit granted before", async () => {
+    serveMatchedAmbit();
+    await serveRelease();
+    const otherAmbit = benchPort();
+    bench.others.set(otherAmbit, "1.2.0");
+    bench.onBus.set(otherAmbit, 0);
+    bench.granted = [otherAmbit, port];
+    bench.afterReset = () => {
+      bench.onBus.delete(port);
+      bench.onBus.set(twin, 0);
+      bench.granted = [...new Set([...bench.granted, twin])];
+    };
+    const requestPort = stubSerial();
+    const user = userEvent.setup();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitRuns:1.3.0"),
+    ).toBeInTheDocument();
+    const flash = screen.getByRole("button", FLASH_BUTTON);
+    expect(hasWrittenAnything()).toBe(false);
+
+    await user.click(flash);
+
+    expect(await screen.findByText("iot.devices.firmware.flash.done:1.4.0")).toBeInTheDocument();
+    expect(bench.sessionPorts).toEqual([port, twin]);
+    expect(bench.asked).not.toContain(otherAmbit);
+    expect(requestPort).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the unit on the port a person chose again when it did not come back on its own", async () => {
+    serveMatchedAmbit();
+    bench.afterReset = () => {
+      bench.onBus.delete(port);
+      bench.onBus.set(twin, 0);
+      // The person is quick: the deadline waits until they chose.
+      bench.isClockRunning = false;
+    };
+    const requestPort = vi
+      .fn(() => Promise.resolve(port))
+      .mockImplementationOnce(() => Promise.resolve(port))
+      .mockImplementationOnce(() => {
+        bench.isClockRunning = true;
+        return Promise.resolve(twin);
+      });
+    stubSerial(requestPort);
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+    expect(await screen.findByText("iot.devices.firmware.flash.chooseAgain")).toBeInTheDocument();
+    await chooseThePort();
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitRuns:1.3.0"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", FLASH_BUTTON)).toBeEnabled();
+    expect(bench.asked).toEqual([twin]);
+    // The one path that opens the chooser twice: the port never came back by itself.
+    expect(requestPort).toHaveBeenCalledTimes(2);
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
+  it("takes a unit that names no firmware by the deadline for blank, on the port it answered on", async () => {
+    serveMatchedAmbit();
+    bench.app.version = undefined;
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(await screen.findByText("iot.devices.firmware.flash.unitBlank")).toBeInTheDocument();
+    expect(screen.getByRole("button", FLASH_BUTTON)).toBeEnabled();
+    expect(bench.clock).toBeGreaterThanOrEqual(30_000);
+    expect(hasWrittenAnything()).toBe(false);
   });
 });

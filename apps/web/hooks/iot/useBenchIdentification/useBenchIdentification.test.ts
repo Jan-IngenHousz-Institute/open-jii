@@ -39,8 +39,11 @@ const port: SerialPort = {
   removeEventListener: () => undefined,
 };
 
-function stubSerial(requestPort: () => Promise<unknown>) {
-  vi.stubGlobal("navigator", { ...navigator, serial: { requestPort, getPorts: vi.fn() } });
+function stubSerial(requestPort: () => Promise<unknown>, granted: SerialPort[] = []) {
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    serial: { requestPort, getPorts: () => Promise.resolve(granted) },
+  });
 }
 
 beforeEach(() => {
@@ -53,15 +56,15 @@ afterEach(() => {
 });
 
 describe("useBenchIdentification", () => {
-  it("identifies the unit on the chosen port and keeps the port", async () => {
-    stubSerial(() => Promise.resolve(port));
+  it("identifies the unit on the chosen port and keeps the port, with the ports granted before its reset", async () => {
+    stubSerial(() => Promise.resolve(port), [port]);
     const { result } = renderHook(() => useBenchIdentification("ambit"));
 
     await act(() => result.current.identify());
 
     expect(result.current.state).toEqual({
       kind: "identified",
-      port,
+      port: { port, grantedBefore: [port] },
       mac: "94:a9:90:1c:2b:3d",
     });
     expect(bench.sessions.map((session) => session.calls)).toEqual([

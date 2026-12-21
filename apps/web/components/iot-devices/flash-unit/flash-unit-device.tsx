@@ -2,6 +2,7 @@
 
 import { FirmwareFlashPanel } from "@/components/iot-devices/firmware/firmware-flash-panel";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
+import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { useDeviceFirmwareHistory } from "@/hooks/iot/useDeviceFirmwareHistory/useDeviceFirmwareHistory";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIotFirmwareReleases";
@@ -14,7 +15,6 @@ import { useMemo } from "react";
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
-import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 import { Skeleton } from "@repo/ui/components/skeleton";
@@ -22,7 +22,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 interface FlashUnitDeviceProps {
   family: BenchFlashFamily;
   device: IotDevice;
-  port: SerialPort;
+  port: ResetPort;
 }
 
 // The Firmware tab's window, so the panel judges releases the same way in both places.

@@ -142,6 +142,41 @@ describe("SerialUnitRestart", () => {
     expect(routes).toEqual(["choose-again", "choose-again"]);
   });
 
+  it("names the port the unit answered on, a granted twin included", async () => {
+    const reset = port();
+    const returned = port();
+    const { restart } = check(reset, {
+      opens: new Set([returned]),
+      granted: [reset, returned],
+      replies: [{ version: "1.3.0", printed: "Ready FW:1.3.0" }],
+    });
+
+    expect(await restart.awaitUnit(60_000)).toEqual({
+      port: returned,
+      reply: { version: "1.3.0", printed: "Ready FW:1.3.0" },
+    });
+  });
+
+  it("hands back the port a unit answered on without a version by the deadline", async () => {
+    const reset = port();
+    const { restart } = check(reset, {
+      opens: new Set([reset]),
+      granted: [],
+      replies: [{ printed: "ESP-ROM:esp32c3" }],
+    });
+
+    expect(await restart.awaitUnit(10_000)).toEqual({
+      port: reset,
+      reply: { printed: "ESP-ROM:esp32c3" },
+    });
+  });
+
+  it("hands back no port when none answered by the deadline", async () => {
+    const { restart } = check(port(), { opens: new Set(), granted: [], replies: [] });
+
+    expect(await restart.awaitUnit(6_000)).toBeUndefined();
+  });
+
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {
     const flashed = port();
     const { restart, routes } = check(flashed, {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { useUnitOnPort } from "@/hooks/iot/useUnitOnPort/useUnitOnPort";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { Loader2 } from "lucide-react";
@@ -7,7 +8,6 @@ import { useState } from "react";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
-import type { SerialPort } from "@repo/iot/transport/web";
 
 import { UnitLookupFailed } from "../unit-lookup-failed";
 import { FlashUnitDevice } from "./flash-unit-device";
@@ -15,7 +15,7 @@ import { FlashUnitRegister } from "./flash-unit-register";
 
 interface FlashUnitMatchProps {
   family: BenchFlashFamily;
-  port: SerialPort;
+  port: ResetPort;
   mac: string;
 }
 

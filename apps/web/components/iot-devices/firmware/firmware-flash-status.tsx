@@ -16,6 +16,7 @@ interface FirmwareFlashStatusProps {
 }
 
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
+type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
 
 export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
   const { t } = useTranslation("iot");
@@ -45,25 +46,34 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     );
   }
 
+  function renderPortLost(text: string) {
+    return (
+      <div className="space-y-2">
+        {renderStep(text)}
+        <p className="text-sm">{t("iot.devices.firmware.flash.chooseAgain")}</p>
+        <Button variant="outline" size="sm" onClick={onChooseAgain}>
+          {t("iot.devices.firmware.flash.choosePort")}
+        </Button>
+      </div>
+    );
+  }
+
+  function renderReading(reading: ReadingState) {
+    const text = t("iot.devices.firmware.flash.stage.readingUnit");
+    const isPortLost = reading.route === "choose-again";
+
+    return isPortLost ? renderPortLost(text) : renderStep(text);
+  }
+
   function renderRunning(running: RunningState) {
     if (running.stage === "writing") {
       return renderWriting(running.progress);
     }
 
+    const text = t(`iot.devices.firmware.flash.stage.${running.stage}`);
     const isPortLost = running.stage === "restarting" && running.route === "choose-again";
-    if (isPortLost) {
-      return (
-        <div className="space-y-2">
-          {renderStep(t("iot.devices.firmware.flash.stage.restarting"))}
-          <p className="text-sm">{t("iot.devices.firmware.flash.chooseAgain")}</p>
-          <Button variant="outline" size="sm" onClick={onChooseAgain}>
-            {t("iot.devices.firmware.flash.choosePort")}
-          </Button>
-        </div>
-      );
-    }
 
-    return renderStep(t(`iot.devices.firmware.flash.stage.${running.stage}`));
+    return isPortLost ? renderPortLost(text) : renderStep(text);
   }
 
   switch (state.kind) {
@@ -73,7 +83,7 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     case "choosingPort":
       return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
     case "readingUnit":
-      return renderStep(t("iot.devices.firmware.flash.stage.readingUnit"));
+      return renderReading(state);
     case "running":
       return renderRunning(state);
     case "done":
