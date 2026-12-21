@@ -68,8 +68,8 @@ export class CalibrationWizardPage {
   }
 
   /**
-   * Once an unattended capture has been computed, approves the run for a family the platform
-   * cannot write to and finishes on the record.
+   * Once an unattended capture has been computed, approves a run whose coefficients the platform
+   * cannot write and finishes on the record.
    */
   async approveOnRecord(blocks: number): Promise<void> {
     await expect(this.page.getByText("Quality gates passed")).toHaveCount(blocks, {
@@ -79,7 +79,7 @@ export class CalibrationWizardPage {
     await this.page.getByRole("button", { name: "Finish without writing" }).click();
     await expect(
       this.page.getByText(
-        "The calibration is in force on record. The platform cannot write coefficients to this device family.",
+        "The calibration is in force on record. The platform cannot write these coefficients to the device.",
       ),
     ).toBeVisible();
   }
