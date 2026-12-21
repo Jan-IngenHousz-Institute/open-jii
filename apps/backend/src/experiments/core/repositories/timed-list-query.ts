@@ -9,11 +9,15 @@ import type {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { pairedTraceFields } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 
+import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
 import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
+import { StoreQueryBuilder } from "../../../common/modules/serving-store/services/query-builder/store-query-builder";
 import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { ExperimentDataSource } from "../models/experiment-data.model";
 import type { TableQuery } from "../ports/experiment-table-reads.port";
+
+export const READING_ORDER = "__openjii_reading_order";
 
 /** Expand the filtered, time-matched rows before either the read cap or its count. */
 export function expandTimedLists(
@@ -35,16 +39,26 @@ export function expandTimedLists(
       return failure(AppError.badRequest("Choose a list of numeric {t, v} readings"));
     timedColumns.push({ name, ...fields });
   }
-  if (columns.some((name) => name.startsWith("__openjii_reading_"))) {
+  if (columns.some((name) => name.toLowerCase().startsWith("__openjii_reading_"))) {
     return failure(AppError.badRequest("Reading output names are reserved"));
   }
-  const quote = (name: string) =>
-    source === "store"
-      ? `\`${name.replaceAll("\\", "\\\\").replaceAll("`", "\\`")}\``
-      : `\`${name.replaceAll("`", "``")}\``;
-  const literal = (name: string) => `'${name.replaceAll("\\", "\\\\").replaceAll("'", "''")}'`;
+  const dialect = source === "store" ? new StoreQueryBuilder() : new SqlQueryBuilder();
+  const quote = (name: string) => dialect.quoteName(name);
+  const literal = (name: string) => dialect.escapeValue(name);
   const context = columns.filter((name) => !names.includes(name));
   const projection = context.map(quote);
+  const output = [...projection, quote(READING_SERIES), quote(READING_TIME), quote(READING_VALUE)];
+  const order = [quote(READING_SERIES), quote(READING_TIME)];
+  if (ordering && dialect instanceof StoreQueryBuilder) {
+    projection.push(quote(READING_ORDER));
+    const type = query.columns.find((column) => column.name === ordering.column)?.type;
+    order.push(dialect.projectedOrdering(ordering, READING_ORDER, type));
+  } else if (ordering) {
+    for (const name of [ordering.column, ordering.rowId]) {
+      if (name && !context.includes(name)) projection.push(quote(name));
+    }
+    order.push(dialect.buildOrdering(ordering, quote(ordering.column)));
+  }
   const double = source === "store" ? "Nullable(Float64)" : "DOUBLE";
   const number = (field: string) =>
     source === "store"
@@ -55,7 +69,7 @@ export function expandTimedLists(
       source === "store"
         ? `ARRAY JOIN JSONExtractArrayRaw(ifNull(${quote(name)}, '[]')) AS __openjii_reading_item`
         : `LATERAL VIEW EXPLODE(${quote(name)}) __openjii_reading_items AS __openjii_reading_item`;
-    return `SELECT ${[...projection, `${literal(name)} AS ${quote(READING_SERIES)}`, `${number(time)} AS ${quote(READING_TIME)}`, `${number(value)} AS ${quote(READING_VALUE)}`].join(", ")} FROM __openjii_reading_rows ${explode}`;
+    return `SELECT ${[...projection, `${literal(name)} AS ${quote(READING_SERIES)}`, `${number(time)} AS ${quote(READING_TIME)}`, `${number(value)} AS ${quote(READING_VALUE)}`].join(", ")} FROM __openjii_reading_rows ${explode} WHERE ${number(time)} IS NOT NULL`;
   });
   if (lists.includeRows) {
     branches.unshift(
@@ -63,11 +77,11 @@ export function expandTimedLists(
     );
   }
   // The parent query already applies experiment policy, chart filters and dashboard filters.
-  const rowOrder =
-    ordering && context.includes(ordering.column)
-      ? `, ${quote(ordering.column)} ${ordering.direction === "DESC" ? "DESC" : "ASC"}`
-      : "";
-  const sql = `WITH __openjii_reading_rows AS (${query.sql}) SELECT * FROM (${branches.join(" UNION ALL ")}) __openjii_reading_points ORDER BY ${quote(READING_SERIES)}, ${quote(READING_TIME)}${rowOrder}${limit === undefined ? "" : ` LIMIT ${limit}`}`;
+  const sql = [
+    `WITH __openjii_reading_rows AS (${query.sql})`,
+    `SELECT ${output.join(", ")} FROM (${branches.join(" UNION ALL ")}) __openjii_reading_points`,
+    ...(limit === undefined ? [] : [`ORDER BY ${order.join(", ")}`, `LIMIT ${limit}`]),
+  ].join("\n");
   return success({
     ...query,
     sql,

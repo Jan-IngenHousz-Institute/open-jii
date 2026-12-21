@@ -140,7 +140,7 @@ export abstract class BaseQueryBuilder {
     return this.columnExpression(filter.column);
   }
 
-  protected buildOrdering(ordering: QueryOrdering, target: string): string {
+  buildOrdering(ordering: QueryOrdering, target: string): string {
     const { direction = "ASC", mode } = ordering;
     const rowId = this.rowIdFor(ordering);
     if (mode?.kind === "numericString") {

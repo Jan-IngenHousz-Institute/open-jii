@@ -99,6 +99,8 @@ export interface QueryOrdering {
   direction?: "ASC" | "DESC";
   /** Orders rows with equal sort values, so every read splits them across pages the same way. */
   rowId?: string;
+  /** Project the store's typed sort keys for an outer read instead of sorting the parent. */
+  projectKeysAs?: string;
   mode?: { kind: "pseudonym"; salt: string } | { kind: "numericString" } | { kind: "number" };
 }
 
