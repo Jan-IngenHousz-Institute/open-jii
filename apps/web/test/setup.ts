@@ -227,7 +227,9 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key,
+                                  : key.startsWith("errors.reason.") && options
+                                    ? [key, ...Object.values(options).map(String)].join(":")
+                                    : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",
