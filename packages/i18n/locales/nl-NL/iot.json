@@ -264,6 +264,7 @@
         "serialsLabel": "Serienummers",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, Noordpoort",
         "serialsHint": "Eén apparaat per regel: alleen het serienummer, of serienummer, naam.",
+        "multispeqHint": "Een MultispeQ wordt geregistreerd onder zijn volledige Bluetooth-adres, zes bytes zoals A0:B1:C2:D3:E4:F5, dus een regel met alleen de vier bytes die hij meldt is ongeldig.",
         "overCap": "{{count}} apparaten; maximaal 100 per batch",
         "registryError": "Het apparaatregister kon niet worden geladen, dus geplakte serienummers kunnen niet worden gecontroleerd.",
         "tooManyLines": "Alleen de eerste {{max}} regels worden gelezen; splits grotere batches op.",
@@ -314,7 +315,10 @@
         "submit": "Registreren",
         "createSuccess": "Apparaat geregistreerd",
         "createError": "Apparaat registreren mislukt",
-        "createSuccessNext": "Volgende stap: activeren met een certificaat."
+        "createSuccessNext": "Volgende stap: activeren met een certificaat.",
+        "multispeqReported": "Deze MultispeQ meldt alleen {{reported}}, vier bytes van zijn Bluetooth-adres. Typ het volledige adres, dat in de Bluetooth-instellingen staat van een telefoon of computer waarmee hij gekoppeld is.",
+        "multispeqAddress": "Typ het volledige Bluetooth-adres van de MultispeQ, zes bytes zoals A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "Dit adres begint en eindigt niet met {{reported}}, de bytes die deze MultispeQ meldde. Controleer of het het adres van deze unit is."
       },
       "remove": {
         "title": "Apparaat verwijderen",
@@ -1342,7 +1346,11 @@
         "recordedOf": "{{recorded}} van {{total}} vastgelegd",
         "alreadyDone": "{{unit}} is in deze sessie al aan de beurt geweest.",
         "whichDevice": "Welk apparaat is dit?",
-        "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst."
+        "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
+        "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
+        "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
+        "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
+        "register": "Deze unit registreren"
       },
       "invalid": {
         "number": "Moet een getal zijn.",

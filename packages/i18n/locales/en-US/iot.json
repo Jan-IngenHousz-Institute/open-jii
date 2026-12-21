@@ -264,6 +264,7 @@
         "serialsLabel": "Serial numbers",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, North gate",
         "serialsHint": "One device per line: the serial alone, or serial, name.",
+        "multispeqHint": "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5, so a line with only the four bytes it reports is invalid.",
         "overCap": "{{count}} devices; at most 100 per batch",
         "registryError": "The device registry could not be loaded, so pasted serials cannot be checked.",
         "tooManyLines": "Only the first {{max}} lines are read; split larger batches.",
@@ -314,7 +315,10 @@
         "submit": "Register",
         "createSuccess": "Device registered",
         "createError": "Failed to register device",
-        "createSuccessNext": "Next: activate it with a certificate."
+        "createSuccessNext": "Next: activate it with a certificate.",
+        "multispeqReported": "This MultispeQ reports only {{reported}}, four bytes of its Bluetooth address. Type its full address, which the Bluetooth settings of a phone or computer it is paired with list.",
+        "multispeqAddress": "Type the MultispeQ's full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "This address neither starts nor ends with {{reported}}, the bytes this MultispeQ reported. Check that it is this unit's address."
       },
       "remove": {
         "title": "Delete device",
@@ -1342,7 +1346,11 @@
         "recordedOf": "{{recorded}} of {{total}} recorded",
         "alreadyDone": "{{unit}} has already had its turn in this sitting.",
         "whichDevice": "Which device is this?",
-        "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name."
+        "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name.",
+        "whichDevicePartHint": "This MultispeQ reports only {{reported}}, part of its Bluetooth address, so the run has to be recorded against a device you name.",
+        "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
+        "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
+        "register": "Register this unit"
       },
       "invalid": {
         "number": "Must be a number.",
