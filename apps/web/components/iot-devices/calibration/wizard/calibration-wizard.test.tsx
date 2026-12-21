@@ -2392,6 +2392,23 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
     });
 
+    // The lookup found the device, and the server still holds the unit to it.
+    it("sends the serial the unit reported with a run on the device the lookup found", async () => {
+      attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+      const createRun = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+      });
+      renderSitting();
+
+      await captureThreePoints();
+
+      await waitFor(() => {
+        expect(createRun.params.deviceId).toBe(REGISTERED.id);
+      });
+      expect(createRun.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
+    });
+
     it("keeps the sitting's tally so a unit is not run twice", async () => {
       attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
       renderSitting();
@@ -2644,6 +2661,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await waitFor(() => {
           expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
         });
+        expect(createRun.body).toMatchObject({ reportedSerial: "ffeeddccbbaa" });
       });
 
       it("never offers Register for a unit a device the operator can see matches", async () => {
@@ -2692,6 +2710,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await waitFor(() => {
           expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
         });
+        // The serial was typed, not reported, so the run claims nothing about the unit.
+        expect(createRun.body).not.toHaveProperty("reportedSerial");
       });
 
       describe("the calibration's organization", () => {

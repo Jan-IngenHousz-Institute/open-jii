@@ -342,13 +342,10 @@ export function CalibrationWizard({
     applied !== null &&
     writableFamily !== null &&
     canWriteCalibration(writableFamily, applied.blocks);
-  // Only the unit that answered its own name is named in the record; a family that reports
-  // none leaves the field out rather than claiming the platform's serial as the device's.
-  // A MultispeQ confirmed by hand sends the bytes it reported, so the server holds them to the
-  // chosen device's address.
-  const confirmedPart =
-    isSitting && onPort.kind === "partial" && runDeviceId !== null ? onPort.reported : undefined;
-  const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : confirmedPart;
+  // Whatever the unit said it is goes with the run, however its device was found, so the server
+  // holds it to that device and the run records which unit was on the port. A family that
+  // reports none leaves the field out rather than claiming the platform's serial as the device's.
+  const reportedSerial = reportedSerialOf(capture.unit);
   // The approved calibration belongs to one device, however it was named: by the page, by
   // the port or by hand at a bench. Only that device's unit may take it.
   const appliedDevice = isSitting
