@@ -452,7 +452,7 @@ module "node_cluster_policy" {
       permission_level       = "CAN_USE"
     },
     {
-      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
+      service_principal_name = local.github_cicd_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -515,7 +515,7 @@ module "macro_cluster_policy" {
       permission_level       = "CAN_USE"
     },
     {
-      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
+      service_principal_name = local.github_cicd_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -1089,7 +1089,7 @@ module "metrics_pipeline_scheduler" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -1185,7 +1185,7 @@ module "metrics_heartbeat_export" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -1325,7 +1325,7 @@ module "centrum_backup_job" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -1416,7 +1416,7 @@ module "data_upload_job" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -2059,7 +2059,7 @@ module "data_export_job" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -2146,7 +2146,7 @@ module "project_transfer_job" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
@@ -2274,7 +2274,7 @@ module "serving_store_reload_cluster_policy" {
       permission_level       = "CAN_USE"
     },
     {
-      service_principal_name = module.github_cicd_service_principal.service_principal_application_id
+      service_principal_name = local.github_cicd_service_principal_application_id
       permission_level       = "CAN_USE"
     }
   ]
@@ -2347,7 +2347,7 @@ module "serving_store_reload_job" {
       permission_level         = "CAN_MANAGE_RUN"
     },
     {
-      principal_application_id = module.github_cicd_service_principal.service_principal_application_id
+      principal_application_id = local.github_cicd_service_principal_application_id
       permission_level         = "CAN_MANAGE"
     }
   ]
