@@ -4,7 +4,6 @@ import { AutosaveIndicator } from "@/components/shared/autosave/autosave-indicat
 import { useAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { InlineEditableTitle } from "@/components/shared/inline-editable-title";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { ResourceDetailTabs } from "@/components/sharing/resource-detail-tabs";
 import { VisibilityBadge } from "@/components/visibility/visibility-badge";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
 import { getSensorFamilyBadgeTone, getSensorFamilyLabel } from "@/util/sensor-family";
@@ -14,6 +13,7 @@ import { parseApiError } from "~/util/apiError";
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { CalibrationDetailTabs } from "./calibration-detail-tabs";
 import { CalibrationDraftBadge } from "./calibration-draft-badge";
 
 interface CalibrationLayoutContentProps {
@@ -82,14 +82,9 @@ export function CalibrationLayoutContent({
       </div>
 
       {showTabs ? (
-        <ResourceDetailTabs
-          resourceType="calibration_definition"
-          resourceId={definitionId}
-          canShare={canShare}
-          canLeave={canLeave}
-        >
+        <CalibrationDetailTabs definitionId={definitionId} canShare={canShare} canLeave={canLeave}>
           {children}
-        </ResourceDetailTabs>
+        </CalibrationDetailTabs>
       ) : (
         children
       )}
