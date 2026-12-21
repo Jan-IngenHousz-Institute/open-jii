@@ -409,6 +409,25 @@ describe("timed list save compatibility", () => {
     const config = { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] };
     expect(zExperimentChartDataConfig.parse(config)).toEqual(config);
   });
+  it("rejects a timed series on a bar chart for both create and update", () => {
+    const body = {
+      name: "Readings",
+      chartType: "bar",
+      chartFamily: "basic",
+      config: {},
+      dataConfig: { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] },
+    };
+    for (const schema of [zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody]) {
+      const result = schema.safeParse(body);
+      expect(result.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["dataConfig", "dataSources"],
+          message: "Timed list series require a line or scatter chart.",
+        }),
+      );
+    }
+  });
+
   it("limits both writes to 20 distinct configured timed columns", () => {
     const timed = (index: number) => ({
       ...legacy.dataSources[0],

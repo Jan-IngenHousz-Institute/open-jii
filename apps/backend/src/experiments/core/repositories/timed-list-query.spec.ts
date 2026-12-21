@@ -9,6 +9,7 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 
 import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
 import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
+import { assertFailure } from "../../../common/utils/fp-utils";
 import { dataFixture } from "../../../test/data-fixtures";
 import { expandTimedLists, READING_ORDER } from "./timed-list-query";
 
@@ -127,6 +128,22 @@ describe("timed list queries", () => {
     if (query.isFailure()) throw query.error;
     expect(query.value.sql).not.toContain("'' AS `__openjii_reading_series`");
   });
+
+  it.each([READING_SERIES, READING_ORDER.toUpperCase()])(
+    "rejects a column that would shadow the reading output or sort keys: %s",
+    (name) => {
+      const result = expandTimedLists(
+        { sql: parent, columns: [], distinct: false },
+        "warehouse",
+        [...columns, name],
+        lists,
+        metadata,
+      );
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(result.error.message).toBe("Reading output names are reserved");
+    },
+  );
 
   it.each(["plain", "missing", "burst' OR true"])(
     "rejects an untyped or unselected list: %s",

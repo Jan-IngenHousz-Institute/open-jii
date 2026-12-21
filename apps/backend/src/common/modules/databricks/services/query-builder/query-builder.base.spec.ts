@@ -252,6 +252,24 @@ describe("QueryBuilder Base", () => {
       expect(query.match(/WHERE/g)).toHaveLength(1);
     });
 
+    it("carries a typed variant sort key through expansion without sorting the parent", () => {
+      const ordering = { column: "plot", projectKeysAs: "sort_key", direction: "DESC" } as const;
+      const query = builder
+        .from("events")
+        .parseVariant("answers", "OBJECT<plot: INT>")
+        .select(["burst"])
+        .orderBy(ordering)
+        .build();
+
+      expect(query).toContain(
+        "named_struct('value', try_variant_get(`answers`, '$[\"plot\"]', 'INT')) AS `sort_key`",
+      );
+      expect(query).not.toContain("ORDER BY");
+      expect(new SqlQueryBuilder().projectedOrdering(ordering, "sort_key")).toBe(
+        "`sort_key`.value DESC",
+      );
+    });
+
     it("orders by the output name of a projected field and by the expression otherwise", () => {
       const projected = new VariantQueryBuilder()
         .from("t")
