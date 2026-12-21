@@ -102,6 +102,19 @@ export function RegisterIotDeviceDialog({
     },
   });
 
+  // Unset until a family is chosen, though the form's type says otherwise.
+  const selectedFamily: RegisterIotDeviceFormValues["deviceType"] | undefined =
+    form.watch("deviceType");
+
+  function familyDescription(): string {
+    if (selectedFamily === undefined) {
+      return t("iot.devices.dialog.description.default");
+    }
+    return familyHoldsCredentials(selectedFamily)
+      ? t("iot.devices.dialog.description.credentials")
+      : t("iot.devices.dialog.description.noCredentials");
+  }
+
   const onSubmit = (values: RegisterIotDeviceFormValues) => {
     setSubmitError(null);
 
@@ -131,7 +144,7 @@ export function RegisterIotDeviceDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("iot.devices.dialog.title")}</DialogTitle>
-          <DialogDescription>{t("iot.devices.dialog.description")}</DialogDescription>
+          <DialogDescription>{familyDescription()}</DialogDescription>
         </DialogHeader>
 
         <Form {...form}>

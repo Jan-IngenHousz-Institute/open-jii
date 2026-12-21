@@ -50,6 +50,7 @@ describe("RegisterIotDeviceDialog", () => {
 
     render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} defaultDeviceType="minipar" />);
 
+    expect(screen.getByText("iot.devices.dialog.description.noCredentials")).toBeInTheDocument();
     await user.type(
       screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder"),
       "AA:BB:CC",
@@ -62,6 +63,18 @@ describe("RegisterIotDeviceDialog", () => {
         description: undefined,
       }),
     );
+  });
+
+  it("promises no later certificate until a family that gets one is chosen", async () => {
+    const user = userEvent.setup();
+
+    render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("iot.devices.dialog.description.default")).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Ambyte" }));
+
+    expect(screen.getByText("iot.devices.dialog.description.credentials")).toBeInTheDocument();
   });
 
   it("says in its own words that another organization holds the serial, with no toast", async () => {

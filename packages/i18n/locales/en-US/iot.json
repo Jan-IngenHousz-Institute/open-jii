@@ -304,7 +304,11 @@
       },
       "dialog": {
         "title": "Register device",
-        "description": "Register a hardware device. No certificate is issued at this stage.",
+        "description": {
+          "default": "Register a hardware device.",
+          "credentials": "Register a hardware device. No certificate is issued at this stage.",
+          "noCredentials": "Register a hardware device. This device family never connects to the broker, so it is never issued a certificate."
+        },
         "serialLabel": "Serial number",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Device type",
@@ -496,7 +500,10 @@
       },
       "reinstate": {
         "title": "Reinstate device",
-        "confirm": "{{name}} returns to the registry as a registered device. Issue a new certificate to bring it back into service.",
+        "confirm": {
+          "credentials": "{{name}} returns to the registry as a registered device. Issue a new certificate to bring it back into service.",
+          "noCredentials": "{{name}} returns to the registry as a registered device, ready to use again."
+        },
         "success": "Device reinstated",
         "error": "Could not reinstate the device"
       }

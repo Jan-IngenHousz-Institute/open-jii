@@ -304,7 +304,11 @@
       },
       "dialog": {
         "title": "Gerät registrieren",
-        "description": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+        "description": {
+          "default": "Registrieren Sie ein Hardware-Gerät.",
+          "credentials": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+          "noCredentials": "Registrieren Sie ein Hardware-Gerät. Diese Gerätefamilie verbindet sich nie mit dem Broker und erhält daher nie ein Zertifikat."
+        },
         "serialLabel": "Seriennummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Gerätetyp",
@@ -496,7 +500,10 @@
       },
       "reinstate": {
         "title": "Gerät wieder aufnehmen",
-        "confirm": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+        "confirm": {
+          "credentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+          "noCredentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück und ist wieder einsatzbereit."
+        },
         "success": "Gerät wieder aufgenommen",
         "error": "Das Gerät konnte nicht wieder aufgenommen werden"
       }

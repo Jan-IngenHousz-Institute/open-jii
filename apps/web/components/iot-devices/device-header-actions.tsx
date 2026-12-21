@@ -32,6 +32,8 @@ import {
 } from "@repo/ui/components/dropdown-menu";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { familyHoldsCredentials } from "./device-next-action";
+
 /**
  * The detail header's overflow menu: rare, whole-device actions, available
  * from every tab. Deleting lives here rather than as a danger-zone card so
@@ -77,6 +79,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
 
   const isBusy = isDeleting || isRetiring || isReinstating;
   const deviceName = resolveDeviceLabel(device, t);
+  const holdsCredentials = familyHoldsCredentials(device.deviceType);
 
   function confirmSelected() {
     if (confirming === "delete") {
@@ -156,7 +159,9 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
     },
     reinstate: {
       title: t("iot.devices.reinstate.title"),
-      body: t("iot.devices.reinstate.confirm", { name: deviceName }),
+      body: holdsCredentials
+        ? t("iot.devices.reinstate.confirm.credentials", { name: deviceName })
+        : t("iot.devices.reinstate.confirm.noCredentials", { name: deviceName }),
       action: t("iot.devices.actions.reinstate"),
       destructive: false,
     },

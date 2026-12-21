@@ -304,7 +304,11 @@
       },
       "dialog": {
         "title": "Apparaat registreren",
-        "description": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+        "description": {
+          "default": "Registreer een hardware-apparaat.",
+          "credentials": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+          "noCredentials": "Registreer een hardware-apparaat. Deze apparaatfamilie maakt nooit verbinding met de broker en krijgt dus nooit een certificaat."
+        },
         "serialLabel": "Serienummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Apparaattype",
@@ -496,7 +500,10 @@
       },
       "reinstate": {
         "title": "Apparaat weer in gebruik nemen",
-        "confirm": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+        "confirm": {
+          "credentials": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+          "noCredentials": "{{name}} keert terug in het register als geregistreerd apparaat en is weer klaar voor gebruik."
+        },
         "success": "Apparaat weer in gebruik genomen",
         "error": "Het apparaat kon niet weer in gebruik worden genomen"
       }

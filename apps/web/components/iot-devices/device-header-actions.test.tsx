@@ -4,6 +4,7 @@ import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { DeviceHeaderActions } from "./device-header-actions";
@@ -107,6 +108,26 @@ describe("DeviceHeaderActions", () => {
     });
     expect(reinstateSpy.params.deviceId).toBe(DEVICE_ID);
   });
+
+  it.each([
+    ["ambyte", "credentials"],
+    ["minipar", "noCredentials"],
+  ] satisfies [IotDeviceDetail["deviceType"], string][])(
+    "tells a retired %s what reinstating leads to",
+    async (deviceType, copy) => {
+      const user = userEvent.setup();
+      const device = createIotDeviceDetail({ id: DEVICE_ID, deviceType, status: "retired" });
+
+      render(<DeviceHeaderActions device={device} />);
+
+      await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+      await user.click(await screen.findByText("iot.devices.actions.reinstate"));
+
+      expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+        `iot.devices.reinstate.confirm.${copy}`,
+      );
+    },
+  );
 
   it("keeps the device in service and says so when retiring fails", async () => {
     server.mount(contract.iot.retireIotDevice, { status: 500 });
