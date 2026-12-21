@@ -203,15 +203,32 @@ describe("CalibrationRunComparison", () => {
     expect(parsed.data).toEqual([comparison.headers(), comparison.cells(released)]);
   });
 
-  it("keeps a name a spreadsheet would run as a formula from running, and a negative coefficient as it is", () => {
-    const comparison = compare([
-      createCalibrationDefinitionRun({ deviceName: '=HYPERLINK("https://example.com")' }),
-    ]);
+  describe("a cell a spreadsheet would run as a formula", () => {
+    it.each([
+      '=HYPERLINK("https://example.com")',
+      '-1+HYPERLINK("https://example.com","x")',
+      "-2+3+cmd|' /C calc'!A0",
+    ])("escapes the device name %s", (deviceName) => {
+      const comparison = compare([createCalibrationDefinitionRun({ deviceName })]);
 
-    const [, row] = Papa.parse<string[]>(comparison.csv()).data;
+      const [, row] = Papa.parse<string[]>(comparison.csv()).data;
 
-    expect(row[0]).toBe(`'=HYPERLINK("https://example.com")`);
-    expect(row).toContain("-1.08");
+      expect(row[0]).toBe(`'${deviceName}`);
+    });
+
+    it("keeps a negative coefficient as it is", () => {
+      const comparison = compare([
+        createCalibrationDefinitionRun({
+          blocks: {
+            par: { status: "computed", coefficients: { slope: -1e-7, intercept: -1.08 }, r2: 0.99 },
+          },
+        }),
+      ]);
+
+      const [, row] = Papa.parse<string[]>(comparison.csv()).data;
+
+      expect(row).toEqual(expect.arrayContaining(["-1e-7", "-1.08"]));
+    });
   });
 
   it("names the file after the calibration and the day", () => {

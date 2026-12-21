@@ -51,8 +51,8 @@ export class CalibrationRunComparison {
   readonly plottableCoefficients: string[];
 
   // Names and identity lines are typed by people and units; a spreadsheet would run one that
-  // starts like a formula. A negative coefficient starts with a minus and is not one.
-  private static readonly FORMULA_START = /^[=+@\t\r]|^-(?![\d.])/;
+  // starts like a formula. Only a cell that is wholly a negative number keeps its minus as is.
+  private static readonly FORMULA_START = /^[=+@\t\r]|^-(?!\d*\.?\d+(?:e[+-]?\d+)?$)/i;
 
   // Only an instrument that reads is a reference; a lamp supply only applies setpoints.
   private static readonly REFERENCE_MODELS = new Set(
