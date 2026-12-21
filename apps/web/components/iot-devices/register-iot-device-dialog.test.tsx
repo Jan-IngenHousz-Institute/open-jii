@@ -177,6 +177,65 @@ describe("RegisterIotDeviceDialog", () => {
       );
       expect(screen.getByLabelText("iot.devices.dialog.nameLabel")).toHaveValue("Bench unit");
     });
+
+    it("says a unit the organization already holds is there to find", async () => {
+      server.mount(contract.iot.registerIotDevice, {
+        status: 409,
+        body: {
+          defined: false,
+          code: "CONFLICT",
+          status: 409,
+          message: "Already registered",
+          data: {
+            code: "SERIAL_ALREADY_REGISTERED",
+            details: { serialNumber: "a4cf12aa93b0" },
+          },
+        },
+      });
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultSerialNumber="a4cf12aa93b0"
+          defaultDeviceType="minipar"
+          onRegistered={vi.fn()}
+        />,
+      );
+      await submit(user);
+
+      expect(
+        await screen.findByText("errors.reason.SERIAL_ALREADY_REGISTERED:a4cf12aa93b0"),
+      ).toBeInTheDocument();
+    });
+
+    it("words a refusal without a reason code itself, not in the server's message", async () => {
+      server.mount(contract.iot.registerIotDevice, {
+        status: 403,
+        body: {
+          defined: false,
+          code: "FORBIDDEN",
+          status: 403,
+          message: "You are not a member of this organization",
+        },
+      });
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          onRegistered={vi.fn()}
+        />,
+      );
+      await submit(user);
+
+      expect(await screen.findByText("iot.devices.dialog.createError")).toBeInTheDocument();
+      expect(screen.queryByText(/not a member/)).not.toBeInTheDocument();
+    });
   });
 
   describe("a MultispeQ, which reports four bytes of its address", () => {

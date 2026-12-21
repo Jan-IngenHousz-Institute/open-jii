@@ -58,6 +58,11 @@ export const zSerialInOtherOrganizationDetails = z.object({
   serialNumber: z.string(),
 });
 
+/** The values of a `SERIAL_ALREADY_REGISTERED` refusal: the organization asked for already holds the serial. */
+export const zSerialAlreadyRegisteredDetails = z.object({
+  serialNumber: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -74,6 +79,7 @@ export const REASON_CODES = {
   FAMILY_NEVER_CONNECTS: zFamilyNeverConnectsDetails,
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
+  SERIAL_ALREADY_REGISTERED: zSerialAlreadyRegisteredDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

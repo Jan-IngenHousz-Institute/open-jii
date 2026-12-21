@@ -133,6 +133,8 @@ export function RegisterIotDeviceDialog({
   });
   const isOrganizationFixed = organizationId !== undefined;
   const isStayingOnPage = onRegistered !== undefined;
+  // A refusal without a reason code would only have the server's English to say.
+  const hasRefusalSentence = submitError?.kind === "reason";
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
     // Without onRegistered, success routes to the new device's page, where its next step
@@ -275,7 +277,7 @@ export function RegisterIotDeviceDialog({
               <Alert variant="destructive">
                 <AlertDescription>
                   {t("iot.devices.dialog.createError")}
-                  <ApiErrorDetail error={submitError} />
+                  {hasRefusalSentence && <ApiErrorDetail error={submitError} />}
                 </AlertDescription>
               </Alert>
             )}

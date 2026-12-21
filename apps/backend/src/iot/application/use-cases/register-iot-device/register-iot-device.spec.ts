@@ -65,17 +65,18 @@ describe("RegisterIotDeviceUseCase", () => {
     expect(result.value.thingName).toBe("generic_GW-7-2");
   });
 
-  it("returns 409 when the serial number is already registered in the same organization", async () => {
+  it("is refused with SERIAL_ALREADY_REGISTERED when the same organization holds the serial", async () => {
     assertSuccess(await useCase.execute(body, userId));
 
     const result = await useCase.execute(body, userId);
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(409);
-    expect(result.error.code).toBe("IOT_DEVICE_ALREADY_EXISTS");
+    expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
+    expect(result.error.details).toEqual({ serialNumber: body.serialNumber });
   });
 
-  it("keeps the plain conflict when the organization asked for already holds the serial", async () => {
+  it("is refused with SERIAL_ALREADY_REGISTERED when the organization asked for holds the serial", async () => {
     const organizationId = await testApp.createOrganization();
     await testApp.addOrganizationMember(organizationId, userId, "owner");
     assertSuccess(await useCase.execute(body, userId, organizationId));
@@ -83,7 +84,7 @@ describe("RegisterIotDeviceUseCase", () => {
     const result = await useCase.execute(body, userId, organizationId);
 
     assertFailure(result);
-    expect(result.error.code).toBe("IOT_DEVICE_ALREADY_EXISTS");
+    expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
   });
 
   describe("a serial held under another spelling", () => {
@@ -96,7 +97,7 @@ describe("RegisterIotDeviceUseCase", () => {
 
       assertFailure(result);
       expect(result.error.statusCode).toBe(409);
-      expect(result.error.code).toBe("IOT_DEVICE_ALREADY_EXISTS");
+      expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
     });
 
     it("is refused with SERIAL_IN_OTHER_ORGANIZATION when another organization holds it", async () => {

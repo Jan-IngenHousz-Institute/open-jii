@@ -203,6 +203,25 @@ describe("IotDeviceController", () => {
       vi.unstubAllEnvs();
     });
 
+    it("refuses another spelling of a serial the organization holds with SERIAL_ALREADY_REGISTERED (409)", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CREATED);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ ...registerBody, serialNumber: "aabbccddeeff" })
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.data).toEqual({
+        code: "SERIAL_ALREADY_REGISTERED",
+        details: { serialNumber: "aabbccddeeff" },
+      });
+    });
+
     it("refuses a serial another organization holds with SERIAL_IN_OTHER_ORGANIZATION (409)", async () => {
       const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
       await testApp.createIotDevice({

@@ -56,7 +56,10 @@ describe("BulkRegisterIotDevicesUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices[0].device).toBeNull();
     expect(result.value.devices[0].error).toContain("already registered");
-    expect(result.value.devices[0].reason).toBeNull();
+    expect(result.value.devices[0].reason).toEqual({
+      code: "SERIAL_ALREADY_REGISTERED",
+      details: { serialNumber: duplicate },
+    });
     expect(result.value.devices[1].device?.serialNumber).toBe(fresh);
     expect(result.value.devices[1].error).toBeNull();
   });
@@ -124,7 +127,10 @@ describe("BulkRegisterIotDevicesUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.devices.map((row) => row.device)).toEqual([null, null]);
-    expect(result.value.devices[0].error).toContain("already registered");
+    expect(result.value.devices[0].reason).toEqual({
+      code: "SERIAL_ALREADY_REGISTERED",
+      details: { serialNumber: "ad0000000001" },
+    });
     expect(result.value.devices[1].reason).toEqual({
       code: "SERIAL_IN_OTHER_ORGANIZATION",
       details: { serialNumber: "ad-00-00-00-00-02" },
