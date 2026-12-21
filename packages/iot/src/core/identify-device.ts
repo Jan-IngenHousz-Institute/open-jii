@@ -268,9 +268,10 @@ export async function identifyDevice(
 
   // Probe 1: every known console firmware answers "hello" with a signature.
   for (let attempt = 0; attempt <= helloRetries; attempt++) {
+    // Hello arrives in several writes, an Ambit's version last, so only a line ending completes it.
     const reply = await probe(HELLO_PROBE, {
       timeoutMs,
-      isComplete: (buffer) => buffer.includes("\n") || classifyHelloReply(buffer) !== null,
+      isComplete: (buffer) => buffer.includes("\n"),
     });
     if (reply.trim() === "") continue;
     helloReply = reply.trim();
