@@ -4,7 +4,7 @@ import math
 # The card panels read after the gain step on panel 9, in the order the bench takes them.
 PANELS = [2, 3, 4, 6, 7, 8, 10, 11, 12]
 
-# The offset is searched on the reference script's grid, -200 up to but not including 200.
+# The offset is searched from -200 up to but not including 200, in steps of 10.
 OFFSET_FROM = -200
 OFFSET_TO = 200
 OFFSET_STEP = 10
@@ -76,8 +76,8 @@ def linear_regression(x, y):
 readings = [panel_reading(panel) for panel in PANELS]
 references = [reading["spad_ref"] for reading in readings]
 
-# The offset whose line fits best, as the reference script picks it: a strictly higher r²
-# wins, so the lowest offset keeps a tie.
+# The offset whose line fits best. Only a strictly higher r² replaces it, so the lowest
+# offset keeps a tie.
 best = None
 for offset in range(OFFSET_FROM, OFFSET_TO, OFFSET_STEP):
     da = [delta_absorbance(reading, offset) for reading in readings]
