@@ -115,5 +115,5 @@ export const FLASH_FAMILY_SPECS: Record<FlashFamily, FlashFamilySpec> = {
 };
 
 export function isFlashFamily(value: unknown): value is FlashFamily {
-  return typeof value === "string" && (FLASH_FAMILIES as readonly string[]).includes(value);
+  return FLASH_FAMILIES.some((family) => family === value);
 }

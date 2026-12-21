@@ -25,13 +25,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const parseOffset = (value: unknown): number | undefined =>
-  typeof value === "string" && /^0x[0-9a-f]+$/i.test(value) ? Number.parseInt(value, 16) : undefined;
+  typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)
+    ? Number.parseInt(value, 16)
+    : undefined;
 
 const isFlashMode = (value: unknown): value is ReleaseFlashSettings["flashMode"] =>
-  typeof value === "string" && (FLASH_MODES as readonly string[]).includes(value);
+  FLASH_MODES.some((mode) => mode === value);
 
 const isFlashFreq = (value: unknown): value is ReleaseFlashSettings["flashFreq"] =>
-  typeof value === "string" && (FLASH_FREQS as readonly string[]).includes(value);
+  FLASH_FREQS.some((freq) => freq === value);
 
 export class ReleaseManifestError extends Error {
   constructor(message: string) {

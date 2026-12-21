@@ -58,7 +58,11 @@ export class FlashPlan {
   /** The bytes the ROM erases for an image: from its offset to the end of its last sector. */
   static erasedRange(image: FlashImage): FlashRange {
     const sectors = Math.ceil(image.data.length / FLASH_SECTOR_BYTES);
-    return { name: image.name, start: image.offset, end: image.offset + sectors * FLASH_SECTOR_BYTES };
+    return {
+      name: image.name,
+      start: image.offset,
+      end: image.offset + sectors * FLASH_SECTOR_BYTES,
+    };
   }
 
   get totalBytes(): number {

@@ -20,7 +20,13 @@ const RTS_PULSE = "R1|W100|R0";
 /** RTC watchdog and super watchdog registers, from Python esptool's `targets/esp32c3.py` and `esp32s3.py`. */
 const WATCHDOG_REGISTERS: Record<
   FlashChip,
-  { wdtProtect: number; wdtConfig0: number; wdtConfig1: number; swdConf: number; swdProtect: number }
+  {
+    wdtProtect: number;
+    wdtConfig0: number;
+    wdtConfig1: number;
+    swdConf: number;
+    swdProtect: number;
+  }
 > = {
   "ESP32-C3": {
     wdtProtect: 0x600080a8,

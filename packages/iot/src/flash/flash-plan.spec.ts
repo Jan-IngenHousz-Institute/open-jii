@@ -78,7 +78,9 @@ describe("FlashPlan", () => {
         image("firmware.bin", 0x10000, 329120),
       ]);
 
-    expect(run).toThrow("partitions.bin would erase 0x8000 to 0xa000, which reaches minipar's nvs at 0x9000");
+    expect(run).toThrow(
+      "partitions.bin would erase 0x8000 to 0xa000, which reaches minipar's nvs at 0x9000",
+    );
   });
 
   it("refuses an Ambyte write into its storage partition", () => {

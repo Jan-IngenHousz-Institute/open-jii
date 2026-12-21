@@ -12,7 +12,9 @@ describe("Md5", () => {
     expect(Md5.hex(bytes("message digest"))).toBe("f96b697d7cb7938d525a2f31aaf161d0");
     expect(Md5.hex(bytes("abcdefghijklmnopqrstuvwxyz"))).toBe("c3fcd3d76192e4007dfb496cca67e13b");
     expect(
-      Md5.hex(bytes("12345678901234567890123456789012345678901234567890123456789012345678901234567890")),
+      Md5.hex(
+        bytes("12345678901234567890123456789012345678901234567890123456789012345678901234567890"),
+      ),
     ).toBe("57edf4a22be3c955ac49da2e2107b67a");
   });
 
