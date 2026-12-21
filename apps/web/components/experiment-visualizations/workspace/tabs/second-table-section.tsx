@@ -6,7 +6,7 @@ import { useWatch } from "react-hook-form";
 
 import type { ExperimentTableMetadata } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { getColumnKind } from "@repo/api/transforms/column-type-utils";
-import { isJoinMatchColumn } from "@repo/api/transforms/joined-columns";
+import { isJoinMatchColumn, joinedColumns } from "@repo/api/transforms/joined-columns";
 import { useTranslation } from "@repo/i18n";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@repo/ui/components/form";
 import { Input } from "@repo/ui/components/input";
@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
+import { xAxisWithoutColumn } from "../../charts/chart-config";
 import type { ChartFormValues } from "../../charts/chart-config";
 
 interface Props {
@@ -47,9 +48,19 @@ export function SecondTableSection({ form, experimentId, tables, tableName }: Pr
       join !== undefined &&
       column.startsWith("second__") &&
       !primary.columns.some((c) => column === c.name || column.startsWith(`${c.name}.`));
+    const sources = form.getValues("dataConfig.dataSources");
+    const xColumn = sources.find((source) => source.role === "x")?.columnName;
+    if (join && xColumn && isSecondaryColumn(xColumn)) {
+      const column = joinedColumns(primary.columns, secondary.columns, join.tableName).find(
+        (candidate) => candidate.name === xColumn,
+      );
+      const axis = xAxisWithoutColumn(form.getValues("config"), xColumn, column?.type_text);
+      form.setValue("config.xAxisTitle", axis.xAxisTitle, { shouldDirty: true });
+      form.setValue("config.xAxisType", axis.xAxisType, { shouldDirty: true });
+    }
     form.setValue(
       "dataConfig.dataSources",
-      form.getValues("dataConfig.dataSources").map((source) => ({
+      sources.map((source) => ({
         ...source,
         columnName: isSecondaryColumn(source.columnName) ? "" : source.columnName,
         aggregate: isSecondaryColumn(source.columnName) ? undefined : source.aggregate,

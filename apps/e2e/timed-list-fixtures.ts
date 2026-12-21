@@ -155,15 +155,17 @@ export async function seedTimedListReadings() {
 export async function openTimedListChart(
   page: Page,
   type: "line" | "scatter",
-  { cap = false, filtered = false, legacy = false } = {},
+  { cap = false, filtered = false, legacy = false, timedOnly = false } = {},
 ) {
   const experiment = await findSeedExperiment();
   const table = cap ? CAP_TABLE : TIMED_TABLE;
-  const name = cap
-    ? "Timed list read limit"
-    : legacy
-      ? "Legacy scalar readings"
-      : `Timed readings ${type}${filtered ? " cohort A" : ""}`;
+  const name = timedOnly
+    ? "Timed readings without X"
+    : cap
+      ? "Timed list read limit"
+      : legacy
+        ? "Legacy scalar readings"
+        : `Timed readings ${type}${filtered ? " cohort A" : ""}`;
   const endpoint = `${api}/api/v1/experiments/${experiment.id}/visualizations`;
   const body: CreateExperimentVisualizationBody = {
     name,
@@ -230,6 +232,10 @@ export async function openTimedListChart(
       filters: filtered ? [{ column: "cohort", operator: "equals", value: "A" }] : undefined,
     },
   };
+  if (timedOnly)
+    body.dataConfig.dataSources = body.dataConfig.dataSources.filter(
+      (source) => source.columnName === "burst",
+    );
   if (legacy)
     body.dataConfig.dataSources = body.dataConfig.dataSources.filter((source) => !source.timedList);
   const listed = await page.request.get(endpoint);

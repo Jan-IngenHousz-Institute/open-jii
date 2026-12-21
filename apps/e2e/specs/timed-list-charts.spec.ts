@@ -48,6 +48,39 @@ test.describe("timed list chart readings", () => {
     });
   }
 
+  test("adding a timestamp X to a saved burst preserves its numeric times after reload", async ({
+    page,
+  }) => {
+    await openTimedListChart(page, "line", { timedOnly: true });
+    const picker = page.getByRole("combobox", { name: "Column", exact: true }).first();
+    await picker.click();
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" && response.url().includes("/visualizations/"),
+    );
+    await page.getByRole("option", { name: /^timestamp\b/ }).click();
+    const chart = zExperimentVisualization.parse(await (await saved).json());
+    expect(chart.dataConfig.dataSources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: "y", columnName: "burst", timedList: true }),
+        expect.objectContaining({ role: "x", columnName: "timestamp" }),
+      ]),
+    );
+    await page.reload();
+    await expect(picker).toContainText("timestamp");
+    await expect
+      .poll(async () => (await plottedSeries(page))[0]?.x.slice(0, 6))
+      .toEqual([9, 9, 10, 10, 11, 11]);
+    const axisType = await page
+      .locator(".js-plotly-plot")
+      .first()
+      .evaluate(
+        (element) =>
+          (element as HTMLElement & { layout: { xaxis: { type: string } } }).layout.xaxis.type,
+      );
+    expect(axisType).toBe("linear");
+  });
+
   test("chart filters select parent rows before independent expansion", async ({ page }) => {
     await openTimedListChart(page, "line", { filtered: true });
     await expect

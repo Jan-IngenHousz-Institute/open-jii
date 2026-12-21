@@ -886,3 +886,98 @@ it.each(["line", "scatter"] as const)(
     ).toBeInTheDocument();
   },
 );
+
+describe("timed Y column choices", () => {
+  const burst = (index: number) => ({
+    name: `burst_${index}`,
+    type_name: "ARRAY",
+    type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>",
+  });
+
+  it.each(["line", "scatter"] as const)(
+    "keeps aggregation disabled for a blank %s series",
+    (chartType) => {
+      const DataPanel = chartType === "line" ? LineDataPanel : ScatterDataPanel;
+      renderShelf((form) => <DataPanel form={form} columns={columns} />, {
+        useFormProps: {
+          defaultValues: defaults({
+            chartType,
+            dataConfig: lineChartType.defaultDataConfig("readings"),
+          }),
+        },
+      });
+      expect(screen.getByRole("combobox", { name: "workspace.shelves.aggregate" })).toBeDisabled();
+    },
+  );
+
+  it.each(["previous", "cumsum", "sum"] as const)(
+    "excludes timed columns when a sibling uses %s",
+    async (aggregate) => {
+      const user = userEvent.setup();
+      const values = defaults();
+      values.dataConfig.dataSources[1].aggregate = aggregate;
+      values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+      renderShelf(
+        (form) => <YAxisShelf form={form} columns={[...columns, burst(0)]} chartType="line" />,
+        {
+          useFormProps: { defaultValues: values },
+        },
+      );
+      await user.click(screen.getAllByRole("combobox", { name: "workspace.shelves.column" })[1]);
+      expect(screen.getByRole("option", { name: /humidity/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /burst/ })).toBeNull();
+    },
+  );
+
+  it("offers timed columns again after removing the last aggregate", async () => {
+    const user = userEvent.setup();
+    const values = defaults();
+    values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+    const { form } = renderShelf(
+      (form) => <YAxisShelf form={form} columns={[...columns, burst(0)]} chartType="line" />,
+      { useFormProps: { defaultValues: values } },
+    );
+    await user.click(screen.getAllByRole("combobox", { name: "workspace.shelves.aggregate" })[0]);
+    await user.click(screen.getByRole("option", { name: "Cumulative sum" }));
+    expect(form.getValues("dataConfig.aggregation.functions.0.function")).toBe("cumsum");
+    await user.click(screen.getAllByRole("button", { name: "workspace.shelves.removeSeries" })[0]);
+    await user.click(screen.getByRole("combobox", { name: "workspace.shelves.column" }));
+    expect(screen.getByRole("option", { name: /burst/ })).toBeInTheDocument();
+    expect(form.getValues("dataConfig.aggregation")).toBeUndefined();
+  });
+
+  it("counts distinct timed columns across sibling series, allowing duplicates and replacement", async () => {
+    const user = userEvent.setup();
+    const paired = Array.from({ length: 21 }, (_, index) => burst(index));
+    const values = defaults();
+    values.dataConfig.dataSources = paired.slice(0, 20).map(({ name }) => ({
+      role: "y",
+      tableName: "readings",
+      columnName: name,
+      timedList: true,
+    }));
+    values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+    const { form } = renderShelf(
+      (form) => (
+        <YAxisShelf
+          form={form}
+          columns={[...columns, ...paired]}
+          chartType="scatter"
+          showSeriesColor={false}
+        />
+      ),
+      {
+        useFormProps: { defaultValues: values },
+      },
+    );
+    const pickers = screen.getAllByRole("combobox", { name: "workspace.shelves.column" });
+    await user.click(pickers[20]);
+    expect(screen.getByRole("option", { name: /humidity/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /burst_20/ })).toBeNull();
+    await user.click(screen.getByRole("option", { name: /burst_0/ }));
+    expect(form.getValues("dataConfig.dataSources.20.timedList")).toBe(true);
+    await user.click(pickers[1]);
+    await user.click(screen.getByRole("option", { name: /burst_20/ }));
+    expect(form.getValues("dataConfig.dataSources.1.columnName")).toBe("burst_20");
+  });
+});

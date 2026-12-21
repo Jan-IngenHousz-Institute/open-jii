@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { lineChartType } from "../../charts/basic/line";
+import { LineDataPanel } from "../../charts/basic/line/panels/data-panel";
+import { ScatterDataPanel } from "../../charts/basic/scatter/panels/data-panel";
 import type { ChartFormValues } from "../../charts/chart-config";
+import { DataSourcesFieldArrayProvider } from "../context/data-sources-field-array-context";
 import { XAxisShelf } from "./x-axis-shelf";
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
@@ -328,25 +331,46 @@ describe("XAxisShelf", () => {
     expect(screen.queryByText("workspace.shelves.axisType")).not.toBeInTheDocument();
   });
 
-  it("falls back to xIndex=0 when no X data source exists yet", () => {
-    renderWithForm<ChartFormValues>((form) => <XAxisShelf form={form} columns={columns} />, {
-      useFormProps: {
-        defaultValues: defaults({
-          dataConfig: {
-            tableName: "readings",
-            dataSources: [{ tableName: "readings", columnName: "temp", role: "y" }],
+  it.each(["line", "scatter"] as const)(
+    "adds X to a saved Y-only %s without overwriting the timed series",
+    async (chartType) => {
+      const user = userEvent.setup();
+      const y = { tableName: "readings", columnName: "burst", role: "y", timedList: true } as const;
+      const DataPanel = chartType === "line" ? LineDataPanel : ScatterDataPanel;
+      const panelColumns = [
+        ...columns,
+        { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+      ];
+      const { form } = renderWithForm<ChartFormValues>(
+        (form) => (
+          <DataSourcesFieldArrayProvider form={form}>
+            <DataPanel form={form} columns={panelColumns} />
+          </DataSourcesFieldArrayProvider>
+        ),
+        {
+          useFormProps: {
+            defaultValues: defaults({
+              chartType,
+              dataConfig: { tableName: "readings", dataSources: [y] },
+            }),
           },
-        }),
-      },
-    });
+        },
+      );
 
-    // First (and only) data source is the Y entry; xIndex defaults to 0
-    // means the X form field reads from index 0 — which is "temp" in this
-    // case, since the shelf doesn't synthesise a missing entry.
-    expect(screen.getByRole("combobox", { name: "workspace.shelves.column" })).toHaveTextContent(
-      "temp",
-    );
-  });
+      const picker = screen.getAllByRole("combobox", { name: "workspace.shelves.column" })[0];
+      expect(picker).toHaveTextContent("workspace.shelves.xAxisNone");
+      expect(form.getValues("dataConfig.dataSources")).toEqual([y]);
+      await user.click(picker);
+      await user.click(screen.getByRole("option", { name: /time/ }));
+      expect(form.getValues("dataConfig.dataSources")).toEqual([
+        y,
+        expect.objectContaining({ tableName: "readings", columnName: "time", role: "x" }),
+      ]);
+      expect(
+        screen.getAllByRole("combobox", { name: "workspace.shelves.column" })[0],
+      ).toHaveTextContent("time");
+    },
+  );
 });
 
 it("removes grouping when undoing a bucket on a row window", async () => {

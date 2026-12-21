@@ -40,7 +40,7 @@ function Harness({ formDefaults = defaults() }: { formDefaults?: ChartFormValues
 }
 
 describe("WorkspaceCanvas", () => {
-  it("reads expanded list points in the editor preview", async () => {
+  it("reads each timed list once and includes its error column in the preview", async () => {
     const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
@@ -66,13 +66,22 @@ describe("WorkspaceCanvas", () => {
             tableName: "readings",
             dataSources: [
               { tableName: "readings", columnName: "burst", role: "y", timedList: true },
+              {
+                tableName: "readings",
+                columnName: "burst",
+                role: "y",
+                timedList: true,
+                errorColumn: "spread",
+              },
             ],
           },
         })}
       />,
     );
     await waitFor(() => expect(screen.getByTestId("chart")).toBeInTheDocument());
-    expect(zExperimentDataReadBody.parse(spy.calls[0]?.body).timedLists).toEqual({
+    const read = zExperimentDataReadBody.parse(spy.calls[0]?.body);
+    expect(read.columns).toBe("burst,spread");
+    expect(read.timedLists).toEqual({
       columns: ["burst"],
       includeRows: false,
     });
