@@ -1267,6 +1267,11 @@ resource "aws_iam_role_policy" "plan_role_reads" {
       },
       {
         Effect   = "Allow"
+        Action   = ["dynamodb:DescribeTable"]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/open-jii-${var.environment}-*"
+      },
+      {
+        Effect   = "Allow"
         Action   = ["iam:GetRole"]
         Resource = aws_iam_role.oidc_role.arn
       },
@@ -1280,7 +1285,8 @@ resource "aws_iam_role_policy" "plan_role_reads" {
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:${var.aws_region}::parameter/aws/service/ami-amazon-linux-latest/*"
       },
-      # These actions name no resource.
+      # These actions name no resource. The provider reads the Kinesis account limits while planning
+      # a stream, to check its shard count, and skips the check without saying so when denied.
       {
         Effect = "Allow"
         Action = [
@@ -1289,6 +1295,7 @@ resource "aws_iam_role_policy" "plan_role_reads" {
           "ec2:DescribeSubnets",
           "ec2:GetManagedPrefixListEntries",
           "iot:DescribeEndpoint",
+          "kinesis:DescribeLimits",
         ]
         Resource = "*"
       },
@@ -1511,13 +1518,15 @@ resource "aws_iam_role_policy" "oidc_role_ci_access_guard" {
         Resource = "arn:aws:s3:::open-jii-terraform-state-${var.environment}"
       },
       {
+        # The state object only: the deploy role plans the foundation root with its lock, so it
+        # writes and deletes foundation/terraform.tfstate.tflock once that root locks with a file.
         Sid    = "NoChangesToFoundationState"
         Effect = "Deny"
         Action = [
           "s3:DeleteObject*",
           "s3:PutObject*",
         ]
-        Resource = "arn:aws:s3:::open-jii-terraform-state-${var.environment}/foundation/*"
+        Resource = "arn:aws:s3:::open-jii-terraform-state-${var.environment}/foundation/terraform.tfstate"
       },
       {
         Sid    = "NoChangesToLockTableSettings"
