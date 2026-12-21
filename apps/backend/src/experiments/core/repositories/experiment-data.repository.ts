@@ -1182,11 +1182,17 @@ export class ExperimentDataRepository {
           isChartRead: true,
         });
       }
-      // Preserve the typed sort value and row id under a private name through
-      // expansion. The count needs neither these keys nor an ORDER BY.
+      // Equal times need a stable parent even when no shared X was chosen.
+      // An explicit X sorts first, with rowOrdering adding the id for ties.
+      const parentOrder =
+        ordering && !query.timedLists.columns.includes(ordering.column)
+          ? ordering
+          : shape.baseColumns?.includes(ROW_ID)
+            ? { column: ROW_ID }
+            : undefined;
       const sort =
-        limit !== undefined && ordering && !query.timedLists.columns.includes(ordering.column)
-          ? this.rowOrdering(shape, { ...ordering, projectKeysAs: READING_ORDER })
+        limit !== undefined && parentOrder
+          ? this.rowOrdering(shape, { ...parentOrder, projectKeysAs: READING_ORDER })
           : undefined;
       // Expansion must pass the phone annotations through to the merger, which
       // replaces the warehouse cell and removes the private column.

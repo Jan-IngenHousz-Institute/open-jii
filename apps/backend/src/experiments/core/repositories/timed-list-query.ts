@@ -54,22 +54,50 @@ export function expandTimedLists(
     const type = query.columns.find((column) => column.name === ordering.column)?.type;
     order.push(dialect.projectedOrdering(ordering, READING_ORDER, type));
   }
+  // A list can repeat a time. Preserve its original position after the parent
+  // keys, without projecting it to the caller or computing it for a count.
+  const capped = limit !== undefined;
+  const position = quote("__openjii_reading_position");
+  if (capped) {
+    order.push(position);
+    // Without a row id, separate different values at the same time and position.
+    if (!ordering?.rowId && ordering?.column !== "id")
+      order.push(`${quote(READING_VALUE)} ASC NULLS LAST`);
+  }
   const double = source === "store" ? "Nullable(Float64)" : "DOUBLE";
   const number = (field: string) =>
     source === "store"
       ? `JSONExtract(__openjii_reading_item, ${literal(field)}, 'Nullable(Float64)')`
       : `TRY_CAST(__openjii_reading_item.${quote(field)} AS DOUBLE)`;
+  const explode = (name: string) => {
+    if (source === "store") {
+      const items = `JSONExtractArrayRaw(ifNull(${quote(name)}, '[]'))`;
+      const positions = capped ? `, arrayEnumerate(${items}) AS ${position}` : "";
+      return `ARRAY JOIN ${items} AS __openjii_reading_item${positions}`;
+    }
+    const generator = capped ? "POSEXPLODE" : "EXPLODE";
+    const aliases = capped ? `${position}, __openjii_reading_item` : "__openjii_reading_item";
+    return `LATERAL VIEW ${generator}(${quote(name)}) __openjii_reading_items AS ${aliases}`;
+  };
   const branches = timedColumns.map(({ name, time, value }) => {
-    const explode =
-      source === "store"
-        ? `ARRAY JOIN JSONExtractArrayRaw(ifNull(${quote(name)}, '[]')) AS __openjii_reading_item`
-        : `LATERAL VIEW EXPLODE(${quote(name)}) __openjii_reading_items AS __openjii_reading_item`;
-    return `SELECT ${[...projection, `${literal(name)} AS ${quote(READING_SERIES)}`, `${number(time)} AS ${quote(READING_TIME)}`, `${number(value)} AS ${quote(READING_VALUE)}`].join(", ")} FROM __openjii_reading_rows ${explode} WHERE ${number(time)} IS NOT NULL`;
+    const fields = [
+      ...projection,
+      `${literal(name)} AS ${quote(READING_SERIES)}`,
+      `${number(time)} AS ${quote(READING_TIME)}`,
+      `${number(value)} AS ${quote(READING_VALUE)}`,
+    ];
+    if (capped) fields.push(position);
+    return `SELECT ${fields.join(", ")} FROM __openjii_reading_rows ${explode(name)} WHERE ${number(time)} IS NOT NULL`;
   });
   if (lists.includeRows) {
-    branches.unshift(
-      `SELECT ${[...projection, `'' AS ${quote(READING_SERIES)}`, `CAST(NULL AS ${double}) AS ${quote(READING_TIME)}`, `CAST(NULL AS ${double}) AS ${quote(READING_VALUE)}`].join(", ")} FROM __openjii_reading_rows`,
-    );
+    const fields = [
+      ...projection,
+      `'' AS ${quote(READING_SERIES)}`,
+      `CAST(NULL AS ${double}) AS ${quote(READING_TIME)}`,
+      `CAST(NULL AS ${double}) AS ${quote(READING_VALUE)}`,
+    ];
+    if (capped) fields.push(`0 AS ${position}`);
+    branches.unshift(`SELECT ${fields.join(", ")} FROM __openjii_reading_rows`);
   }
   // The parent query already applies experiment policy, chart filters and dashboard filters.
   const sql = [
