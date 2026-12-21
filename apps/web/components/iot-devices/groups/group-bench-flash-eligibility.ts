@@ -3,7 +3,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
-import type { DeviceType } from "@repo/api/domains/iot/iot.schema";
+import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 /** Why Flash does not reach a member that is on this computer. */
 export type FlashIneligibility =
@@ -23,7 +23,7 @@ export type FlashEligibility =
  * `capabilities` is undefined until the device has been read.
  */
 export function flashEligibility(
-  deviceType: DeviceType,
+  deviceType: SensorFamily,
   capabilities: Pick<ResourceCapabilities, "canManage"> | undefined,
 ): FlashEligibility {
   if (deviceType === "multispeq") {
