@@ -13,14 +13,17 @@ import type {
 import { FlashPlan, FlashRefusedError, Md5 } from "@repo/iot";
 
 /** Where a flash stopped, as the device action record keeps it. */
-export type BenchFlashStep =
-  | "download"
-  | "connect"
-  | "check_unit"
-  | "check_partition_table"
-  | "write"
-  | "verify"
-  | "restart";
+export const BENCH_FLASH_STEPS = [
+  "download",
+  "connect",
+  "check_unit",
+  "check_partition_table",
+  "write",
+  "verify",
+  "restart",
+] as const;
+
+export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
 
 export type BenchFlashStage = "downloading" | "connecting" | "writing" | "verifying" | "restarting";
 

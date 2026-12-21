@@ -332,13 +332,13 @@ describe("FirmwareFlashPanel", () => {
       { step: "restart", code: "RESTART_TIMEOUT", values: { seconds: 180 } },
       "errors.reason.RESTART_TIMEOUT:180",
     ],
-  ])("refuses %s with the step and its translated sentence", (_name, failure, sentence) => {
+  ])("refuses %s with the step's name and its translated sentence", (_name, failure, sentence) => {
     withState({ kind: "failed", failure });
 
     renderPanel("1.3.0");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      `iot.devices.firmware.flash.failed:${failure.step}`,
+      `iot.devices.firmware.flashes.stoppedAt:iot.devices.firmware.flashes.step.${failure.step}`,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
   });

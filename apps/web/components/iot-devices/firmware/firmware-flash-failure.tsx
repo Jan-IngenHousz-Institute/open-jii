@@ -1,20 +1,27 @@
 "use client";
 
-import type { BenchFlashFailure } from "@/hooks/iot/useBenchFlash/bench-flash";
+import { BENCH_FLASH_STEPS } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { describeReason } from "@/util/apiError";
 
+import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { useTranslation } from "@repo/i18n";
 
-export function FirmwareFlashFailure({ failure }: { failure: BenchFlashFailure }) {
+const isNamedStep = (step: string): step is BenchFlashStep =>
+  BENCH_FLASH_STEPS.some((named) => named === step);
+
+/** Where a flash stopped and why. A step this page has no name for shows as it was stored. */
+export function FirmwareFlashFailure({ failure }: { failure: DeviceActionFailure }) {
   const { t } = useTranslation("iot");
+  const step = isNamedStep(failure.step)
+    ? t(`iot.devices.firmware.flashes.step.${failure.step}`)
+    : failure.step;
   const sentence = describeReason(failure.code, failure.values, t) ?? failure.code;
 
   return (
-    <div role="alert" className="space-y-2">
+    <div className="space-y-1.5">
       <p className="text-destructive text-sm">
-        <span className="font-medium">
-          {t("iot.devices.firmware.flash.failed", { step: failure.step })}
-        </span>
+        <span className="font-medium">{t("iot.devices.firmware.flashes.stoppedAt", { step })}</span>
         {" · "}
         {sentence}
       </p>

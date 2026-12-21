@@ -471,7 +471,16 @@
           "loadError": "Flash-Vorgänge konnten nicht geladen werden.",
           "release": "Version {{tag}}",
           "by": "Von {{name}}",
-          "stoppedAt": "Angehalten bei {{step}}",
+          "stoppedAt": "Angehalten beim Schritt „{{step}}“",
+          "step": {
+            "download": "Herunterladen",
+            "connect": "Verbinden",
+            "check_unit": "Geräteprüfung",
+            "check_partition_table": "Prüfung der Partitionstabelle",
+            "write": "Schreiben",
+            "verify": "Zurücklesen",
+            "restart": "Neustart"
+          },
           "deviceMessage": "Vom Gerät",
           "outcome": {
             "started": "Kein Ergebnis gemeldet",
@@ -508,7 +517,6 @@
           },
           "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
           "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
-          "failed": "Das Flashen wurde bei {{step}} abgebrochen",
           "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
           "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
           "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden."

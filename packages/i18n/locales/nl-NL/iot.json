@@ -472,6 +472,15 @@
           "release": "Versie {{tag}}",
           "by": "Door {{name}}",
           "stoppedAt": "Gestopt bij {{step}}",
+          "step": {
+            "download": "downloaden",
+            "connect": "verbinden",
+            "check_unit": "controle van het exemplaar",
+            "check_partition_table": "controle van de partitietabel",
+            "write": "schrijven",
+            "verify": "teruglezen",
+            "restart": "herstart"
+          },
           "deviceMessage": "Van het apparaat",
           "outcome": {
             "started": "Geen resultaat gemeld",
@@ -508,7 +517,6 @@
           },
           "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
-          "failed": "Het flashen stopte bij {{step}}",
           "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
           "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
           "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt."

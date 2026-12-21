@@ -89,7 +89,7 @@ describe("FirmwareFlashList", () => {
     expect(within(row).queryByText(/stoppedAt/)).not.toBeInTheDocument();
   });
 
-  it("shows where a failed flash stopped and the reason code's sentence", async () => {
+  it("shows where a failed flash stopped, as stored when the page has no name for it, and the reason code's sentence", async () => {
     const [row] = await renderList([
       createFlashAction({
         outcome: "failed",
@@ -109,6 +109,21 @@ describe("FirmwareFlashList", () => {
     expect(
       within(row).queryByText("iot.devices.firmware.flashes.deviceMessage"),
     ).not.toBeInTheDocument();
+  });
+
+  it("names a step the page knows in the reader's language", async () => {
+    const [row] = await renderList([
+      createFlashAction({
+        outcome: "failed",
+        failure: { step: "check_partition_table", code: "PARTITION_TABLE_MISMATCH", values: {} },
+      }),
+    ]);
+
+    expect(
+      within(row).getByText(
+        "iot.devices.firmware.flashes.stoppedAt:iot.devices.firmware.flashes.step.check_partition_table",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows the code itself for stored values that no longer fit it", async () => {

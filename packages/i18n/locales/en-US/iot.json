@@ -472,6 +472,15 @@
           "release": "Release {{tag}}",
           "by": "By {{name}}",
           "stoppedAt": "Stopped at {{step}}",
+          "step": {
+            "download": "download",
+            "connect": "connection",
+            "check_unit": "unit check",
+            "check_partition_table": "partition table check",
+            "write": "write",
+            "verify": "read-back",
+            "restart": "restart"
+          },
           "deviceMessage": "From the device",
           "outcome": {
             "started": "No result reported",
@@ -508,7 +517,6 @@
           },
           "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
-          "failed": "The flash stopped at {{step}}",
           "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
           "recordRefused": "The flash could not be recorded, so nothing was written.",
           "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it."

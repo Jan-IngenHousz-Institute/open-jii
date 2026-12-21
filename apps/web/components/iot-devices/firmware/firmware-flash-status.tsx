@@ -84,7 +84,11 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
         </p>
       );
     case "failed":
-      return <FirmwareFlashFailure failure={state.failure} />;
+      return (
+        <div role="alert">
+          <FirmwareFlashFailure failure={state.failure} />
+        </div>
+      );
     case "notStarted":
       return (
         <p role="alert" className="text-destructive text-sm">
