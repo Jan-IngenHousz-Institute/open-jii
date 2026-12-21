@@ -1,17 +1,27 @@
 "use client";
 
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
+import type { ApiErrorText } from "@/util/apiError";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { zRegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
+import {
+  isMultispeqAddress,
+  multispeqAddressHolds,
+  zRegisterIotDeviceFields,
+} from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
+import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -41,16 +51,43 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationPicker } from "../organizations/organization-picker";
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 // Name stays optional without the contract's min(1) so an empty field is valid in the form;
-// it is stripped before submit.
-const registerIotDeviceFormSchema = zRegisterIotDeviceBody.extend({
-  name: z.string().max(255).optional(),
-});
+// it is stripped before submit. The contract refuses a MultispeQ serial that is not a full
+// address too, in English; the form says it, and checks the bytes the unit reported, in words.
+function registerIotDeviceFormSchema(t: Translate, reportedAddressPart: string | undefined) {
+  return zRegisterIotDeviceFields
+    .extend({ name: z.string().max(255).optional() })
+    .superRefine((values, ctx) => {
+      if (values.deviceType !== "multispeq") {
+        return;
+      }
+      const isAddress = isMultispeqAddress(values.serialNumber);
+      const isOtherUnit =
+        isAddress &&
+        reportedAddressPart !== undefined &&
+        !multispeqAddressHolds(values.serialNumber, reportedAddressPart);
+      if (!isAddress) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["serialNumber"],
+          message: t("iot.devices.dialog.multispeqAddress"),
+        });
+      } else if (isOtherUnit) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["serialNumber"],
+          message: t("iot.devices.dialog.multispeqAddressPart", { reported: reportedAddressPart }),
+        });
+      }
+    });
+}
 
 // Phones register themselves through the app, never through this dialog.
 const registrableFamilies = zSensorFamily.options.filter((value) => value !== "mobile");
 
-type RegisterIotDeviceFormValues = z.infer<typeof registerIotDeviceFormSchema>;
+type RegisterIotDeviceFormValues = z.infer<ReturnType<typeof registerIotDeviceFormSchema>>;
 
 interface RegisterIotDeviceDialogProps {
   open: boolean;
@@ -58,6 +95,12 @@ interface RegisterIotDeviceDialogProps {
   /** Prefill for the register stitch: hardware just seen over a local connection. */
   defaultSerialNumber?: string;
   defaultDeviceType?: RegisterIotDeviceFormValues["deviceType"];
+  /** The four bytes of its address a MultispeQ reported, which the typed address has to hold. */
+  reportedAddressPart?: string;
+  /** Fixes the organization the device lands in, for a caller that already knows it. */
+  organizationId?: string;
+  /** Keeps the caller on its page and hands it the new device, instead of opening the device's page. */
+  onRegistered?: (device: IotDevice) => void;
 }
 
 export function RegisterIotDeviceDialog({
@@ -65,37 +108,59 @@ export function RegisterIotDeviceDialog({
   onOpenChange,
   defaultSerialNumber,
   defaultDeviceType,
+  reportedAddressPart,
+  organizationId,
+  onRegistered,
 }: RegisterIotDeviceDialogProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
+  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
 
+  const formSchema = useMemo(
+    () => registerIotDeviceFormSchema(t, reportedAddressPart),
+    [t, reportedAddressPart],
+  );
   const form = useForm<RegisterIotDeviceFormValues>({
-    resolver: zodResolver(registerIotDeviceFormSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: {
       serialNumber: defaultSerialNumber ?? "",
       deviceType: defaultDeviceType,
       name: "",
+      organizationId,
     },
   });
+  const isOrganizationFixed = organizationId !== undefined;
+  const isStayingOnPage = onRegistered !== undefined;
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
-    // Success routes onward: the fresh detail page is where the next step
-    // (issuing a certificate) lives, and the toast names it.
+    // From the Devices page, success routes onward: the fresh detail page is where the next
+    // step (issuing a certificate) lives, and the toast names it.
     onSuccess: (created) => {
+      form.reset();
+      setSubmitError(null);
+      onOpenChange(false);
+      if (isStayingOnPage) {
+        toast({ title: t("iot.devices.dialog.createSuccess") });
+        onRegistered(created);
+        return;
+      }
       toast({
         title: t("iot.devices.dialog.createSuccess"),
         description: t("iot.devices.dialog.createSuccessNext"),
       });
-      form.reset();
-      onOpenChange(false);
       router.push(`/${locale}/platform/devices/${created.id}`);
     },
   });
 
+  function showRefusal(error: unknown) {
+    setSubmitError(describeApiError(error, t, locale));
+  }
+
   const onSubmit = (values: RegisterIotDeviceFormValues) => {
     const name = values.name?.trim();
+    setSubmitError(null);
     registerIotDevice(
       {
         serialNumber: values.serialNumber,
@@ -103,11 +168,7 @@ export function RegisterIotDeviceDialog({
         ...(name ? { name } : {}),
         organizationId: values.organizationId,
       },
-      {
-        onError: () => {
-          toast({ title: t("iot.devices.dialog.createError"), variant: "destructive" });
-        },
-      },
+      { onError: showRefusal },
     );
   };
 
@@ -118,6 +179,12 @@ export function RegisterIotDeviceDialog({
           <DialogTitle>{t("iot.devices.dialog.title")}</DialogTitle>
           <DialogDescription>{t("iot.devices.dialog.description")}</DialogDescription>
         </DialogHeader>
+
+        {reportedAddressPart !== undefined && (
+          <p className="text-muted-foreground text-sm">
+            {t("iot.devices.dialog.multispeqReported", { reported: reportedAddressPart })}
+          </p>
+        )}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -185,22 +252,33 @@ export function RegisterIotDeviceDialog({
               )}
             />
 
-            <FormField
-              control={form.control}
-              name="organizationId"
-              disabled={isPending}
-              render={({ field }) => (
-                <FormItem>
-                  <OrganizationPicker
-                    id="register-device-organization"
-                    value={field.value ?? undefined}
-                    onChange={(organizationId) => field.onChange(organizationId ?? undefined)}
-                    disabled={isPending}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!isOrganizationFixed && (
+              <FormField
+                control={form.control}
+                name="organizationId"
+                disabled={isPending}
+                render={({ field }) => (
+                  <FormItem>
+                    <OrganizationPicker
+                      id="register-device-organization"
+                      value={field.value ?? undefined}
+                      onChange={(organizationId) => field.onChange(organizationId ?? undefined)}
+                      disabled={isPending}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {submitError !== null && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t("iot.devices.dialog.createError")}
+                  <ApiErrorDetail error={submitError} />
+                </AlertDescription>
+              </Alert>
+            )}
 
             <DialogFooter>
               <Button
