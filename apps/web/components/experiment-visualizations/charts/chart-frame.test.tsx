@@ -44,6 +44,21 @@ describe("ChartFrame", () => {
     expect(screen.queryByText("chart-body")).not.toBeInTheDocument();
   });
 
+  it("names the missing series even when the read limit left no rows", () => {
+    render(
+      <ChartFrame
+        {...baseProps}
+        isLoading={false}
+        error={undefined}
+        hasRows={false}
+        truncation={{ shown: 0, total: 10, missingSeries: ["burst"] }}
+      >
+        <div>chart-body</div>
+      </ChartFrame>,
+    );
+    expect(screen.getByText(/charts.truncated.*charts.missingSeries/)).toBeInTheDocument();
+  });
+
   it("keeps the same chart drawn, marked busy, while a new read refreshes it", () => {
     const { rerender } = render(
       <ChartFrame {...baseProps} isLoading={false} error={undefined}>

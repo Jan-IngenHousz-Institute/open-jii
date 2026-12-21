@@ -910,6 +910,42 @@ describe("timed Y column choices", () => {
     },
   );
 
+  it.each(["line", "scatter"] as const)(
+    "lets an incompatible %s window be cleared before choosing a timed list",
+    async (chartType) => {
+      const user = userEvent.setup();
+      const values = defaults({ chartType });
+      values.dataConfig.dataSources[1].columnName = "label";
+      const { form } = renderShelf(
+        (form) => <YAxisShelf form={form} columns={[columns[3], burst(0)]} chartType={chartType} />,
+        { useFormProps: { defaultValues: values } },
+      );
+      const aggregate = screen.getByRole("combobox", { name: "workspace.shelves.aggregate" });
+      await user.click(aggregate);
+      await user.click(
+        screen.getByRole("option", {
+          name: "workspace.shelves.windowFunctions.change_from_previous",
+        }),
+      );
+      expect(form.getValues("dataConfig.dataSources.1.columnName")).toBe("");
+      expect(aggregate).toBeEnabled();
+      await user.click(aggregate);
+      expect(screen.getByRole("option", { name: "Count" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await user.click(screen.getByRole("option", { name: "workspace.shelves.aggregateNone" }));
+      expect(aggregate).toBeDisabled();
+      expect(form.getValues("dataConfig.aggregation")).toBeUndefined();
+      await user.click(screen.getByRole("combobox", { name: "workspace.shelves.column" }));
+      await user.click(screen.getByRole("option", { name: /burst_0/ }));
+      expect(form.getValues("dataConfig.dataSources.1")).toMatchObject({
+        columnName: "burst_0",
+        timedList: true,
+      });
+    },
+  );
+
   it.each(["previous", "cumsum", "sum"] as const)(
     "excludes timed columns when a sibling uses %s",
     async (aggregate) => {

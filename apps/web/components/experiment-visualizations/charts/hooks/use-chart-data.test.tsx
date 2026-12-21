@@ -20,7 +20,7 @@ import {
 
 import { DashboardFiltersProvider } from "../../../experiment-dashboards/dashboard-filters-context";
 import { ProvidedChartRead } from "../provided-read-context";
-import { CUMSUM_NEEDS_X_COLUMN, useChartData } from "./use-chart-data";
+import { CUMSUM_NEEDS_X_COLUMN, truncationOf, useChartData } from "./use-chart-data";
 import { useZoomRead } from "./use-zoom-read";
 
 /** The read a request carried in its body. */
@@ -39,6 +39,41 @@ function buildViz(columns: string[] = ["time", "temp"]) {
     },
   });
 }
+
+describe("truncated timed reads", () => {
+  const sources = buildViz(["time", "temp", "burst", "other"]).dataConfig.dataSources;
+  sources[2].timedList = true;
+  sources[3].timedList = true;
+  sources[3].alias = "Second list";
+  const scalar = { __openjii_reading_series: "", temp: 1 };
+  const point = { __openjii_reading_series: "burst", __openjii_reading_time: 2 };
+
+  it("names both lists when scalar rows fill the cap", () => {
+    const data = { rows: [scalar, scalar, scalar, scalar], totalRows: 6, truncated: true };
+    expect(truncationOf(data, sources)).toEqual({
+      shown: 4,
+      total: 6,
+      missingSeries: ["burst", "Second list"],
+    });
+  });
+
+  it("names only the missing list when equal times from two parents fill the cap", () => {
+    const lists = [sources[2], sources[3], sources[3]];
+    const data = {
+      rows: [
+        { ...point, id: 1 },
+        { ...point, id: 2 },
+      ],
+      totalRows: 3,
+      truncated: true,
+    };
+    expect(truncationOf(data, lists)?.missingSeries).toEqual(["Second list"]);
+    expect(truncationOf({ ...data, truncated: false }, lists)).toBeUndefined();
+    expect(
+      truncationOf({ ...data, rows: [point, { __openjii_reading_series: "other" }] }, lists),
+    ).toEqual({ shown: 2, total: 3 });
+  });
+});
 
 describe("useChartData", () => {
   it("passes providedData straight through and skips the network", () => {
@@ -118,7 +153,11 @@ describe("useChartData", () => {
       ...viz.dataConfig.filters,
       { column: "sensor", operator: "equals", value: "A" },
     ]);
-    expect(result.current.truncation).toEqual({ shown: 1, total: 45 });
+    expect(result.current.truncation).toEqual({
+      shown: 1,
+      total: 45,
+      missingSeries: ["temp", "second__value"],
+    });
   });
 
   it("returns the fetched rows when no providedData is supplied", async () => {

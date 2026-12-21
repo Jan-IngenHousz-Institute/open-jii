@@ -916,6 +916,58 @@ describe("timed readings on the X axis", () => {
     { __openjii_reading_series: "", time: "2026-01-01", load: 3 },
   ];
   it.each([
+    ["line", "date"],
+    ["line", "category"],
+    ["scatter", "date"],
+    ["scatter", "category"],
+  ] as const)(
+    "uses a linear axis for mixed %s series after clearing a %s X",
+    (chartType, xAxisType) => {
+      const viz = buildViz({ chartType, config: { xAxisType } });
+      viz.dataConfig.dataSources[0].columnName = "";
+      viz.dataConfig.dataSources.push({
+        role: "y",
+        tableName: "readings",
+        columnName: "burst",
+        timedList: true,
+      });
+      render(
+        <CartesianRenderer
+          defaultTraceType={chartType}
+          visualization={viz}
+          experimentId="exp-1"
+          data={[...rows, { __openjii_reading_series: "", load: 4 }]}
+        />,
+      );
+      expect(renderedProps().data.map((series) => series.x)).toEqual([[0, 1], [5]]);
+      expect(renderedConfig().xAxisType).toBe("linear");
+    },
+  );
+
+  it("keeps a timed-only log axis with an empty second Y and no X", () => {
+    const viz = buildViz({
+      config: { xAxisType: "log" },
+      dataConfig: {
+        tableName: "readings",
+        dataSources: [
+          { role: "y", tableName: "readings", columnName: "burst", timedList: true },
+          { role: "y", tableName: "readings", columnName: "" },
+        ],
+      },
+    });
+    render(
+      <CartesianRenderer
+        defaultTraceType="line"
+        visualization={viz}
+        experimentId="exp-1"
+        data={[rows[0]]}
+      />,
+    );
+    expect(renderedProps().data[0].x).toEqual([5]);
+    expect(renderedConfig().xAxisType).toBe("log");
+  });
+
+  it.each([
     ["date", "time", "linear", ""],
     ["category", "time", "linear", ""],
     ["log", "Elapsed", "log", "Elapsed"],

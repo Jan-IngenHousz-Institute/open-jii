@@ -1188,7 +1188,9 @@ export class ExperimentDataRepository {
         limit !== undefined && ordering && !query.timedLists.columns.includes(ordering.column)
           ? this.rowOrdering(shape, { ...ordering, projectKeysAs: READING_ORDER })
           : undefined;
-      const columns = [...new Set(query.columns)];
+      // Expansion must pass the phone annotations through to the merger, which
+      // replaces the warehouse cell and removes the private column.
+      const columns = [...new Set(this.withPhoneAnnotations(shape, query.columns))];
       const built = await this.buildQuery(experimentId, shape, {
         ...query,
         columns,

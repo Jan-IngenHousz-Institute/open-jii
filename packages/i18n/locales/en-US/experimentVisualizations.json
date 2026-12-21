@@ -96,6 +96,7 @@
     "preview": "Chart Preview",
     "showLegend": "Show Legend",
     "truncated": "Showing {{shown}} of {{total}} rows. Add a filter to see all matching rows.",
+    "missingSeries": "The rows shown contain no points for {{series}}.",
     "reduced": "Drawn at screen resolution from {{total}} rows.",
     "partialResolution": "Drawn at screen resolution from part of the matching rows. Add a filter to see them all.",
     "showingAllPoints": "Showing every point.",

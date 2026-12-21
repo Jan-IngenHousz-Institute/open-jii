@@ -10,6 +10,7 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type { AggregationSpec } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
+import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import {
   AppError,
@@ -44,6 +45,13 @@ import { ExperimentDataRepository } from "./experiment-data.repository";
 type ExperimentQuery = Parameters<DatabricksPort["buildExperimentQuery"]>[0];
 
 const WAREHOUSE: ExperimentDataSource = "warehouse";
+
+const burst = {
+  name: "burst",
+  type_name: "ARRAY",
+  type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>",
+};
+const burstSchema = "OBJECT<burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>";
 
 function viewColumns(names: string[]) {
   return names.map((name) => ({ name, type: name === "id" ? "bigint" : "string" }));
@@ -3857,6 +3865,69 @@ describe("ExperimentDataRepository", () => {
       },
     );
 
+    it.each([
+      ["points", undefined],
+      ["count", undefined],
+      ["points", "only"],
+      ["count", "exclude"],
+    ] as const)(
+      "checks the expanded %s statement after a fitting parent (flags %s)",
+      async (part, flagged) => {
+        const metadata = {
+          ...largeTable,
+          identifier: "macro_1",
+          tableType: "macro" as const,
+          macroSchema: burstSchema,
+        };
+        vi.spyOn(servingStore, "getExperimentTableMetadata").mockResolvedValue(success([metadata]));
+        const warehouseMetadata = vi
+          .spyOn(databricksPort, "getExperimentTableMetadata")
+          .mockResolvedValue(success([metadata]));
+        vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+        const warehouse = vi
+          .spyOn(databricksPort, "executeSqlQuery")
+          .mockResolvedValue(success({ columns: [], rows: [], totalRows: 0, truncated: false }));
+        const checked = vi
+          .spyOn(ServingStoreClientService.prototype, "fitsQuerySize")
+          .mockImplementation(
+            (sql) =>
+              !sql.includes("ARRAY JOIN") ||
+              (part === "count" && !sql.startsWith("SELECT toString(count())")),
+          );
+        const sent = vi
+          .spyOn(ServingStoreClientService.prototype, "stream")
+          .mockImplementation((_sql, _settings, take) => {
+            take(["burst", 1, 10]);
+            take(["burst", 2, 20]);
+            return Promise.resolve(success({ complete: true }));
+          });
+
+        const result = await repository.getTableData({
+          experimentId,
+          experiment: mockExperiment,
+          tableName: "macro_1",
+          columns: ["burst"],
+          timedLists: { columns: ["burst"], includeRows: false },
+          limit: 1,
+          source: "store",
+          flagged,
+        });
+
+        expect(checked.mock.calls.some(([sql]) => !sql.includes("ARRAY JOIN"))).toBe(true);
+        expect(checked.mock.calls.at(-1)?.[0]).toContain("ARRAY JOIN");
+        expect(sent).toHaveBeenCalledTimes(part === "count" ? 1 : 0);
+        if (flagged) {
+          assertFailure(result);
+          expect(result.error.code).toBe("FLAGGED_READ_TOO_LARGE");
+          expect(warehouseMetadata).not.toHaveBeenCalled();
+          expect(warehouse).not.toHaveBeenCalled();
+        } else {
+          assertSuccess(result);
+          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW EXPLODE");
+        }
+      },
+    );
+
     it("reads a chart from the warehouse when its statement would pass the store's query size", async () => {
       const store = vi.spyOn(servingStore, "executeQuery");
       vi.spyOn(servingStore, "buildExperimentQuery").mockReturnValue(
@@ -4756,6 +4827,58 @@ describe("ExperimentDataRepository", () => {
       expect(annotationsOf(result.value[0].data?.rows)).toEqual([
         [phoneComment, expect.objectContaining({ id: flag.id, type: "flag" })],
       ]);
+    });
+
+    it("merges phone and later annotations on every expanded warehouse reading without returning the phone column", async () => {
+      const macro = { ...table, tableType: "macro" as const, macroSchema: burstSchema };
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([macro]));
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success(viewColumns(["id", "annotations", "payload_annotations", "macro_output"])),
+      );
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+      const execute = vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
+        success({
+          columns: [
+            "id",
+            "annotations",
+            "payload_annotations",
+            "__openjii_reading_series",
+            "__openjii_reading_time",
+            "__openjii_reading_value",
+          ].map(column),
+          rows: ["1", "2"].map((time) => [
+            "1",
+            "[]",
+            JSON.stringify([phoneComment]),
+            "burst",
+            time,
+            "7",
+          ]),
+          totalRows: 2,
+          truncated: false,
+        }),
+      );
+      const result = await repository.getTableData({
+        experimentId: experiment.id,
+        experiment,
+        tableName: macro.identifier,
+        columns: ["id", "annotations", "burst"],
+        timedLists: { columns: ["burst"], includeRows: false },
+        source: WAREHOUSE,
+      });
+
+      assertSuccess(result);
+      const sql = execute.mock.calls[0][1];
+      expect(sql).toContain(
+        "SELECT `id`, `annotations`, `payload_annotations`, `__openjii_reading_series`",
+      );
+      expect(sql).toContain("SELECT `id`, `annotations`, `payload_annotations`, 'burst' AS");
+      const data = result.value[0].data;
+      expect(data?.columns.map(({ name }) => name)).not.toContain("payload_annotations");
+      expect(data?.rows).toHaveLength(2);
+      for (const row of data?.rows ?? []) expect(row).not.toHaveProperty("payload_annotations");
+      const merged = [phoneComment, expect.objectContaining({ id: flag.id, type: "flag" })];
+      expect(annotationsOf(data?.rows)).toEqual([merged, merged]);
     });
 
     it("reads distinct annotations without the phone's column, which nothing merges there", async () => {

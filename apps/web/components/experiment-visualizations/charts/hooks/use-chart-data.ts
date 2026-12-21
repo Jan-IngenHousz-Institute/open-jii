@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { READING_SERIES } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
@@ -21,12 +22,29 @@ import { useProvidedReadTruncation } from "../provided-read-context";
 export interface ChartTruncation {
   shown: number;
   total: number;
+  missingSeries?: string[];
 }
 
 export function truncationOf(
-  data: { rows: unknown[]; totalRows: number; truncated: boolean } | undefined,
+  data: { rows: Record<string, unknown>[]; totalRows: number; truncated: boolean } | undefined,
+  sources: ExperimentVisualization["dataConfig"]["dataSources"] = [],
 ): ChartTruncation | undefined {
-  return data?.truncated ? { shown: data.rows.length, total: data.totalRows } : undefined;
+  if (!data?.truncated) return undefined;
+  const counts = { shown: data.rows.length, total: data.totalRows };
+  if (!timedListsOf(sources)) return counts;
+
+  // The cap applies across series. A missing marker can also mean the list was
+  // empty after filtering, so only report what is absent from the returned rows.
+  const present = new Set<unknown>();
+  for (const row of data.rows) present.add(row[READING_SERIES]);
+  const missing = new Set<string>();
+  for (const source of sources) {
+    if (source.role !== "y" || !source.columnName) continue;
+    if (!present.has(source.timedList ? source.columnName : "")) {
+      missing.add(source.alias?.trim() ? source.alias : source.columnName);
+    }
+  }
+  return missing.size ? { ...counts, missingSeries: [...missing] } : counts;
 }
 
 export interface UseChartDataResult {
@@ -122,6 +140,10 @@ export function useChartData(
   );
 
   const active = isSharing ? sharedRead : ownRead;
+  const truncation = useMemo(
+    () => truncationOf(active.data, dataConfig.dataSources),
+    [active.data, dataConfig.dataSources],
+  );
 
   // The group is ordered by one x; a member with another x sorts its own copy.
   const orderBy = options.orderBy;
@@ -150,7 +172,7 @@ export function useChartData(
     isLoading: active.isLoading || isPlanPending,
     isRefreshing: active.isRefreshing,
     error: active.error,
-    truncation: truncationOf(active.data),
+    truncation,
     filters: mergedFilters,
   };
 }
