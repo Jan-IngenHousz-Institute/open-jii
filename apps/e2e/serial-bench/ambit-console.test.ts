@@ -318,6 +318,38 @@ describe("AmbitConsole", () => {
     expect(dump.endsWith("FW: 1.4.0\n")).toBe(true);
   });
 
+  it.each([
+    ["a plain name", "bench-3"],
+    ["a name with a space", "Ambit 07"],
+  ])("stores %s in silence and reports it from the next boot on", (_case, name) => {
+    const { unit } = unitOnBench();
+
+    expect(answer(unit, `set_name,${name}\n`)).toBe("");
+    expect(answer(unit, "hello\n")).toBe("NEW AmbitV003 Ready FW:1.4.0\r\n");
+
+    expect(answer(unit, "reboot\n")).toContain(`Calibration: Name:${name}\tActinic:`);
+    expect(answer(unit, "hello\n")).toBe(`NEW ${name} Ready FW:1.4.0\r\n`);
+    expect(answer(unit, '{"command":"INFO"}\n')).toContain(`{"device_name":"${name}",`);
+  });
+
+  it.each([
+    ["ends a 15-character name on its 15th", "set_name,AmbitBench01234\n", "", "AmbitBench0123"],
+    [
+      "reads what follows the 15th character as a command",
+      "set_name,Greenhouse PAR 7\n",
+      "BAD COMMAND\r\n",
+      "Greenhouse PAR",
+    ],
+    ["ends a name at a carriage return", "set_name,bench-3\r\n", "", "bench-3"],
+  ])("refuses no name, and %s", (_case, write, reply, kept) => {
+    const { unit } = unitOnBench();
+
+    expect(answer(unit, write)).toBe(reply);
+
+    expect(answer(unit, "reboot\n")).toContain(`Calibration: Name:${kept}\tActinic:`);
+    expect(answer(unit, "hello\n")).toBe(`NEW ${kept} Ready FW:1.4.0\r\n`);
+  });
+
   it("fails loudly on a command the firmware knows but the simulator does not answer", () => {
     const { unit } = unitOnBench();
 

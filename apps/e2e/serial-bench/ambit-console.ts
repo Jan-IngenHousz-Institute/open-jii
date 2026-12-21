@@ -101,6 +101,8 @@ const FLAG_TIER_THREE_STORED = 1 << 9;
 /** `char choose[50]` and the 25-byte argument buffers each keep one byte for the terminator. */
 const TOKEN_MAX_CHARS = 49;
 const ARG_MAX_CHARS = 24;
+/** set_name reads into `char s[16]` at a max_length of 15, which ends the string on the 15th. */
+const NAME_MAX_CHARS = 15;
 
 /** PAM.h's codes and limits for an array run printed to the console. */
 const ARR_TRIG_BAD_LINE = -2;
@@ -453,7 +455,10 @@ function printfG9(value: number): string {
 export class AmbitConsole implements SimulatedUnit {
   private rx = "";
   private readonly sensor: SpectralSensor;
-  private readonly name = DEFAULT_NAME;
+  /** The name the unit booted with, which everything that prints a name prints. */
+  private name = DEFAULT_NAME;
+  /** NVS's name key: set_name writes only here, and a boot loads it. */
+  private storedName = DEFAULT_NAME;
   private specCoefficient = f32(1);
   private actinicCoefficient = f32(0.1);
   private baseline: number[] = Array.from({ length: ADPD_CHANNELS }, () => 0);
@@ -482,6 +487,7 @@ export class AmbitConsole implements SimulatedUnit {
     ["get_spec_cal", { run: () => this.printSpectralCalibration() }],
     ["set_par_slope", { run: () => this.saveTierThree("PAR slope") }],
     ["set_par_icept", { run: () => this.saveTierThree("PAR intercept") }],
+    ["set_name", { run: () => this.setName() }],
     ["reboot", { run: () => this.reboot() }],
   ]);
 
@@ -803,6 +809,15 @@ export class AmbitConsole implements SimulatedUnit {
     return [];
   }
 
+  /**
+   * Stores whatever it reads up to a comma or a line break, refusing nothing and saying nothing.
+   * The unit keeps printing the name it booted with until it boots again.
+   */
+  private setName(): ReplySegment[] {
+    this.storedName = this.takeArg(",\n\r", NAME_MAX_CHARS);
+    return [];
+  }
+
   /** The three vectors, then the tier-3 pair, each line ended by a bare line feed. */
   private printSpectralCalibration(): ReplySegment[] {
     const { specOffset, specSens, parWeight, parSlope, parIntercept } = this.spectral;
@@ -990,6 +1005,7 @@ export class AmbitConsole implements SimulatedUnit {
     this.ledLevel = 0;
     this.pulseCurrents = [...DEFAULT_PULSE_CURRENTS];
     this.bootedAt = Date.now();
+    this.name = this.storedName;
     const macDigits = this.truth.mac.split(":").reverse().join("").toLowerCase();
     const channels = this.baseline.join("\t");
     const mlx = MLX_COEFFICIENTS.map((coefficient) => `${coefficient}\t`).join("");
