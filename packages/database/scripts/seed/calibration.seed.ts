@@ -69,7 +69,7 @@ submit({"par": block})
 
 from qc import assess_multilinear_fit
 
-# The console prints the raw spectrum as "<model>,ch0,...,chN". The first ten channels
+# The console prints the spectrum as "<model>,ch0,...,chN,PAR,<par>". The first ten channels
 # feed a least-squares fit, y = sum(coefficient[i] * channel[i]) + intercept, which is
 # what the bench procedure does before uploading the channel coefficients.
 CHANNELS = 10

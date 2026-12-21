@@ -87,6 +87,23 @@ function loseWebGlContext() {
   });
 }
 
+/** A Plot whose draw fails 10 ms after it mounts, as a draw still pending at a purge does. */
+function mockPendingDrawError() {
+  mockPlotComponent = vi.fn(({ onError }: PlotParams) => {
+    React.useEffect(() => {
+      setTimeout(() => {
+        onError?.(
+          new TypeError(
+            "Cannot read properties of undefined (reading '_redrawFromAutoMarginCount')",
+          ),
+        );
+      }, 10);
+    }, [onError]);
+
+    return <div data-testid="plotly-plot" />;
+  });
+}
+
 function readRenderedTypes(): (string | undefined)[] {
   const props = mockPlotComponent.mock.lastCall?.[0] as { data: { type?: string }[] };
   return props.data.map((trace) => trace.type);
@@ -121,6 +138,7 @@ describe("PlotlyChart", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe("Trace loading", () => {
@@ -1047,6 +1065,39 @@ describe("PlotlyChart", () => {
       await waitFor(() => {
         expect(consoleSpy).toHaveBeenCalledWith("Plotly chart error:", expect.any(Object));
       });
+    });
+
+    it("drops an error from a draw that outlives the unmounted chart", () => {
+      vi.useFakeTimers();
+      const consoleSpy = vi.spyOn(console, "error");
+      mockPendingDrawError();
+
+      const { unmount } = render(<PlotlyChart data={[{ x: [1, 2], y: [1, 2] }]} layout={{}} />);
+      expect(screen.getByTestId("plotly-plot")).toBeInTheDocument();
+      unmount();
+      act(() => vi.advanceTimersByTime(10));
+
+      expect(consoleSpy).not.toHaveBeenCalledWith("Plotly chart error:", expect.anything());
+    });
+
+    it("drops an error from a purged figure but reports one from the figure drawn after it", () => {
+      vi.useFakeTimers();
+      const consoleSpy = vi.spyOn(console, "error");
+      mockPendingDrawError();
+      const testData: Data[] = [{ x: [1, 2], y: [1, 2] }];
+
+      const { rerender } = render(<PlotlyChart data={testData} layout={{}} />);
+      rerender(<PlotlyChart data={testData} layout={{}} loading />);
+      act(() => vi.advanceTimersByTime(10));
+
+      expect(consoleSpy).not.toHaveBeenCalledWith("Plotly chart error:", expect.anything());
+      expect(screen.queryByText("Chart Error")).not.toBeInTheDocument();
+
+      rerender(<PlotlyChart data={testData} layout={{}} />);
+      act(() => vi.advanceTimersByTime(10));
+
+      expect(consoleSpy).toHaveBeenCalledWith("Plotly chart error:", expect.any(TypeError));
+      expect(screen.getByText("Chart Error")).toBeInTheDocument();
     });
   });
 
