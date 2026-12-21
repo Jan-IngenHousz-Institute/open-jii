@@ -38,7 +38,7 @@ interface GroupBenchOutsideUnitProps {
 
 /**
  * A unit no member matches, held against every device the operator can see: one registered
- * outside the group is added to it, and one nobody registered is registered to it.
+ * outside the group is added to it, and one no visible device has is registered to it.
  */
 export function GroupBenchOutsideUnit({
   unitId,

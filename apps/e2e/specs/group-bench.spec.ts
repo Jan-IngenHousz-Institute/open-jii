@@ -90,7 +90,7 @@ test("connects a group's units, registers one on the spot and confirms a Multisp
   await bench.connect(serialBench, "par-new");
   const unregistered = bench.unit(newMac);
   await expect(
-    unregistered.getByText(`Nobody registered a device with the serial ${newMac}.`),
+    unregistered.getByText(`No device you can see has the serial ${newMac}.`),
   ).toBeVisible({ timeout: 15_000 });
   await unregistered.getByRole("button", { name: "Register to this group" }).click();
   const dialog = page.getByRole("dialog", { name: "Register device" });

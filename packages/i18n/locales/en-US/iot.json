@@ -825,7 +825,7 @@
           "outsideGroup": "This unit is {{name}}, which is not in this group.",
           "addToGroup": "Add to group",
           "addFailed": "The device could not be added to the group.",
-          "unregistered": "Nobody registered a device with the serial {{serial}}.",
+          "unregistered": "No device you can see has the serial {{serial}}.",
           "unregisteredPart": "No device you can see fits the four bytes {{reported}}. Register it by its full Bluetooth address.",
           "register": "Register to this group",
           "uncomparable": "No device is registered as {{serial}}, but this unit may be a MiniPAR registered under a typed serial. Find it on the Devices page before registering it again.",

@@ -319,7 +319,7 @@ describe("GroupBenchContent", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("registers a unit nobody registered into the group's organization and adds it in the same step", async () => {
+  it("registers a unit no visible device has into the group's organization and adds it in the same step", async () => {
     mountGroup([]);
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
     const created = createIotDevice({ deviceType: "ambit", serialNumber: "98:3D:AE:09" });
