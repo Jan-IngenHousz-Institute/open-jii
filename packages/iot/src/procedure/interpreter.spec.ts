@@ -915,6 +915,41 @@ describe("runCaptureProcedure", () => {
       });
     });
 
+    // A MultispeQ runs a protocol only when it arrives as a list, so the list goes out as declared.
+    it("sends a protocol declared as a list whole, and resolves a setpoint in each entry", async () => {
+      const blank = [{ label: "gain", auto_blank: [[2, 2, 3, 100, 10000]] }];
+      const swept = [{ label: "panel {value}", spad: [[2, 3, 6], [-1]] }];
+      const procedure: CaptureProcedure = {
+        instruments: [{ role: "dut" }],
+        protocols: { auto_blank: blank, spad: swept },
+        steps: [
+          {
+            kind: "read",
+            series: "gain",
+            read: [{ instrument: "dut", protocol: "auto_blank", as: "gain" }],
+          },
+          {
+            kind: "sweep",
+            series: "panels",
+            stimulus: { operator: "Clamp panel {value}", values: [2, 3] },
+            read: [{ instrument: "dut", protocol: "spad", as: "spad" }],
+          },
+        ],
+      };
+      const execute = vi.fn((_command: string | object) =>
+        Promise.resolve({ success: true, data: { sample: [] } }),
+      );
+
+      await runCaptureProcedure(procedure, context({ rig: { dut: { read: { execute } } } }));
+
+      expect(execute.mock.calls[0][0]).toBe(blank);
+      expect(execute.mock.calls.slice(1).map(([command]) => command)).toEqual([
+        [{ label: "panel 2", spad: [[2, 3, 6], [-1]] }],
+        [{ label: "panel 3", spad: [[2, 3, 6], [-1]] }],
+      ]);
+      expect(swept).toEqual([{ label: "panel {value}", spad: [[2, 3, 6], [-1]] }]);
+    });
+
     it("sends the declared protocol object itself when a sweep has nothing to interpolate", async () => {
       const scan = { pulses: [20], detectors: [[1, 2]] };
       const procedure: CaptureProcedure = {

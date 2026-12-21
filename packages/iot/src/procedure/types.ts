@@ -92,7 +92,8 @@ export interface SweepStep {
 
 export type ProcedureStep = OperatorStep | SettleStep | SetStep | ReadStep | SweepStep;
 
-export type MeasurementProtocol = Record<string, unknown>;
+/** One protocol object, or the list of them a MultispeQ takes. */
+export type MeasurementProtocol = Record<string, unknown> | Record<string, unknown>[];
 
 export interface CaptureProcedure {
   instruments: RigInstrument[];

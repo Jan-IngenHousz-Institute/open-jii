@@ -67,7 +67,9 @@ const zOperatorStimulus = z
 export const zStimulus = z.union([zInstrumentStimulus, zOperatorStimulus]);
 
 // Sent to the device whole; checked here only by name against the procedure's declarations.
-const zMeasurementProtocol = z.record(z.string(), z.unknown());
+// A MultispeQ runs only what reaches it as a list of protocols, so a protocol may be that list.
+const zProtocolObject = z.record(z.string(), z.unknown());
+const zMeasurementProtocol = z.union([zProtocolObject, z.array(zProtocolObject).min(1)]);
 const MAX_PROTOCOLS = 16;
 // Definitions are read on every bench session, so the map is bounded like the
 // script (1 MB) and the device info records (16 KB) are.
