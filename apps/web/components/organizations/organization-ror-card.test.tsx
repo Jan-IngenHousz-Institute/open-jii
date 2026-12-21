@@ -191,6 +191,10 @@ describe("<OrganizationRorCard />", () => {
     ).toBeInTheDocument();
     expect(recovered.callCount).toBe(1);
     expect(unreachable.callCount).toBe(asked);
+    // Typing and Try again are ordinary searches; only a refused affiliation pick asks afresh.
+    for (const call of [...unreachable.calls, ...recovered.calls]) {
+      expect(call.query).not.toHaveProperty("fresh");
+    }
   });
 
   it("shows the stock failed line for a refusal other than ROR being down", async () => {

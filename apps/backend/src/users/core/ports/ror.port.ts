@@ -9,6 +9,4 @@ export interface RorPort {
    * does not know, 503 when unreachable.
    */
   readOrganizationAfresh(rorId: string): Promise<Result<RorRecord>>;
-  /** So the next search is answered by ROR, after a pick showed the list held a stale record. */
-  forgetCachedSearches(): Promise<void>;
 }

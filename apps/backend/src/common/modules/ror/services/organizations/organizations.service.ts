@@ -89,11 +89,14 @@ export class RorOrganizationsService {
     private readonly cache: Cache,
   ) {}
 
-  async search(text: string): Promise<Result<RorSearchItem[]>> {
+  /** `fresh` asks ROR even with an answer cached, still within the pause and a failure's back-off. */
+  async search(text: string, { fresh = false } = {}): Promise<Result<RorSearchItem[]>> {
     // Lower-cased so a capital AND, OR or NOT in a name is a word, not an operator.
     const query = text.trim().toLowerCase();
 
-    const cached = await this.readCache<RorSearchItem[]>(`${SEARCH_PREFIX}${query}`);
+    const cached = fresh
+      ? undefined
+      : await this.readCache<RorSearchItem[]>(`${SEARCH_PREFIX}${query}`);
     if (cached) {
       return success(cached);
     }
@@ -210,16 +213,6 @@ export class RorOrganizationsService {
       });
       await this.writeCache(`${RECORD_FAILED_PREFIX}${rorId}`, true, FAILURE_TTL_MS);
       return failure(this.unavailable());
-    }
-  }
-
-  /** For a list shown from a search that a fresh read has proved stale. */
-  async forgetSearches(): Promise<void> {
-    // The store offers no listing or prefix delete, so all of ROR's entries go; it holds no others.
-    try {
-      await this.cache.clear();
-    } catch (error) {
-      this.logger.warn({ msg: "Cache clear failed", error: describe(error).error });
     }
   }
 

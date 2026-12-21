@@ -103,9 +103,8 @@ describe("SetAffiliationFromRorUseCase", () => {
     await testApp.teardown();
   });
 
-  it("writes ROR's name and the identifier from its own read of an active record, forgetting no search", async () => {
+  it("writes ROR's name and the identifier from its own read of an active record", async () => {
     const read = offer();
-    const forget = vi.spyOn(port, "forgetCachedSearches");
 
     const result = await useCase.execute(userId, PICK);
 
@@ -113,7 +112,6 @@ describe("SetAffiliationFromRorUseCase", () => {
     expect(result.value).toEqual({ affiliation: NAME, affiliationRor: ROR_ID });
     expect(read).toHaveBeenCalledWith(ROR_ID);
     expect(await row()).toEqual({ affiliation: NAME, affiliationRor: ROR_ID });
-    expect(forget).not.toHaveBeenCalled();
   });
 
   it("takes a name exactly as long as an affiliation holds", async () => {
@@ -127,14 +125,12 @@ describe("SetAffiliationFromRorUseCase", () => {
   });
 
   it.each(["inactive", "withdrawn"])(
-    "refuses a record that is %s, writes nothing and forgets the cached searches",
+    "refuses a record that is %s and writes nothing",
     async (status) => {
       offer(record({ status }));
-      const forget = vi.spyOn(port, "forgetCachedSearches");
 
       const result = await useCase.execute(userId, PICK);
 
-      expect(forget).toHaveBeenCalledTimes(1);
       assertFailure(result);
       expect(result.error).toMatchObject({
         statusCode: StatusCodes.BAD_REQUEST,
@@ -157,23 +153,19 @@ describe("SetAffiliationFromRorUseCase", () => {
     ],
   ])("passes a %s read through and writes nothing", async (_, error, statusCode) => {
     vi.spyOn(port, "readOrganizationAfresh").mockResolvedValue(failure(error));
-    const forget = vi.spyOn(port, "forgetCachedSearches");
 
     const result = await useCase.execute(userId, PICK);
 
-    expect(forget).not.toHaveBeenCalled();
     assertFailure(result);
     expect(result.error).toMatchObject({ statusCode, code: error.code });
     expect(await row()).toEqual({ affiliation: TYPED, affiliationRor: null });
   });
 
-  it("refuses with 409 a name other than the one the caller was shown, writes nothing and forgets the cached searches", async () => {
+  it("refuses with 409 a name other than the one the caller was shown, and writes nothing", async () => {
     offer(record({ name: "KNUST" }));
-    const forget = vi.spyOn(port, "forgetCachedSearches");
 
     const result = await useCase.execute(userId, PICK);
 
-    expect(forget).toHaveBeenCalledTimes(1);
     assertFailure(result);
     expect(result.error).toMatchObject({
       statusCode: StatusCodes.CONFLICT,
@@ -214,8 +206,8 @@ describe("SetAffiliationFromRorUseCase", () => {
         .reply(200, { items: [payload(name)] });
     const recordAnswers = (name: string, status?: string) =>
       nock(ROR).get(`${SEARCH_PATH}/${ROR_ID}`).reply(200, payload(name, status));
-    const shownBy = async (text: string) => {
-      const found = await service.search(text);
+    const shownBy = async (text: string, fresh = false) => {
+      const found = await service.search(text, { fresh });
       assertSuccess(found);
       return found.value.map((organization) => organization.name);
     };
@@ -234,7 +226,7 @@ describe("SetAffiliationFromRorUseCase", () => {
       nock.cleanAll();
     });
 
-    it("refuses the old name ROR no longer holds, the next search shows the new one, and a pick of it is saved", async () => {
+    it("refuses the old name ROR no longer holds, a fresh search shows the new one, and a pick of it is saved", async () => {
       recordAnswers(RENAMED);
 
       const refused = await useCase.execute(userId, PICK);
@@ -243,8 +235,10 @@ describe("SetAffiliationFromRorUseCase", () => {
       expect(refused.error.code).toBe(ErrorCodes.ROR_RECORD_CHANGED);
       expect(await row()).toEqual({ affiliation: TYPED, affiliationRor: null });
 
+      // The refusal forgets nothing: an ordinary search still answers from the stale entry.
+      expect(await shownBy("kwame nkr")).toEqual([NAME]);
       const asked = searchAnswers(RENAMED);
-      expect(await shownBy("kwame nkr")).toEqual([RENAMED]);
+      expect(await shownBy("kwame nkr", true)).toEqual([RENAMED]);
       expect(asked.isDone()).toBe(true);
 
       recordAnswers(RENAMED);
@@ -252,7 +246,7 @@ describe("SetAffiliationFromRorUseCase", () => {
       expect(await row()).toEqual({ affiliation: RENAMED, affiliationRor: ROR_ID });
     });
 
-    it("refuses a record withdrawn since the list was shown, and the next search asks ROR", async () => {
+    it("refuses a record withdrawn since the list was shown, and a fresh search asks ROR", async () => {
       recordAnswers(NAME, "withdrawn");
 
       const refused = await useCase.execute(userId, PICK);
@@ -261,7 +255,7 @@ describe("SetAffiliationFromRorUseCase", () => {
       expect(refused.error.code).toBe(ErrorCodes.ROR_RECORD_NOT_ACTIVE);
       expect(await row()).toEqual({ affiliation: TYPED, affiliationRor: null });
       const asked = nock(ROR).get(SEARCH_PATH).query(true).reply(200, { items: [] });
-      expect(await shownBy("kwame nkr")).toEqual([]);
+      expect(await shownBy("kwame nkr", true)).toEqual([]);
       expect(asked.isDone()).toBe(true);
     });
 

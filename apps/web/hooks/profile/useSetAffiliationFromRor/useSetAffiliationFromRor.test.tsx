@@ -79,22 +79,6 @@ describe("useSetAffiliationFromRor", () => {
     expect(vi.mocked(toast)).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["a renamed record", failure(409, "CONFLICT", "ROR_RECORD_CHANGED")],
-    ["a record no longer active", failure(400, "BAD_REQUEST", "ROR_RECORD_NOT_ACTIVE")],
-  ])("asks ROR again for the list after %s", async (_, answer) => {
-    server.mount(contract.users.setAffiliationFromRor, answer);
-    const searchKey = orpc.organizations.searchRorOrganizations.queryKey({
-      input: { query: "kwame nkr" },
-    });
-    const queryClient = seeded(searchKey, { organizations: [] });
-
-    const { result } = renderHook(() => useSetAffiliationFromRor(), { queryClient });
-    await expect(result.current.mutateAsync(body)).rejects.toBeTruthy();
-
-    await waitFor(() => expect(queryClient.getQueryState(searchKey)?.isInvalidated).toBe(true));
-  });
-
   it("refreshes the profile after the affiliation was saved elsewhere", async () => {
     server.mount(
       contract.users.setAffiliationFromRor,
@@ -109,11 +93,13 @@ describe("useSetAffiliationFromRor", () => {
     await waitFor(() => expect(queryClient.getQueryState(profileKey)?.isInvalidated).toBe(true));
   });
 
-  it("leaves the list alone after any other failure", async () => {
-    server.mount(
-      contract.users.setAffiliationFromRor,
-      failure(503, "SERVICE_UNAVAILABLE", "ROR_UNAVAILABLE"),
-    );
+  // The suggestions ask ROR afresh themselves after a refusal; the pick leaves the list alone.
+  it.each([
+    ["a renamed record", failure(409, "CONFLICT", "ROR_RECORD_CHANGED")],
+    ["a record no longer active", failure(400, "BAD_REQUEST", "ROR_RECORD_NOT_ACTIVE")],
+    ["ROR could not be reached", failure(503, "SERVICE_UNAVAILABLE", "ROR_UNAVAILABLE")],
+  ])("leaves the list alone after %s", async (_, answer) => {
+    server.mount(contract.users.setAffiliationFromRor, answer);
     const searchKey = orpc.organizations.searchRorOrganizations.queryKey({
       input: { query: "kwame nkr" },
     });

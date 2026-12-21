@@ -38,7 +38,6 @@ export class SetAffiliationFromRorUseCase {
       return record;
     }
     if (record.value.status !== "active") {
-      await this.rorPort.forgetCachedSearches();
       return failure(
         AppError.badRequest(
           `ROR record ${rorId} is ${record.value.status}, not active`,
@@ -49,7 +48,6 @@ export class SetAffiliationFromRorUseCase {
 
     const { name } = record.value.organization;
     if (name !== shownName) {
-      await this.rorPort.forgetCachedSearches();
       return failure(
         AppError.conflict(`ROR record ${rorId} has changed: name`, ErrorCodes.ROR_RECORD_CHANGED),
       );

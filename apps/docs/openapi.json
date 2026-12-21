@@ -33409,6 +33409,19 @@
             "allowEmptyValue": true,
             "allowReserved": true,
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Asks ROR instead of answering from a cached search; sent once after a pick ROR refused"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {

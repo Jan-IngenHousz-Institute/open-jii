@@ -3,7 +3,11 @@
 import { rorPickerRow } from "@/components/organizations/organization-ror-card";
 import { PickerDropdown, pickerOptionId } from "@/components/people/picking/picker-dropdown";
 import { PickerExtraRow } from "@/components/people/picking/picker-extra-row";
-import { isAffiliationChanged } from "@/hooks/organization/ror-error";
+import {
+  isAffiliationChanged,
+  isRorRecordChanged,
+  isRorRecordNotActive,
+} from "@/hooks/organization/ror-error";
 import { useRorSearch } from "@/hooks/organization/useRorSearch/useRorSearch";
 import { Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -75,6 +79,8 @@ export function ProfileAffiliationSuggestions({
     } catch (error) {
       // The pick's own toast says why; the editor stays open with what was typed.
       setRefusedAsChanged(isAffiliationChanged(error));
+      // The list showed a name ROR no longer holds, or a record it no longer lists.
+      if (isRorRecordChanged(error) || isRorRecordNotActive(error)) search.askAfresh();
       return;
     }
     finish();

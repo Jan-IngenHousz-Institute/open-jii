@@ -573,21 +573,70 @@ describe("RorOrganizationsService", () => {
     });
   });
 
-  describe("forgetting the searches", () => {
-    it("has the next search asked of ROR again", async () => {
+  describe("a fresh search", () => {
+    const renamed = () =>
+      record({ names: [{ lang: "en", types: ["ror_display"], value: "Wageningen UR" }] });
+
+    beforeEach(async () => {
       nock(ROR)
         .get(SEARCH_PATH)
         .query(true)
         .reply(200, { items: [record()] });
       assertSuccess(await service.search("wageningen"));
-      const again = nock(ROR).get(SEARCH_PATH).query(true).reply(200, { items: [] });
+    });
 
-      await service.forgetSearches();
-      const searched = await service.search("wageningen");
+    it("asks ROR with an answer cached, and its answer replaces the answer and the record copy", async () => {
+      const asked = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
 
-      assertSuccess(searched);
-      expect(searched.value).toEqual([]);
-      expect(again.isDone()).toBe(true);
+      const fresh = await service.search("wageningen", { fresh: true });
+
+      expect(asked.isDone()).toBe(true);
+      assertSuccess(fresh);
+      expect(fresh.value.map((organization) => organization.name)).toEqual(["Wageningen UR"]);
+      const ordinary = await service.search("Wageningen");
+      assertSuccess(ordinary);
+      expect(ordinary.value.map((organization) => organization.name)).toEqual(["Wageningen UR"]);
+      const copy = await service.getRecord("04qw24q55");
+      assertSuccess(copy);
+      expect(copy.value.organization.name).toBe("Wageningen UR");
+      expect(nock.pendingMocks()).toHaveLength(0);
+    });
+
+    it("is refused while ROR has paused us, without asking", async () => {
+      service.pausedUntil = Date.now() + 60_000;
+      const asked = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
+
+      const fresh = await service.search("wageningen", { fresh: true });
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_UNAVAILABLE");
+      expect(asked.isDone()).toBe(false);
+    });
+
+    it("keeps the back-off after a failed search, and does not ask again at once", async () => {
+      let calls = 0;
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .times(2)
+        .reply(() => {
+          calls += 1;
+          return [502, {}];
+        });
+
+      const first = await service.search("wageningen", { fresh: true });
+      const second = await service.search("wageningen", { fresh: true });
+
+      assertFailure(first);
+      assertFailure(second);
+      expect(second.error.code).toBe("ROR_UNAVAILABLE");
+      expect(calls).toBe(1);
     });
   });
 

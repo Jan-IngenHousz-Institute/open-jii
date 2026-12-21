@@ -10,8 +10,11 @@ import type { RorRecord } from "./services/organizations/organizations.types";
 export class RorAdapter {
   constructor(private readonly organizationsService: RorOrganizationsService) {}
 
-  searchOrganizations(query: string): Promise<Result<RorSearchItem[]>> {
-    return this.organizationsService.search(query);
+  searchOrganizations(
+    query: string,
+    options?: { fresh?: boolean },
+  ): Promise<Result<RorSearchItem[]>> {
+    return this.organizationsService.search(query, options);
   }
 
   getOrganization(rorId: string): Promise<Result<RorRecord>> {
@@ -20,9 +23,5 @@ export class RorAdapter {
 
   readOrganizationAfresh(rorId: string): Promise<Result<RorRecord>> {
     return this.organizationsService.getRecord(rorId, { fresh: true });
-  }
-
-  forgetCachedSearches(): Promise<void> {
-    return this.organizationsService.forgetSearches();
   }
 }

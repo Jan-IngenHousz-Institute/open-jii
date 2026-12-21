@@ -48,6 +48,8 @@ describe("redactRequestUrl", () => {
       ],
       [`${API}?query=Nyankpala+Farmers%27+Group#top`, `${API}?query=[redacted]#top`],
       [`${API}/?query=nyankpala`, `${API}/?query=[redacted]`],
+      [`${API}?query=nyankpala&fresh=true`, `${API}?query=[redacted]&fresh=true`],
+      [`${API}?fresh=true&query=nyankpala`, `${API}?fresh=true&query=[redacted]`],
       ["/API/V1/ROR/Organizations?query=nyankpala", "/API/V1/ROR/Organizations?query=[redacted]"],
     ])("redacts what was typed in %s", (url, redacted) => {
       expect(redactRequestUrl(url)).toBe(redacted);

@@ -536,6 +536,8 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     await rendered.user.click(within(dropdown()).getByRole("button", { name: "errors.tryAgain" }));
     await waitFor(() => expect(unreachable.callCount).toBe(asked + 1));
     expect(box(rendered)).toHaveFocus();
+    // Typing and Try again are ordinary searches.
+    for (const call of unreachable.calls) expect(call.query).not.toHaveProperty("fresh");
 
     await rendered.user.click(rendered.field.getByRole("button", { name: "settings.save" }));
 
@@ -654,8 +656,10 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     await rendered.user.click(oldRow);
 
     const newRow = await within(dropdown()).findByRole("option", { name: /\(KNUST\)/ }, FIND);
-    expect(searchedAgain.callCount).toBeGreaterThan(0);
     expect(within(dropdown()).queryByRole("option", { name: new RegExp(`^${NAME}`) })).toBeNull();
+    expect(searchedAgain.calls.map((call) => call.query)).toEqual([
+      { query: "kwame nkr", fresh: "true" },
+    ]);
     const saved = server.mount(contract.users.setAffiliationFromRor, {
       body: { affiliation: RENAMED, affiliationRor: "00cb23x68" },
     });
@@ -690,12 +694,19 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
 
     await rendered.user.click(withdrawn);
 
-    await waitFor(() =>
-      expect(within(dropdown()).queryByRole("option", { name: new RegExp(NAME) })).toBeNull(),
-    );
-    expect(searchedAgain.callCount).toBeGreaterThan(0);
-    expect(within(dropdown()).getByRole("option", { name: /Kabwe, Zambia/ })).toBeVisible();
+    await waitFor(() => {
+      expect(within(dropdown()).getByRole("option", { name: /Kabwe, Zambia/ })).toBeVisible();
+      expect(within(dropdown()).queryByRole("option", { name: new RegExp(NAME) })).toBeNull();
+    });
     expect(box(rendered)).toHaveValue("kwame nkr");
+    expect(searchedAgain.calls.map((call) => call.query)).toEqual([
+      { query: "kwame nkr", fresh: "true" },
+    ]);
+
+    // The next search is an ordinary one.
+    await rendered.user.type(box(rendered), "u");
+    await waitFor(() => expect(searchedAgain.callCount).toBe(2));
+    expect(searchedAgain.calls[1]?.query).toEqual({ query: "kwame nkru" });
   });
 
   describe("from the keyboard alone", () => {
