@@ -1,4 +1,9 @@
-import { createIotDeviceDetail } from "@/test/factories";
+import {
+  createCapabilities,
+  createFirmwareRelease,
+  createFlashAction,
+  createIotDeviceDetail,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { useParams } from "next/navigation";
@@ -32,13 +37,19 @@ function release(overrides: Record<string, unknown> = {}) {
 
 function mountAll(
   options: {
-    deviceType?: "ambyte" | "mobile" | "multispeq";
+    deviceType?: "ambyte" | "ambit" | "mobile" | "multispeq";
+    canManage?: boolean;
     reportedVersion?: string | null;
-    releases?: ReturnType<typeof release>[];
+    releases?: ReturnType<typeof release>[] | ReturnType<typeof createFirmwareRelease>[];
+    flashes?: ReturnType<typeof createFlashAction>[];
   } = {},
 ) {
   server.mount(contract.iot.getIotDevice, {
-    body: createIotDeviceDetail({ id: DEVICE_ID, deviceType: options.deviceType ?? "ambyte" }),
+    body: createIotDeviceDetail({
+      id: DEVICE_ID,
+      deviceType: options.deviceType ?? "ambyte",
+      capabilities: createCapabilities({ canManage: options.canManage ?? true }),
+    }),
   });
   const history = server.mount(contract.iot.getDeviceFirmwareHistory, {
     body: {
@@ -58,8 +69,18 @@ function mountAll(
   const releases = server.mount(contract.iot.listIotFirmwareReleases, {
     body: { releases: options.releases ?? [release()] },
   });
+  const flashItems = options.flashes ?? [];
+  const flashes = server.mount(contract.iot.listDeviceActions, {
+    body: {
+      items: flashItems,
+      page: 1,
+      pageSize: 20,
+      totalPages: 1,
+      totalCount: flashItems.length,
+    },
+  });
 
-  return { releases, history };
+  return { releases, history, flashes };
 }
 
 beforeEach(() => {
@@ -158,8 +179,39 @@ describe("DeviceFirmwareContent", () => {
     expect(screen.queryByText("iot.devices.firmware.unknownVersion")).not.toBeInTheDocument();
   });
 
+  it("lists the device's flashes in their own card, apart from the reported version", async () => {
+    const { flashes } = mountAll({
+      reportedVersion: "v1.3.0",
+      flashes: [
+        createFlashAction({
+          deviceId: DEVICE_ID,
+          written: { tag: "v1.4.0", version: "1.4.0" },
+          outcome: "started",
+          finishedAt: null,
+        }),
+      ],
+    });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flashes.outcome.started"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flashes.title")).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.currentTitle")).toBeInTheDocument();
+    expect(flashes.calls[0].query.kind).toBe("flash");
+  });
+
+  it("says when no flash is on record", async () => {
+    mountAll({ reportedVersion: "v1.3.0" });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(await screen.findByText("iot.devices.firmware.flashes.empty")).toBeInTheDocument();
+  });
+
   it("sends a family with no JII firmware line back to the device", async () => {
-    const { releases, history } = mountAll({ deviceType: "mobile" });
+    const { releases, history, flashes } = mountAll({ deviceType: "mobile" });
 
     const { container, router } = render(<DeviceFirmwareContent />);
 
@@ -171,5 +223,48 @@ describe("DeviceFirmwareContent", () => {
     // family this device cannot run.
     expect(releases.called).toBe(false);
     expect(history.called).toBe(false);
+    expect(flashes.called).toBe(false);
+  });
+
+  it("shows no Flashes card for a MultispeQ, which has no Firmware tab", async () => {
+    const { flashes } = mountAll({ deviceType: "multispeq" });
+
+    const { container, router } = render(<DeviceFirmwareContent />);
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith(`/en-US/platform/devices/${DEVICE_ID}`);
+    });
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText("iot.devices.firmware.flashes.title")).not.toBeInTheDocument();
+    expect(flashes.called).toBe(false);
+  });
+
+  it("offers Flash at the bench on an Ambit to someone who may flash it", async () => {
+    mountAll({ deviceType: "ambit", releases: [createFirmwareRelease()] });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(await screen.findByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.guide.bench")).toBeInTheDocument();
+  });
+
+  it("offers no flash to a viewer who may not flash the device", async () => {
+    mountAll({ deviceType: "ambit", canManage: false, releases: [createFirmwareRelease()] });
+
+    render(<DeviceFirmwareContent />);
+
+    expect((await screen.findAllByText("v1.4.0")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
+  });
+
+  it("offers no flash on an Ambyte, whose flash is not switched on", async () => {
+    mountAll({ deviceType: "ambyte" });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(await screen.findByText("iot.devices.firmware.latest")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
   });
 });

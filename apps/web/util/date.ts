@@ -51,6 +51,17 @@ export function formatDateTime(value: Date | string, locale: string, timeZone?: 
   });
 }
 
+/** As {@link formatDateTime}, with the year, for histories that span years. */
+export function formatDateTimeWithYear(value: Date | string, locale: string): string {
+  return new Date(value).toLocaleString(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** As {@link formatDateTime}, to the second, for log and record tables. */
 export function formatTimestamp(value: Date | string, locale: string): string {
   return new Date(value).toLocaleString(locale, {

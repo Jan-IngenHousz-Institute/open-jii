@@ -97,13 +97,8 @@ function reasonSentence(
     return null;
   }
 
-  const values = REASON_CODES[code].safeParse(details);
-  if (!values.success) {
-    return null;
-  }
-
-  const key: ReasonSentenceKey = `errors.reason.${code}`;
-  return { code, text: t(key, localizeReasonValues(sentenceValues(values.data, t), locale)) };
+  const text = describeReason(code, details, t, locale);
+  return text === null ? null : { code, text };
 }
 
 /**
@@ -121,6 +116,22 @@ export function describeApiError(error: unknown, t: Translate, locale: string): 
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** The sentence for a reason code, or null when the values are not the ones its schema declares. */
+export function describeReason(
+  code: ReasonCode,
+  details: unknown,
+  t: Translate,
+  locale: string,
+): string | null {
+  const values = REASON_CODES[code].safeParse(details);
+  if (!values.success) {
+    return null;
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return t(key, localizeReasonValues(sentenceValues(values.data, t), locale));
 }
 
 /** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */

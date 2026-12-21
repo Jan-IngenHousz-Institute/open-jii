@@ -1,6 +1,15 @@
+import { compareFirmwareVersions } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zFirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type {
+  FirmwareFamily,
+  FirmwareRelease,
+} from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { DeviceFirmwareVersion } from "@repo/api/domains/iot/iot.schema";
+
+/** The families flashed at a bench so far; each other family switches on with its releases. */
+export const BENCH_FLASH_FAMILIES = ["ambit"] as const;
+
+export type BenchFlashFamily = (typeof BENCH_FLASH_FAMILIES)[number];
 
 /**
  * Whether JII builds and publishes firmware for this device family. Reads the
@@ -37,4 +46,50 @@ export function latestReportedVersion(versions: DeviceFirmwareVersion[]): string
     }
   }
   return current === null ? null : current.version;
+}
+
+const RELEASE_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const AMBIT_RELEASE_ASSETS = ["manifest.json", "bootloader.bin", "partitions.bin", "boot_app0.bin"];
+const AMBIT_APP_ASSET = /^ambit-fw-v.+\.bin$/;
+
+/**
+ * An Ambit release a bench can flash: its tag is a version number and it carries
+ * `manifest.json` and the four images it lists. Tooling releases share the repository.
+ */
+export function isFlashableAmbitRelease(release: FirmwareRelease): boolean {
+  const names = release.assets.map((asset) => asset.name);
+
+  return (
+    RELEASE_TAG.test(release.version) &&
+    AMBIT_RELEASE_ASSETS.every((name) => names.includes(name)) &&
+    names.some((name) => AMBIT_APP_ASSET.test(name))
+  );
+}
+
+/**
+ * How a release relates to the firmware the unit runs. An Ambit's manifest names no
+ * storage-compatible fallback, so a release older than the running one is refused.
+ */
+export type FlashChoice = "update" | "reflash" | "older";
+
+const bareVersion = (value: string) => value.trim().replace(/^v/i, "");
+
+export function flashChoice(releaseTag: string, running: string | null): FlashChoice {
+  const order =
+    running === null
+      ? null
+      : compareFirmwareVersions(bareVersion(releaseTag), bareVersion(running));
+
+  if (order === null || order > 0) {
+    return "update";
+  }
+  return order === 0 ? "reflash" : "older";
+}
+
+/** The newer of two versions, either of which may be unknown. */
+export function newerFirmwareVersion(a: string | null, b: string | null): string | null {
+  if (a === null || b === null) {
+    return a ?? b;
+  }
+  return (compareFirmwareVersions(bareVersion(a), bareVersion(b)) ?? 0) >= 0 ? a : b;
 }

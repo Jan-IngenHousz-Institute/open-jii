@@ -37,12 +37,19 @@ export interface SerialPortInfo {
   bluetoothServiceClassId?: number | string;
 }
 
+export interface SerialOutputSignals {
+  dataTerminalReady?: boolean;
+  requestToSend?: boolean;
+  break?: boolean;
+}
+
 export interface SerialPort {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
   open(options: SerialOptions): Promise<void>;
   close(): Promise<void>;
   getInfo(): SerialPortInfo;
+  setSignals(signals: SerialOutputSignals): Promise<void>;
   addEventListener(type: string, listener: EventListener): void;
   removeEventListener(type: string, listener: EventListener): void;
 }

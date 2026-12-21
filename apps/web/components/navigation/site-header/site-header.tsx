@@ -2,7 +2,7 @@
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
-import { Archive, ArrowRightLeft, ChevronRight, Plus } from "lucide-react";
+import { Archive, ArrowRightLeft, ChevronRight, Plus, Zap } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 import { useTranslation } from "@repo/i18n";
@@ -225,6 +225,7 @@ function overviewActions(
   }
 
   if (pathname === `/${locale}/platform/devices`) {
+    const flashLabel = t("iot.devices.flashUnit.open", { ns: "iot" });
     return (
       <>
         <Button
@@ -236,6 +237,12 @@ function overviewActions(
         >
           <Plus className="size-4" aria-hidden />
           {t("iot.devices.bulkDialog.open", { ns: "iot" })}
+        </Button>
+        <Button asChild variant="outline" size="sm" title={flashLabel}>
+          <DepartureLink href={`/${locale}/platform/devices/flash`} aria-label={flashLabel}>
+            <Zap className="size-4" aria-hidden />
+            <span className="hidden lg:inline">{flashLabel}</span>
+          </DepartureLink>
         </Button>
         <DialogCreateAction
           section="devices"

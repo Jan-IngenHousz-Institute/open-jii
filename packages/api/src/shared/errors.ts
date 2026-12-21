@@ -66,6 +66,39 @@ export const zSerialAlreadyRegisteredDetails = z.object({
 /** The values of a `DEVICE_NOT_MANAGED` refusal: none, since its sentence names no device. */
 export const zDeviceNotManagedDetails = z.object({});
 
+/** The values of a `NO_FIRMWARE_FOR_FAMILY` refusal: JII publishes no firmware for the device's family. */
+export const zNoFirmwareForFamilyDetails = z.object({
+  family: z.string(),
+});
+
+/** A `FLASH_ALREADY_FINISHED` refusal needs no values: a flash reports its result once. */
+export const zFlashAlreadyFinishedDetails = z.object({});
+
+/** The values of a refusal or failure that names one image of a release. */
+export const zReleaseFileDetails = z.object({
+  file: z.string(),
+});
+
+/** The values of a `WRONG_CHIP` refusal: the chip the bootloader reported is not the family's. */
+export const zWrongChipDetails = z.object({
+  expected: z.string(),
+  reported: z.string(),
+});
+
+/** A refusal or failure whose sentence needs no values. */
+export const zNoDetails = z.object({});
+
+/** The values of a `RESTART_TIMEOUT` failure: how long the restarted unit had to report. */
+export const zRestartTimeoutDetails = z.object({
+  seconds: z.number().int(),
+});
+
+/** The values of a `RESTART_VERSION_MISMATCH` failure: the manifest's version and the unit's. */
+export const zRestartVersionMismatchDetails = z.object({
+  expected: z.string(),
+  reported: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -84,7 +117,21 @@ export const REASON_CODES = {
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
   SERIAL_ALREADY_REGISTERED: zSerialAlreadyRegisteredDetails,
   DEVICE_NOT_MANAGED: zDeviceNotManagedDetails,
+  NO_FIRMWARE_FOR_FAMILY: zNoFirmwareForFamilyDetails,
+  FLASH_ALREADY_FINISHED: zFlashAlreadyFinishedDetails,
+  RELEASE_DOWNLOAD_FAILED: zReleaseFileDetails,
+  IMAGE_DIGEST_MISMATCH: zReleaseFileDetails,
+  RELEASE_LAYOUT_REFUSED: zNoDetails,
+  BOOTLOADER_NO_ANSWER: zNoDetails,
+  WRONG_CHIP: zWrongChipDetails,
+  PARTITION_TABLE_MISMATCH: zNoDetails,
+  FLASH_WRITE_FAILED: zNoDetails,
+  FLASH_VERIFY_MISMATCH: zReleaseFileDetails,
+  RESTART_TIMEOUT: zRestartTimeoutDetails,
+  RESTART_VERSION_MISMATCH: zRestartVersionMismatchDetails,
 } satisfies Record<string, z.ZodObject>;
+
+export const zReasonCode = z.object(REASON_CODES).keyof();
 
 /**
  * A refusal a successful response carries as data, such as one row of a batch. A client reads
