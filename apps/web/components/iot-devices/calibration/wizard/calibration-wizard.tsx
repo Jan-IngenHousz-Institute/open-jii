@@ -351,9 +351,10 @@ export function CalibrationWizard({
     connection.identity.deviceId === undefined &&
     writableFamily !== null &&
     readsSerialOnIdentify(writableFamily);
-  const isUnanswered =
-    isUnansweredOnConnect ||
-    (askConnection !== undefined && isAnswered && askedSerial.serial === undefined);
+  // Firmware answers INFO from a release on, which the operator is told when a unit did not.
+  const isUnansweredOverInfo =
+    askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
+  const isUnanswered = isUnansweredOnConnect || isUnansweredOverInfo;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
     connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
@@ -1001,7 +1002,7 @@ export function CalibrationWizard({
           registeredSerial={targetSerial}
           unit={writeUnit}
           serialAsk={serialAsk}
-          family={writableFamily}
+          namesSerialFirmware={isUnansweredOverInfo}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
@@ -1024,7 +1025,7 @@ export function CalibrationWizard({
 
   function uncheckedReason(): UncheckedReason | undefined {
     if (writableFamily === null) return undefined;
-    if (isUnanswered) return { reason: "unanswered", family: writableFamily };
+    if (isUnanswered) return { reason: "unanswered", namesSerialFirmware: isUnansweredOverInfo };
     if (isUnitUnchecked) {
       return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
     }

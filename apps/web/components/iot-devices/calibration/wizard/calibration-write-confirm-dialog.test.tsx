@@ -38,17 +38,18 @@ describe("CalibrationWriteConfirmDialog", () => {
     expect(screen.queryByText("iot.calibration.write.confirm.unanswered")).toBeNull();
   });
 
-  it("warns when an Ambit was asked for its serial and did not answer, naming its firmware", () => {
-    renderDialog({ unchecked: { reason: "unanswered", family: "ambit" } });
+  it("warns when a unit did not answer INFO for its serial, naming the firmware that does", () => {
+    renderDialog({ unchecked: { reason: "unanswered", namesSerialFirmware: true } });
 
     expect(screen.getByText("iot.calibration.write.confirm.unanswered")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 
-  // The platform reads a MiniPAR's serial, so one that did not say is not a family it cannot read.
-  it("warns that a MiniPAR did not report its serial, with no Ambit firmware hint", () => {
-    renderDialog({ unchecked: { reason: "unanswered", family: "minipar" } });
+  // The platform reads the serial of a unit asked when it connected, so one that did not say is
+  // not a family it cannot read.
+  it("warns that a unit asked when it connected did not report its serial, naming no firmware", () => {
+    renderDialog({ unchecked: { reason: "unanswered", namesSerialFirmware: false } });
 
     expect(screen.getByText("iot.calibration.write.confirm.unanswered")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();

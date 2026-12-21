@@ -12,7 +12,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
-import type { ProcedureProgress, SensorFamily } from "@repo/iot";
+import type { ProcedureProgress } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
@@ -37,7 +37,8 @@ interface CalibrationWriteStepProps {
   /** The unit on the port, held against the registered serial. */
   unit: UnitIdentity | undefined;
   serialAsk?: SerialAsk;
-  family?: SensorFamily | null;
+  /** The unit did not answer INFO, which its firmware does from a release on. */
+  namesSerialFirmware?: boolean;
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
@@ -55,7 +56,7 @@ export function CalibrationWriteStep({
   registeredSerial,
   unit,
   serialAsk,
-  family,
+  namesSerialFirmware = false,
   verifyEvents,
   isVerifying,
   verification,
@@ -70,8 +71,6 @@ export function CalibrationWriteStep({
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
   const showsCheck =
     isVerifying || verifyEvents.length > 0 || hasVerification || verificationError !== null;
-  // Only an Ambit has a firmware release below which it cannot say.
-  const namesSerialFirmware = serialAsk === "unanswered" && family === "ambit";
 
   // Every block that is about to go to the device, then what became of each one.
   function renderBlock([name, block]: (typeof blocks)[number]) {

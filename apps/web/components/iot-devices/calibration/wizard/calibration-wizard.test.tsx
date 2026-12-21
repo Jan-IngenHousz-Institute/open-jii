@@ -2180,6 +2180,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await screen.findByText("iot.calibration.write.confirm.unanswered"),
       ).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
+      expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: "iot.calibration.write.confirm.action" }),
       );
@@ -2417,7 +2418,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
       });
 
-      it("says an Ambit older than firmware 1.3.0 did not report its serial", async () => {
+      it("says an Ambit older than firmware 1.3.0 did not report its serial, naming that firmware", async () => {
         await attachAmbit(AMBIT_PRE_1_3_INFO_REPLY);
         render(ambitWriteSession());
 
@@ -2426,10 +2427,15 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(
           await screen.findByText("iot.calibration.write.serialUnanswered"),
         ).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "iot.calibration.write.action" }));
 
+        const dialog = await screen.findByRole("alertdialog");
         expect(
-          await screen.findByText("iot.calibration.write.confirm.unanswered"),
+          within(dialog).getByText("iot.calibration.write.confirm.unanswered"),
+        ).toBeInTheDocument();
+        expect(
+          within(dialog).getByText("iot.calibration.write.ambitSerialFirmware"),
         ).toBeInTheDocument();
         expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
       });
