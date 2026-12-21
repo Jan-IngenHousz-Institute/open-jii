@@ -26751,7 +26751,8 @@
                         }
                       ]
                     },
-                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON."
+                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON.",
+                    "maxProperties": 64
                   },
                   "preInfo": {
                     "type": "object",
@@ -27519,7 +27520,8 @@
                         }
                       ]
                     },
-                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON."
+                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON.",
+                    "maxProperties": 64
                   },
                   "preInfo": {
                     "type": "object",
