@@ -15,6 +15,7 @@ describe("CalibrationRegisterUnit", () => {
       <CalibrationRegisterUnit
         family="minipar"
         unit={{ kind: "registered", serial: device.serialNumber, device }}
+        organizationId={null}
         onRegistered={vi.fn()}
       />,
     );
@@ -32,6 +33,7 @@ describe("CalibrationRegisterUnit", () => {
       <CalibrationRegisterUnit
         family="minipar"
         unit={{ kind: "unregistered", serial: "FF:EE:DD:CC:BB:AA" }}
+        organizationId={null}
         onRegistered={onRegistered}
       />,
     );
@@ -53,6 +55,7 @@ describe("CalibrationRegisterUnit", () => {
       <CalibrationRegisterUnit
         family="multispeq"
         unit={{ kind: "partial", reported: "aa:bb:cc:dd", fits: [] }}
+        organizationId={null}
         onRegistered={vi.fn()}
       />,
     );

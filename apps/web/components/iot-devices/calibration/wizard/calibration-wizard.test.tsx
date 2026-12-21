@@ -7,6 +7,9 @@ import {
   createCalibrationRun,
   createDeviceCalibration,
   createIotDevice,
+  createMyOrganization,
+  createSession,
+  createUseSessionResult,
 } from "@/test/factories";
 import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
@@ -29,6 +32,7 @@ import {
   zAmbitDeviceState,
   zReportDeviceCalibrationWriteBody,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { useSession } from "@repo/auth/client";
 import type { ITransportAdapter } from "@repo/iot";
 import {
   AmbitDriver,
@@ -2668,6 +2672,73 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
         await waitFor(() => {
           expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
+        });
+      });
+
+      describe("the calibration's organization", () => {
+        const ORGANIZATION_ID = "0b6c4c0e-4d0a-4f3c-9a3e-2f5d7c1b8a90";
+        const PERSONAL = createMyOrganization({ id: "org-personal", isPersonal: true });
+        const LAB = createMyOrganization({ id: ORGANIZATION_ID, name: "Lab A", isPersonal: false });
+        const OTHER_LAB = createMyOrganization({ name: "Lab B", isPersonal: false });
+
+        // Memberships are read for a signed-in operator only.
+        beforeEach(() => {
+          vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+        });
+
+        afterEach(() => {
+          vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+        });
+
+        async function openRegister(memberships: (typeof LAB)[]) {
+          server.mount(contract.organizations.listMyOrganizations, { body: memberships });
+          attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+          const { register } = mountRegistration();
+          render(
+            <CalibrationWizard
+              family="minipar"
+              organizationId={ORGANIZATION_ID}
+              onClose={vi.fn()}
+            />,
+          );
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.register" }),
+          );
+          return register;
+        }
+
+        async function submitRegister() {
+          await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+        }
+
+        it("registers the unit in it when the operator belongs to it", async () => {
+          const register = await openRegister([PERSONAL, LAB]);
+
+          await waitFor(() => {
+            expect(
+              screen.getByRole("combobox", { name: "organizations.picker.label" }),
+            ).toHaveTextContent("Lab A");
+          });
+          await submitRegister();
+
+          await waitFor(() => {
+            expect(register.body).toMatchObject({ organizationId: ORGANIZATION_ID });
+          });
+        });
+
+        it("opens on the personal workspace when the operator does not belong to it", async () => {
+          const register = await openRegister([PERSONAL, OTHER_LAB]);
+
+          expect(
+            await screen.findByRole("combobox", { name: "organizations.picker.label" }),
+          ).toHaveTextContent("organizations.picker.personal");
+          await submitRegister();
+
+          await waitFor(() => {
+            expect(register.called).toBe(true);
+          });
+          expect(register.body).not.toHaveProperty("organizationId");
         });
       });
 

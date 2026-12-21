@@ -99,6 +99,8 @@ interface RegisterIotDeviceDialogProps {
   reportedAddressPart?: string;
   /** Fixes the organization the device lands in, for a caller that already knows it. */
   organizationId?: string;
+  /** The organization the picker opens on; the operator can still choose another. */
+  defaultOrganizationId?: string;
   /** Keeps the caller on its page and hands it the new device, instead of opening the device's page. */
   onRegistered?: (device: IotDevice) => void;
 }
@@ -110,6 +112,7 @@ export function RegisterIotDeviceDialog({
   defaultDeviceType,
   reportedAddressPart,
   organizationId,
+  defaultOrganizationId,
   onRegistered,
 }: RegisterIotDeviceDialogProps) {
   const { t } = useTranslation("iot");
@@ -128,7 +131,7 @@ export function RegisterIotDeviceDialog({
       serialNumber: defaultSerialNumber ?? "",
       deviceType: defaultDeviceType,
       name: "",
-      organizationId,
+      organizationId: organizationId ?? defaultOrganizationId,
     },
   });
   const isOrganizationFixed = organizationId !== undefined;

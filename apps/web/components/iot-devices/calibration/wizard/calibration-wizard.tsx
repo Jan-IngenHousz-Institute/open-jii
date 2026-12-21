@@ -121,6 +121,8 @@ interface CalibrationWizardProps {
   runsDraft?: boolean;
   /** Entered to finish a write, rather than to measure anything. */
   writeSession?: CalibrationWriteSession;
+  /** The calibration's organization, which a unit registered at the bench lands in. */
+  organizationId?: string | null;
   onClose: () => void;
 }
 
@@ -170,6 +172,7 @@ export function CalibrationWizard({
   presetDefinitionId,
   runsDraft = false,
   writeSession,
+  organizationId = null,
   onClose,
 }: CalibrationWizardProps) {
   const { t } = useTranslation("iot");
@@ -799,7 +802,12 @@ export function CalibrationWizard({
         />
         {isUnitUnnamed && renderDeviceChoice()}
         {isRegisterInView && (
-          <CalibrationRegisterUnit family={family} unit={onPort} onRegistered={carryOnWith} />
+          <CalibrationRegisterUnit
+            family={family}
+            unit={onPort}
+            organizationId={organizationId}
+            onRegistered={carryOnWith}
+          />
         )}
         {renderVersionRefusal()}
         {renderOutsideRunVersion()}

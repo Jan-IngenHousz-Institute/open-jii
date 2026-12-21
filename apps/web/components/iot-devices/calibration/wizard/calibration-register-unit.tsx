@@ -1,5 +1,6 @@
 "use client";
 
+import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -15,6 +16,8 @@ import type { UnitOnPort } from "./unit-on-port";
 interface CalibrationRegisterUnitProps {
   family: CalibrationFamily;
   unit: UnitOnPort;
+  /** The calibration's organization, where the unit lands when the operator belongs to it. */
+  organizationId: string | null;
   onRegistered: (device: IotDevice) => void;
 }
 
@@ -22,10 +25,15 @@ interface CalibrationRegisterUnitProps {
 export function CalibrationRegisterUnit({
   family,
   unit,
+  organizationId,
   onRegistered,
 }: CalibrationRegisterUnitProps) {
   const { t } = useTranslation("iot");
   const [isOpen, setIsOpen] = useState(false);
+  const myOrganizations = useMyOrganizations();
+  const memberOrganizationId = myOrganizations.data?.find(
+    (organization) => organization.id === organizationId,
+  )?.id;
 
   if (!offersRegister(unit)) {
     return null;
@@ -49,14 +57,15 @@ export function CalibrationRegisterUnit({
         <Plus className="mr-2 size-4" aria-hidden />
         {t("iot.calibration.sitting.register")}
       </Button>
-      {/* Keyed by what the unit reported: the form takes its defaults when it mounts. */}
+      {/* Keyed by what the form starts from: it takes its defaults when it mounts. */}
       <RegisterIotDeviceDialog
-        key={`${prefill.serialNumber}|${prefill.reportedAddressPart ?? ""}`}
+        key={`${prefill.serialNumber}|${prefill.reportedAddressPart ?? ""}|${memberOrganizationId ?? ""}`}
         open={isOpen}
         onOpenChange={setIsOpen}
         defaultSerialNumber={prefill.serialNumber}
         defaultDeviceType={family}
         reportedAddressPart={prefill.reportedAddressPart}
+        defaultOrganizationId={memberOrganizationId}
         onRegistered={onRegistered}
       />
     </div>
