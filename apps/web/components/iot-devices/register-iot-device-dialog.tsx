@@ -77,6 +77,11 @@ export function RegisterIotDeviceDialog({
   const locale = useLocale();
   const router = useRouter();
   const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSubmitError(null);
+  }
 
   const form = useForm<RegisterIotDeviceFormValues>({
     resolver: zodResolver(registerIotDeviceFormSchema),
@@ -134,8 +139,9 @@ export function RegisterIotDeviceDialog({
     );
   };
 
+  // Open until the request settles, so its failure always has the dialog to show in.
   const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) setSubmitError(null);
+    if (isPending) return;
     onOpenChange(isOpen);
   };
 
