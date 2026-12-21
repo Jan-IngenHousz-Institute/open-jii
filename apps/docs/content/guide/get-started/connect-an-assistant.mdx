@@ -48,13 +48,18 @@ same local terminal where you started sign-in, never in the assistant chat.
 ### Claude Code
 
 Run both commands from the same directory in an interactive terminal.
-[Claude Code](https://code.claude.com/docs/en/mcp) saves this connection for
-that project.
+[Claude Code](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes) saves
+the connection locally for that project. Set `oauth.scopes` to `openjii:read`
+so Claude Code asks only for basic reads. It may also request
+`offline_access` to refresh the connection.
 
 ```bash
-claude mcp add --transport http openjii https://api.openjii.org/mcp
+claude mcp add-json --scope local openjii '{"type":"http","url":"https://api.openjii.org/mcp","oauth":{"scopes":"openjii:read"}}'
 claude mcp login openjii
 ```
+
+If an earlier connection reports `invalid_scope`, use a fresh name such as
+`openjii-read` in both commands. Use that name when you test the connection.
 
 ### VS Code
 

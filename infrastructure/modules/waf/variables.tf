@@ -142,7 +142,7 @@ variable "count_generic_rfi_query_and_body" {
 }
 
 variable "oauth_loopback_api_domain" {
-  description = "API domain for desktop OAuth loopback sign-in. Leave null on ACLs that do not serve the authorization endpoint."
+  description = "API domain for desktop OAuth sign-in on the backend or OpenNext ACL. Leave null on all other ACLs."
   type        = string
   default     = null
 

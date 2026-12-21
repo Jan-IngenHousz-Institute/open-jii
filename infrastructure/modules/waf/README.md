@@ -59,7 +59,7 @@ module "backend_waf" {
 | `bot_control_inspection_level`     | `COMMON` or `TARGETED`                                                                                                                                         | `string`       | `COMMON` | no       |
 | `large_body_bypass_routes`         | Routes that bypass body size restrictions                                                                                                                      | `list(object)` | `[]`     | no       |
 | `count_generic_rfi_query_and_body` | On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252). | `bool`         | `false`  | no       |
-| `oauth_loopback_api_domain`        | API hostname for desktop OAuth loopback sign-in. Set only on the backend ACL.                                                                                  | `string`       | `null`   | no       |
+| `oauth_loopback_api_domain`        | API hostname for desktop OAuth sign-in. Set on the backend and OpenNext ACLs only.                                                                             | `string`       | `null`   | no       |
 | `allow_page_regeneration`          | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent                                     | `bool`         | `false`  | no       |
 | `tags`                             | Tags to apply to resources                                                                                                                                     | `map(string)`  | `{}`     | no       |
 
@@ -117,11 +117,21 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## Desktop OAuth sign-in
 
-On the backend ACL, AWS can mistake the browser's return address for a metadata request. `BlockMetadataQuery` blocks the managed query label except on `GET /api/v1/auth/oauth2/authorize` with a matching desktop authorization query. All other rules and the OAuth provider's validation still apply.
+A desktop client asks the browser to return to a local address. The local callback travels through API authorization, the web sign-in and consent pages, two requests from Next.js to the API and the final token exchange from the desktop client. Check both ACLs when investigating a 403.
 
-The two supported query layouts use a client metadata URL over HTTPS, S256 PKCE, a single HTTP callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the API's own `/mcp` resource. The state can precede the challenge or follow the callback. The examples in `tests/oauth-loopback.tftest.hcl` show the exact field order and encoding.
+On each configured ACL, the common managed rule group counts matches for `EC2MetaDataSSRF_QUERYARGUMENTS`. The next rule, `BlockMetadataQuery`, blocks that label unless the request matches the method, path and complete query for its service. All later controls still run.
 
-For a new 403, check the backend ACL's terminating rule and the `BlockMetadataQueryMetric` count. If this rule blocked the sign-in, compare the field names, order and encoding with those examples using synthetic values. Keep authorization URLs and logs private. To restore the original managed action, remove `oauth_loopback_api_domain` from the backend module and reapply the environment.
+- The backend checks `GET /api/v1/auth/oauth2/authorize`. Clients can put state before the challenge or after the callback.
+- OpenNext checks GET requests to `/login` and `/oauth/consent`, including the English and German routes. Next.js posts the decision to the localized consent URL. Only those two localized consent paths accept POST under this rule.
+
+Both checks require an HTTPS client metadata URL or the UUID of a registered client, S256 PKCE, a single local callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the environment's own MCP resource. The web check also requires the expiry, issue time, parameter list and signature format that Better Auth generates. Better Auth verifies the signature and expiry. A matching request grants no permissions.
+
+On the backend only, the managed group also counts `EC2MetaDataSSRF_BODY` matches. `BlockMetadataBody` checks three POST routes. Each requires an empty URL query, an exact content type and a complete body within the inspection limit. The rule blocks every other request with that label.
+
+- Next.js sends the client ID to `/api/v1/auth/oauth2/public-client-prelogin` to load the app name and the user's decision to `/api/v1/auth/oauth2/consent`. Both JSON messages include the signed query. Only the consent request can append the selected scopes. The provider checks them against the app registration and the signed request.
+- The desktop client sends a URL-encoded form to `/api/v1/auth/oauth2/token`. The form needs exactly six fields in any order. They identify the authorization code grant, the 32-character code issued by Better Auth, the PKCE verifier, the client ID, the local callback and this environment's MCP resource. The provider still verifies the code and its binding to the client, callback and verifier.
+
+If the page loads but the app lookup, decision or exchange fails, check `BlockMetadataBodyMetric` on the backend. For a blocked page, check the terminating rule and `BlockMetadataQueryMetric` on the affected service. Compare field order and encoding with the synthetic values in `tests/oauth-loopback.tftest.hcl`. Keep sign-in URLs and logs private. To restore the original managed actions on either ACL, remove `oauth_loopback_api_domain` from that module and reapply the environment.
 
 ## MCP request limit
 

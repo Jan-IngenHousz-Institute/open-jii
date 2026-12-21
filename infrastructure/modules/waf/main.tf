@@ -16,24 +16,6 @@ locals {
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
   mcp_rate_header    = "authorization"
-
-  # Insert a block directly after the common rule set, preserving all other rule ordering.
-  oauth_guard    = var.oauth_loopback_api_domain == null ? [] : [1]
-  priority_shift = length(local.oauth_guard)
-
-  # AWS labels the whole query. Match all five patterns against the raw string so an
-  # extra argument cannot share the exception. The first four account for exactly six
-  # fields before scope. State can precede the PKCE fields or follow the callback.
-  # Each pattern fits WAF's 200-character limit. OAuth still validates client metadata,
-  # registered redirects, PKCE and consent.
-  loopback_port = "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])"
-  oauth_query_patterns = var.oauth_loopback_api_domain == null ? [] : [
-    "^response_type=code&client_id=https%3A%2F%2F(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(?:%2F[.a-zA-Z0-9_-]+)+&",
-    "&state=[a-zA-Z0-9_-]+&",
-    "&code_challenge=[a-zA-Z0-9_-]{43}&code_challenge_method=S256&",
-    "&redirect_uri=http%3A%2F%2F(?:127\\.0\\.0\\.1|localhost)%3A${local.loopback_port}%2Fcallback&",
-    "^(?:[^&]+&){6}scope=[a-zA-Z0-9_-]+(?:(?:\\+|%3A)[a-zA-Z0-9_-]+)*(?:&prompt=consent)?&resource=https%3A%2F%2F${replace(var.oauth_loopback_api_domain, ".", "\\.")}%2Fmcp\\z",
-  ]
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -68,6 +50,10 @@ resource "aws_wafv2_web_acl" "main" {
   }
 
   lifecycle {
+    precondition {
+      condition     = var.oauth_loopback_api_domain == null || contains(["backend", "opennext"], var.service_name)
+      error_message = "Desktop OAuth routes are defined only on the backend and OpenNext ACLs."
+    }
     precondition {
       condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
       error_message = "The MCP rate limit requires data protection for the authorization header."
@@ -148,11 +134,11 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
-        # BlockMetadataQuery restores this block for every other request before any allow.
+        # Matching label rules immediately restore the blocks outside desktop OAuth.
         dynamic "rule_action_override" {
-          for_each = local.oauth_guard
+          for_each = local.oauth_guards
           content {
-            name = "EC2MetaDataSSRF_QUERYARGUMENTS"
+            name = rule_action_override.value.managed
             action_to_use {
               count {}
             }
@@ -229,13 +215,14 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # Only the backend API accepts a desktop client's loopback redirect. Matching requests
-  # still run through the rest of the ACL and the OAuth provider.
+  # The API and web ACLs have separate routes and payloads. Every matching
+  # request still goes through the remaining managed rules and the OAuth provider.
   dynamic "rule" {
-    for_each = local.oauth_guard
+    for_each = local.oauth_guards
+    iterator = guard
     content {
-      name     = "BlockMetadataQuery"
-      priority = 2
+      name     = guard.key
+      priority = guard.value.priority
 
       action {
         block {}
@@ -246,50 +233,115 @@ resource "aws_wafv2_web_acl" "main" {
           statement {
             label_match_statement {
               scope = "LABEL"
-              key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+              key   = "awswaf:managed:aws:core-rule-set:${guard.value.label}"
             }
           }
-          statement {
-            not_statement {
-              statement {
-                and_statement {
-                  statement {
-                    byte_match_statement {
-                      search_string         = "GET"
-                      positional_constraint = "EXACTLY"
-                      field_to_match {
-                        method {}
-                      }
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
-                    }
-                  }
-                  statement {
-                    byte_match_statement {
-                      search_string         = "/api/v1/auth/oauth2/authorize"
-                      positional_constraint = "EXACTLY"
-                      field_to_match {
-                        uri_path {}
-                      }
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
-                    }
-                  }
-                  dynamic "statement" {
-                    for_each = local.oauth_query_patterns
-                    content {
-                      regex_match_statement {
-                        regex_string = statement.value
+          dynamic "statement" {
+            for_each = guard.value.routes
+            iterator = route
+            content {
+              not_statement {
+                statement {
+                  and_statement {
+                    statement {
+                      byte_match_statement {
+                        search_string         = route.value.method
+                        positional_constraint = "EXACTLY"
                         field_to_match {
-                          query_string {}
+                          method {}
                         }
                         text_transformation {
                           priority = 0
                           type     = "NONE"
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = local.oauth_web ? [] : [route.value.path]
+                      content {
+                        byte_match_statement {
+                          search_string         = statement.value
+                          positional_constraint = "EXACTLY"
+                          field_to_match {
+                            uri_path {}
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = local.oauth_web ? [route.value.path] : []
+                      content {
+                        regex_match_statement {
+                          regex_string = statement.value
+                          field_to_match {
+                            uri_path {}
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = guard.value.body ? [1] : []
+                      content {
+                        byte_match_statement {
+                          search_string         = route.value.path == local.oauth_token_path ? "application/x-www-form-urlencoded" : "application/json"
+                          positional_constraint = "EXACTLY"
+                          field_to_match {
+                            single_header {
+                              name = "content-type"
+                            }
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = guard.value.body ? [1] : []
+                      content {
+                        size_constraint_statement {
+                          comparison_operator = "EQ"
+                          size                = 0
+                          field_to_match {
+                            query_string {}
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = route.value.patterns
+                      content {
+                        regex_match_statement {
+                          regex_string = statement.value
+                          field_to_match {
+                            dynamic "query_string" {
+                              for_each = guard.value.body ? [] : [1]
+                              content {}
+                            }
+                            dynamic "body" {
+                              for_each = guard.value.body ? [1] : []
+                              content {
+                                oversize_handling = "NO_MATCH"
+                              }
+                            }
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
                         }
                       }
                     }
@@ -303,7 +355,7 @@ resource "aws_wafv2_web_acl" "main" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "BlockMetadataQueryMetric"
+        metric_name                = "${guard.key}Metric"
         sampled_requests_enabled   = false
       }
     }
