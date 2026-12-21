@@ -194,7 +194,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    select **Reconnect the device**. **Write to device** first asks you to
    confirm, naming the device and its serial; check that the unit on the port is
    that device, then select **Write**. For a unit that did not report its
-   serial, the confirmation says the platform could not check it. **Write** writes each
+   serial, the confirmation says the platform could not check it. A MiniPAR registered
+   before it reported its MAC is written with the same warning, since its registered
+   serial cannot be held against the MAC. **Write** writes each
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
