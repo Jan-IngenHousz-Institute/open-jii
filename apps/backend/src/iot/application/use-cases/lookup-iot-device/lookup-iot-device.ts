@@ -3,7 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { isMultispeqAddressPart } from "@repo/api/domains/iot/iot.schema";
 import type { LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
 
-import { Result } from "../../../../common/utils/fp-utils";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 
@@ -39,7 +39,10 @@ export class LookupIotDeviceUseCase {
         userId,
         query.serialNumber,
       );
-      return fits.map((devices) => ({ device: null, fits: devices }));
+      if (fits.isFailure()) {
+        return failure(fits.error);
+      }
+      return success({ device: null, fits: fits.value });
     }
 
     const found = await this.deviceRepository.findVisibleByFamilyAndSerial(
@@ -47,6 +50,9 @@ export class LookupIotDeviceUseCase {
       query.deviceType,
       query.serialNumber,
     );
-    return found.map((device) => ({ device }));
+    if (found.isFailure()) {
+      return failure(found.error);
+    }
+    return success({ device: found.value });
   }
 }
