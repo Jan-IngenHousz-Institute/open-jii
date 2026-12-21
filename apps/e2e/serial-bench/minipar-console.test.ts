@@ -11,6 +11,7 @@ const TRUTH: MiniParTruth = {
   channelCoefficients: [
     0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
   ],
+  mac: "A4:CF:12:6B:3E:01",
 };
 
 function unitOnBench() {
@@ -317,6 +318,56 @@ describe("MiniParConsole", () => {
       const arrivals = await arrivalsOf("get_cal_par\n");
 
       expect(arrivals.at(-1)?.at).toBeLessThan(100);
+    });
+  });
+
+  describe("in JSON mode", () => {
+    const HELLO_FRAME =
+      '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:01","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
+
+    it("answers a JSON hello inside the header naming its eFuse MAC and the footer", () => {
+      const { unit } = unitOnBench();
+
+      expect(answer(unit, '[{"label":"hello"}]\n')).toBe(HELLO_FRAME);
+    });
+
+    it("prints the MAC in upper case, as the firmware's %02X does", () => {
+      const bench = new BenchModel(11);
+      const unit = new MiniParConsole(
+        "minipar",
+        bench.miniParSensor({ ...TRUTH, mac: "a4:cf:12:6b:3e:01" }),
+      );
+
+      expect(answer(unit, '[{"label":"hello"}]\n')).toBe(HELLO_FRAME);
+    });
+
+    it("runs the commands of a protocol's set list the same way", () => {
+      const { unit } = unitOnBench();
+
+      expect(answer(unit, '[{"set":[{"label":"hello"}]}]\n')).toBe(HELLO_FRAME);
+    });
+
+    it("answers once the outermost bracket closes, however the request arrives", () => {
+      const { unit } = unitOnBench();
+
+      expect(answer(unit, '[{"label":"hel')).toBe("");
+      expect(answer(unit, 'lo"}]')).toBe(HELLO_FRAME);
+    });
+
+    it("leaves LINE mode working for the next command, past the request's newline", () => {
+      const { unit } = unitOnBench();
+
+      answer(unit, '[{"label":"hello"}]\n');
+
+      expect(answer(unit, "hello\n")).toBe("MiniPAR,1.1,1.05\r\n");
+    });
+
+    it("prints the frame and then the dispatch error for a list with no command", () => {
+      const { unit } = unitOnBench();
+
+      expect(answer(unit, '[{"note":"nothing"}]')).toBe(
+        `${HELLO_FRAME.replace('{"device":"MiniPAR","version":"1.1"}', "")}{"error":"json_dispatch_failed"}\r\n`,
+      );
     });
   });
 

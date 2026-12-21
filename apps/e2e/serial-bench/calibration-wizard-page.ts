@@ -142,13 +142,35 @@ export class CalibrationWizardPage {
     await this.page.getByRole("button", { name: "Record", exact: true }).click();
   }
 
-  /** Approves the computed run, writes it to the unit and waits for every block to read back. */
-  async approveAndWrite(blocks: number): Promise<void> {
+  /** Approves the computed run, which opens the Write step. */
+  async approve(blocks: number): Promise<void> {
     await expect(this.page.getByText("Quality gates passed")).toHaveCount(blocks, {
       timeout: 60_000,
     });
     await this.page.getByRole("button", { name: "Approve" }).click();
+  }
+
+  /** The Write step names the serial the device is registered as and the one the unit reports. */
+  async expectUnitSerial(registered: string, reported: string): Promise<void> {
+    await expect(this.page.getByText(`Registered as ${registered}`)).toBeVisible();
+    await expect(
+      this.page.getByText(`The unit on the port reports serial ${reported}.`),
+    ).toBeVisible();
+  }
+
+  /** Reconnect on the Write step, picking the unit in the port chooser. */
+  async reconnectForWrite(bench: SerialBench, unitId: string): Promise<void> {
+    bench.choose(unitId);
+    await this.page.getByRole("button", { name: "Reconnect the device" }).click();
+  }
+
+  /** Writes to the unit, confirming the device it names, and waits for every block to read back. */
+  async write(blocks: number): Promise<void> {
     await this.page.getByRole("button", { name: "Write to device" }).click();
+    await this.page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Write", exact: true })
+      .click();
     await expect(this.page.getByText("written and confirmed")).toHaveCount(blocks, {
       timeout: 60_000,
     });
