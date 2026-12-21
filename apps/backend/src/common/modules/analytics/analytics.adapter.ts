@@ -47,7 +47,7 @@ export class AnalyticsAdapter implements AnalyticsPort {
   async isFeatureFlagEnabled(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean> {
     // The same person the web server checks. The browser identifies users by id once they accept
     // cookies and evaluates cookieless before that, so only 0% and 100% rollouts and organization
-    // conditions always agree between the browser and the servers.
+    // and environment conditions always agree between the browser and the servers.
     const distinctId = user.email || user.id;
 
     // Unconfigured, FlagsService answers every flag with its default, so the lookup would be wasted.
@@ -64,7 +64,11 @@ export class AnalyticsAdapter implements AnalyticsPort {
     return this.flagsService.isFeatureFlagEnabled(
       flagKey,
       distinctId,
-      flagPersonProperties({ email: user.email, organizationIds }),
+      flagPersonProperties({
+        email: user.email,
+        organizationIds,
+        environment: this.configService.environment,
+      }),
     );
   }
 

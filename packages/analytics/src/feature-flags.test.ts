@@ -57,13 +57,18 @@ describe("feature flags", () => {
 describe("flagPersonProperties", () => {
   it("joins the organization ids into one string a 'contains' condition can match", () => {
     expect(
-      flagPersonProperties({ email: "ana@example.com", organizationIds: ["org-qa", "org-lab"] }),
-    ).toEqual({ email: "ana@example.com", organization_ids: "org-qa,org-lab" });
+      flagPersonProperties({
+        email: "ana@example.com",
+        organizationIds: ["org-qa", "org-lab"],
+        environment: "dev",
+      }),
+    ).toEqual({ email: "ana@example.com", organization_ids: "org-qa,org-lab", environment: "dev" });
   });
 
   it("leaves the email out when there is none to send", () => {
-    expect(flagPersonProperties({ organizationIds: ["org-qa"] })).toEqual({
+    expect(flagPersonProperties({ organizationIds: ["org-qa"], environment: "prod" })).toEqual({
       organization_ids: "org-qa",
+      environment: "prod",
     });
   });
 });

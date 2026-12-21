@@ -48,12 +48,19 @@ export interface FlagUser {
  * them without storing them, so a condition on an organization matches even before the user has a
  * PostHog person. "is any of" never matches a multi-valued property, so the organization ids are
  * one comma-joined string matched with "contains"; uuids are fixed length, so one cannot match
- * inside another. Without an email, only the organizations go.
+ * inside another. Dev and production share one PostHog project, so the environment goes too, and a
+ * condition on it reaches every user of that environment. Without an email, the rest still goes.
  */
 export function flagPersonProperties(user: {
   email?: string;
   organizationIds: readonly string[];
-}): { email: string; organization_ids: string } | { organization_ids: string } {
+  environment: string;
+}):
+  | { email: string; organization_ids: string; environment: string }
+  | { organization_ids: string; environment: string } {
   const organization_ids = user.organizationIds.join(",");
-  return user.email ? { email: user.email, organization_ids } : { organization_ids };
+  const { environment } = user;
+  return user.email
+    ? { email: user.email, organization_ids, environment }
+    : { organization_ids, environment };
 }
