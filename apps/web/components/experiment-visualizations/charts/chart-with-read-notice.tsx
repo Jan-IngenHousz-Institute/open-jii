@@ -33,12 +33,16 @@ export function ChartWithReadNotice({
 }: ChartWithReadNoticeProps) {
   const { t } = useTranslation("experimentVisualizations");
   const locale = useLocale();
-  const truncationNotice = truncation
+  const counts = truncation
     ? t("charts.truncated", {
         shown: formatLocaleNumber(truncation.shown, locale),
         total: formatLocaleNumber(truncation.total, locale),
       })
     : undefined;
+
+  const truncationNotice = truncation?.missingSeries?.length
+    ? `${counts} ${t("charts.missingSeries", { series: truncation.missingSeries.join(", ") })}`
+    : counts;
 
   const registerFigure = useContext(ChartFigureRegistration);
   const noticeRef = useRef(truncationNotice);

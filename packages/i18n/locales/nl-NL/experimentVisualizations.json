@@ -94,6 +94,7 @@
     "preview": "Grafiek Voorvertoning",
     "showLegend": "Legenda tonen",
     "truncated": "{{shown}} van {{total}} rijen weergegeven. Voeg een filter toe om alle overeenkomende rijen te zien.",
+    "missingSeries": "De weergegeven rijen bevatten geen punten voor {{series}}.",
     "reduced": "Getekend op schermresolutie uit {{total}} rijen.",
     "partialResolution": "Getekend op schermresolutie uit een deel van de overeenkomende rijen. Voeg een filter toe om ze allemaal te zien.",
     "showingAllPoints": "Elk punt wordt getoond.",

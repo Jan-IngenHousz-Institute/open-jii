@@ -538,9 +538,8 @@ function resolveSeries(
   return {
     effectiveYEntries: yEntries,
     useIndexForX:
-      yEntries.length > 0 &&
       !xColumn &&
-      !yEntries.some(({ source }) => source.timedList && source.columnName),
+      yEntries.some(({ source }) => !source.timedList && (source.columnName || source.aggregate)),
   };
 }
 

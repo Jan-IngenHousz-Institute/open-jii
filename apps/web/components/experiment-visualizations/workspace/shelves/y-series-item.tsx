@@ -99,6 +99,8 @@ export function YSeriesItem({
   onRemove,
 }: YSeriesItemProps) {
   const { t } = useTranslation("experimentVisualizations");
+  // An incompatible aggregate can clear the column. Keep None available to undo it.
+  const needsColumn = !seriesColumn && !allowAggregateWithoutColumn;
   const axisOptions = availableSeriesAxes(faceted);
   const aggregate = form.getValues(`dataConfig.dataSources.${dsIndex}.aggregate`);
   const windowed = aggregate !== undefined && takesWindow(aggregate);
@@ -199,7 +201,7 @@ export function YSeriesItem({
             <Select
               value={aggregateValue}
               onValueChange={(v) => onAggregateChange(v, dsIndex)}
-              disabled={!seriesColumn && !allowAggregateWithoutColumn}
+              disabled={needsColumn && aggregateValue === AGG_NONE}
             >
               <FormControl>
                 <SelectTrigger className="h-auto min-h-9 min-w-0 whitespace-normal text-left [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:break-words">
@@ -222,7 +224,7 @@ export function YSeriesItem({
                     <SelectItem
                       key={fn.value}
                       value={fn.value}
-                      disabled={blocked}
+                      disabled={blocked || needsColumn}
                       title={reason}
                       description={fn.disabledReason}
                       descriptionId={`aggregate-reason-${dsIndex}-${fn.value}`}

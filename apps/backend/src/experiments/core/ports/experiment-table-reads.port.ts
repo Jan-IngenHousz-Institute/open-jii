@@ -6,26 +6,16 @@ import type {
   ExperimentTableType,
   ExperimentViewColumn,
 } from "../models/experiment-data.model";
-import type { StoreQueryColumn } from "./serving-store.port";
+import type { StoreQuery } from "./serving-store.port";
 
 /**
  * A read one source built and only that source runs. The store's fields stay on the one shape,
  * which the warehouse leaves empty, so neither source checks at run time who built a query.
  */
-export interface TableQuery {
-  sql: string;
-  /** What the store's rows hold. The warehouse's results type themselves, so it lists none. */
-  columns: StoreQueryColumn[];
+export interface TableQuery extends StoreQuery {
   distinct: boolean;
   /** A distinct store read's limit, applied once filled devices that read alike are one row. */
   limitAfterDetails?: number;
-  /** The experiment a store read names to the tables' row policy. */
-  experiment?: string;
-  /**
-   * Set on a store read whose result's `totalRows` counts every row it holds before its limit, so
-   * a read stopped short needs no count of its own.
-   */
-  carriesTotal?: boolean;
 }
 
 /** Where experiment data is read from: the warehouse's views, or the serving store. */

@@ -99,6 +99,11 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     isReady,
   );
 
+  const truncation = useMemo(
+    () => truncationOf(fetched, configuredSources),
+    [fetched, configuredSources],
+  );
+
   const previewVisualization = useMemo<ExperimentVisualization>(
     () => ({
       id: visualizationId ?? "preview",
@@ -199,7 +204,7 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
 
   return (
     <Card className="h-[clamp(420px,60vh,640px)] gap-0 overflow-hidden p-4">
-      <ProvidedChartRead truncation={truncationOf(fetched)}>
+      <ProvidedChartRead truncation={truncation}>
         <Renderer
           visualization={previewVisualization}
           experimentId={experimentId}

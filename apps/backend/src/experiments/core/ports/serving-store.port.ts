@@ -44,6 +44,8 @@ export interface StoreQuery {
    * limit, which its result gives as `totalRows`.
    */
   carriesTotal?: boolean;
+  /** Wrapping a read or counting it can exceed the limit even when its parent fits. */
+  readKind?: "chart" | "flagged";
 }
 
 /** A metadata sheet as the store holds it, from the lakehouse's copy of the sheets. */

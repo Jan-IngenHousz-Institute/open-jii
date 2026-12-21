@@ -575,7 +575,9 @@ consistent across series.
 Chart and dashboard filters select rows first. The chart then expands the
 lists in those rows and skips readings with no time. A burst of 45 readings
 with times counts as 45 rows toward the read limit. If the chart reaches the
-limit, a notice shows how many rows the chart received.
+limit, a notice shows how many rows the chart received and names any series
+missing from those rows. A series may fall beyond the limit or have no readings
+that match the filters.
 
 Timed lists use raw readings. To aggregate readings or group them into time
 buckets, remove the timed lists first. For long lists, the chart draws fewer

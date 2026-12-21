@@ -88,6 +88,35 @@ describe("WorkspaceCanvas", () => {
     expect(screen.getByText("charts.truncated")).toBeInTheDocument();
   });
 
+  it("warns when the preview hits the limit before a timed series appears", async () => {
+    server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: {
+            columns: [],
+            rows: [{ __openjii_reading_series: "", temp: 7 }],
+            totalRows: 3,
+            truncated: true,
+          },
+        }),
+      ],
+    });
+    render(
+      <Harness
+        formDefaults={defaults({
+          dataConfig: {
+            tableName: "readings",
+            dataSources: [
+              { tableName: "readings", columnName: "temp", role: "y" },
+              { tableName: "readings", columnName: "burst", role: "y", timedList: true },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(await screen.findByText(/charts.truncated.*charts.missingSeries/)).toBeInTheDocument();
+  });
+
   it("shows the no-table placeholder when no tableName is selected", () => {
     render(
       <Harness
