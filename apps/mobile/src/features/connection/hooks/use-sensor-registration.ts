@@ -64,6 +64,8 @@ export function useSensorRegistration(
       enabled: isOnline,
       retry: false,
       meta: { suppressToast: true },
+      // Someone else may register or delete the sensor meanwhile, so a reopened sheet asks again.
+      refetchOnMount: true,
     }),
   );
 

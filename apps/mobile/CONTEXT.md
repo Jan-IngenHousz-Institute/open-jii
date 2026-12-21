@@ -50,7 +50,7 @@ At any time the app holds up to N USB devices OR exactly one Bluetooth Classic d
 
 ### Registering a sensor
 
-A field operator registers a connected Ambit, MiniPAR or MultispeQ to one of their organizations from its row on the Devices sheet (`connection/components/device-sheet/sensor-registration-action.tsx`). The row asks the lookup by family and serial (`GET /api/v1/devices/lookup`) whether anyone the operator can see holds the sensor, and shows **Not registered** and **Register** only when the answer is no. The phone never reads the device list. Offline, or before the lookup has answered, the row shows neither. Each sensor on a USB hub has its own row and its own lookup.
+A field operator registers a connected Ambit, MiniPAR or MultispeQ to one of their organizations from its row on the Devices sheet (`connection/components/device-sheet/sensor-registration-action.tsx`). The row asks the lookup by family and serial (`GET /api/v1/devices/lookup`) whether anyone the operator can see holds the sensor, and shows **Not registered** and **Register** only when the answer is no. The phone never reads the device list. Offline, or before the lookup has answered, the row shows neither. Each sensor on a USB hub has its own row and its own lookup. The row asks again each time the sheet opens, since the sensor may have been registered or deleted elsewhere meanwhile.
 
 The serial the row asks with (`connection/domain/sensor-registration.ts`):
 

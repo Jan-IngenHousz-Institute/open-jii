@@ -5,6 +5,7 @@ import { Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SensorKey } from "~/features/connection/domain/sensor-registration";
 import type { Device } from "~/shared/types/device";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type { IotDevice, LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
@@ -91,8 +92,11 @@ function identityOf(family: DeviceIdentity["family"], deviceId?: string): Device
   return { family, ...(deviceId === undefined ? {} : { deviceId }), raw: {} };
 }
 
-function renderAction(device: Device, identity: DeviceIdentity | undefined) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderAction(
+  device: Device,
+  identity: DeviceIdentity | undefined,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const tree = () => (
     <QueryClientProvider client={client}>
       <SensorRegistrationAction
@@ -249,6 +253,22 @@ describe("SensorRegistrationAction", () => {
     rerenderOffline();
 
     expect(screen.queryByText("registerSensor.notRegistered")).toBeNull();
+    expect(screen.queryByText("registerSensor.register")).toBeNull();
+  });
+
+  it("asks again when the sheet reopens, under the app's query defaults", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    const minipar = identityOf("minipar", "A4:CF:12:6B:3E:01");
+    mocks.lookup.mockResolvedValue({ device: null });
+    const firstOpening = renderAction(USB_MINIPAR, minipar, client);
+    expect(await screen.findByText("registerSensor.notRegistered")).toBeTruthy();
+
+    firstOpening.unmount();
+    mocks.lookup.mockResolvedValue({ device: REGISTERED });
+    renderAction(USB_MINIPAR, minipar, client);
+
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("registerSensor.notRegistered")).toBeNull());
     expect(screen.queryByText("registerSensor.register")).toBeNull();
   });
 
