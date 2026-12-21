@@ -3215,6 +3215,10 @@ module "backend_ecs" {
       value = var.environment
     },
     {
+      name  = "AGENT_WRITES_ENABLED"
+      value = "true"
+    },
+    {
       name  = "DB_CLUSTER_IDENTIFIER"
       value = "open-jii-${var.environment}-db-cluster"
     },
