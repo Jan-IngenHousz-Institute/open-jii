@@ -151,6 +151,23 @@ describe("ExperimentDataRepository", () => {
       source: WAREHOUSE,
     };
 
+    it.each([
+      { columns: [] },
+      { columns: ["burst"], page: 1 },
+      { columns: ["burst"], pageSize: 10 },
+      { columns: ["burst"], aggregation: { groupBy: [{ column: "device" }] } },
+    ])("rejects incompatible timed list options before reading the table: %j", async (options) => {
+      const result = await repository.getTableData({
+        ...baseParams,
+        ...options,
+        timedLists: { columns: ["burst"], includeRows: false },
+      });
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(result.error.message).toMatch(/Timed list reads require columns/);
+      expect(databricksPort.getExperimentTableColumns).not.toHaveBeenCalled();
+    });
+
     it("should successfully get table data with pagination", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
         {
