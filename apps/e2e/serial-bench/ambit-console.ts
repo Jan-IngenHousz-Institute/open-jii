@@ -140,6 +140,11 @@ const CLEAR = 9;
 const FIRST_EDGE_MS = 3 * 5 + 3 * 0.41;
 /** run_arr_trigger() lights the LED only above this level and drives it off at or below it. */
 const LED_OFF_MAX_LEVEL = 3;
+/** run_arr_trigger()'s guards on reading env again during a line. */
+const ENV_RESAMPLE_MIN_PERIOD_MS = 20;
+const ENV_RESAMPLE_MAX_ACTINIC = 50;
+const ENV_RESAMPLE_EVERY_MS = 2000;
+const ENV_RESAMPLE_MIN_PULSES_LEFT = 10;
 
 /** The leaf temperature a plotted sample carries; the bench has no leaf to warm. */
 const LEAF_TEMPERATURE_C = 25;
@@ -328,6 +333,22 @@ function decodeArrayLine(values: readonly number[]): ArrayLine {
     actinic,
     subsampling,
   };
+}
+
+/** A line's edge period: period_us, whole microseconds. */
+const linePeriodMs = ({ rateHz }: ArrayLine): number => Math.trunc(1_000_000 / rateHz) / 1000;
+
+/**
+ * Whether the line reads env again: its whole-millisecond period is over 20 ms and actinic is
+ * under 50, and a pulse with more than ten after it lands over 2 s after the run's first env.
+ */
+function resamplesEnv(line: ArrayLine): boolean {
+  const isSlowAndDim =
+    Math.trunc(1000 / line.rateHz) > ENV_RESAMPLE_MIN_PERIOD_MS &&
+    line.actinic < ENV_RESAMPLE_MAX_ACTINIC;
+  const lastCheckedPulse = line.pulses - ENV_RESAMPLE_MIN_PULSES_LEFT - 1;
+  const lastCheckMs = FIRST_EDGE_MS + (lastCheckedPulse - 1) * linePeriodMs(line);
+  return isSlowAndDim && lastCheckMs > ENV_RESAMPLE_EVERY_MS;
 }
 
 /** How many sun and leaf points a line stores: none, one per pulse, or one per eight. */
@@ -866,8 +887,9 @@ export class AmbitConsole implements SimulatedUnit {
   /**
    * console_arrunt() in the COMPUTER sink: the run, then each buffer it filled as a
    * `Data:<tag>,Length:<n>` line, then "Data sent". Answered for one line with the pulse LEDs
-   * off, the shape a sweep reads the ambient light with. No leaf sits on the bench, so every
-   * channel but sun-vis reads its dark count, and sun-vis reads the bench light.
+   * off that does not read env again mid-run, the shape a sweep reads the ambient light with. No
+   * leaf sits on the bench, so every channel but sun-vis reads its dark count, and sun-vis reads
+   * the bench light.
    */
   private arrun2(): ReplySegment[] {
     const lineCount = this.takeLong();
@@ -891,7 +913,8 @@ export class AmbitConsole implements SimulatedUnit {
     const active = lines.filter(({ type }) => type !== 0);
     const [line] = active;
     const arePulseLedsOff = this.pulseCurrents.every((current) => current === 0);
-    const isSimulated = active.length === 1 && line.farRed === 0 && arePulseLedsOff;
+    const isSimulated =
+      active.length === 1 && line.farRed === 0 && arePulseLedsOff && !resamplesEnv(line);
     if (!isSimulated) {
       throw new Error(
         `The simulated Ambit does not run the array ${values.join(",")} at pulse currents ${this.pulseCurrents.join(",")} yet`,
@@ -908,8 +931,7 @@ export class AmbitConsole implements SimulatedUnit {
     const hasAmbient = optionalPointCount(line) > 0;
     const hasReflection = hasAmbient && line.type === 1;
 
-    const periodMs = Math.trunc(1_000_000 / line.rateHz) / 1000;
-    const runMs = FIRST_EDGE_MS + (line.pulses - 1) * periodMs;
+    const runMs = FIRST_EDGE_MS + (line.pulses - 1) * linePeriodMs(line);
     const startUs = Math.round((Date.now() - this.bootedAt) * 1000);
 
     const buffers = [

@@ -670,6 +670,33 @@ describe("AmbitConsole", () => {
     expect(() => answer(unit, "arrun2,1,0,2,1,0,5,0,10,0,1,\n")).toThrow(/does not run the array/);
   });
 
+  it.each([
+    ["40 pulses at 10 Hz", "arrun2,1,0,2,0,0,40,0,10,0,1,\n"],
+    ["32 pulses at 10 Hz", "arrun2,1,0,2,0,0,32,0,10,0,1,\n"],
+    ["200 pulses at 47 Hz", "arrun2,1,0,2,0,0,200,0,47,0,1,\n"],
+  ])(
+    "fails loudly on %s, a line that reads env again past 2 s with ten pulses left",
+    (_case, write) => {
+      const { unit } = unitOnBench();
+      answer(unit, PULSE_LEDS_OFF);
+
+      expect(() => answer(unit, write)).toThrow(/does not run the array/);
+    },
+  );
+
+  it.each([
+    ["31 pulses at 10 Hz, whose last pulse with ten left lands before 2 s", "0,0,31,0,10,0"],
+    ["200 pulses at 48 Hz, a period of 20 ms", "0,0,200,0,48,0"],
+    ["40 pulses at 10 Hz under actinic 50", "0,0,40,0,10,50"],
+  ])("answers %s with the run's one env point", (_case, line) => {
+    const { unit } = unitOnBench();
+    answer(unit, PULSE_LEDS_OFF);
+
+    const trace = traceBuffers(answer(unit, `arrun2,1,0,2,${line},1,\n`));
+
+    expect(trace.get("env")).toEqual([2500]);
+  });
+
   describe("on a serial bench", () => {
     afterEach(() => {
       vi.useRealTimers();
