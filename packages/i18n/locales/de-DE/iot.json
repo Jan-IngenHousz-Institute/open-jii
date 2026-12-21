@@ -1077,6 +1077,7 @@
         "frozen_other": "{{count}} Läufe haben diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
+        "duplicateWithoutDeclarations": "Kopiert. Die deklarierten Instrumente von {{roles}} gehören zu einer Organisation, der Sie nicht angehören. In der Kopie akzeptiert jede dieser Rollen daher jedes Instrument, das auf ihren Handshake antwortet.",
         "delete": "Löschen",
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Kein Lauf hat sie protokolliert, daher ist sonst nichts betroffen.",

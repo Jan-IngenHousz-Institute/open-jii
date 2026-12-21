@@ -3,6 +3,7 @@
 import { useAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { calibrationDefinitionsQuery } from "@/hooks/iot/useAllCalibrationDefinitions/calibration-definitions-query";
 import { useCreateCalibrationDefinition } from "@/hooks/iot/useCreateCalibrationDefinition/useCreateCalibrationDefinition";
+import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { useLocale } from "@/hooks/useLocale";
 import { orpc } from "@/lib/orpc";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,11 +12,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { parseApiError } from "~/util/apiError";
 
+import { rigDeclarationRefs } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { withoutDeclarations } from "./procedure-edits";
 import { copyOfName } from "./starter-definition";
 
 interface CalibrationDuplicateActionProps {
@@ -24,7 +27,10 @@ interface CalibrationDuplicateActionProps {
 
 /**
  * The route to a definition of one's own: a run freezes the one it recorded, and someone
- * else's can be read but not changed. The copy lands in the caller's own organization.
+ * else's can be read but not changed. The copy lands in the caller's personal workspace,
+ * unless its rig names declared instruments: a member of the source's organization copies
+ * into that organization, where they stay readable, and anyone else gets roles that keep
+ * only their handshakes.
  */
 export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateActionProps) {
   const { t } = useTranslation("iot");
@@ -37,6 +43,16 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
   const hasUnsavedEdit = autosave?.hasUnsavedChanges ?? false;
   // An edit taken back to the saved value while a save is landing leaves that save to change it.
   const isSaving = autosave?.status === "saving";
+
+  const declaredRoles = rigDeclarationRefs(definition.captureProcedure).map(({ role }) => role);
+  const hasDeclaredRoles = declaredRoles.length > 0;
+  const memberships = useMyOrganizations({ enabled: hasDeclaredRoles });
+  const isReadingMemberships = hasDeclaredRoles && memberships.isPending;
+  const sourceMembership = (memberships.data ?? []).find(
+    (organization) => organization.id === definition.organizationId,
+  );
+  const copiesIntoSource = hasDeclaredRoles && sourceMembership !== undefined;
+  const dropsDeclarations = hasDeclaredRoles && sourceMembership === undefined;
   const { mutate: create } = useCreateCalibrationDefinition({
     onSuccess: (created) => {
       router.push(`/${locale}/platform/calibrations/${created.id}`);
@@ -63,7 +79,10 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
       {
         family: definition.family,
         name: copyOfName(definition.name, taken),
-        captureProcedure: definition.captureProcedure,
+        captureProcedure: dropsDeclarations
+          ? withoutDeclarations(definition.captureProcedure)
+          : definition.captureProcedure,
+        ...(copiesIntoSource ? { organizationId: sourceMembership.id } : {}),
         script: definition.script,
         outputSchema: definition.outputSchema,
         ...(definition.description === null ? {} : { description: definition.description }),
@@ -72,6 +91,15 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
           : { minFirmwareVersion: definition.minFirmwareVersion }),
       },
       {
+        onSuccess: () => {
+          if (dropsDeclarations) {
+            toast({
+              description: t("iot.calibration.detail.duplicateWithoutDeclarations", {
+                roles: declaredRoles.join(", "),
+              }),
+            });
+          }
+        },
         onError: (error) => {
           toast({ description: parseApiError(error)?.message, variant: "destructive" });
         },
@@ -87,7 +115,7 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
       variant="outline"
       size="sm"
       onClick={() => void handleDuplicate()}
-      disabled={isDuplicating || hasUnsavedEdit || isSaving}
+      disabled={isDuplicating || hasUnsavedEdit || isSaving || isReadingMemberships}
     >
       <Copy className="mr-2 h-4 w-4" />
       {t("iot.calibration.detail.duplicate")}

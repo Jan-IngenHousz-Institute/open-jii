@@ -1077,6 +1077,7 @@
         "frozen_other": "{{count}} runs hebben deze kalibratie vastgelegd, dus deze kan niet meer worden gewijzigd of verwijderd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
         "verifyOptional": "optioneel",
         "duplicate": "Dupliceren",
+        "duplicateWithoutDeclarations": "Gekopieerd. De gedeclareerde instrumenten van {{roles}} horen bij een organisatie waar u geen lid van bent, dus in de kopie accepteert elk van deze rollen elk instrument dat op zijn handshake antwoordt.",
         "delete": "Verwijderen",
         "deleteTitle": "Deze kalibratie verwijderen?",
         "deleteHint": "\"{{name}}\" wordt verwijderd. Geen run heeft haar vastgelegd, dus verder wordt niets geraakt.",

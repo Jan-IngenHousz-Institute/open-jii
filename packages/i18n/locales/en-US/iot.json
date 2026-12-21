@@ -1077,6 +1077,7 @@
         "frozen_other": "{{count}} runs have recorded this calibration, so it can no longer be edited or deleted. Duplicate it to take the procedure into a new one.",
         "verifyOptional": "optional",
         "duplicate": "Duplicate",
+        "duplicateWithoutDeclarations": "Copied. The declared instruments of {{roles}} belong to an organization you are not in, so in the copy each of these roles accepts any instrument that answers to its handshake.",
         "delete": "Delete",
         "deleteTitle": "Delete this calibration?",
         "deleteHint": "\"{{name}}\" will be deleted. No run has recorded it, so nothing else is affected.",
