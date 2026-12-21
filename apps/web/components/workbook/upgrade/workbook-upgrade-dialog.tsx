@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowUpCircle, CheckCircle2, Loader2, XCircle } from "lu
 import { useCallback, useMemo, useState } from "react";
 
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { canonicalReference, snapshotFor } from "@repo/api/domains/workbook/workbook-reference";
 import type { WorkbookIssue } from "@repo/api/transforms/validate-workbook";
 import { validateWorkbook } from "@repo/api/transforms/validate-workbook";
 import { useTranslation } from "@repo/i18n";
@@ -84,7 +85,10 @@ export function WorkbookUpgradeDialog({
   } = useWorkbook(workbookId, { enabled: open });
   const loadError = pinnedError ?? liveError;
 
-  const liveCells: WorkbookCell[] = useMemo(() => live?.cells ?? [], [live]);
+  const liveCells: WorkbookCell[] = useMemo(
+    () => live?.cells.map(canonicalReference) ?? [],
+    [live],
+  );
   const cellChanges = useMemo(
     () => (pinned ? diffCells(pinned.cells, liveCells) : []),
     [pinned, liveCells],
@@ -233,7 +237,7 @@ export function WorkbookUpgradeDialog({
                     <ProtocolDiffRow
                       key={id}
                       id={id}
-                      oldCode={pinned.entitySnapshots?.protocols[id]?.code}
+                      oldCode={snapshotFor(pinned.entitySnapshots?.protocols, id)?.code}
                       fallbackName={name}
                       onResolved={handleResolved}
                     />
@@ -242,9 +246,7 @@ export function WorkbookUpgradeDialog({
                     <MacroDiffRow
                       key={id}
                       id={id}
-                      oldCode={
-                        (pinned.entitySnapshots?.macros[id] as { code?: string } | undefined)?.code
-                      }
+                      oldCode={snapshotFor(pinned.entitySnapshots?.macros, id)?.code}
                       fallbackName={name}
                       onResolved={handleResolved}
                     />

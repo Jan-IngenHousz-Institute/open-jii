@@ -8,8 +8,10 @@ import { onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { basicRead } from "@repo/api/shared/basic-read";
-import { MCP_SCOPES } from "@repo/mcp/tool-registry";
+import { db } from "@repo/database";
+import { API_READ, MCP_SCOPES } from "@repo/mcp/tool-registry";
 
+import { ApiGrantService } from "../auth/api-grant";
 import { buildReadCatalogue } from "./operation-catalogue";
 import { operationToolName } from "./operation-name";
 import { createOperationRegistrar } from "./orpc-registrar";
@@ -60,7 +62,10 @@ it("registers a new contract domain alongside existing tools and dispatches its 
   const call = vi.fn((_args: unknown, _ctx: McpContext) =>
     Promise.resolve({ result: [{ result: 2 }] }),
   );
-  const client = await connect(createOperationRegistrar({ catalogue, call }), setup("reader"));
+  const client = await connect(
+    createOperationRegistrar({ grants: { require: vi.fn() }, catalogue, call }),
+    setup("reader"),
+  );
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["who_am_i", name]));
   expect(tools).toHaveLength(2);
@@ -85,6 +90,7 @@ it("keeps caller context separate and sanitizes denied reads", async () => {
   const onError = vi.fn();
   const registrar = createOperationRegistrar(
     {
+      grants: { require: vi.fn() },
       catalogue,
       call: (_args, ctx: McpContext) =>
         ctx.authInfo?.clientId === "reader"
@@ -107,7 +113,7 @@ it("keeps caller context separate and sanitizes denied reads", async () => {
 });
 it("keeps generated tools unavailable outside a verified read grant, including revocation", async () => {
   const call = vi.fn();
-  const registrar = createOperationRegistrar({ catalogue, call });
+  const registrar = createOperationRegistrar({ grants: { require: vi.fn() }, catalogue, call });
   const none = await connect(registrar, { transport: "http", era: "legacy" });
   expect((await none.listTools()).tools.map((t) => t.name)).toEqual(["who_am_i"]);
   const serving = setup("reader");
@@ -121,6 +127,7 @@ it("fails on aliases, legacy collisions and non-portable tool names", () => {
   if (!("requestPath" in operation)) throw new Error("Missing test operation");
   const create = (...names: string[]) =>
     createOperationRegistrar({
+      grants: { require: vi.fn() },
       catalogue: names.map((name) => ({ ...operation, name })),
       call: vi.fn(),
     });
@@ -134,7 +141,11 @@ it("fails on aliases, legacy collisions and non-portable tool names", () => {
 it("lists every admitted projection with its bounded, public wire schema", async () => {
   const { candidates } = await import("../../../../../test/mcp/catalogue.fixture");
   const client = await connect(
-    createOperationRegistrar({ catalogue: candidates, call: vi.fn() }),
+    createOperationRegistrar({
+      grants: { require: vi.fn() },
+      catalogue: candidates,
+      call: vi.fn(),
+    }),
     setup("reader"),
   );
   const { tools } = await client.listTools();
@@ -171,7 +182,10 @@ it("lists every admitted projection with its bounded, public wire schema", async
 
 it("refuses a response outside the published view without leaking it or retrying", async () => {
   const call = vi.fn(() => Promise.resolve({ result: [{ result: 2, account: "private-token" }] }));
-  const client = await connect(createOperationRegistrar({ catalogue, call }), setup("reader"));
+  const client = await connect(
+    createOperationRegistrar({ grants: { require: vi.fn() }, catalogue, call }),
+    setup("reader"),
+  );
   const reply = await client.callTool({ name, arguments: { id } });
   expect(reply.isError).toBe(true);
   expect(reply.structuredContent).toBeUndefined();
@@ -189,7 +203,10 @@ it("passes HTTP disconnects through the same request context as native calls", a
     abort.abort();
     return Promise.reject(new Error("cancelled"));
   });
-  const client = await connect(createOperationRegistrar({ catalogue, call }), serving);
+  const client = await connect(
+    createOperationRegistrar({ grants: { require: vi.fn() }, catalogue, call }),
+    serving,
+  );
   const reply = await client.callTool({ name, arguments: { id } });
   expect(reply.isError).toBe(true);
   expect(call).toHaveBeenCalledOnce();
@@ -205,6 +222,7 @@ it("maps each supported HTTP status to one unambiguous tool error code", () => {
 it.each([413, 504])("provides safe narrowing guidance for read status %i", async (status) => {
   const client = await connect(
     createOperationRegistrar({
+      grants: { require: vi.fn() },
       catalogue,
       call: () => Promise.reject(new HttpException("provider-secret", status)),
     }),
@@ -214,4 +232,19 @@ it.each([413, 504])("provides safe narrowing guidance for read status %i", async
   expect(reply.isError).toBe(true);
   expect(JSON.stringify(reply.content)).toContain("Narrow the request");
   expect(JSON.stringify(reply)).not.toContain("provider-secret");
+});
+
+it("cancels the registration grant lookup with the serving HTTP request", async () => {
+  const registrar = createOperationRegistrar({
+    grants: new ApiGrantService(db),
+    catalogue,
+    call: vi.fn(),
+  });
+  const serving = setup("reader");
+  serving.authInfo?.scopes.push(API_READ);
+  const closed = new Error("Request closed");
+  const requestInfo = new Request("http://localhost/mcp", { signal: AbortSignal.abort(closed) });
+  const server = new McpServer({ name: "local", version: "1" });
+  onTestFinished(() => server.close());
+  await expect(registrar.register(server, { ...serving, requestInfo })).rejects.toBe(closed);
 });

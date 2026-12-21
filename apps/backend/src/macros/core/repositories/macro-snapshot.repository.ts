@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { snapshotFor } from "@repo/api/domains/workbook/workbook-reference";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
 import { inArray, workbookVersions } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
@@ -11,10 +12,10 @@ import type { MacroScript } from "../models/macro.model";
 import { CACHE_PORT, CachePort } from "../ports/cache.port";
 
 type MacroSnapshotBundle = Record<string, MacroScript>;
-const cacheKey = (versionId: string) => `workbook-version:${versionId}`;
+const cacheKey = (versionId: string) => `workbook-version:${versionId.toLowerCase()}`;
 
 export function macroSnapshotKey(workbookVersionId: string, macroId: string): string {
-  return `${workbookVersionId}:${macroId}`;
+  return `${workbookVersionId.toLowerCase()}:${macroId.toLowerCase()}`;
 }
 
 /**
@@ -72,8 +73,8 @@ export class MacroSnapshotRepository {
     const snapshots = row.entitySnapshots as Partial<EntitySnapshots>;
     for (const cell of cells) {
       if (cell.type !== "macro") continue;
-      const macroId = cell.payload.macroId;
-      const snapshot = snapshots.macros?.[macroId];
+      const macroId = cell.payload.macroId.toLowerCase();
+      const snapshot = snapshotFor(snapshots.macros, macroId);
       if (!snapshot?.code) continue;
       // Snapshot language wins: the cell payload copy goes stale when the macro
       // row's language is changed outside this workbook.

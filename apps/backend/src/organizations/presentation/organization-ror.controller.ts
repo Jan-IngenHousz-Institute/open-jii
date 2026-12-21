@@ -31,7 +31,9 @@ export class OrganizationRorController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   searchRorOrganizations() {
     return implement(organizationContract.searchRorOrganizations).handler(async ({ input }) => {
-      const result = await this.searchRorOrganizationsUseCase.execute(input.query);
+      const result = await this.searchRorOrganizationsUseCase.execute(input.query, {
+        fresh: input.fresh === "true",
+      });
 
       if (result.isSuccess()) {
         return { organizations: result.value };

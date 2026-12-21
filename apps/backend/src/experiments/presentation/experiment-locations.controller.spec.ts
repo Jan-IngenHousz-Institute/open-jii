@@ -15,11 +15,12 @@ import type {
 import type { ErrorResponse } from "@repo/api/shared/errors";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
-import { success, failure, AppError } from "../../common/utils/fp-utils";
+import { success, failure, AppError, assertSuccess } from "../../common/utils/fp-utils";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { TestHarness } from "../../test/test-harness";
 import { GeocodeLocationUseCase } from "../application/use-cases/experiment-locations/geocode-location";
 import { SearchPlacesUseCase } from "../application/use-cases/experiment-locations/search-places";
+import { UpdateExperimentUseCase } from "../application/use-cases/update-experiment/update-experiment";
 import type { CreateLocationDto } from "../core/models/experiment-locations.model";
 import { LocationRepository } from "../core/repositories/experiment-location.repository";
 
@@ -359,6 +360,52 @@ describe("ExperimentLocationsController", () => {
 
       await testApp.post(path).withoutAuth().send(validRequest).expect(StatusCodes.UNAUTHORIZED);
     });
+  });
+
+  it("refuses a mixed PATCH before changing any experiment field", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Original", userId: testUserId });
+    const id = experiment.id;
+    const update = vi.spyOn(testApp.module.get(UpdateExperimentUseCase), "execute");
+    const path = testApp.resolveOrpcPath(contract.experiments.updateExperiment, { id });
+    const response = await testApp
+      .patch(path)
+      .withAuth(testUserId)
+      .send({ name: "Changed", locations: [{ name: "Trial", latitude: 10, longitude: 10 }] })
+      .expect(StatusCodes.BAD_REQUEST);
+    expect(JSON.stringify(response.body)).toContain("PUT /api/v1/experiments/{id}/locations");
+    expect(update).not.toHaveBeenCalled();
+    const saved = await testApp.get(path).withAuth(testUserId).expect(StatusCodes.OK);
+    expect(saved.body).toMatchObject({ name: "Original" });
+  });
+
+  it("rolls back both changes when the managed replacement fails after inserting valid locations", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Trial", userId: testUserId });
+    const id = experiment.id;
+    const repository = testApp.module.get(LocationRepository);
+    const original = await repository.createMany([
+      { experimentId: id, name: "Old", latitude: 10, longitude: 10 },
+    ]);
+    assertSuccess(original);
+    let insertedCount = 0;
+    const create = vi
+      .spyOn(repository, "createMany")
+      .mockImplementationOnce(async (locations, tx) => {
+        create.mockRestore();
+        const inserted = await repository.createMany(locations, tx);
+        assertSuccess(inserted);
+        insertedCount = inserted.value.length;
+        return failure(AppError.internal("Simulated failure after insert"));
+      });
+    const path = testApp.resolveOrpcPath(contract.experiments.updateExperimentLocations, { id });
+    await testApp
+      .put(path)
+      .withAuth(testUserId)
+      .send({ locations: [{ name: "New", latitude: 11, longitude: 12 }] })
+      .expect(StatusCodes.BAD_REQUEST);
+    expect(insertedCount).toBe(1);
+    const stored = await repository.findByExperimentId(id);
+    assertSuccess(stored);
+    expect(stored.value).toEqual(original.value);
   });
 
   describe("updateExperimentLocations", () => {

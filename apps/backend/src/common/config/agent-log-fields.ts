@@ -96,7 +96,8 @@ function isAgentRequestBinding(value: unknown): boolean {
     "method" in value &&
     isHttpMethod(value.method) &&
     "url" in value &&
-    (value.url === MCP_PATH || (value.method === "GET" && isEnrolledOperationName(value.url)))
+    (value.url === MCP_PATH ||
+      (typeof value.url === "string" && operations?.methods.get(value.url) === value.method))
   );
 }
 

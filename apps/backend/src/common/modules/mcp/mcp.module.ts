@@ -2,13 +2,14 @@ import { Global, Module } from "@nestjs/common";
 import type { MiddlewareConsumer, NestModule, OnApplicationBootstrap } from "@nestjs/common";
 import { McpModule } from "@nestjs/mcp";
 
-import { mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 
 import { configureOperationLogs } from "../../config/agent-log-fields";
 import { SkipSessionLookup } from "../../guards/session.guard";
 import { AnalyticsModule } from "../analytics/analytics.module";
 import { ErrorReporterService } from "../analytics/services/errors/error-reporter.service";
 import { reportMcpFailure } from "../analytics/services/errors/error-reporting.filter";
+import { ApiGrantService } from "./services/auth/api-grant";
 import { BetterAuthTokenVerifier } from "./services/auth/better-auth-token.verifier";
 import {
   McpAvailabilityMiddleware,
@@ -47,15 +48,21 @@ class McpSigningModule {}
           verifier,
           resource: mcpResource,
           authorizationServers: [mcpIssuer],
-          scopesSupported: MCP_READ_SCOPES,
+          scopesSupported: mcpScopesSupported,
           requiredScopes: MCP_READ_SCOPES,
           resourceName: "openJII",
         },
       }),
     }),
   ],
-  exports: [OperationCatalogue],
-  providers: [OperationCatalogue, McpCalls, InternalOperationDispatch, OperationTools],
+  exports: [OperationCatalogue, McpCalls, ApiGrantService],
+  providers: [
+    ApiGrantService,
+    OperationCatalogue,
+    McpCalls,
+    InternalOperationDispatch,
+    OperationTools,
+  ],
 })
 export class OpenJiiMcpModule implements NestModule, OnApplicationBootstrap {
   constructor(

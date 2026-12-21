@@ -1,12 +1,82 @@
+import { z } from "zod";
 import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
-import { MCP_SCOPES, mcpIssuer } from "@repo/auth/mcp";
+import { mcpIssuer, validApiScopes } from "@repo/auth/mcp";
+import { API_POLICY, API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
+
+export async function offersOAuthWrites() {
+  try {
+    const response = await fetch(`${mcpIssuer}/.well-known/oauth-authorization-server`, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return false;
+    const metadata: unknown = await response.json();
+    const { scopes_supported: supported } = z
+      .object({ scopes_supported: z.array(z.string()) })
+      .parse(metadata);
+    return [MCP_SCOPES.read, API_READ, MCP_SCOPES.write, API_WRITE].every((scope) =>
+      supported.includes(scope),
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const providerUrl = `${mcpIssuer}/oauth2`;
 
+export async function previousWriteGrant(clientId: string, cookie: string, userId: string) {
+  try {
+    const response = await fetch(
+      `${providerUrl}/get-consents?${new URLSearchParams({ clientId })}`,
+      {
+        headers: { cookie },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (response.status === 401 || response.status === 403 || response.status === 404)
+      return { error: "appUnavailable" } as const;
+    if (!response.ok) return null;
+    const grants = z
+      .array(
+        z.object({
+          clientId: z.string(),
+          userId: z.literal(userId),
+          hasWriteGrant: z.boolean().optional(),
+          scopes: z.array(z.string()).optional(),
+          writePolicyVersion: z.number().nullable().optional(),
+        }),
+      )
+      .parse(await response.json())
+      .filter((row) => row.clientId === clientId);
+    // Before optional writes, get-consents returned an unfiltered page with scopes only.
+    const grant = grants.at(0);
+    if (
+      grants.length > 1 ||
+      (grant &&
+        grant.hasWriteGrant === undefined &&
+        (!grant.scopes || grant.scopes.includes(MCP_SCOPES.write)))
+    )
+      return { error: "appUnavailable" } as const;
+    return {
+      hadWriteGrant: grant?.hasWriteGrant ?? false,
+      hadApiRead: grant?.scopes?.includes(API_READ) ?? false,
+      offersApi: response.headers.get("x-openjii-write-policy") === String(API_POLICY),
+    };
+  } catch {
+    return null;
+  }
+}
+
 const permissions = new Map([
   [MCP_SCOPES.read, "auth.consent.read"],
+  [MCP_SCOPES.write, null],
+  [API_READ, "auth.consent.apiRead"],
+  [API_WRITE, "auth.consent.apiWrite"],
   ["profile", "auth.consent.profile"],
   ["offline_access", "auth.consent.offlineAccess"],
   ["openid", null],
@@ -86,6 +156,7 @@ export function getOAuthConsentRequest(searchParams: Record<string, SearchParamT
   }
 
   const scopes = new Set(query.get("scope")?.split(" ").filter(Boolean));
+  if (!validApiScopes([...scopes])) return null;
   if ([...scopes].some((scope) => !permissions.has(scope))) return null;
 
   const clientUrl = URL.canParse(clientId) ? new URL(clientId) : null;

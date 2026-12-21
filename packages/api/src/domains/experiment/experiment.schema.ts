@@ -454,9 +454,11 @@ export const zUpdateExperimentBody = z.object({
       "When true, the API rewrites contributor name/avatar/id to deterministic pseudonyms before responding",
     ),
   locations: z
-    .array(zExperimentLocationInput)
-    .optional()
-    .describe("Updated locations associated with the experiment"),
+    .never({
+      error:
+        "Replace locations with PUT /api/v1/experiments/{id}/locations (requires manage access).",
+    })
+    .optional(),
 });
 
 /**

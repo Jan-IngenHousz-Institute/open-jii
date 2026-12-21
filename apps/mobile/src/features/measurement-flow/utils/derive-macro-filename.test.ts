@@ -16,6 +16,7 @@ describe("deriveMacroFilename", () => {
     "00000000-0000-0000-0000-000000000000",
   ])("matches the backend generateHashedFilename for %s", (id) => {
     expect(deriveMacroFilename(id)).toBe(backendFilename(id));
+    expect(deriveMacroFilename(id.toUpperCase())).toBe(backendFilename(id));
   });
 
   it("is deterministic and prefixed", () => {

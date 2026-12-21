@@ -38,11 +38,10 @@ async function listConnectedApps(userId: string, signal: AbortSignal) {
     id: approval.id,
     clientId: approval.clientId,
     scopes: approval.scopes,
+    writesEnabled: !("writesEnabled" in approval) || approval.writesEnabled === true,
     createdAt: approval.createdAt,
     name:
-      "appName" in approval && typeof approval.appName === "string"
-        ? approval.appName.replace(/\p{Bidi_Control}/gu, "").trim() || undefined
-        : undefined,
+      "appName" in approval && typeof approval.appName === "string" ? approval.appName : undefined,
   }));
 }
 

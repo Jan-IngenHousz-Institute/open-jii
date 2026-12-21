@@ -2,6 +2,7 @@
 
 import { usePrincipal } from "@/components/auth/principal-context";
 import { connectedAppsOptions } from "@/hooks/auth/useConnectedApps/useConnectedApps";
+import { disconnectedAppsKey } from "@/hooks/auth/useDisconnectedApps/useDisconnectedApps";
 import { onlineManager, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { authClient } from "@repo/auth/client";
@@ -53,6 +54,9 @@ export function useDeleteConnectedApp(id: string) {
     onSuccess: async () => {
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, (apps) => apps?.filter((app) => app.id !== id));
+      void client.invalidateQueries({
+        queryKey: disconnectedAppsKey(userId),
+      });
     },
   });
 

@@ -123,10 +123,10 @@ organization's ID and name and your role.
   revision of the content. A later part is read with that revision, and it is
   refused if the item changed after the first part, so parts from two versions
   never join.
-- `find_operation` searches the available API reads by name or description.
+- `find_operation` searches the available operations by name or description.
   It returns up to ten matches with names, descriptions, input schemas and
-  output schemas. An exact name returns just that read.
-- `call_operation` runs one of those reads with its exact name and an input
+  output schemas. An exact name returns just that operation.
+- `call_operation` runs one of those operations with its exact name and an input
   object that fits its schema. The web API checks your access and the tool
   returns the response in `result`.
 
@@ -138,10 +138,57 @@ Clients must keep cached results separate for each account. On MCP revision
 60 seconds. Revision `2025-11-25` sends no cache hint. Both revisions check
 your access on every read.
 
-After you disconnect an app, it cannot refresh its access token. A token the
-app already holds can still call the tools for up to fifteen minutes after
-disconnection, until that token expires. Closing your account stops the tools
-from returning information for your account immediately.
+#### Delegated API operations
+
+An existing read grant keeps its original permissions. A registered client
+needs the MCP resource and explicit approval for `openjii:api:read` alongside
+`openjii:read` to request published API queries. Changes also require
+`openjii:write` and `openjii:api:write`. They are disabled unless
+`AGENT_WRITES_ENABLED=true` at server startup. The server checks the signed
+grant against current consent, then runs the API's own access checks and
+feature flags for that researcher. Disconnecting prevents renewal and new
+delegated calls. The token can still allow basic reads for up to 15 minutes.
+
+A basic grant covers only the 37 reads marked with `basicRead`. The
+contract uses `excludedFromBasicReads` for queries that require separate API
+approval, such as searches that send a place or research organization name to
+a third party. An app with API access may also see contact details and device
+information within the researcher's permissions. With a supplied join code,
+it can preview an experiment. API changes allow it to redeem that code or
+revoke a code for an experiment the researcher can share.
+
+Nine operations have a `nonDelegable` marker. They fetch or create experiment
+join codes, issue temporary credentials, issue or rotate device credentials
+individually or by group, or sign upload or export download URLs.
+They remain in OpenAPI for native clients. Neither
+basic nor API approval makes them available to connected apps. Routes marked
+`published: false` stay out of both OpenAPI and the delegated API.
+
+Use `tools/list` for the current connection. The API operation
+`workbooks.listWorkbookVersions` appears as `workbooks_listWorkbookVersions`.
+Use the dotted name with `find_operation` and `call_operation`. Generated API
+tools return the HTTP status alongside `result`, with null for an empty 204
+response. A detailed response includes only contract-defined headers.
+The compatibility tool keeps its original `result` envelope.
+
+Ordinary calls have a ten-second deadline and responses are limited to 1 MiB.
+If a change times out, check Recent changes and read the item before retrying.
+A timeout cannot undo a change already sent. The optional `idempotencyKey`
+beside `input` in `call_operation` prevents a duplicate change within the
+90-day history window. The server does not replay a private response.
+
+With API read access and the serving store enabled, clients using the 2026-07-28
+HTTP protocol can call `experiments_watchExperimentTables` with an experiment
+`id` and a progress token. Supply `onprogress` in the SDK. Parse the progress
+message as JSON for table counts and revisions or a heartbeat. Changes can be
+combined. The final reply contains no table data. A `STOPPED` error means the
+watch ended. The 35-second limit, a loss of access or a service interruption
+can all produce it. Check your access and read the current tables before
+reconnecting.
+
+The 2025 transport cannot reliably cancel a watch. It offers only the separate
+`experiments_getExperimentTables` snapshot. Neither `call_operation` nor a
+client without progress notifications can stream changes.
 
 #### Reading experiment data
 
@@ -183,8 +230,9 @@ times from the raw data table, send these arguments to `read_experiment_rows`.
 #### MCP availability
 
 The `external-agent-access` feature flag controls the route and its resource
-metadata. It is on for the dev environment and off everywhere else. With the
-flag off, the route returns 403 and resource discovery returns 404.
+metadata. It is on in dev. In production, the backend must also report the
+`mcp-api-consent-v1` capability so the shared flag leaves older releases off.
+When access is off, the route returns 403 and resource discovery returns 404.
 Each running backend can keep a flag answer for up to 60 seconds. If a flag check
 fails, the backend uses the default and waits up to 10 seconds before trying again.
 
@@ -197,8 +245,13 @@ arguments. The answer is under `result`, including when the read returns an
 array. Clients using `find_operation` and `call_operation` keep the dotted ID
 `workbooks.listWorkbookVersions` and pass the same arguments under `input`.
 
-Basic access includes only reads explicitly marked with `basicRead` in the API
-contract. Tests compare that set with a separately reviewed list.
+The catalogue derives tools from the contract within each approved scope.
+CI compares basic reads and delegable operations against separate reviewed
+lists. The second list covers queries, changes and the table watch.
+A new published route fails the inventory test until reviewers decide
+whether apps may use it. These lists live in the backend tests and do not
+register tools at runtime.
+
 Each call checks your current access. Search for a read first to see
 its exact inputs and the fields it can return. Examples include the following.
 
@@ -231,7 +284,7 @@ even if they cannot open the original protocol or macro.
 
 For HTTP reads, the encoded path and query string can be at most 8,192 bytes.
 The tool waits up to ten seconds for the API. Basic measurement queries run
-directly in the backend with a 30-second measurement deadline. Both paths limit answers to 1 MiB. The deadline limits how long the tool waits for a response.
+directly in the backend with a 30-second measurement deadline (the operation tool also has a ten-second overall deadline). Both paths limit answers to 1 MiB. The deadline limits how long the tool waits for a response.
 Closing the HTTP request stops that wait. Shared metadata loads can continue,
 and Databricks has its own deadline for cancelling statements. A retry can
 overlap earlier work. On stateless 2025 clients, a separate cancellation

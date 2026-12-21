@@ -19,6 +19,7 @@ import { GetUserProfileUseCase } from "../application/use-cases/get-user-profile
 import { GetUserUseCase } from "../application/use-cases/get-user/get-user";
 import { ImportFromOrcidUseCase } from "../application/use-cases/import-from-orcid/import-from-orcid";
 import { SearchUsersUseCase } from "../application/use-cases/search-users/search-users";
+import { SetAffiliationFromRorUseCase } from "../application/use-cases/set-affiliation-from-ror/set-affiliation-from-ror";
 
 @Controller()
 export class UserController {
@@ -33,6 +34,7 @@ export class UserController {
     private readonly getDeletionBlockersUseCase: GetDeletionBlockersUseCase,
     private readonly getOrcidImportUseCase: GetOrcidImportUseCase,
     private readonly importFromOrcidUseCase: ImportFromOrcidUseCase,
+    private readonly setAffiliationFromRorUseCase: SetAffiliationFromRorUseCase,
   ) {}
 
   @Implement(userContract.deleteUser)
@@ -157,6 +159,19 @@ export class UserController {
   importFromOrcid(@Session() session: UserSession) {
     return implement(userContract.importFromOrcid).handler(async ({ input }) => {
       const result = await this.importFromOrcidUseCase.execute(session.user.id, input);
+      if (result.isSuccess()) {
+        return result.value;
+      }
+      return throwOrpcFailure(result, this.logger);
+    });
+  }
+
+  @Implement(userContract.setAffiliationFromRor)
+  @UseGuards(SignedInUserThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  setAffiliationFromRor(@Session() session: UserSession) {
+    return implement(userContract.setAffiliationFromRor).handler(async ({ input }) => {
+      const result = await this.setAffiliationFromRorUseCase.execute(session.user.id, input);
       if (result.isSuccess()) {
         return result.value;
       }

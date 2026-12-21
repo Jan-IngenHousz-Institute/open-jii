@@ -141,6 +141,17 @@ variable "count_generic_rfi_query_and_body" {
   default     = false
 }
 
+variable "oauth_loopback_api_domain" {
+  description = "API domain for desktop OAuth loopback sign-in. Leave null on ACLs that do not serve the authorization endpoint."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oauth_loopback_api_domain == null ? true : can(regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$", var.oauth_loopback_api_domain))
+    error_message = "Use the API hostname without a scheme, port or path."
+  }
+}
+
 variable "allow_page_regeneration" {
   description = "Let OpenNext's page regeneration requests through NoUserAgent_HEADER: HEAD requests with Next's x-prerender-revalidate header. Every other request without a User-Agent is still blocked."
   type        = bool

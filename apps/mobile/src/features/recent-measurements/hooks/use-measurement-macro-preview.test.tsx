@@ -60,7 +60,7 @@ const version = {
     {
       id: "cell-1",
       type: "macro",
-      payload: { macroId: "macro-1", language: "python", name: "Phi2" },
+      payload: { macroId: "MACRO-1", language: "python", name: "Phi2" },
     },
   ],
   entitySnapshots: { protocols: {}, macros: { "macro-1": { code: "cHJpbnQoMSk=" } } },

@@ -1,9 +1,30 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import { and, desc, eq, inArray, workbookVersions } from "@repo/database";
-import type { DatabaseInstance } from "@repo/database";
+import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
+import {
+  and,
+  sql,
+  desc,
+  eq,
+  inArray,
+  workbooks,
+  workbookVersions,
+  protocols,
+  macros,
+} from "@repo/database";
+import type { DatabaseInstance, Transaction } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import {
+  AppError,
+  MissingWorkbookSourceError,
+  Result,
+  tryCatch,
+} from "../../../common/utils/fp-utils";
+import {
+  sameWorkbookDesign,
+  workbookReferences,
+  matchesSnapshot,
+} from "../models/workbook-version.model";
 import type {
   CreateWorkbookVersionDto,
   WorkbookVersionDto,
@@ -79,26 +100,129 @@ export class WorkbookVersionRepository {
     });
   }
 
-  /** Insert a new version. If a concurrent transaction wins the race on
-   *  the `(workbook_id, version)` unique, we return whatever's now the
-   *  latest row instead of bubbling a unique-violation up the stack —
-   *  both racing attaches end up pinned to the same version. */
-  async create(data: CreateWorkbookVersionDto): Promise<Result<WorkbookVersionDto>> {
+  async matchesLiveSources(latest: WorkbookVersionDto): Promise<Result<boolean>> {
     return tryCatch(async () => {
-      const inserted = await this.database
-        .insert(workbookVersions)
-        .values(data)
-        .onConflictDoNothing()
-        .returning();
-      if (inserted.length > 0) return inserted[0] as WorkbookVersionDto;
-
-      const [latest] = await this.database
-        .select()
-        .from(workbookVersions)
-        .where(eq(workbookVersions.workbookId, data.workbookId))
-        .orderBy(desc(workbookVersions.version))
-        .limit(1);
-      return latest as WorkbookVersionDto;
+      const refs = workbookReferences(latest.cells);
+      return matchesSnapshot(refs, await this.sources(refs), latest.entitySnapshots, "drift");
     });
+  }
+
+  private async sources(refs: ReturnType<typeof workbookReferences>, tx?: Transaction) {
+    // All publishers take the draft first, then protocols and macros in ID order.
+    // SHARE prevents edits/deletes until insert. The execution cache cannot prove freshness.
+    const db = tx ?? this.database;
+    const live: WorkbookVersionDto["entitySnapshots"] = { protocols: {}, macros: {} };
+    if (refs.protocols.length) {
+      const query = db
+        .select({ id: protocols.id, code: protocols.code, family: protocols.family })
+        .from(protocols)
+        .where(inArray(protocols.id, refs.protocols))
+        .orderBy(protocols.id);
+      for (const { id, ...snapshot } of await (tx ? query.for("share") : query))
+        live.protocols[id] = {
+          code: snapshot.code,
+          family: zProtocolFamily.parse(snapshot.family),
+        };
+    }
+    if (refs.macros.length) {
+      const query = db
+        .select({ id: macros.id, code: macros.code, language: macros.language })
+        .from(macros)
+        .where(inArray(macros.id, refs.macros))
+        .orderBy(macros.id);
+      for (const { id, ...snapshot } of await (tx ? query.for("share") : query))
+        live.macros[id] = snapshot;
+    }
+    return live;
+  }
+
+  async create(
+    data: Required<Omit<CreateWorkbookVersionDto, "version" | "entitySnapshots">>,
+    options: {
+      revision: string;
+      reuseLatest: boolean;
+      denied?: { kind: "protocol" | "macro"; id: string };
+      notFound: { kind: "protocol" | "macro"; id: string }[];
+    },
+  ): Promise<Result<{ version: WorkbookVersionDto; created: boolean }>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        // Every publisher locks the draft before reading the last allocated number.
+        const draft = await tx
+          .select({ id: workbooks.id })
+          .from(workbooks)
+          .where(
+            and(
+              eq(workbooks.id, data.workbookId),
+              sql`${workbooks.revision}::text = ${options.revision}`,
+            ),
+          )
+          .for("update");
+        if (!draft.length) throw AppError.staleSource();
+
+        const refs = workbookReferences(data.cells);
+        const entitySnapshots = await this.sources(refs, tx);
+        // A newly appeared source did not pass the read check.
+        if (
+          options.notFound.some(({ kind, id }) =>
+            Object.hasOwn(
+              kind === "macro" ? entitySnapshots.macros : entitySnapshots.protocols,
+              id,
+            ),
+          )
+        )
+          throw AppError.staleSource();
+        const [row] = await tx
+          .select()
+          .from(workbookVersions)
+          .where(eq(workbookVersions.workbookId, data.workbookId))
+          .orderBy(desc(workbookVersions.version))
+          .limit(1);
+        const latest = row as WorkbookVersionDto | undefined;
+        if (
+          options.reuseLatest &&
+          latest &&
+          sameWorkbookDesign(data, latest) &&
+          matchesSnapshot(refs, entitySnapshots, latest.entitySnapshots, "reuse")
+        ) {
+          return { version: latest, created: false };
+        }
+        // Reusing an already readable version reveals no new source code.
+        // Creating a version requires read access to every live source.
+        if (options.denied)
+          throw AppError.forbidden(
+            `Cannot publish: no read access to referenced ${options.denied.kind} ${options.denied.id}`,
+          );
+        // The authorization result and locked lookup agree the reference is missing.
+        // Expose only its position and ID from the caller's readable draft.
+        const missing = options.notFound.at(0);
+        if (missing) {
+          // The workbook sidebar numbers design cells, skipping output rows.
+          const index = data.cells
+            .filter((cell) => cell.type !== "output")
+            .findIndex((cell) => {
+              if (cell.type !== missing.kind) return false;
+              const id = cell.type === "protocol" ? cell.payload.protocolId : cell.payload.macroId;
+              return id.toLowerCase() === missing.id;
+            });
+          if (index === -1) throw AppError.staleSource();
+          throw new MissingWorkbookSourceError({
+            kind: missing.kind,
+            referenceId: missing.id,
+            cellNumber: index + 1,
+          });
+        }
+        if (
+          refs.protocols.length !== Object.keys(entitySnapshots.protocols).length ||
+          refs.macros.length !== Object.keys(entitySnapshots.macros).length
+        )
+          throw AppError.staleSource();
+        const [created] = await tx
+          .insert(workbookVersions)
+          .values({ ...data, entitySnapshots, version: (latest?.version ?? 0) + 1 })
+          .returning();
+        return { version: created as WorkbookVersionDto, created: true };
+      }),
+    );
   }
 }

@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 
+import { markGuardRefusal } from "../common/config/agent-requests";
 import { AuthorizationService } from "./authorization.service";
 
 interface AuthenticatedRequest extends Request {
@@ -39,11 +40,13 @@ export class CanCreateInOrgGuard implements CanActivate {
 
     const userId = request.session?.user?.id;
     if (!userId) {
+      markGuardRefusal(request);
       throw new ForbiddenException("Unauthorized");
     }
 
     const isMember = await this.authz.isOrgMember(userId, orgId);
     if (!isMember) {
+      markGuardRefusal(request);
       this.logger.warn({
         msg: "Attempt to create a resource in an organization the caller is not a member of",
         operation: "canCreateInOrg",

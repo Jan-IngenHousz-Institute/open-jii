@@ -660,12 +660,16 @@ describe("FlagsService", () => {
 });
 
 describe("MCP environment rollout", () => {
-  it.each(["dev", "prod"] as const)(
-    "matches a dev-only flag when the backend runs in %s",
+  it.each(["dev", "prod", "dr"] as const)(
+    "evaluates the MCP rollout once for the route and metadata in %s",
     async (environment) => {
       const app = TestHarness.App;
+      const enabled = environment === "dev" || environment === "prod";
       const receiver = await startPostHogFlagReceiver(({ person_properties }) => ({
-        [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: person_properties?.environment === "dev",
+        [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]:
+          person_properties?.environment === "dev" ||
+          (person_properties?.environment === "prod" &&
+            person_properties.backend_capability === "mcp-api-consent-v1"),
       }));
       vi.stubEnv("ENVIRONMENT_PREFIX", environment);
       vi.stubEnv("POSTHOG_KEY", "phc_test");
@@ -674,7 +678,7 @@ describe("MCP environment rollout", () => {
       try {
         await app.setup({ useProductionBodyParser: true });
         const malformed = app.post("/mcp").withoutAuth().type("application/json").send("{");
-        if (environment === "dev") {
+        if (enabled) {
           await malformed.expect(401);
         } else {
           await malformed
@@ -687,11 +691,14 @@ describe("MCP environment rollout", () => {
           await app
             .get(`/.well-known/oauth-protected-resource${suffix}`)
             .withoutAuth()
-            .expect(environment === "dev" ? 200 : 404)
+            .expect(enabled ? 200 : 404)
             .expect("Cache-Control", "no-store");
         }
         expect(receiver.evaluations).toEqual([
-          { distinct_id: "openjii-backend", person_properties: { environment } },
+          {
+            distinct_id: "openjii-backend-mcp-api-consent-v1",
+            person_properties: { environment, backend_capability: "mcp-api-consent-v1" },
+          },
         ]);
       } finally {
         await app.teardown();
