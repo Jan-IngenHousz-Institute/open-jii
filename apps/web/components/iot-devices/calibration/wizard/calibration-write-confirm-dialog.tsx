@@ -14,12 +14,13 @@ import {
 
 /**
  * Why the platform could not hold the unit on the port against the serial: it cannot read the
- * family's serial (named by its label), or it asked the unit and the unit did not say, which
- * over INFO its firmware does from a release on.
+ * family's serial (named by its label), it asked the unit and the unit did not say, which over
+ * INFO its firmware does from a release on, or the device's serial predates the unit's.
  */
 export type UncheckedReason =
   | { reason: "unreadable"; family: string }
-  | { reason: "unanswered"; namesSerialFirmware: boolean };
+  | { reason: "unanswered"; namesSerialFirmware: boolean }
+  | { reason: "uncomparable" };
 
 interface CalibrationWriteConfirmDialogProps {
   open: boolean;
@@ -45,6 +46,9 @@ export function CalibrationWriteConfirmDialog({
   const { t } = useTranslation("iot");
 
   function renderUnchecked(why: UncheckedReason) {
+    if (why.reason === "uncomparable") {
+      return <p className={UNCHECKED_CLASS}>{t("iot.calibration.write.confirm.uncomparable")}</p>;
+    }
     if (why.reason === "unreadable") {
       return (
         <p className={UNCHECKED_CLASS}>

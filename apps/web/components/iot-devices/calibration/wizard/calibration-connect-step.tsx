@@ -148,6 +148,18 @@ export function CalibrationConnectStep({
         </Alert>
       );
     }
+    if (unit.kind === "uncomparable") {
+      return (
+        <Alert>
+          <AlertDescription>
+            {t("iot.calibration.connect.uncomparableUnit", {
+              reported: unit.serial,
+              expected: unit.expected,
+            })}
+          </AlertDescription>
+        </Alert>
+      );
+    }
     return null;
   }
 
@@ -171,7 +183,7 @@ export function CalibrationConnectStep({
           note={
             unit?.kind === "match"
               ? t("iot.calibration.connect.unitConfirmed", { serial: unit.serial })
-              : unit?.kind === "reported"
+              : unit?.kind === "reported" || unit?.kind === "uncomparable"
                 ? t("iot.calibration.connect.unitNamed", { serial: unit.serial })
                 : undefined
           }
