@@ -15,8 +15,9 @@ export type UnitOnPort<Device extends RegisteredDevice = RegisteredDevice> =
   // A MultispeQ reports four bytes of its address, which no whole serial equals, so it is
   // held against the devices whose address starts or ends with them.
   | { kind: "partial"; reported: string; fits: Device[] }
-  // The platform has not answered yet, or failed to, so nothing is claimed about the unit.
+  // The platform has not answered yet, so nothing is claimed about the unit.
   | { kind: "unchecked"; serial: string }
+  | { kind: "failed"; serial: string }
   | { kind: "unregistered"; serial: string }
   | { kind: "registered"; serial: string; device: Device };
 
@@ -46,6 +47,7 @@ export function unitOnPort<Device extends RegisteredDevice>(
   family: SensorFamily,
   lookup: { device: Device | null } | undefined,
   fleet: Device[] | undefined,
+  hasFailed = false,
 ): UnitOnPort<Device> {
   if (reportedSerial === undefined) {
     return { kind: "waiting" };
@@ -58,7 +60,7 @@ export function unitOnPort<Device extends RegisteredDevice>(
 
   if (isAddressPart(serial, family)) {
     if (fleet === undefined) {
-      return { kind: "unchecked", serial };
+      return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
     }
     const fits = fleet.filter(
       (device) => device.deviceType === family && serialsMatch(serial, device.serialNumber, family),
@@ -67,7 +69,7 @@ export function unitOnPort<Device extends RegisteredDevice>(
   }
 
   if (lookup === undefined) {
-    return { kind: "unchecked", serial };
+    return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
   }
 
   return lookup.device === null

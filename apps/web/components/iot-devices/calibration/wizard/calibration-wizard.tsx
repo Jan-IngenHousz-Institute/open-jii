@@ -2,6 +2,7 @@
 
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import { UnitLookupFailed } from "@/components/iot-devices/unit-lookup-failed";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
@@ -255,7 +256,9 @@ export function CalibrationWizard({
   // A connected unit whose identity carries no serial reported an empty one.
   const portSerial =
     capture.connection === undefined ? undefined : (capture.connection.identity.deviceId ?? "");
-  const onPort = useUnitOnPort(portSerial, family, { enabled: isSitting });
+  const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(portSerial, family, {
+    enabled: isSitting,
+  });
   const resolved = onPort.kind === "registered" ? onPort.device.id : null;
   // One device whose address holds a MultispeQ's four bytes is offered ready to confirm with
   // Next; the bytes alone never decide.
@@ -269,6 +272,7 @@ export function CalibrationWizard({
     (onPort.kind === "unnamed" || onPort.kind === "partial");
   // Only a bench that measures registers a unit; a write's device is already on record.
   const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
+  const isUnitLookupFailed = isSitting && onPort.kind === "failed";
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
     ? fleet.data?.find((device) => device.id === runDeviceId)
@@ -800,6 +804,7 @@ export function CalibrationWizard({
           read={configurationRead}
           onRetry={storedConfiguration.retry}
         />
+        {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
         {isUnitUnnamed && renderDeviceChoice()}
         {isRegisterInView && (
           <CalibrationRegisterUnit

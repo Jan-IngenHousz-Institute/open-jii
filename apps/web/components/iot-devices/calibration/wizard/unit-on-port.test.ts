@@ -48,6 +48,13 @@ describe("unitOnPort", () => {
     });
   });
 
+  it("says the platform failed to answer once the lookup failed", () => {
+    expect(unitOnPort("a4cf12aa93b0", "ambit", undefined, undefined, true)).toEqual({
+      kind: "failed",
+      serial: "a4cf12aa93b0",
+    });
+  });
+
   describe("a MultispeQ, which reports four bytes of its address", () => {
     it("holds them against the devices whose address starts or ends with them", () => {
       const other = { ...MULTISPEQ, id: "x", serialNumber: "11:22:33:44:55:66" };
@@ -71,6 +78,12 @@ describe("unitOnPort", () => {
     it("claims nothing before the device list has loaded", () => {
       expect(unitOnPort("c2:d3:e4:f5", "multispeq", undefined, undefined)).toMatchObject({
         kind: "unchecked",
+      });
+    });
+
+    it("says the platform failed to answer once the device list failed", () => {
+      expect(unitOnPort("c2:d3:e4:f5", "multispeq", undefined, undefined, true)).toMatchObject({
+        kind: "failed",
       });
     });
 
@@ -112,6 +125,7 @@ describe("offersRegister", () => {
   const withheld: { name: string; unit: UnitOnPort }[] = [
     { name: "a registered unit", unit: { kind: "registered", serial: "S", device: AMBIT } },
     { name: "an unchecked unit", unit: { kind: "unchecked", serial: "S" } },
+    { name: "a unit the platform could not be asked about", unit: { kind: "failed", serial: "S" } },
     { name: "an empty port", unit: { kind: "waiting" } },
     {
       name: "a MultispeQ a device fits",

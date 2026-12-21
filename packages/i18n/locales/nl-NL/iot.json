@@ -257,6 +257,10 @@
         "description": "Probeer een andere zoekterm of statusfilter.",
         "clear": "Filters wissen"
       },
+      "unitLookup": {
+        "failed": "Het platform kon niet worden gevraagd welk apparaat dit exemplaar is.",
+        "retry": "Opnieuw vragen"
+      },
       "bulkDialog": {
         "open": "Bulkregistratie",
         "title": "Apparaten in bulk registreren",

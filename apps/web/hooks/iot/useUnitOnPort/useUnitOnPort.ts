@@ -6,7 +6,8 @@ import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 /**
  * Which registered device the unit on a port is, by the family and serial it reported. Only a
- * MultispeQ, whose four reported bytes no lookup can match, reads the device list.
+ * MultispeQ, whose four reported bytes no lookup can match, reads the device list. `retry` asks
+ * again after the platform failed to answer.
  */
 export function useUnitOnPort(
   reportedSerial: string | undefined,
@@ -19,6 +20,15 @@ export function useUnitOnPort(
   const isAddressPart = family === "multispeq" && hasReported && serial === null;
   const lookup = useIotDeviceLookup(family, isEnabled ? serial : null);
   const fleet = useIotDevices({ enabled: isEnabled && isAddressPart });
+  const hasFailed = lookup.isError || fleet.isError;
 
-  return unitOnPort(reportedSerial, family, lookup.data, fleet.data);
+  // Only the query this unit needs is asked again; the other may be switched off.
+  function retry() {
+    void (isAddressPart ? fleet.refetch() : lookup.refetch());
+  }
+
+  return {
+    unit: unitOnPort(reportedSerial, family, lookup.data, fleet.data, hasFailed),
+    retry,
+  };
 }

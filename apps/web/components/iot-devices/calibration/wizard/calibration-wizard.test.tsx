@@ -2546,6 +2546,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText("iot.calibration.sitting.alreadyDone")).toBeInTheDocument();
     });
 
+    it("says the platform could not be asked about the unit, and asks again", async () => {
+      attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+      server.mount(contract.iot.lookupIotDevice, { status: 500 });
+      renderSitting();
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(await screen.findByText("iot.devices.unitLookup.failed")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+
+      server.mount(contract.iot.lookupIotDevice, { body: { device: REGISTERED } });
+      await userEvent.click(screen.getByRole("button", { name: "iot.devices.unitLookup.retry" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      expect(screen.queryByText("iot.devices.unitLookup.failed")).toBeNull();
+    });
+
     describe("a unit nobody registered", () => {
       const NEW_DEVICE = createIotDevice({
         deviceType: "minipar",

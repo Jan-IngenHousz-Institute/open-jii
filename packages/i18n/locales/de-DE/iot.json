@@ -257,6 +257,10 @@
         "description": "Versuchen Sie einen anderen Suchbegriff oder Statusfilter.",
         "clear": "Filter zurücksetzen"
       },
+      "unitLookup": {
+        "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
+        "retry": "Erneut fragen"
+      },
       "bulkDialog": {
         "open": "Sammelregistrierung",
         "title": "Geräte gesammelt registrieren",

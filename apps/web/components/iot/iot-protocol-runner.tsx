@@ -7,6 +7,7 @@ import {
   registerPrefill,
 } from "~/components/iot-devices/calibration/wizard/unit-on-port";
 import { RegisterIotDeviceDialog } from "~/components/iot-devices/register-iot-device-dialog";
+import { UnitLookupFailed } from "~/components/iot-devices/unit-lookup-failed";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useAutoConnectionType } from "~/hooks/iot/useAutoConnectionType";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
@@ -77,11 +78,18 @@ export function IotProtocolRunner({
   // serial, matched by family and serial as the calibration bench matches it. A unit that may
   // be one the operator can see, or whose lookup failed, is not offered it.
   const reportedSerial = isConnected && deviceInfo ? (deviceInfo.device_id ?? "") : undefined;
-  const onPort = useUnitOnPort(reportedSerial, sensorFamily, { enabled: !mismatch });
-  const isRegisterOffered = sensorFamily !== "mobile" && !mismatch && offersRegister(onPort);
+  const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(reportedSerial, sensorFamily, {
+    enabled: !mismatch,
+  });
+  const isUnitMatched = sensorFamily !== "mobile" && !mismatch;
+  const isRegisterOffered = isUnitMatched && offersRegister(onPort);
+  const isUnitLookupFailed = isUnitMatched && onPort.kind === "failed";
   const prefill = registerPrefill(onPort);
 
   function renderRegisterStitch() {
+    if (isUnitLookupFailed) {
+      return <UnitLookupFailed onRetry={retryUnitLookup} />;
+    }
     if (!isRegisterOffered) {
       return undefined;
     }

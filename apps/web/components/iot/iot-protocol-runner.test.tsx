@@ -659,6 +659,24 @@ describe("IotProtocolRunner", () => {
       expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("SN-IN-HAND");
     });
 
+    it("says the platform could not be asked about the unit, and asks again", async () => {
+      const user = userEvent.setup();
+      mockIsConnected = true;
+      mockDeviceInfo = { device_id: "SN-IN-HAND" };
+      server.mount(contract.iot.lookupIotDevice, { status: 500 });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
+
+      expect(await screen.findByText("iot.devices.unitLookup.failed")).toBeInTheDocument();
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+
+      server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+      await user.click(screen.getByRole("button", { name: "iot.devices.unitLookup.retry" }));
+
+      expect(await screen.findByRole("button", REGISTER)).toBeInTheDocument();
+      expect(screen.queryByText("iot.devices.unitLookup.failed")).not.toBeInTheDocument();
+    });
+
     it("stays quiet when the lookup finds the device", async () => {
       mockIsConnected = true;
       mockDeviceInfo = { device_id: "sn-known" };

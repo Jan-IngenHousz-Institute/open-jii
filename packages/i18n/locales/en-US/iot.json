@@ -257,6 +257,10 @@
         "description": "Try a different search term or status filter.",
         "clear": "Clear filters"
       },
+      "unitLookup": {
+        "failed": "The platform could not be asked which device this unit is.",
+        "retry": "Ask again"
+      },
       "bulkDialog": {
         "open": "Bulk register",
         "title": "Bulk register devices",
