@@ -2,6 +2,7 @@ import { createFlashAction } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, within } from "@/test/test-utils";
+import { formatDateTimeWithYear } from "@/util/date";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -57,13 +58,18 @@ describe("FirmwareFlashList", () => {
   });
 
   it("dates each flash with its year, so a lifetime of flashes stays apart", async () => {
+    const newerStart = "2027-12-01T12:00:00.000Z";
+    const olderStart = "2026-12-01T12:00:00.000Z";
     const [newer, older] = await renderList([
-      createFlashAction({ startedAt: "2027-12-01T12:00:00.000Z" }),
-      createFlashAction({ startedAt: "2026-12-01T12:00:00.000Z" }),
+      createFlashAction({ startedAt: newerStart }),
+      createFlashAction({ startedAt: olderStart }),
     ]);
 
-    expect(within(newer).getByText(/^2027-12-01 \d{2}:\d{2}$/)).toBeInTheDocument();
-    expect(within(older).getByText(/^2026-12-01 \d{2}:\d{2}$/)).toBeInTheDocument();
+    const newerText = formatDateTimeWithYear(newerStart, "en-US");
+    const olderText = formatDateTimeWithYear(olderStart, "en-US");
+    expect(newerText).not.toBe(olderText);
+    expect(within(newer).getByText(newerText)).toBeInTheDocument();
+    expect(within(older).getByText(olderText)).toBeInTheDocument();
   });
 
   it("names the tag of a release candidate that ships the stable version", async () => {
