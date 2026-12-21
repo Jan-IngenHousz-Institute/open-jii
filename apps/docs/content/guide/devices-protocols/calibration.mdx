@@ -151,7 +151,9 @@ both. At the Connect step, a role that names a declared instrument connects only
 to an instrument that answers as that revision, and a role that names a model
 refuses a declared instrument. A procedure can only name instruments declared in
 its own organization; saving one that names another organization's instrument
-is refused.
+is refused. Only members of that organization can choose a declared instrument
+or revision for a role, so someone who can edit the procedure without belonging
+to it can change its steps but not which revision a role names.
 
 A procedure can be run at a bench in another organization. That bench uses the
 revision the procedure names, and the Connect step says which organization

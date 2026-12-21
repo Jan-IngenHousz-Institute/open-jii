@@ -32,9 +32,9 @@ type RevisionRow = typeof benchInstrumentDeclarationRevisions.$inferSelect;
 /** One refusal for a declaration that does not exist and for one the caller may not see. */
 export const DECLARATION_NOT_FOUND_MESSAGE = "Bench instrument declaration not found";
 
-/** One refusal for a revision another organization declared and for one that does not exist. */
+/** One refusal for another organization's revision, one that does not exist, and a non-member. */
 export const RIG_DECLARATION_OUTSIDE_ORGANIZATION_MESSAGE =
-  "A rig role names a declared instrument this calibration's organization cannot read";
+  "A rig role names a declared instrument you cannot choose in this calibration's organization";
 
 const DECLARATION_WITH_REVISION = {
   declaration: benchInstrumentDeclarations,
@@ -266,9 +266,10 @@ export class IotBenchInstrumentDeclarationRepository {
   }
 
   /**
-   * The roles whose revision is not stored for a declaration of the organization, so a rig can
-   * name only instruments its calibration's organization may read. No organization means the
-   * user's personal workspace, as it does for a new calibration.
+   * The roles whose revision the user may not choose: not stored for a declaration of the
+   * organization, or the user is not a member of it. An editor's grant on a calibration can go
+   * to someone outside its organization. No organization means the user's personal workspace,
+   * as it does for a new calibration.
    */
   async rolesOutsideOrganization(
     refs: readonly { role: string; declaration: RigDeclarationRef }[],
@@ -292,6 +293,13 @@ export class IotBenchInstrumentDeclarationRepository {
         .innerJoin(
           benchInstrumentDeclarations,
           eq(benchInstrumentDeclarations.id, benchInstrumentDeclarationRevisions.declarationId),
+        )
+        .innerJoin(
+          organizationMembers,
+          and(
+            eq(organizationMembers.organizationId, benchInstrumentDeclarations.organizationId),
+            eq(organizationMembers.userId, userId),
+          ),
         )
         .where(
           and(

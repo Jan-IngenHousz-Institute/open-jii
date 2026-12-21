@@ -435,7 +435,7 @@ describe("IotCalibrationController", () => {
         .send({ ...DEFINITION_BODY, captureProcedure: naming({ id: declarationId, revision: 1 }) })
         .expect(StatusCodes.BAD_REQUEST);
       expect(refused.text).toContain(
-        "A rig role names a declared instrument this calibration's organization cannot read: lamp",
+        "A rig role names a declared instrument you cannot choose in this calibration's organization: lamp",
       );
 
       const own = await createDefinition({ ...DEFINITION_BODY, organizationId });

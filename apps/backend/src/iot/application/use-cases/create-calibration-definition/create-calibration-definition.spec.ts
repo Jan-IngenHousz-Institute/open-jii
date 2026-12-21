@@ -159,7 +159,24 @@ describe("CreateCalibrationDefinitionUseCase", () => {
       assertFailure(created);
       expect(created.error.statusCode).toBe(400);
       expect(created.error.message).toBe(
-        "A rig role names a declared instrument this calibration's organization cannot read: lamp",
+        "A rig role names a declared instrument you cannot choose in this calibration's organization: lamp",
+      );
+    });
+
+    it("refuses a revision of the calibration's organization to an author outside it", async () => {
+      const organizationId = await testApp.createOrganization("Photosynthesis Lab");
+      const member = await testApp.createTestUser({ name: "Lab Member" });
+      await testApp.addOrganizationMember(organizationId, member, "owner");
+      const declarationId = await declareIn(organizationId, member);
+
+      const created = await useCase.execute(
+        body({ organizationId, captureProcedure: rigNaming({ id: declarationId, revision: 1 }) }),
+        userId,
+      );
+
+      assertFailure(created);
+      expect(created.error.message).toBe(
+        "A rig role names a declared instrument you cannot choose in this calibration's organization: lamp",
       );
     });
 
@@ -173,7 +190,7 @@ describe("CreateCalibrationDefinitionUseCase", () => {
 
       assertFailure(created);
       expect(created.error.message).toBe(
-        "A rig role names a declared instrument this calibration's organization cannot read: lamp",
+        "A rig role names a declared instrument you cannot choose in this calibration's organization: lamp",
       );
     });
   });

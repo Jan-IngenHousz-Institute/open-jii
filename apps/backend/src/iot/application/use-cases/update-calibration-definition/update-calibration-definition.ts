@@ -70,7 +70,11 @@ export class UpdateCalibrationDefinitionUseCase {
     );
   }
 
-  /** A rig names only declared instruments of the calibration's own organization. */
+  /**
+   * A rig names only declared instruments of the calibration's own organization, chosen by its
+   * members. A revision the stored rig already names passes, so an editor outside the
+   * organization can still change the steps.
+   */
   private async refuseOutsideOrganization(
     definitionId: string,
     refs: ReturnType<typeof rigDeclarationRefs>,
@@ -84,8 +88,18 @@ export class UpdateCalibrationDefinitionUseCase {
       return AppError.notFound("Calibration definition not found");
     }
 
+    const stored = rigDeclarationRefs(existing.value.captureProcedure);
+    const added = refs.filter(
+      ({ declaration }) =>
+        !stored.some(
+          (named) =>
+            named.declaration.id === declaration.id &&
+            named.declaration.revision === declaration.revision,
+        ),
+    );
+
     const outside = await this.declarationRepository.rolesOutsideOrganization(
-      refs,
+      added,
       existing.value.organizationId,
       userId,
     );
