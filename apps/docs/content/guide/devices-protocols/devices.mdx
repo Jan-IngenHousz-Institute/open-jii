@@ -106,10 +106,13 @@ A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up.
 wizard asks **Which device is this?** and, under the list, offers to register it with
 the family filled in and the serial left for you to type.
 
-A MultispeQ reports four bytes of its address, so the wizard lists your MultispeQs to
-pick from, and offers **Register this unit** only when none of them has an address that
-starts or ends with those four bytes. The dialog then names the four bytes, asks for
-the full address and refuses one that neither starts nor ends with them.
+A MultispeQ reports four bytes of its address, which are not enough to name it on
+their own. The wizard lists the MultispeQs whose address starts or ends with those four
+bytes and asks which one it is; when only one does, it is already selected, and
+**Next** confirms it. The run carries the four bytes, and the platform checks them
+against the device you confirmed. When no MultispeQ fits, the wizard offers **Register this
+unit**. The dialog then names the four bytes, asks for the full address and refuses one
+that neither starts nor ends with them.
 
 A protocol's **Connect & Test** panel does the same: a connected unit that matches no
 device you can see offers **Register this device**, and you stay on the protocol to keep

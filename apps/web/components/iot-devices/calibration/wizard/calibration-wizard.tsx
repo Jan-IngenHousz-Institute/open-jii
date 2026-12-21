@@ -254,7 +254,11 @@ export function CalibrationWizard({
     capture.connection === undefined ? undefined : (capture.connection.identity.deviceId ?? "");
   const onPort = useUnitOnPort(portSerial, family, { enabled: isSitting });
   const resolved = onPort.kind === "registered" ? onPort.device.id : null;
-  const runDeviceId = deviceId ?? resolved ?? chosenDeviceId;
+  // One device whose address holds a MultispeQ's four bytes is offered ready to confirm with
+  // Next; the bytes alone never decide.
+  const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0].id : null;
+  const pickedDeviceId = chosenDeviceId ?? soleFit;
+  const runDeviceId = deviceId ?? resolved ?? pickedDeviceId;
   /** The port said nothing that names it, so the operator names it from the fleet. */
   const isUnitUnnamed =
     isSitting &&
@@ -333,7 +337,11 @@ export function CalibrationWizard({
     canWriteCalibration(writableFamily, applied.blocks);
   // Only the unit that answered its own name is named in the record; a family that reports
   // none leaves the field out rather than claiming the platform's serial as the device's.
-  const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : undefined;
+  // A MultispeQ confirmed by hand sends the bytes it reported, so the server holds them to the
+  // chosen device's address.
+  const confirmedPart =
+    isSitting && onPort.kind === "partial" && runDeviceId !== null ? onPort.reported : undefined;
+  const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : confirmedPart;
   // The approved calibration belongs to one device, however it was named: by the page, by
   // the port or by hand at a bench. Only that device's unit may take it.
   const appliedDevice = isSitting
@@ -729,7 +737,10 @@ export function CalibrationWizard({
   }
 
   function renderDeviceChoice() {
-    const candidates = fleet.data?.filter((device) => device.deviceType === family);
+    const candidates =
+      onPort.kind === "partial"
+        ? onPort.fits
+        : fleet.data?.filter((device) => device.deviceType === family);
     const hint =
       onPort.kind === "partial"
         ? t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported })
@@ -745,7 +756,7 @@ export function CalibrationWizard({
           devices={candidates}
           isLoading={fleet.isLoading}
           isError={fleet.isError}
-          selectedId={chosenDeviceId}
+          selectedId={pickedDeviceId}
           onSelect={setChosenDeviceId}
         />
       </div>

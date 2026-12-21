@@ -2683,5 +2683,87 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(lookup.called).toBe(false);
       });
     });
+
+    describe("a MultispeQ, which reports four bytes of its address", () => {
+      const FIT = createIotDevice({
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        name: "Bench MultispeQ",
+      });
+      const OTHER = createIotDevice({
+        deviceType: "multispeq",
+        serialNumber: "11:22:33:44:55:66",
+        name: "Field MultispeQ",
+      });
+
+      function renderMultispeqSitting(fleet: (typeof FIT)[]) {
+        server.mount(contract.iot.listIotDevices, { body: fleet });
+        const console = miniparConsole([420, 150, 8.33]);
+        const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+        driver.initialize(console.transport);
+        mountConnections({
+          connections: [
+            {
+              id: "conn-1",
+              label: "MultispeQ",
+              family: "multispeq",
+              identity: { family: "multispeq", deviceId: "a0:b1:c2:d3", raw: {} },
+              driver,
+            },
+          ],
+        });
+        render(<CalibrationWizard family="multispeq" onClose={vi.fn()} />);
+      }
+
+      async function openConnect() {
+        await userEvent.click(await screen.findByRole("radio"));
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await screen.findByText("iot.calibration.connect.connected");
+      }
+
+      it("offers the one device whose address holds them for Next to confirm, and sends them with the run", async () => {
+        const createRun = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: FIT.id, definitionId: DEFINITION_ID }),
+        });
+        renderMultispeqSitting([FIT, OTHER]);
+        await openConnect();
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.whichDevicePartHint"),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: /Bench MultispeQ/ })).toBeChecked();
+        expect(screen.queryByText("Field MultispeQ")).toBeNull();
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.sitting.register" }),
+        ).toBeNull();
+
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await answerThreePoints();
+
+        await waitFor(() => {
+          expect(createRun.params.deviceId).toBe(FIT.id);
+        });
+        expect(createRun.body).toMatchObject({ reportedSerial: "a0:b1:c2:d3" });
+      });
+
+      it("leaves the choice to the operator when two addresses hold them", async () => {
+        const twin = createIotDevice({
+          deviceType: "multispeq",
+          serialNumber: "FF:FF:A0:B1:C2:D3",
+          name: "Twin MultispeQ",
+        });
+        renderMultispeqSitting([FIT, twin, OTHER]);
+        await openConnect();
+
+        expect(await screen.findByRole("radio", { name: /Twin MultispeQ/ })).not.toBeChecked();
+        expect(screen.getByRole("radio", { name: /Bench MultispeQ/ })).not.toBeChecked();
+        expect(screen.queryByText("Field MultispeQ")).toBeNull();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      });
+    });
   });
 });

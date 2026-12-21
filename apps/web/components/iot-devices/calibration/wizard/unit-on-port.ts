@@ -9,16 +9,16 @@ interface RegisteredDevice {
   deviceType: string;
 }
 
-export type UnitOnPort =
+export type UnitOnPort<Device extends RegisteredDevice = RegisteredDevice> =
   | { kind: "waiting" }
   | { kind: "unnamed" }
   // A MultispeQ reports four bytes of its address, which no whole serial equals, so it is
   // held against the devices whose address starts or ends with them.
-  | { kind: "partial"; reported: string; fits: RegisteredDevice[] }
+  | { kind: "partial"; reported: string; fits: Device[] }
   // The platform has not answered yet, or failed to, so nothing is claimed about the unit.
   | { kind: "unchecked"; serial: string }
   | { kind: "unregistered"; serial: string }
-  | { kind: "registered"; serial: string; device: RegisteredDevice };
+  | { kind: "registered"; serial: string; device: Device };
 
 /** What the Register device dialog starts from for a unit nobody registered. */
 export interface RegisterPrefill {
@@ -41,12 +41,12 @@ export function lookupSerial(reportedSerial: string | undefined, family: SensorF
   return isWhole ? serial : null;
 }
 
-export function unitOnPort(
+export function unitOnPort<Device extends RegisteredDevice>(
   reportedSerial: string | undefined,
   family: SensorFamily,
-  lookup: { device: RegisteredDevice | null } | undefined,
-  fleet: RegisteredDevice[] | undefined,
-): UnitOnPort {
+  lookup: { device: Device | null } | undefined,
+  fleet: Device[] | undefined,
+): UnitOnPort<Device> {
   if (reportedSerial === undefined) {
     return { kind: "waiting" };
   }
