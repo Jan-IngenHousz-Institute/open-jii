@@ -63,7 +63,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.507.0",
     "next": "catalog:",
-    "papaparse": "^5.5.2",
+    "papaparse": "^5.7.1",
     "posthog-js": "catalog:",
     "posthog-node": "catalog:",
     "react": "catalog:react19",
