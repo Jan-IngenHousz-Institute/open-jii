@@ -19,7 +19,7 @@ Both pipelines shared one cluster policy that put every node on `r5d.large`, a t
 
 | Pipeline | Driver, on-demand | Workers, spot with fallback                    | Edition |
 | -------- | ----------------- | ---------------------------------------------- | ------- |
-| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 2 to 6 in production   | CORE    |
+| Centrum  | `r7i.xlarge`      | `r6id.large`, 1 in dev, 4 in production        | CORE    |
 | Macro    | `m7i.xlarge`      | `r5a.large` in dev, `m5a.xlarge` in production | CORE    |
 
 Each pipeline has its own cluster policy, which pins these types.
