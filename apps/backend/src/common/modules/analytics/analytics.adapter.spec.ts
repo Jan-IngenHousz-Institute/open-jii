@@ -12,6 +12,8 @@ describe("AnalyticsAdapter", () => {
   let adapter: AnalyticsAdapter;
   let flagsService: FlagsService;
   let authorizationService: AuthorizationService;
+  // Whatever ENVIRONMENT_PREFIX the run picks up, from CI or a developer's .env.
+  let environment: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -22,6 +24,7 @@ describe("AnalyticsAdapter", () => {
     adapter = testApp.module.get(AnalyticsAdapter);
     flagsService = testApp.module.get(FlagsService);
     authorizationService = testApp.module.get(AuthorizationService);
+    environment = testApp.module.get(AnalyticsConfigService).environment;
     vi.spyOn(flagsService, "isInitialized").mockReturnValue(true);
   });
 
@@ -63,7 +66,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.EXPERIMENT_DELETION, email, {
         email,
         organization_ids: [firstOrgId, secondOrgId].sort().join(","),
-        environment: "local",
+        environment,
       });
     });
 
@@ -77,7 +80,7 @@ describe("AnalyticsAdapter", () => {
 
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.MACRO_DELETION, userId, {
         organization_ids: "",
-        environment: "local",
+        environment,
       });
     });
 
@@ -100,7 +103,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.EXPERIMENT_DELETION, email, {
         email,
         organization_ids: "",
-        environment: "local",
+        environment,
       });
     });
 
@@ -120,7 +123,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenLastCalledWith(FEATURE_FLAGS.MACRO_DELETION, email, {
         email,
         organization_ids: orgId,
-        environment: "local",
+        environment,
       });
     });
 
