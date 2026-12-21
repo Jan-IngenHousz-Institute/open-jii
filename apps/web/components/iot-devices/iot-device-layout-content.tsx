@@ -11,6 +11,7 @@ import { useTranslation } from "@repo/i18n";
 
 import { ConnectivityDot } from "./device-connectivity";
 import { DeviceHeaderActions } from "./device-header-actions";
+import { familyHoldsCredentials } from "./device-next-action";
 import { IotDeviceDetailTabs } from "./iot-device-detail-tabs";
 import { IotDeviceStatusBadge } from "./iot-device-status-badge";
 
@@ -72,6 +73,7 @@ export function IotDeviceLayoutContent({
         canLeave={device.capabilities.canLeave}
         canManage={device.capabilities.canManage}
         isMobileFamily={device.deviceType === "mobile"}
+        holdsCredentials={familyHoldsCredentials(device.deviceType)}
         hasManagedFirmware={hasManagedFirmware(device.deviceType)}
         actions={<DeviceHeaderActions device={device} />}
       >
