@@ -60,4 +60,35 @@ describe("CalibrationLayoutContent", () => {
 
     expect(screen.queryByText("autosave.saved")).toBeNull();
   });
+
+  it("marks a private calibration Private beside its name", () => {
+    const definition = createCalibrationDefinitionDetail({ visibility: "private" });
+
+    render(
+      <CalibrationLayoutContent
+        definitionId={definition.id}
+        definition={definition}
+        showTabs={false}
+      >
+        <p>body</p>
+      </CalibrationLayoutContent>,
+    );
+
+    expect(screen.getByText("resourceVisibility.privateStatus")).toBeInTheDocument();
+  });
+
+  it("gives its author a Collaborators tab at the calibration's own route", () => {
+    const definition = createCalibrationDefinitionDetail({ visibility: "private" });
+
+    render(
+      <CalibrationLayoutContent definitionId={definition.id} definition={definition}>
+        <p>body</p>
+      </CalibrationLayoutContent>,
+    );
+
+    expect(screen.getByRole("tab", { name: "sharing.collaboratorsTab" })).toHaveAttribute(
+      "href",
+      `/en-US/platform/calibrations/${definition.id}/collaborators`,
+    );
+  });
 });

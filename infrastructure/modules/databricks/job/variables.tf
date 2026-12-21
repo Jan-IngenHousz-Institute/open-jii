@@ -53,6 +53,16 @@ variable "tasks" {
     data_security_mode = optional(string)
     single_user_name   = optional(string)
     policy_id          = optional(string)
+    # Left null, the job keeps the workspace defaults, which a policy that fixes these rejects on the
+    # job's next update
+    aws_attributes = optional(object({
+      availability           = string
+      first_on_demand        = number
+      zone_id                = string
+      spot_bid_price_percent = number
+    }))
+    # Wheel paths installed on the task's cluster; serverless tasks take environments instead
+    libraries = optional(list(string), [])
 
     # Spark configurations for this task
     spark_conf = optional(map(string), {})

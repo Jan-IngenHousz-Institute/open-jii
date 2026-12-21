@@ -90,6 +90,16 @@ resource "databricks_job" "this" {
 
           policy_id = task.value.policy_id
 
+          dynamic "aws_attributes" {
+            for_each = task.value.aws_attributes != null ? [task.value.aws_attributes] : []
+            content {
+              availability           = aws_attributes.value.availability
+              first_on_demand        = aws_attributes.value.first_on_demand
+              zone_id                = aws_attributes.value.zone_id
+              spot_bid_price_percent = aws_attributes.value.spot_bid_price_percent
+            }
+          }
+
           # Merge global spark configs with task-specific configs, with task configs taking precedence
           spark_conf = merge(
             # Base configuration for single node if applicable
@@ -99,6 +109,13 @@ resource "databricks_job" "this" {
             } : {},
             var.spark_conf,
           )
+        }
+      }
+
+      dynamic "library" {
+        for_each = task.value.libraries
+        content {
+          whl = library.value
         }
       }
 
@@ -244,14 +261,15 @@ resource "databricks_job" "this" {
   }
 }
 
-# Grant job permissions to principals if provided
+# Single authoritative resource: each apply PUTs the full ACL, so splitting
+# across `count` would let resources clobber each other's grants.
 resource "databricks_permissions" "job" {
-  count    = length(var.permissions)
+  count    = length(var.permissions) > 0 ? 1 : 0
   provider = databricks.workspace
   job_id   = databricks_job.this.id
 
   dynamic "access_control" {
-    for_each = [var.permissions[count.index]]
+    for_each = var.permissions
     content {
       service_principal_name = access_control.value.principal_application_id
       permission_level       = access_control.value.permission_level
