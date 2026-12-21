@@ -27,9 +27,9 @@ async function sha256(data: Uint8Array<ArrayBuffer>) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function manifestJson() {
+async function manifestJson(released: typeof RELEASE_FILES) {
   const flash = await Promise.all(
-    Object.entries(RELEASE_FILES).map(async ([file, { offset, data }]) => ({
+    Object.entries(released).map(async ([file, { offset, data }]) => ({
       file,
       offset,
       size: data.length,
@@ -93,14 +93,21 @@ class FakeAmbitBootloader implements FlashBootloader {
 }
 
 interface Session {
+  /** The images the manifest lists, when they differ from the ones downloaded. */
+  released?: typeof RELEASE_FILES;
   bootloader?: FakeAmbitBootloader;
   files?: typeof RELEASE_FILES;
   report?: RestartReport;
 }
 
-async function flashOnce({ bootloader, files = RELEASE_FILES, report }: Session = {}) {
+async function flashOnce({
+  bootloader,
+  files = RELEASE_FILES,
+  released = RELEASE_FILES,
+  report,
+}: Session = {}) {
   const unit = bootloader ?? new FakeAmbitBootloader(PARTITION_TABLE);
-  const manifest = AmbitManifest.parse(await manifestJson());
+  const manifest = AmbitManifest.parse(await manifestJson(released));
   const record: string[] = [];
   const finished: BenchFlashResult[] = [];
   const stages: BenchFlashStage[] = [];
@@ -227,6 +234,22 @@ describe("BenchFlash", () => {
       code: "RELEASE_DOWNLOAD_FAILED",
       values: { file: "boot_app0.bin" },
     });
+  });
+
+  it("refuses a release whose partition table would reach the settings partition", async () => {
+    const files = {
+      ...RELEASE_FILES,
+      "partitions.bin": { offset: "0x8000", data: new Uint8Array(0x1001).fill(0xaa) },
+    };
+
+    const { result, unit } = await flashOnce({ files, released: files });
+
+    expect(failureOf(result)).toEqual({
+      step: "download",
+      code: "RELEASE_LAYOUT_REFUSED",
+      values: {},
+    });
+    expect(unit.calls).toEqual([]);
   });
 
   it("refuses a unit with another chip", async () => {
