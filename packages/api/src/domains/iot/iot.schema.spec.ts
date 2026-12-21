@@ -19,6 +19,8 @@ import {
   zEnsureMobileDeviceBody,
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
+  isMultispeqAddress,
+  multispeqAddressHolds,
 } from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
@@ -136,6 +138,56 @@ describe("Iot Schema", () => {
 
     it("rejects an empty name when provided", () => {
       expect(zRegisterIotDeviceBody.safeParse({ ...validBody, name: "" }).success).toBe(false);
+    });
+  });
+
+  describe("a MultispeQ's serial", () => {
+    it("registers a MultispeQ under its full Bluetooth address, with or without separators", () => {
+      for (const serialNumber of ["A0:B1:C2:D3:E4:F5", "a0-b1-c2-d3-e4-f5", "a0b1c2d3e4f5"]) {
+        expect(
+          zRegisterIotDeviceBody.safeParse({ serialNumber, deviceType: "multispeq" }).success,
+        ).toBe(true);
+      }
+    });
+
+    it("refuses the four bytes a MultispeQ reports, or anything that is not six bytes", () => {
+      for (const serialNumber of ["aa:bb:cc:dd", "A0:B1:C2:D3:E4:F5:06", "MSQ-0001"]) {
+        const result = zRegisterIotDeviceBody.safeParse({ serialNumber, deviceType: "multispeq" });
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]?.path).toEqual(["serialNumber"]);
+      }
+    });
+
+    it("leaves every other family's serial alone", () => {
+      expect(
+        zRegisterIotDeviceBody.safeParse({ serialNumber: "aa:bb:cc:dd", deviceType: "minipar" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("refuses each bulk MultispeQ row that is not a full address, and names the row", () => {
+      const result = zBulkRegisterIotDevicesBody.safeParse({
+        deviceType: "multispeq",
+        devices: [{ serialNumber: "A0:B1:C2:D3:E4:F5" }, { serialNumber: "aa:bb:cc:dd" }],
+      });
+
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+        ["devices", 1, "serialNumber"],
+      ]);
+    });
+
+    it("tells a full address apart from four bytes", () => {
+      expect(isMultispeqAddress("A0:B1:C2:D3:E4:F5")).toBe(true);
+      expect(isMultispeqAddress("aa:bb:cc:dd")).toBe(false);
+      expect(isMultispeqAddress("G0:B1:C2:D3:E4:F5")).toBe(false);
+    });
+
+    it("finds the reported four bytes at either end of the address, and nowhere else", () => {
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "a0:b1:c2:d3")).toBe(true);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "C2:D3:E4:F5")).toBe(true);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "b1:c2:d3:e4")).toBe(false);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "a0:b1")).toBe(false);
     });
   });
 
