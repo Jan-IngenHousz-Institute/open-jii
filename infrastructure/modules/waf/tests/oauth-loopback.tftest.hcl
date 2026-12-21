@@ -20,7 +20,7 @@ run "no_exception_by_default" {
 
   assert {
     condition     = alltrue([for rule in aws_wafv2_web_acl.main.rule : rule.name != "BlockMetadataQuery"])
-    error_message = "Only the backend serving desktop authorization needs a label rule."
+    error_message = "No desktop metadata rule should be installed by default."
   }
 }
 
@@ -141,5 +141,86 @@ run "restore_the_metadata_block_before_any_allow" {
       ])
     ])
     error_message = "Both desktop PKCE queries should qualify, but every altered query should retain the block."
+  }
+}
+
+run "web_continuation" {
+  command = plan
+  variables {
+    service_name                     = "opennext"
+    oauth_loopback_api_domain        = "api.dev.example.org"
+    count_generic_rfi_query_and_body = true
+    allow_page_regeneration          = true
+    enable_bot_control               = true
+    managed_rules_excluded_paths     = ["/ingest"]
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_wafv2_web_acl.main.rule : rule.priority == 2 && length(rule.action[0].block) == 1 &&
+      rule.statement[0].and_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments" &&
+      length(rule.statement[0].and_statement[0].statement) == 3 &&
+      alltrue([
+        for i, method in ["GET", "POST"] : one([
+          for match in rule.statement[0].and_statement[0].statement[i + 1].not_statement[0].statement[0].and_statement :
+          match.statement[0].byte_match_statement[0].search_string == method &&
+          length(match.statement[0].byte_match_statement[0].field_to_match[0].method) == 1 &&
+          length(match.statement[1].regex_match_statement[0].field_to_match[0].uri_path) == 1 &&
+          match.statement[1].regex_match_statement[0].regex_string == local.oauth_routes[method] &&
+          toset([for item in slice(match.statement, 2, length(match.statement)) : item.regex_match_statement[0].regex_string
+            if length(item.regex_match_statement[0].field_to_match[0].query_string) == 1
+          ]) == toset(local.oauth_continuation)
+        ])
+      ]) if rule.name == "BlockMetadataQuery"
+    ])
+    error_message = "Both web routes must retain the block except on a complete continuation."
+  }
+
+  assert {
+    condition = alltrue([
+      for path in ["/login", "/en-US/login", "/de-DE/login", "/oauth/consent", "/en-US/oauth/consent", "/de-DE/oauth/consent"] :
+      can(regex(local.oauth_routes.GET, path)) &&
+      can(regex(local.oauth_routes.POST, path)) == contains(["/en-US/oauth/consent", "/de-DE/oauth/consent"], path)
+      ]) && alltrue(flatten([
+        for path in ["/", "/platform", "/login/other", "/en-US/oauth/consent/extra", "/api/v1/auth/oauth2/authorize"] :
+        [for pattern in local.oauth_routes : !can(regex(pattern, path))]
+    ]))
+    error_message = "Allow the locale redirect, the login and consent pages, and the localized consent action only."
+  }
+
+  assert {
+    condition = alltrue([
+      for query in [
+        for prompt in [false, true] : join("&", concat([
+          "response_type=code",
+          "redirect_uri=http%3A%2F%2F${prompt ? "localhost" : "127.0.0.1"}%3A43210%2Fcallback",
+          "scope=openjii%3Aread+offline_access", "state=example-1",
+          "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
+          ], prompt ? ["prompt=consent"] : [], [
+          "code_challenge=${format("%043d", 1)}", "code_challenge_method=S256",
+          "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp", "exp=1800000600", "ba_iat=1800000000000",
+          "ba_param=ba_iat", "ba_param=ba_param", "ba_param=client_id", "ba_param=code_challenge",
+          "ba_param=code_challenge_method", "ba_param=exp",
+          ], prompt ? ["ba_param=prompt"] : [], [
+          "ba_param=redirect_uri", "ba_param=resource", "ba_param=response_type", "ba_param=scope", "ba_param=state",
+          "sig=%2B${format("%041d", 2)}%2F%3D"
+        ]))
+      ] :
+      alltrue([for pattern in local.oauth_query_patterns : length(pattern) <= 200 && can(regex(pattern, query))]) &&
+      alltrue([
+        for invalid in [
+          replace(query, "sig=", "other="),
+          replace(query, "ba_param=redirect_uri&", ""),
+          replace(query, "state=example-1", "state=a&extra=b"),
+          replace(query, "43210", "0"),
+          replace(query, "%2Fcallback", "%2Fother"),
+          replace(query, "/127\\.0\\.0\\.1|localhost/", "other.example"),
+          replace(query, "api.dev.example.org", "api.example.org"),
+          replace(query, "S256", "plain"),
+          "${query}&extra=value",
+        ] : !alltrue([for pattern in local.oauth_query_patterns : can(regex(pattern, invalid))])
+      ])
+    ])
+    error_message = "Require the full provider query and its matching parameter names, with or without a consent prompt."
   }
 }
