@@ -10,7 +10,13 @@ import {
   MiniParReference,
 } from "@repo/iot";
 
-import { miniParReferencePort, referencePort, supplyPort, unknownPort } from "./bench-ports";
+import {
+  REFERENCE_MAC,
+  miniParReferencePort,
+  referencePort,
+  supplyPort,
+  unknownPort,
+} from "./bench-ports";
 import type { RigRole, RigRoleStatus } from "./useCalibrationRig";
 import { useCalibrationRig } from "./useCalibrationRig";
 
@@ -588,6 +594,24 @@ describe("useCalibrationRig", () => {
         model: REFERENCE_MODEL,
         identityLine: "MiniPAR,1.1,1.05 | Par_REF",
         acceptedByOperator: false,
+        serial: REFERENCE_MAC,
+      });
+    });
+
+    it("records no serial for a reference whose firmware does not report one", async () => {
+      const port = miniParReferencePort("Par_REF", null);
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toMatchObject({ kind: "connected" });
+      expect(result.current.instruments).toContainEqual({
+        role: "par_ref",
+        connected: true,
+        model: REFERENCE_MODEL,
+        identityLine: "MiniPAR,1.1,1.05 | Par_REF",
+        acceptedByOperator: false,
         serial: undefined,
       });
     });
@@ -618,7 +642,7 @@ describe("useCalibrationRig", () => {
         model: REFERENCE_MODEL,
         identityLine: "MiniPAR,1.1,1.05 | NoName",
         acceptedByOperator: true,
-        serial: undefined,
+        serial: REFERENCE_MAC,
       });
       expect(port.sent.filter(isRename)).toEqual([]);
     });
