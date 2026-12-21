@@ -1,10 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { REASON_CODES, isReasonCode, zUnitMismatchDetails } from "./errors.ts";
+import {
+  REASON_CODES,
+  isReasonCode,
+  zFlashAlreadyFinishedDetails,
+  zNoFirmwareForFamilyDetails,
+  zReasonCode,
+  zUnitMismatchDetails,
+} from "./errors.ts";
 
 describe("REASON_CODES", () => {
-  it("lists UNIT_MISMATCH with its values schema", () => {
+  it("lists every code with its values schema", () => {
+    expect(Object.keys(REASON_CODES)).toEqual([
+      "UNIT_MISMATCH",
+      "NO_FIRMWARE_FOR_FAMILY",
+      "FLASH_ALREADY_FINISHED",
+    ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+    expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
+    expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
+  });
+});
+
+describe("zReasonCode", () => {
+  it("accepts exactly the listed codes", () => {
+    expect(zReasonCode.options).toEqual(Object.keys(REASON_CODES));
+    expect(zReasonCode.safeParse("BAD_REQUEST").success).toBe(false);
   });
 });
 
