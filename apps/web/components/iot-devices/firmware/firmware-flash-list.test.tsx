@@ -56,6 +56,16 @@ describe("FirmwareFlashList", () => {
     expect(within(row).queryByText(/flashes\.release/)).not.toBeInTheDocument();
   });
 
+  it("dates each flash with its year, so a lifetime of flashes stays apart", async () => {
+    const [newer, older] = await renderList([
+      createFlashAction({ startedAt: "2027-12-01T12:00:00.000Z" }),
+      createFlashAction({ startedAt: "2026-12-01T12:00:00.000Z" }),
+    ]);
+
+    expect(within(newer).getByText(/^2027-12-01 \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(within(older).getByText(/^2026-12-01 \d{2}:\d{2}$/)).toBeInTheDocument();
+  });
+
   it("names the tag of a release candidate that ships the stable version", async () => {
     await renderList([createFlashAction({ written: { tag: "v1.4.0-rc.3", version: "1.4.0" } })]);
 
