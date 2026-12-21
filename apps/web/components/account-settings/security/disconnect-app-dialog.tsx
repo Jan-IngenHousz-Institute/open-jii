@@ -36,7 +36,7 @@ export function DisconnectAppDialog({
   const cancel = useRef<HTMLButtonElement>(null);
   const { disconnect, isPending, error, reset } = useDeleteConnectedApp(id);
   const label = t("connectedApps.disconnectNamed", {
-    name: `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`,
+    name: `\u2068${name}\u2069`,
     date,
   });
 

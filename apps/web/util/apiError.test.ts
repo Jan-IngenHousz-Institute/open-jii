@@ -1,7 +1,14 @@
+import { renderHook } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { describe, it, expect } from "vitest";
 
-import { parseApiError } from "./apiError";
+import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import { useTranslation } from "@repo/i18n";
+import deCommon from "@repo/i18n/locales/de-DE/common.json";
+import enCommon from "@repo/i18n/locales/en-US/common.json";
+import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
+
+import { describeApiError, parseApiError } from "./apiError";
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -13,6 +20,25 @@ describe("parseApiError", () => {
       message: "Experiment not found",
       code: "EXPERIMENT_NOT_FOUND",
     });
+  });
+
+  it("returns the values beside the code on an ORPCError that carries them", () => {
+    const details = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
+    const error = new ORPCError("BAD_REQUEST", {
+      message: "Wrong unit",
+      data: { code: "UNIT_MISMATCH", details },
+    });
+
+    expect(parseApiError(error)).toEqual({ message: "Wrong unit", code: "UNIT_MISMATCH", details });
+  });
+
+  it("returns no values on an ORPCError that carries none", () => {
+    const error = new ORPCError("NOT_FOUND", {
+      message: "Experiment not found",
+      data: { code: "EXPERIMENT_NOT_FOUND" },
+    });
+
+    expect(parseApiError(error)?.details).toBeUndefined();
   });
 
   it("returns an undefined code when the ORPCError data carries no app code", () => {
@@ -79,4 +105,60 @@ it("surfaces public protocol paths without relying on development details", () =
     data: { code: "PROTOCOL_INVALID", issues: [{ path: "/0/pulses", rule: "multispeq.schema" }] },
   });
   expect(parseApiError(err)?.message).toBe("Invalid protocol · /0/pulses");
+});
+
+describe("describeApiError", () => {
+  const serials = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
+
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  function refusal(code: string, details?: unknown) {
+    return new ORPCError("BAD_REQUEST", {
+      message: "Wrong unit",
+      data: { code, details },
+    });
+  }
+
+  it("reads a listed code with values that parse as the code's sentence", () => {
+    expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate())).toEqual({
+      kind: "reason",
+      text: "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1",
+    });
+  });
+
+  it("reads a listed code whose values do not parse as the server's message", () => {
+    const error = refusal("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:AA:93:B0" });
+
+    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+  });
+
+  it("reads an unlisted code as the server's message", () => {
+    const error = refusal("EXPERIMENT_INVALID_STATE", serials);
+
+    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+  });
+
+  it("reads an error that is not from the API as its own message", () => {
+    expect(describeApiError(new Error("Port closed"), translate())).toEqual({
+      kind: "message",
+      text: "Port closed",
+    });
+  });
+});
+
+describe("reason code sentences", () => {
+  const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
+
+  // nl-NL is switched off in the i18n config but its bundles are kept complete.
+  it.each(Object.entries(bundles))("has a sentence for every listed code in %s", (_, bundle) => {
+    for (const code of Object.keys(REASON_CODES).filter(isReasonCode)) {
+      const sentence = bundle.errors.reason[code];
+
+      for (const field of Object.keys(REASON_CODES[code].shape)) {
+        expect(sentence).toContain(`{{${field}}}`);
+      }
+    }
+  });
 });

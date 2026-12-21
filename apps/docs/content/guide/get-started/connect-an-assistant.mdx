@@ -1,0 +1,111 @@
+---
+title: "Connect an assistant"
+description: "Set up basic read access to openJII in Codex CLI, Antigravity CLI, Claude Code or VS Code. Check the connection and disconnect the app."
+---
+
+If your openJII site allows external apps, you can connect an assistant through
+the Model Context Protocol (MCP). You need an openJII account and an app you
+trust. You don't need an API key.
+
+**Basic read access includes private data.** The app and its provider can receive
+measurements from experiments you can open, your name and email address, and
+other [account details](/guide/get-started/create-account#approve-an-app-connection).
+
+## Choose one app
+
+Use a new connection. If you already have one, check its permissions in
+[Connected apps](/guide/get-started/account-security-api-keys#connected-apps)
+before you continue. Approving again can change those permissions.
+
+### Codex CLI
+
+```bash
+codex mcp add openjii --url https://api.openjii.org/mcp --oauth-client-registration cimd
+```
+
+If [Codex](https://developers.openai.com/codex/mcp/) adds the server without
+starting sign-in, run this separately.
+
+```bash
+codex mcp login openjii --oauth-client-registration cimd --scopes openjii:read
+```
+
+The `cimd` option tells Codex to use its client metadata document for this
+sign-in only. It grants no extra API permissions.
+
+### Antigravity CLI
+
+```bash
+agy mcp add --type http openjii https://api.openjii.org/mcp
+```
+
+Start `agy` and enter `/mcp`. In the
+[server list](https://antigravity.google/docs/mcp/?tab=cli), select **openjii**
+marked **Auth Needed**, press **Enter** and choose **Authenticate**.
+If prompted for a one-time code, enter it only at the sign-in prompt in the
+same local terminal where you started sign-in, never in the assistant chat.
+
+### Claude Code
+
+Run both commands from the same directory in an interactive terminal.
+[Claude Code](https://code.claude.com/docs/en/mcp) saves this connection for
+that project.
+
+```bash
+claude mcp add --transport http openjii https://api.openjii.org/mcp
+claude mcp login openjii
+```
+
+### VS Code
+
+With Copilot selected, open the Command Palette and run **MCP: Add Server**.
+Choose **HTTP** and paste this address.
+
+```text
+https://api.openjii.org/mcp
+```
+
+Name the server `openjii`. Choose **Global → Copilot Global** to use it across
+your workspaces. Review the [server trust request](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+and follow the sign-in prompt.
+
+## Approve basic reads
+
+Sign in to openJII in your browser. Check the account, app and return address.
+For basic access, leave **Allow API reads** and **Allow API changes** unchecked
+if they appear. If the details match what you expect, select **Approve** and
+return to your app. Otherwise, select **Decline**.
+
+Extra API permissions appear only when the app is registered for them and
+requests them. You choose whether to grant them. The site must also enable
+changes before an app can make them.
+
+## Check the connection
+
+Enter `/mcp` in Codex, Antigravity or Claude Code. In VS Code, run
+**Chat: Open Customizations** and select **Tools**. Look for `find_operation`
+under `openjii`.
+
+To check that the server responds without reading a workbook, you can give
+your assistant this prompt in an empty workspace.
+
+```text
+Use only openjii's find_operation with {"query":"workbooks.getWorkbook"}.
+Return only the matching operation name. Do not fetch a workbook or call any other tool.
+```
+
+Check the tool call in the app. It should show `find_operation` returning
+`workbooks.getWorkbook`. Decline any request to run another tool.
+
+## Disconnect
+
+To stop access, go to **Account → Security → Connected apps** in openJII.
+Check the app name and date, choose **Disconnect** and confirm. Basic reads
+can continue for up to 15 minutes after you disconnect.
+
+## If sign-in stops
+
+If the browser never opens, shows **403 Forbidden** or fails to return to the
+app, stop there. Tell support which app and version you used, the time and
+time zone, the step that failed and any HTTP status. Keep browser addresses,
+sign-in codes, credentials and screenshots of the sign-in page private.

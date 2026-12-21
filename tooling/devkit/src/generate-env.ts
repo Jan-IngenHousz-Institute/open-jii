@@ -7,6 +7,7 @@ import type { EnvTarget } from "./env-manifest.ts";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 
 const localNotes = new Map([
+  ["AGENT_WRITES_ENABLED", 'Agent writes are off unless this is exactly "true".'],
   ["COOKIE_DOMAIN", "Leave unset for localhost sessions and passkey validation."],
   [
     "AUTH_PLAY_REVIEW_EMAIL",

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import type { ExperimentDevicesQuery } from "@repo/api/domains/experiment/devices/experiment-devices.schema";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
@@ -275,7 +276,7 @@ export class ListExperimentDevicesUseCase {
     const decision = await this.authorizationService.can(userId, {
       resourceType: "device",
       resourceId: deviceId,
-      action: "read",
+      action: DEVICE_ACTION_ACCESS.viewDetails.access,
     });
     return decision.allow;
   }

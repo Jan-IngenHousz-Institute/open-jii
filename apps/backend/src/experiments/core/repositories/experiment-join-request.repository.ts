@@ -218,16 +218,23 @@ export class ExperimentJoinRequestRepository {
     requestId: string,
     status: Exclude<JoinRequestStatus, "pending">,
     decidedBy: string | null,
-  ): Promise<Result<ExperimentJoinRequestDto>> {
+  ): Promise<Result<ExperimentJoinRequestDto | null>> {
     return tryCatch(async () => {
-      await this.database
+      const claimed = await this.database
         .update(experimentJoinRequests)
         .set({
           status,
           decidedBy,
           decidedAt: new Date(),
         })
-        .where(eq(experimentJoinRequests.id, requestId));
+        .where(
+          and(
+            eq(experimentJoinRequests.id, requestId),
+            eq(experimentJoinRequests.status, "pending"),
+          ),
+        )
+        .returning({ id: experimentJoinRequests.id });
+      if (claimed.length === 0) return null;
 
       const result = await this.database
         .select(joinRequestSelectFields)

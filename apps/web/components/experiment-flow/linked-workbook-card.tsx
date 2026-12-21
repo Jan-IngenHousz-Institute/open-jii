@@ -7,6 +7,7 @@ import { useAttachWorkbook } from "@/hooks/experiment/useAttachWorkbook/useAttac
 import { useDetachWorkbook } from "@/hooks/experiment/useDetachWorkbook/useDetachWorkbook";
 import { useUpgradeWorkbookVersion } from "@/hooks/experiment/useUpgradeWorkbookVersion/useUpgradeWorkbookVersion";
 import { useWorkbook } from "@/hooks/workbook/useWorkbook/useWorkbook";
+import { useWorkbookSourceMessage } from "@/hooks/workbook/useWorkbookSourceMessage";
 import { useWorkbookUpdate } from "@/hooks/workbook/useWorkbookUpdate/useWorkbookUpdate";
 import { useWorkbookVersions } from "@/hooks/workbook/useWorkbookVersions/useWorkbookVersions";
 import { orpc } from "@/lib/orpc";
@@ -113,6 +114,7 @@ export function LinkedWorkbookCard({
   if (!isSyncing) settledHasUpgradeRef.current = liveHasUpgrade;
   const hasUpgrade = settledHasUpgradeRef.current;
 
+  const sourceMessage = useWorkbookSourceMessage();
   const attachWorkbook = useAttachWorkbook();
   const [selectedWorkbookId, setSelectedWorkbookId] = useState("");
   const [isChanging, setIsChanging] = useState(false);
@@ -158,8 +160,11 @@ export function LinkedWorkbookCard({
           setSelectedWorkbookId("");
           setIsChanging(false);
         },
-        onError: () => {
-          toast({ description: t("flow.attachFailed"), variant: "destructive" });
+        onError: (error) => {
+          toast({
+            description: sourceMessage(error) ?? t("flow.attachFailed"),
+            variant: "destructive",
+          });
         },
       },
     );
@@ -202,13 +207,16 @@ export function LinkedWorkbookCard({
           setReviewOpen(false);
           setUpgradeState("success");
         },
-        onError: () => {
+        onError: (error) => {
           setUpgradeState("idle");
-          toast({ description: t("flow.upgradeFailed"), variant: "destructive" });
+          toast({
+            description: sourceMessage(error) ?? t("flow.upgradeFailed"),
+            variant: "destructive",
+          });
         },
       },
     );
-  }, [experimentId, upgradeVersion, t]);
+  }, [experimentId, upgradeVersion, sourceMessage, t]);
 
   return (
     // The upgrade and success bars below are full-bleed, so the card owns no

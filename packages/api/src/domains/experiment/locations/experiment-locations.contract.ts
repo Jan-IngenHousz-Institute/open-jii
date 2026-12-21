@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
 import { basicRead } from "../../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
 import {
   zAddExperimentLocationsBody,
   zExperimentGeocodeQuery,
@@ -35,11 +35,11 @@ export const experimentLocationsContract = {
     )
     .input(zExperimentIdPathParam.merge(zUpdateExperimentLocationsBody))
     .output(zExperimentLocationList),
-  searchPlaces: firstPartyOnly("external-request")
+  searchPlaces: excludedFromBasicReads("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/locations/search", successStatus: 200 }))
     .input(zExperimentPlaceSearchQuery)
     .output(zExperimentPlaceSearchResponse),
-  geocodeLocation: firstPartyOnly("external-request")
+  geocodeLocation: excludedFromBasicReads("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/locations/geocode", successStatus: 200 }))
     .input(zExperimentGeocodeQuery)
     .output(zExperimentGeocodeResponse),

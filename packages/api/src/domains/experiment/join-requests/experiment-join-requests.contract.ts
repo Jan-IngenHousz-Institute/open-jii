@@ -10,6 +10,12 @@ import {
   zExperimentJoinRequestPathParam,
 } from "./experiment-join-requests.schema.ts";
 
+const decisionErrors = {
+  CONFLICT: {
+    message: "The join request is no longer pending or the requester already has access.",
+  },
+};
+
 export const experimentJoinRequestsContract = {
   // A new request returns 201; a duplicate submit returns the existing pending
   // request (idempotent) with the same fixed status.
@@ -44,6 +50,7 @@ export const experimentJoinRequestsContract = {
     .input(zExperimentIdPathParam)
     .output(zExperimentJoinRequest),
   approveJoinRequest: oc
+    .errors(decisionErrors)
     .meta(
       openapi({
         method: "POST",
@@ -54,6 +61,7 @@ export const experimentJoinRequestsContract = {
     .input(zExperimentJoinRequestPathParam)
     .output(zExperimentJoinRequest),
   rejectJoinRequest: oc
+    .errors(decisionErrors)
     .meta(
       openapi({
         method: "POST",
@@ -64,6 +72,7 @@ export const experimentJoinRequestsContract = {
     .input(zExperimentJoinRequestPathParam)
     .output(zExperimentJoinRequest),
   cancelJoinRequest: oc
+    .errors(decisionErrors)
     .meta(
       openapi({
         method: "DELETE",

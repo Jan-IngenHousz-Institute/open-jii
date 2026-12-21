@@ -13,7 +13,7 @@ export class SearchRorOrganizationsUseCase {
     private readonly rorPort: RorPort,
   ) {}
 
-  execute(query: string): Promise<Result<RorSearchItem[]>> {
-    return this.rorPort.searchOrganizations(query);
+  execute(query: string, options?: { fresh?: boolean }): Promise<Result<RorSearchItem[]>> {
+    return this.rorPort.searchOrganizations(query, options);
   }
 }

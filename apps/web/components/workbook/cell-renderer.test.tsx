@@ -60,6 +60,28 @@ describe("CellRenderer", () => {
     await waitFor(() => expect(screen.getByText("Chlorophyll Calc")).toBeInTheDocument());
   });
 
+  it("renders pinned code for uppercase macro and protocol references", async () => {
+    const protocol = createProtocolCell({ payload: { protocolId: "P-1", version: 1 } });
+    const macro = createMacroCell({ payload: { macroId: "M-1", language: "python" } });
+    const props = {
+      onUpdate: noop,
+      onDelete: noop,
+      readOnly: true,
+      entitySnapshots: {
+        protocols: { "p-1": { code: [{ measurement: "pinned protocol" }] } },
+        macros: { "m-1": { code: btoa("pinned macro") } },
+      },
+    };
+    const { rerender } = render(<CellRenderer cell={protocol} {...props} />);
+    await waitFor(() =>
+      expect(screen.getByTestId("code-editor")).toHaveTextContent("pinned protocol"),
+    );
+    rerender(<CellRenderer cell={macro} {...props} />);
+    await waitFor(() =>
+      expect(screen.getByTestId("code-editor")).toHaveTextContent("pinned macro"),
+    );
+  });
+
   it("renders command cell with its content", () => {
     const cell = createCommandCell({ payload: { format: "string", content: "battery" } });
     render(<CellRenderer cell={cell} onUpdate={noop} onDelete={noop} />);

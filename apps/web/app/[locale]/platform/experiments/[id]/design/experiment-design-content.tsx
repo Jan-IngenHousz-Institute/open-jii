@@ -19,6 +19,7 @@ import { useExperiment } from "@/hooks/experiment/useExperiment/useExperiment";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useUpgradeWorkbookVersion } from "@/hooks/experiment/useUpgradeWorkbookVersion/useUpgradeWorkbookVersion";
 import { useWorkbook } from "@/hooks/workbook/useWorkbook/useWorkbook";
+import { useWorkbookSourceMessage } from "@/hooks/workbook/useWorkbookSourceMessage";
 import { useWorkbookVersion } from "@/hooks/workbook/useWorkbookVersion/useWorkbookVersion";
 import { GitBranch, Info, List } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -29,6 +30,7 @@ import { cellsToFlowGraph } from "@repo/api/transforms/cells-to-flow";
 import { useTranslation } from "@repo/i18n/client";
 import { NavTabs, NavTabsContent, NavTabsList, NavTabsTrigger } from "@repo/ui/components/nav-tabs";
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 interface ExperimentDesignPageProps {
   params: Promise<{ id: string; locale: string }>;
@@ -81,10 +83,19 @@ export default function ExperimentDesignPage({ params }: ExperimentDesignPagePro
   const canEdit = !!workbookDraft && canUpdateWorkbook && hasAccess;
 
   // Each autosave re-pins the experiment to the latest version (OJD-1626).
+  const sourceMessage = useWorkbookSourceMessage();
   const upgradeVersion = useUpgradeWorkbookVersion(id);
   const handleDraftSaved = useCallback(() => {
-    upgradeVersion.mutate({ id });
-  }, [id, upgradeVersion]);
+    upgradeVersion.mutate(
+      { id },
+      {
+        onError: (error) => {
+          const description = sourceMessage(error);
+          if (description) toast({ description, variant: "destructive" });
+        },
+      },
+    );
+  }, [id, upgradeVersion, sourceMessage]);
 
   const versionedCells = useMemo<WorkbookCell[]>(() => {
     if (!pinnedVersionData) return [];

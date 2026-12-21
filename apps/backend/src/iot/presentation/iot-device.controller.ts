@@ -4,6 +4,7 @@ import { implement } from "@orpc/server";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 import { iotContract } from "@repo/api/domains/iot/iot.contract";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -125,7 +126,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewDetails.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.getIotDevice)
   getIotDevice(@Session() session: UserSession) {
     return implement(iotContract.getIotDevice).handler(async ({ input }) => {
@@ -149,7 +154,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewMonitoring.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.getIotDeviceActivity)
   getIotDeviceActivity(@Session() session: UserSession) {
     return implement(iotContract.getIotDeviceActivity).handler(async ({ input }) => {
@@ -168,7 +177,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewMonitoring.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.listDeviceObservedExperiments)
   listDeviceObservedExperiments(@Session() session: UserSession) {
     return implement(iotContract.listDeviceObservedExperiments).handler(async ({ input }) => {
@@ -189,7 +202,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewFirmwareHistory.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.getDeviceFirmwareHistory)
   getDeviceFirmwareHistory(@Session() session: UserSession) {
     return implement(iotContract.getDeviceFirmwareHistory).handler(async ({ input }) => {
@@ -211,7 +228,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewMonitoring.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.getDeviceMonitoring)
   getDeviceMonitoring(@Session() session: UserSession) {
     return implement(iotContract.getDeviceMonitoring).handler(async ({ input }) => {
@@ -233,7 +254,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.delete.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.deleteIotDevice)
   deleteIotDevice(@Session() session: UserSession) {
     return implement(iotContract.deleteIotDevice).handler(async ({ input }) => {
@@ -247,7 +272,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.manageCredentials.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.issueIotCredentials)
   issueIotCredentials(@Session() session: UserSession) {
     return implement(iotContract.issueIotCredentials).handler(async ({ input }) => {
@@ -261,7 +290,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.manageCredentials.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.rotateIotCredentials)
   rotateIotCredentials(@Session() session: UserSession) {
     return implement(iotContract.rotateIotCredentials).handler(async ({ input }) => {
@@ -278,7 +311,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.manageCredentials.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.revokeIotCredentials)
   revokeIotCredentials(@Session() session: UserSession) {
     return implement(iotContract.revokeIotCredentials).handler(async ({ input }) => {
@@ -295,7 +332,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.retire.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.retireIotDevice)
   retireIotDevice(@Session() session: UserSession) {
     return implement(iotContract.retireIotDevice).handler(async ({ input }) => {
@@ -309,7 +350,11 @@ export class IotDeviceController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "manage", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.reinstate.access,
+    param: "deviceId",
+  })
   @Implement(iotContract.reinstateIotDevice)
   reinstateIotDevice(@Session() session: UserSession) {
     return implement(iotContract.reinstateIotDevice).handler(async ({ input }) => {

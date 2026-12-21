@@ -3,6 +3,7 @@
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
@@ -14,6 +15,8 @@ import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
+import type { ApiErrorText } from "@/util/apiError";
+import { describeApiError } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -132,7 +135,7 @@ export function CalibrationWizard({
   );
   const [payload, setPayload] = useState<CalibrationRunPayload | null>(null);
   const [skipped, setSkipped] = useState<SkippedSeriesList>([]);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [run, setRun] = useState<CalibrationRun | null>(null);
   const [applied, setApplied] = useState<DeviceCalibration | null>(
@@ -142,7 +145,7 @@ export function CalibrationWizard({
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<ApiErrorText | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [verification, setVerification] = useState<CalibrationRunPayload | null>(null);
   const [verifyOutcome, setVerifyOutcome] = useState<PhaseResult | null>(null);
@@ -249,7 +252,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(messageOf(error));
+      setSubmitError(describeApiError(error, t));
     } finally {
       setIsSubmitting(false);
     }
@@ -347,7 +350,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(messageOf(error));
+      setReportError(describeApiError(error, t));
       return false;
     }
   }
@@ -640,7 +643,7 @@ export function CalibrationWizard({
           <Alert variant="destructive">
             <AlertDescription>
               {t("iot.calibration.capture.submitFailed")}
-              <span className="mt-1 block font-mono text-xs">{submitError}</span>
+              <ApiErrorDetail error={submitError} />
             </AlertDescription>
           </Alert>
         )}
@@ -859,10 +862,12 @@ export function CalibrationWizard({
         />
       );
     }
+    // A retried report clears its error while it runs; Done would read its outcome before it settles.
+    const isRecording = isWriting || reportWrite.isPending;
     return (
       <CalibrationWizardActions
         primary={
-          <Button type="button" onClick={() => setStep("done")} disabled={isWriting}>
+          <Button type="button" onClick={() => setStep("done")} disabled={isRecording}>
             {t("iot.calibration.done.close")}
           </Button>
         }

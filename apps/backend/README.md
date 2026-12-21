@@ -88,6 +88,20 @@ pnpm --filter backend mcp:check
 For the disabled case, restart the primary backend with the example
 `POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
 
+### Check a desktop client on DEV
+
+Follow [Connect an assistant](../docs/content/guide/get-started/connect-an-assistant.mdx)
+in an empty client profile with a DEV test account. Use `openjii-dev` as the
+server name throughout and `https://api.dev.openjii.org/mcp` as the endpoint.
+Check the tool list without calling a tool. Disconnect only the test connection.
+Keep the local database checks above off DEV.
+
+Basic access uses `openjii:read`. For a separate API test, the client must be
+registered for the DEV MCP resource and request `openjii:api:read` alongside
+basic access. Changes also require `openjii:write` and `openjii:api:write`,
+with writes enabled on DEV. The tester must approve the corresponding options
+in openJII. If a required option is missing, record that test as blocked.
+
 To verify the deployed dev edge, use an access token from an app already approved
 for a dev test account. Pass it in `MCP_DEV_ACCESS_TOKEN` and run
 `pnpm --filter backend mcp:check --dev-edge`. This checks the 401 and uses

@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import {
@@ -85,7 +87,7 @@ export class RotateIotDeviceGroupCredentialsUseCase {
     const decision = await this.authorizationService.can(userId, {
       resourceType: "device",
       resourceId: deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.manageCredentials.access,
     });
     if (!decision.allow) {
       return {

@@ -1,12 +1,13 @@
 ---
 title: "Your profile"
-description: "Describe your position, affiliation, country, research interests and links, fill them in from your ORCID record, and choose which of your organizations your profile lists."
+description: "Describe your position, affiliation, country, research interests and links, pick your affiliation from the Research Organization Registry, fill them in from your ORCID record, and choose which of your organizations your profile lists."
 ---
 
 Your profile lives on **Account → General** (**Profile menu → Account**). Under your name
 and photo, **Profile Information** holds who you are as a researcher, and **Member of**
-lists the organizations you belong to and which public ones your profile shows. With ORCID
-connected, you can also fill your profile in from your ORCID record.
+lists the organizations you belong to and which public ones your profile shows. Your
+affiliation can be an organization picked from the Research Organization Registry or text
+you type. With ORCID connected, you can also fill your profile in from your ORCID record.
 
 ![Account → General with Profile Information filled in and Member of listing two public organizations, one switched on](/img/guide/web/account-profile.webp)
 
@@ -15,14 +16,14 @@ connected, you can also fill your profile in from your ORCID record.
 Every field is optional. Each one saves on its own, so changing your country leaves your
 position, links and bio as they were.
 
-| Field              | What it is for                                         | Limit                                                                       |
-| ------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Position           | Your role, for example lab manager or PhD candidate    | 120 characters                                                              |
-| Affiliation        | The university or institute you work at                | 200 characters                                                              |
-| Country            | Where you work                                         | One country from the list                                                   |
-| Research interests | Topics you work on, shown as chips                     | 10 interests, 40 characters each                                            |
-| Website and links  | A lab page, a scholar profile or anything else you run | 5 links: a label of up to 40 characters and a full web address of up to 500 |
-| Bio                | A longer description in your own words                 | None                                                                        |
+| Field              | What it is for                                                    | Limit                                                                       |
+| ------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Position           | Your role, for example lab manager or PhD candidate               | 120 characters                                                              |
+| Affiliation        | The university or institute you work at, typed or picked from ROR | 200 characters                                                              |
+| Country            | Where you work                                                    | One country from the list                                                   |
+| Research interests | Topics you work on, shown as chips                                | 10 interests, 40 characters each                                            |
+| Website and links  | A lab page, a scholar profile or anything else you run            | 5 links: a label of up to 40 characters and a full web address of up to 500 |
+| Bio                | A longer description in your own words                            | None                                                                        |
 
 ### Position and affiliation
 
@@ -32,6 +33,49 @@ line and save.
 
 If the text is too long, the field says so, for example "Keep it to 120 characters. This
 is 123.", and nothing is saved until you shorten it.
+
+As you type your affiliation, a list under the box suggests organizations from the Research
+Organization Registry (ROR), each with its city and country. It starts at the second letter,
+and it goes away once the text is longer than the 200 characters an affiliation holds. Click one
+and it is saved at once. From the keyboard, **Arrow Down** and **Arrow Up** move through the
+suggestions, and **Enter** saves the one highlighted. openJII stores ROR's name for the
+organization with its ROR identifier, and a [ROR chip](#the-ror-chip) appears beside your
+affiliation.
+
+![Account → General with the affiliation editor open on "wagen", listing Wageningen Marine Research and Wageningen University & Research with their places, and the row that keeps the text as typed](/img/guide/web/account-affiliation-ror.webp)
+
+ROR lists institutions, not the groups inside them, so a lab or a department finds its
+university or institute there. To keep exactly what you typed instead, press **Enter** with no
+suggestion highlighted, press the tick, or click **Use "…" as typed** at the bottom of the list.
+Your affiliation is then saved as text with no ROR record behind it. openJII never matches typed
+text to ROR on its own, even when it is the same as a name on the list.
+
+When no record matches, the list says so and still offers **Use "…" as typed**. A record whose
+name is longer than the 200 characters an affiliation holds is greyed out and cannot be picked;
+the arrow keys pass over it. With the list open, **Escape** closes the list, and a second
+**Escape** closes the editor. With the list closed, **Arrow Down** opens it again.
+
+If ROR cannot be reached while you type, or you have searched more often than openJII allows in
+a minute, the list says "Suggestions are unavailable right now. Your affiliation saves as typed."
+**Use "…" as typed**, **Enter** and the tick still save your text. **Try again** searches once
+more, but for up to a minute after a failed search it can show the same message, so give it a
+moment. If ROR cannot be reached when you click a suggestion, nothing is saved, the page says so,
+and the editor stays open with what you typed. If ROR has renamed the organization since the
+list was shown, nothing is saved either, and the list is read again from ROR. If the organization
+is no longer in it, search for its new name. If your affiliation was changed in another tab or on
+another device after you opened the editor, the pick is not saved, the page says so, and the
+editor stays open with what you typed.
+
+### The ROR chip
+
+A **ROR** chip beside your affiliation means openJII holds the organization's ROR identifier.
+It arrives in two ways. You pick the organization from the suggestions above, or you
+[import your affiliation from ORCID](#import-from-orcid) and ORCID took it from ROR. The chip
+opens the organization's record on ror.org in a new tab.
+
+The identifier belongs to the text beside it. Change your affiliation to different text and the
+chip disappears. Saving the same text again keeps it, and so does opening the editor and closing
+it. A new pick or a new import from ORCID replaces the text and the identifier together.
 
 ### Country
 
@@ -169,16 +213,12 @@ The import keeps to the profile's own limits, listed under
 
 A keyword you have on your record twice, whatever the capitals, is imported once.
 
-### The ROR chip
+### The affiliation's ROR identifier
 
 If you picked your employer on orcid.org from ORCID's list of organizations and ORCID took
 it from the Research Organization Registry (ROR), your affiliation arrives with its ROR
 identifier. The dialog shows a **ROR** chip beside it, and after the import **General**
-shows the same chip beside your affiliation. The chip opens the organization's record on
-ror.org in a new tab.
-
-The identifier belongs to the text beside it. Change your affiliation to different text and
-the chip disappears. Saving the same text again keeps it.
+shows the same chip beside your affiliation, as [The ROR chip](#the-ror-chip) describes.
 
 ### Nothing to import, or no answer from ORCID
 

@@ -5,7 +5,12 @@ import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-c
 import { AuthBackground } from "~/components/auth/auth-background";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
-import { getOAuthConsentRequest, getVerifiedOAuthApp } from "~/lib/oauth-consent";
+import {
+  getOAuthConsentRequest,
+  getVerifiedOAuthApp,
+  offersOAuthWrites,
+  previousWriteGrant,
+} from "~/lib/oauth-consent";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
 async function consentContent({
@@ -37,21 +42,39 @@ async function consentContent({
 
   const userId = session.user.id;
   const query = request.query;
-  const submitAction = async (accept: boolean) => {
+  const grant = await previousWriteGrant(request.clientId, cookie, userId);
+  if (grant?.error) return <OAuthConsentForm error={grant.error} />;
+  const wantsApi = request.permissionKeys.includes("auth.consent.apiRead");
+  const wantsWrites = request.permissionKeys.includes("auth.consent.apiWrite");
+  // Approving a partial request can replace an existing grant and record a write refusal.
+  const canApprove =
+    grant !== null &&
+    (!wantsApi || grant.offersApi) &&
+    (!wantsWrites || (await offersOAuthWrites()));
+  const submitAction = async (accept: boolean, apiRead: boolean, apiWrite: boolean) => {
     "use server";
-    return submitOAuthConsent(userId, query, accept);
+    if (accept && !canApprove) return { error: "invalidRequest" } as const;
+    return submitOAuthConsent(
+      userId,
+      query,
+      accept,
+      wantsApi && apiRead === true,
+      wantsWrites && apiRead === true && apiWrite === true,
+    );
   };
 
   return (
     <OAuthConsentForm
-      key={request.query}
+      key={`${userId}:${request.query}:${canApprove}`}
       app={{
         name: app.name,
+        ...(canApprove ? grant : {}),
         email: session.user.email,
         clientHost: request.clientHost,
         redirectHost: request.redirectHost,
         localRedirect: request.localRedirect,
-        permissionKeys: request.permissionKeys,
+        permissionsUnavailable: !canApprove,
+        permissionKeys: canApprove ? request.permissionKeys : [],
       }}
       submitAction={submitAction}
     />

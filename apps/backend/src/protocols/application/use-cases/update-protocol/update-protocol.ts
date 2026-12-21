@@ -63,6 +63,7 @@ export class UpdateProtocolUseCase {
 
     const protocols = updateResult.value;
     if (protocols.length === 0) {
+      if (updateProtocolDto.expectedRevision !== undefined) return failure(AppError.staleSource());
       this.logger.error({
         msg: "Failed to update protocol",
         errorCode: ErrorCodes.PROTOCOL_UPDATE_FAILED,

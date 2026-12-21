@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import { NotificationDispatchService } from "../../../notifications/application/services/notification-dispatch.service";
@@ -100,7 +102,11 @@ export class CalibrationRunNotifier {
 
     // A requester who lost the device would get an email naming it and a link they cannot open.
     const access = await this.authz
-      .can(run.requestedBy, { resourceType: "device", resourceId: run.deviceId, action: "read" })
+      .can(run.requestedBy, {
+        resourceType: "device",
+        resourceId: run.deviceId,
+        action: DEVICE_ACTION_ACCESS.viewCalibrationHistory.access,
+      })
       .catch((error: unknown) => {
         this.logger.error({
           msg: "Could not check the requester can still read the device, the decision was not sent",
