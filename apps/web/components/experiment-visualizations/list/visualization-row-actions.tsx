@@ -7,12 +7,12 @@ import { useLocale } from "@/hooks/useLocale";
 import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { ExperimentVisualizationSummary } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
 import { DropdownMenuItem } from "@repo/ui/components/dropdown-menu";
 
 export interface VisualizationRowActionsProps {
-  visualization: ExperimentVisualization;
+  visualization: ExperimentVisualizationSummary;
   experimentId: string;
   canDuplicate: boolean;
   /** The chart's page, which is also where it is edited. */

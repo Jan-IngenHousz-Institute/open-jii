@@ -1,7 +1,8 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { ExperimentDashboardList } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+// Both full pages and compact summaries share this invalidation key.
+type ListRows = { id: string }[];
 
 interface ExperimentDashboardDeleteProps {
   experimentId: string;
@@ -20,10 +21,10 @@ export const useExperimentDashboardDelete = (props: ExperimentDashboardDeletePro
       onMutate: async ({ dashboardId }) => {
         await queryClient.cancelQueries({ queryKey: listKey });
 
-        const previousLists = queryClient.getQueriesData<ExperimentDashboardList>({
+        const previousLists = queryClient.getQueriesData<ListRows>({
           queryKey: listKey,
         });
-        queryClient.setQueriesData<ExperimentDashboardList>({ queryKey: listKey }, (list) =>
+        queryClient.setQueriesData<ListRows>({ queryKey: listKey }, (list) =>
           list?.filter((dashboard) => dashboard.id !== dashboardId),
         );
 

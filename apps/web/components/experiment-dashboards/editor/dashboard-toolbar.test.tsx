@@ -206,6 +206,7 @@ describe("DashboardToolbar", () => {
     const created = createVisualization({ id: "copy", name: "Growth (copy)" });
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: created,
     });
@@ -307,6 +308,7 @@ describe("DashboardToolbar", () => {
       const { promise, resolve } = Promise.withResolvers<void>();
       server.mount(contract.experiments.getExperimentVisualization, { body: original });
       server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
       const create = server.mount(contract.experiments.createExperimentVisualization, {
         body: created,
         unblock: promise,
@@ -394,6 +396,7 @@ describe("DashboardToolbar", () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     server.mount(contract.experiments.createExperimentVisualization, { body: copy });
     const savedDashboard = createExperimentDashboard({ id: "dash-1", name: "Dashboard" });
     const update = server.mount(contract.experiments.updateExperimentDashboard, {
@@ -436,6 +439,7 @@ describe("DashboardToolbar", () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     server.mount(contract.experiments.createExperimentVisualization, { body: created });
     const attach = server.mount(contract.experiments.updateExperimentDashboard, {
       status: 500,
@@ -473,6 +477,7 @@ describe("DashboardToolbar", () => {
     const firstSave = Promise.withResolvers<void>();
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     server.mount(contract.experiments.createExperimentVisualization, { body: created });
     const attach = server.mount(contract.experiments.updateExperimentDashboard, {
       status: 500,
@@ -548,6 +553,7 @@ describe("DashboardToolbar", () => {
       const firstSave = Promise.withResolvers<void>();
       server.mount(contract.experiments.getExperimentVisualization, { body: original });
       server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
       const create = server.mount(contract.experiments.createExperimentVisualization, {
         body: created,
         unblock: creation.promise,
@@ -616,6 +622,7 @@ describe("DashboardToolbar", () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: created,
       unblock: promise,
@@ -663,6 +670,7 @@ describe("DashboardToolbar", () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: created,
       unblock: promise,
@@ -703,6 +711,7 @@ describe("DashboardToolbar", () => {
     const created = createVisualization({ id: "copy" });
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: created,
     });
@@ -768,6 +777,7 @@ describe("DashboardToolbar", () => {
       const { promise, resolve } = Promise.withResolvers<void>();
       server.mount(contract.experiments.getExperimentVisualization, { body: original });
       server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
       const create = server.mount(contract.experiments.createExperimentVisualization, {
         body: created,
       });

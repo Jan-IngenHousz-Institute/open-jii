@@ -9,10 +9,15 @@ import ExperimentDashboardsList from "./experiment-dashboards-list";
 
 const PATH = "/en-US/platform/experiments/exp-1/dashboards";
 
+function summary(overrides: Parameters<typeof createExperimentDashboard>[0]) {
+  const dashboard = createExperimentDashboard(overrides);
+  return { ...dashboard, widgetCount: dashboard.widgets.length };
+}
+
 const items = () => [
-  createExperimentDashboard({ id: "d-old", name: "Beta", updatedAt: "2024-01-01T00:00:00.000Z" }),
-  createExperimentDashboard({ id: "d-new", name: "Gamma", updatedAt: "2024-03-01T00:00:00.000Z" }),
-  createExperimentDashboard({ id: "d-mid", name: "Alpha", updatedAt: "2024-02-01T00:00:00.000Z" }),
+  summary({ id: "d-old", name: "Beta", updatedAt: "2024-01-01T00:00:00.000Z" }),
+  summary({ id: "d-new", name: "Gamma", updatedAt: "2024-03-01T00:00:00.000Z" }),
+  summary({ id: "d-mid", name: "Alpha", updatedAt: "2024-02-01T00:00:00.000Z" }),
 ];
 
 /** The data rows' names in display order; the first row is the header. */
@@ -32,6 +37,24 @@ describe("ExperimentDashboardsList", () => {
     openOnUrl(PATH, "");
     vi.mocked(nav.useRouter().replace).mockClear();
     vi.mocked(nav.useRouter().push).mockClear();
+  });
+
+  it("keeps the last dashboard reachable and clamps a deleted last page", () => {
+    const dashboards = Array.from({ length: 21 }, (_, i) =>
+      summary({
+        id: String(i),
+        name: "Board " + i,
+        updatedAt: new Date(2026, 0, i + 1).toISOString(),
+      }),
+    );
+    openOnUrl(PATH, "page=2");
+    const { rerender } = render(
+      <ExperimentDashboardsList dashboards={dashboards} experimentId="exp-1" />,
+    );
+    expect(rowNames()).toEqual(["Board 0"]);
+    rerender(<ExperimentDashboardsList dashboards={dashboards.slice(1)} experimentId="exp-1" />);
+    expect(rowNames()).toHaveLength(20);
+    expect(screen.queryByRole("button", { name: "pagination.next" })).toBeNull();
   });
 
   it("renders the column headers from translation keys", () => {
@@ -69,7 +92,7 @@ describe("ExperimentDashboardsList", () => {
     render(
       <ExperimentDashboardsList
         dashboards={[
-          createExperimentDashboard({
+          summary({
             createdByName: "Jane Doe",
             updatedAt: "2024-03-10T00:00:00.000Z",
             widgets: [createRichTextWidget(), createRichTextWidget(), createRichTextWidget()],
@@ -87,7 +110,7 @@ describe("ExperimentDashboardsList", () => {
     render(
       <ExperimentDashboardsList
         dashboards={[
-          createExperimentDashboard({
+          summary({
             createdBy: "abcd1234-ef56-7890-abcd-ef1234567890",
             createdByName: undefined,
           }),
@@ -102,7 +125,7 @@ describe("ExperimentDashboardsList", () => {
   it("links each name to the dashboard, under the archive when isArchived is set", () => {
     const { unmount } = render(
       <ExperimentDashboardsList
-        dashboards={[createExperimentDashboard({ id: "dash-1", name: "Photosynth" })]}
+        dashboards={[summary({ id: "dash-1", name: "Photosynth" })]}
         experimentId="exp-1"
       />,
     );
@@ -114,7 +137,7 @@ describe("ExperimentDashboardsList", () => {
 
     render(
       <ExperimentDashboardsList
-        dashboards={[createExperimentDashboard({ id: "dash-1", name: "Photosynth" })]}
+        dashboards={[summary({ id: "dash-1", name: "Photosynth" })]}
         experimentId="exp-1"
         isArchived
       />,
@@ -129,9 +152,7 @@ describe("ExperimentDashboardsList", () => {
     const user = userEvent.setup();
     render(
       <ExperimentDashboardsList
-        dashboards={[
-          createExperimentDashboard({ id: "dash-1", widgets: [createRichTextWidget()] }),
-        ]}
+        dashboards={[summary({ id: "dash-1", widgets: [createRichTextWidget()] })]}
         experimentId="exp-1"
       />,
     );
@@ -185,12 +206,12 @@ describe("ExperimentDashboardsList", () => {
       render(
         <ExperimentDashboardsList
           dashboards={[
-            createExperimentDashboard({
+            summary({
               id: "a1",
               name: "Same",
               updatedAt: "2024-01-01T00:00:00.000Z",
             }),
-            createExperimentDashboard({
+            summary({
               id: "a2",
               name: "Same",
               updatedAt: "2024-02-01T00:00:00.000Z",

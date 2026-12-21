@@ -7,7 +7,7 @@ import type { OverviewTableColumn } from "@/components/overview-table/overview-t
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { NameUpdatedSortField } from "@/util/name-updated-sort";
 
-import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { ExperimentVisualizationSummary } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { getChartTypeDef } from "../charts/chart-registry";
 import { VisualizationRowActions } from "./visualization-row-actions";
@@ -17,7 +17,7 @@ export function getVisualizationColumns(
   t: (key: string) => string,
   experimentId: string,
   canDuplicate: boolean,
-): OverviewTableColumn<ExperimentVisualization, NameUpdatedSortField>[] {
+): OverviewTableColumn<ExperimentVisualizationSummary, NameUpdatedSortField>[] {
   return [
     nameColumn(t("ui.labels.columns.name")),
     {

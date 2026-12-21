@@ -1,4 +1,5 @@
 import { createExperimentAccess, createExperimentDashboard } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { notFound, useParams } from "next/navigation";
@@ -26,7 +27,7 @@ describe("ExperimentDashboardsPage", () => {
 
   it("renders the page title and subtitle", () => {
     mountAccess();
-    server.mount(contract.experiments.listExperimentDashboards, { body: [] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, { body: [] });
 
     render(<ExperimentDashboardsPage />);
 
@@ -38,7 +39,13 @@ describe("ExperimentDashboardsPage", () => {
     const a = createExperimentDashboard({ experimentId, name: "Heatmap board" });
     const b = createExperimentDashboard({ experimentId, name: "Wellness board" });
     mountAccess();
-    server.mount(contract.experiments.listExperimentDashboards, { body: [a, b] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, {
+      body: [a, b].map((board) => ({
+        ...board,
+        widgetCount: board.widgets.length,
+        preview: board,
+      })),
+    });
 
     render(<ExperimentDashboardsPage />);
 
@@ -48,12 +55,35 @@ describe("ExperimentDashboardsPage", () => {
     expect(screen.getAllByText("Wellness board").length).toBeGreaterThan(0);
   });
 
+  it("shows a recent edit on a later API page in both the table and highlights", async () => {
+    mountAccess();
+    const first = Array.from({ length: 1000 }, (_, i) => ({
+      id: String(i),
+      name: "Earlier " + i,
+      updatedAt: "2026-01-01T00:00:00Z",
+      widgetCount: 0,
+    }));
+    const latest = createExperimentDashboard({
+      experimentId,
+      name: "Last page edit",
+      updatedAt: "2026-02-01T00:00:00Z",
+    });
+    const list = server.mount(contract.experiments.listExperimentDashboardSummaries, {
+      body: ({ query }: SpyCall) =>
+        query.offset === "0" ? first : [{ ...latest, widgetCount: 0, preview: latest }],
+    });
+    render(<ExperimentDashboardsPage />);
+    await waitFor(() => expect(screen.getAllByText("Last page edit")).toHaveLength(2));
+    expect(list.calls.map((call) => call.query.offset)).toEqual(["0", "1000"]);
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(20);
+  });
+
   it("disables the create button while access is loading", () => {
     server.mount(contract.experiments.getExperimentAccess, {
       body: createExperimentAccess({ isAdmin: true }),
       delay: 999_999,
     });
-    server.mount(contract.experiments.listExperimentDashboards, { body: [] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, { body: [] });
 
     render(<ExperimentDashboardsPage />);
 
@@ -64,7 +94,7 @@ describe("ExperimentDashboardsPage", () => {
 
   it("disables the create button when the caller is not an admin", async () => {
     mountAccess(false);
-    server.mount(contract.experiments.listExperimentDashboards, { body: [] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, { body: [] });
 
     render(<ExperimentDashboardsPage />);
 
@@ -76,7 +106,7 @@ describe("ExperimentDashboardsPage", () => {
   it("creates a dashboard and navigates to its edit view on click", async () => {
     const user = userEvent.setup();
     mountAccess();
-    server.mount(contract.experiments.listExperimentDashboards, { body: [] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, { body: [] });
     const created = createExperimentDashboard({ id: "new-board", experimentId });
     const createSpy = server.mount(contract.experiments.createExperimentDashboard, {
       status: 201,
@@ -100,7 +130,7 @@ describe("ExperimentDashboardsPage", () => {
 
   it("calls notFound when the underlying experiment is archived", async () => {
     mountAccess(true, "archived");
-    server.mount(contract.experiments.listExperimentDashboards, { body: [] });
+    server.mount(contract.experiments.listExperimentDashboardSummaries, { body: [] });
 
     render(<ExperimentDashboardsPage />);
 

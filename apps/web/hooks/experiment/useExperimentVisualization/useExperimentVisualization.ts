@@ -1,13 +1,18 @@
 import { orpc } from "@/lib/orpc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext } from "react";
 
-import { experimentVisualizationIndexOptions } from "../useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import {
+  DashboardVisualizationIds,
+  experimentVisualizationIndexOptions,
+} from "../useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 
 const STALE_TIME = 2 * 60 * 1000;
 
 export const useExperimentVisualization = (visualizationId: string, experimentId: string) => {
   const queryClient = useQueryClient();
-  const indexKey = experimentVisualizationIndexOptions(experimentId).queryKey;
+  const ids = useContext(DashboardVisualizationIds);
+  const indexKey = experimentVisualizationIndexOptions(experimentId, ids).queryKey;
 
   return useQuery(
     orpc.experiments.getExperimentVisualization.queryOptions({

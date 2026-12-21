@@ -2,13 +2,13 @@
 
 import { NameUpdatedList } from "@/components/overview-table/name-updated-list";
 
-import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { ExperimentVisualizationSummary } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
 
 import { getVisualizationColumns } from "./visualization-columns";
 
 interface ExperimentVisualizationsListProps {
-  visualizations: ExperimentVisualization[];
+  visualizations: ExperimentVisualizationSummary[];
   experimentId: string;
   isLoading?: boolean;
   isArchived?: boolean;

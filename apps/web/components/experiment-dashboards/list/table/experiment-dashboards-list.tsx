@@ -2,13 +2,13 @@
 
 import { NameUpdatedList } from "@/components/overview-table/name-updated-list";
 
-import type { ExperimentDashboard } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+import type { ExperimentDashboardSummary } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import { useTranslation } from "@repo/i18n";
 
 import { getDashboardColumns } from "./dashboard-columns";
 
 interface ExperimentDashboardsListProps {
-  dashboards: ExperimentDashboard[];
+  dashboards: ExperimentDashboardSummary[];
   experimentId: string;
   isLoading?: boolean;
   isArchived?: boolean;

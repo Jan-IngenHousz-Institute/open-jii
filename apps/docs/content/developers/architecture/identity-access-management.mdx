@@ -130,6 +130,14 @@ organization's ID and name and your role.
   object that fits its schema. The web API checks your access and the tool
   returns the response in `result`.
 
+For example, `experiments.listExperimentVisualizations` returns the newest
+charts first. Use `chartFamily` to narrow the list, or pass up to 100 comma-separated
+chart IDs in `ids` to load specific charts from this experiment. A page holds 50 charts by
+default and up to 100. To continue, pass the last chart's `id` as `afterId`,
+keep the same experiment and filter, and leave `offset` at zero. If the last
+chart was deleted, restart from the first page. For a numbered page, use
+`offset` to skip readable charts.
+
 An app can also read an item at its address. It gets the same answer as
 `fetch` without an offset. Addresses are not listed as resources.
 

@@ -65,6 +65,40 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
   });
   const receipts = () =>
     app.database.select().from(agentWrites).where(eq(agentWrites.clientId, connection.clientId));
+  it("creates a chart with an empty config when the client omits it", async () => {
+    const created = await connection.client.callTool({
+      name: operationToolName("experiments.createExperiment"),
+      arguments: { name: "Signal test", visibility: "private" },
+    });
+    const {
+      result: { id },
+    } = z.object({ result: z.object({ id: z.string().guid() }) }).parse(created.structuredContent);
+    const chart = await connection.client.callTool({
+      name: operationToolName("experiments.createExperimentVisualization"),
+      arguments: {
+        id,
+        name: "Light",
+        chartFamily: "basic",
+        chartType: "line",
+        dataConfig: {
+          tableName: "raw_data",
+          dataSources: [
+            { role: "x", columnName: "timestamp", tableName: "raw_data" },
+            { role: "y", columnName: "light", tableName: "raw_data" },
+          ],
+        },
+      },
+    });
+    const saved = z
+      .object({
+        status: z.literal(201),
+        result: z.object({ experimentId: z.string(), config: z.unknown() }),
+      })
+      .parse(chart.structuredContent);
+    expect(saved.result).toEqual({ experimentId: id, config: {} });
+    expect(await receipts()).toMatchObject([{ outcome: "succeeded" }, { outcome: "succeeded" }]);
+  });
+
   it("retains a failed macro result and blocks replay even on HTTP 200", async () => {
     const { id } = await app.createMacro({ createdBy: userId, name: "Empty input" });
     const request = {

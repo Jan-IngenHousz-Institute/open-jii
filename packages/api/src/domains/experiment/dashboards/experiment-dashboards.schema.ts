@@ -110,6 +110,19 @@ export const zExperimentDashboard = z.object({
 
 export const zExperimentDashboardList = z.array(zExperimentDashboard);
 
+export const zExperimentDashboardSummary = zExperimentDashboard
+  .pick({
+    id: true,
+    name: true,
+    createdByName: true,
+    updatedAt: true,
+  })
+  .extend({
+    widgetCount: z.number().int().nonnegative(),
+    preview: zExperimentDashboard.optional(),
+  });
+export type ExperimentDashboardSummary = z.infer<typeof zExperimentDashboardSummary>;
+
 export const zCreateExperimentDashboardBody = z.object({
   name: z.string().min(1).max(255),
   description: z.string().optional(),

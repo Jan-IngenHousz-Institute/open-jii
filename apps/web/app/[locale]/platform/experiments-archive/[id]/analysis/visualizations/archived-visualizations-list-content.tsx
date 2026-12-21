@@ -1,6 +1,6 @@
 "use client";
 
-import { useExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizations/useExperimentVisualizations";
+import { useAllExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useParams } from "next/navigation";
 import ExperimentVisualizationsList from "~/components/experiment-visualizations/list/experiment-visualizations-list";
 
@@ -10,10 +10,7 @@ export default function ExperimentVisualizationsPage() {
   const { t } = useTranslation("experimentVisualizations");
   const { id } = useParams<{ id: string }>();
 
-  const { data: visualizationsData, isLoading } = useExperimentVisualizations({
-    experimentId: id,
-    initialChartFamily: undefined,
-  });
+  const { data: visualizationsData, isLoading } = useAllExperimentVisualizations(id);
 
   return (
     <div className="space-y-6">

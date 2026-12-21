@@ -7,7 +7,7 @@ import type { OverviewTableColumn } from "@/components/overview-table/overview-t
 import { overviewTableText } from "@/components/overview-table/overview-table";
 import type { NameUpdatedSortField } from "@/util/name-updated-sort";
 
-import type { ExperimentDashboard } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+import type { ExperimentDashboardSummary } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import { cn } from "@repo/ui/lib/utils";
 
 import { DashboardRowActions } from "./dashboard-row-actions";
@@ -15,16 +15,14 @@ import { DashboardRowActions } from "./dashboard-row-actions";
 export function getDashboardColumns(
   t: (key: string) => string,
   experimentId: string,
-): OverviewTableColumn<ExperimentDashboard, NameUpdatedSortField>[] {
+): OverviewTableColumn<ExperimentDashboardSummary, NameUpdatedSortField>[] {
   return [
     nameColumn(t("ui.labels.columns.name")),
     {
       header: t("ui.labels.columns.widgets"),
       className: "w-28",
       cell: (dashboard) => (
-        <span className={cn("text-[13px]", overviewTableText.muted)}>
-          {dashboard.widgets.length}
-        </span>
+        <span className={cn("text-[13px]", overviewTableText.muted)}>{dashboard.widgetCount}</span>
       ),
     },
     authorColumn(t("ui.labels.columns.user")),

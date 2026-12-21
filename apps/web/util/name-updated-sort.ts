@@ -19,11 +19,6 @@ interface NamedAndUpdated {
 export const newestUpdateFirst = (a: { updatedAt: string }, b: { updatedAt: string }) =>
   Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
-const compareField = (a: NamedAndUpdated, b: NamedAndUpdated, field: NameUpdatedSortField) =>
-  field === "name"
-    ? a.name.localeCompare(b.name)
-    : Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
-
 /**
  * The rows in the order `sort` asks for, each field in turn, with the newest update first for
  * whatever the sort leaves tied. An empty sort is that default. Returns a new array.
@@ -32,11 +27,16 @@ export function sortByNameAndUpdated<T extends NamedAndUpdated>(
   items: readonly T[],
   sort: NameUpdatedSort,
 ): T[] {
-  return [...items].sort((a, b) => {
-    for (const { field, direction } of sort) {
-      const order = compareField(a, b, field);
-      if (order !== 0) return direction === "asc" ? order : -order;
-    }
-    return newestUpdateFirst(a, b);
-  });
+  // Parse each timestamp once, even when a large list is in random order.
+  return items
+    .map((item) => ({ item, updated: Date.parse(item.updatedAt) }))
+    .sort((a, b) => {
+      for (const { field, direction } of sort) {
+        const order =
+          field === "name" ? a.item.name.localeCompare(b.item.name) : a.updated - b.updated;
+        if (order !== 0) return direction === "asc" ? order : -order;
+      }
+      return b.updated - a.updated;
+    })
+    .map(({ item }) => item);
 }

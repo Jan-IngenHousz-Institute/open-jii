@@ -24,13 +24,12 @@ const validVisualization = () => ({
 });
 
 describe("ExperimentVisualizationRepository readable rows", () => {
-  const orderBy = vi.fn();
   const limit = vi.fn();
   const query = {
     from: vi.fn().mockReturnThis(),
     leftJoin: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
-    orderBy,
+    orderBy: vi.fn().mockReturnThis(),
     limit,
   };
   const repository = new ExperimentVisualizationRepository(
@@ -80,7 +79,7 @@ describe("ExperimentVisualizationRepository readable rows", () => {
     const first = validVisualization();
     const broken = { ...validVisualization(), ...overrides };
     const last = validVisualization();
-    orderBy.mockResolvedValue(
+    limit.mockResolvedValue(
       [first, broken, last].map((row) => ({
         experiment_visualizations: row,
         profileUserId: row.createdBy,
@@ -110,7 +109,7 @@ describe("ExperimentVisualizationRepository readable rows", () => {
   });
 
   it("returns an empty list when every row is unreadable", async () => {
-    orderBy.mockResolvedValue(
+    limit.mockResolvedValue(
       malformedRows.map(({ overrides }) => ({
         experiment_visualizations: { ...validVisualization(), ...overrides },
       })),
@@ -124,7 +123,7 @@ describe("ExperimentVisualizationRepository readable rows", () => {
     const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     const privateKey = "syntheticPrivateKey";
     const row = validVisualization();
-    orderBy.mockResolvedValue([
+    limit.mockResolvedValue([
       {
         experiment_visualizations: {
           ...row,
@@ -152,7 +151,7 @@ describe("ExperimentVisualizationRepository readable rows", () => {
   });
 
   it("keeps database failures as failures", async () => {
-    orderBy.mockRejectedValueOnce(new Error("database unavailable"));
+    limit.mockRejectedValueOnce(new Error("database unavailable"));
     assertFailure(await repository.listVisualizations(crypto.randomUUID()));
     const error = AppError.internal("database unavailable");
     limit.mockRejectedValueOnce(error);

@@ -1,10 +1,21 @@
 import { Injectable, Inject, Logger } from "@nestjs/common";
 
+import type { ListExperimentVisualizationsQuery } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import {
+  zListExperimentVisualizationsQuery,
   UNSUPPORTED_SLOPED_REFERENCE_LINE_MESSAGE,
   unsupportedSlopedReferenceLineIndexes,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import { and, eq, experimentVisualizations, desc, profiles, getTableColumns } from "@repo/database";
+import {
+  and,
+  eq,
+  experimentVisualizations,
+  desc,
+  profiles,
+  sql,
+  getTableColumns,
+  inArray,
+} from "@repo/database";
 import type { DatabaseInstance, SQL } from "@repo/database";
 
 import { AppError, Result, success, tryCatch } from "../../../common/utils/fp-utils";
@@ -38,30 +49,78 @@ export class ExperimentVisualizationRepository {
     private readonly database: DatabaseInstance,
   ) {}
 
-  async listVisualizations(experimentId: string): Promise<Result<ExperimentVisualizationDto[]>> {
+  async listVisualizations(
+    experimentId: string,
+    {
+      afterId,
+      chartFamily,
+      ids,
+      limit,
+      offset,
+    }: ListExperimentVisualizationsQuery = zListExperimentVisualizationsQuery.parse({}),
+  ): Promise<Result<ExperimentVisualizationDto[]>> {
     return tryCatch(async () => {
-      const results = await this.database
-        .select({
-          experiment_visualizations: visualizationColumns,
-          profileUserId: profiles.userId,
-          firstName: getAnonymizedFirstName(),
-          lastName: getAnonymizedLastName(),
-        })
-        .from(experimentVisualizations)
-        .leftJoin(profiles, eq(experimentVisualizations.createdBy, profiles.userId))
-        .where(eq(experimentVisualizations.experimentId, experimentId))
-        .orderBy(desc(experimentVisualizations.createdAt));
+      const page: ExperimentVisualizationDto[] = [];
+      const selectedIds = ids?.split(",");
+      let cursor = afterId;
+      let skip = offset;
+      // Offsets count readable charts. A malformed legacy row must neither take a
+      // page slot nor hide later charts. Stop fetching as soon as the page is full.
+      let batchSize = skip ? Math.min(256, skip + limit) : limit;
+      for (;;) {
+        // Compare timestamps in Postgres. Passing them through Date loses microseconds.
+        const anchor = cursor
+          ? this.database
+              .select({
+                createdAt: experimentVisualizations.createdAt,
+                id: experimentVisualizations.id,
+              })
+              .from(experimentVisualizations)
+              .where(visualizationInExperiment(experimentId, cursor))
+          : undefined;
+        const rows = await this.database
+          .select({
+            experiment_visualizations: visualizationColumns,
+            profileUserId: profiles.userId,
+            firstName: getAnonymizedFirstName(),
+            lastName: getAnonymizedLastName(),
+          })
+          .from(experimentVisualizations)
+          .leftJoin(profiles, eq(experimentVisualizations.createdBy, profiles.userId))
+          .where(
+            and(
+              eq(experimentVisualizations.experimentId, experimentId),
+              selectedIds ? inArray(experimentVisualizations.id, selectedIds) : undefined,
+              chartFamily ? eq(experimentVisualizations.chartFamily, chartFamily) : undefined,
+              anchor
+                ? sql`(${experimentVisualizations.createdAt}, ${experimentVisualizations.id}) < ${anchor}`
+                : undefined,
+            ),
+          )
+          .orderBy(desc(experimentVisualizations.createdAt), desc(experimentVisualizations.id))
+          .limit(batchSize);
 
-      return results.flatMap((result) => {
-        const visualization = this.parseVisualization({
-          ...result.experiment_visualizations,
-          createdByName:
-            result.profileUserId && result.firstName && result.lastName
-              ? `${result.firstName} ${result.lastName}`
-              : undefined,
-        });
-        return visualization ? [visualization] : [];
-      });
+        for (const row of rows) {
+          const visualization = this.parseVisualization({
+            ...row.experiment_visualizations,
+            createdByName:
+              row.profileUserId && row.firstName && row.lastName
+                ? `${row.firstName} ${row.lastName}`
+                : undefined,
+          });
+          if (!visualization) continue;
+          if (skip > 0) {
+            skip--;
+            continue;
+          }
+          page.push(visualization);
+          if (page.length === limit) return page;
+        }
+        if (rows.length < batchSize) return page;
+        cursor = rows[rows.length - 1].experiment_visualizations.id;
+        // Bound each fetch, even for a deep offset or a run of unreadable charts.
+        batchSize = Math.min(256, Math.max(32, skip + limit - page.length));
+      }
     });
   }
 
@@ -79,7 +138,7 @@ export class ExperimentVisualizationRepository {
           description: dto.description ?? null,
           chartFamily: dto.chartFamily,
           chartType: dto.chartType,
-          config: dto.config,
+          config: dto.config ?? {},
           dataConfig: dto.dataConfig,
           createdBy,
         })

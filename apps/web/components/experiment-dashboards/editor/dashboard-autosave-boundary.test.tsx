@@ -156,6 +156,7 @@ describe("DashboardAutosaveBoundary", () => {
     server.mount(contract.experiments.getExperimentDashboard, { body: dashboard });
     server.mount(contract.experiments.getExperimentVisualization, { body: source });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [source] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [source] });
   });
 
   afterEach(() => {

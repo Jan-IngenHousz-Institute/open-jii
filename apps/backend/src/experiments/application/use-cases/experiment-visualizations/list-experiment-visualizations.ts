@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import type { ListExperimentVisualizationsQuery } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentVisualizationDto } from "../../../core/models/experiment-visualizations.model";
@@ -18,6 +20,7 @@ export class ListExperimentVisualizationsUseCase {
   async execute(
     experimentId: string,
     userId: string,
+    query?: ListExperimentVisualizationsQuery,
   ): Promise<Result<ExperimentVisualizationDto[]>> {
     this.logger.log({
       msg: "Listing visualizations of experiment",
@@ -40,8 +43,10 @@ export class ListExperimentVisualizationsUseCase {
       return failure(AppError.notFound(`Experiment with ID ${experimentId} not found`));
     }
 
-    const visualizationsResult =
-      await this.experimentVisualizationRepository.listVisualizations(experimentId);
+    const visualizationsResult = await this.experimentVisualizationRepository.listVisualizations(
+      experimentId,
+      query,
+    );
 
     if (visualizationsResult.isFailure()) {
       this.logger.error({

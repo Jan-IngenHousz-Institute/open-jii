@@ -1,7 +1,8 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { ExperimentVisualizationList } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+// Both full pages and compact summaries share this invalidation key.
+type ListRows = { id: string }[];
 
 interface ExperimentVisualizationDeleteProps {
   experimentId: string;
@@ -20,10 +21,10 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         // Cancel any outgoing refetches so they don't overwrite our optimistic update
         await queryClient.cancelQueries({ queryKey: listKey });
 
-        const previousLists = queryClient.getQueriesData<ExperimentVisualizationList>({
+        const previousLists = queryClient.getQueriesData<ListRows>({
           queryKey: listKey,
         });
-        queryClient.setQueriesData<ExperimentVisualizationList>({ queryKey: listKey }, (list) =>
+        queryClient.setQueriesData<ListRows>({ queryKey: listKey }, (list) =>
           list?.filter((visualization) => visualization.id !== visualizationId),
         );
 

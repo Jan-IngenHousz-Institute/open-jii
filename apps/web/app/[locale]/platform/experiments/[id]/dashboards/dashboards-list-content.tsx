@@ -2,7 +2,7 @@
 
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentDashboardCreate } from "@/hooks/experiment/useExperimentDashboardCreate/useExperimentDashboardCreate";
-import { useExperimentDashboards } from "@/hooks/experiment/useExperimentDashboards/useExperimentDashboards";
+import { useDashboardSummaries } from "@/hooks/experiment/useExperimentDashboards/useExperimentDashboards";
 import { useLocale } from "@/hooks/useLocale";
 import { Loader2, Plus } from "lucide-react";
 import { notFound, useParams, useRouter } from "next/navigation";
@@ -27,7 +27,7 @@ export default function ExperimentDashboardsPage() {
     notFound();
   }
 
-  const { data: dashboardsData, isLoading } = useExperimentDashboards({ experimentId });
+  const { data: dashboardsData, isLoading } = useDashboardSummaries(experimentId);
 
   const { mutate: createDashboard, isPending: isCreating } = useExperimentDashboardCreate({
     experimentId,
@@ -65,7 +65,9 @@ export default function ExperimentDashboardsPage() {
       </div>
 
       <ExperimentDashboardsHighlights
-        dashboards={dashboardsData ?? []}
+        dashboards={
+          dashboardsData?.flatMap((board) => (board.preview ? [board.preview] : [])) ?? []
+        }
         experimentId={experimentId}
         isLoading={isLoading}
       />

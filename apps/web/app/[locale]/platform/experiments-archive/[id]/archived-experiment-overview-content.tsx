@@ -5,7 +5,7 @@ import ExperimentVisualizationsDisplay from "@/components/experiment-visualizati
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentContributors } from "@/hooks/experiment/useExperimentContributors/useExperimentContributors";
 import { useExperimentLocations } from "@/hooks/experiment/useExperimentLocations/useExperimentLocations";
-import { useExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizations/useExperimentVisualizations";
+import { useAllExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { notFound } from "next/navigation";
 import { use, useRef } from "react";
 import { ExperimentDataInventory } from "~/components/experiment-overview/experiment-data-inventory";
@@ -43,7 +43,7 @@ export default function ExperimentOverviewPage({ params }: ExperimentOverviewPag
 
   // Visualizations
   const { data: visualizationsData, isLoading: visualizationsLoading } =
-    useExperimentVisualizations({ experimentId: id });
+    useAllExperimentVisualizations(id);
 
   const initialStatusRef = useRef<Experiment["status"] | null>(null);
 

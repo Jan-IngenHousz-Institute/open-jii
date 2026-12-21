@@ -61,6 +61,7 @@ function setupDashboard() {
     }),
   });
   server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+  server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
   server.mount(contract.experiments.getExperimentTables, { body: [] });
   server.mount(contract.experiments.watchExperimentTables, { status: 404 });
 

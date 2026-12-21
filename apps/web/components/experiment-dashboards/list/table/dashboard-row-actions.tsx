@@ -7,7 +7,7 @@ import type { ExperimentDashboard } from "@repo/api/domains/experiment/dashboard
 import { useTranslation } from "@repo/i18n";
 
 export interface DashboardRowActionsProps {
-  dashboard: ExperimentDashboard;
+  dashboard: Pick<ExperimentDashboard, "id" | "name">;
   experimentId: string;
   href: string;
 }

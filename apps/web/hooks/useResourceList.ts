@@ -65,7 +65,7 @@ interface ResourceListOptions<
 
 const CLIENT_PAGE_SIZE = 20;
 
-function pageRows<Item>(rows: Item[], page: number): PaginatedList<Item> {
+export function pageRows<Item>(rows: Item[], page: number): PaginatedList<Item> {
   const totalPages = Math.max(1, Math.ceil(rows.length / CLIENT_PAGE_SIZE));
   const current = Math.min(page, totalPages);
   return {

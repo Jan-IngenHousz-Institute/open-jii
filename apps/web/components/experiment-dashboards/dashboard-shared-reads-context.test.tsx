@@ -28,6 +28,7 @@ import {
   useDashboardFiltersForTable,
 } from "./dashboard-filters-context";
 import {
+  dashboardVisualizationIds,
   DashboardSharedReadsProvider,
   SHARED_READ_PENDING,
   useDashboardSharedRead,
@@ -92,7 +93,11 @@ function setup(
 ) {
   const queryClient = createTestQueryClient();
   if (index) {
-    queryClient.setQueryData(experimentVisualizationIndexOptions(EXPERIMENT_ID).queryKey, index);
+    queryClient.setQueryData(
+      experimentVisualizationIndexOptions(EXPERIMENT_ID, dashboardVisualizationIds(widgets))
+        .queryKey,
+      index,
+    );
   }
   if (tables) {
     queryClient.setQueryData(

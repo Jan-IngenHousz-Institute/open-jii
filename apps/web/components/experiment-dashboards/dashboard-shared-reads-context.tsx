@@ -15,7 +15,10 @@ import type {
   ExperimentVisualization,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { experimentVisualizationIndexOptions } from "../../hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import {
+  DashboardVisualizationIds,
+  experimentVisualizationIndexOptions,
+} from "../../hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useTableRowCounts } from "../../hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { drawsFromBuckets } from "../experiment-visualizations/charts/cartesian/zoom-read-plan";
 import { readColumnsOf } from "../experiment-visualizations/charts/data/data-sources";
@@ -81,12 +84,12 @@ export function DashboardSharedReadsProvider({
 }: DashboardSharedReadsProviderProps) {
   // Subscribe only: the first widget to come into view fetches the index, and
   // a dashboard nobody scrolls issues no request at all.
+  const visualizationIds = useVisualizationIds(widgets);
   const { data: index } = useQuery({
-    ...experimentVisualizationIndexOptions(experimentId),
+    ...experimentVisualizationIndexOptions(experimentId, visualizationIds),
     enabled: false,
   });
   const filtersFor = useDashboardFilterResolver();
-  const visualizationIds = useVisualizationIds(widgets);
   const rowCountOf = useTableRowCounts(experimentId, index !== undefined);
 
   const plans = useMemo(
@@ -96,7 +99,9 @@ export function DashboardSharedReadsProvider({
 
   return (
     <DashboardSharedReadsContext.Provider value={plans}>
-      {children}
+      <DashboardVisualizationIds.Provider value={visualizationIds}>
+        {children}
+      </DashboardVisualizationIds.Provider>
     </DashboardSharedReadsContext.Provider>
   );
 }
@@ -125,12 +130,8 @@ export function isAggregationActive(aggregation: ExperimentDataAggregation | und
   return groupBy.length > 0 || functions.length > 0;
 }
 
-/**
- * Keyed on widget CONTENT, not array identity: the editor form emits a fresh
- * widgets array on every keystroke in any widget.
- */
-function useVisualizationIds(widgets: ExperimentDashboardWidget[]): string[] {
-  const ids = Array.from(
+export function dashboardVisualizationIds(widgets: ExperimentDashboardWidget[]) {
+  return Array.from(
     new Set(
       widgets.flatMap((widget) =>
         widget.type === "visualization" && widget.config.visualizationId
@@ -139,6 +140,14 @@ function useVisualizationIds(widgets: ExperimentDashboardWidget[]): string[] {
       ),
     ),
   ).sort();
+}
+
+/**
+ * Keyed on widget CONTENT, not array identity: the editor form emits a fresh
+ * widgets array on every keystroke in any widget.
+ */
+function useVisualizationIds(widgets: ExperimentDashboardWidget[]): string[] {
+  const ids = dashboardVisualizationIds(widgets);
   const signature = ids.join("|");
 
   const ref = useRef<{ signature: string; ids: string[] } | null>(null);

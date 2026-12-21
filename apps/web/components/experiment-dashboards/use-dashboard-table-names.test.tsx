@@ -50,13 +50,30 @@ describe("useDashboardTableNames", () => {
     await waitFor(() => expect(result.current).toEqual(["macro-1", "weather", "raw_data"]));
   });
 
+  it("batches linked charts once even when a widget appears twice", async () => {
+    const linked = createVisualization();
+    const list = server.mount(contract.experiments.listExperimentVisualizations, {
+      body: [linked],
+    });
+    const detail = server.mount(contract.experiments.getExperimentVisualization, { body: linked });
+    const widget = createVisualizationWidget({
+      config: { visualizationId: linked.id, showTitle: true, showDescription: false },
+    });
+    const { result } = renderHook(() => useDashboardTableNames("exp-1", [widget, widget]));
+    await waitFor(() => expect(result.current).toEqual([linked.dataConfig.tableName]));
+    expect(list.callCount).toBe(1);
+    expect(list.calls[0]?.query.ids).toBe(linked.id);
+    expect(detail.called).toBe(false);
+  });
+
   it("names nothing while no widget reads a table", () => {
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    const list = server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
 
     const { result } = renderHook(() =>
       useDashboardTableNames("exp-1", [createRichTextWidget(), createVisualizationWidget()]),
     );
 
     expect(result.current).toBeUndefined();
+    expect(list.called).toBe(false);
   });
 });

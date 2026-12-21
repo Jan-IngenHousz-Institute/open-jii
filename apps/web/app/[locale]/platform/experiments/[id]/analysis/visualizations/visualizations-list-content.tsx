@@ -4,7 +4,7 @@ import { lineChartType } from "@/components/experiment-visualizations/charts/bas
 import { canEditExperimentContent } from "@/hooks/experiment/useExperimentAccess/can-edit-experiment-content";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentVisualizationCreate } from "@/hooks/experiment/useExperimentVisualizationCreate/useExperimentVisualizationCreate";
-import { useExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizations/useExperimentVisualizations";
+import { useAllExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useLocale } from "@/hooks/useLocale";
 import { Loader2, Plus } from "lucide-react";
 import { notFound, useParams, useRouter } from "next/navigation";
@@ -28,10 +28,7 @@ export default function ExperimentVisualizationsPage() {
     notFound();
   }
 
-  const { data: visualizationsData, isLoading } = useExperimentVisualizations({
-    experimentId,
-    initialChartFamily: undefined,
-  });
+  const { data: visualizationsData, isLoading } = useAllExperimentVisualizations(experimentId);
 
   const { mutate: createVisualization, isPending: isCreating } = useExperimentVisualizationCreate({
     experimentId,
@@ -75,7 +72,9 @@ export default function ExperimentVisualizationsPage() {
       </div>
 
       <ExperimentVisualizationsHighlights
-        visualizations={visualizationsData ?? []}
+        visualizations={
+          visualizationsData?.flatMap((chart) => (chart.preview ? [chart.preview] : [])) ?? []
+        }
         experimentId={experimentId}
         isLoading={isLoading}
       />

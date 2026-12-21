@@ -14,6 +14,7 @@ import { DeleteExperimentDashboardUseCase } from "../application/use-cases/exper
 import { GetExperimentDashboardUseCase } from "../application/use-cases/experiment-dashboards/get-experiment-dashboard";
 import { ListExperimentDashboardsUseCase } from "../application/use-cases/experiment-dashboards/list-experiment-dashboards";
 import { UpdateExperimentDashboardUseCase } from "../application/use-cases/experiment-dashboards/update-experiment-dashboard";
+import { listPreviews } from "./list-previews";
 
 @Controller()
 export class ExperimentDashboardsController {
@@ -26,6 +27,31 @@ export class ExperimentDashboardsController {
     private readonly updateExperimentDashboardUseCase: UpdateExperimentDashboardUseCase,
     private readonly deleteExperimentDashboardUseCase: DeleteExperimentDashboardUseCase,
   ) {}
+
+  @CanAccess({ resource: "experiment", action: "read" })
+  @Implement(experimentDashboardsContract.listExperimentDashboardSummaries)
+  listDashboardSummaries(@Session() session: UserSession) {
+    return implement(experimentDashboardsContract.listExperimentDashboardSummaries).handler(
+      async ({ input }) => {
+        const result = await this.listExperimentDashboardsUseCase.execute(
+          input.id,
+          session.user.id,
+          input.limit,
+          input.offset,
+        );
+        if (result.isFailure()) return throwOrpcFailure(result, this.logger);
+        const previews = listPreviews(result.value);
+        return result.value.map((board) => ({
+          id: board.id,
+          name: board.name,
+          widgetCount: board.widgets.length,
+          createdByName: board.createdByName,
+          updatedAt: board.updatedAt.toISOString(),
+          preview: previews.has(board) ? formatDates(board) : undefined,
+        }));
+      },
+    );
+  }
 
   @CanAccess({ resource: "experiment", action: "read" })
   @Implement(experimentDashboardsContract.listExperimentDashboards)

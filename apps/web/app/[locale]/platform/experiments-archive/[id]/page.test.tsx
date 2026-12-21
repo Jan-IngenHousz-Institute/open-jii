@@ -51,7 +51,7 @@ function mountDefaults(
   server.mount(contract.experiments.listExperimentContributors, {
     body: { contributors: [], collaboratorCount: 0 },
   });
-  server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+  server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 }
 
 const props = { params: Promise.resolve({ id: "test-experiment-id" }) };
@@ -75,7 +75,7 @@ describe("<ExperimentOverviewPage />", () => {
     server.mount(contract.experiments.listExperimentContributors, {
       body: { contributors: [], collaboratorCount: 0 },
     });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 
     render(<ExperimentOverviewPage {...props} />);
 
@@ -94,7 +94,7 @@ describe("<ExperimentOverviewPage />", () => {
     server.mount(contract.experiments.listExperimentContributors, {
       body: { contributors: [], collaboratorCount: 0 },
     });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 
     render(<ExperimentOverviewPage {...props} />);
 
@@ -112,7 +112,7 @@ describe("<ExperimentOverviewPage />", () => {
     server.mount(contract.experiments.listExperimentContributors, {
       body: { contributors: [], collaboratorCount: 0 },
     });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 
     render(<ExperimentOverviewPage {...props} />);
 
@@ -132,7 +132,7 @@ describe("<ExperimentOverviewPage />", () => {
     server.mount(contract.experiments.listExperimentContributors, {
       body: { contributors: [], collaboratorCount: 0 },
     });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 
     render(<ExperimentOverviewPage {...props} />);
 

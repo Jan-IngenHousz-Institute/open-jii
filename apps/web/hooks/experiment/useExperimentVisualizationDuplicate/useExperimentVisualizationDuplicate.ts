@@ -10,6 +10,7 @@ import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useExperimentVisualizationCreate } from "../useExperimentVisualizationCreate/useExperimentVisualizationCreate";
+import { allExperimentVisualizationsOptions } from "../useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 
 export function useExperimentVisualizationDuplicate(
   experimentId: string,
@@ -51,12 +52,10 @@ export function useExperimentVisualizationDuplicate(
           staleTime: 0,
         }),
       );
-      const charts = await queryClient.fetchQuery(
-        orpc.experiments.listExperimentVisualizations.queryOptions({
-          input: { id: experimentId },
-          staleTime: 0,
-        }),
-      );
+      const charts = await queryClient.fetchQuery({
+        ...allExperimentVisualizationsOptions(experimentId),
+        staleTime: 0,
+      });
       const names = new Set(charts.map((chart) => chart.name));
       return await create({
         id: experimentId,

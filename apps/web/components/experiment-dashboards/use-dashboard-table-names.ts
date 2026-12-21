@@ -1,6 +1,9 @@
-import { useExperimentVisualizationIndex } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import { experimentVisualizationIndexOptions } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import { useQuery } from "@tanstack/react-query";
 
 import type { ExperimentDashboardWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+
+import { dashboardVisualizationIds } from "./dashboard-shared-reads-context";
 
 /**
  * The tables a dashboard's charts and table widgets read, so its freshness
@@ -11,9 +14,13 @@ export function useDashboardTableNames(
   experimentId: string,
   widgets: ExperimentDashboardWidget[],
 ): string[] | undefined {
-  const { data: visualizations } = useExperimentVisualizationIndex(experimentId);
+  const ids = dashboardVisualizationIds(widgets);
+  const { data: charts = [] } = useQuery({
+    ...experimentVisualizationIndexOptions(experimentId, ids),
+    enabled: ids.length > 0,
+  });
   const tableByVisualization = new Map(
-    (visualizations ?? []).map((visualization) => [
+    charts.map((visualization) => [
       visualization.id,
       [
         visualization.dataConfig.tableName,

@@ -5,6 +5,7 @@ import {
   useReportAutosaveStatus,
 } from "@/components/shared/autosave/autosave-status-context";
 import { createVisualization } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderHook, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useState } from "react";
@@ -30,17 +31,16 @@ const source = createVisualization({
 
 function mountSource() {
   server.mount(contract.experiments.getExperimentVisualization, { body: source });
-  server.mount(contract.experiments.listExperimentVisualizations, { body: [source] });
+  server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [source] });
 }
 
 describe("useExperimentVisualizationDuplicate", () => {
-  it("copies every saved setting and checks all names in one list request", async () => {
+  it("copies every saved setting and checks names beyond the first page", async () => {
     server.mount(contract.experiments.getExperimentVisualization, { body: source });
-    const list = server.mount(contract.experiments.listExperimentVisualizations, {
-      body: [
-        ...Array.from({ length: 100 }, () => createVisualization()),
-        createVisualization({ name: "Growth (copy)" }),
-      ],
+    const firstPage = Array.from({ length: 1000 }, () => createVisualization());
+    const list = server.mount(contract.experiments.listExperimentVisualizationSummaries, {
+      body: ({ query }: SpyCall) =>
+        !query.afterId ? firstPage : [createVisualization({ name: "Growth (copy)" })],
     });
     const created = createVisualization({ name: "Growth (copy) 2" });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
@@ -50,7 +50,7 @@ describe("useExperimentVisualizationDuplicate", () => {
     await act(async () => {
       expect(await result.current.duplicate()).toEqual(created);
     });
-    expect(list.callCount).toBe(1);
+    expect(list.calls.map((call) => call.query.afterId)).toEqual([undefined, firstPage[999].id]);
     expect(create.callCount).toBe(1);
     expect(create.body).toEqual({
       name: "Growth (copy) 2",
@@ -144,7 +144,7 @@ describe("useExperimentVisualizationDuplicate", () => {
       unblock: promise,
     });
     server.mount(contract.experiments.getExperimentVisualization, { body: saved });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [saved] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [saved] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: saved,
     });
@@ -218,7 +218,7 @@ describe("useExperimentVisualizationDuplicate", () => {
     server.mount(contract.experiments.getExperimentVisualization, {
       body: { ...source, name: longName },
     });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: source,
     });

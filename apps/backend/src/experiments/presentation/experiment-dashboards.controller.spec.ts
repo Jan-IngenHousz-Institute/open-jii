@@ -2,6 +2,8 @@ import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentDashboardSummary } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
+import { experimentDashboards } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AppError, failure, success } from "../../common/utils/fp-utils";
@@ -75,6 +77,48 @@ describe("ExperimentDashboardsController", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+  });
+
+  it("counts widgets and previews the latest edits even beyond the first 50 dashboards", async () => {
+    const ids = Array.from({ length: 51 }, () => faker.string.uuid())
+      .sort()
+      .reverse();
+    await testApp.database.insert(experimentDashboards).values(
+      ids.map((id, i) => ({
+        id,
+        experimentId: readableExperimentId,
+        createdBy: testUserId,
+        name: "Board " + i,
+        createdAt: new Date("2026-01-01"),
+        updatedAt: new Date(Date.UTC(2026, 1, 1, 0, 0, i)),
+        widgets: [
+          {
+            id: faker.string.uuid(),
+            type: "richText",
+            layout: { col: 0, row: 0, colSpan: 4, rowSpan: 2 },
+            config: { html: "Example" },
+          },
+        ],
+      })),
+    );
+    const path = testApp.resolveOrpcPath(contract.experiments.listExperimentDashboardSummaries, {
+      id: readableExperimentId,
+    });
+    const response = await testApp.get(path).withAuth(testUserId).expect(StatusCodes.OK);
+    const rows = zExperimentDashboardSummary.array().parse(response.body);
+    expect(rows.map((row) => row.id)).toEqual(ids);
+    expect(rows[0].widgetCount).toBe(1);
+    expect(rows[0].preview).toBeUndefined();
+    expect(response.body).not.toHaveProperty([0, "widgets"]);
+    expect(rows.flatMap((row) => (row.preview ? [row.preview.id] : []))).toEqual(ids.slice(-3));
+    const page = await testApp
+      .get(path)
+      .query({ limit: 1, offset: 50 })
+      .withAuth(testUserId)
+      .expect(StatusCodes.OK);
+    expect(page.body).toEqual([expect.objectContaining({ id: ids[50] })]);
+    const unrelated = await testApp.createTestUser({});
+    await testApp.get(path).withAuth(unrelated).expect(StatusCodes.FORBIDDEN);
   });
 
   describe("listDashboards", () => {

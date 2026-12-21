@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
+import { zExperimentVisualizationSummary } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { eq, experimentVisualizations } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -151,6 +152,57 @@ describe("ExperimentVisualizationsController", () => {
       },
       { ...validDataConfig, dataSources: [{ role: "unknown" }] },
     ];
+
+    it("lists readable summaries with previews of the three most recently edited charts", async () => {
+      const rows: { id: string }[] = [];
+      for (let i = 1; i <= 5; i++) {
+        rows.push(await insertVisualization(validDataConfig, new Date(Date.UTC(2026, 0, i))));
+      }
+      await insertVisualization(malformedConfigs[0], new Date("2026-01-06"));
+      await testApp.database
+        .update(experimentVisualizations)
+        .set({ updatedAt: new Date("2100-01-01") })
+        .where(eq(experimentVisualizations.id, rows[0].id));
+      const path = testApp.resolveOrpcPath(
+        contract.experiments.listExperimentVisualizationSummaries,
+        { id: readableExperimentId },
+      );
+      const response = await testApp.get(path).withAuth(testUserId).expect(StatusCodes.OK);
+      const summaries = zExperimentVisualizationSummary.array().parse(response.body);
+      expect(summaries.map((row) => row.id)).toEqual(rows.map((row) => row.id).reverse());
+      expect(summaries.filter((row) => row.preview)).toHaveLength(3);
+      expect(summaries.at(-1)?.preview?.dataConfig).toMatchObject(validDataConfig);
+      for (const index of summaries.keys()) {
+        expect(response.body).not.toHaveProperty([index, "dataConfig"]);
+        expect(response.body).not.toHaveProperty([index, "config"]);
+      }
+      const next = await testApp
+        .get(path)
+        .query({ afterId: rows[2].id, limit: 1 })
+        .withAuth(testUserId)
+        .expect(StatusCodes.OK);
+      expect(next.body).toEqual([expect.objectContaining({ id: rows[1].id })]);
+      await testApp
+        .get(path)
+        .query({ limit: 1001 })
+        .withAuth(testUserId)
+        .expect(StatusCodes.BAD_REQUEST);
+      const outsider = await testApp.createTestUser({});
+      await testApp.get(path).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("rejects malformed or oversized dashboard ID lists", async () => {
+      const path = testApp.resolveOrpcPath(contract.experiments.listExperimentVisualizations, {
+        id: readableExperimentId,
+      });
+      for (const ids of [
+        "bad",
+        faker.string.uuid() + ",",
+        Array.from({ length: 101 }, () => faker.string.uuid()).join(","),
+      ]) {
+        await testApp.get(path).query({ ids }).withAuth(testUserId).expect(StatusCodes.BAD_REQUEST);
+      }
+    });
 
     it("returns valid charts in order when other saved charts fail validation", async () => {
       const oldest = await insertVisualization(validDataConfig, new Date("2026-01-01"));

@@ -290,6 +290,19 @@ export const zExperimentVisualization = z.object({
 
 export const zExperimentVisualizationList = z.array(zExperimentVisualization);
 
+export const zExperimentVisualizationSummary = zExperimentVisualization
+  .pick({
+    id: true,
+    name: true,
+    description: true,
+    chartType: true,
+    createdByName: true,
+    updatedAt: true,
+  })
+  .extend({ preview: zExperimentVisualization.optional() });
+
+export type ExperimentVisualizationSummary = z.infer<typeof zExperimentVisualizationSummary>;
+
 // Create visualization request
 export const zCreateExperimentVisualizationBody = z
   .object({
@@ -316,6 +329,23 @@ export const zUpdateExperimentVisualizationBody = z
 
 // List visualizations query parameters
 export const zListExperimentVisualizationsQuery = z.object({
+  ids: z
+    .string()
+    .max(100 * 36 + 99)
+    .refine(
+      (value) =>
+        value.split(",").every((id) => zExperimentVisualization.shape.id.safeParse(id).success),
+      "Use up to 100 comma-separated chart IDs",
+    )
+    .optional()
+    .describe("Restrict the list to up to 100 comma-separated chart IDs from this experiment."),
+  afterId: z
+    .string()
+    .guid()
+    .optional()
+    .describe(
+      "Continue after this chart in the same experiment. Offset skips further readable charts.",
+    ),
   chartFamily: zExperimentChartFamily.optional(),
   limit: z.coerce.number().int().positive().max(100).default(50),
   offset: z.coerce.number().int().nonnegative().default(0),

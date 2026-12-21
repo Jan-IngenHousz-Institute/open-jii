@@ -83,6 +83,22 @@ describe("ExperimentVisualizationsList", () => {
     expect(screen.queryByText("ui.labels.listCount")).toBeNull();
   });
 
+  it("sorts the entire list before paging and resets the page when sorting changes", async () => {
+    const charts = Array.from({ length: 21 }, (_, i) =>
+      viz({ id: String(i), name: "Chart " + i, updatedAt: new Date(2026, 0, i + 1).toISOString() }),
+    );
+    const user = userEvent.setup();
+    openOnUrl(PATH, "page=2");
+    render(<ExperimentVisualizationsList visualizations={charts} experimentId={expId} />);
+    expect(rowNames()).toEqual(["Chart 0"]);
+    expect(screen.getByRole("button", { name: "pagination.next" })).toBeDisabled();
+    await user.click(sortButton("name"));
+    expect(rowNames()).toHaveLength(20);
+    expect(rowNames()[0]).toBe("Chart 0");
+    await user.click(screen.getByRole("button", { name: "pagination.next" }));
+    expect(rowNames()).toEqual(["Chart 9"]);
+  });
+
   it("counts the charts above the table", () => {
     render(<ExperimentVisualizationsList visualizations={[]} experimentId={expId} />);
     expect(screen.getByText("ui.labels.listCount")).toBeInTheDocument();

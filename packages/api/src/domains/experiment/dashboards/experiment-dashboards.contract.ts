@@ -9,6 +9,7 @@ import {
   zCreateExperimentDashboardResponse,
   zExperimentDashboard,
   zExperimentDashboardList,
+  zExperimentDashboardSummary,
   zExperimentDashboardPathParam,
   zListExperimentDashboardsQuery,
   zUpdateExperimentDashboardBody,
@@ -16,6 +17,22 @@ import {
 } from "./experiment-dashboards.schema.ts";
 
 export const experimentDashboardsContract = {
+  listExperimentDashboardSummaries: oc
+    .meta({ name: "openjii/interactive", init: (meta) => ({ ...meta, published: false }) })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/experiments/{id}/dashboard-summaries",
+        successStatus: 200,
+      }),
+    )
+    .input(
+      zExperimentIdPathParam.extend({
+        limit: z.coerce.number().int().positive().max(1000).default(1000),
+        offset: z.coerce.number().int().nonnegative().default(0),
+      }),
+    )
+    .output(z.array(zExperimentDashboardSummary)),
   listExperimentDashboards: basicRead(
     "Browse dashboards for an experiment. Use limit and offset to page through layouts and widgets.",
   )

@@ -38,7 +38,7 @@ export class ExperimentDashboardRepository {
         .from(experimentDashboards)
         .leftJoin(profiles, eq(experimentDashboards.createdBy, profiles.userId))
         .where(eq(experimentDashboards.experimentId, experimentId))
-        .orderBy(desc(experimentDashboards.createdAt))
+        .orderBy(desc(experimentDashboards.createdAt), desc(experimentDashboards.id))
         .limit(limit)
         .offset(offset);
 

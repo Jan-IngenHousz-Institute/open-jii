@@ -54,7 +54,11 @@ function dashboardWrapper(
     delay: holdTableList ? "infinite" : undefined,
   });
   const queryClient = createTestQueryClient();
-  queryClient.setQueryData(experimentVisualizationIndexOptions(EXPERIMENT_ID).queryKey, index);
+  queryClient.setQueryData(
+    experimentVisualizationIndexOptions(EXPERIMENT_ID, index.map((item) => item.id).sort())
+      .queryKey,
+    index,
+  );
   const widgets = index.map((item) =>
     createVisualizationWidget({
       config: { visualizationId: item.id, showTitle: true, showDescription: false },

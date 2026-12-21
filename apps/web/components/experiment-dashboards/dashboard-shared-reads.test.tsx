@@ -24,6 +24,7 @@ import type {
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { DashboardRenderer } from "./dashboard-renderer";
+import { useDashboardTableNames } from "./use-dashboard-table-names";
 
 /** The read a request carried in its body. */
 const readOf = (call: SpyCall | undefined) => zExperimentDataReadBody.parse(call?.body);
@@ -122,13 +123,31 @@ describe("dashboard shared reads", () => {
     vi.useRealTimers();
   });
 
-  it("serves three charts on one table with one data request carrying the column union", async () => {
+  it("shares one chart lookup with freshness and one data request across three charts", async () => {
     const dataSpy = mountEndpoints();
+    const linked = server.mount(contract.experiments.listExperimentVisualizations, { body: vizes });
+    const detail = server.mount(contract.experiments.getExperimentVisualization, {
+      body: vizes[0],
+    });
 
-    render(<DashboardRenderer dashboard={buildDashboard()} experimentId={EXPERIMENT_ID} />);
+    const dashboard = buildDashboard();
+    function DashboardWithFreshness() {
+      const tables = useDashboardTableNames(EXPERIMENT_ID, dashboard.widgets);
+      return (
+        <>
+          <output aria-label="Dashboard tables">{tables?.join(",")}</output>
+          <DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />
+        </>
+      );
+    }
+    render(<DashboardWithFreshness />);
 
     // The visualization widget is a dynamic import; give it room on a cold run.
     expect(await screen.findAllByTestId("chart", {}, { timeout: 10000 })).toHaveLength(3);
+    expect(screen.getByLabelText("Dashboard tables")).toHaveTextContent("macro");
+    expect(linked.callCount).toBe(1);
+    expect(linked.calls[0]?.query.ids).toBe("a,b,c");
+    expect(detail.called).toBe(false);
     // The filter widget makes its own page-size-1 read for column types; only
     // projected reads are chart reads.
     const chartReads = dataSpy.calls.filter((call) => readOf(call).columns !== undefined);

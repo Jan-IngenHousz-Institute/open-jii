@@ -1,6 +1,8 @@
-import { orpc } from "@/lib/orpc";
+import { orpc, orpcClient } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+
+import { collectSummaries } from "../list-summaries";
 
 // Contract max is 100; the +1 probe needs room within it.
 const MAX_BACKEND_LIMIT = 100;
@@ -68,3 +70,17 @@ export const useExperimentDashboards = ({
     resetPagination,
   };
 };
+
+export function useDashboardSummaries(experimentId: string) {
+  const key = orpc.experiments.listExperimentDashboards.key({ input: { id: experimentId } });
+  return useQuery({
+    queryKey: [...key, "summaries"],
+    queryFn: ({ signal }) =>
+      collectSummaries(({ limit, offset }) =>
+        orpcClient.experiments.listExperimentDashboardSummaries(
+          { id: experimentId, limit, offset },
+          { signal },
+        ),
+      ),
+  });
+}

@@ -198,6 +198,7 @@ describe("DashboardFormShell", () => {
     });
     server.mount(contract.experiments.getExperimentVisualization, { body: original });
     server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
     const create = server.mount(contract.experiments.createExperimentVisualization, { body: copy });
     const attachment = Promise.withResolvers<void>();
     const patch = server.mount(contract.experiments.updateExperimentDashboard, {
@@ -383,6 +384,7 @@ function setupDashboardReopen() {
   });
   server.mount(contract.experiments.getExperimentVisualization, { body: original });
   server.mount(contract.experiments.listExperimentVisualizations, { body: [original] });
+  server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [original] });
   server.mount(contract.experiments.createExperimentVisualization, { body: copy });
 
   function persist(call: SpyCall) {

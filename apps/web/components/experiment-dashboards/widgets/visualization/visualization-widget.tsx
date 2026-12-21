@@ -22,8 +22,8 @@ export default function VisualizationWidgetView({
   const { t } = useTranslation("experimentDashboards");
   // One list read serves every widget on the dashboard; the loaded view then
   // finds its row in the cache instead of making its own request.
-  const index = useExperimentVisualizationIndex(experimentId);
   const visualizationId = widget.config.visualizationId;
+  const index = useExperimentVisualizationIndex(experimentId, !!visualizationId);
   if (!visualizationId) {
     return (
       <WidgetEmptyState

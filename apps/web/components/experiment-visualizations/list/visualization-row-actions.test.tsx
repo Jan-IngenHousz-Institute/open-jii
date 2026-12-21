@@ -38,7 +38,7 @@ describe("VisualizationRowActions", () => {
       config: { showLegend: false },
     });
     server.mount(contract.experiments.getExperimentVisualization, { body: saved });
-    server.mount(contract.experiments.listExperimentVisualizations, { body: [saved] });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [saved] });
     const created = createVisualization({ id: "copied-chart", name: "My Plot (copy)" });
     const create = server.mount(contract.experiments.createExperimentVisualization, {
       body: created,

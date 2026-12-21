@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe("<ExperimentVisualizationsPage />", () => {
   it("renders page title without create button", async () => {
-    server.mount(contract.experiments.listExperimentVisualizations, {
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, {
       body: [],
     });
 
@@ -59,7 +59,7 @@ describe("<ExperimentVisualizationsPage />", () => {
       }),
     ];
 
-    server.mount(contract.experiments.listExperimentVisualizations, {
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, {
       body: mockVisualizations,
     });
 
@@ -73,7 +73,7 @@ describe("<ExperimentVisualizationsPage />", () => {
   });
 
   it("shows loading state while fetching", () => {
-    server.mount(contract.experiments.listExperimentVisualizations, { delay: "infinite" });
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { delay: "infinite" });
 
     render(<ExperimentVisualizationsPage />);
 
@@ -81,7 +81,7 @@ describe("<ExperimentVisualizationsPage />", () => {
   });
 
   it("handles empty visualizations data", async () => {
-    server.mount(contract.experiments.listExperimentVisualizations, {
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, {
       body: [],
     });
 

@@ -9,6 +9,7 @@ import {
   zCreateExperimentVisualizationResponse,
   zExperimentVisualization,
   zExperimentVisualizationList,
+  zExperimentVisualizationSummary,
   zExperimentVisualizationPathParam,
   zListExperimentVisualizationsQuery,
   zUpdateExperimentVisualizationBody,
@@ -16,8 +17,26 @@ import {
 } from "./experiment-visualizations.schema.ts";
 
 export const experimentVisualizationsContract = {
+  // The web list needs compact rows and a few live previews. Keep the public
+  // chart response and MCP tool schema independent of this presentation.
+  listExperimentVisualizationSummaries: oc
+    .meta({ name: "openjii/interactive", init: (meta) => ({ ...meta, published: false }) })
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/experiments/{id}/visualization-summaries",
+        successStatus: 200,
+      }),
+    )
+    .input(
+      zExperimentIdPathParam.extend({
+        afterId: z.string().guid().optional(),
+        limit: z.coerce.number().int().positive().max(1000).default(1000),
+      }),
+    )
+    .output(z.array(zExperimentVisualizationSummary)),
   listExperimentVisualizations: basicRead(
-    "Find charts for an experiment. Filter by chartFamily to narrow the list and use limit and offset for paging.",
+    "Find charts for an experiment. Filter by chartFamily or comma-separated ids. Use limit and offset for paging, or pass the last chart ID as afterId to continue.",
   )
     .meta(
       openapi({

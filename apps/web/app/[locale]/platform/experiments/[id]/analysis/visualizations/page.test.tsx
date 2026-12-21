@@ -43,8 +43,8 @@ const accessPayload = createExperimentAccess({
 
 function mountDefaults(visualizations: ExperimentVisualization[] = []) {
   server.mount(contract.experiments.getExperimentAccess, { body: accessPayload });
-  server.mount(contract.experiments.listExperimentVisualizations, {
-    body: visualizations,
+  server.mount(contract.experiments.listExperimentVisualizationSummaries, {
+    body: visualizations.map((chart) => ({ ...chart, preview: chart })),
   });
 }
 
@@ -148,7 +148,7 @@ describe("VisualizationsPage", () => {
   describe("Loading state", () => {
     it("should pass loading state to list component", () => {
       server.mount(contract.experiments.getExperimentAccess, { body: accessPayload });
-      server.mount(contract.experiments.listExperimentVisualizations, {
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, {
         body: [],
         delay: 999_999,
       });
@@ -227,7 +227,7 @@ describe("VisualizationsPage", () => {
           isAdmin: true,
         }),
       });
-      server.mount(contract.experiments.listExperimentVisualizations, { body: [] });
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
 
       render(<VisualizationsPage />);
 

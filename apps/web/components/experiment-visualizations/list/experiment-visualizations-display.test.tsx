@@ -1,6 +1,6 @@
 import { createExperimentDataTable, createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, userEvent } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { beforeEach, describe, it, expect } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -50,7 +50,7 @@ describe("ExperimentVisualizationsDisplay", () => {
     render(
       <ExperimentVisualizationsDisplay
         experimentId="exp-1"
-        visualizations={[viz1, viz2]}
+        visualizations={[{ ...viz1, preview: viz1 }, viz2]}
         isLoading={false}
       />,
     );
@@ -66,14 +66,17 @@ describe("ExperimentVisualizationsDisplay", () => {
     render(
       <ExperimentVisualizationsDisplay
         experimentId="exp-1"
-        visualizations={[viz1, viz2]}
+        visualizations={[{ ...viz1, preview: viz1 }, viz2]}
         isLoading={false}
       />,
     );
 
+    const detail = server.mount(contract.experiments.getExperimentVisualization, { body: viz2 });
     await user.click(screen.getByRole("combobox"));
     await user.click(screen.getByRole("option", { name: /Scatter Plot/ }));
 
     expect(screen.getByRole("combobox")).toHaveTextContent("Scatter Plot");
+    await waitFor(() => expect(detail.params.visualizationId).toBe(viz2.id));
+    expect(detail.callCount).toBe(1);
   });
 });

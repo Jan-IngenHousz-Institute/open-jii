@@ -2,7 +2,7 @@
 
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { useExperimentVisualizationCreate } from "@/hooks/experiment/useExperimentVisualizationCreate/useExperimentVisualizationCreate";
-import { useExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizations/useExperimentVisualizations";
+import { useAllExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useLocale } from "@/hooks/useLocale";
 import { ExternalLink, Loader2, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
@@ -51,7 +51,7 @@ export function VisualizationWidgetStrip({
   const { t } = useTranslation("experimentDashboards");
   const locale = useLocale();
   const form = useFormContext<DashboardFormValues>();
-  const { data, isLoading } = useExperimentVisualizations({ experimentId });
+  const { data, isLoading } = useAllExperimentVisualizations(experimentId);
   const visualizations = data ?? [];
   const { setDatasetOpen } = useDashboardEditor();
 
