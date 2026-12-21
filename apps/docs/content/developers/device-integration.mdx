@@ -205,7 +205,7 @@ void loop() {
 
 Firmware for JII-managed families (ambyte, ambit, miniPAR) is delivered with
 [AWS IoT Jobs](https://docs.aws.amazon.com/iot/latest/developerguide/key-concepts-jobs.html).
-JII starts a rollout from a reviewed workflow; a device is never updated from the platform UI, and the device does not poll for releases.
+JII starts a rollout from a reviewed workflow, and the device does not poll for releases. The platform UI updates a device only by a [bench flash](/guide/devices-protocols/firmware#flash-at-the-bench), which writes a release onto an Ambit over its USB cable.
 
 ### What the device subscribes to
 
