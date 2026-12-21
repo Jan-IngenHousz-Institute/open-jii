@@ -1,8 +1,10 @@
-import { deviceActions } from "@repo/database";
+import { deviceActions, eq } from "@repo/database";
 
-import { assertSuccess } from "../../../../common/utils/fp-utils";
+import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
+import { assertSuccess, success } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { UserRepository } from "../../../../users/core/repositories/user.repository";
+import { DeleteIotDeviceUseCase } from "../delete-iot-device/delete-iot-device";
 import { ListDeviceActionsUseCase } from "./list-device-actions";
 
 describe("ListDeviceActionsUseCase", () => {
@@ -23,6 +25,7 @@ describe("ListDeviceActionsUseCase", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     testApp.afterEach();
   });
 
@@ -105,5 +108,21 @@ describe("ListDeviceActionsUseCase", () => {
     expect(result.value.items).toHaveLength(1);
     expect(result.value.items[0].performedBy.id).toBe(operator);
     expect(result.value.items[0].performedBy.name).not.toContain("Olga");
+  });
+
+  it("loses a device's flashes when the device is deleted", async () => {
+    const awsAdapter = testApp.module.get(AwsAdapter);
+    vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
+    vi.spyOn(awsAdapter, "listThingPrincipals").mockResolvedValue(success([]));
+    await recordFlash("v1.4.0", "2026-12-03T10:00:00Z");
+
+    const deleted = await testApp.module.get(DeleteIotDeviceUseCase).execute(deviceId, userId);
+
+    assertSuccess(deleted);
+    const rows = await testApp.database
+      .select()
+      .from(deviceActions)
+      .where(eq(deviceActions.deviceId, deviceId));
+    expect(rows).toHaveLength(0);
   });
 });
