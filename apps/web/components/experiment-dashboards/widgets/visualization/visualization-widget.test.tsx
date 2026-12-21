@@ -2,6 +2,7 @@ import { DashboardSharedReadsProvider } from "@/components/experiment-dashboards
 import { useDashboardTableNames } from "@/components/experiment-dashboards/use-dashboard-table-names";
 import { useAxisRanges } from "@/components/experiment-visualizations/charts/hooks/use-axis-ranges";
 import { useExperimentVisualization } from "@/hooks/experiment/useExperimentVisualization/useExperimentVisualization";
+import { useExperimentVisualizationDelete } from "@/hooks/experiment/useExperimentVisualizationDelete/useExperimentVisualizationDelete";
 import { experimentVisualizationIndexOptions } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { orpc } from "@/lib/orpc";
 import { createVisualization, createVisualizationWidget } from "@/test/factories";
@@ -203,7 +204,83 @@ describe("VisualizationWidgetView", () => {
 
     server.mount(contract.experiments.listExperimentVisualizations, { body: [x, a] });
     await act(() => client.refetchQueries({ queryKey, exact: true }));
-    await screen.findByText("Removed");
+    await waitFor(() => expect(screen.getAllByText("Removed")).toHaveLength(2));
+  });
+
+  it("restores readable links on a warm dashboard without aging other lists or adding unrelated charts", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const client = dashboardClient();
+    const x = createVisualization({
+      name: "Original",
+      dataConfig: { tableName: "old", dataSources: [] },
+    });
+    const recovered = {
+      ...x,
+      name: "Recovered",
+      updatedAt: "2025-01-01T00:00:00Z",
+      dataConfig: { tableName: "back", dataSources: [] },
+    };
+    const a = createVisualization();
+    const b = createVisualization();
+    const c = createVisualization();
+    const ids = [a.id, x.id].sort();
+    const first = experimentVisualizationIndexOptions("exp-1", ids).queryKey;
+    const unrelated = experimentVisualizationIndexOptions("exp-1", [a.id]).queryKey;
+    client.setQueryData(unrelated, [a]);
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [a, x] });
+    const { rerender } = render(<LinkedCharts ids={[a.id, x.id]} />, { queryClient: client });
+    await screen.findByText("Original");
+    const initialTime = client.getQueryState(first)?.dataUpdatedAt;
+    vi.setSystemTime(start + 10_000);
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [b] });
+    rerender(<LinkedCharts ids={[b.id, x.id]} />);
+    await screen.findByText("widget.missingVisualization");
+    expect(client.getQueryData(first)).toEqual([a]);
+
+    vi.setSystemTime(start + 20_000);
+    const list = server.mount(contract.experiments.listExperimentVisualizations, {
+      body: [c, recovered],
+    });
+    rerender(<LinkedCharts ids={[c.id, x.id]} />);
+    await screen.findByText("Recovered");
+    rerender(<LinkedCharts ids={[a.id, x.id]} />);
+    expect(screen.getByText("Recovered")).toHaveAttribute("data-table", "back");
+    expect(screen.getByRole("status")).toHaveTextContent("test_table,back");
+    expect(client.getQueryState(first)?.dataUpdatedAt).toBe(initialTime);
+    expect(client.getQueryData(unrelated)).toEqual([a]);
+    expect(list.callCount).toBe(1);
+  });
+
+  it("does not put an optimistically deleted link back when a sibling list loads", async () => {
+    const client = dashboardClient();
+    const x = createVisualization();
+    const b = createVisualization();
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x] });
+    const first = experimentVisualizationIndexOptions("exp-1", [x.id]);
+    await client.fetchQuery(first);
+    const deletion = Promise.withResolvers<void>();
+    server.mount(contract.experiments.deleteExperimentVisualization, { unblock: deletion.promise });
+    const { result } = renderHook(
+      () => useExperimentVisualizationDelete({ experimentId: "exp-1" }),
+      { queryClient: client },
+    );
+    act(() => result.current.mutate({ id: "exp-1", visualizationId: x.id }));
+    await waitFor(() => expect(client.getQueryData(first.queryKey)).toEqual([]));
+    const sibling = { ...experimentVisualizationIndexOptions("exp-1", [x.id, b.id]), staleTime: 0 };
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x, b] });
+    await client.fetchQuery(sibling);
+    expect(client.getQueryData(first.queryKey)).toEqual([]);
+    // A second dashboard can also confirm the absence while the delete
+    // is in flight. A subsequent stale positive must not undo the edit.
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [b] });
+    await client.fetchQuery(sibling);
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x, b] });
+    await client.fetchQuery(sibling);
+    expect(client.getQueryData(first.queryKey)).toEqual([]);
+    deletion.resolve();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
   it("does not apply an older omission to a newer match on another dashboard", async () => {
@@ -365,6 +442,96 @@ describe("VisualizationWidgetView", () => {
       }
     },
   );
+
+  it.each([404, 403])(
+    "remembers a detail %i through a later 500 until a successful read",
+    async (status) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const start = Date.now();
+      const client = dashboardClient();
+      const x = createVisualization({
+        name: "Previously readable",
+        dataConfig: { tableName: "first", dataSources: [] },
+      });
+      const b = createVisualization();
+      const queryKey = orpc.experiments.getExperimentVisualization.queryKey({
+        input: { id: "exp-1", visualizationId: x.id },
+      });
+      server.mount(contract.experiments.getExperimentTables, { body: [] });
+      server.mount(contract.experiments.listExperimentVisualizations, { body: [x] });
+      const { rerender } = render(<LinkedCharts ids={[x.id]} />, { queryClient: client });
+      await screen.findByText(x.name);
+      rerender(<div />);
+
+      vi.setSystemTime(start + 115_000);
+      const list = server.mount(contract.experiments.listExperimentVisualizations, {
+        body: [x, b],
+      });
+      const linked = <LinkedCharts ids={[x.id, b.id]} />;
+      rerender(linked);
+      await screen.findByText(b.name);
+      rerender(<div />);
+
+      vi.setSystemTime(start + 121_000);
+      server.mount(contract.experiments.getExperimentVisualization, { status });
+      rerender(linked);
+      await screen.findByText("widget.missingVisualization");
+      rerender(<div />);
+
+      vi.setSystemTime(start + 138_000);
+      server.mount(contract.experiments.getExperimentVisualization, { status: 500 });
+      rerender(linked);
+      await waitFor(() =>
+        expect(client.getQueryState(queryKey)?.error).toMatchObject({ status: 500 }),
+      );
+      rerender(<LinkedCharts ids={[x.id, b.id]} />);
+      expect(screen.queryByText(x.name)).not.toBeInTheDocument();
+      expect(screen.getByText("widget.missingVisualization")).toBeInTheDocument();
+      expect(screen.getByRole("status").textContent).toBe("test_table");
+      rerender(<div />);
+
+      vi.setSystemTime(start + 150_000);
+      server.mount(contract.experiments.getExperimentVisualization, { body: x });
+      rerender(linked);
+      await screen.findByText(x.name);
+      expect(screen.getByRole("status")).toHaveTextContent("first,test_table");
+      expect(list.callCount).toBe(1);
+    },
+  );
+
+  it("only lets a new linked lookup recover a denied chart, even with an unchanged saved date", async () => {
+    const client = dashboardClient();
+    const x = createVisualization();
+    const b = createVisualization();
+    const queryKey = orpc.experiments.getExperimentVisualization.queryKey({
+      input: { id: "exp-1", visualizationId: x.id },
+    });
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x] });
+    render(<LinkedCharts ids={[x.id]} />, { queryClient: client });
+    await screen.findByText(x.name);
+    const held = Promise.withResolvers<void>();
+    const earlier = server.mount(contract.experiments.listExperimentVisualizations, {
+      body: [x, b],
+      unblock: held.promise,
+    });
+    const other = experimentVisualizationIndexOptions("exp-1", [x.id, b.id]);
+    const pending = client.fetchQuery(other);
+    await waitFor(() => expect(earlier.called).toBe(true));
+    server.mount(contract.experiments.getExperimentVisualization, { status: 403 });
+    await act(() => client.refetchQueries({ queryKey, exact: true }));
+    await screen.findByText("widget.missingVisualization");
+    held.resolve();
+    await act(async () => {
+      await pending;
+    });
+    expect(client.getQueryState(queryKey)?.error).toMatchObject({ status: 403 });
+    expect(screen.queryByText(x.name)).not.toBeInTheDocument();
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x, b] });
+    await act(() => client.refetchQueries({ queryKey: other.queryKey, exact: true }));
+    await screen.findByText(x.name);
+    expect(screen.getByRole("status")).toHaveTextContent(x.dataConfig.tableName);
+  });
 
   it("resets zoom only when the chart inside the same widget changes", async () => {
     const user = userEvent.setup();

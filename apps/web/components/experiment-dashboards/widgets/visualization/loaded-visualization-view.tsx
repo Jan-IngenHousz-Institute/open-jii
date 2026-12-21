@@ -1,7 +1,8 @@
 "use client";
 
-import { isExperimentReadDenied } from "@/hooks/experiment/useExperimentAccess/experiment-access-query";
 import { useExperimentVisualization } from "@/hooks/experiment/useExperimentVisualization/useExperimentVisualization";
+import { visualizationReadDenial } from "@/hooks/experiment/useExperimentVisualization/visualization-detail";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 import { useMemo } from "react";
 
@@ -41,6 +42,7 @@ export function LoadedVisualizationView({
   visualizationId,
   experimentId,
 }: LoadedVisualizationViewProps) {
+  const client = useQueryClient();
   const { data, isLoading, error } = useExperimentVisualization(visualizationId, experimentId);
   const live = useLiveViz();
 
@@ -74,7 +76,7 @@ export function LoadedVisualizationView({
   }
 
   // A late transient failure must not hide a newer chart from a linked read.
-  if (!body || isExperimentReadDenied(error)) {
+  if (!body || (error && visualizationReadDenial(client, experimentId, visualizationId))) {
     return <MissingVisualization />;
   }
 
