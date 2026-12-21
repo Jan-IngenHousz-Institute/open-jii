@@ -46,6 +46,28 @@ export class ReportDeviceCalibrationWriteUseCase {
       return failure(AppError.forbidden("Reporting a write requires device manage rights"));
     }
 
+    const run = await this.runRepository.findById(applied.runId);
+    if (run.isFailure()) {
+      return failure(run.error);
+    }
+    if (!run.value) {
+      return failure(AppError.notFound("Calibration run not found"));
+    }
+    const { definitionId } = run.value;
+
+    // The write is checked against the calibration's own procedure, which someone who
+    // cannot read it never saw.
+    const readable = await this.authz.can(userId, {
+      resourceType: "calibration_definition",
+      resourceId: definitionId,
+      action: "read",
+    });
+    if (!readable.allow) {
+      return failure(
+        AppError.forbidden("Recording a calibration write requires read access to it"),
+      );
+    }
+
     // The unit that took the write said who it is; a write onto another unit is not this
     // device's calibration, however the session was addressed.
     if (reportedSerial !== undefined) {
@@ -76,7 +98,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     }
 
     if (verification) {
-      const verificationIssue = await this.checkVerificationSeries(applied.runId, verification);
+      const verificationIssue = await this.checkVerificationSeries(definitionId, verification);
       if (verificationIssue.isFailure()) {
         return failure(verificationIssue.error);
       }
@@ -96,17 +118,10 @@ export class ReportDeviceCalibrationWriteUseCase {
 
   /** Only series the procedure's verify phase produces; anything else is not this calibration's check. */
   private async checkVerificationSeries(
-    runId: string,
+    definitionId: string,
     verification: NonNullable<ReportDeviceCalibrationWriteBody["verification"]>,
   ): Promise<Result<void>> {
-    const run = await this.runRepository.findById(runId);
-    if (run.isFailure()) {
-      return failure(run.error);
-    }
-    if (!run.value) {
-      return failure(AppError.notFound("Calibration run not found"));
-    }
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
+    const definition = await this.definitionRepository.findById(definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
     }

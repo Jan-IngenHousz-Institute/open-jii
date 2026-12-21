@@ -79,6 +79,8 @@ export function CalibrationRunDetail({
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
+  // A write is checked against the calibration's procedure, so it waits until the viewer can read it.
+  const canReadDefinition = definition.data !== undefined;
 
   async function approve() {
     try {
@@ -178,7 +180,7 @@ export function CalibrationRunDetail({
         </div>
       );
     }
-    if (isUnwritten && onWriteToDevice !== undefined) {
+    if (isUnwritten && canReadDefinition && onWriteToDevice !== undefined) {
       return (
         <Button type="button" size="sm" onClick={writeToDevice}>
           {t("iot.calibration.run.writeToDevice")}

@@ -2,14 +2,17 @@ import { render } from "@react-email/components";
 
 import type { EmailUnsubscribe } from "../components/email-layout.tsx";
 import { Email } from "../emails/email.tsx";
-import { CalibrationRunAwaitingApprovalNotification } from "../emails/fallbacks/calibration-run-awaiting-approval-notification.tsx";
+import {
+  CalibrationRunAwaitingApprovalNotification,
+  calibrationRunAwaitingApprovalPreview,
+} from "../emails/fallbacks/calibration-run-awaiting-approval-notification.tsx";
 import { getCmsEmail } from "../lib/contentful.ts";
 
 export interface RenderCalibrationRunAwaitingApprovalNotificationParams {
   host: string;
   baseUrl: string;
   deviceName: string;
-  definitionName: string;
+  definitionName?: string;
   actor: string;
   calibrationUrl: string;
   unsubscribe?: EmailUnsubscribe;
@@ -26,14 +29,23 @@ export async function renderCalibrationRunAwaitingApprovalNotification(
 ): Promise<RenderedEmail> {
   const { host, baseUrl, deviceName, definitionName, actor, calibrationUrl, unsubscribe } = params;
 
-  const emailData = await getCmsEmail("calibration-run-awaiting-approval-notification", {
-    host,
-    baseUrl,
-    deviceName,
-    definitionName,
-    actor,
-    calibrationUrl,
-  });
+  // A CMS entry can only fill placeholders, so the nameless sentence is its own entry.
+  const emailData = definitionName
+    ? await getCmsEmail("calibration-run-awaiting-approval-notification", {
+        host,
+        baseUrl,
+        deviceName,
+        definitionName,
+        actor,
+        calibrationUrl,
+      })
+    : await getCmsEmail("calibration-run-awaiting-approval-unnamed-notification", {
+        host,
+        baseUrl,
+        deviceName,
+        actor,
+        calibrationUrl,
+      });
 
   if (!emailData) {
     const html = await render(
@@ -63,7 +75,7 @@ export async function renderCalibrationRunAwaitingApprovalNotification(
     return {
       html,
       text,
-      preview: `A ${definitionName} calibration of ${deviceName} is waiting for approval`,
+      preview: calibrationRunAwaitingApprovalPreview(deviceName, definitionName),
     };
   }
 

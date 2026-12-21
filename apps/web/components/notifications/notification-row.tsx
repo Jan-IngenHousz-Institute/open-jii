@@ -146,6 +146,12 @@ const TYPE_PATH: Record<NotificationType, (resource: NotificationResource) => st
 const copyContext = (notification: Notification): string | undefined => {
   if (notification.type === "organization_role_changed") return notification.params.role;
   if (notification.type === "passkey_added" && !notification.params.passkeyName) return "unnamed";
+  if (
+    notification.type === "calibration_run_awaiting_approval" &&
+    !notification.params.definitionName
+  ) {
+    return "unnamed";
+  }
   if (notification.type === "data_upload_completed" && notification.params.skippedCount) {
     return "skipped";
   }
