@@ -917,10 +917,10 @@ module "centrum_pipeline" {
 
   node_type_id        = "r6id.large"
   driver_node_type_id = "r7i.xlarge"
-  autoscale           = true
-  min_workers         = 2
-  max_workers         = 6
-  policy_id           = module.node_cluster_policy.policy_id
+  # Fixed, because a resize took longer than the bursts it answered, and every worker it
+  # replaced was a new VM for AWS Config and Security Hub to record.
+  num_workers = 4
+  policy_id   = module.node_cluster_policy.policy_id
   aws_attributes = {
     availability           = "SPOT_WITH_FALLBACK"
     first_on_demand        = 2
@@ -932,7 +932,7 @@ module "centrum_pipeline" {
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
-    "spark.sql.shuffle.partitions" = "12"
+    "spark.sql.shuffle.partitions" = "8"
     # Adds the Python and other processes' memory to the driver's metrics, which the
     # JVM heap figures leave out.
     "spark.executor.processTreeMetrics.enabled" = "true"

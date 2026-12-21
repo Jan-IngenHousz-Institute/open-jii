@@ -135,8 +135,8 @@ at the default, because the upload job waits for an upload's schemas to appear i
 Bronze `raw_device_lifecycle_events` lists its whole archive on every update, and that
 archive grows with every event. Complete-refresh queries
 use the documented defaults of one minute with only Delta inputs and ten minutes with
-non-Delta inputs. Production compute autoscales
-between two and six workers; dev runs on one fixed worker. Each hop from bronze to
+non-Delta inputs. Production compute runs four fixed
+workers; dev runs on one fixed worker. Each hop from bronze to
 gold waits for its own query's next trigger, and processing can outlast the interval,
 so the interval is not an end-to-end latency guarantee.
 
