@@ -59,6 +59,7 @@
     "vitest": "catalog:testing"
   },
   "dependencies": {
-    "@repo/multispeq-protocol": "workspace:*"
+    "@repo/multispeq-protocol": "workspace:*",
+    "esptool-js": "0.7.1"
   }
 }
