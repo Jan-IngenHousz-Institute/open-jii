@@ -29,16 +29,25 @@ interface SerialPortFilter {
   usbProductId?: number;
 }
 
-interface SerialPort {
+/** What the browser says about a port before it is opened. */
+export interface SerialPortInfo {
+  usbVendorId?: number;
+  usbProductId?: number;
+  /** Set for a paired Bluetooth Classic device that offers the Serial Port Profile. */
+  bluetoothServiceClassId?: number | string;
+}
+
+export interface SerialPort {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
   open(options: SerialOptions): Promise<void>;
   close(): Promise<void>;
+  getInfo(): SerialPortInfo;
   addEventListener(type: string, listener: EventListener): void;
   removeEventListener(type: string, listener: EventListener): void;
 }
 
-interface SerialOptions {
+export interface SerialOptions {
   baudRate: number;
   dataBits?: 7 | 8;
   stopBits?: 1 | 2;
@@ -190,6 +199,12 @@ export class WebSerialAdapter implements ITransportAdapter {
     options?: SerialOptions,
     logger?: Logger,
   ): Promise<WebSerialAdapter> {
+    const port = await WebSerialAdapter.requestPort();
+    return await WebSerialAdapter.connect(port, options, logger);
+  }
+
+  /** Opens the browser's list and returns the one port picked, unopened. */
+  static async requestPort(): Promise<SerialPort> {
     if (!WebSerialAdapter.isSupported()) {
       throw new Error("Web Serial not supported in this browser");
     }
@@ -200,7 +215,16 @@ export class WebSerialAdapter implements ITransportAdapter {
       throw new Error("No serial port selected");
     }
 
-    return await WebSerialAdapter.connect(port, options, logger);
+    return port;
+  }
+
+  /** The ports this site was allowed before and that are present now, unopened, with no list. */
+  static async knownPorts(): Promise<SerialPort[]> {
+    if (!WebSerialAdapter.isSupported()) {
+      return [];
+    }
+
+    return (await navigator.serial?.getPorts()) ?? [];
   }
 
   /**

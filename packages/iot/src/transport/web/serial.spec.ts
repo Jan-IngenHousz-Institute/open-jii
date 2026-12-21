@@ -421,4 +421,48 @@ describe("WebSerialAdapter", () => {
       expect(adapter.isConnected()).toBe(true);
     });
   });
+
+  describe("requestPort", () => {
+    it("returns the port picked in the list without opening it", async () => {
+      const port = createMockPort(createMockReader(), createMockWriter());
+      asMockSerial().requestPort.mockResolvedValue(port);
+
+      await expect(WebSerialAdapter.requestPort()).resolves.toBe(port);
+      expect(port.open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("knownPorts", () => {
+    it("returns the ports allowed before, unopened, without the list", async () => {
+      const port = createMockPort(createMockReader(), createMockWriter());
+      const getPorts = vi.fn().mockResolvedValue([port]);
+      const requestPort = vi.fn();
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serial: {
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            requestPort,
+            getPorts,
+          },
+        },
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebSerialAdapter.knownPorts()).resolves.toEqual([port]);
+      expect(requestPort).not.toHaveBeenCalled();
+      expect(port.open).not.toHaveBeenCalled();
+    });
+
+    it("returns none where Web Serial is missing", async () => {
+      Object.defineProperty(globalThis, "navigator", {
+        value: {},
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebSerialAdapter.knownPorts()).resolves.toEqual([]);
+    });
+  });
 });
