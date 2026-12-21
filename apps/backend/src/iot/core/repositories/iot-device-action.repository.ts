@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { zDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { and, desc, deviceActions, eq, profiles, sql } from "@repo/database";
 import type { DatabaseInstance, SQL } from "@repo/database";
 
@@ -63,7 +64,7 @@ export class IotDeviceActionRepository {
         .update(deviceActions)
         .set({
           outcome: result.outcome,
-          failure: result.failure,
+          failure: result.failure === null ? null : this.storable(result.failure),
           finishedAt: sql`(now() AT TIME ZONE 'UTC')`,
         })
         .where(and(eq(deviceActions.id, actionId), eq(deviceActions.outcome, "started")))
@@ -98,6 +99,46 @@ export class IotDeviceActionRepository {
 
       return { items: rows.map((row) => this.parseAction(row)), totalCount: countRow.count };
     });
+  }
+
+  /**
+   * jsonb cannot hold U+0000, and a line read at the wrong baud rate often carries it.
+   * Refusing it would lose the failure as surely as a failed write, so it is dropped.
+   */
+  private storable(failure: DeviceActionFailure): DeviceActionFailure {
+    return {
+      step: this.withoutNul(failure.step),
+      code: failure.code,
+      values: this.recordWithoutNul(failure.values),
+      deviceMessage:
+        failure.deviceMessage === undefined ? undefined : this.withoutNul(failure.deviceMessage),
+    };
+  }
+
+  private recordWithoutNul(record: object): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [
+        this.withoutNul(key),
+        this.valueWithoutNul(value),
+      ]),
+    );
+  }
+
+  private valueWithoutNul(value: unknown): unknown {
+    if (typeof value === "string") {
+      return this.withoutNul(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map((entry) => this.valueWithoutNul(entry));
+    }
+    if (typeof value === "object" && value !== null) {
+      return this.recordWithoutNul(value);
+    }
+    return value;
+  }
+
+  private withoutNul(text: string): string {
+    return text.replaceAll("\u0000", "");
   }
 
   private pageCondition(deviceId: string, query: DeviceActionPageQuery): SQL | undefined {

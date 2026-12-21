@@ -69,6 +69,33 @@ describe("FinishDeviceFlashUseCase", () => {
     expect(result.value.failure).toEqual(FAILURE);
   });
 
+  // A line read at the wrong baud rate carries NULs, which jsonb cannot hold.
+  it("drops U+0000 from what the unit printed and from the values, and keeps the failure", async () => {
+    const result = await useCase.execute(
+      {
+        deviceId,
+        flashId,
+        outcome: "failed",
+        failure: {
+          ...FAILURE,
+          values: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf\u000012aa93b1" },
+          deviceMessage: "ets Jun  8 2016\u0000\u0000rst:0x1",
+        },
+      },
+      userId,
+    );
+
+    assertSuccess(result);
+    const stored = await testApp.module.get(IotDeviceActionRepository).findFlash(deviceId, flashId);
+    assertSuccess(stored);
+    expect(stored.value?.outcome).toBe("failed");
+    expect(stored.value?.failure).toEqual({
+      ...FAILURE,
+      values: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
+      deviceMessage: "ets Jun  8 2016rst:0x1",
+    });
+  });
+
   it("refuses a second finish with a reason code and keeps the first result", async () => {
     await useCase.execute({ deviceId, flashId, outcome: "failed", failure: FAILURE }, userId);
 
