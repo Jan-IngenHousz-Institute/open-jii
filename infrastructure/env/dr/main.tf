@@ -575,8 +575,8 @@ module "backend_ecs" {
     # Older backend images read the job ids, so a rollback still boots on this task definition.
     { name = "DATABRICKS_DATA_UPLOAD_JOB_ID", value = var.databricks_data_upload_job_id },
     { name = "DATABRICKS_DATA_EXPORT_JOB_ID", value = var.databricks_data_export_job_id },
-    { name = "DATABRICKS_DATA_UPLOAD_JOB_NAME", value = "Data-Upload-Job-PROD" },
-    { name = "DATABRICKS_DATA_EXPORT_JOB_NAME", value = "Data-Export-Job-PROD" },
+    { name = "DATABRICKS_DATA_UPLOAD_JOB_NAME", value = "Data-Upload-Job-${upper(var.primary_environment)}" },
+    { name = "DATABRICKS_DATA_EXPORT_JOB_NAME", value = "Data-Export-Job-${upper(var.primary_environment)}" },
     { name = "DATABRICKS_WAREHOUSE_ID", value = var.backend_databricks_warehouse_id },
     { name = "DATABRICKS_CATALOG_NAME", value = var.databricks_catalog_name },
     { name = "DATABRICKS_CENTRUM_SCHEMA_NAME", value = "centrum" },
