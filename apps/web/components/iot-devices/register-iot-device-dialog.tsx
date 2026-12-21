@@ -95,6 +95,8 @@ interface RegisterIotDeviceDialogProps {
   /** Prefill for the register stitch: hardware just seen over a local connection. */
   defaultSerialNumber?: string;
   defaultDeviceType?: RegisterIotDeviceFormValues["deviceType"];
+  /** Fixes the device type, for a caller that already knows the unit's family. */
+  deviceType?: RegisterIotDeviceFormValues["deviceType"];
   /** The four bytes of its address a MultispeQ reported, which the typed address has to hold. */
   reportedAddressPart?: string;
   /** Fixes the organization the device lands in, for a caller that already knows it. */
@@ -110,6 +112,7 @@ export function RegisterIotDeviceDialog({
   onOpenChange,
   defaultSerialNumber,
   defaultDeviceType,
+  deviceType,
   reportedAddressPart,
   organizationId,
   defaultOrganizationId,
@@ -129,12 +132,13 @@ export function RegisterIotDeviceDialog({
     resolver: zodResolver(formSchema),
     defaultValues: {
       serialNumber: defaultSerialNumber ?? "",
-      deviceType: defaultDeviceType,
+      deviceType: deviceType ?? defaultDeviceType,
       name: "",
       organizationId: organizationId ?? defaultOrganizationId,
     },
   });
   const isOrganizationFixed = organizationId !== undefined;
+  const isDeviceTypeFixed = deviceType !== undefined;
   const isStayingOnPage = onRegistered !== undefined;
   // A refusal without a reason code would only have the server's English to say.
   const hasRefusalSentence = submitError?.kind === "reason";
@@ -219,7 +223,11 @@ export function RegisterIotDeviceDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t("iot.devices.dialog.typeLabel")}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value} disabled={isPending}>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    disabled={isPending || isDeviceTypeFixed}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder={t("iot.devices.dialog.typePlaceholder")} />

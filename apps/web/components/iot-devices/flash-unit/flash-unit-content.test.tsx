@@ -461,6 +461,29 @@ describe("FlashUnitContent", () => {
     expect(bench.sessions[0]?.calls).toEqual(["identify", "leave", "close"]);
   });
 
+  it("registers the unit as the page's family, which its Register does not let anyone change", async () => {
+    const created = createIotDevice({ name: null, serialNumber: MAC, deviceType: "ambit" });
+    serveDevice(created);
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const register = server.mount(contract.iot.registerIotDevice, { body: created });
+    stubSerial();
+    const user = userEvent.setup();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+    await user.click(await screen.findByRole("button", { name: "iot.devices.flashUnit.register" }));
+
+    const deviceType = await screen.findByRole("combobox", {
+      name: "iot.devices.dialog.typeLabel",
+    });
+    expect(deviceType).toBeDisabled();
+    expect(deviceType).toHaveTextContent("Ambit");
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() => expect(register.called).toBe(true));
+    expect(register.body).toMatchObject({ serialNumber: MAC, deviceType: "ambit" });
+  });
+
   it("asks the unit again once its port drops for a moment and comes back as the same port", async () => {
     serveMatchedAmbit();
     await serveRelease();

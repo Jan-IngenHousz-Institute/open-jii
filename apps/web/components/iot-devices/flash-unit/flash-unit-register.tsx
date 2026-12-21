@@ -36,7 +36,7 @@ export function FlashUnitRegister({ family, serial, onRegistered }: FlashUnitReg
         open={isOpen}
         onOpenChange={setIsOpen}
         defaultSerialNumber={serial}
-        defaultDeviceType={family}
+        deviceType={family}
         onRegistered={onRegistered}
       />
     </div>
