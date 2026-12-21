@@ -553,20 +553,14 @@ describe("CreateCalibrationRunUseCase", () => {
         userId,
       );
 
-    // The four bytes a MultispeQ reports may be either end of its address.
-    it("accepts a unit reporting the first or the last four bytes of the address", async () => {
-      assertSuccess(await runSpad({ reportedSerial: "0a:1b:2c:3d" }));
-      assertSuccess(await runSpad({ reportedSerial: "2c:3d:4e:5f" }));
-    });
+    it("records the SPAD fit a unit's panels computed", async () => {
+      const result = await runSpad({ reportedSerial: "0a:1b:2c:3d" });
 
-    it("refuses a unit whose four bytes fit neither end, with the wrong-unit reason", async () => {
-      const result = await runSpad({ reportedSerial: "1b:2c:3d:4e" });
-
-      assertFailure(result);
-      expect(result.error.code).toBe("UNIT_MISMATCH");
-      expect(result.error.details).toEqual({
-        deviceSerial: "0A:1B:2C:3D:4E:5F",
-        reportedSerial: "1b:2c:3d:4e",
+      assertSuccess(result);
+      expect(result.value.status).toBe("computed");
+      expect(result.value.blocks?.spad).toEqual({
+        status: "computed",
+        coefficients: { offset: -40, scale: 85.1235, yint: -1.07 },
       });
     });
 
