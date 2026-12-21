@@ -205,6 +205,7 @@ describe("CalibrationRunsTab", () => {
       expect(lines).toHaveLength(2);
       expect(lines[0]).toContain("iot.calibration.runsTab.columns.reference");
       expect(lines[1]).toContain("MiniPAR 01");
+      expect(lines[1]).toContain("2026-10-02T10:00:00.000Z");
       expect(lines[1]).toContain("0.9998");
     } finally {
       click.mockRestore();

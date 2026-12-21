@@ -41,6 +41,10 @@ function compare(
   );
 }
 
+function csvRows(comparison: CalibrationRunComparison): string[][] {
+  return Papa.parse<string[]>(comparison.csv().replace(/^\uFEFF/, "")).data;
+}
+
 describe("CalibrationRunComparison", () => {
   it("names the columns a row shows, with the chosen block's coefficients", () => {
     const comparison = compare([createCalibrationDefinitionRun()]);
@@ -59,21 +63,46 @@ describe("CalibrationRunComparison", () => {
     ]);
   });
 
-  it("fills a row with its device, version, outcome, operator, coefficients, R² and write", () => {
-    const run = createCalibrationDefinitionRun();
+  it("shows a run's time in the reader's locale and its numbers rounded", () => {
+    const run = createCalibrationDefinitionRun({
+      blocks: {
+        par: {
+          status: "computed",
+          coefficients: { slope: 0.123456789, intercept: -1.08 },
+          r2: 0.99987654,
+        },
+      },
+    });
+    const comparison = compare([run]);
 
-    const cells = compare([run]).cells(run);
+    expect(comparison.dateText(run)).toBe(new Date(run.createdAt).toLocaleString("en-US"));
+    expect(comparison.coefficientText(run, "slope")).toBe("0.123457");
+    expect(comparison.coefficientText(run, "intercept")).toBe("-1.08");
+    expect(comparison.r2Text(run)).toBe("0.9999");
+  });
 
-    expect(cells).toEqual([
+  it("writes a run's values: the time in UTC, numbers as stored, and words for version and write", () => {
+    const run = createCalibrationDefinitionRun({
+      createdAt: "2026-09-01T12:00:00.000+02:00",
+      blocks: {
+        par: {
+          status: "computed",
+          coefficients: { slope: 0.123456789, intercept: -1.08 },
+          r2: 0.99987654,
+        },
+      },
+    });
+
+    expect(compare([run]).csvRow(run)).toEqual([
       "MiniPAR 01",
-      new Date(run.createdAt).toLocaleString("en-US"),
+      "2026-09-01T10:00:00.000Z",
       "iot.calibration.runs.definition:1",
       "iot.calibration.status.approved",
       "Ada Bench",
       "iot.calibration.runsTab.referenceByHand",
-      "0.96",
+      "0.123456789",
       "-1.08",
-      "0.9998",
+      "0.99987654",
       "iot.calibration.runsTab.verified",
     ]);
   });
@@ -110,6 +139,30 @@ describe("CalibrationRunComparison", () => {
     expect(comparison.coefficientText(run, "intercept")).toBe("–");
     expect(comparison.r2Text(run)).toBe("–");
     expect(comparison.writtenText(run)).toBe("–");
+  });
+
+  it("leaves a CSV cell empty where the table shows a dash", () => {
+    const run = createCalibrationDefinitionRun({
+      status: "rejected",
+      blocks: { par: { status: "computed", coefficients: { slope: 1.2 }, r2: null } },
+      writtenToDeviceAt: null,
+    });
+    const other = createCalibrationDefinitionRun();
+
+    expect(compare([run, other]).csvRow(run).slice(-4)).toEqual(["1.2", "", "", ""]);
+  });
+
+  it("writes an array coefficient in brackets and a test run by its words", () => {
+    const testRun = createCalibrationDefinitionRun({
+      definitionVersion: null,
+      definitionVersionId: null,
+      status: "computed",
+      blocks: { gain: { status: "computed", coefficients: { channels: [1, 2.5] }, r2: null } },
+    });
+
+    expect(compare([testRun], { showTestRuns: true }).csvRow(testRun)).toEqual(
+      expect.arrayContaining(["iot.calibration.runs.testRun", "[1, 2.5]"]),
+    );
   });
 
   it("says an approved run that never verified on the device is not verified", () => {
@@ -221,9 +274,14 @@ describe("CalibrationRunComparison", () => {
     });
     const comparison = compare([testRun, released]);
 
-    const parsed = Papa.parse<string[]>(comparison.csv());
+    expect(csvRows(comparison)).toEqual([comparison.headers(), comparison.csvRow(released)]);
+  });
 
-    expect(parsed.data).toEqual([comparison.headers(), comparison.cells(released)]);
+  it("opens the file with a UTF-8 byte order mark so a spreadsheet reads names as UTF-8", () => {
+    const comparison = compare([createCalibrationDefinitionRun({ deviceName: "MiniPAR Ø 01" })]);
+
+    expect(comparison.csv().startsWith("\uFEFF")).toBe(true);
+    expect(csvRows(comparison)[1][0]).toBe("MiniPAR Ø 01");
   });
 
   describe("a cell a spreadsheet would run as a formula", () => {
@@ -234,7 +292,7 @@ describe("CalibrationRunComparison", () => {
     ])("escapes the device name %s", (deviceName) => {
       const comparison = compare([createCalibrationDefinitionRun({ deviceName })]);
 
-      const [, row] = Papa.parse<string[]>(comparison.csv()).data;
+      const [, row] = csvRows(comparison);
 
       expect(row[0]).toBe(`'${deviceName}`);
     });
@@ -248,7 +306,7 @@ describe("CalibrationRunComparison", () => {
         }),
       ]);
 
-      const [, row] = Papa.parse<string[]>(comparison.csv()).data;
+      const [, row] = csvRows(comparison);
 
       expect(row).toEqual(expect.arrayContaining(["-1e-7", "-1.08"]));
     });

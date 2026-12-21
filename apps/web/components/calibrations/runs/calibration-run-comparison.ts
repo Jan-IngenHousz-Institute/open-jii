@@ -30,8 +30,8 @@ interface ComparisonChoices {
 }
 
 /**
- * The runs on screen, in the chosen block, and the text of each of their cells, so the table
- * and the CSV export are built from the same rows and columns.
+ * The runs on screen, in the chosen block, with the text of each table cell and the values of
+ * each CSV cell, so the table and the export are built from the same rows and columns.
  */
 export class CalibrationRunComparison {
   /** Every block any run produced, so hiding test runs never takes a block away. */
@@ -113,17 +113,21 @@ export class CalibrationRunComparison {
     ];
   }
 
-  cells(run: CalibrationDefinitionRun): string[] {
+  /**
+   * A run as a spreadsheet compares it: the time in UTC, each number as stored rather than
+   * rounded for the table, and an empty cell where the table shows a dash.
+   */
+  csvRow(run: CalibrationDefinitionRun): string[] {
     return [
       run.deviceName,
-      this.dateText(run),
+      new Date(run.createdAt).toISOString(),
       this.versionText(run),
       this.outcomeText(run),
       this.operatorText(run),
       this.referenceText(run),
-      ...this.coefficients.map((name) => this.coefficientText(run, name)),
-      this.r2Text(run),
-      this.writtenText(run),
+      ...this.coefficients.map((name) => this.coefficientValue(run, name)),
+      this.r2Value(run),
+      this.writtenWord(run) ?? "",
     ];
   }
 
@@ -172,14 +176,8 @@ export class CalibrationRunComparison {
     return r2 === null ? NO_VALUE : r2.toFixed(4);
   }
 
-  /** Only an approved run is written; the calibration counts once every block verified. */
   writtenText(run: CalibrationDefinitionRun): string {
-    if (run.status !== "approved") {
-      return NO_VALUE;
-    }
-    return run.writtenToDeviceAt === null
-      ? this.t("iot.calibration.runsTab.notVerified")
-      : this.t("iot.calibration.runsTab.verified");
+    return this.writtenWord(run) ?? NO_VALUE;
   }
 
   /** One line per device, oldest point first, over the runs on screen that hold a value. */
@@ -209,11 +207,14 @@ export class CalibrationRunComparison {
     return [...byDevice.values()].sort((left, right) => left.name.localeCompare(right.name));
   }
 
+  /** Opens with a byte order mark, without which Excel reads the file in the system's code page. */
   csv(): string {
-    return Papa.unparse(
-      { fields: this.headers(), data: this.runs.map((run) => this.cells(run)) },
+    const rows = Papa.unparse(
+      { fields: this.headers(), data: this.runs.map((run) => this.csvRow(run)) },
       { escapeFormulae: CalibrationRunComparison.FORMULA_START },
     );
+
+    return `\uFEFF${rows}`;
   }
 
   /** Named after the calibration and the reader's calendar day of the export. */
@@ -225,6 +226,29 @@ export class CalibrationRunComparison {
         .replace(/^-+|-+$/g, "") || "untitled";
 
     return `${slug}-${format(exportedAt, "yyyy-MM-dd")}.csv`;
+  }
+
+  /** Only an approved run is written; the calibration counts once every block verified. */
+  private writtenWord(run: CalibrationDefinitionRun): string | null {
+    if (run.status !== "approved") {
+      return null;
+    }
+    return run.writtenToDeviceAt === null
+      ? this.t("iot.calibration.runsTab.notVerified")
+      : this.t("iot.calibration.runsTab.verified");
+  }
+
+  private coefficientValue(run: CalibrationDefinitionRun, name: string): string {
+    const value = this.blockOf(run)?.coefficients?.[name];
+    if (value === undefined) {
+      return "";
+    }
+    return Array.isArray(value) ? `[${value.join(", ")}]` : String(value);
+  }
+
+  private r2Value(run: CalibrationDefinitionRun): string {
+    const r2 = this.blockOf(run)?.r2 ?? null;
+    return r2 === null ? "" : String(r2);
   }
 
   /** A block every run on screen skipped has nothing to plot or list, so it is not where the tab opens. */
