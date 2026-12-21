@@ -29566,7 +29566,6 @@
                           "properties": {
                             "step": {
                               "type": "string",
-                              "pattern": "^[a-z][a-z0-9_]{0,63}$",
                               "description": "The step the action stopped at"
                             },
                             "code": {
@@ -29586,7 +29585,6 @@
                             },
                             "deviceMessage": {
                               "type": "string",
-                              "maxLength": 2000,
                               "description": "What the unit printed, as it printed it"
                             }
                           },
@@ -29807,7 +29805,6 @@
                           "properties": {
                             "step": {
                               "type": "string",
-                              "pattern": "^[a-z][a-z0-9_]{0,63}$",
                               "description": "The step the action stopped at"
                             },
                             "code": {
@@ -29827,7 +29824,6 @@
                             },
                             "deviceMessage": {
                               "type": "string",
-                              "maxLength": 2000,
                               "description": "What the unit printed, as it printed it"
                             }
                           },
@@ -30027,7 +30023,6 @@
                                     "properties": {
                                       "step": {
                                         "type": "string",
-                                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
                                         "description": "The step the action stopped at"
                                       },
                                       "code": {
@@ -30047,7 +30042,6 @@
                                       },
                                       "deviceMessage": {
                                         "type": "string",
-                                        "maxLength": 2000,
                                         "description": "What the unit printed, as it printed it"
                                       }
                                     },
