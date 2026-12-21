@@ -1785,8 +1785,9 @@ describe("ServingStoreAdapter against a store", () => {
       _commit_timestamp: "2026-10-01 08:00:01",
     };
     const rows = [
-      { ...row, id: 32, raw_id: 2, timestamp: "2026-09-30 08:00:00" },
-      { ...row, id: 31, raw_id: 1, timestamp: "2026-09-30 08:00:00" },
+      // Tied on time, with the key's raw_id against the id order, so storage order cannot pass.
+      { ...row, id: 32, raw_id: 1, timestamp: "2026-09-30 08:00:00" },
+      { ...row, id: 31, raw_id: 2, timestamp: "2026-09-30 08:00:00" },
       { ...row, id: 33, raw_id: 3, timestamp: "2026-09-29 08:00:00" },
       { ...row, id: 34, raw_id: 4, macro_id: "other", timestamp: "2026-09-28 08:00:00" },
     ];
