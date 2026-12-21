@@ -902,7 +902,7 @@ module "centrum_pipeline" {
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
-    "spark.sql.shuffle.partitions" = "12"
+    "spark.sql.shuffle.partitions" = "8"
     # Adds the Python and other processes' memory to the driver's metrics, which the
     # JVM heap figures leave out.
     "spark.executor.processTreeMetrics.enabled" = "true"
