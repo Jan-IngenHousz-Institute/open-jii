@@ -30,6 +30,15 @@ describe("parseBulkBatch", () => {
     expect(batch.ready).toEqual([{ serialNumber: "S-1" }]);
   });
 
+  it("reads another spelling of a registered or already pasted serial as the same serial", () => {
+    const batch = parseBulkBatch(
+      "a4cf12aa93b0\nAA:BB:CC:00:00:01\naabbcc000001",
+      new Set(["A4:CF:12:AA:93:B0"]),
+    );
+
+    expect(batch.rows.map((row) => row.status)).toEqual(["registered", "ready", "duplicate"]);
+  });
+
   // Four bytes are never a registration key, so a MultispeQ line needs the full address.
   it("marks a MultispeQ line without a full Bluetooth address invalid", () => {
     const batch = parseBulkBatch("A0:B1:C2:D3:E4:F5\naa:bb:cc:dd\nMSQ-0001", NONE, "multispeq");

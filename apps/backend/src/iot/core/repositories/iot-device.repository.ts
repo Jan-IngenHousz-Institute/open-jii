@@ -243,6 +243,25 @@ export class IotDeviceRepository {
     });
   }
 
+  /**
+   * The device that holds a serial in any spelling and any family, compared as the lookup
+   * compares: letters and digits only, case ignored. The row stored exactly as asked wins, then
+   * the oldest.
+   */
+  async findHolderOfSerial(serialNumber: string): Promise<Result<IotDeviceDto | null>> {
+    return tryCatch(async () => {
+      const storedSerial = sql`lower(regexp_replace(${iotDevices.serialNumber}, '[^A-Za-z0-9]', '', 'g'))`;
+      const askedSerial = sql`lower(regexp_replace(${serialNumber}::text, '[^A-Za-z0-9]', '', 'g'))`;
+      const results = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(eq(storedSerial, askedSerial))
+        .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
+        .limit(1);
+      return results.length === 0 ? null : results[0];
+    });
+  }
+
   /** The organization a registration lands in: the one asked for, else the creator's personal one. */
   async registrationOrganization(
     userId: string,

@@ -143,7 +143,10 @@ export const zDeviceSerialNumber = z
     message: "Only letters, numbers, and _ . , @ / : # = [ ] - are allowed",
   });
 
-const normalizedSerial = (serial: string) => serial.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** A serial as the registry compares it: letters and digits only, case ignored. */
+export function normalizedSerial(serial: string): string {
+  return serial.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
 
 /** Six bytes, compared without separators or letter case, as serials are. */
 export function isMultispeqAddress(serial: string): boolean {

@@ -86,6 +86,31 @@ describe("RegisterIotDeviceUseCase", () => {
     expect(result.error.code).toBe("IOT_DEVICE_ALREADY_EXISTS");
   });
 
+  describe("a serial held under another spelling", () => {
+    const respelled = { ...body, serialNumber: "e8f60ab11dd4" };
+
+    it("is refused in the same organization, whatever family it was registered as", async () => {
+      assertSuccess(await useCase.execute({ ...body, deviceType: "minipar" }, userId));
+
+      const result = await useCase.execute(respelled, userId);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(409);
+      expect(result.error.code).toBe("IOT_DEVICE_ALREADY_EXISTS");
+    });
+
+    it("is refused with SERIAL_IN_OTHER_ORGANIZATION when another organization holds it", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({ createdBy: otherId, serialNumber: body.serialNumber });
+
+      const result = await useCase.execute(respelled, userId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("SERIAL_IN_OTHER_ORGANIZATION");
+      expect(result.error.details).toEqual({ serialNumber: respelled.serialNumber });
+    });
+  });
+
   describe("a serial another organization holds", () => {
     it("is refused with SERIAL_IN_OTHER_ORGANIZATION, naming nobody", async () => {
       const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });

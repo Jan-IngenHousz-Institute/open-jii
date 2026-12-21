@@ -1,4 +1,8 @@
-import { isMultispeqAddress, zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
+import {
+  isMultispeqAddress,
+  normalizedSerial,
+  zRegisterIotDeviceFields,
+} from "@repo/api/domains/iot/iot.schema";
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
 const zSerialNumber = zRegisterIotDeviceFields.shape.serialNumber;
@@ -30,7 +34,8 @@ export interface BulkBatch {
  * a comma, semicolon, or tab (so manufacturer CSV columns paste directly).
  * Every line is classified instead of one bad line voiding the batch: invalid
  * serials, duplicates within the paste, and serials already in the registry
- * are flagged per row and excluded from the submit.
+ * are flagged per row and excluded from the submit. Serials compare as the
+ * registry compares them, so another spelling of one is the same serial.
  */
 export function parseBulkBatch(
   text: string,
@@ -39,6 +44,7 @@ export function parseBulkBatch(
 ): BulkBatch {
   const rows: BulkRow[] = [];
   const seen = new Set<string>();
+  const registered = new Set([...registeredSerials].map(normalizedSerial));
   let overLineLimit = false;
 
   for (const rawLine of text.split("\n")) {
@@ -53,9 +59,9 @@ export function parseBulkBatch(
     const serialNumber = (separatorAt === -1 ? line : line.slice(0, separatorAt)).trim();
     const name = separatorAt === -1 ? undefined : line.slice(separatorAt + 1).trim();
 
-    const status = classifyRow(serialNumber, seen, registeredSerials, deviceType);
+    const status = classifyRow(serialNumber, seen, registered, deviceType);
     if (status !== "invalid") {
-      seen.add(serialNumber);
+      seen.add(normalizedSerial(serialNumber));
     }
 
     rows.push(name ? { line, serialNumber, name, status } : { line, serialNumber, status });
@@ -88,7 +94,7 @@ export function parseBulkBatch(
 function classifyRow(
   serialNumber: string,
   seen: Set<string>,
-  registeredSerials: Set<string>,
+  registered: Set<string>,
   deviceType: RegisterIotDeviceBody["deviceType"] | undefined,
 ): BulkRowStatus {
   // A MultispeQ registers only under its full Bluetooth address, never the four bytes it reports.
@@ -96,10 +102,11 @@ function classifyRow(
   if (!zSerialNumber.safeParse(serialNumber).success || isMultispeqPart) {
     return "invalid";
   }
-  if (seen.has(serialNumber)) {
+  const key = normalizedSerial(serialNumber);
+  if (seen.has(key)) {
     return "duplicate";
   }
-  if (registeredSerials.has(serialNumber)) {
+  if (registered.has(key)) {
     return "registered";
   }
   return "ready";
