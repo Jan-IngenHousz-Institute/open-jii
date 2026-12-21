@@ -88,19 +88,25 @@ export class EsptoolBootloader implements FlashBootloader {
     return info.usbVendorId === ESPRESSIF_VID && info.usbProductId === USB_JTAG_SERIAL_PID;
   }
 
-  /** Prepares the session to write only when the chip is the family's, so a wrong unit is left as it was. */
-  async connect(): Promise<BootloaderUnit> {
+  async identify(): Promise<BootloaderUnit> {
     await this.loader.detectChip(ENTRY_MODE[this.spec.entry]);
 
     const chip = this.loader.chip.CHIP_NAME;
     this.answered = chip;
     const mac = await this.loader.chip.readMac(this.loader);
 
-    if (chip === this.spec.chip) {
+    return { chip, mac };
+  }
+
+  /** Prepares the session to write only when the chip is the family's, so a wrong unit is left as it was. */
+  async connect(): Promise<BootloaderUnit> {
+    const unit = await this.identify();
+
+    if (unit.chip === this.spec.chip) {
       await this.prepare(this.spec.chip);
     }
 
-    return { chip, mac };
+    return unit;
   }
 
   async regionMd5(offset: number, size: number): Promise<string> {

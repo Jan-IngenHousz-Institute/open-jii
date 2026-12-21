@@ -194,6 +194,22 @@ describe("EsptoolBootloader", () => {
     expect(esptool.calls).toEqual(["loader 115200", "detect usb_reset"]);
   });
 
+  it("identifies a unit by its chip and MAC without touching its registers or its flash", async () => {
+    const bootloader = ambit();
+
+    const unit = await bootloader.identify();
+    await bootloader.leave();
+    await bootloader.close();
+
+    expect(unit).toEqual({ chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" });
+    expect(esptool.calls).toEqual([
+      "loader 115200",
+      "detect usb_reset",
+      "custom-reset R1|W100|R0",
+      "disconnect",
+    ]);
+  });
+
   it("leaves another family's chip by that chip's watchdog, not the Ambit's RTS pulse", async () => {
     esptool.state.chipName = "ESP32-S3";
     const bootloader = ambit();

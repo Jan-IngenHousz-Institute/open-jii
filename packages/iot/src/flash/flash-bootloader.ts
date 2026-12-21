@@ -18,6 +18,8 @@ export interface FlashProgress {
  * unit holds, write, read it back, reset out, and hand the port back.
  */
 export interface FlashBootloader {
+  /** Reads the chip and its MAC, preparing nothing for a write. */
+  identify(): Promise<BootloaderUnit>;
   connect(): Promise<BootloaderUnit>;
   /** The MD5 of the flash region, lower-case hex. */
   regionMd5(offset: number, size: number): Promise<string>;
