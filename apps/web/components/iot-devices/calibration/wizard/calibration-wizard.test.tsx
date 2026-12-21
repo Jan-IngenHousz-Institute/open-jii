@@ -2367,7 +2367,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       server.mount(contract.iot.listIotDevices, { body: [REGISTERED] });
       server.mount(contract.iot.lookupIotDevice, {
         body: (call: SpyCall) => ({
-          device: serialsMatch(call.query.serialNumber ?? "", REGISTERED.serialNumber)
+          device: serialsMatch(call.query.serialNumber, REGISTERED.serialNumber)
             ? REGISTERED
             : null,
         }),
@@ -2560,8 +2560,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         server.mount(contract.iot.lookupIotDevice, {
           body: (call: SpyCall) => ({
             device:
-              registered !== null &&
-              serialsMatch(call.query.serialNumber ?? "", registered.serialNumber)
+              registered !== null && serialsMatch(call.query.serialNumber, registered.serialNumber)
                 ? registered
                 : null,
           }),
