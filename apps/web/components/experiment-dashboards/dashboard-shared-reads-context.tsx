@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
@@ -17,7 +16,7 @@ import type {
 
 import {
   DashboardVisualizationIds,
-  experimentVisualizationIndexOptions,
+  useLinkedVisualizations,
 } from "../../hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useTableRowCounts } from "../../hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { drawsFromBuckets } from "../experiment-visualizations/charts/cartesian/zoom-read-plan";
@@ -85,10 +84,7 @@ export function DashboardSharedReadsProvider({
   // Subscribe only: the first widget to come into view fetches the index, and
   // a dashboard nobody scrolls issues no request at all.
   const visualizationIds = useVisualizationIds(widgets);
-  const { data: index } = useQuery({
-    ...experimentVisualizationIndexOptions(experimentId, visualizationIds),
-    enabled: false,
-  });
+  const index = useLinkedVisualizations(experimentId, visualizationIds, false);
   const filtersFor = useDashboardFilterResolver();
   const rowCountOf = useTableRowCounts(experimentId, index !== undefined);
 

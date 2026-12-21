@@ -1,6 +1,6 @@
 import { createExperimentAccess } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor } from "@/test/test-utils";
+import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { notFound } from "next/navigation";
 import { use } from "react";
 import { vi, describe, it, expect, beforeEach } from "vitest";
@@ -26,9 +26,6 @@ vi.mock("~/components/experiment-overview/experiment-details/experiment-details-
 }));
 vi.mock("~/components/experiment-overview/experiment-data-inventory", () => ({
   ExperimentDataInventory: () => <section aria-label="data-inventory" />,
-}));
-vi.mock("@/components/experiment-visualizations/experiment-visualizations-display", () => ({
-  default: () => <section aria-label="visualizations" />,
 }));
 vi.mock("~/components/experiment-overview/experiment-linked-workbook", () => ({
   ExperimentLinkedWorkbook: () => <section aria-label="workbook" />,
@@ -62,6 +59,22 @@ beforeEach(() => {
 });
 
 describe("<ExperimentOverviewPage />", () => {
+  it("keeps the archive open while retrying a failed visualization list", async () => {
+    const user = userEvent.setup();
+    mountDefaults();
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { status: 500 });
+    render(<ExperimentOverviewPage {...props} />);
+
+    const retry = await screen.findByRole("button", { name: "errors.tryAgain" });
+    expect(screen.getByLabelText("details")).toBeInTheDocument();
+    expect(screen.queryByText("selector.noVisualizations")).not.toBeInTheDocument();
+
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [] });
+    await user.click(retry);
+    expect(await screen.findByText("selector.noVisualizations")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("shows loading when experiment is loading", () => {
     mountDefaults({ body: archivedAccess, delay: 999_999 });
     render(<ExperimentOverviewPage {...props} />);

@@ -1,6 +1,7 @@
 "use client";
 
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
+import { SummaryListState } from "@/components/overview-table/summary-list-state";
 import { useExperimentVisualizationCreate } from "@/hooks/experiment/useExperimentVisualizationCreate/useExperimentVisualizationCreate";
 import { useAllExperimentVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useLocale } from "@/hooks/useLocale";
@@ -51,8 +52,8 @@ export function VisualizationWidgetStrip({
   const { t } = useTranslation("experimentDashboards");
   const locale = useLocale();
   const form = useFormContext<DashboardFormValues>();
-  const { data, isLoading } = useAllExperimentVisualizations(experimentId);
-  const visualizations = data ?? [];
+  const summaries = useAllExperimentVisualizations(experimentId);
+  const visualizations = summaries.data ?? [];
   const { setDatasetOpen } = useDashboardEditor();
 
   const setConfig = (next: Partial<ExperimentVisualizationWidget["config"]>) => {
@@ -109,28 +110,30 @@ export function VisualizationWidgetStrip({
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label className="text-xs">{t("editor.inspector.visualization")}</Label>
-              <Select
-                value={visualizationId ?? ""}
-                onValueChange={(value) => setConfig({ visualizationId: value })}
-                disabled={isLoading || visualizations.length === 0}
-              >
-                <SelectTrigger className="h-8 w-full">
-                  <SelectValue
-                    placeholder={
-                      visualizations.length === 0
-                        ? t("editor.visualizationConfig.noneAvailable")
-                        : t("editor.visualizationConfig.pickVisualization")
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {visualizations.map((viz) => (
-                    <SelectItem key={viz.id} value={viz.id}>
-                      {viz.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SummaryListState query={summaries}>
+                <Select
+                  value={visualizationId ?? ""}
+                  onValueChange={(value) => setConfig({ visualizationId: value })}
+                  disabled={summaries.isPending || visualizations.length === 0}
+                >
+                  <SelectTrigger className="h-8 w-full">
+                    <SelectValue
+                      placeholder={
+                        !summaries.isPending && visualizations.length === 0
+                          ? t("editor.visualizationConfig.noneAvailable")
+                          : t("editor.visualizationConfig.pickVisualization")
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {visualizations.map((viz) => (
+                      <SelectItem key={viz.id} value={viz.id}>
+                        {viz.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </SummaryListState>
             </div>
             <Separator />
             <Popover open={pickerOpen} onOpenChange={setPickerOpen}>

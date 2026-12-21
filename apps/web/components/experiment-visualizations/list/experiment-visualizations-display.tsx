@@ -40,7 +40,7 @@ export default function ExperimentVisualizationsDisplay({
       <div className="space-y-4 p-0">
         <div>
           <CardTitle>{t("ui.title")}</CardTitle>
-          <CardDescription>{t("selector.noVisualizations")}</CardDescription>
+          <CardDescription>{t("ui.messages.loading")}</CardDescription>
         </div>
         <Skeleton className="h-[250px]" />
       </div>

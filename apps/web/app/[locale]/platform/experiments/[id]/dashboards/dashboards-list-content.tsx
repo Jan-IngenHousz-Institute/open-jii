@@ -1,5 +1,6 @@
 "use client";
 
+import { SummaryListState } from "@/components/overview-table/summary-list-state";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentDashboardCreate } from "@/hooks/experiment/useExperimentDashboardCreate/useExperimentDashboardCreate";
 import { useDashboardSummaries } from "@/hooks/experiment/useExperimentDashboards/useExperimentDashboards";
@@ -27,7 +28,7 @@ export default function ExperimentDashboardsPage() {
     notFound();
   }
 
-  const { data: dashboardsData, isLoading } = useDashboardSummaries(experimentId);
+  const summaries = useDashboardSummaries(experimentId);
 
   const { mutate: createDashboard, isPending: isCreating } = useExperimentDashboardCreate({
     experimentId,
@@ -64,19 +65,21 @@ export default function ExperimentDashboardsPage() {
         </Button>
       </div>
 
-      <ExperimentDashboardsHighlights
-        dashboards={
-          dashboardsData?.flatMap((board) => (board.preview ? [board.preview] : [])) ?? []
-        }
-        experimentId={experimentId}
-        isLoading={isLoading}
-      />
+      <SummaryListState query={summaries}>
+        <ExperimentDashboardsHighlights
+          dashboards={
+            summaries.data?.flatMap((board) => (board.preview ? [board.preview] : [])) ?? []
+          }
+          experimentId={experimentId}
+          isLoading={summaries.isPending}
+        />
 
-      <ExperimentDashboardsList
-        dashboards={dashboardsData ?? []}
-        experimentId={experimentId}
-        isLoading={isLoading}
-      />
+        <ExperimentDashboardsList
+          dashboards={summaries.data ?? []}
+          experimentId={experimentId}
+          isLoading={summaries.isPending}
+        />
+      </SummaryListState>
     </div>
   );
 }

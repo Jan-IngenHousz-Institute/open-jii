@@ -1161,6 +1161,7 @@
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",
     "somethingWentWrong": "Etwas ist schief gelaufen",
+    "listLoadFailed": "Die Liste konnte nicht geladen werden.",
     "tryAgain": "Erneut versuchen",
     "networkError": "Netzwerkfehler aufgetreten",
     "serverError": "Serverfehler aufgetreten",

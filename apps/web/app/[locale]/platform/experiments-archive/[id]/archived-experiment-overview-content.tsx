@@ -2,6 +2,7 @@
 
 import { ErrorDisplay } from "@/components/error-display";
 import ExperimentVisualizationsDisplay from "@/components/experiment-visualizations/list/experiment-visualizations-display";
+import { SummaryListState } from "@/components/overview-table/summary-list-state";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentContributors } from "@/hooks/experiment/useExperimentContributors/useExperimentContributors";
 import { useExperimentLocations } from "@/hooks/experiment/useExperimentLocations/useExperimentLocations";
@@ -42,8 +43,7 @@ export default function ExperimentOverviewPage({ params }: ExperimentOverviewPag
   const collaboratorCount = contributorsData?.collaboratorCount ?? 0;
 
   // Visualizations
-  const { data: visualizationsData, isLoading: visualizationsLoading } =
-    useAllExperimentVisualizations(id);
+  const summaries = useAllExperimentVisualizations(id);
 
   const initialStatusRef = useRef<Experiment["status"] | null>(null);
 
@@ -95,12 +95,14 @@ export default function ExperimentOverviewPage({ params }: ExperimentOverviewPag
 
         <ExperimentDataInventory experimentId={id} isArchived />
 
-        <ExperimentVisualizationsDisplay
-          experimentId={id}
-          visualizations={visualizationsData ?? []}
-          isLoading={visualizationsLoading}
-          isArchived
-        />
+        <SummaryListState query={summaries}>
+          <ExperimentVisualizationsDisplay
+            experimentId={id}
+            visualizations={summaries.data ?? []}
+            isLoading={summaries.isPending}
+            isArchived
+          />
+        </SummaryListState>
       </div>
     </div>
   );

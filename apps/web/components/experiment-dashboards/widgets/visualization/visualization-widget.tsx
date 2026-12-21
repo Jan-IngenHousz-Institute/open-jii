@@ -1,6 +1,10 @@
 "use client";
 
-import { useExperimentVisualizationIndex } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import {
+  useExperimentVisualizationIndex,
+  visualizationDetailKey,
+} from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
+import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3 } from "lucide-react";
 
 import type { ExperimentVisualizationWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
@@ -20,6 +24,7 @@ export default function VisualizationWidgetView({
   experimentId,
 }: VisualizationWidgetViewProps) {
   const { t } = useTranslation("experimentDashboards");
+  const client = useQueryClient();
   // One list read serves every widget on the dashboard; the loaded view then
   // finds its row in the cache instead of making its own request.
   const visualizationId = widget.config.visualizationId;
@@ -33,7 +38,11 @@ export default function VisualizationWidgetView({
       />
     );
   }
-  if (index.isPending) {
+  // Changing another link starts a new batch. Keep an existing chart mounted.
+  if (
+    index.isPending &&
+    !client.getQueryData(visualizationDetailKey(experimentId, visualizationId))
+  ) {
     return <WidgetLoading />;
   }
   return (

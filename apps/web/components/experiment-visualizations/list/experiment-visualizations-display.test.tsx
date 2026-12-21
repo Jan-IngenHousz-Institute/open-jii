@@ -22,7 +22,8 @@ describe("ExperimentVisualizationsDisplay", () => {
     );
 
     expect(screen.getByText("ui.title")).toBeInTheDocument();
-    expect(screen.getByText("selector.noVisualizations")).toBeInTheDocument();
+    expect(screen.getByText("ui.messages.loading")).toBeInTheDocument();
+    expect(screen.queryByText("selector.noVisualizations")).not.toBeInTheDocument();
     expect(document.querySelector(".animate-pulse")).toBeInTheDocument();
   });
 

@@ -1161,6 +1161,7 @@
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",
     "somethingWentWrong": "Er is iets misgegaan",
+    "listLoadFailed": "De lijst kon niet worden geladen.",
     "tryAgain": "Probeer opnieuw",
     "networkError": "Netwerkfout opgetreden",
     "serverError": "Serverfout opgetreden",

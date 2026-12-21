@@ -1,6 +1,7 @@
 "use client";
 
 import { lineChartType } from "@/components/experiment-visualizations/charts/basic/line";
+import { SummaryListState } from "@/components/overview-table/summary-list-state";
 import { canEditExperimentContent } from "@/hooks/experiment/useExperimentAccess/can-edit-experiment-content";
 import { useExperimentAccess } from "@/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useExperimentVisualizationCreate } from "@/hooks/experiment/useExperimentVisualizationCreate/useExperimentVisualizationCreate";
@@ -28,7 +29,7 @@ export default function ExperimentVisualizationsPage() {
     notFound();
   }
 
-  const { data: visualizationsData, isLoading } = useAllExperimentVisualizations(experimentId);
+  const summaries = useAllExperimentVisualizations(experimentId);
 
   const { mutate: createVisualization, isPending: isCreating } = useExperimentVisualizationCreate({
     experimentId,
@@ -71,20 +72,22 @@ export default function ExperimentVisualizationsPage() {
         </Button>
       </div>
 
-      <ExperimentVisualizationsHighlights
-        visualizations={
-          visualizationsData?.flatMap((chart) => (chart.preview ? [chart.preview] : [])) ?? []
-        }
-        experimentId={experimentId}
-        isLoading={isLoading}
-      />
+      <SummaryListState query={summaries}>
+        <ExperimentVisualizationsHighlights
+          visualizations={
+            summaries.data?.flatMap((chart) => (chart.preview ? [chart.preview] : [])) ?? []
+          }
+          experimentId={experimentId}
+          isLoading={summaries.isPending}
+        />
 
-      <ExperimentVisualizationsList
-        visualizations={visualizationsData ?? []}
-        experimentId={experimentId}
-        isLoading={isLoading}
-        canDuplicate={canEditExperimentContent(accessData)}
-      />
+        <ExperimentVisualizationsList
+          visualizations={summaries.data ?? []}
+          experimentId={experimentId}
+          isLoading={summaries.isPending}
+          canDuplicate={canEditExperimentContent(accessData)}
+        />
+      </SummaryListState>
     </div>
   );
 }

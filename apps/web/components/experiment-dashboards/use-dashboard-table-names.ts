@@ -1,5 +1,4 @@
-import { experimentVisualizationIndexOptions } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
-import { useQuery } from "@tanstack/react-query";
+import { useLinkedVisualizations } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 
 import type { ExperimentDashboardWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 
@@ -15,10 +14,7 @@ export function useDashboardTableNames(
   widgets: ExperimentDashboardWidget[],
 ): string[] | undefined {
   const ids = dashboardVisualizationIds(widgets);
-  const { data: charts = [] } = useQuery({
-    ...experimentVisualizationIndexOptions(experimentId, ids),
-    enabled: ids.length > 0,
-  });
+  const charts = useLinkedVisualizations(experimentId, ids, ids.length > 0) ?? [];
   const tableByVisualization = new Map(
     charts.map((visualization) => [
       visualization.id,
