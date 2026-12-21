@@ -48,6 +48,7 @@ import {
   canWriteCalibration,
   isSensorFamily,
   readSerialOverInfo,
+  readsSerialOnIdentify,
   writeCalibrationBlocks,
 } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
@@ -344,8 +345,15 @@ export function CalibrationWizard({
       : undefined;
   const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
   const isAskingSerial = askConnection !== undefined && !isAnswered;
+  // A family asked for its serial while its port opened has already had its answer.
+  const isUnansweredOnConnect =
+    connection !== undefined &&
+    connection.identity.deviceId === undefined &&
+    writableFamily !== null &&
+    readsSerialOnIdentify(writableFamily);
   const isUnanswered =
-    askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
+    isUnansweredOnConnect ||
+    (askConnection !== undefined && isAnswered && askedSerial.serial === undefined);
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
     connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
@@ -993,6 +1001,7 @@ export function CalibrationWizard({
           registeredSerial={targetSerial}
           unit={writeUnit}
           serialAsk={serialAsk}
+          family={writableFamily}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
@@ -1014,8 +1023,9 @@ export function CalibrationWizard({
   }
 
   function uncheckedReason(): UncheckedReason | undefined {
-    if (isUnanswered) return { reason: "unanswered" };
-    if (isUnitUnchecked && writableFamily !== null) {
+    if (writableFamily === null) return undefined;
+    if (isUnanswered) return { reason: "unanswered", family: writableFamily };
+    if (isUnitUnchecked) {
       return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
     }
     return undefined;

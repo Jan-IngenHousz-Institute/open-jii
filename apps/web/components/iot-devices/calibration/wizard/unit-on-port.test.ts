@@ -22,6 +22,15 @@ describe("unitOnPort", () => {
     expect(found).toMatchObject({ kind: "registered", device: { id: AMBIT.id } });
   });
 
+  it("finds a MiniPAR typed in with dashes and lower case by the MAC its firmware prints", () => {
+    const typed = { ...AMBIT, deviceType: "minipar", serialNumber: "aa-bb-cc-dd-ee-ff" };
+
+    expect(unitOnPort("AA:BB:CC:DD:EE:FF", "minipar", [typed])).toMatchObject({
+      kind: "registered",
+      device: { id: typed.id },
+    });
+  });
+
   // The sensor on the bench is often not the thing the platform has a row for.
   it("says so when the fleet holds no such unit", () => {
     expect(unitOnPort("ff:ff:ff:ff:ff:ff", "ambit", [AMBIT])).toEqual({

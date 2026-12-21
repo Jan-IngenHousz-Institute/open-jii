@@ -32,6 +32,7 @@ import {
   AmbitDriver,
   KIPRIM_COMMANDS,
   KiprimDcSource,
+  MINIPAR_SERIAL_PROTOCOL,
   MiniParDriver,
   MicroPythonParReference,
 } from "@repo/iot";
@@ -68,15 +69,19 @@ const SERIAL = "A4:CF:12:AA:93:B0";
  * A MiniPAR console: `par_raw` answers a reading, calibration writers echo
  * the value and the readback reports what they stored. Every line the wizard
  * sends is kept so the test can assert the exact console traffic a bench
- * session produces.
+ * session produces. Given a MAC, it answers a JSON `hello` with the envelope
+ * whose header carries it, as the firmware does; without one it refuses it.
  */
-function miniparConsole(readings: number[], calibratedPar = 398.1) {
+function miniparConsole(readings: number[], calibratedPar = 398.1, mac?: string) {
   const sent: string[] = [];
   const queue = [...readings];
   const stored = { slope: 1, intercept: 0 };
   let deliver: ((data: string) => void) | undefined;
 
   function reply(line: string): string {
+    if (line === JSON.stringify(MINIPAR_SERIAL_PROTOCOL) && mac !== undefined) {
+      return `{"device_name":"MiniPAR","device_version":"1.1","device_id":"${mac}","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n`;
+    }
     const [command, value] = line.split(",");
     switch (command) {
       case "par_raw":
@@ -356,7 +361,29 @@ function mountConnections(overrides: Partial<Connections> = {}): Connections {
   return connections;
 }
 
-/** MiniPAR firmware names no unit, so `deviceId` is only set where identity is the subject. */
+/**
+ * Connects a MiniPAR whose identity is the one its driver reads off the console, so a test of
+ * what the unit reports goes through the driver's own serial read. Without a MAC the console
+ * refuses the read, as firmware without the JSON protocol would.
+ */
+async function connectMiniPar(readings: number[], mac?: string) {
+  const console = miniparConsole(readings, undefined, mac);
+  const driver = new MiniParDriver({
+    timeoutMs: 500,
+    protocolTimeoutMs: 500,
+    serialTimeoutMs: 100,
+  });
+  driver.initialize(console.transport);
+  const identity = await driver.getDeviceIdentity();
+  mountConnections({
+    connections: [
+      { id: `conn-${mac ?? "none"}`, label: "MiniPAR", family: "minipar", identity, driver },
+    ],
+  });
+  return console;
+}
+
+/** `deviceId` is only set where identity is the subject; without it the unit reported none. */
 function attachMiniPar(readings: number[], deviceId?: string, firmwareVersion?: string) {
   const console = miniparConsole(readings);
   const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
@@ -437,7 +464,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   it("runs the manual MiniPAR procedure from choosing it to a confirmed, checked write", async () => {
     mountProcedure(DEFINITION_WITH_CHECK);
-    const console = miniparConsole([420, 150, 8.33]);
+    const console = miniparConsole([420, 150, 8.33], undefined, SERIAL);
     const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
     driver.initialize(console.transport);
 
@@ -448,7 +475,13 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           label: "MiniPAR",
           ordinal: 1,
           family: "minipar",
-          identity: { family: "minipar", name: "MiniPAR", firmwareVersion: "1.03", raw: {} },
+          identity: {
+            family: "minipar",
+            name: "MiniPAR",
+            deviceId: SERIAL,
+            firmwareVersion: "1.03",
+            raw: {},
+          },
           driver,
         },
       ],
@@ -556,8 +589,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
 
     // The console saw three raw reads, both coefficient writers and their
-    // readback, the identity read for the record, then the check's calibrated
-    // read, in order.
+    // readback, the identity read for the record with its serial, then the
+    // check's calibrated read, in order.
     expect(console.sent).toEqual([
       "par_raw",
       "par_raw",
@@ -567,6 +600,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       "get_cal_par",
       "hello",
       "get_name",
+      JSON.stringify(MINIPAR_SERIAL_PROTOCOL),
       "par",
     ]);
   });
@@ -2127,19 +2161,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
-    it("warns that a MiniPAR's serial was not checked, and reports no serial for it", async () => {
-      attachMiniPar([420, 150, 8.33]);
+    // The platform reads a MiniPAR's serial, so one that reports none did not say rather than
+    // being a family the platform cannot read.
+    it("warns that a MiniPAR which reported no serial went unchecked, and reports no serial for it", async () => {
+      await connectMiniPar([420, 150, 8.33]);
       const { reportSpy } = mountWrite();
       renderWizard();
 
       await approveCapture();
+
+      expect(await screen.findByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.write.action" }),
       );
 
       expect(
-        await screen.findByText("iot.calibration.write.confirm.unchecked"),
+        await screen.findByText("iot.calibration.write.confirm.unanswered"),
       ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: "iot.calibration.write.confirm.action" }),
       );
@@ -2171,6 +2211,63 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(reportSpy.called).toBe(true);
       });
       expect(reportSpy.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
+    });
+
+    describe("a MiniPAR, which reports its serial when it connects", () => {
+      it("writes the unit whose MAC is the device's, with no warning, and sends that serial", async () => {
+        await connectMiniPar([420, 150, 8.33], SERIAL);
+        const { reportSpy } = mountWrite();
+        renderWizard();
+
+        await approveCapture();
+
+        expect(await screen.findByText("iot.calibration.write.unitReports")).toHaveTextContent(
+          SERIAL,
+        );
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+        );
+        expect(await screen.findByText("iot.calibration.write.confirm.title")).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
+        expect(screen.queryByText("iot.calibration.write.confirm.unanswered")).toBeNull();
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.write.confirm.action" }),
+        );
+
+        await waitFor(() => {
+          expect(reportSpy.called).toBe(true);
+        });
+        expect(reportSpy.body).toMatchObject({ reportedSerial: SERIAL });
+      });
+
+      it("refuses a unit with another MAC, naming both serials", async () => {
+        await connectMiniPar([420, 150, 8.33], SERIAL);
+        mountWrite();
+        const view = render(
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="minipar"
+            serialNumber={SERIAL}
+            onClose={vi.fn()}
+          />,
+        );
+
+        await approveCapture();
+        await screen.findByRole("button", { name: "iot.calibration.write.action" });
+        await connectMiniPar([], OTHER_SERIAL);
+        view.rerender(
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="minipar"
+            serialNumber={SERIAL}
+            onClose={vi.fn()}
+          />,
+        );
+
+        expect(await screen.findByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
+        expect(screen.getByText(OTHER_SERIAL)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
+      });
     });
 
     it("offers no Write for a unit swapped in after approving, and names both serials", async () => {
@@ -2484,7 +2581,29 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
     });
 
-    // An Ambit's MAC costs a reboot to read, so that family is named by the operator instead.
+    // The device was typed in with other separators and case than the firmware prints.
+    it("matches a MiniPAR to its device by the MAC it reports when it connects", async () => {
+      const typed = createIotDevice({
+        deviceType: "minipar",
+        serialNumber: "aa-bb-cc-dd-ee-ff",
+        name: "Typed MiniPAR",
+      });
+      server.mount(contract.iot.listIotDevices, { body: [typed] });
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: typed.id, definitionId: DEFINITION_ID }),
+      });
+      await connectMiniPar([420, 150, 8.33], "AA:BB:CC:DD:EE:FF");
+      renderSitting();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+      expect(createSpy.params.deviceId).toBe(typed.id);
+      expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
+    });
+
+    // A unit whose firmware reports no serial is named by the operator instead.
     it("asks which device a unit is when the port cannot name it", async () => {
       attachMiniPar([420, 150, 8.33]);
       renderSitting();
@@ -2496,7 +2615,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
 
-    // A MiniPAR reports no serial, so every one is named by hand; it still counts as done.
+    // A unit that reports no serial is named by hand; it still counts as done.
     it("counts a unit the operator named by hand", async () => {
       attachMiniPar([420, 150, 8.33]);
       renderSitting();

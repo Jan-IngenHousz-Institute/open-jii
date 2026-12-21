@@ -195,10 +195,19 @@ describe("CalibrationWriteStep", () => {
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
-    it("says the unit was asked and did not report its serial", () => {
-      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered" });
+    it("says an Ambit was asked and did not report its serial, naming its firmware", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered", family: "ambit" });
 
       expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
+    });
+
+    it("says a MiniPAR did not report its serial, with no Ambit firmware hint", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered", family: "minipar" });
+
+      expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
