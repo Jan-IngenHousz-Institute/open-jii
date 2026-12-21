@@ -229,7 +229,10 @@ describe("describeRowError", () => {
   it("reads a row without a reason, or with values that do not parse, as its message", () => {
     const unparsed = { code: "FAMILY_NEVER_CONNECTS", details: {} };
 
-    expect(describeRowError("boom", null, translate(), "en-US")).toEqual({ kind: "message", text: "boom" });
+    expect(describeRowError("boom", null, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "boom",
+    });
     expect(describeRowError("boom", unparsed, translate(), "en-US")).toEqual({
       kind: "message",
       text: "boom",
