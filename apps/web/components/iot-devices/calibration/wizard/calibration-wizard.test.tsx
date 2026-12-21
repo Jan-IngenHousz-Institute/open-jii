@@ -1191,9 +1191,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "iot.calibration.write.action" }),
-    );
+    await writeToDevice();
     expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
     const afterWrite = [...device.sent];
 
