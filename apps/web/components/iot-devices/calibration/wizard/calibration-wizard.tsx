@@ -357,7 +357,7 @@ export function CalibrationWizard({
     askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
-    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
+    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
   const serialAsk: SerialAsk | undefined = isAskingSerial

@@ -161,7 +161,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!device.value) {
       return failure(AppError.notFound("Device not found"));
     }
-    if (!serialsMatch(reportedSerial, device.value.serialNumber)) {
+    if (!serialsMatch(reportedSerial, device.value.serialNumber, device.value.deviceType)) {
       return failure(
         AppError.reason(
           `The connected device reports serial "${reportedSerial}", not this device's "${device.value.serialNumber}"`,

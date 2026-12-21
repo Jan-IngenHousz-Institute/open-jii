@@ -1,4 +1,5 @@
-import { isMultispeqAddressPart, multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
+import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { isMultispeqAddressPart } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 interface RegisteredDevice {
@@ -60,8 +61,7 @@ export function unitOnPort(
       return { kind: "unchecked", serial };
     }
     const fits = fleet.filter(
-      (device) =>
-        device.deviceType === family && multispeqAddressHolds(device.serialNumber, serial),
+      (device) => device.deviceType === family && serialsMatch(serial, device.serialNumber, family),
     );
     return { kind: "partial", reported: serial, fits };
   }
