@@ -61,7 +61,16 @@
       "linkLabelMissing": "Give the link a label",
       "linkAddressInvalid": "Enter a full address that starts with https:// or http://",
       "countOfMax": "{{count}} of {{max}}",
-      "tooLong": "Keep it to {{max}} characters. This is {{count}}."
+      "tooLong": "Keep it to {{max}} characters. This is {{count}}.",
+      "affiliationSuggestions": "Organizations in ROR",
+      "affiliationHelp": "Suggestions come from the Research Organization Registry (ROR). You can also keep what you type.",
+      "affiliationUseTyped": "Use “{{text}}” as typed",
+      "affiliationNotLinked": "Not linked to a ROR record",
+      "affiliationUnreachable": "Suggestions are unavailable right now. Your affiliation saves as typed.",
+      "affiliationTooLongForOpenJii": "Too long for openJII, which holds {{max}} characters",
+      "affiliationPickUnreachable": "ROR could not be reached, so your affiliation was not saved. You can keep it as typed.",
+      "affiliationPickChanged": "ROR's name for this organization has changed. Search again.",
+      "affiliationPickFailed": "Your affiliation could not be saved."
     },
     "MemberOfCard": {
       "title": "Member of",
