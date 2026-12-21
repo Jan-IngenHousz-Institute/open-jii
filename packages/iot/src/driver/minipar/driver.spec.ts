@@ -237,6 +237,17 @@ describe("MiniParDriver", () => {
     expect(result.data?.sample[0]).toMatchObject({ set: [{ error: "unknown_command" }] });
   });
 
+  it("fails a JSON protocol the firmware refuses on a line, with its reason", async () => {
+    const protocol = [{ set: [{ label: "par" }] }];
+    driver.initialize(
+      tableTransport({ [`${JSON.stringify(protocol)}\n`]: "error:unknown_command\r\n" }),
+    );
+
+    const result = await driver.execute(protocol);
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("MiniPAR replied error:unknown_command");
+  });
+
   it("times out when the device stays silent", async () => {
     driver.initialize(tableTransport({}));
 
@@ -327,6 +338,32 @@ describe("MiniParDriver", () => {
         success: true,
         data: "345.61",
       });
+    });
+
+    it("ends the read at once, within its default wait, when the unit refuses the JSON hello", async () => {
+      vi.useFakeTimers();
+      const patient = new MiniParDriver();
+      patient.initialize(tableTransport({ [SERIAL_REQUEST]: "error:unknown_command\r\n" }));
+      const read = vi.fn();
+
+      void patient.readSerial().then(read);
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(read).toHaveBeenCalledExactlyOnceWith(undefined);
+    });
+
+    it("waits its full default for a unit that answers nothing", async () => {
+      vi.useFakeTimers();
+      const patient = new MiniParDriver();
+      patient.initialize(tableTransport({}));
+      const read = vi.fn();
+
+      void patient.readSerial().then(read);
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(read).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(read).toHaveBeenCalledExactlyOnceWith(undefined);
     });
 
     it("reports none for an envelope without device_id", async () => {

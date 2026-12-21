@@ -107,6 +107,16 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     return undefined;
   }
 
+  /** The reason on the first complete line of the buffer that is a refusal. */
+  private refusalLineOf(buffer: string): string | undefined {
+    const endedLines = buffer.slice(0, buffer.lastIndexOf("\n") + 1);
+    for (const line of this.replyLines(endedLines)) {
+      const refusal = this.refusalOf(line);
+      if (refusal !== undefined) return refusal;
+    }
+    return undefined;
+  }
+
   private jsonErrorOf(part: string): string | undefined {
     let parsed: unknown;
     try {
@@ -158,14 +168,21 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
           return { success: true, data: text as T };
         }
 
-        // JSON protocol: one write, envelope + footer reply.
+        // JSON protocol: one write, envelope + footer reply. Firmware that cannot run it refuses
+        // on a line of its own, which ends the wait.
         await this.transport.send(`${JSON.stringify(command)}${MINIPAR_FRAMING.LINE_ENDING}`);
         const reply = await this.collect({
-          isComplete: (buffer) => parseOpenJiiEnvelope(buffer) !== null,
+          isComplete: (buffer) =>
+            parseOpenJiiEnvelope(buffer) !== null || this.refusalLineOf(buffer) !== undefined,
           timeoutMs: options?.timeoutMs ?? this.protocolTimeoutMs,
         });
         const envelope = parseOpenJiiEnvelope(reply);
         if (!envelope) {
+          const refusal = this.refusalLineOf(reply);
+          if (refusal !== undefined) {
+            throw new Error(`MiniPAR replied ${refusal}`);
+          }
+
           void this.emitter.emit("parseError", { line: reply, error: "incomplete envelope" });
           throw new Error("MiniPAR reply was not a complete measurement envelope");
         }
