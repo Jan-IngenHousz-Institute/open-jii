@@ -15,6 +15,11 @@ const ENVELOPE = {
 };
 const ENVELOPE_WIRE = `${JSON.stringify(ENVELOPE)}7A1E3AA1\n`;
 
+const SERIAL_REQUEST = '[{"label":"hello"}]\n';
+/** serial_string_init, JSON-mode hello and serial_string_end, byte for byte. */
+const SERIAL_REPLY =
+  '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:01","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
+
 function tableTransport(table: Partial<Record<string, string | string[]>>): MockTransport {
   const transport = createMockTransport();
   vi.mocked(transport.send).mockImplementation((payload: string) => {
@@ -35,7 +40,7 @@ describe("MiniParDriver", () => {
 
   beforeEach(() => {
     vi.useRealTimers();
-    driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+    driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500, serialTimeoutMs: 100 });
   });
 
   it("exposes the minipar family", () => {
@@ -271,6 +276,110 @@ describe("MiniParDriver", () => {
       family: "minipar",
       name: "Greenhouse PAR 7",
       firmwareVersion: "1.05",
+    });
+  });
+
+  describe("reading the serial", () => {
+    it("reads the eFuse MAC from the header of the envelope a JSON hello answers", async () => {
+      const transport = tableTransport({ [SERIAL_REQUEST]: SERIAL_REPLY });
+      driver.initialize(transport);
+
+      await expect(driver.readSerial()).resolves.toBe("A4:CF:12:6B:3E:01");
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith(SERIAL_REQUEST);
+    });
+
+    it("reads a LINE command straight after it, past the envelope's trailing newline", async () => {
+      const transport = createMockTransport();
+      vi.mocked(transport.send).mockImplementation((payload: string) => {
+        if (payload === SERIAL_REQUEST) {
+          setTimeout(() => transport.simulateData(SERIAL_REPLY.trimEnd()), 0);
+        }
+        if (payload === "par\n") {
+          setTimeout(() => {
+            transport.simulateData("\n");
+            transport.simulateData("345.61\r\n");
+          }, 0);
+        }
+        return Promise.resolve();
+      });
+      driver.initialize(transport);
+
+      await expect(driver.readSerial()).resolves.toBe("A4:CF:12:6B:3E:01");
+      await expect(driver.execute<string>("par")).resolves.toEqual({
+        success: true,
+        data: "345.61",
+      });
+    });
+
+    it("reports none for firmware that refuses the JSON hello as a LINE command", async () => {
+      driver.initialize(
+        tableTransport({
+          [SERIAL_REQUEST]: "error:unknown_command\r\n",
+          "par\n": "345.61\r\n",
+        }),
+      );
+
+      await expect(driver.readSerial()).resolves.toBeUndefined();
+      await expect(driver.execute<string>("par")).resolves.toEqual({
+        success: true,
+        data: "345.61",
+      });
+    });
+
+    it("reports none for an envelope without device_id", async () => {
+      const withoutId = SERIAL_REPLY.replace('"device_id":"A4:CF:12:6B:3E:01",', "");
+      driver.initialize(tableTransport({ [SERIAL_REQUEST]: withoutId }));
+
+      await expect(driver.readSerial()).resolves.toBeUndefined();
+    });
+
+    it("reports none for a JSON hello answered without the envelope", async () => {
+      driver.initialize(
+        tableTransport({ [SERIAL_REQUEST]: '{"device":"MiniPAR","version":"1.1"}\r\n' }),
+      );
+
+      await expect(driver.readSerial()).resolves.toBeUndefined();
+    });
+
+    it("reports none when the unit stays silent", async () => {
+      driver.initialize(tableTransport({}));
+
+      await expect(driver.readSerial()).resolves.toBeUndefined();
+    });
+
+    it("puts the serial on the identity", async () => {
+      driver.initialize(
+        tableTransport({
+          "hello\n": "MiniPAR,1.1,1.05\r\n",
+          "get_name\n": "NoName\r\n",
+          [SERIAL_REQUEST]: SERIAL_REPLY,
+        }),
+      );
+
+      await expect(driver.getDeviceIdentity()).resolves.toMatchObject({
+        family: "minipar",
+        name: "MiniPAR",
+        deviceId: "A4:CF:12:6B:3E:01",
+        firmwareVersion: "1.05",
+      });
+    });
+
+    it("identifies a unit that reports no serial as a MiniPAR without one", async () => {
+      driver.initialize(
+        tableTransport({
+          "hello\n": "MiniPAR,1.1,1.05\r\n",
+          "get_name\n": "NoName\r\n",
+          [SERIAL_REQUEST]: "error:unknown_command\r\n",
+        }),
+      );
+
+      const identity = await driver.getDeviceIdentity();
+      expect(identity).toMatchObject({
+        family: "minipar",
+        name: "MiniPAR",
+        firmwareVersion: "1.05",
+      });
+      expect(identity.deviceId).toBeUndefined();
     });
   });
 

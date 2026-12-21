@@ -18,7 +18,7 @@ import type {
 import type { Logger } from "../../utils/logger/logger.ts";
 import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
-import { MINIPAR_COMMANDS } from "./commands.ts";
+import { MINIPAR_COMMANDS, MINIPAR_SERIAL_PROTOCOL } from "./commands.ts";
 import { MINIPAR_FRAMING } from "./config.ts";
 import type { MiniParDriverConfig } from "./config.ts";
 import type { MiniParStreamEvents } from "./interface.ts";
@@ -31,6 +31,7 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
 
   private readonly defaultTimeoutMs: number;
   private readonly protocolTimeoutMs: number;
+  private readonly serialTimeoutMs: number;
 
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
@@ -39,6 +40,7 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     super(logger);
     this.defaultTimeoutMs = config?.timeoutMs ?? MINIPAR_FRAMING.DEFAULT_TIMEOUT;
     this.protocolTimeoutMs = config?.protocolTimeoutMs ?? MINIPAR_FRAMING.PROTOCOL_TIMEOUT;
+    this.serialTimeoutMs = config?.serialTimeoutMs ?? MINIPAR_FRAMING.SERIAL_TIMEOUT;
   }
 
   override initialize(transport: ITransportAdapter): void {
@@ -180,7 +182,10 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     });
   }
 
-  /** Identity from `hello` (`MiniPAR,<version>,<firmware>` or the JSON-mode form). */
+  /**
+   * Identity from `hello` (`MiniPAR,<version>,<firmware>` or the JSON-mode form), with the
+   * serial a JSON `hello` reports. A unit that reports none is still a MiniPAR.
+   */
   async getDeviceIdentity(): Promise<DeviceIdentity> {
     const result = await this.execute<string>(MINIPAR_COMMANDS.HELLO, { timeoutMs: 3_000 });
     const text = typeof result.data === "string" ? result.data : "";
@@ -212,12 +217,29 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
         ? named.data.trim()
         : undefined;
 
+    const serial = await this.readSerial();
+
     return {
       family: this.family,
       name: deviceName && !/noname/i.test(deviceName) ? deviceName : name,
+      deviceId: serial,
       firmwareVersion,
       raw: { helloReply: text, deviceName },
     };
+  }
+
+  /**
+   * The eFuse MAC from the header of the envelope a JSON `hello` answers, as the firmware
+   * prints it. Undefined when the unit answers no envelope, or one without `device_id`.
+   */
+  async readSerial(): Promise<string | undefined> {
+    const result = await this.execute<unknown>(MINIPAR_SERIAL_PROTOCOL, {
+      timeoutMs: this.serialTimeoutMs,
+    });
+    if (!result.success || !this.isRecord(result.data)) return undefined;
+
+    const deviceId = result.data.device_id;
+    return typeof deviceId === "string" && deviceId.trim() !== "" ? deviceId.trim() : undefined;
   }
 
   override async destroy(): Promise<void> {

@@ -257,6 +257,7 @@ export {
   createConnectorForFamily,
   canReadSerialOverInfo,
   readSerialOverInfo,
+  readsSerialOnIdentify,
 } from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
