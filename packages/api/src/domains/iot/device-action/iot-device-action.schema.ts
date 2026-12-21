@@ -40,7 +40,8 @@ export const zDeviceActionFailure = z
       .optional()
       .describe("What the unit printed, as it printed it"),
   })
-  .refine((failure) => REASON_CODES[failure.code].safeParse(failure.values).success, {
+  // Strict here only: the shared code schemas strip an unknown key, which would be stored.
+  .refine((failure) => REASON_CODES[failure.code].strict().safeParse(failure.values).success, {
     message: "The values must be the ones the reason code declares",
     path: ["values"],
   });

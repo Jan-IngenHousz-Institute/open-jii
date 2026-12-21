@@ -48,10 +48,19 @@ describe("zDeviceActionFailure", () => {
     expect(zDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success).toBe(false);
   });
 
-  it("refuses values the reason code does not declare", () => {
+  it("refuses values missing a field the reason code declares", () => {
     const result = zDeviceActionFailure.safeParse({
       ...FAILURE,
       values: { deviceSerial: "A4:CF:12:AA:93:B0" },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses a value the reason code does not declare", () => {
+    const result = zDeviceActionFailure.safeParse({
+      ...FAILURE,
+      values: { ...FAILURE.values, firmware: "1.4.0" },
     });
 
     expect(result.success).toBe(false);

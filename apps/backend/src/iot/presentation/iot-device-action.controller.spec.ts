@@ -153,13 +153,26 @@ describe("IotDeviceActionController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
-    it("returns 400 for values the reason code does not declare", async () => {
+    it("returns 400 for values that are another code's", async () => {
       const flash = await startFlash();
 
       await testApp
         .patch(finishPath(flash.body.id))
         .withAuth(userId)
         .send({ outcome: "failed", failure: { ...FAILURE, values: { family: "ambit" } } })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("returns 400 for a value the reason code does not declare", async () => {
+      const flash = await startFlash();
+
+      await testApp
+        .patch(finishPath(flash.body.id))
+        .withAuth(userId)
+        .send({
+          outcome: "failed",
+          failure: { ...FAILURE, values: { ...FAILURE.values, firmware: "1.4.0" } },
+        })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
