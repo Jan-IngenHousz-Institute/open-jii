@@ -23,6 +23,15 @@ export function CalibrationRunsTableRow({ run, comparison }: CalibrationRunsTabl
 
   const recordHref = `/${locale}/platform/devices/${run.deviceId}/calibration?run=${run.id}`;
 
+  function openRecord() {
+    router.push(recordHref);
+  }
+
+  // The link navigates itself; the row's own handler would push the same route twice.
+  function keepToLink(event: React.MouseEvent) {
+    event.stopPropagation();
+  }
+
   function renderCoefficient(name: string) {
     return (
       <TableCell key={name} className="text-right tabular-nums">
@@ -32,13 +41,9 @@ export function CalibrationRunsTableRow({ run, comparison }: CalibrationRunsTabl
   }
 
   return (
-    <TableRow className="hover:bg-muted/50 cursor-pointer" onClick={() => router.push(recordHref)}>
+    <TableRow className="hover:bg-muted/50 cursor-pointer" onClick={openRecord}>
       <TableCell>
-        <IntentLink
-          href={recordHref}
-          onClick={(event) => event.stopPropagation()}
-          className="font-medium hover:underline"
-        >
+        <IntentLink href={recordHref} onClick={keepToLink} className="font-medium hover:underline">
           {run.deviceName}
         </IntentLink>
       </TableCell>
