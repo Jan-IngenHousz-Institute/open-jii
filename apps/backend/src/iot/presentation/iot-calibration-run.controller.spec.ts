@@ -159,6 +159,36 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.FORBIDDEN);
     });
 
+    describe("in production", () => {
+      beforeEach(() => {
+        vi.stubEnv("NODE_ENV", "production");
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("returns 400 UNIT_MISMATCH with both serials for another unit's run", async () => {
+        const device = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "minipar",
+          serialNumber: "A4:CF:12:AA:93:B0",
+        });
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId: device.id }))
+          .withAuth(userId)
+          .send({ definitionId, payload: PAYLOAD, reportedSerial: "a4cf12aa93b1" })
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body.message).toContain("reports serial");
+        expect(response.body.data).toEqual({
+          code: "UNIT_MISMATCH",
+          details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
+        });
+      });
+    });
+
     // An external bench brings its own blocks; the platform records them
     // without invoking the script.
     it("records an externally computed run (201)", async () => {

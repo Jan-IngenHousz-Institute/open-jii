@@ -1146,6 +1146,9 @@
     "reset": "Reset"
   },
   "errors": {
+    "reason": {
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+    },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",
     "somethingWentWrong": "Something went wrong",

@@ -108,6 +108,52 @@ describe("orpc-fp", () => {
       vi.unstubAllEnvs();
     });
 
+    describe("a reason code the contract lists", () => {
+      const serials = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
+
+      beforeEach(() => {
+        vi.stubEnv("NODE_ENV", "production");
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("sends its values in production", () => {
+        const error = AppError.reason("Wrong unit", "UNIT_MISMATCH", serials);
+
+        const thrown = captureOrpcError(() => throwOrpcError(error, logger));
+
+        expect(errorStatus(thrown)).toBe(StatusCodes.BAD_REQUEST);
+        expect(thrown.data).toEqual({ code: "UNIT_MISMATCH", details: serials });
+      });
+
+      it("strips a field its schema does not declare", () => {
+        const error = AppError.badRequest("Wrong unit", "UNIT_MISMATCH", {
+          ...serials,
+          userId: "u-1",
+        });
+
+        const thrown = captureOrpcError(() => throwOrpcError(error, logger));
+
+        expect(thrown.data).toEqual({ code: "UNIT_MISMATCH", details: serials });
+      });
+
+      it("sends the code alone and logs an error when its values do not parse", () => {
+        const error = AppError.badRequest("Wrong unit", "UNIT_MISMATCH", {
+          deviceSerial: "A4:CF:12:AA:93:B0",
+        });
+
+        const thrown = captureOrpcError(() => throwOrpcError(error, logger));
+
+        expect(errorStatus(thrown)).toBe(StatusCodes.BAD_REQUEST);
+        expect(thrown.data).toEqual({ code: "UNIT_MISMATCH" });
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ errorCode: "UNIT_MISMATCH" }),
+        );
+      });
+    });
+
     it("falls back to INTERNAL_SERVER_ERROR for an unmapped 5xx status and logs at error level", () => {
       const error = new AppError("Bad gateway", "BAD_GATEWAY", 502, {
         service: "external",
