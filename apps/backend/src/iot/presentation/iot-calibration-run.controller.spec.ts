@@ -690,6 +690,7 @@ describe("IotCalibrationRunController", () => {
 
     beforeEach(async () => {
       definitionId = (await createDefinition()).body.id;
+      await releaseDefinition(definitionId);
       viewer = await testApp.createTestUser({ name: "Vera Viewer" });
       editor = await testApp.createTestUser({ name: "Eddie Editor" });
       await grant("device", deviceId, viewer, "viewer");
@@ -772,7 +773,9 @@ describe("IotCalibrationRunController", () => {
         calibrationId: applied.body.id,
       });
       const write = {
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
+        exchanges: {},
         verification: { par_check: [{ par: 402.9 }] },
       };
 
