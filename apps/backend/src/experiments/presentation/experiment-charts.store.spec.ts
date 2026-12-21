@@ -161,7 +161,7 @@ describe("A chart read from the serving store", () => {
     await testApp.teardown();
   });
 
-  it("expands filtered lists before the cap and counts the remaining points", async () => {
+  async function seedTimedLists() {
     const macro = "timed-lists";
     await testApp.store.insert({
       table: "macro_results",
@@ -178,12 +178,17 @@ describe("A chart read from the serving store", () => {
             { t: 1, v: 10 },
           ],
           other: [{ t: 50, v: 5 }],
+          repeated: [
+            { t: 0, v: 30 },
+            { t: 0, v: 20 },
+          ],
         },
         {
           id: 9,
           timestamp: "2027-01-01 02:00:00",
           device_name: "keep",
           v: 43,
+          repeated: [{ t: 0, v: 10 }],
           burst: [],
           other: [],
         },
@@ -229,11 +234,52 @@ describe("A chart read from the serving store", () => {
           identifier: macro,
           payload: "macro_output",
           schema:
-            "OBJECT<v: DOUBLE, burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>, other: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>",
+            "OBJECT<v: DOUBLE, burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>, other: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>, repeated: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>",
           _commit_version: 1,
         },
       ],
     });
+    return macro;
+  }
+
+  it("keeps a stable prefix for tied readings across and within parents", async () => {
+    const macro = await seedTimedLists();
+    // Row 100 arrives before row 9, and its two equal-time values are in descending order.
+    // The cap keeps a stable prefix, with an explicit X taking priority over parent id.
+    for (const [orderBy, limit, expected] of [
+      [undefined, 1, [10]],
+      [undefined, 2, [10, 30]],
+      [undefined, 3, [10, 30, 20]],
+      ["timestamp", 2, [30, 20]],
+      ["device_name", 2, [10, 30]],
+    ] as const) {
+      const tied: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({
+          tableName: macro,
+          filters: [{ column: "device_name", operator: "equals", value: "keep" }],
+          columns: orderBy ? `${orderBy},repeated` : "repeated",
+          timedLists: { columns: ["repeated"], includeRows: false },
+          orderBy,
+          limit,
+        })
+        .expect(200);
+      const points = tied.body[0].data;
+      expect(points?.totalRows).toBe(3);
+      expect(points?.truncated).toBe(limit < 3);
+      expect(points?.rows.map((row) => Number(row.__openjii_reading_value))).toEqual(expected);
+      expect(Object.keys(points?.rows[0] ?? {})).toEqual([
+        ...(orderBy ? [orderBy] : []),
+        "__openjii_reading_series",
+        "__openjii_reading_time",
+        "__openjii_reading_value",
+      ]);
+    }
+  });
+
+  it("expands filtered lists before the cap and counts the remaining points", async () => {
+    const macro = await seedTimedLists();
     const body = {
       tableName: macro,
       columns: "timestamp,v,burst,other",

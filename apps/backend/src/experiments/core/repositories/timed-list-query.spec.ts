@@ -24,7 +24,7 @@ const parent = `(
 SELECT 1 AS id, '2' AS x, 42 AS ordinary, 84 AS \`second.value\`,
   array(named_struct('t', CAST(NULL AS DOUBLE), 'v', 9D), named_struct('t', 2D, 'v', 20D), named_struct('t', 1D, 'v', 10D)) AS burst,
   array(named_struct('V', 5D, 'T', 50D)) AS \`leaf's\`, true AS keep
-UNION ALL SELECT 2, '10', 43, 85, array(), array(), true
+UNION ALL SELECT 0, '10', 43, 85, array(named_struct('t', 1D, 'v', 40D), named_struct('t', 1D, 'v', 30D)), array(), true
 UNION ALL SELECT 4, '2', 44, 86, array(), array(), true
 UNION ALL SELECT 3, '3', 45, 87, array(), array(), true
 UNION ALL SELECT 5, '9', 99, 99, array(named_struct('t', 999D, 'v', 999D)), array(), false
@@ -33,19 +33,23 @@ UNION ALL SELECT 5, '9', 99, 99, array(named_struct('t', 999D, 'v', 999D)), arra
 function warehouse(
   limit?: number,
   sort: QueryOrdering = { column: "x", mode: { kind: "numericString" } },
+  timedOnly = false,
 ) {
+  const selected = timedOnly ? ["burst"] : columns;
   const builder = new SqlQueryBuilder(columns)
-    .select(columns)
+    .select(selected)
     .from(`(SELECT *, named_struct('id', x) AS contributor FROM ${parent}) rows_with_contributor`)
     .where("keep = true");
   const ordering =
-    limit === undefined ? undefined : { ...sort, rowId: "id", projectKeysAs: READING_ORDER };
+    limit === undefined
+      ? undefined
+      : { ...sort, rowId: sort.column === "id" ? undefined : "id", projectKeysAs: READING_ORDER };
   if (ordering) builder.orderBy(ordering);
   const result = expandTimedLists(
     { sql: builder.build(), columns: [], distinct: false },
     "warehouse",
-    columns,
-    lists,
+    selected,
+    timedOnly ? { columns: selected, includeRows: false } : lists,
     metadata,
     limit,
     ordering,
@@ -58,18 +62,23 @@ describe("timed list queries", () => {
   it("keeps filtering inside expansion and places the cap outside the union", () => {
     const query = warehouse(4);
     expect(query.sql).toContain("WHERE keep = true");
-    expect(query.sql.match(/EXPLODE\(/g)).toHaveLength(2);
+    expect(query.sql.match(/POSEXPLODE\(/g)).toHaveLength(2);
     expect(query.sql.match(/LIMIT/g)).toHaveLength(1);
     expect(query.sql).toMatch(/LIMIT 4$/);
     expect(query.sql).not.toContain("OVER (");
     expect(warehouse().sql).not.toContain("LIMIT");
     expect(warehouse().sql).not.toContain("ORDER BY");
+    expect(warehouse().sql).not.toMatch(/POSEXPLODE|__openjii_reading_(position|order)/);
+    expect(query.sql).toContain(
+      "`__openjii_reading_order`.rowId ASC, `__openjii_reading_position`",
+    );
   });
 
   it("keeps the warehouse SQL executed by the Spark parity test current", () => {
     const fixture = {
       full: warehouse(10).sql,
       capped: warehouse(5).sql,
+      tied: warehouse(2, { column: "id" }, true).sql,
       contributor: warehouse(4, {
         column: "contributor.id",
         mode: { kind: "pseudonym", salt: "test" },
@@ -81,6 +90,8 @@ describe("timed list queries", () => {
         ["3", 45, 87, "", null, null],
         ["10", 43, 85, "", null, null],
         ["2", 42, 84, "burst", 1, 10],
+        ["10", 43, 85, "burst", 1, 40],
+        ["10", 43, 85, "burst", 1, 30],
         ["2", 42, 84, "burst", 2, 20],
         ["2", 42, 84, "leaf's", 50, 5],
       ],
@@ -107,6 +118,10 @@ describe("timed list queries", () => {
     );
     if (query.isFailure()) throw query.error;
     expect(query.value.sql.match(/ARRAY JOIN/g)).toHaveLength(2);
+    expect(query.value.sql.match(/arrayEnumerate/g)).toHaveLength(2);
+    expect(query.value.sql).toContain(
+      "`__openjii_reading_position`, `__openjii_reading_value` ASC NULLS LAST",
+    );
     expect(query.value.sql).toContain("'T', 'Nullable(Float64)'");
     expect(query.value.experiment).toBe("e");
     expect(query.value.columns).toEqual([

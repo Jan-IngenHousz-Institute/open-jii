@@ -176,6 +176,42 @@ describe("ExperimentDataRepository", () => {
       expect(databricksPort.getExperimentTableColumns).not.toHaveBeenCalled();
     });
 
+    it("uses list position and value for tied readings on a warehouse view without row ids", async () => {
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([
+          {
+            identifier: "macro_1",
+            tableType: "macro",
+            displayName: null,
+            rowCount: 2,
+            latestRowAt: null,
+            schemaRevision: "r1",
+            macroSchema: burstSchema,
+          },
+        ]),
+      );
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success(viewColumns(["macro_output"])),
+      );
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+      const execute = vi
+        .spyOn(databricksPort, "executeSqlQuery")
+        .mockResolvedValue(success({ columns: [], rows: [], totalRows: 0, truncated: false }));
+      const result = await repository.getTableData({
+        ...baseParams,
+        tableName: "macro_1",
+        columns: ["burst"],
+        limit: 1,
+        timedLists: { columns: ["burst"], includeRows: false },
+      });
+      assertSuccess(result);
+      const sql = execute.mock.calls[0][1];
+      expect(sql).not.toContain("__openjii_reading_order");
+      expect(sql).toContain(
+        "`__openjii_reading_time`, `__openjii_reading_position`, `__openjii_reading_value` ASC NULLS LAST",
+      );
+    });
+
     it("should successfully get table data with pagination", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
         {
@@ -3914,7 +3950,13 @@ describe("ExperimentDataRepository", () => {
         });
 
         expect(checked.mock.calls.some(([sql]) => !sql.includes("ARRAY JOIN"))).toBe(true);
-        expect(checked.mock.calls.at(-1)?.[0]).toContain("ARRAY JOIN");
+        const expanded = checked.mock.calls.at(-1)?.[0];
+        expect(expanded).toContain("ARRAY JOIN");
+        if (part === "count") {
+          expect(expanded).not.toMatch(
+            /arrayEnumerate|__openjii_reading_(position|order)|ORDER BY/,
+          );
+        }
         expect(sent).toHaveBeenCalledTimes(part === "count" ? 1 : 0);
         if (flagged) {
           assertFailure(result);
@@ -3923,7 +3965,7 @@ describe("ExperimentDataRepository", () => {
           expect(warehouse).not.toHaveBeenCalled();
         } else {
           assertSuccess(result);
-          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW EXPLODE");
+          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW POSEXPLODE");
         }
       },
     );
@@ -4872,7 +4914,11 @@ describe("ExperimentDataRepository", () => {
       expect(sql).toContain(
         "SELECT `id`, `annotations`, `payload_annotations`, `__openjii_reading_series`",
       );
-      expect(sql).toContain("SELECT `id`, `annotations`, `payload_annotations`, 'burst' AS");
+      expect(sql).toContain(
+        "SELECT `id`, `annotations`, `payload_annotations`, `__openjii_reading_order`, 'burst' AS",
+      );
+      expect(sql).toContain("named_struct('value', `id`) AS `__openjii_reading_order`");
+      expect(sql).toContain("`__openjii_reading_order`.value ASC, `__openjii_reading_position`");
       const data = result.value[0].data;
       expect(data?.columns.map(({ name }) => name)).not.toContain("payload_annotations");
       expect(data?.rows).toHaveLength(2);
