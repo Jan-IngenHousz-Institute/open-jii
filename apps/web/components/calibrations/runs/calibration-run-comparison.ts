@@ -50,6 +50,10 @@ export class CalibrationRunComparison {
   /** The coefficients a line can plot: an array coefficient has no single value per run. */
   readonly plottableCoefficients: string[];
 
+  // Names and identity lines are typed by people and units; a spreadsheet would run one that
+  // starts like a formula. A negative coefficient starts with a minus and is not one.
+  private static readonly FORMULA_START = /^[=+@\t\r]|^-(?![\d.])/;
+
   // Only an instrument that reads is a reference; a lamp supply only applies setpoints.
   private static readonly REFERENCE_MODELS = new Set(
     benchInstrumentSummaries()
@@ -208,7 +212,10 @@ export class CalibrationRunComparison {
   }
 
   csv(): string {
-    return Papa.unparse({ fields: this.headers(), data: this.runs.map((run) => this.cells(run)) });
+    return Papa.unparse(
+      { fields: this.headers(), data: this.runs.map((run) => this.cells(run)) },
+      { escapeFormulae: CalibrationRunComparison.FORMULA_START },
+    );
   }
 
   /** Named after the calibration and the reader's calendar day of the export. */

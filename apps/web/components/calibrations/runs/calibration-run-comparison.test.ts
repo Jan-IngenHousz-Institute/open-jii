@@ -203,6 +203,17 @@ describe("CalibrationRunComparison", () => {
     expect(parsed.data).toEqual([comparison.headers(), comparison.cells(released)]);
   });
 
+  it("keeps a name a spreadsheet would run as a formula from running, and a negative coefficient as it is", () => {
+    const comparison = compare([
+      createCalibrationDefinitionRun({ deviceName: '=HYPERLINK("https://example.com")' }),
+    ]);
+
+    const [, row] = Papa.parse<string[]>(comparison.csv()).data;
+
+    expect(row[0]).toBe(`'=HYPERLINK("https://example.com")`);
+    expect(row).toContain("-1.08");
+  });
+
   it("names the file after the calibration and the day", () => {
     expect(
       CalibrationRunComparison.fileName(
