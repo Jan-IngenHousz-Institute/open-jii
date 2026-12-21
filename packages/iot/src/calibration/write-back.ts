@@ -433,19 +433,37 @@ class RecordingDriver {
 
   async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
     const result = await this.driver.execute(command, options);
-    this.record(command, result);
+    this.record(command, result, typeof result.data === "string" ? result.data : null);
     return result;
   }
 
-  record(command: string, result: CommandResult<unknown>): void {
+  /** What the unit holds after the writes. */
+  async readBack(command: string): Promise<CommandResult<unknown>> {
+    const result = await this.driver.execute(command);
+    this.recordReadback(command, result);
+    return result;
+  }
+
+  /**
+   * A readback is what the unit held, so a reply its driver parsed is kept as JSON. A write's
+   * parsed reply is not: there it is the driver's own acknowledgement of a unit that printed
+   * nothing. The report cuts a long reply to the block's share like any other.
+   */
+  recordReadback(command: string, result: CommandResult<unknown>): void {
+    const { data } = result;
+    const isParsed = isRecord(data) || Array.isArray(data);
+    const text = typeof data === "string" ? data : isParsed ? JSON.stringify(data) : null;
+    this.record(command, result, text);
+  }
+
+  private record(command: string, result: CommandResult<unknown>, text: string | null): void {
     if (!result.success) {
       const error = result.error?.message ?? `"${command}" failed`;
       this.exchanges.push({ command, reply: null, error: storable(error) });
       return;
     }
 
-    const reply = typeof result.data === "string" ? storable(result.data) : null;
-    this.exchanges.push({ command, reply });
+    this.exchanges.push({ command, reply: text === null ? null : storable(text) });
   }
 }
 
@@ -558,7 +576,8 @@ async function writeBlock(
   }
 
   if (readback) {
-    const result = await sendReadback(driver, readback.command, pacer);
+    await pacer.next();
+    const result = await driver.readBack(readback.command);
     const disagreement = checkReadback(result, readback, block, coefficients);
     if (disagreement) {
       return { verified: false, error: disagreement };
@@ -700,15 +719,6 @@ async function sendAndVerify(
   return null;
 }
 
-async function sendReadback(
-  driver: IDeviceDriver | RecordingDriver,
-  command: string,
-  pacer: WritePacer,
-): Promise<CommandResult<unknown>> {
-  await pacer.next();
-  return driver.execute(command);
-}
-
 /**
  * Blocks whose values all come out of one reply, Ambit's boot dump among them: the
  * command runs once per session, after every block has been written, and each block
@@ -727,11 +737,12 @@ async function readBackShared(
   for (const { block, readback, written, recorder } of pending) {
     let reply = replies.get(readback.command);
     if (!reply) {
-      reply = await sendReadback(driver, readback.command, pacer);
+      await pacer.next();
+      reply = await driver.execute(readback.command);
       replies.set(readback.command, reply);
       onReply?.(readback.command, reply);
     }
-    recorder.record(readback.command, reply);
+    recorder.recordReadback(readback.command, reply);
 
     const disagreement = checkReadback(reply, readback, block, written);
     if (disagreement) {

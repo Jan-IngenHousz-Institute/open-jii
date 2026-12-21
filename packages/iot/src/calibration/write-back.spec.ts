@@ -1034,6 +1034,28 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     expect(results.spad.verified).toBe(true);
   });
 
+  // The driver hands the memory print back parsed; the write log keeps it as the unit's JSON.
+  it("keeps the memory print among the block's exchanges", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      MULTISPEQ_SPAD_BLOCKS,
+      noSleep,
+    );
+
+    const memoryPrint = results.spad.exchanges.find(({ command }) => command === "print_memory");
+    expect(memoryPrint?.reply).toEqual(expect.any(String));
+    expect(JSON.parse(memoryPrint?.reply ?? "")).toMatchObject({
+      spad_scale: 85.123,
+      spad_offset: -40,
+      spad_yint: -1.073,
+      calTimes: [0, 0, 0, 0, 0, 1766314800, 0, 0],
+    });
+  });
+
   it("reports the block unverified with what the memory print holds when it differs", async () => {
     const transport = multispeqConsole({
       print_memory:
