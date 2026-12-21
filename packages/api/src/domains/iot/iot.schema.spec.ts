@@ -611,6 +611,14 @@ describe("Iot Schema", () => {
         true,
       );
     });
+
+    it("keeps the devices a MiniPAR may be when no device matches", () => {
+      const typedMinipar = { ...multispeq, serialNumber: "MP-0042", deviceType: "minipar" };
+
+      expect(
+        zLookupIotDeviceResponse.parse({ device: null, uncomparable: [typedMinipar] }),
+      ).toEqual({ device: null, uncomparable: [typedMinipar] });
+    });
   });
 
   describe("zBrokerlessDeviceType", () => {

@@ -54,7 +54,7 @@ A field operator registers a connected Ambit, MiniPAR or MultispeQ to one of the
 
 The serial the row asks with (`connection/domain/sensor-registration.ts`):
 
-- MiniPAR: the MAC its identity carries.
+- MiniPAR: the MAC its identity carries. A MiniPAR registered before its firmware reported a MAC holds a serial nothing can be held against, so when the MAC matches no device the lookup also answers the MiniPARs the operator can see under such a serial (`uncomparable`). With any of them the row offers no **Register** and says the sensor may already be registered.
 - Ambit: the serial its identity carries, otherwise the one it answers over INFO (`readSerialOverInfo` in `@repo/iot`), as Write to device asks it.
 - MultispeQ over Bluetooth: the full address the phone connected to (the Device ops `address`), never the four bytes it reports.
 - MultispeQ over USB: only the four bytes it reports, which are never a registration key. The lookup answers which registered MultispeQs they fit; with no fit, Register asks for the full Bluetooth address, which must hold the four bytes at one end (`multispeqAddressHolds`).

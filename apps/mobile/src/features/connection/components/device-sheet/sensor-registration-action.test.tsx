@@ -133,6 +133,21 @@ describe("SensorRegistrationAction", () => {
     });
   });
 
+  it("offers nothing for a MiniPAR that may be one registered under a typed serial, and says why", async () => {
+    const typedMinipar: IotDevice = {
+      ...REGISTERED,
+      deviceType: "minipar",
+      serialNumber: "MP-0042",
+    };
+    mocks.lookup.mockResolvedValue({ device: null, uncomparable: [typedMinipar] });
+
+    renderAction(USB_MINIPAR, identityOf("minipar", "A4:CF:12:6B:3E:01"));
+
+    expect(await screen.findByText("registerSensor.mayBeRegistered")).toBeTruthy();
+    expect(screen.queryByText("registerSensor.notRegistered")).toBeNull();
+    expect(screen.queryByText("registerSensor.register")).toBeNull();
+  });
+
   it("asks an Ambit that named no serial over INFO, then looks that serial up", async () => {
     mocks.readSerialOverInfo.mockResolvedValue("34:85:18:AB:CD:EF");
     mocks.lookup.mockResolvedValue({ device: null });

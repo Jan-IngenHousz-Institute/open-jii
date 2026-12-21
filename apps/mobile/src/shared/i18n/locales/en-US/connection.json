@@ -56,6 +56,7 @@
   "registerSensor": {
     "notRegistered": "Not registered",
     "register": "Register",
+    "mayBeRegistered": "This sensor may already be registered under a serial typed before openJII could read it, so it cannot be registered from the phone.",
     "title": "Register {{name}}",
     "hint": "Register this sensor to one of your organizations, so its measurements and calibrations have a device to belong to.",
     "nameLabel": "Name",

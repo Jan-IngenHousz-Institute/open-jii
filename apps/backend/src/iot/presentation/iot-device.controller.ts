@@ -84,10 +84,11 @@ export class IotDeviceController {
       const result = await this.lookupIotDeviceUseCase.execute(input, session.user.id);
 
       if (result.isSuccess()) {
-        const { device, fits } = result.value;
+        const { device, fits, uncomparable } = result.value;
         return {
           device: device === null ? null : formatDates(device),
           ...(fits ? { fits: formatDatesList(fits) } : {}),
+          ...(uncomparable ? { uncomparable: formatDatesList(uncomparable) } : {}),
         };
       }
 

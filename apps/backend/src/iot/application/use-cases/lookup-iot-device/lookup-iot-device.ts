@@ -1,6 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
 
-import { isMultispeqAddressPart } from "@repo/api/domains/iot/iot.schema";
+import {
+  isMultispeqAddressPart,
+  mayHoldUncomparableSerial,
+} from "@repo/api/domains/iot/iot.schema";
 import type { LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
 
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
@@ -10,6 +13,7 @@ import { IotDeviceRepository } from "../../../core/repositories/iot-device.repos
 export interface IotDeviceLookup {
   device: IotDeviceDto | null;
   fits?: IotDeviceDto[];
+  uncomparable?: IotDeviceDto[];
 }
 
 /**
@@ -53,6 +57,20 @@ export class LookupIotDeviceUseCase {
     if (found.isFailure()) {
       return failure(found.error);
     }
-    return success({ device: found.value });
+
+    const isMatched = found.value !== null;
+    if (isMatched || !mayHoldUncomparableSerial(query.deviceType)) {
+      return success({ device: found.value });
+    }
+
+    // No serial match does not clear a unit registered under one it cannot be held against.
+    const uncomparable = await this.deviceRepository.findVisibleUncomparableOfFamily(
+      userId,
+      query.deviceType,
+    );
+    if (uncomparable.isFailure()) {
+      return failure(uncomparable.error);
+    }
+    return success({ device: null, uncomparable: uncomparable.value });
   }
 }

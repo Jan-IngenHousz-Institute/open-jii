@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import type { SensorKey } from "~/features/connection/domain/sensor-registration";
 import { useSensorRegistration } from "~/features/connection/hooks/use-sensor-registration";
 import { useTranslation } from "~/shared/i18n";
@@ -31,6 +31,7 @@ export function SensorRegistrationAction({
   // The sheet holds the sensor it opened for, so it stays up and says so when the phone goes offline.
   const [registering, setRegistering] = useState<SensorKey | null>(null);
   const isUnregistered = registration.kind === "unregistered";
+  const isMaybeRegistered = registration.kind === "mayBeRegistered";
 
   function openRegister() {
     if (registration.kind === "unregistered") setRegistering(registration.key);
@@ -40,19 +41,33 @@ export function SensorRegistrationAction({
     setRegistering(null);
   }
 
+  function renderStatus() {
+    if (isMaybeRegistered) {
+      return (
+        <Text className="text-muted-body mt-2.5 text-[12px]">
+          {t("registerSensor.mayBeRegistered")}
+        </Text>
+      );
+    }
+    if (!isUnregistered) {
+      return null;
+    }
+    return (
+      <View className="mt-2.5 flex-row items-center justify-between">
+        <Tag variant="queued">{t("registerSensor.notRegistered")}</Tag>
+        <Button
+          title={t("registerSensor.register")}
+          variant="primary"
+          size="sm"
+          onPress={openRegister}
+        />
+      </View>
+    );
+  }
+
   return (
     <>
-      {isUnregistered ? (
-        <View className="mt-2.5 flex-row items-center justify-between">
-          <Tag variant="queued">{t("registerSensor.notRegistered")}</Tag>
-          <Button
-            title={t("registerSensor.register")}
-            variant="primary"
-            size="sm"
-            onPress={openRegister}
-          />
-        </View>
-      ) : null}
+      {renderStatus()}
       <RegisterSensorSheet
         sensorKey={registering}
         title={title}

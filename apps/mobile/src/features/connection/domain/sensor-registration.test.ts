@@ -136,6 +136,21 @@ describe("sensorRegistration", () => {
       key: addressPart,
     });
   });
+
+  it("may be registered when a device under a typed serial could be this sensor", () => {
+    const typedMinipar: IotDevice = { ...DEVICE, deviceType: "minipar", serialNumber: "MP-0042" };
+
+    expect(
+      sensorRegistration(serial, { device: null, uncomparable: [typedMinipar] }, true),
+    ).toEqual({ kind: "mayBeRegistered" });
+  });
+
+  it("is unregistered when no device under a typed serial could be this sensor", () => {
+    expect(sensorRegistration(serial, { device: null, uncomparable: [] }, true)).toEqual({
+      kind: "unregistered",
+      key: serial,
+    });
+  });
 });
 
 describe("typedAddress", () => {

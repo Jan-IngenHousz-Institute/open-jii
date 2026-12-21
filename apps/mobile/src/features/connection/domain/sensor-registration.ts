@@ -52,9 +52,14 @@ export function sensorKey(
 export type SensorRegistration =
   | { kind: "unknown" }
   | { kind: "registered" }
+  | { kind: "mayBeRegistered" }
   | { kind: "unregistered"; key: SensorKey };
 
-/** Nothing is said about a sensor until the phone is online and the lookup has answered. */
+/**
+ * Nothing is said about a sensor until the phone is online and the lookup has answered. A sensor
+ * that may be one registered under a serial it cannot be held against is not offered Register,
+ * since only the operator can tell which it is.
+ */
 export function sensorRegistration(
   key: SensorKey | undefined,
   answer: LookupIotDeviceResponse | undefined,
@@ -65,7 +70,12 @@ export function sensorRegistration(
   }
 
   const isHeld = key.kind === "serial" ? answer.device !== null : (answer.fits ?? []).length > 0;
-  return isHeld ? { kind: "registered" } : { kind: "unregistered", key };
+  if (isHeld) {
+    return { kind: "registered" };
+  }
+
+  const mayBeUncomparable = (answer.uncomparable ?? []).length > 0;
+  return mayBeUncomparable ? { kind: "mayBeRegistered" } : { kind: "unregistered", key };
 }
 
 export type TypedAddress = "incomplete" | "otherUnit" | "holds";

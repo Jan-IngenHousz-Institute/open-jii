@@ -55,7 +55,7 @@ describe("LookupIotDeviceUseCase", () => {
     );
 
     assertSuccess(result);
-    expect(result.value).toEqual({ device: null });
+    expect(result.value).toEqual({ device: null, uncomparable: [] });
   });
 
   it("finds none for the same serial in another family", async () => {
@@ -71,7 +71,7 @@ describe("LookupIotDeviceUseCase", () => {
     );
 
     assertSuccess(result);
-    expect(result.value).toEqual({ device: null });
+    expect(result.value).toEqual({ device: null, uncomparable: [] });
   });
 
   it("prefers the exact serial, then the oldest, when two devices normalize alike", async () => {
@@ -163,6 +163,83 @@ describe("LookupIotDeviceUseCase", () => {
       assertSuccess(result);
       expect(result.value.device?.id).toBe(device.id);
       expect(result.value.fits).toBeUndefined();
+    });
+  });
+
+  describe("a MiniPAR whose MAC matches no device", () => {
+    it("answers the visible MiniPARs registered under a typed serial, and no device", async () => {
+      const labId = await testApp.createOrganization();
+      await testApp.addOrganizationMember(labId, userId);
+      const typed = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "MP-0042",
+        organizationId: labId,
+      });
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:6B:3E:99",
+      });
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: "AMB-0007",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "minipar",
+        serialNumber: "MP-0043",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device).toBeNull();
+      expect(result.value.uncomparable?.map((device) => device.id)).toEqual([typed.id]);
+    });
+
+    it("answers a whole MAC that matches with the device alone", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:6B:3E:01",
+      });
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "MP-0042",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "minipar", serialNumber: "a4cf126b3e01" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(device.id);
+      expect(result.value.uncomparable).toBeUndefined();
+    });
+
+    it("asks nothing more for a family whose serials always compare", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: "AMB-0007",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "ambit", serialNumber: "34:85:18:AB:CD:EF" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ device: null });
     });
   });
 });

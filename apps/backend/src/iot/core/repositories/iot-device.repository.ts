@@ -1,7 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
-import { multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
+import { isComparableSerial, multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
   asc,
@@ -260,6 +260,21 @@ export class IotDeviceRepository {
         .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
         .orderBy(asc(iotDevices.createdAt));
       return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
+    });
+  }
+
+  /** The family's devices the user can see under a serial its units cannot be held against. */
+  async findVisibleUncomparableOfFamily(
+    userId: string,
+    deviceType: IotDeviceDto["deviceType"],
+  ): Promise<Result<IotDeviceDto[]>> {
+    return tryCatch(async () => {
+      const family = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(and(eq(iotDevices.deviceType, deviceType), this.visibleCondition(userId)))
+        .orderBy(asc(iotDevices.createdAt));
+      return family.filter((device) => !isComparableSerial(device.serialNumber, deviceType));
     });
   }
 
