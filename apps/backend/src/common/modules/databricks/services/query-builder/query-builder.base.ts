@@ -140,9 +140,20 @@ export abstract class BaseQueryBuilder {
     return this.columnExpression(filter.column);
   }
 
-  buildOrdering(ordering: QueryOrdering, target: string): string {
-    const { direction = "ASC", mode } = ordering;
+  /** Keep nested fields such as contributor.id separate from the row's own id. */
+  protected orderKeys(ordering: QueryOrdering, alias: string): string {
+    const target = this.columnExpression(ordering.column);
     const rowId = this.rowIdFor(ordering);
+    const fields = rowId ? `'value', ${target}, 'rowId', ${rowId}` : `'value', ${target}`;
+    return `named_struct(${fields}) AS ${this.quoteName(alias)}`;
+  }
+
+  protected buildOrdering(
+    ordering: QueryOrdering,
+    target: string,
+    rowId = this.rowIdFor(ordering),
+  ): string {
+    const { direction = "ASC", mode } = ordering;
     if (mode?.kind === "numericString") {
       return numericStringOrder(target, direction, rowId);
     }
@@ -401,8 +412,21 @@ export class SqlQueryBuilder extends BaseQueryBuilder {
   }
 
   orderBy(ordering: QueryOrdering): this {
-    this.orderByClause = this.buildOrdering(ordering, this.columnExpression(ordering.column));
+    if (ordering.projectKeysAs) {
+      this.selectClause += `, ${this.orderKeys(ordering, ordering.projectKeysAs)}`;
+    } else {
+      this.orderByClause = this.buildOrdering(ordering, this.columnExpression(ordering.column));
+    }
     return this;
+  }
+
+  projectedOrdering(ordering: QueryOrdering, name: string): string {
+    const keys = this.quoteName(name);
+    return this.buildOrdering(
+      ordering,
+      `${keys}.value`,
+      ordering.rowId ? `${keys}.rowId` : undefined,
+    );
   }
 
   /** Trusted server-side ordering expression, like selectRaw. */
@@ -588,14 +612,18 @@ export class VariantQueryBuilder extends BaseQueryBuilder {
     }
 
     const selectKeyword = this.isDistinct ? "SELECT DISTINCT" : "SELECT";
-    const projection = this.selectColumns
+    let projection = this.selectColumns
       ? this.selectColumns.map((column) => this.projectColumn(column)).join(", ")
       : this.starProjection();
     const where =
       this.whereConditions.length > 0 ? `WHERE ${this.whereConditions.join(" AND ")}` : "";
     const limitClause = this.limitValue ? `LIMIT ${this.limitValue}` : "";
     const offsetClause = this.offsetValue ? `OFFSET ${this.offsetValue}` : "";
-    const ordering = this.ordering;
+    let ordering = this.ordering;
+    if (ordering?.projectKeysAs) {
+      projection += `, ${this.orderKeys(ordering, ordering.projectKeysAs)}`;
+      ordering = undefined;
+    }
 
     const query =
       ordering?.mode?.kind === "numericString" &&

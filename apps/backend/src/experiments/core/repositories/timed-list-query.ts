@@ -49,15 +49,10 @@ export function expandTimedLists(
   const projection = context.map(quote);
   const output = [...projection, quote(READING_SERIES), quote(READING_TIME), quote(READING_VALUE)];
   const order = [quote(READING_SERIES), quote(READING_TIME)];
-  if (ordering && dialect instanceof StoreQueryBuilder) {
+  if (ordering) {
     projection.push(quote(READING_ORDER));
     const type = query.columns.find((column) => column.name === ordering.column)?.type;
     order.push(dialect.projectedOrdering(ordering, READING_ORDER, type));
-  } else if (ordering) {
-    for (const name of [ordering.column, ordering.rowId]) {
-      if (name && !context.includes(name)) projection.push(quote(name));
-    }
-    order.push(dialect.buildOrdering(ordering, quote(ordering.column)));
   }
   const double = source === "store" ? "Nullable(Float64)" : "DOUBLE";
   const number = (field: string) =>

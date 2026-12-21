@@ -1182,24 +1182,17 @@ export class ExperimentDataRepository {
           isChartRead: true,
         });
       }
-      // Spark can order the typed values directly after expansion. Include any missing
-      // sort columns in the parent only. The store formats integers as text, so retain
-      // its typed order before projection. Counts need neither order nor limit.
+      // Preserve the typed sort value and row id under a private name through
+      // expansion. The count needs neither these keys nor an ORDER BY.
       const sort =
         limit !== undefined && ordering && !query.timedLists.columns.includes(ordering.column)
-          ? this.rowOrdering(shape, ordering)
+          ? this.rowOrdering(shape, { ...ordering, projectKeysAs: READING_ORDER })
           : undefined;
       const columns = [...new Set(query.columns)];
-      const projected = new Set(columns);
-      if (shape.source === "warehouse" && sort) {
-        projected.add(sort.column);
-        if (sort.rowId) projected.add(sort.rowId);
-      }
       const built = await this.buildQuery(experimentId, shape, {
         ...query,
-        columns: [...projected],
-        ordering:
-          shape.source === "store" && sort ? { ...sort, projectKeysAs: READING_ORDER } : undefined,
+        columns,
+        ordering: sort,
         isChartRead: true,
       });
       if (built.isFailure()) return built;

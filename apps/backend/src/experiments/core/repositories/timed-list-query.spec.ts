@@ -8,8 +8,9 @@ import {
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
+import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
 import { dataFixture } from "../../../test/data-fixtures";
-import { expandTimedLists } from "./timed-list-query";
+import { expandTimedLists, READING_ORDER } from "./timed-list-query";
 
 const metadata: ExperimentDataColumn[] = [
   { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
@@ -28,11 +29,17 @@ UNION ALL SELECT 3, '3', 45, 87, array(), array(), true
 UNION ALL SELECT 5, '9', 99, 99, array(named_struct('t', 999D, 'v', 999D)), array(), false
 ) parent`;
 
-function warehouse(limit?: number) {
+function warehouse(
+  limit?: number,
+  sort: QueryOrdering = { column: "x", mode: { kind: "numericString" } },
+) {
   const builder = new SqlQueryBuilder(columns)
-    .select([...columns, "id"])
-    .from(parent)
+    .select(columns)
+    .from(`(SELECT *, named_struct('id', x) AS contributor FROM ${parent}) rows_with_contributor`)
     .where("keep = true");
+  const ordering =
+    limit === undefined ? undefined : { ...sort, rowId: "id", projectKeysAs: READING_ORDER };
+  if (ordering) builder.orderBy(ordering);
   const result = expandTimedLists(
     { sql: builder.build(), columns: [], distinct: false },
     "warehouse",
@@ -40,7 +47,7 @@ function warehouse(limit?: number) {
     lists,
     metadata,
     limit,
-    limit === undefined ? undefined : { column: "x", mode: { kind: "numericString" }, rowId: "id" },
+    ordering,
   );
   if (result.isFailure()) throw result.error;
   return result.value;
@@ -62,6 +69,10 @@ describe("timed list queries", () => {
     const fixture = {
       full: warehouse(10).sql,
       capped: warehouse(5).sql,
+      contributor: warehouse(4, {
+        column: "contributor.id",
+        mode: { kind: "pseudonym", salt: "test" },
+      }).sql,
       count: `SELECT COUNT(*) AS total FROM (${warehouse().sql}) counted`,
       expected: [
         ["2", 42, 84, "", null, null],
