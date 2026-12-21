@@ -150,6 +150,11 @@ export function isMultispeqAddress(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
 }
 
+/** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
+export function isMultispeqAddressPart(serial: string): boolean {
+  return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+}
+
 /**
  * Whether the four bytes a MultispeQ reports over USB are the first or the last four bytes of
  * a full address. Its firmware does not say which end they come from.
@@ -157,7 +162,7 @@ export function isMultispeqAddress(serial: string): boolean {
 export function multispeqAddressHolds(address: string, reported: string): boolean {
   const full = normalizedSerial(address);
   const part = normalizedSerial(reported);
-  return part.length === 8 && (full.startsWith(part) || full.endsWith(part));
+  return isMultispeqAddressPart(reported) && (full.startsWith(part) || full.endsWith(part));
 }
 
 const MULTISPEQ_ADDRESS_MESSAGE =

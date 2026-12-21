@@ -20,6 +20,7 @@ import {
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
   isMultispeqAddress,
+  isMultispeqAddressPart,
   multispeqAddressHolds,
 } from "./iot.schema.ts";
 
@@ -181,6 +182,12 @@ describe("Iot Schema", () => {
       expect(isMultispeqAddress("A0:B1:C2:D3:E4:F5")).toBe(true);
       expect(isMultispeqAddress("aa:bb:cc:dd")).toBe(false);
       expect(isMultispeqAddress("G0:B1:C2:D3:E4:F5")).toBe(false);
+    });
+
+    it("tells the four reported bytes apart from any other serial", () => {
+      expect(isMultispeqAddressPart("aa:bb:cc:dd")).toBe(true);
+      expect(isMultispeqAddressPart("A0:B1:C2:D3:E4:F5")).toBe(false);
+      expect(isMultispeqAddressPart("SN-IN-HAND")).toBe(false);
     });
 
     it("finds the reported four bytes at either end of the address, and nowhere else", () => {
