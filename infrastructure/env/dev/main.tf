@@ -436,11 +436,11 @@ module "node_cluster_policy" {
     }
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = "r7gd.large"
     }
     driver_node_type_id = {
       type  = "fixed"
-      value = "r7i.xlarge"
+      value = "r7g.xlarge"
     }
     # Ranges above what the pipelines run, so workers can be added without a policy edit.
     num_workers = {
@@ -941,8 +941,10 @@ module "centrum_pipeline" {
   development_mode = false
   serverless       = false
 
-  node_type_id        = "r6id.large"
-  driver_node_type_id = "r7i.xlarge"
+  # Graviton with the same cores, memory and local disk as r6id.large and r7i.xlarge.
+  # Databricks does not mix Graviton and x86 in one cluster, so the driver moves too.
+  node_type_id        = "r7gd.large"
+  driver_node_type_id = "r7g.xlarge"
   num_workers         = 1
   policy_id           = module.node_cluster_policy.policy_id
 
