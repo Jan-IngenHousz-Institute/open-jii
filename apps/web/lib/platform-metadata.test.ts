@@ -304,13 +304,14 @@ describe("device group titles", () => {
   it("composes each tab label from the device strip's copy, before the group", async () => {
     remote.getIotDeviceGroup.mockResolvedValue({ id: "g-1", name: "Greenhouse A" });
     const titles = await Promise.all(
-      (["collaborators", "credentials", "monitoring", "onboarding"] as const).map(
+      (["bench", "collaborators", "credentials", "monitoring", "onboarding"] as const).map(
         async (section) =>
           (await buildDeviceGroupMetadata({ locale: EN, groupId: "g-1", section })).title,
       ),
     );
 
     expect(titles).toEqual([
+      "Bench · Greenhouse A",
       "Collaborators · Greenhouse A",
       "Credentials · Greenhouse A",
       "Monitoring · Greenhouse A",
