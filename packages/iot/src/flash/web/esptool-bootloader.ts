@@ -50,7 +50,7 @@ const SWD_AUTO_FEED = 0x80000000;
 const WDT_SYSTEM_RESET = ((1 << 31) | (5 << 28) | (1 << 8) | 2) >>> 0;
 
 const hasWatchdogRegisters = (chip: string): chip is FlashChip =>
-  Object.hasOwn(WATCHDOG_REGISTERS, chip);
+  Object.keys(WATCHDOG_REGISTERS).includes(chip);
 
 const ENTRY_MODE: Record<BootloaderEntry, Before> = {
   "usb-jtag-serial": "usb_reset",
