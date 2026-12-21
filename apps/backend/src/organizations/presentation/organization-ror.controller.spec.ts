@@ -152,6 +152,56 @@ describe("OrganizationRorController", () => {
       ]);
     });
 
+    describe("with and without fresh", () => {
+      const renamed = rorRecord({ names: [{ types: ["ror_display"], value: "Wageningen UR" }] });
+      const names = (response: SuperTestResponse<RorSearchResults>) =>
+        response.body.organizations.map((organization) => organization.name);
+      const search = (query: Record<string, string>) =>
+        testApp.get(searchPath()).query(query).withAuth(outsiderId).expect(StatusCodes.OK);
+
+      beforeEach(async () => {
+        nock(ROR)
+          .get("/v2/organizations")
+          .query(true)
+          .reply(200, { items: [rorRecord()] });
+        await search({ query: "Wageningen" });
+      });
+
+      it("answers a repeated search from the cache without the flag", async () => {
+        const asked = nock(ROR)
+          .get("/v2/organizations")
+          .query(true)
+          .reply(200, { items: [renamed] });
+
+        const response = await search({ query: "Wageningen" });
+
+        expect(names(response)).toEqual(["Wageningen University & Research"]);
+        expect(asked.isDone()).toBe(false);
+      });
+
+      it("asks ROR with fresh=true, and ordinary searches then get that answer", async () => {
+        const asked = nock(ROR)
+          .get("/v2/organizations")
+          .query(true)
+          .reply(200, { items: [renamed] });
+
+        const fresh = await search({ query: "Wageningen", fresh: "true" });
+        const after = await search({ query: "Wageningen" });
+
+        expect(asked.isDone()).toBe(true);
+        expect(names(fresh)).toEqual(["Wageningen UR"]);
+        expect(names(after)).toEqual(["Wageningen UR"]);
+      });
+
+      it.each(["false", "1", ""])("refuses fresh=%s", async (fresh) => {
+        await testApp
+          .get(searchPath())
+          .query({ query: "Wageningen", fresh })
+          .withAuth(outsiderId)
+          .expect(StatusCodes.BAD_REQUEST);
+      });
+    });
+
     it("needs two characters", async () => {
       await testApp
         .get(searchPath())

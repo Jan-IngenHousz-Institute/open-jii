@@ -702,6 +702,46 @@ export const SHOTS: readonly Shot[] = [
       "Account → General with Profile Information filled in and Member of listing the public organizations, one shown on the profile",
   },
   {
+    slug: "account-affiliation-ror",
+    publish: "img/guide/web/account-affiliation-ror.webp",
+    frame: "desktop",
+    route: "/platform/account",
+    async prepare(page) {
+      // Both mount late, and a click on either afterwards would take focus and close the editor.
+      for (const name of ["Reject all", "Not now"]) {
+        const button = page.getByRole("button", { name });
+        await button
+          .waitFor({ timeout: 5000 })
+          .then(() => button.click())
+          .catch(() => undefined);
+      }
+      // Profile Information near the top leaves the list room to open below the box, and the
+      // frame ends above the newsletter card, which fails locally.
+      await page
+        .getByText(/^profile information$/i)
+        .first()
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" });
+          window.scrollBy(0, -200);
+        });
+      await page.getByRole("button", { name: /^affiliation:/i }).click();
+      // Typed and never saved, so a rerun opens on the same affiliation.
+      await typeInto(page.getByRole("textbox", { name: /^affiliation$/i }), "wagen");
+      // The suggestions are read live from ROR.
+      await page
+        .getByRole("button", { name: /wageningen university & research/i })
+        .waitFor({ timeout: 20_000 });
+      // Off the rows, which would show a hover shade under the pointer.
+      await page
+        .getByText(/^profile information$/i)
+        .first()
+        .hover();
+      await settle(page, 1200);
+    },
+    scope:
+      "Account → General with the affiliation editor open on a typed name: ROR's suggestions with their city and country, and the row that keeps the text as typed",
+  },
+  {
     slug: "account-orcid-import",
     publish: "img/guide/web/account-orcid-import.webp",
     frame: "desktop",

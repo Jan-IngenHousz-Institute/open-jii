@@ -61,7 +61,16 @@
       "linkLabelMissing": "Geef de link een naam",
       "linkAddressInvalid": "Vul een volledig adres in dat begint met https:// of http://",
       "countOfMax": "{{count}} van {{max}}",
-      "tooLong": "Houd het bij {{max}} tekens. Dit zijn er {{count}}."
+      "tooLong": "Houd het bij {{max}} tekens. Dit zijn er {{count}}.",
+      "affiliationSuggestions": "Organisaties in ROR",
+      "affiliationHelp": "Suggesties komen uit het Research Organization Registry (ROR). Je kunt ook houden wat je typt.",
+      "affiliationUseTyped": "“{{text}}” gebruiken zoals getypt",
+      "affiliationNotLinked": "Niet gekoppeld aan een ROR-record",
+      "affiliationUnreachable": "Suggesties zijn nu niet beschikbaar. Je affiliatie wordt opgeslagen zoals getypt.",
+      "affiliationTooLongForOpenJii": "Te lang voor openJII, dat {{max}} tekens bewaart",
+      "affiliationPickUnreachable": "ROR was niet bereikbaar, dus je affiliatie is niet opgeslagen. Je kunt haar houden zoals getypt.",
+      "affiliationPickChanged": "De naam van deze organisatie in ROR is gewijzigd. Zoek opnieuw.",
+      "affiliationPickFailed": "Je affiliatie kon niet worden opgeslagen."
     },
     "MemberOfCard": {
       "title": "Lid van",

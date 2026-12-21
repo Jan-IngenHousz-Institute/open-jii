@@ -85,7 +85,7 @@ import {
   UserProfileWithFieldsDto,
   UserSearchResultDto,
   CreateUserProfileDto,
-  OrcidImport,
+  TrustedProfileWrite,
   UserProfileMetadata,
   SoleAdminResource,
   SoleOwnedOrganization,
@@ -116,6 +116,11 @@ function rorKeptWhileAffiliationUnchanged(newAffiliation: string | null) {
   return sql<
     string | null
   >`CASE WHEN ${profiles.affiliation} IS NOT DISTINCT FROM ${newAffiliation}::varchar THEN ${profiles.affiliationRor} ELSE NULL END`;
+}
+
+/** Whether a column still holds the value an edit started from, null matching null. */
+function stillHolds(column: AnyColumn, startedFrom: string | null) {
+  return startedFrom === null ? isNull(column) : eq(column, startedFrom);
 }
 
 @Injectable()
@@ -790,25 +795,24 @@ export class UserRepository {
 
   /**
    * Run it inside `transaction`: a first profile also names the personal org after it, and a
-   * failed rename must roll the profile back. `imported` is for an ORCID import only, which
-   * writes only to an existing, active profile while the ORCID connection it read through is
-   * still there.
+   * failed rename must roll the profile back. `trusted` is an ORCID import or a ROR pick; either
+   * writes only to an existing, active profile, and an import only while the ORCID connection it
+   * read through is still there.
    */
   async createOrUpdateUserProfile(
     tx: DbOrTx,
     userId: string,
     createUserProfileDto: CreateUserProfileDto,
-    imported?: OrcidImport,
+    trusted?: TrustedProfileWrite,
   ): Promise<Pick<CreateUserProfileDto, "firstName" | "lastName" | "bio" | "activated">> {
     const { expectedResearchInterests, expectedLinks, ...fields } = createUserProfileDto;
-    const importedColumns = imported
-      ? {
-          orcidImportedAt: imported.orcidImportedAt,
-          ...(imported.affiliationRor !== undefined
-            ? { affiliationRor: imported.affiliationRor }
-            : {}),
-        }
-      : {};
+    const imported = trusted && "orcidId" in trusted ? trusted : undefined;
+    const picked = trusted && "rorId" in trusted ? trusted : undefined;
+    const trustedRor = imported ? imported.affiliationRor : picked?.rorId;
+    const trustedColumns = {
+      ...(imported ? { orcidImportedAt: imported.orcidImportedAt } : {}),
+      ...(trustedRor !== undefined ? { affiliationRor: trustedRor } : {}),
+    };
     if (imported) {
       // Held until the import commits, so a disconnect cannot land between this check and it.
       const connection = await tx
@@ -842,30 +846,33 @@ export class UserRepository {
       // The org name is set once at registration, not synced here. A deleted profile is not
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
       // A list sent with the list its edit started from is written only while that is still
-      // the stored one, order included.
+      // the stored one, order included, and a pick only while the affiliation and identifier it
+      // started from are.
       const affiliationRor =
-        fields.affiliation !== undefined && imported?.affiliationRor === undefined
+        fields.affiliation !== undefined && trustedRor === undefined
           ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
           : {};
       const updated = await tx
         .update(profiles)
-        .set({ ...fields, ...affiliationRor, ...importedColumns })
+        .set({ ...fields, ...affiliationRor, ...trustedColumns })
         .where(
           and(
             eq(profiles.userId, userId),
             isNull(profiles.deletedAt),
-            imported ? eq(profiles.activated, true) : undefined,
+            trusted ? eq(profiles.activated, true) : undefined,
             fields.researchInterests !== undefined && expectedResearchInterests !== undefined
               ? eq(profiles.researchInterests, expectedResearchInterests)
               : undefined,
             fields.links !== undefined && expectedLinks !== undefined
               ? eq(profiles.links, expectedLinks)
               : undefined,
+            picked ? stillHolds(profiles.affiliation, picked.expectedAffiliation) : undefined,
+            picked ? stillHolds(profiles.affiliationRor, picked.expectedAffiliationRor) : undefined,
           ),
         )
         .returning({ userId: profiles.userId });
       if (updated.length === 0) {
-        // Read again here, after the update waited on any lock, to say which of the two it was.
+        // Read again here, after the update waited on any lock, to say which it was.
         const current = await tx
           .select({ deletedAt: profiles.deletedAt, activated: profiles.activated })
           .from(profiles)
@@ -876,12 +883,21 @@ export class UserRepository {
         if (imported && current[0].activated !== true) {
           throw AppError.forbidden("A deactivated profile cannot import from ORCID");
         }
+        if (picked && current[0].activated !== true) {
+          throw AppError.forbidden("A deactivated profile cannot change its affiliation");
+        }
+        if (picked) {
+          throw AppError.conflict(
+            "The affiliation was changed since this pick started, so it was not saved",
+            ErrorCodes.AFFILIATION_CHANGED,
+          );
+        }
         throw AppError.conflict(
           "The list was changed since this edit started, so the change was not saved",
         );
       }
     } else {
-      if (imported) {
+      if (trusted) {
         throw AppError.notFound("User profile not found", ErrorCodes.USER_PROFILE_NOT_FOUND);
       }
       const { firstName, lastName } = fields;
@@ -891,7 +907,7 @@ export class UserRepository {
 
       await tx.insert(profiles).values({
         ...fields,
-        ...importedColumns,
+        ...trustedColumns,
         firstName,
         lastName,
         userId,

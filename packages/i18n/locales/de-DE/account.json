@@ -61,7 +61,16 @@
       "linkLabelMissing": "Geben Sie dem Link eine Bezeichnung",
       "linkAddressInvalid": "Geben Sie eine vollständige Adresse ein, die mit https:// oder http:// beginnt",
       "countOfMax": "{{count}} von {{max}}",
-      "tooLong": "Höchstens {{max}} Zeichen. Dies sind {{count}}."
+      "tooLong": "Höchstens {{max}} Zeichen. Dies sind {{count}}.",
+      "affiliationSuggestions": "Organisationen in ROR",
+      "affiliationHelp": "Vorschläge stammen aus dem Research Organization Registry (ROR). Sie können auch behalten, was Sie eingeben.",
+      "affiliationUseTyped": "„{{text}}“ wie eingegeben verwenden",
+      "affiliationNotLinked": "Nicht mit einem ROR-Eintrag verknüpft",
+      "affiliationUnreachable": "Vorschläge sind gerade nicht verfügbar. Ihre Zugehörigkeit wird wie eingegeben gespeichert.",
+      "affiliationTooLongForOpenJii": "Zu lang für openJII, das {{max}} Zeichen speichert",
+      "affiliationPickUnreachable": "ROR war nicht erreichbar, daher wurde Ihre Zugehörigkeit nicht gespeichert. Sie können sie wie eingegeben behalten.",
+      "affiliationPickChanged": "Der Name dieser Organisation in ROR hat sich geändert. Suchen Sie erneut.",
+      "affiliationPickFailed": "Ihre Zugehörigkeit konnte nicht gespeichert werden."
     },
     "MemberOfCard": {
       "title": "Mitglied von",

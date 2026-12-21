@@ -196,6 +196,7 @@ export const reviewedDelegatedOperations = [
   "users.markWhatsNewSeen",
   "users.revokeInvitation",
   "users.searchUsers",
+  "users.setAffiliationFromRor",
   "visits.listRecentlyOpened",
   "visits.recordVisit",
   "workbooks.createWorkbook",

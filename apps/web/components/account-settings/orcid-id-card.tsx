@@ -17,10 +17,13 @@ export function OrcidIdCard({
   orcidId,
   orcidImportedAt,
   profile,
+  isPending = false,
 }: {
   orcidId: string | null;
   orcidImportedAt: string | null;
   profile: SavedProfile | undefined;
+  /** A save or pick is running, which an import started now could overtake. */
+  isPending?: boolean;
 }) {
   const { t } = useTranslation("account");
   const locale = useLocale();
@@ -62,7 +65,12 @@ export function OrcidIdCard({
         <OrcidIdLink orcidId={orcidId} />
         <p className="text-muted-foreground text-xs">{t("settings.OrcidIdCard.help")}</p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button ref={importButton} variant="outline" onClick={() => setIsImporting(true)}>
+          <Button
+            ref={importButton}
+            variant="outline"
+            disabled={isPending}
+            onClick={() => setIsImporting(true)}
+          >
             {t("settings.OrcidIdCard.importButton")}
           </Button>
           <p className="text-muted-foreground text-xs">
