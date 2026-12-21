@@ -7,7 +7,9 @@ import {
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MICROPYTHON_COMMANDS,
+  MINIPAR_COMMANDS,
   MicroPythonParReference,
+  MiniParReference,
 } from "@repo/iot";
 
 export interface FakePort {
@@ -26,6 +28,9 @@ const SUPPLY_IDENTITY = new KiprimDcSource().identityToken;
 const REFERENCE_BANNER = `${new MicroPythonParReference().identityToken}; CTRL-B to exit`;
 
 const PROMPT = ">>> ";
+
+/** What the board prints as it soft-reboots out of raw mode. */
+const REBOOT_BANNER = `MPY: soft reboot\r\nMicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico with RP2040\r\n${PROMPT}`;
 
 const SYNTAX_ERROR = `Traceback (most recent call last):\r\n  File "<stdin>", line 1\r\nSyntaxError: invalid syntax\r\n${PROMPT}`;
 
@@ -104,7 +109,7 @@ export function referencePort(values: number[]): FakePort {
     }
 
     if (payload === MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT) {
-      return undefined;
+      return REBOOT_BANNER;
     }
 
     if (payload === MICROPYTHON_COMMANDS.GET_PAR) {
@@ -120,4 +125,34 @@ export function referencePort(values: number[]): FakePort {
 /** One fixed line for anything written: a port on the bench belonging to neither instrument. */
 export function unknownPort(banner: string): FakePort {
   return scriptedPort(() => `${banner}\r\n`);
+}
+
+/**
+ * A MiniPAR reference console: `hello` names the model and firmware, `get_name` the name
+ * stored on the unit, and any other line is refused, as the firmware refuses an unknown command.
+ */
+export function miniParReferencePort(storedName: string): FakePort {
+  const hello = `${new MiniParReference().identityToken},1.1,1.05`;
+  let pending = "";
+
+  return scriptedPort((payload) => {
+    pending += payload;
+    const answers: string[] = [];
+
+    let newline = pending.indexOf("\n");
+    while (newline >= 0) {
+      const line = pending.slice(0, newline).trim();
+      pending = pending.slice(newline + 1);
+      answers.push(
+        line === MINIPAR_COMMANDS.HELLO
+          ? hello
+          : line === MINIPAR_COMMANDS.GET_NAME
+            ? storedName
+            : "error:unknown_command",
+      );
+      newline = pending.indexOf("\n");
+    }
+
+    return answers.length > 0 ? answers.map((answer) => `${answer}\r\n`).join("") : undefined;
+  });
 }

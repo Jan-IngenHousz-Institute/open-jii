@@ -72,6 +72,7 @@ describe("RejectCalibrationRunUseCase", () => {
   const seedComputedRun = async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -110,6 +111,7 @@ describe("RejectCalibrationRunUseCase", () => {
   it("closes a run that failed to compute", async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -133,6 +135,7 @@ describe("RejectCalibrationRunUseCase", () => {
   it("refuses a run that is still running", async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -187,6 +190,7 @@ describe("RejectCalibrationRunUseCase", () => {
     ) => {
       const created = await runRepository.create({
         definitionId,
+        definitionVersionId: null,
         deviceId: audience.deviceId,
         requestedBy,
         inputSource: "bench_wizard",

@@ -1,5 +1,5 @@
 {
-  "id": "37d0a90a-d812-43b2-8de4-c21049deb261",
+  "id": "c0d69409-c808-4c7c-a1e9-6651cd2974dc",
   "prevId": "e76eb16b-0caa-40e1-bd05-74110f0972c5",
   "version": "7",
   "dialect": "postgresql",
@@ -859,6 +859,12 @@
         "written_to_device_at": {
           "name": "written_to_device_at",
           "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "written_serial": {
+          "name": "written_serial",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -3227,7 +3233,7 @@
           "name": "thing_arn",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "serial_number": {
           "name": "serial_number",

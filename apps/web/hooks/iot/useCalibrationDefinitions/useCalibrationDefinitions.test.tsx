@@ -19,6 +19,23 @@ describe("useCalibrationDefinitions", () => {
       expect(result.current.data).toHaveLength(1);
     });
     expect(spy.calls[0].query.family).toBe("minipar");
+    expect(spy.calls[0].query.released).toBeUndefined();
+  });
+
+  // A device is only ever offered a released calibration; a draft runs from its own page.
+  it("asks for released definitions only when told to", async () => {
+    const spy = server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [createCalibrationDefinitionSummary({ family: "minipar" })],
+    });
+
+    const { result } = renderHook(() =>
+      useCalibrationDefinitions("minipar", { releasedOnly: true }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(1);
+    });
+    expect(spy.calls[0].query.released).toBe("true");
   });
 
   // The device's family arrives with the device; nothing is asked before then.

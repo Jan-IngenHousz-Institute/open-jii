@@ -22,6 +22,7 @@ export const AMBIT_COMMANDS = {
   ARRUN1:       "arrun1",       // arrun1,1,1,2,0,0,1,0,1,<level>,1,\n, two lines, latches the actinic LED
   ARRUN2:       "arrun2",       // arrun2,1,0,2,0,<nh>,<nl>,<fh>,<fl>,<act>,1,\n, two lines, ADPD trace
   BASELINE:     "baseline",     // baseline,0  measures the six-channel ADPD dark vector, persists nothing
+  GET_SPEC_CAL: "get_spec_cal", // spectral calibration, one key:value line each; v1.1.4 answers BAD COMMAND
 
   // Calibration writers (persist to NVS; the firmware replies NOTHING)
   SET_SPEC:     "set_spec",     // set_spec,<float>  PAR gain

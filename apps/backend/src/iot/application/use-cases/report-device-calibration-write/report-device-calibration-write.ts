@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -28,7 +29,15 @@ export class ReportDeviceCalibrationWriteUseCase {
     body: ReportDeviceCalibrationWriteBody,
     userId: string,
   ): Promise<Result<DeviceCalibrationDto>> {
-    const { calibrationId, writeResults, postInfo, verification, reportedSerial } = body;
+    const {
+      calibrationId,
+      writeId,
+      writeResults,
+      exchanges,
+      postInfo,
+      verification,
+      reportedSerial,
+    } = body;
     const calibration = await this.runRepository.findCalibrationById(calibrationId);
     if (calibration.isFailure()) {
       return failure(calibration.error);
@@ -45,6 +54,19 @@ export class ReportDeviceCalibrationWriteUseCase {
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Reporting a write requires device manage rights"));
+    }
+
+    // The device runs on the approval that replaced this one; writing it now would put
+    // coefficients on the unit that its record no longer holds in force.
+    if (applied.supersededAt !== null) {
+      return failure(
+        AppError.reason(
+          "A later approval on this device superseded this calibration",
+          "CALIBRATION_SUPERSEDED",
+          { supersededAt: applied.supersededAt.toISOString() },
+          StatusCodes.CONFLICT,
+        ),
+      );
     }
 
     // The unit that took the write said who it is; a write onto another unit is not this
@@ -67,7 +89,8 @@ export class ReportDeviceCalibrationWriteUseCase {
     });
 
     // Only blocks this calibration applied; anything else was written without approval.
-    const unknown = Object.keys(writeResults).filter((name) => !(name in applied.blocks));
+    const reported = [...Object.keys(writeResults), ...Object.keys(exchanges)];
+    const unknown = [...new Set(reported)].filter((name) => !(name in applied.blocks));
     if (unknown.length > 0) {
       return failure(
         AppError.badRequest(
@@ -83,19 +106,22 @@ export class ReportDeviceCalibrationWriteUseCase {
       }
     }
 
-    const updated = await this.runRepository.markWritten(
-      calibrationId,
+    const updated = await this.runRepository.markWritten(calibrationId, {
+      writeId,
+      reportedBy: userId,
       writeResults,
+      exchanges,
       postInfo,
       verification,
-    );
+      reportedSerial,
+    });
     if (updated.isFailure()) {
       return failure(updated.error);
     }
     return success(updated.value);
   }
 
-  /** Only series the procedure's verify phase produces; anything else is not this calibration's check. */
+  /** Only series the verify phase of the version the run ran produces; anything else is not its check. */
   private async checkVerificationSeries(
     runId: string,
     verification: NonNullable<ReportDeviceCalibrationWriteBody["verification"]>,
@@ -107,15 +133,20 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!run.value) {
       return failure(AppError.notFound("Calibration run not found"));
     }
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
+
+    const versionId = run.value.definitionVersionId;
+    if (versionId === null) {
+      return failure(AppError.badRequest("A test run is never written to a device"));
     }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
+    const version = await this.definitionRepository.findVersionById(versionId);
+    if (version.isFailure()) {
+      return failure(version.error);
+    }
+    if (!version.value) {
+      return failure(AppError.notFound("Calibration version not found"));
     }
 
-    const issue = verificationSeriesIssue(definition.value.captureProcedure, verification);
+    const issue = verificationSeriesIssue(version.value.captureProcedure, verification);
     if (issue) {
       return failure(AppError.badRequest(issue));
     }

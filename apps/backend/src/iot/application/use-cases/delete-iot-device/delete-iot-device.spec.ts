@@ -131,6 +131,7 @@ describe("DeleteIotDeviceUseCase", () => {
         assertSuccess(
           await runRepository.create({
             definitionId: definition.id,
+            definitionVersionId: null,
             deviceId,
             requestedBy: userId,
             inputSource: "external_bench",

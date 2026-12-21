@@ -4,20 +4,24 @@ import {
   RETAKEN_SERIES_SUFFIX,
   payloadSeriesIssue,
 } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import {
-  firmwareFloorIssue,
+  firmwareRangeIssue,
   hasComputedBlock,
   serialsMatch,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
+  CalibrationOutputSchema,
   CalibrationRunPayload,
   CreateCalibrationRunBody,
+  FirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type {
   CalibrationDefinitionDto,
+  CalibrationDefinitionVersionDto,
   CalibrationRunWithVersionDto,
   CalibrationSandboxResponse,
 } from "../../../core/models/iot-calibration.model";
@@ -29,6 +33,15 @@ import { IotCalibrationDefinitionRepository } from "../../../core/repositories/i
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { CalibrationRunNotifier } from "../../services/calibration-run-notifier";
+import { CalibrationVersionResolver } from "../../services/calibration-version-resolver";
+
+/** What a run executes: a released version, or the draft's own row for a test run. */
+interface RunnableCalibration extends FirmwareRange {
+  versionId: string | null;
+  captureProcedure: CaptureProcedure;
+  script: string;
+  outputSchema: CalibrationOutputSchema;
+}
 
 @Injectable()
 export class CreateCalibrationRunUseCase {
@@ -42,6 +55,7 @@ export class CreateCalibrationRunUseCase {
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
     private readonly notifier: CalibrationRunNotifier,
+    private readonly versionResolver: CalibrationVersionResolver,
   ) {}
 
   async execute(
@@ -62,9 +76,9 @@ export class CreateCalibrationRunUseCase {
     }
     const { definition, device } = context.value;
 
-    const firmwareIssue = firmwareFloorIssue(definition.minFirmwareVersion, body.firmwareVersion);
-    if (firmwareIssue) {
-      return failure(AppError.badRequest(firmwareIssue));
+    const runnable = await this.resolveRunnable(definition, body);
+    if (runnable.isFailure()) {
+      return failure(runnable.error);
     }
 
     // The unit on the port said who it is. A session on another unit is refused here rather
@@ -82,13 +96,14 @@ export class CreateCalibrationRunUseCase {
       );
     }
 
-    const seriesIssue = payloadSeriesIssue(definition.captureProcedure, body.payload);
+    const seriesIssue = payloadSeriesIssue(runnable.value.captureProcedure, body.payload);
     if (seriesIssue) {
       return failure(AppError.badRequest(seriesIssue));
     }
 
     const run = await this.runRepository.create({
       definitionId: body.definitionId,
+      definitionVersionId: runnable.value.versionId,
       deviceId: body.deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -96,6 +111,7 @@ export class CreateCalibrationRunUseCase {
       payload: body.payload,
       params: body.params,
       skippedSeries: body.skippedSeries,
+      instruments: body.instruments,
       preInfo: body.preInfo,
       firmwareVersion: body.firmwareVersion,
     });
@@ -103,14 +119,19 @@ export class CreateCalibrationRunUseCase {
       return failure(run.error);
     }
 
-    return this.invokeAndSave(run.value.id, definition, body);
+    return this.invokeAndSave(run.value.id, runnable.value, body);
   }
 
   private async resolveContext(
     deviceId: string,
     definitionId: string,
     userId: string,
-  ): Promise<Result<{ definition: CalibrationDefinitionDto; device: IotDeviceDto }>> {
+  ): Promise<
+    Result<{
+      definition: CalibrationDefinitionDto;
+      device: IotDeviceDto;
+    }>
+  > {
     const definition = await this.definitionRepository.findById(definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
@@ -148,18 +169,74 @@ export class CreateCalibrationRunUseCase {
     return success({ definition: definition.value, device: device.value });
   }
 
+  /**
+   * A numbered run is the version the version route picked for the unit's firmware. Without a
+   * number, a draft runs as a test run, which records no version and can never be approved, and
+   * a released calibration runs its latest version whose range holds the unit's firmware.
+   */
+  private async resolveRunnable(
+    definition: CalibrationDefinitionDto,
+    body: CreateCalibrationRunBody,
+  ): Promise<Result<RunnableCalibration>> {
+    if (body.definitionVersion !== undefined) {
+      const release = await this.versionResolver.byNumber(
+        definition.id,
+        body.definitionVersion,
+        body.firmwareVersion,
+      );
+      if (release.isFailure()) {
+        return failure(release.error);
+      }
+      return success(this.runnableRelease(release.value));
+    }
+
+    const runnable = await this.unnumberedRunnable(definition, body.firmwareVersion);
+    if (runnable.isFailure()) {
+      return failure(runnable.error);
+    }
+
+    const firmwareIssue = firmwareRangeIssue(runnable.value, body.firmwareVersion);
+    if (firmwareIssue) {
+      return failure(AppError.badRequest(firmwareIssue));
+    }
+    return success(runnable.value);
+  }
+
+  private async unnumberedRunnable(
+    definition: CalibrationDefinitionDto,
+    firmware: string | undefined,
+  ): Promise<Result<RunnableCalibration>> {
+    const current = await this.definitionRepository.findCurrentRelease(definition.id);
+    if (current.isFailure()) {
+      return failure(current.error);
+    }
+    if (!current.value) {
+      return success({ ...definition, versionId: null });
+    }
+
+    const release = await this.versionResolver.forRun(definition.id, firmware);
+    if (release.isFailure()) {
+      return failure(release.error);
+    }
+    return success(this.runnableRelease(release.value));
+  }
+
+  private runnableRelease(release: CalibrationDefinitionVersionDto): RunnableCalibration {
+    return { ...release, versionId: release.id };
+  }
+
   private async invokeAndSave(
     runId: string,
-    definition: CalibrationDefinitionDto,
+    runnable: RunnableCalibration,
     body: CreateCalibrationRunBody,
   ): Promise<Result<CalibrationRunWithVersionDto>> {
     const invoke = await this.awsPort.invokeLambda(
       this.awsPort.getCalibrationSandboxFunctionName(),
       {
-        script: definition.script,
+        script: runnable.script,
         series: this.seriesForTheFit(body.payload),
         params: body.params ?? {},
-        outputSchema: definition.outputSchema,
+        outputSchema: runnable.outputSchema,
       },
       this.awsPort.getCalibrationSandboxEndpoint(),
     );
@@ -204,7 +281,9 @@ export class CreateCalibrationRunUseCase {
         status: "computed",
         blocks: response.blocks,
       });
-      if (saved.isSuccess()) {
+      // A test run cannot be approved, so nobody is asked to.
+      const isApprovable = saved.isSuccess() && saved.value.definitionVersionId !== null;
+      if (isApprovable) {
         await this.notifier.runAwaitingApproval("createCalibrationRun", saved.value);
       }
       return saved;
@@ -229,7 +308,7 @@ export class CreateCalibrationRunUseCase {
 
   /**
    * What the script's author needs to see: the reasons a gate gave, and the lines the
-   * script failed on. A definition with runs cannot be edited, so this record is the
+   * script failed on. A released definition cannot be edited, so this record is the
    * only place the failing line ever appears.
    */
   private describeFailure(

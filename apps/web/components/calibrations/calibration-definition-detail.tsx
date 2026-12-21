@@ -1,11 +1,13 @@
 "use client";
 
+import { personName } from "@/components/people/person-name";
 import { useReportAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { InlineEditableDescription } from "@/components/shared/inline-editable-description";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
 import { useAutosave } from "@/hooks/useAutosave";
-import { Lock } from "lucide-react";
+import { useLocale } from "@/hooks/useLocale";
+import { FlaskConical, Lock } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { z } from "zod";
@@ -98,6 +100,8 @@ function locateIssue(path: PropertyKey[], draft: DefinitionDraft, t: Translate):
 /** Autosaves as one document, so a rename reaching into the steps cannot half-save. */
 export function CalibrationDefinitionDetail() {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
+  const locale = useLocale();
   const params = useParams<{ definitionId: string }>();
   const definitionId = params.definitionId;
 
@@ -106,10 +110,16 @@ export function CalibrationDefinitionDetail() {
 
   const [draft, setDraft] = useState<DefinitionDraft>();
   const edited = definition === undefined ? undefined : (draft ?? toDraft(definition));
-  // A run records which definition it ran rather than a copy, so the server refuses the
-  // edit. The page has to refuse it too, or every field invites a change that never lands.
-  const isFrozen = (definition?.runCount ?? 0) > 0;
-  const canEdit = (definition?.capabilities.canUpdate ?? false) && !isFrozen;
+  // Runs rely on a released version, so the server refuses the edit. The page has to refuse
+  // it too, or every field invites a change that never lands.
+  const isFrozen = definition?.isDraft === false;
+  const canUpdate = definition?.capabilities.canUpdate ?? false;
+  const canEdit = canUpdate && !isFrozen;
+  const releasedOn =
+    definition?.releasedAt == null
+      ? null
+      : new Date(definition.releasedAt).toLocaleDateString(locale);
+  const releasedBy = personName({ displayName: definition?.releasedByName }, tCommon);
 
   const save = useCallback(
     async (value: DefinitionDraft | undefined) => {
@@ -170,6 +180,14 @@ export function CalibrationDefinitionDetail() {
   }
 
   const current = edited;
+  const releasedVersion = definition.latestReleasedVersion;
+  const draftNotice =
+    releasedVersion === null
+      ? t("iot.calibration.detail.draft")
+      : t("iot.calibration.detail.draftNext", {
+          version: definition.version,
+          released: releasedVersion,
+        });
   const captured = producedSeries(current.captureProcedure, "steps");
   const capture = phaseSummary(current.captureProcedure, "steps");
   const verify = phaseSummary(current.captureProcedure, "verify");
@@ -178,6 +196,35 @@ export function CalibrationDefinitionDetail() {
   const problems = [
     ...new Set(issues.map((issue) => `${locateIssue(issue.path, current, t)}: ${issue.message}`)),
   ];
+
+  // Only someone who can edit is told to keep editing a draft or to open a new version; anyone
+  // else can only take a copy.
+  function renderNotice() {
+    if (!canUpdate) {
+      return (
+        <Alert>
+          <Lock className="size-4" aria-hidden />
+          <AlertDescription>{t("iot.calibration.detail.readOnly")}</AlertDescription>
+        </Alert>
+      );
+    }
+    if (isFrozen) {
+      return (
+        <Alert>
+          <Lock className="size-4" aria-hidden />
+          <AlertDescription>
+            {t("iot.calibration.detail.released", { date: releasedOn, name: releasedBy })}
+          </AlertDescription>
+        </Alert>
+      );
+    }
+    return (
+      <Alert>
+        <FlaskConical className="size-4" aria-hidden />
+        <AlertDescription>{draftNotice}</AlertDescription>
+      </Alert>
+    );
+  }
 
   function renderProblem(problem: string) {
     return <li key={problem}>{problem}</li>;
@@ -207,16 +254,7 @@ export function CalibrationDefinitionDetail() {
           placeholder={t("iot.calibration.detail.describePlaceholder")}
         />
 
-        {!canEdit && (
-          <Alert>
-            <Lock className="size-4" aria-hidden />
-            <AlertDescription>
-              {isFrozen
-                ? t("iot.calibration.detail.frozen", { count: definition.runCount })
-                : t("iot.calibration.detail.readOnly")}
-            </AlertDescription>
-          </Alert>
-        )}
+        {renderNotice()}
 
         {isBlocked && (
           <Alert variant="destructive">

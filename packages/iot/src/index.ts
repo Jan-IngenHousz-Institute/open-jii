@@ -172,6 +172,7 @@ export type {
   CoefficientValue,
   CoefficientWriteResult,
   CoefficientWriter,
+  DeviceExchange,
   FamilyCalibrationWriters,
   WriteCalibrationOptions,
 } from "./calibration/write-back.ts";
@@ -230,6 +231,7 @@ export {
   AMBIT_BOOT_DUMP_MAX_LINES,
 } from "./driver/ambit/device-info.ts";
 export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info.ts";
+export type { AmbitDeviceState } from "./driver/ambit/device-state.ts";
 export type {
   AmbitParReading,
   AmbitTempReading,
@@ -250,7 +252,12 @@ export type {
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
 export { SENSOR_FAMILIES, isSensorFamily } from "./core/families.ts";
 export type { IdentifiedDevice, IdentifyDeviceOptions } from "./core/identify-device.ts";
-export { identifyDevice, createConnectorForFamily } from "./core/identify-device.ts";
+export {
+  identifyDevice,
+  createConnectorForFamily,
+  canReadSerialOverInfo,
+  readSerialOverInfo,
+} from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
 export type { Logger } from "./utils/logger/logger.ts";

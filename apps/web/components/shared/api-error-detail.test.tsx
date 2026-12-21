@@ -5,7 +5,15 @@ import { ApiErrorDetail } from "./api-error-detail";
 
 describe("ApiErrorDetail", () => {
   it("shows a reason code's sentence as text", () => {
-    render(<ApiErrorDetail error={{ kind: "reason", text: "The unit reports another serial." }} />);
+    render(
+      <ApiErrorDetail
+        error={{
+          kind: "reason",
+          code: "UNIT_MISMATCH",
+          text: "The unit reports another serial.",
+        }}
+      />,
+    );
 
     expect(screen.getByText("The unit reports another serial.")).not.toHaveClass("font-mono");
   });

@@ -268,6 +268,7 @@ describe("IotDeviceController", () => {
       });
       const run = await testApp.module.get(IotCalibrationRunRepository).create({
         definitionId: definition.id,
+        definitionVersionId: null,
         deviceId: device.id,
         requestedBy: userId,
         inputSource: "external_bench",

@@ -4,7 +4,11 @@ import { zResourceCapabilities } from "../../authorization/capabilities.schema.t
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
-import { MAX_PROCEDURE_STEPS, zCaptureProcedure } from "./iot-calibration-procedure.schema.ts";
+import {
+  MAX_PROCEDURE_STEPS,
+  MAX_RIG_INSTRUMENTS,
+  zCaptureProcedure,
+} from "./iot-calibration-procedure.schema.ts";
 
 // Phones self-register and have no calibration surface.
 export const zCalibrationFamily = zSensorFamily.exclude(["mobile"]);
@@ -87,6 +91,11 @@ export const zReportedFirmwareVersion = z
   .max(32)
   .regex(/^\d+(\.\d+){1,2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$/);
 
+const FIRMWARE_RANGE_ORDER = {
+  message: "The newest firmware must not be below the oldest",
+  path: ["maxFirmwareVersion"],
+};
+
 // Whether an array holds integers is the output schema's call, checked against its spec.
 export const zCoefficientValue = z.union([z.number().finite(), z.array(z.number().finite())]);
 
@@ -156,6 +165,8 @@ export const zCalibrationDefinition = z.object({
   outputSchema: zCalibrationOutputSchema,
   // Older firmware is refused: unknown commands would produce numbers that look like data.
   minFirmwareVersion: zFirmwareVersion.nullable(),
+  /** Null is open-ended; newer firmware may store coefficients in another unit. */
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
   organizationId: z.string().guid().nullable(),
   /** Absent for a personal workspace, which is not a name anyone should be shown. */
   organizationName: z.string().nullish(),
@@ -165,50 +176,76 @@ export const zCalibrationDefinition = z.object({
   updatedAt: z.string().datetime(),
 });
 
-/** A definition plus what the caller may do with it; the detail route only. */
-export const zCalibrationDefinitionDetail = zCalibrationDefinition.extend({
-  capabilities: zResourceCapabilities,
-  /** Above zero the definition is closed to edits, since a run records which one it ran. */
-  runCount: z.number().int().nonnegative(),
+/**
+ * A draft stays editable and its runs are test runs, which are never approved. Releasing
+ * copies its current version into a row that never changes, and runs from then on rely on it.
+ */
+export const zCalibrationReleaseState = z.object({
+  isDraft: z.boolean(),
+  releasedAt: z.string().datetime().nullable(),
+  releasedBy: z.string().guid().nullable(),
+  releasedByName: z.string().optional(),
+  /** Null until the first release. While a new version is a draft, devices still run this one or an earlier one. */
+  latestReleasedVersion: z.number().int().positive().nullable(),
 });
 
-export const zCalibrationDefinitionSummary = zCalibrationDefinition.omit({
-  captureProcedure: true,
-  script: true,
-  outputSchema: true,
-  minFirmwareVersion: true,
-});
+/** A definition plus what the caller may do with it; the detail route only. */
+export const zCalibrationDefinitionDetail = zCalibrationDefinition
+  .extend(zCalibrationReleaseState.shape)
+  .extend({
+    capabilities: zResourceCapabilities,
+    /** Above zero the definition cannot be deleted, since a run records which one it ran. */
+    runCount: z.number().int().nonnegative(),
+    /** Runs of the draft, which releasing leaves as they are. */
+    testRunCount: z.number().int().nonnegative(),
+  });
+
+export const zCalibrationDefinitionSummary = zCalibrationDefinition
+  .omit({
+    captureProcedure: true,
+    script: true,
+    outputSchema: true,
+    minFirmwareVersion: true,
+    maxFirmwareVersion: true,
+  })
+  .extend(zCalibrationReleaseState.shape);
 
 export const zCalibrationDefinitionList = z.array(zCalibrationDefinitionSummary);
 
-export const zCreateCalibrationDefinitionBody = z.object({
-  family: zCalibrationFamily,
-  name: z.string().trim().min(1).max(255),
-  description: z.string().max(2000).optional(),
-  captureProcedure: zCaptureProcedure,
-  // 1 MB, matching the macro sandbox's handler-side script limit.
-  script: z.string().min(1).max(1_000_000),
-  outputSchema: zCalibrationOutputSchema,
-  minFirmwareVersion: zFirmwareVersion.optional(),
-  // Defaults to the creator's personal org; the caller must be a member.
-  organizationId: z.string().guid().optional(),
-});
+export const zCreateCalibrationDefinitionBody = z
+  .object({
+    family: zCalibrationFamily,
+    name: z.string().trim().min(1).max(255),
+    description: z.string().max(2000).optional(),
+    captureProcedure: zCaptureProcedure,
+    // 1 MB, matching the macro sandbox's handler-side script limit.
+    script: z.string().min(1).max(1_000_000),
+    outputSchema: zCalibrationOutputSchema,
+    minFirmwareVersion: zFirmwareVersion.optional(),
+    maxFirmwareVersion: zFirmwareVersion.optional(),
+    // Defaults to the creator's personal org; the caller must be a member.
+    organizationId: z.string().guid().optional(),
+  })
+  .refine(isFirmwareRangeOrdered, FIRMWARE_RANGE_ORDER);
 
 /**
- * Everything is editable until a run has recorded what the definition did, which is the
- * guard the use case applies. Family is included: it decides which instruments, setpoints
+ * Everything is editable while the definition is a draft, which is the guard the use case
+ * applies. Family is included: it decides which instruments, setpoints
  * and writable coefficients the rest is checked against, and it only binds at run time,
  * where the device's own type has to match it.
  */
-export const zUpdateCalibrationDefinitionBody = z.object({
-  family: zCalibrationFamily.optional(),
-  name: z.string().trim().min(1).max(255).optional(),
-  description: z.string().max(2000).nullable().optional(),
-  captureProcedure: zCaptureProcedure.optional(),
-  script: z.string().min(1).max(1_000_000).optional(),
-  outputSchema: zCalibrationOutputSchema.optional(),
-  minFirmwareVersion: zFirmwareVersion.nullable().optional(),
-});
+export const zUpdateCalibrationDefinitionBody = z
+  .object({
+    family: zCalibrationFamily.optional(),
+    name: z.string().trim().min(1).max(255).optional(),
+    description: z.string().max(2000).nullable().optional(),
+    captureProcedure: zCaptureProcedure.optional(),
+    script: z.string().min(1).max(1_000_000).optional(),
+    outputSchema: zCalibrationOutputSchema.optional(),
+    minFirmwareVersion: zFirmwareVersion.nullable().optional(),
+    maxFirmwareVersion: zFirmwareVersion.nullable().optional(),
+  })
+  .refine(isFirmwareRangeOrdered, FIRMWARE_RANGE_ORDER);
 
 export const zCalibrationDefinitionPathParam = z.object({
   definitionId: z.string().guid(),
@@ -216,6 +253,51 @@ export const zCalibrationDefinitionPathParam = z.object({
 
 export const zListCalibrationDefinitionsQuery = z.object({
   family: zCalibrationFamily.optional(),
+  /**
+   * Whether any version is released, so a calibration with a new version open as a draft still
+   * lists as released. A query string carries text, so this reads "true" or "false".
+   */
+  released: z.stringbool().optional(),
+});
+
+/** What a run relies on once the definition is released; the definition's own row stays editable. */
+export const zCalibrationDefinitionVersion = z.object({
+  id: z.string().guid(),
+  definitionId: z.string().guid(),
+  version: z.number().int().positive(),
+  captureProcedure: zCaptureProcedure,
+  script: z.string(),
+  outputSchema: zCalibrationOutputSchema,
+  minFirmwareVersion: zFirmwareVersion.nullable(),
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
+  createdBy: z.string().guid(),
+  createdAt: z.string().datetime(),
+});
+
+/** A released version as the calibration's list of versions shows it: who, when, and for which firmware. */
+export const zCalibrationDefinitionVersionSummary = zCalibrationDefinitionVersion
+  .omit({
+    captureProcedure: true,
+    script: true,
+    outputSchema: true,
+  })
+  .extend({
+    releasedByName: z.string().optional(),
+  });
+
+export const zCalibrationDefinitionVersionList = z.array(zCalibrationDefinitionVersionSummary);
+
+export const zCalibrationDefinitionVersionPathParam = zCalibrationDefinitionPathParam.extend({
+  /** A path carries text, so the number is read from it. */
+  version: z.coerce.number().int().positive(),
+});
+
+/**
+ * The firmware the unit reported, as it reported it. Without one the latest released version
+ * answers, which is the rig to show before the unit has said anything.
+ */
+export const zCalibrationVersionForFirmwareQuery = zCalibrationDefinitionPathParam.extend({
+  firmware: zReportedFirmwareVersion.optional(),
 });
 
 /**
@@ -261,6 +343,33 @@ const zInfoRecord = z
   });
 
 /**
+ * An Ambit run's device info: the boot dump's fields as printed and the spectral calibration
+ * `get_spec_cal` adds. It travels in the free info record, so other families' info is unchanged.
+ */
+export const zAmbitDeviceState = z.object({
+  family: z.literal("ambit"),
+  mac: z.string().optional(),
+  firmwareVersion: z.string().optional(),
+  firmwareDate: z.string().optional(),
+  name: z.string().optional(),
+  coefficients: z.record(z.string(), z.number()),
+  mlxCoefficients: z.array(z.number()).optional(),
+  actinicCurve: z.record(z.string(), z.number()).optional(),
+  baseline: z.array(z.number()).optional(),
+  // Firmware that predates `get_spec_cal` answers it as an unknown command.
+  spectralCalibration: z
+    .discriminatedUnion("reported", [
+      z.object({
+        reported: z.literal(true),
+        values: z.record(z.string(), z.union([z.number(), z.array(z.number())])),
+      }),
+      z.object({ reported: z.literal(false) }),
+    ])
+    .optional(),
+  isComplete: z.boolean(),
+});
+
+/**
  * An optional step the bench could not run, and why: a reference that was not plugged in,
  * a gated step the operator declined. Without it the record shows a series missing and
  * nothing about whether that was the plan.
@@ -271,16 +380,48 @@ export const zSkippedSeries = z.object({
 });
 export const zSkippedSeriesList = z.array(zSkippedSeries).max(MAX_PROCEDURE_STEPS);
 
+/** Ample for any identity banner; the cap stops a client posting megabytes into a row read on every listing. */
+const IDENTITY_LINE_MAX_LENGTH = 1024;
+
+/**
+ * A rig role as the Connect step left it. The identity line is what the unit itself
+ * answered, firmware included, because each model prints its firmware its own way.
+ * `acceptedByOperator` marks a unit of the right model that did not answer to the
+ * role's name and was accepted for it by hand.
+ */
+export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(true),
+    model: z.string().min(1).max(64),
+    identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
+    acceptedByOperator: z.boolean(),
+    serial: zReportedSerial.optional(),
+  }),
+  // An optional role the run went without, so a missing reference is an explicit outcome.
+  z.object({
+    role: zCoefficientName,
+    connected: z.literal(false),
+  }),
+]);
+export const zRecordedBenchInstrumentList = z
+  .array(zRecordedBenchInstrument)
+  .max(MAX_RIG_INSTRUMENTS);
+
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
-  definitionVersion: z.number().int().positive(),
+  /** The number of the released version the run recorded; null for a test run. */
+  definitionVersion: z.number().int().positive().nullable(),
+  /** Null for a test run, which ran a draft and cannot be approved. */
+  definitionVersionId: z.string().guid().nullable(),
   deviceId: z.string().guid(),
   requestedBy: z.string().guid(),
   inputSource: zCalibrationInputSource,
   status: zCalibrationRunStatus,
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
   preInfo: zInfoRecord.nullable(),
   postInfo: zInfoRecord.nullable(),
   firmwareVersion: z.string().nullable(),
@@ -294,30 +435,60 @@ export const zCalibrationRun = z.object({
 
 export const zCalibrationRunList = z.array(zCalibrationRun);
 
+const zCalibrationRunParamValue = z.union([z.number(), z.string().max(512), z.boolean()]);
+
+/** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
+export const zCalibrationRunParams = z.record(z.string(), zCalibrationRunParamValue);
+
 /**
- * One run with the readings it was computed from. They are what a fit can be re-derived,
- * re-examined or argued with afterwards, so they travel with the single run rather than
- * with the list, which is read on every device page.
+ * One run with the readings and run settings it was computed from. They are what a fit can
+ * be re-derived, re-examined or argued with afterwards, so they travel with the single run
+ * rather than with the list, which is read on every device page.
  */
 export const zCalibrationRunDetail = zCalibrationRun.extend({
   payload: zCalibrationRunPayload.nullable(),
+  params: zCalibrationRunParams.nullable(),
+  // Built by the server, so a reader who may not read the people's profiles still sees who.
+  requestedByName: z.string().nullable(),
+  reviewedByName: z.string().nullable(),
 });
 
-/** Run-level operator values (a lamp's certified output, a fixture id); the script sees them as params. */
-export const zCalibrationRunParams = z.record(
-  z.string(),
-  z.union([z.number(), z.string().max(512), z.boolean()]),
-);
+const RUN_PARAMS_MAX_KEYS = 64;
+const RUN_PARAMS_MAX_BYTES = 16_384;
+
+/**
+ * Run settings as a caller sends them. The caps sit here rather than on `zCalibrationRunParams`,
+ * which parses stored rows, so a row stored before a cap changed still reads back.
+ */
+const zCalibrationRunParamsInput = z
+  .record(z.string().min(1).max(64), zCalibrationRunParamValue)
+  .refine((params) => Object.keys(params).length <= RUN_PARAMS_MAX_KEYS, {
+    message: `At most ${RUN_PARAMS_MAX_KEYS} run settings`,
+  })
+  .refine(
+    (params) => new TextEncoder().encode(JSON.stringify(params)).length <= RUN_PARAMS_MAX_BYTES,
+    { message: `Run settings must serialise to at most ${RUN_PARAMS_MAX_BYTES} bytes` },
+  )
+  .describe(
+    `At most ${RUN_PARAMS_MAX_KEYS} settings, serialised to at most ${RUN_PARAMS_MAX_BYTES} bytes of UTF-8 JSON.`,
+  );
 
 export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
+  /**
+   * The released version to run, as the version route picked it for the unit's firmware.
+   * Without one, a draft runs as a test run and a released calibration runs its latest version
+   * whose range holds the unit's firmware.
+   */
+  definitionVersion: z.number().int().positive().optional(),
   payload: zCalibrationRunPayload,
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
   // Absent for a family whose firmware names no unit, which the record then says.
   reportedSerial: zReportedSerial.optional(),
   skippedSeries: zSkippedSeriesList.optional(),
+  instruments: zRecordedBenchInstrumentList.optional(),
 });
 
 /**
@@ -334,9 +505,14 @@ export function serialsMatch(reported: string, registered: string): boolean {
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.
 export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
+  /**
+   * The released version the bench tool worked from. Without one, the run records the latest
+   * released version, and is a test run only while nothing was ever released.
+   */
+  definitionVersion: z.number().int().positive().optional(),
   blocks: zCalibrationBlocks,
   payload: zCalibrationRunPayload.optional(),
-  params: zCalibrationRunParams.optional(),
+  params: zCalibrationRunParamsInput.optional(),
   preInfo: zInfoRecord.optional(),
   postInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
@@ -351,12 +527,65 @@ export const zCalibrationRunPathParam = z.object({
  * another. Nothing is rolled back, so a block that failed part way through may
  * have left earlier coefficients on the device; the error names the one that failed.
  */
+export const WRITE_ERROR_MAX_CHARS = 2000;
+
 export const zCalibrationWriteResult = z.object({
   verified: z.boolean(),
-  error: z.string().max(2000).optional(),
+  error: z.string().max(WRITE_ERROR_MAX_CHARS).optional(),
 });
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
+
+/**
+ * What one block's replies and errors may hold together. An Ambit's read-back is its whole
+ * boot dump, and every block it verifies keeps a copy, so the cap is sized to that dump with
+ * room to spare. A client cuts a longer reply to fit, so the write is still recorded.
+ */
+export const BLOCK_REPLIES_MAX_CHARS = 16_384;
+
+/** Far above the longest block a writer sends, a MiniPAR's spectral channels and their read-back. */
+const MAX_BLOCK_EXCHANGES = 256;
+
+/** One command as it went to the unit and what the unit printed back. */
+export const zDeviceExchange = z.object({
+  command: z.string().min(1).max(512),
+  // Null when the unit printed nothing back, or when the command failed and `error` says why.
+  reply: z.string().nullable(),
+  // The driver's reason a command failed, quoting the unit's line when it printed one.
+  error: z.string().optional(),
+  // Set when the reply or error ran past the block's share and only its start was kept.
+  cut: z.boolean().optional(),
+});
+
+/** One block's exchanges with the unit, in the order they crossed the wire. */
+export const zBlockExchanges = z
+  .array(zDeviceExchange)
+  .max(MAX_BLOCK_EXCHANGES)
+  .refine(
+    (exchanges) =>
+      exchanges.reduce(
+        (total, { reply, error }) => total + (reply?.length ?? 0) + (error?.length ?? 0),
+        0,
+      ) <= BLOCK_REPLIES_MAX_CHARS,
+    {
+      message: `A block's replies and errors hold at most ${BLOCK_REPLIES_MAX_CHARS} characters together`,
+    },
+  );
+
+export const zCalibrationWriteExchanges = z.record(zCoefficientName, zBlockExchanges);
+
+/** One write to the unit as it was reported. The log is append-only, so a later write never rewrites an earlier one. */
+export const zCalibrationWrite = z.object({
+  id: z.string().guid(),
+  reportedAt: z.string().datetime(),
+  // Null for a write recorded before reports named who made them.
+  reportedBy: z.string().guid().nullable(),
+  reportedByName: z.string().nullable(),
+  reportedSerial: zReportedSerial.nullable(),
+  results: zCalibrationWriteResults,
+  // Null for a write recorded before reports kept the commands and replies.
+  exchanges: zCalibrationWriteExchanges.nullable(),
+});
 
 export const zDeviceCalibration = z.object({
   id: z.string().guid(),
@@ -367,8 +596,15 @@ export const zDeviceCalibration = z.object({
   approvedBy: z.string().guid(),
   validFrom: z.string().datetime(),
   supersededAt: z.string().datetime().nullable(),
+  // Set by the report in which the last applied block verified, and fixed from then on.
   writtenToDeviceAt: z.string().datetime().nullable(),
+  // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
+  writtenSerial: zReportedSerial.nullable(),
+  // The latest report's results; `writes` keeps every write.
   writeResults: zCalibrationWriteResults.nullable(),
+  writes: z.array(zCalibrationWrite),
+  // Each applied block's first verified report, or null while none has verified it.
+  blockWrittenAt: z.record(zCoefficientName, z.string().datetime().nullable()),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),
   createdAt: z.string().datetime(),
@@ -408,10 +644,19 @@ export const zDeviceCalibrationPathParam = z.object({
 // Addresses the applied row rather than the device's active calibration, so a concurrent
 // approval cannot get this write recorded on it.
 export const zReportDeviceCalibrationWriteBody = zDeviceCalibrationPathParam.extend({
+  writeId: z
+    .string()
+    .guid()
+    .describe(
+      "Names one write to the unit. Every report of that write, including a retry and the report of its check, sends the same id.",
+    ),
   // A report confirming no block at all would still stamp the calibration as written.
   writeResults: zCalibrationWriteResults.refine((results) => Object.keys(results).length > 0, {
     message: "A write report names at least one block",
   }),
+  exchanges: zCalibrationWriteExchanges.describe(
+    "Per block, every command sent to the unit and its reply, in order, up to where the block stopped.",
+  ),
   // Device state after the write; the counterpart of preInfo.
   postInfo: zInfoRecord.optional(),
   verification: zCalibrationRunPayload.optional(),
@@ -475,6 +720,60 @@ export function firmwareFloorIssue(
     return `This calibration requires firmware ${required}; the device reports ${reported}`;
   }
   return null;
+}
+
+/**
+ * Why a device's firmware is past a version's newest, or null when it is not. The newest is
+ * inclusive and compares as the floor does, so a range ending at "1.05" refuses "1.05.1".
+ */
+export function firmwareCeilingIssue(
+  newest: string | null,
+  reported: string | undefined,
+): string | null {
+  if (!newest) {
+    return null;
+  }
+  if (!reported) {
+    return `This calibration applies up to firmware ${newest}; the device did not report a version`;
+  }
+
+  const comparison = compareFirmwareVersions(reported, newest);
+  if (comparison === null) {
+    return `Could not compare the device firmware ${reported} against the newest ${newest}`;
+  }
+  if (comparison > 0) {
+    return `This calibration applies up to firmware ${newest}; the device reports ${reported}`;
+  }
+  return null;
+}
+
+/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
+export interface FirmwareRange {
+  minFirmwareVersion: string | null;
+  maxFirmwareVersion: string | null;
+}
+
+/** Why a device's firmware falls outside a version's range, or null when the range holds it. */
+export function firmwareRangeIssue(
+  range: FirmwareRange,
+  reported: string | undefined,
+): string | null {
+  return (
+    firmwareFloorIssue(range.minFirmwareVersion, reported) ??
+    firmwareCeilingIssue(range.maxFirmwareVersion, reported)
+  );
+}
+
+/** A range whose newest is below its oldest holds no firmware at all. */
+export function isFirmwareRangeOrdered(range: {
+  minFirmwareVersion?: string | null;
+  maxFirmwareVersion?: string | null;
+}): boolean {
+  if (!range.minFirmwareVersion || !range.maxFirmwareVersion) {
+    return true;
+  }
+  const comparison = compareFirmwareVersions(range.maxFirmwareVersion, range.minFirmwareVersion);
+  return comparison !== null && comparison >= 0;
 }
 
 /**
@@ -605,12 +904,22 @@ export type CalibrationBlocks = z.infer<typeof zCalibrationBlocks>;
 export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>;
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
+export type RecordedBenchInstrument = z.infer<typeof zRecordedBenchInstrument>;
+export type RecordedBenchInstrumentList = z.infer<typeof zRecordedBenchInstrumentList>;
+export type AmbitDeviceState = z.infer<typeof zAmbitDeviceState>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
+export type DeviceExchange = z.infer<typeof zDeviceExchange>;
+export type CalibrationWriteExchanges = z.infer<typeof zCalibrationWriteExchanges>;
+export type CalibrationWrite = z.infer<typeof zCalibrationWrite>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
 export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;
 export type CalibrationDefinitionDetail = z.infer<typeof zCalibrationDefinitionDetail>;
 export type CalibrationDefinitionSummary = z.infer<typeof zCalibrationDefinitionSummary>;
+export type CalibrationDefinitionVersion = z.infer<typeof zCalibrationDefinitionVersion>;
+export type CalibrationDefinitionVersionSummary = z.infer<
+  typeof zCalibrationDefinitionVersionSummary
+>;
 export type CreateCalibrationDefinitionBody = z.infer<typeof zCreateCalibrationDefinitionBody>;
 export type UpdateCalibrationDefinitionBody = z.infer<typeof zUpdateCalibrationDefinitionBody>;
 export type CalibrationRunPayload = z.infer<typeof zCalibrationRunPayload>;

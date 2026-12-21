@@ -15,6 +15,7 @@ In particular, the accepted 2025 data ADRs describe per-experiment schemas and d
 - [Consolidate experiment data in centrum](/developers/design-decisions/centrum-data-architecture-adr) — replaces per-experiment schemas, pipelines, and provisioning with central experiment-keyed tables and views.
 - [Replace ts-rest with oRPC](/developers/design-decisions/orpc-migration-adr) — current contract, runtime validation, client, OpenAPI, and REST-compatibility boundary.
 - [Pin experiments to workbook snapshots](/developers/design-decisions/workbook-versioning-adr) — separates mutable authoring from immutable published execution, upgrade, and rollback.
+- [Release calibrations as versions runs rely on](/developers/design-decisions/calibration-versioning-adr): proposed; a calibration stays an editable draft whose runs are test runs, and releasing freezes the copy approval and write-back rely on.
 - [Execute macros in isolated language sandboxes](/developers/design-decisions/macro-sandbox-adr) — current Python, JavaScript, and R execution and security boundary.
 - [Use an offline-first mobile outbox](/developers/design-decisions/mobile-offline-outbox-adr) — current SQLite, retry, MQTT acknowledgement, and offline recovery boundary.
 - [Replace Docusaurus with Fumadocs](/developers/design-decisions/fumadocs-migration-adr) — current decision for the documentation application, static hosting, routing, search, API generation, and cutover safety.

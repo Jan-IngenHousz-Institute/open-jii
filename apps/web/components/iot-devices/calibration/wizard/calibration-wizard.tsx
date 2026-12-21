@@ -5,18 +5,26 @@ import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
+import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
-import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
+import {
+  identifyUnit,
+  reportedSerialOf,
+  useCalibrationCapture,
+} from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
+import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefinitionVersion/useCalibrationDefinitionVersion";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
+import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
-import { describeApiError } from "@/util/apiError";
+import { describeApiError, firmwareRangeInWords } from "@/util/apiError";
+import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -24,14 +32,24 @@ import type {
   CalibrationFamily,
   CalibrationRun,
   CalibrationRunPayload,
-  CalibrationWriteResults,
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  firmwareRangeIssue,
+  zReportedFirmwareVersion,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
-import type { IDeviceDriver } from "@repo/iot";
-import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
+import type { CalibrationWriteResults, CommandResult, IDeviceDriver } from "@repo/iot";
+import {
+  AMBIT_COMMANDS,
+  AmbitDriver,
+  canReadSerialOverInfo,
+  canWriteCalibration,
+  isSensorFamily,
+  readSerialOverInfo,
+  writeCalibrationBlocks,
+} from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { WizardStepIndicator } from "@repo/ui/components/wizard-step-indicator";
@@ -47,11 +65,16 @@ import { CalibrationLiveSeries } from "./calibration-live-series";
 import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
+import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
 import { CalibrationWizardActions } from "./calibration-wizard-actions";
+import type { UncheckedReason } from "./calibration-write-confirm-dialog";
+import { CalibrationWriteConfirmDialog } from "./calibration-write-confirm-dialog";
+import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
 import { unitOnPort } from "./unit-on-port";
+import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
 
@@ -75,6 +98,8 @@ const PHASE_OF: Record<WizardStep, WizardPhase> = {
 export interface CalibrationWriteSession {
   calibration: DeviceCalibration;
   definitionId: string;
+  /** The version the run recorded: its check is what the platform holds the write to. */
+  definitionVersion: CalibrationRun["definitionVersion"];
 }
 
 interface CalibrationWizardProps {
@@ -83,19 +108,40 @@ interface CalibrationWizardProps {
   family: CalibrationFamily;
   /** What the platform has this device registered as; the unit that answers has to be it. */
   serialNumber?: string;
+  /** What the operator calls this device, named back to them before a write. */
+  deviceName?: string | null;
   /** Entered from a definition: the procedure is fixed and the wizard opens on Connect. */
   presetDefinitionId?: string;
+  /**
+   * Tries the open draft as a test run, from the calibration's own page. Otherwise the server
+   * picks the latest released version that fits the unit's firmware, and the run records it.
+   */
+  runsDraft?: boolean;
   /** Entered to finish a write, rather than to measure anything. */
   writeSession?: CalibrationWriteSession;
   onClose: () => void;
 }
 
-/** A device that does not answer leaves postInfo out rather than failing a write that succeeded. */
+/**
+ * A device that does not answer leaves postInfo out rather than failing a write that succeeded.
+ * An Ambit's state comes from the restart the write's readback already spent. One that failed
+ * is not tried again, and only a write that reached no readback restarts the unit for it.
+ */
 async function readPostWriteInfo(
   driver: IDeviceDriver,
+  readbackRestart: CommandResult<unknown> | undefined,
 ): Promise<Record<string, unknown> | undefined> {
-  if (!driver.getDeviceIdentity) return undefined;
   try {
+    if (driver instanceof AmbitDriver) {
+      if (readbackRestart === undefined) {
+        return { ...(await driver.readDeviceState()) };
+      }
+      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
+        return undefined;
+      }
+      return { ...(await driver.readDeviceState(readbackRestart.data)) };
+    }
+    if (!driver.getDeviceIdentity) return undefined;
     const identity = await driver.getDeviceIdentity();
     return { ...identity.raw };
   } catch {
@@ -118,7 +164,9 @@ export function CalibrationWizard({
   deviceId,
   family,
   serialNumber,
+  deviceName,
   presetDefinitionId,
+  runsDraft = false,
   writeSession,
   onClose,
 }: CalibrationWizardProps) {
@@ -142,9 +190,19 @@ export function CalibrationWizard({
     writeSession?.calibration ?? null,
   );
   const [writeResults, setWriteResults] = useState<CalibrationWriteResults | null>(null);
+  // Names the write to the unit, so every report of it, a retry included, is logged once.
+  const [writeId, setWriteId] = useState<string | null>(null);
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  // The unit that took the write, so a retried report names it and not the unit on the port now.
+  const [writtenSerial, setWrittenSerial] = useState<string | undefined>(undefined);
+  // What a unit whose handshake named no serial answered when asked, per connection.
+  const [askedSerial, setAskedSerial] = useState<{
+    connectionId: string;
+    serial: string | undefined;
+  } | null>(null);
   const [reportError, setReportError] = useState<ApiErrorText | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [verification, setVerification] = useState<CalibrationRunPayload | null>(null);
@@ -154,14 +212,35 @@ export function CalibrationWizard({
   // An Ambit's MAC is only in its boot dump, which costs a reboot, so that family is named
   // by the operator rather than by the port.
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
+  // What the version was last asked for. A unit taken off the port leaves it, so a sitting
+  // keeps its rig from one unit to the next on the same firmware.
+  const [askedFirmware, setAskedFirmware] = useState<string | undefined>(undefined);
+  // The readings belong to the version whose procedure took them, whatever shows by the time
+  // they are recorded. A draft's run names none and is a test run.
+  const runVersionRef = useRef<number | undefined>(undefined);
 
-  const definitions = useCalibrationDefinitions(family);
-  const definition = useCalibrationDefinition(definitionId);
-  const capture = useCalibrationCapture(
-    definition.data?.captureProcedure,
-    family,
-    serialNumber ?? null,
+  // A draft is never offered on a device; it runs as a test run from its own page.
+  const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
+  const draft = useCalibrationDefinition(runsDraft ? definitionId : null);
+  // A write is checked by the version its run recorded, whatever fits the unit by now.
+  const recorded = useCalibrationDefinitionVersion(
+    definitionId,
+    writeSession?.definitionVersion ?? null,
   );
+  const isPickedByRoute = !runsDraft && !isWriteOnly;
+  const latest = useCalibrationVersionForFirmware(definitionId, undefined, {
+    enabled: isPickedByRoute,
+  });
+  const fitting = useCalibrationVersionForFirmware(definitionId, askedFirmware, {
+    enabled: isPickedByRoute && askedFirmware !== undefined,
+  });
+  // A refused unit falls back to the latest release's rig, which is what showed before it answered.
+  const version = isWriteOnly ? recorded.data : (fitting.data ?? latest.data);
+  const procedure = runsDraft ? draft.data?.captureProcedure : version?.captureProcedure;
+  const outputSchema = runsDraft ? draft.data?.outputSchema : version?.outputSchema;
+  const capture = useCalibrationCapture(procedure, family, serialNumber ?? null);
+  // A write-only session creates no run, so there is no state before it to record.
+  const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
 
   // Told which device, or left to find out. A bench asks the port and holds the answer
   // against the fleet; the query is already in cache from the page that opened this.
@@ -187,7 +266,41 @@ export function CalibrationWizard({
   const reportWrite = useReportDeviceCalibrationWrite();
 
   const connection = capture.connection;
-  const hasDefinition = definition.data !== undefined;
+  const hasDefinition = procedure !== undefined;
+  const configurationRead = storedConfiguration.read;
+  // The record before the session is the unit's whole configuration, so it waits for it.
+  const isConfigurationUnread =
+    configurationRead.kind === "reading" || configurationRead.kind === "failed";
+  // A version the contract would refuse is left out rather than failing the submission.
+  const parsedFirmware =
+    connection?.identity.firmwareVersion === undefined
+      ? undefined
+      : zReportedFirmwareVersion.safeParse(connection.identity.firmwareVersion);
+  const reportedFirmware = parsedFirmware?.success === true ? parsedFirmware.data : undefined;
+  const isFirmwareAsked = askedFirmware !== undefined;
+  // The version shown was picked for the unit on the port, not for the one before it.
+  const isRouteAnswered =
+    connection !== undefined &&
+    askedFirmware === reportedFirmware &&
+    (isFirmwareAsked ? fitting.isSuccess && !fitting.isPlaceholderData : latest.isSuccess);
+  // A write holds the unit to its run's version. One that reports no firmware goes ahead, as the
+  // version route lets it.
+  const outsideRunVersion =
+    isWriteOnly &&
+    version !== undefined &&
+    reportedFirmware !== undefined &&
+    firmwareRangeIssue(version, reportedFirmware) !== null
+      ? { version, firmware: reportedFirmware }
+      : null;
+  const isRunVersionHeld =
+    connection !== undefined && recorded.isSuccess && outsideRunVersion === null;
+  const isVersionPicked = isWriteOnly ? isRunVersionHeld : runsDraft || isRouteAnswered;
+
+  useEffect(() => {
+    if (connection === undefined) return;
+    setAskedFirmware(reportedFirmware);
+  }, [connection, reportedFirmware]);
+
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -198,8 +311,13 @@ export function CalibrationWizard({
   const runningStep = capture.events.findLast((event) => event.kind === "step");
   const activeStep = capture.isRunning && runningStep?.kind === "step" ? runningStep.index : null;
   const isRunComputed = run?.status === "computed";
+  // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
+  const isTestRun = run?.definitionVersionId === null;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
+  // A later approval replaced the calibration, so the same report is refused however often it is sent.
+  const isReportRefusedForGood =
+    reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
   const canWrite =
     applied !== null &&
     writableFamily !== null &&
@@ -207,28 +325,69 @@ export function CalibrationWizard({
   // Only the unit that answered its own name is named in the record; a family that reports
   // none leaves the field out rather than claiming the platform's serial as the device's.
   const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : undefined;
+  // The approved calibration belongs to one device, however it was named: by the page, by
+  // the port or by hand at a bench. Only that device's unit may take it.
+  const appliedDevice = isSitting
+    ? fleet.data?.find((device) => device.id === applied?.deviceId)
+    : undefined;
+  const targetSerial = isSitting ? appliedDevice?.serialNumber : serialNumber;
+  const targetName = (isSitting ? appliedDevice?.name : deviceName) ?? targetSerial;
+  // A family that names no serial when its port opens but answers INFO is asked once a write
+  // is in view, and nothing is written until it has answered.
+  const askConnection =
+    applied !== null &&
+    connection !== undefined &&
+    connection.identity.deviceId === undefined &&
+    writableFamily !== null &&
+    canReadSerialOverInfo(writableFamily)
+      ? connection
+      : undefined;
+  const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
+  const isAskingSerial = askConnection !== undefined && !isAnswered;
+  const isUnanswered =
+    askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
+  const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
+  const writeUnit =
+    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
+  const isWrongUnit = writeUnit?.kind === "mismatch";
+  const isUnitUnchecked = writeUnit?.kind === "unnamed";
+  const serialAsk: SerialAsk | undefined = isAskingSerial
+    ? "asking"
+    : isUnanswered
+      ? "unanswered"
+      : undefined;
+  // Nothing is said about the unit in a session opened to write until it has been asked.
+  const connectUnit = isWriteOnly ? (isAskingSerial ? undefined : writeUnit) : capture.unit;
+
+  useEffect(() => {
+    if (askConnection === undefined || isAnswered || writableFamily === null) return;
+    const { id, driver } = askConnection;
+    void readSerialOverInfo(driver, writableFamily)
+      .catch(() => undefined)
+      .then((serial) => setAskedSerial({ connectionId: id, serial }));
+  }, [askConnection, isAnswered, writableFamily]);
 
   async function submitRun(readings: CalibrationRunPayload, notRun: SkippedSeriesList) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
     // nowhere to be recorded and the bench says so rather than posting it somewhere.
-    if (!definition.data || !connection || runDeviceId === null) return;
+    if (definitionId === null || !connection || runDeviceId === null) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      // A version the contract would refuse is left out rather than failing the submission.
-      const reported = connection.identity.firmwareVersion;
-      const version =
-        reported === undefined ? undefined : zReportedFirmwareVersion.safeParse(reported);
-
       const created = await createRun.mutateAsync({
         deviceId: runDeviceId,
-        definitionId: definition.data.id,
+        definitionId,
+        definitionVersion: runVersionRef.current,
         payload: readings,
         skippedSeries: notRun.length > 0 ? notRun : undefined,
-        firmwareVersion: version?.success === true ? version.data : undefined,
+        firmwareVersion: reportedFirmware,
         reportedSerial,
-        preInfo: { ...connection.identity.raw },
+        preInfo:
+          configurationRead.kind === "read"
+            ? { ...configurationRead.state }
+            : { ...connection.identity.raw },
+        instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
       });
       setRun(created);
       // A unit named by hand counts like one its port named. It keeps the serial it reported,
@@ -247,7 +406,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t));
+      setSubmitError(describeApiError(error, t, locale));
     } finally {
       setIsSubmitting(false);
     }
@@ -256,6 +415,7 @@ export function CalibrationWizard({
   // The readings are kept whichever way the submission went: a session that reached the
   // end of the bench must never be asked to run the whole sweep again over a failed POST.
   async function startCapture() {
+    runVersionRef.current = runsDraft ? undefined : version?.version;
     const result = await capture.capture();
     if (result.kind !== "captured") return;
 
@@ -310,8 +470,12 @@ export function CalibrationWizard({
       const calibration = await approveRun.mutateAsync({ runId: run.id });
       setApplied(calibration);
       setStep("write");
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.approveFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t, locale)} />,
+        variant: "destructive",
+      });
     }
   }
 
@@ -327,25 +491,29 @@ export function CalibrationWizard({
 
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
   async function recordWrite(
+    id: string,
     results: CalibrationWriteResults,
     state: Record<string, unknown> | undefined,
+    serial: string | undefined,
     checked?: CalibrationRunPayload,
   ): Promise<boolean> {
     if (!applied) return false;
 
     setReportError(null);
     try {
+      // Matched or not: the backend holds the serial against the device and refuses another unit's.
       await reportWrite.mutateAsync({
         calibrationId: applied.id,
-        writeResults: results,
+        writeId: id,
+        ...writeReportOf(results),
         postInfo: state,
         verification: checked,
-        reportedSerial,
+        reportedSerial: serial,
       });
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(describeApiError(error, t));
+      setReportError(describeApiError(error, t, locale));
       return false;
     }
   }
@@ -359,24 +527,33 @@ export function CalibrationWizard({
       return;
     }
 
+    const serial = reportedSerialOf(writeUnit);
+    const id = crypto.randomUUID();
+    setWrittenSerial(serial);
     setIsWriting(true);
     setWriteError(null);
     try {
+      let readbackRestart: CommandResult<unknown> | undefined;
+      const keepReadbackRestart = (command: string, result: CommandResult<unknown>) => {
+        if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
+      };
       const results = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
         applied.blocks,
+        { onSharedReadback: keepReadbackRestart },
       );
       setWriteResults(results);
+      setWriteId(id);
 
       // Read before the check starts: a check is operator-paced and the tab may not outlive it.
-      const state = await readPostWriteInfo(connection.driver);
+      const state = await readPostWriteInfo(connection.driver, readbackRestart);
       setPostInfo(state);
-      const recorded = await recordWrite(results, state);
+      const recorded = await recordWrite(id, results, state, serial);
 
       const checked = await verifyOnDevice(results);
       if (checked && recorded) {
-        await recordWrite(results, state, checked);
+        await recordWrite(id, results, state, serial, checked);
       }
     } catch (error) {
       setWriteError(messageOf(error));
@@ -389,7 +566,7 @@ export function CalibrationWizard({
   async function verifyOnDevice(
     results: CalibrationWriteResults,
   ): Promise<CalibrationRunPayload | undefined> {
-    const hasCheck = (definition.data?.captureProcedure.verify?.length ?? 0) > 0;
+    const hasCheck = (procedure?.verify?.length ?? 0) > 0;
     const wroteSomething = Object.values(results).some((result) => result.verified);
     if (!hasCheck || !wroteSomething) return undefined;
 
@@ -406,8 +583,8 @@ export function CalibrationWizard({
   }
 
   function retryReport() {
-    if (!writeResults) return;
-    void recordWrite(writeResults, postInfo, verification ?? undefined);
+    if (!writeResults || writeId === null) return;
+    void recordWrite(writeId, writeResults, postInfo, writtenSerial, verification ?? undefined);
   }
 
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
@@ -450,7 +627,7 @@ export function CalibrationWizard({
       case "recorded":
         return t("iot.calibration.sitting.recordedHint");
       case "review":
-        return isRunComputed ? t("iot.calibration.review.hint") : undefined;
+        return isRunComputed && !isTestRun ? t("iot.calibration.review.hint") : undefined;
       case "write":
         return canWrite ? t("iot.calibration.write.hint") : undefined;
       case "done":
@@ -474,15 +651,54 @@ export function CalibrationWizard({
     );
   }
 
+  function versionRefusal() {
+    if (runsDraft) return null;
+    if (isWriteOnly) return recorded.error;
+    return (
+      latest.error ?? (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null)
+    );
+  }
+
+  function renderVersionRefusal() {
+    const refusal = versionRefusal();
+    if (refusal === null) return null;
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          <ApiErrorDetail error={describeApiError(refusal, t, locale)} />
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  function renderOutsideRunVersion() {
+    if (outsideRunVersion === null) return null;
+    const { version: runVersion, firmware } = outsideRunVersion;
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t("iot.calibration.connect.outsideVersion", {
+            version: runVersion.version,
+            range: firmwareRangeInWords(runVersion, t),
+            firmware,
+          })}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   function renderChoose() {
     return (
-      <CalibrationDefinitionPicker
-        definitions={definitions.data}
-        isLoading={definitions.isLoading}
-        isError={definitions.isError}
-        selectedId={definitionId}
-        onSelect={setDefinitionId}
-      />
+      <div className="space-y-4">
+        <CalibrationDefinitionPicker
+          definitions={definitions.data}
+          isLoading={definitions.isLoading}
+          isError={definitions.isError}
+          selectedId={definitionId}
+          onSelect={setDefinitionId}
+        />
+        {renderVersionRefusal()}
+      </div>
     );
   }
 
@@ -542,14 +758,26 @@ export function CalibrationWizard({
         <CalibrationConnectStep
           family={family}
           connection={connection}
-          unit={capture.unit}
+          unit={connectUnit}
+          isWriteOnly={isWriteOnly}
           isConnecting={capture.isConnecting}
           error={capture.connectError}
           rig={rig}
           onConnect={capture.connect}
           onDisconnect={capture.disconnect}
         />
+        <CalibrationStoredConfiguration
+          read={configurationRead}
+          onRetry={storedConfiguration.retry}
+        />
         {isUnitUnnamed && renderDeviceChoice()}
+        {renderVersionRefusal()}
+        {renderOutsideRunVersion()}
+        {!runsDraft && isVersionPicked && version !== undefined && (
+          <p className="text-muted-foreground text-sm">
+            {t("iot.calibration.connect.runsVersion", { version: version.version })}
+          </p>
+        )}
       </div>
     );
   }
@@ -571,7 +799,12 @@ export function CalibrationWizard({
             type="button"
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
-              isWriteOnly ? connection === undefined : !capture.canStart || runDeviceId === null
+              isWriteOnly
+                ? !isVersionPicked || isAskingSerial || isWrongUnit
+                : !capture.canStart ||
+                  runDeviceId === null ||
+                  isConfigurationUnread ||
+                  !isVersionPicked
             }
           >
             {t("iot.calibration.cta.next")}
@@ -618,10 +851,7 @@ export function CalibrationWizard({
           isWaitingOnOperator={request !== null}
         />
         {capture.isRunning && (
-          <CalibrationLiveSeries
-            events={capture.events}
-            procedure={definition.data?.captureProcedure}
-          />
+          <CalibrationLiveSeries events={capture.events} procedure={procedure} />
         )}
         {request !== null && <CalibrationOperatorPrompt request={request} />}
         {isSubmitting && (
@@ -694,7 +924,7 @@ export function CalibrationWizard({
         run={run}
         payload={payload}
         active={active.data ?? null}
-        outputSchema={definition.data?.outputSchema}
+        outputSchema={outputSchema}
       />
     );
   }
@@ -730,13 +960,20 @@ export function CalibrationWizard({
             {t("iot.calibration.review.reject")}
           </Button>
         }
-        primary={
-          <Button type="button" onClick={() => void approve()} disabled={isDeciding}>
-            {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-            {t("iot.calibration.review.approve")}
-          </Button>
-        }
+        primary={renderApprove()}
       />
+    );
+  }
+
+  function renderApprove() {
+    if (isTestRun) {
+      return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
+    }
+    return (
+      <Button type="button" onClick={() => void approve()} disabled={isDeciding}>
+        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {t("iot.calibration.review.approve")}
+      </Button>
     );
   }
 
@@ -753,13 +990,61 @@ export function CalibrationWizard({
           error={writeError}
           reportError={reportError}
           isDisconnected={connection === undefined}
+          registeredSerial={targetSerial}
+          unit={writeUnit}
+          serialAsk={serialAsk}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
         />
         {renderRestFailure()}
+        {targetName !== undefined && targetSerial !== undefined && (
+          <CalibrationWriteConfirmDialog
+            open={isConfirmOpen}
+            onOpenChange={setIsConfirmOpen}
+            deviceName={targetName}
+            serial={targetSerial}
+            unchecked={uncheckedReason()}
+            onConfirm={confirmWrite}
+          />
+        )}
       </div>
+    );
+  }
+
+  function uncheckedReason(): UncheckedReason | undefined {
+    if (isUnanswered) return { reason: "unanswered" };
+    if (isUnitUnchecked && writableFamily !== null) {
+      return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
+    }
+    return undefined;
+  }
+
+  function confirmWrite() {
+    setIsConfirmOpen(false);
+    void write();
+  }
+
+  function renderWriteAction() {
+    return (
+      <Button
+        type="button"
+        onClick={() => setIsConfirmOpen(true)}
+        disabled={isWriting || isAskingSerial}
+      >
+        {isWriting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {isWriting ? t("iot.calibration.write.writing") : t("iot.calibration.write.action")}
+      </Button>
+    );
+  }
+
+  // Nothing may write to another unit; the way on is to swap it, then Reconnect.
+  function renderSwapUnit() {
+    return (
+      <Button type="button" variant="outline" onClick={capture.disconnect}>
+        {t("iot.calibration.connect.disconnect")}
+      </Button>
     );
   }
 
@@ -797,12 +1082,14 @@ export function CalibrationWizard({
             </Button>
           }
           primary={
-            <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
-              {reportWrite.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-              )}
-              {t("iot.calibration.write.retryReport")}
-            </Button>
+            !isReportRefusedForGood && (
+              <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
+                {reportWrite.isPending && (
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                )}
+                {t("iot.calibration.write.retryReport")}
+              </Button>
+            )
           }
         />
       );
@@ -846,12 +1133,7 @@ export function CalibrationWizard({
               renderCancel()
             )
           }
-          primary={
-            <Button type="button" onClick={() => void write()} disabled={isWriting}>
-              {isWriting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-              {isWriting ? t("iot.calibration.write.writing") : t("iot.calibration.write.action")}
-            </Button>
-          }
+          primary={isWrongUnit ? renderSwapUnit() : renderWriteAction()}
         />
       );
     }
@@ -970,8 +1252,10 @@ export function CalibrationWizard({
     setSubmitError(null);
     setApplied(null);
     setWriteResults(null);
+    setWriteId(null);
     setPostInfo(undefined);
     setWriteError(null);
+    setWrittenSerial(undefined);
     setReportError(null);
     setIsReported(false);
     setVerification(null);
@@ -1069,7 +1353,7 @@ export function CalibrationWizard({
           <CalibrationSessionRail
             units={units}
             family={family}
-            procedure={definition.data?.captureProcedure}
+            procedure={procedure}
             connection={connection}
             unit={capture.unit}
             roles={rig.roles}

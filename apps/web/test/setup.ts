@@ -146,7 +146,8 @@ vi.mock("@repo/i18n", () => ({
     t: (key: string, options?: Record<string, unknown>) =>
       (key === "signInMethods.passkeysCount" ||
         key === "sharing.collaboratorCount" ||
-        key === "workbooks.publishVersionUsedBy") &&
+        key === "workbooks.publishVersionUsedBy" ||
+        key === "iot.calibration.detail.releaseHint") &&
       typeof options?.count === "number"
         ? `${key}:${options.count}`
         : (key === "workbooks.publishVersionConfirmTitle" ||
@@ -227,7 +228,20 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key.startsWith("errors.reason.") && options
+                                  : (key.startsWith("errors.reason.") ||
+                                        key === "iot.calibration.run.reviewedBy" ||
+                                        key === "iot.calibration.run.reportedBy" ||
+                                        key.startsWith("iot.calibration.versions.") ||
+                                        key === "iot.calibration.detail.released" ||
+                                        key === "iot.calibration.runs.definition" ||
+                                        key === "iot.calibration.detail.draftNext" ||
+                                        key === "iot.calibration.detail.newVersionSuccess" ||
+                                        key === "iot.calibration.trial.chooseHint" ||
+                                        key === "iot.calibration.trial.draftOption" ||
+                                        key === "iot.calibration.trial.releasedOptionHint" ||
+                                        key === "iot.calibration.connect.runsVersion" ||
+                                        key === "iot.calibration.connect.outsideVersion") &&
+                                      options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
