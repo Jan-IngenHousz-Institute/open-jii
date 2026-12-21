@@ -20,3 +20,19 @@ def test_timed_list_cap_and_count(spark):
     result = [list(row) for row in spark.sql(QUERIES["capped"]).collect()]
     assert result == QUERIES["expected"][:5]
     assert spark.sql(QUERIES["count"]).first()["total"] == len(QUERIES["expected"])
+
+
+def test_timed_list_contributor_sort(spark):
+    """The contributor's nested id and the row id remain separate, private sort keys."""
+    result = spark.sql(QUERIES["contributor"])
+    assert result.columns == [
+        "x",
+        "ordinary",
+        "second.value",
+        "__openjii_reading_series",
+        "__openjii_reading_time",
+        "__openjii_reading_value",
+    ]
+    rows = result.collect()
+    assert [row.ordinary for row in rows if row.x == "2"] == [42, 44]
+    assert len(rows) == 4
