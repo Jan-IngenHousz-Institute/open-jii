@@ -68,7 +68,9 @@ as it reported it. Its row says what stands in the way:
 - A MiniPAR whose MAC matches nothing is offered nothing while a MiniPAR you can see is
   registered under a typed serial, since the unit may be that one. Find it under
   **Devices** first.
-- A port that would not open says so, with the browser's reason.
+- A port that would not open says so, with the browser's reason. **Try again** opens it
+  again without the browser's list, and **Remove** takes the row away. Picking the same
+  port again with **Connect a device** also tries it again on the same row.
 
 If the platform cannot be asked which device a unit is, the row says so and offers **Ask
 again**.
@@ -95,7 +97,8 @@ Leaving the **Bench** tab, for another tab or another page, closes every connect
 When you come back, **Reconnect known devices** opens the ports this site was allowed
 before, without the browser's list. It identifies each one and keeps those whose family
 and serial match a member; it closes again any other port, and any that would not open.
-A MultispeQ's four bytes still wait for **Confirm**.
+A unit whose port would not open earlier is tried again on its own row. A MultispeQ's
+four bytes still wait for **Confirm**.
 
 A generic device over Bluetooth Low Energy is not reconnected this way: pick it from the
 Bluetooth list on every visit.

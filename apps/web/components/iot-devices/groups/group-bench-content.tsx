@@ -86,6 +86,14 @@ export function GroupBenchContent() {
     setConfirmed((previous) => new Map(previous).set(unitId, deviceId));
   }
 
+  function retryUnit(unitId: string) {
+    void bench.reopen(unitId);
+  }
+
+  function removeUnit(unitId: string) {
+    void bench.remove(unitId);
+  }
+
   function renderMemberRow(member: IotDeviceGroupMember) {
     return (
       <GroupBenchMemberRow
@@ -104,6 +112,8 @@ export function GroupBenchContent() {
         groupId={groupId}
         organizationId={group?.organizationId ?? undefined}
         onMatched={matchUnit}
+        onRetry={retryUnit}
+        onRemove={removeUnit}
       />
     );
   }

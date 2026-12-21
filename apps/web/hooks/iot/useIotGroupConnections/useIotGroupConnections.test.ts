@@ -160,6 +160,48 @@ describe("useIotGroupConnections", () => {
     });
   });
 
+  it("opens a failed port again on its own row when it is picked again", async () => {
+    const unit = plug("minipar", "A4:CF:12:6B:3E:01");
+    wire(unit);
+    mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
+    mockRequestPort.mockResolvedValue(unit.port);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    const id = result.current.units[0]?.id;
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units).toHaveLength(1);
+    expect(result.current.units[0]?.id).toBe(id);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
+  });
+
+  it("connects a failed unit on Try again, without the list", async () => {
+    const unit = plug("minipar", "A4:CF:12:6B:3E:01");
+    wire(unit);
+    mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
+    mockRequestPort.mockResolvedValueOnce(unit.port);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    await act(() => result.current.reopen(result.current.units[0]?.id ?? ""));
+
+    expect(mockRequestPort).toHaveBeenCalledTimes(1);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
+  });
+
+  it("drops a failed unit's row on Remove", async () => {
+    const unit = plug("minipar", "A4:CF:12:6B:3E:01");
+    mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
+    mockRequestPort.mockResolvedValueOnce(unit.port);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    await act(() => result.current.remove(result.current.units[0]?.id ?? ""));
+
+    expect(result.current.units).toEqual([]);
+  });
+
   it("returns only the unplugged unit, and keeps the others open", async () => {
     const first = plug("minipar", "A4:CF:12:6B:3E:01");
     const second = plug("minipar", "A4:CF:12:6B:3E:02");
@@ -298,6 +340,23 @@ describe("useIotGroupConnections", () => {
 
     expect(result.current.units).toHaveLength(1);
     expect(mockSerialConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries a failed unit's port again on its own row when it reconnects", async () => {
+    const unit = plug("minipar", "A4:CF:12:6B:3E:01");
+    wire(unit);
+    mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
+    mockRequestPort.mockResolvedValueOnce(unit.port);
+    mockKnownPorts.mockResolvedValueOnce([unit.port]);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    const id = result.current.units[0]?.id;
+    await act(() => result.current.reconnectKnown(() => false));
+
+    expect(result.current.units).toHaveLength(1);
+    expect(result.current.units[0]?.id).toBe(id);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
   });
 
   it("closes every connection when the page goes", async () => {

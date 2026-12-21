@@ -189,6 +189,19 @@ export function useIotGroupConnections() {
     return { kind, index, family: families[(index - 1) % families.length] };
   }, []);
 
+  /** Opens a closed or failed unit's port again, without the browser's list. */
+  const reopen = useCallback(
+    async (id: string) => {
+      const unit = unitsRef.current.find((candidate) => candidate.id === id);
+      const isReopenable = unit?.state.kind === "closed" || unit?.state.kind === "failed";
+      if (!isReopenable) return;
+
+      updateUnit(id, { kind: "identifying" });
+      await openUnit(unit);
+    },
+    [openUnit, updateUnit],
+  );
+
   /** One pick in the browser's list connects one unit. */
   const connect = useCallback(
     async (kind: BenchConnectKind) => {
@@ -207,14 +220,15 @@ export function useIotGroupConnections() {
         setIsPicking(false);
       }
 
-      const isHeld = unitsRef.current.some(
+      // A port picked again keeps its row: an open one is left alone, any other opens again.
+      const existing = unitsRef.current.find(
         (unit) =>
-          unit.state.kind !== "closed" &&
           unit.source.kind === "serial" &&
           source.kind === "serial" &&
           unit.source.port === source.port,
       );
-      if (isHeld) {
+      if (existing !== undefined) {
+        await reopen(existing.id);
         return;
       }
 
@@ -227,7 +241,7 @@ export function useIotGroupConnections() {
       setUnits((previous) => [...previous, unit]);
       await openUnit(unit);
     },
-    [openUnit, pickSource],
+    [openUnit, pickSource, reopen],
   );
 
   /** Closes a unit's connection and keeps its port, so it can be opened again. */
@@ -243,21 +257,24 @@ export function useIotGroupConnections() {
     [updateUnit],
   );
 
-  /** Opens a closed unit's port again, without the browser's list. */
-  const reopen = useCallback(
+  /** Drops a unit's row, closing its connection if it holds one. */
+  const remove = useCallback(
     async (id: string) => {
       const unit = unitsRef.current.find((candidate) => candidate.id === id);
-      if (unit?.state.kind !== "closed") return;
+      connectionsRef.current.delete(id);
+      dropUnit(id);
 
-      updateUnit(id, { kind: "identifying" });
-      await openUnit(unit);
+      if (unit?.state.kind === "connected") {
+        await unit.state.driver.destroy().catch(() => undefined);
+      }
     },
-    [openUnit, updateUnit],
+    [dropUnit],
   );
 
   /**
    * Opens every port this site was allowed that no unit holds, identifies them in parallel, and
-   * closes again each one that `belongs` turns away, along with each that would not open.
+   * closes again each one that `belongs` turns away, along with each that would not open. A unit
+   * that failed is tried again on its own row.
    */
   const reconnectKnown = useCallback(
     async (belongs: BenchMembership) => {
@@ -275,10 +292,12 @@ export function useIotGroupConnections() {
           state: { kind: "identifying" },
         }),
       );
+      const failed = unitsRef.current.filter((unit) => unit.state.kind === "failed");
       setUnits((previous) => [...previous, ...added]);
 
-      await Promise.all(
-        added.map(async (unit) => {
+      await Promise.all([
+        ...failed.map((unit) => reopen(unit.id)),
+        ...added.map(async (unit) => {
           const state = await openUnit(unit);
           const isMember = state.kind === "connected" && belongs(state.family, state.serial);
           if (isMember) return;
@@ -289,10 +308,10 @@ export function useIotGroupConnections() {
           }
           dropUnit(unit.id);
         }),
-      );
+      ]);
     },
-    [dropUnit, openUnit],
+    [dropUnit, openUnit, reopen],
   );
 
-  return { units, isPicking, pickError, connect, close, reopen, reconnectKnown };
+  return { units, isPicking, pickError, connect, close, reopen, remove, reconnectKnown };
 }

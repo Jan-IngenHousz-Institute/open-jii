@@ -32,6 +32,7 @@ const bench = vi.hoisted(() => ({
   connect: vi.fn(),
   close: vi.fn(),
   reopen: vi.fn(),
+  remove: vi.fn(),
   reconnectKnown: vi.fn<(belongs: BenchMembership) => Promise<void>>(),
 }));
 
@@ -95,6 +96,8 @@ describe("GroupBenchContent", () => {
     bench.units = [];
     bench.pickError = null;
     bench.connect.mockReset();
+    bench.reopen.mockReset();
+    bench.remove.mockReset();
     bench.reconnectKnown.mockReset();
   });
 
@@ -231,6 +234,25 @@ describe("GroupBenchContent", () => {
     expect(busyRow).toHaveTextContent(/^iot\.groups\.bench\.unit\.failed\.portInUse$/);
     expect(lostRow).toHaveTextContent("iot.groups.bench.unit.failed.openFailed");
     expect(lostRow).toHaveTextContent("The device has been lost.");
+  });
+
+  it("offers Try again and Remove on a failed unit's row", async () => {
+    mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
+    const busy: BenchUnit = {
+      ...unit("minipar", undefined),
+      state: { kind: "failed", reason: "portInUse", message: "in use" },
+    };
+    bench.units = [busy];
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    await rowOf("PAR 1");
+    await user.click(unitsCard().getByRole("button", { name: "errors.tryAgain" }));
+    await user.click(unitsCard().getByRole("button", { name: "common.remove" }));
+
+    expect(bench.reopen).toHaveBeenCalledWith(busy.id);
+    expect(bench.remove).toHaveBeenCalledWith(busy.id);
   });
 
   it("shows text a unit reported as reported, labeled as coming from the device", async () => {

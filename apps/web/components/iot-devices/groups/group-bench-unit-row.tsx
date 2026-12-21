@@ -3,11 +3,12 @@
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { resolveDeviceLabel } from "@/util/device-presentation";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 
 import { GroupBenchOutsideUnit } from "./group-bench-outside-unit";
 import { GroupBenchPickDevice } from "./group-bench-pick-device";
@@ -23,6 +24,8 @@ interface GroupBenchUnitRowProps {
   groupId: string;
   organizationId: string | undefined;
   onMatched: (unitId: string, deviceId: string) => void;
+  onRetry: (unitId: string) => void;
+  onRemove: (unitId: string) => void;
 }
 
 /** A unit on this computer that counts as no member yet, with what the operator can do about it. */
@@ -31,8 +34,11 @@ export function GroupBenchUnitRow({
   groupId,
   organizationId,
   onMatched,
+  onRetry,
+  onRemove,
 }: GroupBenchUnitRowProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
   const { unit, match } = standing;
   const state = unit.state;
   // What the unit said about itself, shown as it said it.
@@ -55,6 +61,14 @@ export function GroupBenchUnitRow({
     onMatched(unit.id, deviceId);
   }
 
+  function handleRetry() {
+    onRetry(unit.id);
+  }
+
+  function handleRemove() {
+    onRemove(unit.id);
+  }
+
   function renderStanding() {
     switch (match.kind) {
       case "identifying":
@@ -66,12 +80,23 @@ export function GroupBenchUnitRow({
         );
       case "failed":
         return (
-          <p role="alert" className="text-destructive text-sm">
-            {t(`iot.groups.bench.unit.failed.${match.reason}`)}
-            {match.reason === "openFailed" && (
-              <ApiErrorDetail error={{ kind: "message", text: match.message }} />
-            )}
-          </p>
+          <div className="space-y-2">
+            <p role="alert" className="text-destructive text-sm">
+              {t(`iot.groups.bench.unit.failed.${match.reason}`)}
+              {match.reason === "openFailed" && (
+                <ApiErrorDetail error={{ kind: "message", text: match.message }} />
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
+                <RotateCw className="mr-2 size-4" aria-hidden />
+                {tCommon("errors.tryAgain")}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={handleRemove}>
+                {tCommon("common.remove")}
+              </Button>
+            </div>
+          </div>
         );
       case "noSerial":
         return <p className="text-sm">{t("iot.groups.bench.unit.noSerial")}</p>;
