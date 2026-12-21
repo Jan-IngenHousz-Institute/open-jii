@@ -140,8 +140,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    serial number the unit reports against that device's record, and a different
    serial stops the run; a unit that reports no serial cannot be checked, so make
    sure the right one is on the port. Started from a procedure's page, the
-   wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one.
+   wizard looks the serial the unit reports up among the devices you can see,
+   or asks **Which device is this?** when the firmware does not report one. A
+   MultispeQ reports four bytes of its Bluetooth address, so the wizard asks
+   which MultispeQ it is too. A unit that matches no device you can see is
+   offered **Register this unit**: register it there, with the family and serial
+   filled in, and the run is recorded against the new device without connecting
+   again. See
+   [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
    An instrument that is the model a role expects but answers to another name,
    such as a reference that still carries its default name, is held on its port
    until you select **Accept for this role** or **Disconnect**. The bench never
