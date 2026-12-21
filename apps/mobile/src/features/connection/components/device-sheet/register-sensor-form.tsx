@@ -12,6 +12,7 @@ import { Dropdown } from "~/shared/ui/Dropdown";
 import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 
+import { zDeviceSerialNumber } from "@repo/api/domains/iot/iot.schema";
 import type { MyOrganization } from "@repo/api/domains/organization/organization.schema";
 
 interface RegisterSensorFormValues {
@@ -39,6 +40,7 @@ export function RegisterSensorForm({ sensorKey, reportedName, onDone }: Register
   const addressState =
     addressPart === undefined ? "holds" : typedAddress(watch("address"), addressPart);
   const isOtherUnit = addressState === "otherUnit";
+  const isAddressAccepted = isAcceptedAddress(watch("address"));
   // A lab the operator belongs to is the likelier home for a sensor than their own workspace.
   const organization =
     organizations.find((candidate) => candidate.id === watch("organizationId")) ??
@@ -47,18 +49,19 @@ export function RegisterSensorForm({ sensorKey, reportedName, onDone }: Register
   const isOffline = online === false;
   const isNamed = isTypedName(watch("name"));
   const canRegister =
-    online === true &&
-    isNamed &&
-    addressState === "holds" &&
-    organization !== undefined &&
-    !isPending;
+    online === true && isNamed && isAddressAccepted && organization !== undefined && !isPending;
 
   function isTypedName(value: string) {
     return value.trim().length > 0;
   }
 
-  function holdsReportedBytes(value: string) {
-    return addressPart === undefined || typedAddress(value, addressPart) === "holds";
+  // The contract's serial rule as well, so the form never sends a serial the contract refuses.
+  function isAcceptedAddress(value: string) {
+    return (
+      addressPart === undefined ||
+      (typedAddress(value, addressPart) === "holds" &&
+        zDeviceSerialNumber.safeParse(value.trim()).success)
+    );
   }
 
   function organizationOption(candidate: MyOrganization) {
@@ -161,7 +164,7 @@ export function RegisterSensorForm({ sensorKey, reportedName, onDone }: Register
         <Controller
           control={control}
           name="address"
-          rules={{ validate: holdsReportedBytes }}
+          rules={{ validate: isAcceptedAddress }}
           render={renderAddress}
         />
       ) : null}

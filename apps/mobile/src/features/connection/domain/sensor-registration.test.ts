@@ -165,6 +165,18 @@ describe("typedAddress", () => {
     expect(typedAddress("e4f5a0b1c2d3", "A0:B1:C2:D3")).toBe("holds");
   });
 
+  it("takes either spelling in any letter case", () => {
+    expect(typedAddress("a0:b1:c2:d3:e4:f5", "a0b1c2d3")).toBe("holds");
+    expect(typedAddress("A0B1C2D3E4F5", "a0b1c2d3")).toBe("holds");
+  });
+
+  it("is incomplete for six bytes joined any other way", () => {
+    expect(typedAddress("A0 B1 C2 D3 E4 F5", "a0b1c2d3")).toBe("incomplete");
+    expect(typedAddress("A0B-1C2D3E4F5", "a0b1c2d3")).toBe("incomplete");
+    expect(typedAddress("A0-B1-C2-D3-E4-F5", "a0b1c2d3")).toBe("incomplete");
+    expect(typedAddress("A0:B1C2:D3:E4:F5", "a0b1c2d3")).toBe("incomplete");
+  });
+
   it("names another unit when the four bytes sit in the middle or nowhere", () => {
     expect(typedAddress("E4:A0:B1:C2:D3:F5", "a0b1c2d3")).toBe("otherUnit");
     expect(typedAddress("11:22:33:44:55:66", "a0b1c2d3")).toBe("otherUnit");

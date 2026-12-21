@@ -27,7 +27,10 @@ const zRegisterRefusal = z.discriminatedUnion("code", [
   }),
 ]);
 
-/** A refusal reads as the phone's own sentence for its code; no answer at all means offline. */
+/**
+ * A refusal reads as the phone's own sentence for its code, and one without a code as the form's
+ * own, since the server could only say it in English. No answer at all means offline.
+ */
 function refusalSentence(error: unknown, t: Translate): string {
   const apiError = getOpenAPIError(error);
   if (apiError === undefined) {
@@ -41,7 +44,7 @@ function refusalSentence(error: unknown, t: Translate): string {
     return t(`connection:registerSensor.refusal.${refusal.data.code}`, refusal.data.details);
   }
 
-  return apiError.message || t("common:errorGeneric");
+  return t("connection:registerSensor.failed");
 }
 
 /**

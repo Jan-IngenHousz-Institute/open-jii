@@ -123,16 +123,19 @@ describe("useRegisterSensor", () => {
     expect(onRegistered).not.toHaveBeenCalled();
   });
 
-  it("falls back to the server's message for a refusal without a register reason code", async () => {
+  it("words a refusal without a reason code itself, never in the server's English", async () => {
     mocks.register.mockRejectedValue(
-      Object.assign(new ORPCError("FORBIDDEN", { message: "Not a member of that organization" }), {
-        status: 403,
-      }),
+      Object.assign(
+        new ORPCError("BAD_REQUEST", {
+          message: "Only letters, numbers, and _ . , @ / : # = [ ] - are allowed",
+        }),
+        { status: 400 },
+      ),
     );
     const { result } = renderHook(() => useRegisterSensor(), { wrapper });
 
     act(() => result.current.register(BODY, vi.fn()));
 
-    await waitFor(() => expect(result.current.refusal).toBe("Not a member of that organization"));
+    await waitFor(() => expect(result.current.refusal).toBe("connection:registerSensor.failed"));
   });
 });

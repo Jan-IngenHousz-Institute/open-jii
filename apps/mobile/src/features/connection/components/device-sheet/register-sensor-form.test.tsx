@@ -183,6 +183,36 @@ describe("RegisterSensorForm", () => {
       expect(screen.queryByText(/registerSensor.addressOtherUnit/)).toBeNull();
     });
 
+    it.each(["A0 B1 C2 D3 E4 F5", "A0B-1C2D3E4F5"])(
+      "keeps Register off for six bytes spelled %j, which the contract refuses or the hint does not ask for",
+      async (spelled) => {
+        renderForm(OVER_USB);
+
+        typeAddress(spelled);
+        pressRegister();
+
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(mocks.register).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["A0:B1:C2:D3:E4:F5", "a0b1c2d3e4f5"])(
+      "registers six pairs spelled %j as typed",
+      async (spelled) => {
+        renderForm(OVER_USB);
+
+        typeAddress(spelled);
+        pressRegister();
+
+        await vi.waitFor(() =>
+          expect(mocks.register).toHaveBeenCalledWith(
+            expect.objectContaining({ serialNumber: spelled }),
+            expect.any(Function),
+          ),
+        );
+      },
+    );
+
     it("refuses a full address that does not hold the reported bytes at either end", async () => {
       renderForm(OVER_USB);
 

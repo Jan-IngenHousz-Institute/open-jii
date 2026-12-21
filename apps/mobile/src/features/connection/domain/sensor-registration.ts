@@ -80,10 +80,17 @@ export function sensorRegistration(
 
 export type TypedAddress = "incomplete" | "otherUnit" | "holds";
 
-/** A typed address counts once it is six bytes, and only when it holds the four bytes reported. */
+// Six hexadecimal pairs, all joined by colons or with no separator at all.
+const ADDRESS_SPELLING = /^(?:[0-9a-f]{2}(?::[0-9a-f]{2}){5}|[0-9a-f]{12})$/i;
+
+/**
+ * A typed address counts once it is spelled as six hexadecimal pairs, and only when it holds the
+ * four bytes reported.
+ */
 export function typedAddress(typed: string, addressPart: string): TypedAddress {
-  if (!isMultispeqAddress(typed)) {
+  const address = typed.trim();
+  if (!ADDRESS_SPELLING.test(address)) {
     return "incomplete";
   }
-  return multispeqAddressHolds(typed, addressPart) ? "holds" : "otherUnit";
+  return multispeqAddressHolds(address, addressPart) ? "holds" : "otherUnit";
 }
