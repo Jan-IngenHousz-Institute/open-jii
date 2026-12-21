@@ -165,17 +165,84 @@ describe("RorOrganizationsService", () => {
       expect(result.error.code).toBe("ROR_UNAVAILABLE");
     });
 
-    it("logs a failed search without the text that was searched for", async () => {
-      const error = vi.spyOn(Logger.prototype, "error");
-      nock(ROR).get(SEARCH_PATH).query(true).reply(502);
+    describe("its logs", () => {
+      const TERM = "Nyankpala";
+      const SEARCHED = `${TERM} Farmers' Research Group`;
+      const ECHO = `parse_exception: Encountered "${SEARCHED.toLowerCase()}"`;
 
-      await service.search("Nyankpala Farmers' Research Group");
+      /** Every object passed to the logger, at any level, during `act`. */
+      async function logged(act: () => Promise<unknown>): Promise<string> {
+        const levels = ["log", "warn", "error", "debug", "verbose", "fatal"] as const;
+        const spies = levels.map((level) => vi.spyOn(Logger.prototype, level));
+        await act();
+        return JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+      }
 
-      const failed = error.mock.calls.find(
-        ([entry]) => (entry as { msg?: string }).msg === "ROR search failed",
+      it.each([
+        [
+          "a 400 with a message",
+          () =>
+            nock(ROR)
+              .get(SEARCH_PATH)
+              .query(true)
+              .reply(400, { message: ECHO, errors: [ECHO] }),
+        ],
+        [
+          "a 200 with errors",
+          () =>
+            nock(ROR)
+              .get(SEARCH_PATH)
+              .query(true)
+              .reply(200, { errors: [ECHO] }),
+        ],
+        [
+          "a 502 with a message",
+          () => nock(ROR).get(SEARCH_PATH).query(true).reply(502, { message: ECHO }),
+        ],
+        ["a network error", () => nock(ROR).get(SEARCH_PATH).query(true).replyWithError(ECHO)],
+      ])(
+        "logs %s with the status and the error code, never the text searched for",
+        async (_, stub) => {
+          stub();
+
+          const lines = await logged(() => service.search(SEARCHED));
+
+          expect(lines).toMatch(/searchRor/);
+          expect(lines).not.toMatch(new RegExp(TERM, "i"));
+        },
       );
-      expect(failed).toBeDefined();
-      expect(JSON.stringify(failed)).not.toMatch(/nyankpala/i);
+
+      it("logs the status and code of a failed search", async () => {
+        nock(ROR).get(SEARCH_PATH).query(true).reply(502, { message: ECHO });
+        const error = vi.spyOn(Logger.prototype, "error");
+
+        await service.search(SEARCHED);
+
+        expect(error).toHaveBeenCalledWith({
+          msg: "ROR search failed",
+          operation: "searchRor",
+          rorStatus: 502,
+          error: "ERR_BAD_RESPONSE",
+        });
+      });
+
+      it("logs a failing cache with the key's kind, never the text searched for", async () => {
+        const cache = testApp.module.get<Cache>(ROR_CACHE);
+        vi.spyOn(cache, "get").mockRejectedValue(new Error(`no entry for ror-search:${TERM}`));
+        vi.spyOn(cache, "set").mockRejectedValue(new Error(`cannot store ror-search:${TERM}`));
+        nock(ROR)
+          .get(SEARCH_PATH)
+          .query(true)
+          .reply(200, { items: [record()] });
+        const warn = vi.spyOn(Logger.prototype, "warn");
+
+        const lines = await logged(() => service.search(SEARCHED));
+
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ msg: "Cache write failed", key: "ror-search:" }),
+        );
+        expect(lines).not.toMatch(new RegExp(TERM, "i"));
+      });
     });
 
     it("treats a timeout as unreachable", async () => {

@@ -7,10 +7,20 @@ import {
   createUserProfileResponse,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import {
+  act,
+  createTestQueryClient,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@/test/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { SetAffiliationFromRorBody } from "@repo/api/domains/user/user.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { ProfileInformationCard } from "./profile-information-card";
 
@@ -38,6 +48,17 @@ const UNREACHABLE = {
   },
 };
 
+const AFFILIATION_CHANGED = {
+  status: 409,
+  body: {
+    defined: false,
+    code: "CONFLICT",
+    status: 409,
+    message: "The affiliation was changed since this pick started, so it was not saved",
+    data: { code: "AFFILIATION_CHANGED" },
+  },
+};
+
 const USE_TYPED = "settings.ProfileInformationCard.affiliationUseTyped";
 const UNAVAILABLE = "settings.ProfileInformationCard.affiliationUnreachable";
 const LABEL = "settings.ProfileInformationCard.affiliationLabel";
@@ -51,7 +72,7 @@ function Page({ readOnly }: { readOnly: boolean }) {
   const saveFields = async (fields: Parameters<typeof save.mutateAsync>[0]) => {
     await save.mutateAsync(fields);
   };
-  const pick = async (body: { rorId: string; shownName: string }) => {
+  const pick = async (body: SetAffiliationFromRorBody) => {
     await setFromRor.mutateAsync(body);
   };
   return (
@@ -82,10 +103,11 @@ async function renderField({
   const pick = server.mount(contract.users.setAffiliationFromRor, {
     body: { affiliation: NAME, affiliationRor: "00cb23x68" },
   });
-  const { container } = render(<Page readOnly={readOnly} />);
+  const queryClient = createTestQueryClient();
+  const { container } = render(<Page readOnly={readOnly} />, { queryClient });
   const field = within(container);
   await field.findByText(new RegExp(LABEL));
-  return { field, container, profileSave, pick, user: userEvent.setup() };
+  return { field, container, profileSave, pick, queryClient, user: userEvent.setup() };
 }
 
 type Rendered = Awaited<ReturnType<typeof renderField>>;
@@ -203,8 +225,104 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     );
 
     await waitFor(() => expect(rendered.pick.callCount).toBe(1));
-    expect(rendered.pick.body).toEqual({ rorId: "00cb23x68", shownName: NAME });
+    expect(rendered.pick.body).toEqual({
+      rorId: "00cb23x68",
+      shownName: NAME,
+      expectedAffiliation: STORED,
+      expectedAffiliationRor: null,
+    });
     expect(rendered.profileSave.callCount).toBe(0);
+    await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
+  });
+
+  it("sends the stored identifier with the affiliation it was saved with", async () => {
+    offer();
+    const rendered = await renderField({ value: "Kwame Nkrumah University", rorId: "02ykdz073" });
+
+    await openAndType(rendered, "kwame nkr");
+    await rendered.user.click(
+      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+    );
+
+    await waitFor(() => expect(rendered.pick.callCount).toBe(1));
+    expect(rendered.pick.body).toMatchObject({
+      expectedAffiliation: "Kwame Nkrumah University",
+      expectedAffiliationRor: "02ykdz073",
+    });
+  });
+
+  it("sends what the editor opened on, not an affiliation the profile showed after", async () => {
+    offer();
+    const rendered = await renderField();
+    await openAndType(rendered, "kwame nkr");
+    const row = await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND);
+
+    // An import in another tab, which the page's next read of the profile shows.
+    server.mount(contract.users.getUserProfile, {
+      body: profile("Wageningen University & Research", "04qw24q55"),
+    });
+    await act(() => rendered.queryClient.invalidateQueries());
+    await rendered.user.click(row);
+
+    await waitFor(() => expect(rendered.pick.callCount).toBe(1));
+    expect(rendered.pick.body).toMatchObject({
+      expectedAffiliation: STORED,
+      expectedAffiliationRor: null,
+    });
+  });
+
+  it("says the affiliation changed elsewhere, and stays open with what was typed", async () => {
+    offer();
+    const rendered = await renderField();
+    server.mount(contract.users.setAffiliationFromRor, AFFILIATION_CHANGED);
+
+    await openAndType(rendered, "kwame nkr");
+    await rendered.user.click(
+      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+    );
+
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith({
+        description: "settings.saveConflict",
+        variant: "destructive",
+      }),
+    );
+    await waitFor(() => expect(box(rendered)).toBeEnabled());
+    expect(box(rendered)).toHaveValue("kwame nkr");
+  });
+
+  it("after a pick refused as changed elsewhere, picks again against the affiliation read since", async () => {
+    offer();
+    const rendered = await renderField();
+    server.mount(contract.users.setAffiliationFromRor, AFFILIATION_CHANGED);
+    // What the refused pick's refetch of the profile answers.
+    server.mount(contract.users.getUserProfile, {
+      body: profile("Wageningen University & Research", "04qw24q55"),
+    });
+    await openAndType(rendered, "kwame nkr");
+    await rendered.user.click(
+      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith({
+        description: "settings.saveConflict",
+        variant: "destructive",
+      }),
+    );
+    await waitFor(() => expect(box(rendered)).toBeEnabled());
+
+    const second = server.mount(contract.users.setAffiliationFromRor, {
+      body: { affiliation: NAME, affiliationRor: "00cb23x68" },
+    });
+    await rendered.user.click(
+      await within(dropdown()).findByRole("button", { name: new RegExp(NAME) }, FIND),
+    );
+
+    await waitFor(() => expect(second.callCount).toBe(1));
+    expect(second.body).toMatchObject({
+      expectedAffiliation: "Wageningen University & Research",
+      expectedAffiliationRor: "04qw24q55",
+    });
     await waitFor(() => expect(rendered.field.queryByRole("textbox")).toBeNull());
   });
 

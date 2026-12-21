@@ -15,7 +15,12 @@ const failure = (status: number, code: string, appCode: string) => ({
 });
 
 const NAME = "Kwame Nkrumah University of Science and Technology";
-const body = { rorId: "00cb23x68", shownName: NAME };
+const body = {
+  rorId: "00cb23x68",
+  shownName: NAME,
+  expectedAffiliation: "Typed by hand",
+  expectedAffiliationRor: null,
+};
 
 /** A cached query kept past the test client's zero retention, so its invalidation is seen. */
 function seeded(key: readonly unknown[], data: unknown) {
@@ -53,6 +58,11 @@ describe("useSetAffiliationFromRor", () => {
       "settings.ProfileInformationCard.affiliationPickChanged",
     ],
     [
+      "the affiliation was saved elsewhere since the editor opened",
+      failure(409, "CONFLICT", "AFFILIATION_CHANGED"),
+      "settings.saveConflict",
+    ],
+    [
       "anything else failed",
       { status: 500, body: {} },
       "settings.ProfileInformationCard.affiliationPickFailed",
@@ -83,6 +93,20 @@ describe("useSetAffiliationFromRor", () => {
     await expect(result.current.mutateAsync(body)).rejects.toBeTruthy();
 
     await waitFor(() => expect(queryClient.getQueryState(searchKey)?.isInvalidated).toBe(true));
+  });
+
+  it("refreshes the profile after the affiliation was saved elsewhere", async () => {
+    server.mount(
+      contract.users.setAffiliationFromRor,
+      failure(409, "CONFLICT", "AFFILIATION_CHANGED"),
+    );
+    const profileKey = orpc.users.getUserProfile.queryKey({ input: { id: "user-1" } });
+    const queryClient = seeded(profileKey, createUserProfileResponse());
+
+    const { result } = renderHook(() => useSetAffiliationFromRor(), { queryClient });
+    await expect(result.current.mutateAsync(body)).rejects.toBeTruthy();
+
+    await waitFor(() => expect(queryClient.getQueryState(profileKey)?.isInvalidated).toBe(true));
   });
 
   it("leaves the list alone after any other failure", async () => {

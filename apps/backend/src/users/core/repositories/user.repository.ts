@@ -118,6 +118,11 @@ function rorKeptWhileAffiliationUnchanged(newAffiliation: string | null) {
   >`CASE WHEN ${profiles.affiliation} IS NOT DISTINCT FROM ${newAffiliation}::varchar THEN ${profiles.affiliationRor} ELSE NULL END`;
 }
 
+/** Whether a column still holds the value an edit started from, null matching null. */
+function stillHolds(column: AnyColumn, startedFrom: string | null) {
+  return startedFrom === null ? isNull(column) : eq(column, startedFrom);
+}
+
 @Injectable()
 export class UserRepository {
   constructor(
@@ -841,7 +846,8 @@ export class UserRepository {
       // The org name is set once at registration, not synced here. A deleted profile is not
       // matched, so a save that waited on the deletion's row lock cannot write over the scrub.
       // A list sent with the list its edit started from is written only while that is still
-      // the stored one, order included.
+      // the stored one, order included, and a pick only while the affiliation and identifier it
+      // started from are.
       const affiliationRor =
         fields.affiliation !== undefined && trustedRor === undefined
           ? { affiliationRor: rorKeptWhileAffiliationUnchanged(fields.affiliation) }
@@ -860,11 +866,13 @@ export class UserRepository {
             fields.links !== undefined && expectedLinks !== undefined
               ? eq(profiles.links, expectedLinks)
               : undefined,
+            picked ? stillHolds(profiles.affiliation, picked.expectedAffiliation) : undefined,
+            picked ? stillHolds(profiles.affiliationRor, picked.expectedAffiliationRor) : undefined,
           ),
         )
         .returning({ userId: profiles.userId });
       if (updated.length === 0) {
-        // Read again here, after the update waited on any lock, to say which of the two it was.
+        // Read again here, after the update waited on any lock, to say which it was.
         const current = await tx
           .select({ deletedAt: profiles.deletedAt, activated: profiles.activated })
           .from(profiles)
@@ -877,6 +885,12 @@ export class UserRepository {
         }
         if (picked && current[0].activated !== true) {
           throw AppError.forbidden("A deactivated profile cannot change its affiliation");
+        }
+        if (picked) {
+          throw AppError.conflict(
+            "The affiliation was changed since this pick started, so it was not saved",
+            ErrorCodes.AFFILIATION_CHANGED,
+          );
         }
         throw AppError.conflict(
           "The list was changed since this edit started, so the change was not saved",

@@ -101,9 +101,14 @@ export interface OrcidImport {
   affiliationRor?: string | null;
 }
 
-/** A ROR pick: the identifier of the record the affiliation text was just read from. */
+/**
+ * A ROR pick: the identifier of the record the affiliation text was just read from, and the
+ * affiliation and identifier stored when the pick started, which must still be stored.
+ */
 export interface RorPick {
   rorId: string;
+  expectedAffiliation: string | null;
+  expectedAffiliationRor: string | null;
 }
 
 /** A write whose values the backend read itself, which may set columns a save body cannot. */

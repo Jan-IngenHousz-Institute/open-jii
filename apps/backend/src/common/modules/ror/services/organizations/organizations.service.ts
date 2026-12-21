@@ -49,6 +49,22 @@ export function rorSearchQuery(text: string): string {
   return PREFIX_WORD.test(lastWord) ? `${escaped} ${lastWord}*` : escaped;
 }
 
+/**
+ * What a failed call to ROR is logged with. A search's text, and ROR's own error text that
+ * can repeat it, stay out of every log line.
+ */
+function describe(error: unknown): { rorStatus?: number; error: string } {
+  if (isAxiosError(error)) {
+    return { rorStatus: error.response?.status, error: error.code ?? "AxiosError" };
+  }
+  return { error: error instanceof Error ? error.name : "Unknown error" };
+}
+
+/** A cache key's kind, without the search text or identifier after it. */
+function keyKind(key: string): string {
+  return key.slice(0, key.indexOf(":") + 1);
+}
+
 /** A record ROR does not know is cached as `null`, so a 404 is an answer and not a failure. */
 interface CachedRecord {
   record: RorRecord | null;
@@ -89,7 +105,7 @@ export class RorOrganizationsService {
     }
 
     let items: RorRecordPayload[] = [];
-    let refusal: string | undefined;
+    let refusal: { rorStatus?: number; error: string } | undefined;
     try {
       const response = await this.httpService.axiosRef.get<RorSearchPayload>(ROR_API, {
         params: { query: rorSearchQuery(query) },
@@ -98,7 +114,7 @@ export class RorOrganizationsService {
       });
       // ROR answers a query it cannot parse with 200 and `errors` in place of `items`.
       if (response.data.errors && !response.data.items) {
-        refusal = JSON.stringify(response.data.errors);
+        refusal = { rorStatus: response.status, error: "ErrorsInAnswer" };
       } else {
         // Only what ROR marks active: a missing status is not taken as active.
         items = (response.data.items ?? [])
@@ -110,23 +126,18 @@ export class RorOrganizationsService {
         return failure(this.pause(error));
       }
       if (!(isAxiosError(error) && error.response?.status === 400)) {
-        this.logger.error({
-          msg: "ROR search failed",
-          operation: "searchRor",
-          error: getAxiosErrorMessage(error),
-        });
+        this.logger.error({ msg: "ROR search failed", operation: "searchRor", ...describe(error) });
         await this.writeCache(`${SEARCH_FAILED_PREFIX}${query}`, true, FAILURE_TTL_MS);
         return failure(this.unavailable());
       }
-      refusal = getAxiosErrorMessage(error);
+      refusal = describe(error);
     }
 
     if (refusal !== undefined) {
       this.logger.warn({
         msg: "ROR refused a search, answering it as no results",
         operation: "searchRor",
-        query,
-        error: refusal,
+        ...refusal,
       });
       await this.writeCache(`${SEARCH_PREFIX}${query}`, [], SEARCH_TTL_MS);
       return success([]);
@@ -233,7 +244,11 @@ export class RorOrganizationsService {
     try {
       return (await this.cache.get<T>(key)) ?? undefined;
     } catch (error) {
-      this.logger.warn({ msg: "Cache read failed, treating as miss", key, error });
+      this.logger.warn({
+        msg: "Cache read failed, treating as miss",
+        key: keyKind(key),
+        error: describe(error).error,
+      });
       return undefined;
     }
   }
@@ -242,7 +257,11 @@ export class RorOrganizationsService {
     try {
       await this.cache.set(key, value, ttlMs);
     } catch (error) {
-      this.logger.warn({ msg: "Cache write failed", key, error });
+      this.logger.warn({
+        msg: "Cache write failed",
+        key: keyKind(key),
+        error: describe(error).error,
+      });
     }
   }
 }

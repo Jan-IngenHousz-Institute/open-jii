@@ -2,8 +2,10 @@
 
 import { rorPickerRow } from "@/components/organizations/organization-ror-card";
 import { PickerDropdown, PickerExtraRow } from "@/components/people/picking/picker-dropdown";
+import { isAffiliationChanged } from "@/hooks/organization/ror-error";
 import { useRorSearch } from "@/hooks/organization/useRorSearch/useRorSearch";
 import { Pencil } from "lucide-react";
+import { useState } from "react";
 
 import type { RorSearchItem } from "@repo/api/domains/organization/organization.schema";
 import type { SetAffiliationFromRorBody } from "@repo/api/domains/user/user.schema";
@@ -19,7 +21,9 @@ const SEARCH_PAUSE_MS = 500;
 type ProfileAffiliationSuggestionsProps = FieldSuggestions & {
   /** The affiliation as saved, which the typed row is not offered for. */
   stored: string | null;
-  /** Saves a ROR record, with the name the list showed for it. */
+  /** The ROR identifier saved with it. */
+  storedRor: string | null;
+  /** Saves a ROR record, with the name the list showed for it and what the editor opened on. */
   onPick: (pick: SetAffiliationFromRorBody) => Promise<void>;
 };
 
@@ -33,6 +37,7 @@ export function ProfileAffiliationSuggestions({
   finish,
   isPending,
   stored,
+  storedRor,
   onPick,
 }: ProfileAffiliationSuggestionsProps) {
   const { t } = useTranslation("account");
@@ -41,13 +46,30 @@ export function ProfileAffiliationSuggestions({
   const search = useRorSearch(hasTyped ? text : "", SEARCH_PAUSE_MS);
   const typed = text.trim();
   const saved = stored?.trim() ? stored : null;
+  // Mounted with the editor, so a pick is refused if the affiliation was saved elsewhere since.
+  const [startedFrom, setStartedFrom] = useState({
+    expectedAffiliation: stored,
+    expectedAffiliationRor: storedRor,
+  });
+  // Only a pick refused for that, which the person was told about, moves it to what the
+  // profile reads after; any other refetch leaves it.
+  const [refusedAsChanged, setRefusedAsChanged] = useState(false);
+  if (
+    refusedAsChanged &&
+    (startedFrom.expectedAffiliation !== stored || startedFrom.expectedAffiliationRor !== storedRor)
+  ) {
+    setStartedFrom({ expectedAffiliation: stored, expectedAffiliationRor: storedRor });
+    setRefusedAsChanged(false);
+  }
 
   const pick = async (record: RorSearchItem) => {
     if (isPending) return;
+    setRefusedAsChanged(false);
     try {
-      await onPick({ rorId: record.rorId, shownName: record.name });
-    } catch {
+      await onPick({ rorId: record.rorId, shownName: record.name, ...startedFrom });
+    } catch (error) {
       // The pick's own toast says why; the editor stays open with what was typed.
+      setRefusedAsChanged(isAffiliationChanged(error));
       return;
     }
     finish();

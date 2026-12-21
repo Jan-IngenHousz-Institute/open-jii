@@ -15,7 +15,7 @@ import { SaveUserProfileService } from "../../services/save-user-profile/save-us
 /**
  * Sets the caller's affiliation from a ROR record. The name and identifier come from the
  * backend's own read, never from the caller; `shownName` only refuses a write of a name the
- * caller did not see.
+ * caller did not see, and the `expected…` pair one over an affiliation saved since the pick began.
  */
 @Injectable()
 export class SetAffiliationFromRorUseCase {
@@ -31,7 +31,7 @@ export class SetAffiliationFromRorUseCase {
     userId: string,
     body: SetAffiliationFromRorBody,
   ): Promise<Result<SetAffiliationFromRorResponse>> {
-    const { rorId, shownName } = body;
+    const { rorId, shownName, expectedAffiliation, expectedAffiliationRor } = body;
 
     const record = await this.rorPort.getOrganization(rorId);
     if (record.isFailure()) {
@@ -60,7 +60,11 @@ export class SetAffiliationFromRorUseCase {
       );
     }
 
-    const saved = await this.saveUserProfile.save(userId, { affiliation: name }, { rorId });
+    const saved = await this.saveUserProfile.save(
+      userId,
+      { affiliation: name },
+      { rorId, expectedAffiliation, expectedAffiliationRor },
+    );
     if (saved.isFailure()) {
       return saved;
     }

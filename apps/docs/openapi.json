@@ -40262,11 +40262,37 @@
                     "minLength": 1,
                     "maxLength": 1000,
                     "description": "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different"
+                  },
+                  "expectedAffiliation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The affiliation this pick started from; refused with 409 when the stored affiliation is different"
+                  },
+                  "expectedAffiliationRor": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ROR identifier stored with the affiliation this pick started from; refused with 409 when the stored identifier is different"
                   }
                 },
                 "required": [
                   "rorId",
-                  "shownName"
+                  "shownName",
+                  "expectedAffiliation",
+                  "expectedAffiliationRor"
                 ]
               }
             }

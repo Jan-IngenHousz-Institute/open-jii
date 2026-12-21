@@ -256,6 +256,8 @@ describe("User Schema", () => {
     const body = {
       rorId: "00cb23x68",
       shownName: "Kwame Nkrumah University of Science and Technology",
+      expectedAffiliation: "KNUST, Kumasi",
+      expectedAffiliationRor: null,
     };
 
     it("takes an identifier and the name the caller was shown", () => {
@@ -280,6 +282,22 @@ describe("User Schema", () => {
         ...body,
         shownName,
       });
+    });
+
+    it("refuses a body without the affiliation and identifier the pick started from", () => {
+      const { expectedAffiliation: _a, ...noAffiliation } = body;
+      const { expectedAffiliationRor: _r, ...noIdentifier } = body;
+      expect(zSetAffiliationFromRorBody.safeParse(noAffiliation).success).toBe(false);
+      expect(zSetAffiliationFromRorBody.safeParse(noIdentifier).success).toBe(false);
+    });
+
+    it("takes a stored affiliation the field rule would refuse, bounded only in size", () => {
+      const expected = { expectedAffiliation: "x".repeat(1000), expectedAffiliationRor: "old" };
+      expect(zSetAffiliationFromRorBody.parse({ ...body, ...expected })).toMatchObject(expected);
+      expect(
+        zSetAffiliationFromRorBody.safeParse({ ...body, expectedAffiliation: "x".repeat(1001) })
+          .success,
+      ).toBe(false);
     });
   });
 

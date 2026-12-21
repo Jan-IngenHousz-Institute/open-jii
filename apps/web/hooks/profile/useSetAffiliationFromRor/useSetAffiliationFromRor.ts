@@ -1,4 +1,8 @@
-import { isRorRecordChanged, isRorUnavailable } from "@/hooks/organization/ror-error";
+import {
+  isAffiliationChanged,
+  isRorRecordChanged,
+  isRorUnavailable,
+} from "@/hooks/organization/ror-error";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -29,7 +33,9 @@ export function useSetAffiliationFromRor() {
             ? t("settings.ProfileInformationCard.affiliationPickUnreachable")
             : changed
               ? t("settings.ProfileInformationCard.affiliationPickChanged")
-              : t("settings.ProfileInformationCard.affiliationPickFailed"),
+              : isAffiliationChanged(error)
+                ? t("settings.saveConflict")
+                : t("settings.ProfileInformationCard.affiliationPickFailed"),
           variant: "destructive",
         });
       },

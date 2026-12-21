@@ -9,3 +9,8 @@ export function isRorUnavailable(error: unknown): boolean {
 export function isRorRecordChanged(error: unknown): boolean {
   return parseApiError(error)?.code === "ROR_RECORD_CHANGED";
 }
+
+/** A pick's refusal when the affiliation was saved elsewhere since the editor opened. */
+export function isAffiliationChanged(error: unknown): boolean {
+  return parseApiError(error)?.code === "AFFILIATION_CHANGED";
+}

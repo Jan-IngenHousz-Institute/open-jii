@@ -18,7 +18,10 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
+import type {
+  CreateUserProfileBody,
+  SetAffiliationFromRorBody,
+} from "@repo/api/domains/user/user.schema";
 import { useSession } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -85,7 +88,7 @@ vi.mock("./profile-information-card", () => ({
     profile: EditableProfile;
     onSaveBio: (bio: string) => Promise<void>;
     onSaveFields: (fields: ProfileFieldsUpdate) => Promise<void>;
-    onPickAffiliation: (pick: { rorId: string; shownName: string }) => Promise<void>;
+    onPickAffiliation: (pick: SetAffiliationFromRorBody) => Promise<void>;
     isPending?: boolean;
     readOnly?: boolean;
   }) => (
@@ -115,14 +118,7 @@ vi.mock("./profile-information-card", () => ({
       <button type="button" onClick={() => onSaveBio("Updated bio").catch(saveRejected)}>
         save-bio
       </button>
-      <button
-        type="button"
-        onClick={() =>
-          onPickAffiliation({ rorId: "00cb23x68", shownName: "Kwame Nkrumah University" }).catch(
-            saveRejected,
-          )
-        }
-      >
+      <button type="button" onClick={() => onPickAffiliation(affiliationPick).catch(saveRejected)}>
         pick-affiliation
       </button>
       {Object.entries(fieldEdits).map(([field, value]) => (
@@ -137,6 +133,13 @@ vi.mock("./profile-information-card", () => ({
     </div>
   ),
 }));
+
+const affiliationPick: SetAffiliationFromRorBody = {
+  rorId: "00cb23x68",
+  shownName: "Kwame Nkrumah University",
+  expectedAffiliation: "Typed by hand",
+  expectedAffiliationRor: null,
+};
 
 const fieldEdits = {
   position: "Lab manager",
@@ -289,7 +292,7 @@ describe("<AccountSettings />", () => {
     await user.click(within(card).getByRole("button", { name: "pick-affiliation" }));
 
     await waitFor(() => expect(pick.called).toBe(true));
-    expect(pick.body).toEqual({ rorId: "00cb23x68", shownName: "Kwame Nkrumah University" });
+    expect(pick.body).toEqual(affiliationPick);
     await waitFor(() => expect(card).toHaveAttribute("data-pending", "true"));
   });
 
@@ -587,6 +590,30 @@ describe("<AccountSettings />", () => {
         await page.findByText(`settings.OrcidIdCard.lastImported:${importedDay(IMPORTED_AT)}`),
       ).toBeInTheDocument();
       expect(imported.callCount).toBe(1);
+    });
+
+    it.each([
+      [
+        "a pick",
+        "pick-affiliation",
+        () => server.mount(contract.users.setAffiliationFromRor, { delay: "infinite" }),
+      ],
+      ["a save", "save-bio", () => mountCreateProfile({ delay: "infinite" })],
+    ])("turns Import off while %s runs", async (_, button, hold) => {
+      mountGetProfile({ body: profileWithOrcid("0000-0002-1825-0097") });
+      const held = hold();
+      const user = userEvent.setup();
+      const { container } = render(<AccountSettings user={signedInUser} />);
+      const page = within(container);
+      const importButton = await page.findByRole("button", {
+        name: "settings.OrcidIdCard.importButton",
+      });
+      expect(importButton).toBeEnabled();
+
+      await user.click(page.getByRole("button", { name: button }));
+
+      await waitFor(() => expect(held.called).toBe(true));
+      await waitFor(() => expect(importButton).toBeDisabled());
     });
 
     it("follows the profile query when the iD goes away", async () => {

@@ -25,6 +25,10 @@ const appCode = (body: unknown) => (body as { data?: { code?: string } }).data?.
 const ROR_ID = "00cb23x68";
 const NAME = "Kwame Nkrumah University of Science and Technology";
 const TYPED = "Crop physiology lab, Kumasi";
+// What the editor opened on: the typed text from beforeEach, with no identifier.
+const STARTED_FROM = { expectedAffiliation: TYPED, expectedAffiliationRor: null };
+const AFTER_A_PICK = { expectedAffiliation: NAME, expectedAffiliationRor: ROR_ID };
+const EMPTY = { expectedAffiliation: null, expectedAffiliationRor: null };
 
 const RECORD: RorRecord = {
   organization: {
@@ -70,7 +74,7 @@ describe("UserController affiliation from ROR", () => {
     testApp
       .put(pickPath())
       .withAuth(id)
-      .send({ rorId: ROR_ID, shownName: NAME, ...body });
+      .send({ rorId: ROR_ID, shownName: NAME, ...STARTED_FROM, ...body });
 
   const row = async (id: string = userId) => {
     const [stored] = await testApp.database
@@ -110,7 +114,7 @@ describe("UserController affiliation from ROR", () => {
       await testApp
         .put(pickPath())
         .withoutAuth()
-        .send({ rorId: ROR_ID, shownName: NAME })
+        .send({ rorId: ROR_ID, shownName: NAME, ...STARTED_FROM })
         .expect(StatusCodes.UNAUTHORIZED);
 
       expect(read).not.toHaveBeenCalled();
@@ -140,12 +144,13 @@ describe("UserController affiliation from ROR", () => {
       expect(read).not.toHaveBeenCalled();
     });
 
-    it("answers 403 for a deactivated profile and writes nothing", async () => {
+    it("answers 403 for a deactivated profile and writes nothing, before a changed affiliation", async () => {
       offer();
       await saveProfile(userId, { activated: false });
       const before = await row();
 
       await pick().expect(StatusCodes.FORBIDDEN);
+      await pick(userId, { expectedAffiliation: "Stale" }).expect(StatusCodes.FORBIDDEN);
 
       expect(await row()).toEqual(before);
     });
@@ -171,6 +176,7 @@ describe("UserController affiliation from ROR", () => {
       const before = await row();
 
       await pick().expect(StatusCodes.NOT_FOUND);
+      await pick(userId, { expectedAffiliation: "Stale" }).expect(StatusCodes.NOT_FOUND);
 
       expect(await row()).toEqual(before);
     });
@@ -196,6 +202,59 @@ describe("UserController affiliation from ROR", () => {
       expect(appCode(res.body)).toBe("ROR_RECORD_CHANGED");
       expect(await row()).toMatchObject({ affiliation: TYPED, affiliationRor: null });
     });
+
+    it.each([
+      ["affiliation", { expectedAffiliation: "Typed before the import" }],
+      ["identifier", { expectedAffiliationRor: "04qw24q55" }],
+      ["affiliation, sent as empty", { expectedAffiliation: null }],
+    ])(
+      "answers 409 with its own code and writes nothing when the stored %s is not the one the pick started from",
+      async (_, stale) => {
+        const read = offer();
+        const before = await row();
+
+        const res: SuperTestResponse<ErrorResponse> = await pick(userId, stale).expect(
+          StatusCodes.CONFLICT,
+        );
+
+        expect(appCode(res.body)).toBe("AFFILIATION_CHANGED");
+        expect(res.body.message).toMatch(/affiliation was changed/);
+        expect(read).toHaveBeenCalledWith(ROR_ID);
+        expect(await row()).toEqual(before);
+      },
+    );
+
+    it("writes when the stored affiliation and identifier are the ones the pick started from", async () => {
+      offer();
+      await pick().expect(StatusCodes.OK);
+
+      await pick(userId, AFTER_A_PICK).expect(StatusCodes.OK);
+
+      expect(await row()).toMatchObject({ affiliation: NAME, affiliationRor: ROR_ID });
+    });
+
+    it("writes when the pick started from no affiliation and none is stored", async () => {
+      offer();
+      const otherId = await testApp.createTestUser({});
+
+      await pick(otherId, EMPTY).expect(StatusCodes.OK);
+
+      expect(await row(otherId)).toMatchObject({ affiliation: NAME, affiliationRor: ROR_ID });
+    });
+
+    it.each(["expectedAffiliation", "expectedAffiliationRor"])(
+      "refuses a body without %s, without reading ROR",
+      async (field) => {
+        const read = offer();
+        const body: Record<string, unknown> = { rorId: ROR_ID, shownName: NAME, ...STARTED_FROM };
+        delete body[field];
+
+        await testApp.put(pickPath()).withAuth(userId).send(body).expect(StatusCodes.BAD_REQUEST);
+
+        expect(read).not.toHaveBeenCalled();
+        expect(await row()).toMatchObject({ affiliation: TYPED, affiliationRor: null });
+      },
+    );
 
     it("owes the contributor record after a pick, and nudges the worker", async () => {
       offer();
@@ -223,14 +282,17 @@ describe("UserController affiliation from ROR", () => {
       offer();
       const statuses: number[] = [];
       for (let i = 0; i < 31; i++) {
-        statuses.push((await pick().set("X-Forwarded-For", ADDRESS)).status);
+        const startedFrom = i === 0 ? STARTED_FROM : AFTER_A_PICK;
+        statuses.push((await pick(userId, startedFrom).set("X-Forwarded-For", ADDRESS)).status);
       }
 
       expect(statuses.slice(0, 30)).toEqual(Array<number>(30).fill(StatusCodes.OK));
       expect(statuses[30]).toBe(StatusCodes.TOO_MANY_REQUESTS);
 
       const otherId = await testApp.createTestUser({});
-      expect((await pick(otherId).set("X-Forwarded-For", ADDRESS)).status).toBe(StatusCodes.OK);
+      expect((await pick(otherId, EMPTY).set("X-Forwarded-For", ADDRESS)).status).toBe(
+        StatusCodes.OK,
+      );
     });
   });
 
@@ -305,7 +367,10 @@ describe("UserController affiliation from ROR", () => {
       const imported = await row();
       expect(imported.orcidImportedAt).not.toBeNull();
 
-      await pick().expect(StatusCodes.OK);
+      await pick(userId, {
+        expectedAffiliation: ORCID_RECORD.affiliation,
+        expectedAffiliationRor: ORCID_RECORD.affiliationRor,
+      }).expect(StatusCodes.OK);
 
       expect(await row()).toEqual({
         affiliation: NAME,

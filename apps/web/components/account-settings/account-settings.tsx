@@ -105,7 +105,8 @@ function AccountSettingsContent({
       toast({ description: t("settings.saved") });
     },
   });
-  // Its own toasts; the pick shares the save's pending state, so no other editor saves meanwhile.
+  // Its own toasts; the pick shares the save's pending state, so no other editor saves and no
+  // ORCID import starts meanwhile.
   const { mutateAsync: setAffiliationFromRor, isPending: isPicking } = useSetAffiliationFromRor();
   const isSaving = isPending || isPicking;
 
@@ -185,7 +186,12 @@ function AccountSettingsContent({
         readOnly={readOnly}
       />
       <MemberOfCard readOnly={readOnly} />
-      <OrcidIdCard orcidId={orcidId} orcidImportedAt={orcidImportedAt} profile={savedProfile} />
+      <OrcidIdCard
+        orcidId={orcidId}
+        orcidImportedAt={orcidImportedAt}
+        profile={savedProfile}
+        isPending={isSaving}
+      />
       <NewsletterSubscriptionCard />
       <DangerZoneCard profile={profile} userId={userId} />
     </div>

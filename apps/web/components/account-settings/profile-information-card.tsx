@@ -101,6 +101,7 @@ export function ProfileInformationCard({
             <ProfileAffiliationSuggestions
               {...editor}
               stored={profile.affiliation}
+              storedRor={profile.affiliationRor}
               onPick={onPickAffiliation}
             />
           )}
