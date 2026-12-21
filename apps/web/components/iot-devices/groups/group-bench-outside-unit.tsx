@@ -95,21 +95,23 @@ export function GroupBenchOutsideUnit({
     }
 
     if (onPort.kind === "registered") {
+      const { device } = onPort;
+
+      function handleAddToGroup() {
+        addRegistered(device);
+      }
+
       return (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">
-            {t("iot.groups.bench.unit.outsideGroup", {
-              name: resolveDeviceLabel(onPort.device, t),
-            })}
+            {t("iot.groups.bench.unit.outsideGroup", { name: resolveDeviceLabel(device, t) })}
           </p>
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={addMembers.isPending}
-            onClick={() => {
-              addToGroup(onPort.device.id);
-            }}
+            onClick={handleAddToGroup}
           >
             <UserPlus className="mr-2 size-4" aria-hidden />
             {t("iot.groups.bench.unit.addToGroup")}
