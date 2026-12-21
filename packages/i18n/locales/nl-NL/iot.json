@@ -813,7 +813,10 @@
         "unit": {
           "fromDevice": "Gemeld door het apparaat:",
           "identifying": "Het exemplaar op deze poort wordt herkend.",
-          "failed": "Deze poort kon niet worden geopend.",
+          "failed": {
+            "portInUse": "Een ander programma gebruikt deze poort. Sluit een eventuele seriële monitor en verbind het exemplaar opnieuw.",
+            "openFailed": "Deze poort kon niet worden geopend."
+          },
           "noSerial": "Dit exemplaar meldt geen serienummer en wordt dus aan geen lid gekoppeld.",
           "duplicate": "Een ander exemplaar op deze computer meldt al {{serial}}, dus dit exemplaar wordt niet gekoppeld.",
           "fits_one": "De vier bytes {{reported}} passen bij dit apparaat. Bevestig dat het dit exemplaar is.",

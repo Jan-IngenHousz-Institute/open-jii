@@ -212,6 +212,27 @@ describe("GroupBenchContent", () => {
     expect(unitsCard().getByText("iot.groups.bench.unit.noSerial")).toBeInTheDocument();
   });
 
+  it("says on its own row why a port would not open", async () => {
+    mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
+    const busy: BenchUnit = {
+      ...unit("minipar", undefined),
+      state: { kind: "failed", reason: "portInUse", message: "in use" },
+    };
+    const lost: BenchUnit = {
+      ...unit("minipar", undefined),
+      state: { kind: "failed", reason: "openFailed", message: "The device has been lost." },
+    };
+    bench.units = [busy, lost];
+
+    render(<GroupBenchContent />);
+
+    await rowOf("PAR 1");
+    const [busyRow, lostRow] = unitsCard().getAllByRole("alert");
+    expect(busyRow).toHaveTextContent(/^iot\.groups\.bench\.unit\.failed\.portInUse$/);
+    expect(lostRow).toHaveTextContent("iot.groups.bench.unit.failed.openFailed");
+    expect(lostRow).toHaveTextContent("The device has been lost.");
+  });
+
   it("shows text a unit reported as reported, labeled as coming from the device", async () => {
     mountGroup([createDeviceGroupMember({ name: "Board", deviceType: "generic" })]);
     bench.units = [unit("generic", undefined)];

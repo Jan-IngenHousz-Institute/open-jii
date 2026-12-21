@@ -67,8 +67,10 @@ export function GroupBenchUnitRow({
       case "failed":
         return (
           <p role="alert" className="text-destructive text-sm">
-            {t("iot.groups.bench.unit.failed")}
-            <ApiErrorDetail error={{ kind: "message", text: match.message }} />
+            {t(`iot.groups.bench.unit.failed.${match.reason}`)}
+            {match.reason === "openFailed" && (
+              <ApiErrorDetail error={{ kind: "message", text: match.message }} />
+            )}
           </p>
         );
       case "noSerial":

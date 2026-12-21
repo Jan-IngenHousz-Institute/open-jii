@@ -11,7 +11,11 @@ import {
   identifyDevice,
   readSerialOverInfo,
 } from "@repo/iot";
-import { WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
+import {
+  SerialPortInUseError,
+  WebBluetoothAdapter,
+  WebSerialAdapter,
+} from "@repo/iot/transport/web";
 import type { BluetoothDevice, SerialPort } from "@repo/iot/transport/web";
 
 export type BenchLink = "usb" | "bluetooth";
@@ -26,7 +30,8 @@ export type BenchSource =
 
 export type BenchUnitState =
   | { kind: "identifying" }
-  | { kind: "failed"; message: string }
+  // A refusal the transport names by its code, or the driver's or browser's own words.
+  | { kind: "failed"; reason: BenchFailure; message: string }
   | {
       kind: "connected";
       family: SensorFamily;
@@ -36,6 +41,8 @@ export type BenchUnitState =
       driver: IDeviceDriver;
     }
   | { kind: "closed" };
+
+export type BenchFailure = "portInUse" | "openFailed";
 
 export interface BenchUnit {
   id: string;
@@ -159,6 +166,7 @@ export function useIotGroupConnections() {
         await adapter?.disconnect().catch(() => undefined);
         const state: BenchUnitState = {
           kind: "failed",
+          reason: error instanceof SerialPortInUseError ? "portInUse" : "openFailed",
           message: error instanceof Error ? error.message : String(error),
         };
         updateUnit(unit.id, state);

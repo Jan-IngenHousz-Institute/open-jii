@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MockTransportAdapter } from "~/lib/iot/mock-devices";
 
 import type { SensorFamily } from "@repo/iot";
+import { SerialPortInUseError } from "@repo/iot/transport/web";
 
 import { useIotGroupConnections } from "./useIotGroupConnections";
 
@@ -19,6 +20,7 @@ vi.mock("@repo/iot/transport/web", () => ({
     connect: (port: unknown) => mockSerialConnect(port),
   },
   WebBluetoothAdapter: { requestDevice: vi.fn(), connect: vi.fn() },
+  SerialPortInUseError: class SerialPortInUseError extends Error {},
 }));
 
 vi.mock("@repo/iot", async (importOriginal) => ({
@@ -132,17 +134,29 @@ describe("useIotGroupConnections", () => {
     expect(result.current.pickError).toBeNull();
   });
 
-  it("shows a port that would not open as failed, on its own row", async () => {
+  it("shows a port another program holds as failed for that reason, on its own row", async () => {
     const busy = plug("minipar", "A4:CF:12:6B:3E:01");
     mockRequestPort.mockResolvedValueOnce(busy.port);
-    mockSerialConnect.mockRejectedValueOnce(new Error("Serial port is already in use."));
+    mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "failed", reason: "portInUse" });
+  });
+
+  it("keeps the browser's own words for any other failure to open", async () => {
+    const lost = plug("minipar", "A4:CF:12:6B:3E:01");
+    mockRequestPort.mockResolvedValueOnce(lost.port);
+    mockSerialConnect.mockRejectedValueOnce(new Error("The device has been lost."));
 
     const { result } = renderHook(() => useIotGroupConnections());
     await act(() => result.current.connect("serial"));
 
     expect(result.current.units[0]?.state).toEqual({
       kind: "failed",
-      message: "Serial port is already in use.",
+      reason: "openFailed",
+      message: "The device has been lost.",
     });
   });
 
