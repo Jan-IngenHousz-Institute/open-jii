@@ -4,9 +4,14 @@ import {
   REASON_CODES,
   isReasonCode,
   zFlashAlreadyFinishedDetails,
+  zNoDetails,
   zNoFirmwareForFamilyDetails,
   zReasonCode,
+  zReleaseFileDetails,
+  zRestartTimeoutDetails,
+  zRestartVersionMismatchDetails,
   zUnitMismatchDetails,
+  zWrongChipDetails,
 } from "./errors.ts";
 
 describe("REASON_CODES", () => {
@@ -15,10 +20,25 @@ describe("REASON_CODES", () => {
       "UNIT_MISMATCH",
       "NO_FIRMWARE_FOR_FAMILY",
       "FLASH_ALREADY_FINISHED",
+      "RELEASE_DOWNLOAD_FAILED",
+      "IMAGE_DIGEST_MISMATCH",
+      "RELEASE_LAYOUT_REFUSED",
+      "BOOTLOADER_NO_ANSWER",
+      "WRONG_CHIP",
+      "PARTITION_TABLE_MISMATCH",
+      "FLASH_WRITE_FAILED",
+      "FLASH_VERIFY_MISMATCH",
+      "RESTART_TIMEOUT",
+      "RESTART_VERSION_MISMATCH",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
     expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
+    expect(REASON_CODES.IMAGE_DIGEST_MISMATCH).toBe(zReleaseFileDetails);
+    expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
+    expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
+    expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
+    expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
   });
 });
 
