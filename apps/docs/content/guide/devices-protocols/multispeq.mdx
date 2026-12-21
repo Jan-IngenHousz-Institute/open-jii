@@ -62,8 +62,38 @@ Bluetooth Classic (BR/EDR), which the browser's Web Bluetooth API cannot reach.
 If several devices should run together, see
 [Multi-device measurements](/guide/devices-protocols/multi-device).
 
-openJII can keep a record of a MultispeQ's calibration through
-[Calibration](/guide/devices-protocols/calibration), but it cannot write MultispeQ
-coefficients to the device: an approved MultispeQ calibration stays on record
-only. For hardware-specific service, use the device manufacturer's support
-material.
+## Calibrate SPAD with the chlorophyll cards
+
+openJII writes a MultispeQ's SPAD calibration to the device through
+[Calibration](/guide/devices-protocols/calibration). You need the set of SPAD
+calibration cards, each panel printed with its SPAD value, and the MultispeQ on a
+USB cable.
+
+1. On the MultispeQ's **Calibration** tab, select **Calibrate**, pick the SPAD
+   calibration and connect the MultispeQ.
+2. If the cards came in an envelope with a serial on it, type the serial when
+   asked. It is kept with the session and nothing is looked up from it. Without
+   an envelope, select **I can't do this step**.
+3. Clamp panel 9 when asked and select **Continue**. The MultispeQ sets its gain
+   on that panel.
+4. Clamp each of the other panels in turn, 2, 3, 4, 6, 7, 8, 10, 11 and 12. For
+   each one, select **Continue**, type the SPAD value printed on the panel and
+   select **Record**. The MultispeQ then measures the panel; select **Keep**, or
+   **Take it again** if the panel moved.
+5. Review the fit. It finds the offset, scale and y-intercept that turn the
+   MultispeQ's absorbance into SPAD, and it fails when r² is below 0.97 or the
+   offset falls outside -400 to 400, saying which. Approve a fit that passed,
+   then select **Write to device**.
+
+The write sets the three coefficients and the time of the SPAD calibration, then
+reads the MultispeQ's memory back to verify them.
+
+A MultispeQ reports four bytes of its Bluetooth address as its serial. The wizard
+accepts the unit on the port when those bytes are the first four or the last four
+of the address the device is registered under. Started from a procedure's page,
+when they fit more than one registered MultispeQ, the wizard asks which device
+the unit is.
+
+Other MultispeQ calibrations, such as the LED calibration on the tool board, stay
+on record only: openJII keeps the result but does not write it to the device. For
+hardware-specific service, use the device manufacturer's support material.

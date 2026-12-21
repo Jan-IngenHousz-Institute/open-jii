@@ -125,9 +125,12 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    instrument is connected. Started from a device, the wizard also checks the
    serial number the unit reports against that device's record, and a different
    serial stops the run; a unit that reports no serial cannot be checked, so make
-   sure the right one is on the port. Started from a procedure's page, the
+   sure the right one is on the port. A MultispeQ reports four bytes of its
+   Bluetooth address, which match when they are the first four or the last four
+   of the address it is registered under. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one.
+   asks **Which device is this?** when the firmware does not report one, or when
+   a MultispeQ's four bytes fit more than one registered MultispeQ.
    An instrument that is the model a role expects but answers to another name,
    such as a reference that still carries its default name, is held on its port
    until you select **Accept for this role** or **Disconnect**. The bench never
@@ -181,9 +184,12 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
-Only MiniPAR and Ambit coefficients can be written to the device. For every
-other family, including MultispeQ, the write step says the calibration is
-approved on record only.
+MiniPAR and Ambit coefficients can be written to the device, and so can a
+MultispeQ's SPAD coefficients; [MultispeQ](/guide/devices-protocols/multispeq)
+says how to run the SPAD calibration with the chlorophyll cards. Every other
+calibration, including a MultispeQ's LED calibration on the tool board and any
+calibration of another family, is approved on record only, and the write step
+says so.
 
 ## What is in force
 
