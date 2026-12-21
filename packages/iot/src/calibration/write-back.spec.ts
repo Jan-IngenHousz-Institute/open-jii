@@ -1016,6 +1016,24 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     ]);
   });
 
+  // 1.23446 goes out as 1.2345 and prints back as 1.235: within the print's half digit of what
+  // was sent, but not of the fit's own value.
+  it("verifies a coefficient with more decimals than the wire carries against what was sent", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      { spad: { coefficients: { offset: -40, scale: 1.23446, yint: 2 } } },
+      noSleep,
+    );
+
+    expect(transport.sent).toContain("set_spad_scale+1.2345+");
+    expect(results.spad.error).toBeUndefined();
+    expect(results.spad.verified).toBe(true);
+  });
+
   it("reports the block unverified with what the memory print holds when it differs", async () => {
     const transport = multispeqConsole({
       print_memory:

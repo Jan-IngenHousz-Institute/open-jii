@@ -96,6 +96,11 @@ export interface BlockReadback {
   /** One reply every block reads its own values out of: sent once, after all the writes. */
   shared?: boolean;
   /**
+   * The value the writer put on the wire, where it rounds: the device can only hold that, so
+   * the readback is compared with it, and a disagreement names it.
+   */
+  onTheWire?: (value: number) => number;
+  /**
    * How a disagreement names what was written. It has to be the precision the wire
    * carried, or the message reads as a device fault when it is only rounding.
    */
@@ -240,13 +245,13 @@ function ambitGainWriter(command: string): CoefficientWriter {
 }
 
 /** The four decimals the SPAD coefficients go on the wire with, as the bench script rounds them. */
-const multispeqSpadOnTheWire = (value: number): string => Number(value.toFixed(4)).toString();
+const multispeqSpadOnTheWire = (value: number): number => Number(value.toFixed(4));
 
 /** `set_spad_scale+85.1235+`: read up to the "+" and stored without a word. */
 function multispeqSpadWriter(command: string): CoefficientWriter {
   return {
     kind: "scalar",
-    command: (value) => `${command}+${multispeqSpadOnTheWire(value)}+`,
+    command: (value) => `${command}+${multispeqSpadOnTheWire(value).toString()}+`,
     verify: verifySent,
     expectReply: false,
   };
@@ -381,7 +386,8 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
           command: MULTISPEQ_COMMANDS.PRINT_MEMORY,
           parse: parseMultispeqSpad,
           tolerance: MULTISPEQ_READBACK_TOLERANCE,
-          describeWritten: multispeqSpadOnTheWire,
+          onTheWire: multispeqSpadOnTheWire,
+          describeWritten: (sent) => sent.toString(),
         },
       },
     },
@@ -760,6 +766,7 @@ function checkReadback(
 
   const tolerance = readback.tolerance ?? DEFAULT_READBACK_TOLERANCE;
   const describe = readback.describeWritten ?? formatCoefficient;
+  const sent = readback.onTheWire ?? ((value: number) => value);
 
   for (const [name, value] of Object.entries(written)) {
     const held = reported[name];
@@ -768,8 +775,8 @@ function checkReadback(
       return `Device readback for "${block}" does not report "${name}"`;
     }
     if (typeof value === "number") {
-      if (typeof held !== "number" || !matchesWritten(held, value, tolerance)) {
-        return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${describe(value)}`;
+      if (typeof held !== "number" || !matchesWritten(held, sent(value), tolerance)) {
+        return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${describe(sent(value))}`;
       }
       continue;
     }
@@ -777,9 +784,9 @@ function checkReadback(
     const matches =
       Array.isArray(held) &&
       held.length >= value.length &&
-      value.every((entry, index) => matchesWritten(held[index], entry, tolerance));
+      value.every((entry, index) => matchesWritten(held[index], sent(entry), tolerance));
     if (!matches) {
-      return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${JSON.stringify(value)}`;
+      return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${JSON.stringify(value.map(sent))}`;
     }
   }
   return null;
