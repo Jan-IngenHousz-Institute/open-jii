@@ -1,0 +1,95 @@
+import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
+import { act, renderHook } from "@/test/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BootloaderUnit } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
+
+import { useBenchIdentification } from "./useBenchIdentification";
+
+const bench = vi.hoisted(() => {
+  const sessions: FakeAmbitBootloader[] = [];
+  const unit: BootloaderUnit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
+  return { sessions, unit };
+});
+
+/** The unit's ROM bootloader, one fake session per connection. */
+vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
+  const { FakeAmbitBootloader } = await import("@/test/fake-ambit-bootloader");
+
+  return {
+    EsptoolBootloader: class extends FakeAmbitBootloader {
+      constructor() {
+        super(new Uint8Array());
+        this.unit = { ...bench.unit };
+        bench.sessions.push(this);
+      }
+    },
+  };
+});
+
+const port: SerialPort = {
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+  setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
+
+function stubSerial(requestPort: () => Promise<unknown>) {
+  vi.stubGlobal("navigator", { ...navigator, serial: { requestPort, getPorts: vi.fn() } });
+}
+
+beforeEach(() => {
+  bench.sessions.length = 0;
+  bench.unit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("useBenchIdentification", () => {
+  it("identifies the unit on the chosen port and keeps the port", async () => {
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state).toEqual({
+      kind: "identified",
+      port,
+      mac: "94:a9:90:1c:2b:3d",
+    });
+    expect(bench.sessions.map((session) => session.calls)).toEqual([
+      ["identify", "leave", "close"],
+    ]);
+  });
+
+  it("leaves everything as it was when the chooser is closed", async () => {
+    stubSerial(() => Promise.reject(new Error("No port selected by the user.")));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state).toEqual({ kind: "idle" });
+    expect(result.current.isChoosingPort).toBe(false);
+    expect(bench.sessions).toEqual([]);
+  });
+
+  it("refuses a chip that is not the family's", async () => {
+    bench.unit = { chip: "ESP32-S3", mac: "dc:da:0c:11:22:33" };
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state).toEqual({
+      kind: "refused",
+      refusal: { code: "WRONG_CHIP", values: { expected: "ESP32-C3", reported: "ESP32-S3" } },
+    });
+  });
+});
