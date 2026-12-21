@@ -276,6 +276,77 @@ const AMBIT_DEFINITION = createCalibrationDefinition({
   outputSchema: { blocks: { par: { spec: { type: "number", min: 0.1, max: 10 } } } },
 });
 
+/** A MultispeQ's SPAD calibration cut down to its gain step and one card panel. */
+const SPAD_DEFINITION = createCalibrationDefinition({
+  id: DEFINITION_ID,
+  family: "multispeq",
+  captureProcedure: {
+    instruments: [{ role: "dut" }],
+    protocols: {
+      auto_blank: [{ _protocol_set_: [{ label: "gain", auto_blank: [[2, 2, 3, 100, 10000]] }] }],
+      spad: [{ _protocol_set_: [{ label: "spad", spad: [[2, 3, 6], [-1]] }] }],
+    },
+    steps: [
+      {
+        kind: "read",
+        series: "gain",
+        prompt: "Clamp panel 9 of the cards.",
+        read: [{ instrument: "dut", protocol: "auto_blank", as: "gain" }],
+      },
+      {
+        kind: "read",
+        series: "panel_2",
+        prompt: "Clamp panel 2 of the cards.",
+        read: [
+          { operator: "Enter the SPAD value printed on panel 2", as: "spad_ref", type: "number" },
+          { instrument: "dut", protocol: "spad", as: "spad" },
+        ],
+      },
+    ],
+  },
+  outputSchema: {
+    blocks: {
+      spad: { offset: { type: "number" }, scale: { type: "number" }, yint: { type: "number" } },
+    },
+  },
+});
+
+/** A MultispeQ on the port, registered by its full address, that answers every protocol it is sent. */
+function attachMultispeq() {
+  const sent: string[] = [];
+  let deliver: ((data: string) => void) | undefined;
+  const transport: ITransportAdapter = {
+    isConnected: () => true,
+    send: (payload) => {
+      sent.push(payload.trim());
+      if (payload.startsWith("[")) {
+        const measurement = '{"sample":[{"set":[{"label":"gain","data_raw":[]}]}]}';
+        setTimeout(() => deliver?.(`${measurement}0123ABCD\n`), 0);
+      }
+      return Promise.resolve();
+    },
+    onDataReceived: (callback) => {
+      deliver = callback;
+    },
+    onStatusChanged: () => undefined,
+    disconnect: () => Promise.resolve(),
+  };
+  const driver = new MultispeqDriver();
+  driver.initialize(transport);
+  mountConnections({
+    connections: [
+      {
+        id: "conn-1",
+        label: "MultispeQ",
+        family: "multispeq",
+        identity: { family: "multispeq", deviceId: "0a:1b:2c:3d", raw: {} },
+        driver,
+      },
+    ],
+  });
+  return { sent };
+}
+
 /** The same bench, checked once after the write: calibrated PAR beside the reference. */
 const DEFINITION_WITH_CHECK = createCalibrationDefinition({
   id: DEFINITION_ID,
@@ -1254,6 +1325,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(
         screen.getByRole("button", { name: "iot.calibration.capture.retry" }),
       ).toBeInTheDocument();
+    });
+
+    // The gain the unit set on panel 9 is all a SPAD run stopped between panels leaves behind.
+    it("records no run when a MultispeQ SPAD capture is stopped between the cards' panels", async () => {
+      server.mount(contract.iot.listCalibrationDefinitions, {
+        body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "multispeq" })],
+      });
+      mountProcedure(SPAD_DEFINITION);
+      const unit = attachMultispeq();
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun(),
+      });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="multispeq"
+          serialNumber="0A:1B:2C:3D:4E:5F"
+          onClose={vi.fn()}
+        />,
+      );
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await screen.findByText("iot.calibration.connect.connected");
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.continue" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.keepReading" }),
+      );
+
+      // Panel 2 waits on the operator, who stops instead of clamping it.
+      await screen.findByRole("button", { name: "iot.calibration.prompt.continue" });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+
+      expect(await screen.findByText("iot.calibration.capture.stopped")).toBeInTheDocument();
+      expect(createSpy.called).toBe(false);
+      expect(unit.sent).toHaveLength(1);
+      expect(unit.sent[0]).toContain('"auto_blank"');
     });
   });
 
