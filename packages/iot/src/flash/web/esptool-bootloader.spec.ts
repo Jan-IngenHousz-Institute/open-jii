@@ -194,6 +194,31 @@ describe("EsptoolBootloader", () => {
     expect(esptool.calls).toEqual(["loader 115200", "detect usb_reset"]);
   });
 
+  it("leaves another family's chip by that chip's watchdog, not the Ambit's RTS pulse", async () => {
+    esptool.state.chipName = "ESP32-S3";
+    const bootloader = ambit();
+
+    await bootloader.connect();
+    await bootloader.leave();
+
+    expect(esptool.calls.slice(2)).toEqual([
+      "reg 0x600080b0=0x50d83aa1",
+      "reg 0x6000809c=0x7d0",
+      "reg 0x60008098=0xd0000102",
+      "reg 0x600080b0=0x0",
+    ]);
+  });
+
+  it("leaves a chip with no known watchdog by the family's RTS pulse", async () => {
+    esptool.state.chipName = "ESP32";
+    const bootloader = ambit();
+
+    await bootloader.connect();
+    await bootloader.leave();
+
+    expect(esptool.calls.slice(2)).toEqual(["custom-reset R1|W100|R0"]);
+  });
+
   it("runs an Ambyte's stub at its baud rate and leaves through the watchdog", async () => {
     esptool.state.chipName = "ESP32-S3";
     const bootloader = new EsptoolBootloader(usbJtagPort(), FLASH_FAMILY_SPECS.ambyte);

@@ -49,6 +49,9 @@ const SWD_AUTO_FEED = 0x80000000;
 // Enable, system reset on stage 0 after 2000 slow clock ticks.
 const WDT_SYSTEM_RESET = ((1 << 31) | (5 << 28) | (1 << 8) | 2) >>> 0;
 
+const hasWatchdogRegisters = (chip: string): chip is FlashChip =>
+  Object.hasOwn(WATCHDOG_REGISTERS, chip);
+
 const ENTRY_MODE: Record<BootloaderEntry, Before> = {
   "usb-jtag-serial": "usb_reset",
   classic: "default_reset",
@@ -64,6 +67,7 @@ const romMd5 = (reported: string) =>
 export class EsptoolBootloader implements FlashBootloader {
   private readonly transport: Transport;
   private readonly loader: ESPLoader;
+  private answered: string | undefined;
 
   constructor(
     private readonly port: SerialPort,
@@ -89,6 +93,7 @@ export class EsptoolBootloader implements FlashBootloader {
     await this.loader.detectChip(ENTRY_MODE[this.spec.entry]);
 
     const chip = this.loader.chip.CHIP_NAME;
+    this.answered = chip;
     const mac = await this.loader.chip.readMac(this.loader);
 
     if (chip === this.spec.chip) {
@@ -117,7 +122,20 @@ export class EsptoolBootloader implements FlashBootloader {
     });
   }
 
+  /**
+   * A chip of another family leaves by its own watchdog where it has one, since an RTS pulse can
+   * keep an ESP32-S3 in its downloader.
+   */
   async leave(): Promise<void> {
+    const answered = this.answered;
+    const isOtherKnownChip =
+      answered !== undefined && answered !== this.spec.chip && hasWatchdogRegisters(answered);
+
+    if (isOtherKnownChip) {
+      await this.resetByWatchdog(answered);
+      return;
+    }
+
     if (this.spec.exit === "rts-pulse") {
       await new CustomReset(this.transport, RTS_PULSE).reset();
       return;
@@ -128,17 +146,21 @@ export class EsptoolBootloader implements FlashBootloader {
       return;
     }
 
-    const registers = WATCHDOG_REGISTERS[this.spec.chip];
+    await this.resetByWatchdog(this.spec.chip);
+  }
+
+  async close(): Promise<void> {
+    await this.transport.disconnect().catch(() => undefined);
+  }
+
+  private async resetByWatchdog(chip: FlashChip): Promise<void> {
+    const registers = WATCHDOG_REGISTERS[chip];
     await this.loader.writeReg(registers.wdtProtect, WDT_KEY);
     await this.loader.writeReg(registers.wdtConfig1, 2000);
     await this.loader.writeReg(registers.wdtConfig0, WDT_SYSTEM_RESET);
     // The reset can land before the lock's reply does.
     await this.loader.writeReg(registers.wdtProtect, 0).catch(() => undefined);
     await sleep(500);
-  }
-
-  async close(): Promise<void> {
-    await this.transport.disconnect().catch(() => undefined);
   }
 
   private async prepare(chip: FlashChip): Promise<void> {
