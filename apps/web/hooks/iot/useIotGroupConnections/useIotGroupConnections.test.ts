@@ -200,6 +200,45 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
   });
 
+  it("keeps a reopened unit when its earlier connection reports closing late", async () => {
+    const earlier = plug("minipar", "A4:CF:12:6B:3E:01");
+    const later = plug("minipar", "A4:CF:12:6B:3E:01");
+    let finishClose: (() => void) | undefined;
+    earlier.connector.destroy.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishClose = () => {
+            earlier.adapter.emitStatus(false);
+            resolve();
+          };
+        }),
+    );
+    mockRequestPort.mockResolvedValueOnce(earlier.port);
+    mockSerialConnect.mockResolvedValueOnce(earlier.adapter).mockResolvedValueOnce(later.adapter);
+    mockIdentifyDevice.mockImplementation((adapter) =>
+      Promise.resolve(adapter === earlier.adapter ? earlier.identified : later.identified),
+    );
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    const id = result.current.units[0]?.id ?? "";
+    let closing: Promise<void> | undefined;
+    act(() => {
+      closing = result.current.close(id);
+    });
+    await act(() => result.current.reopen(id));
+    await act(async () => {
+      finishClose?.();
+      await closing;
+    });
+
+    expect(result.current.units).toHaveLength(1);
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      driver: later.connector,
+    });
+  });
+
   it("identifies the ports it reconnects in parallel, so a silent one holds up only itself", async () => {
     const silent = plug("minipar", "A4:CF:12:6B:3E:01");
     const quick = plug("minipar", "A4:CF:12:6B:3E:02");

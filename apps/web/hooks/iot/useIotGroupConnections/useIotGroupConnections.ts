@@ -99,8 +99,9 @@ export function useIotGroupConnections() {
   const [pickError, setPickError] = useState<string | null>(null);
   const unitsRef = useRef(units);
   unitsRef.current = units;
-  // A close this hook asked for reports false through the same callback an unplug does.
-  const closingRef = useRef(new Set<string>());
+  // A close reports false through the same callback an unplug does, so only the unit's current
+  // connection may drop its row.
+  const connectionsRef = useRef(new Map<string, ITransportAdapter>());
   const isUnmountedRef = useRef(false);
   const mockCounterRef = useRef(0);
 
@@ -114,13 +115,13 @@ export function useIotGroupConnections() {
 
   useEffect(() => {
     isUnmountedRef.current = false;
-    const closing = closingRef.current;
+    const connections = connectionsRef.current;
 
     return () => {
       isUnmountedRef.current = true;
+      connections.clear();
       for (const unit of unitsRef.current) {
         if (unit.state.kind !== "connected") continue;
-        closing.add(unit.id);
         unit.state.driver
           .destroy()
           .catch((error: unknown) => console.error("Cleanup disconnect error:", error));
@@ -130,7 +131,6 @@ export function useIotGroupConnections() {
 
   const openUnit = useCallback(
     async (unit: BenchUnit): Promise<BenchUnitState> => {
-      closingRef.current.delete(unit.id);
       let adapter: ITransportAdapter | undefined;
 
       try {
@@ -142,14 +142,14 @@ export function useIotGroupConnections() {
           info.deviceId ?? (await readSerialOverInfo(connector, family).catch(() => undefined));
 
         if (isUnmountedRef.current) {
-          closingRef.current.add(unit.id);
           await connector.destroy();
           return { kind: "closed" };
         }
 
         // An unplug or a switched-off unit returns only its own row.
+        connectionsRef.current.set(unit.id, adapter);
         adapter.onStatusChanged((connected) => {
-          if (!connected && !closingRef.current.has(unit.id)) dropUnit(unit.id);
+          if (!connected && connectionsRef.current.get(unit.id) === adapter) dropUnit(unit.id);
         });
 
         const state: BenchUnitState = {
@@ -162,7 +162,6 @@ export function useIotGroupConnections() {
         updateUnit(unit.id, state);
         return state;
       } catch (error) {
-        closingRef.current.add(unit.id);
         await adapter?.disconnect().catch(() => undefined);
         const state: BenchUnitState = {
           kind: "failed",
@@ -237,7 +236,7 @@ export function useIotGroupConnections() {
       const unit = unitsRef.current.find((candidate) => candidate.id === id);
       if (unit?.state.kind !== "connected") return;
 
-      closingRef.current.add(id);
+      connectionsRef.current.delete(id);
       updateUnit(id, { kind: "closed" });
       await unit.state.driver.destroy().catch(() => undefined);
     },
@@ -285,7 +284,7 @@ export function useIotGroupConnections() {
           if (isMember) return;
 
           if (state.kind === "connected") {
-            closingRef.current.add(unit.id);
+            connectionsRef.current.delete(unit.id);
             await state.driver.destroy().catch(() => undefined);
           }
           dropUnit(unit.id);
