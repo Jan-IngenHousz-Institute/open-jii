@@ -144,7 +144,8 @@ Each device carries a status that says how far its setup has come:
 
 Retiring revokes the certificate and drops the device out of attention lists and
 pickers. Retire, reinstate and delete a device from **Actions** on its page, with **Can
-edit**.
+edit**. A device with recorded calibration runs cannot be deleted, because deleting it
+would delete the runs too, so retire it instead.
 
 Whether the device is on the broker right now is a separate live indicator beside the
 status: Online, Offline, Never connected, or Unknown when the fleet index is

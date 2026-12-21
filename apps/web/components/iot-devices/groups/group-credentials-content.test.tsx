@@ -70,6 +70,36 @@ describe("GroupCredentialsContent", () => {
     expect(issue.calls[0].body).toMatchObject({ deviceIds: [waiting.deviceId] });
   });
 
+  it("sets a group's Ambits aside with their own reason and issues only to its Ambyte", async () => {
+    const ambyte = createDeviceGroupMember({ name: "Gateway", status: "registered" });
+    mountGroup([
+      ambyte,
+      createDeviceGroupMember({ name: "Leaf 1", deviceType: "ambit", status: "registered" }),
+      createDeviceGroupMember({ name: "Leaf 2", deviceType: "ambit", status: "registered" }),
+    ]);
+    const issue = server.mount(contract.iot.issueIotDeviceGroupCredentials, {
+      body: { devices: [] },
+    });
+
+    render(<GroupCredentialsContent />);
+    await screen.findByText("Gateway");
+
+    expect(screen.getAllByText("iot.groups.credentials.familyIneligible")).toHaveLength(2);
+    const [ambyteBox, ...ambitBoxes] = screen.getAllByRole("checkbox");
+    expect(ambyteBox).toBeChecked();
+    for (const ambitBox of ambitBoxes) {
+      expect(ambitBox).not.toBeChecked();
+      expect(ambitBox).toBeDisabled();
+    }
+
+    await userEvent.setup().click(screen.getByRole("button", { name: /submitIssue/ }));
+
+    await waitFor(() => {
+      expect(issue.calls).toHaveLength(1);
+    });
+    expect(issue.calls[0].body).toMatchObject({ deviceIds: [ambyte.deviceId] });
+  });
+
   it("re-filters and resets the selection when the action changes", async () => {
     const user = userEvent.setup();
     const gateway = createDeviceGroupMember({ name: "Gateway", status: "active" });
@@ -247,6 +277,20 @@ describe("GroupCredentialsContent", () => {
         variant: "destructive",
       }),
     );
+  });
+
+  it("sends a group whose members never connect to the broker back to the overview", async () => {
+    mountGroup([
+      createDeviceGroupMember({ deviceType: "ambit", status: "registered" }),
+      createDeviceGroupMember({ deviceType: "ambit", status: "registered" }),
+    ]);
+
+    const { container, router } = render(<GroupCredentialsContent />);
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith(`/en-US/platform/devices/groups/${GROUP_ID}`);
+    });
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("sends someone below manage back to the group overview", async () => {

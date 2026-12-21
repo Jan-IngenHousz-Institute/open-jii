@@ -7,6 +7,8 @@ import {
   deviceCredentialFiles,
   downloadZip,
 } from "@/components/iot-devices/iot-credential-file";
+import { useLocale } from "@/hooks/useLocale";
+import { describeRowError } from "@/util/apiError";
 import { AlertTriangle, Check, Download } from "lucide-react";
 
 import type {
@@ -50,6 +52,7 @@ export function GroupCredentialResults({
   labelByDeviceId,
 }: GroupCredentialResultsProps) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
 
   const issued: IssuedBundle[] =
     batch.action === "revoke"
@@ -106,7 +109,11 @@ export function GroupCredentialResults({
           <AlertTriangle className="text-status-stale-foreground h-4 w-4 shrink-0" aria-hidden />
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {row.error !== null && <span className="text-muted-foreground text-xs">{row.error}</span>}
+        {row.error !== null && (
+          <span className="text-muted-foreground text-xs">
+            {describeRowError(row.error, row.reason, t, locale).text}
+          </span>
+        )}
         {bundle !== null && (
           <Button
             variant="ghost"

@@ -50,6 +50,7 @@ import {
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationPicker } from "../organizations/organization-picker";
+import { familyHoldsCredentials } from "./device-next-action";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
@@ -120,6 +121,11 @@ export function RegisterIotDeviceDialog({
   const locale = useLocale();
   const router = useRouter();
   const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSubmitError(null);
+  }
 
   const formSchema = useMemo(
     () => registerIotDeviceFormSchema(t, reportedAddressPart),
@@ -141,7 +147,7 @@ export function RegisterIotDeviceDialog({
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
     // Without onRegistered, success routes to the new device's page, where its next step
-    // (issuing a certificate) lives, and the toast names it.
+    // (issuing a certificate) lives, and the toast names it for a family that has one.
     onSuccess: (created) => {
       form.reset();
       setSubmitError(null);
@@ -151,9 +157,10 @@ export function RegisterIotDeviceDialog({
         onRegistered(created);
         return;
       }
+      const hasCredentialsStep = familyHoldsCredentials(created.deviceType);
       toast({
         title: t("iot.devices.dialog.createSuccess"),
-        description: t("iot.devices.dialog.createSuccessNext"),
+        description: hasCredentialsStep ? t("iot.devices.dialog.createSuccessNext") : undefined,
       });
       router.push(`/${locale}/platform/devices/${created.id}`);
     },
@@ -163,9 +170,23 @@ export function RegisterIotDeviceDialog({
     setSubmitError(describeApiError(error, t, locale));
   }
 
+  // Unset until a family is chosen, though the form's type says otherwise.
+  const selectedFamily: RegisterIotDeviceFormValues["deviceType"] | undefined =
+    form.watch("deviceType");
+
+  function familyDescription(): string {
+    if (selectedFamily === undefined) {
+      return t("iot.devices.dialog.description.default");
+    }
+    return familyHoldsCredentials(selectedFamily)
+      ? t("iot.devices.dialog.description.credentials")
+      : t("iot.devices.dialog.description.noCredentials");
+  }
+
   const onSubmit = (values: RegisterIotDeviceFormValues) => {
-    const name = values.name?.trim();
     setSubmitError(null);
+
+    const name = values.name?.trim();
     registerIotDevice(
       {
         serialNumber: values.serialNumber,
@@ -177,12 +198,18 @@ export function RegisterIotDeviceDialog({
     );
   };
 
+  // Open until the request settles, so its failure always has the dialog to show in.
+  const handleOpenChange = (isOpen: boolean) => {
+    if (isPending) return;
+    onOpenChange(isOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("iot.devices.dialog.title")}</DialogTitle>
-          <DialogDescription>{t("iot.devices.dialog.description")}</DialogDescription>
+          <DialogDescription>{familyDescription()}</DialogDescription>
         </DialogHeader>
 
         {reportedAddressPart !== undefined && (
@@ -289,7 +316,7 @@ export function RegisterIotDeviceDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={isPending}
               >
                 {tCommon("common.cancel")}

@@ -26,6 +26,11 @@ interface DeviceGroupDetailTabsProps {
   canLeave: boolean;
   /** Gates the bulk credential lifecycle, which requires `manage`. */
   canManage: boolean;
+  /**
+   * Whether any member's family is issued certificates, from `familyHoldsCredentials`.
+   * Onboarding runs over the broker too, so it follows the same flag.
+   */
+  holdsCredentials: boolean;
   children: React.ReactNode;
 }
 
@@ -34,6 +39,7 @@ export function DeviceGroupDetailTabs({
   canShare,
   canLeave,
   canManage,
+  holdsCredentials,
   children,
 }: DeviceGroupDetailTabsProps) {
   const { t } = useTranslation("iot");
@@ -43,7 +49,8 @@ export function DeviceGroupDetailTabs({
   const basePath = `/${locale}/platform/devices/groups/${groupId}`;
   const tabs = GROUP_TABS.filter((tab) => {
     if (tab.value === "collaborators") return canShare || canLeave;
-    if (tab.value === "credentials") return canManage;
+    if (tab.value === "credentials") return canManage && holdsCredentials;
+    if (tab.value === "onboarding") return holdsCredentials;
     return true;
   });
   // Match all routes first so a filtered-out tab does not highlight Overview.

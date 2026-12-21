@@ -4,6 +4,7 @@ import { useDeleteIotDevice } from "@/hooks/iot/useDeleteIotDevice/useDeleteIotD
 import { useReinstateIotDevice } from "@/hooks/iot/useReinstateIotDevice/useReinstateIotDevice";
 import { useRetireIotDevice } from "@/hooks/iot/useRetireIotDevice/useRetireIotDevice";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { resolveDeviceLabel } from "@/util/device-presentation";
 import { Archive, ArchiveRestore, Loader2, ChevronDown, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,8 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { toast } from "@repo/ui/hooks/use-toast";
+
+import { familyHoldsCredentials } from "./device-next-action";
 
 /**
  * The detail header's overflow menu: rare, whole-device actions, available
@@ -76,10 +79,22 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
 
   const isBusy = isDeleting || isRetiring || isReinstating;
   const deviceName = resolveDeviceLabel(device, t);
+  const holdsCredentials = familyHoldsCredentials(device.deviceType);
 
   function confirmSelected() {
     if (confirming === "delete") {
-      deleteDevice({ deviceId: device.id });
+      deleteDevice(
+        { deviceId: device.id },
+        {
+          onError: (error) => {
+            toast({
+              title: t("iot.devices.remove.error"),
+              description: describeApiError(error, t, locale).text,
+              variant: "destructive",
+            });
+          },
+        },
+      );
     } else if (confirming === "retire") {
       retireDevice(
         { deviceId: device.id },
@@ -144,7 +159,9 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
     },
     reinstate: {
       title: t("iot.devices.reinstate.title"),
-      body: t("iot.devices.reinstate.confirm", { name: deviceName }),
+      body: holdsCredentials
+        ? t("iot.devices.reinstate.confirm.credentials", { name: deviceName })
+        : t("iot.devices.reinstate.confirm.noCredentials", { name: deviceName }),
       action: t("iot.devices.actions.reinstate"),
       destructive: false,
     },

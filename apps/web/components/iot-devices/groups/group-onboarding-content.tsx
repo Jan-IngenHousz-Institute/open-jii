@@ -14,8 +14,8 @@ import { formatHm } from "@/util/date";
 import { resolveDeviceLabel } from "@/util/device-presentation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, RefreshCw, Rocket } from "lucide-react";
-import { useParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { listQueries } from "~/hooks/resource-list-queries";
 
 import type {
@@ -41,26 +41,38 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { Switch } from "@repo/ui/components/switch";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { familyHoldsCredentials } from "../device-next-action";
 import { DeviceRow } from "../device-row";
 import { GroupOnboardResults } from "./group-onboard-results";
 
 /** Mirrors the contract's cap on an explicit `deviceIds` selection. */
 const MAX_BATCH = 100;
 
-/** Phones pick their experiment in the app; a config would never be consumed. */
 function isEligible(member: IotDeviceGroupMember): boolean {
-  return member.deviceType !== "mobile" && member.status === "active";
+  return familyHoldsCredentials(member.deviceType) && member.status === "active";
 }
 
 export function GroupOnboardingContent() {
   const { t } = useTranslation("iot");
   const params = useParams<{ groupId: string }>();
   const locale = useLocale();
+  const router = useRouter();
   const groupId = params.groupId;
 
   const { data: group } = useIotDeviceGroup(groupId);
   const { data: membersData, isLoading: isLoadingMembers } = useIotDeviceGroupMembers(groupId);
   const members = useMemo(() => membersData ?? [], [membersData]);
+
+  // Gated like the group credentials route: the tab strip hides the tab, this
+  // covers direct visits.
+  const overviewPath = `/${locale}/platform/devices/groups/${groupId}`;
+  const holdsAnyCredentials = members.some((member) => familyHoldsCredentials(member.deviceType));
+  const hasNoSurface = !!membersData && !holdsAnyCredentials;
+
+  useEffect(() => {
+    // `replace`, not `push`: this route is not somewhere to come back to.
+    if (hasNoSurface) router.replace(overviewPath);
+  }, [hasNoSurface, overviewPath, router]);
 
   const { data: experimentsData } = useQuery(
     listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
@@ -176,12 +188,19 @@ export function GroupOnboardingContent() {
     return <Rocket className="mr-2 h-4 w-4" aria-hidden />;
   }
 
+  function ineligibleReason(member: IotDeviceGroupMember): string {
+    if (member.deviceType === "mobile") {
+      return t("iot.groups.onboarding.mobileIneligible");
+    }
+    if (!familyHoldsCredentials(member.deviceType)) {
+      return t("iot.groups.credentials.familyIneligible");
+    }
+    return t("iot.groups.onboarding.inactiveIneligible");
+  }
+
   function renderMemberRow(member: IotDeviceGroupMember) {
     const eligibleMember = isEligible(member);
-    const ineligibleReason =
-      member.deviceType === "mobile"
-        ? t("iot.groups.onboarding.mobileIneligible")
-        : t("iot.groups.onboarding.inactiveIneligible");
+    const holdsCredentials = familyHoldsCredentials(member.deviceType);
 
     return (
       <li key={member.deviceId}>
@@ -198,11 +217,11 @@ export function GroupOnboardingContent() {
             eligibleMember ? undefined : (
               <span className="flex items-center gap-2">
                 <Badge variant="outline" className="text-muted-foreground font-normal">
-                  {ineligibleReason}
+                  {ineligibleReason(member)}
                 </Badge>
-                {/* The reason carries the fix: phones need nothing, an inactive
-                    device needs its credentials. */}
-                {member.deviceType !== "mobile" && (
+                {/* The reason carries the fix: an inactive device needs its
+                    credentials, a family that never holds any needs nothing. */}
+                {holdsCredentials && (
                   <IntentLink
                     href={`/${locale}/platform/devices/${member.deviceId}/credentials`}
                     className="text-primary text-xs font-medium hover:underline"
@@ -216,6 +235,10 @@ export function GroupOnboardingContent() {
         />
       </li>
     );
+  }
+
+  if (hasNoSurface) {
+    return null;
   }
 
   if (isLoadingMembers) {
@@ -279,11 +302,7 @@ export function GroupOnboardingContent() {
               <CardDescription>{t("iot.groups.onboarding.devicesDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {members.length === 0 ? (
-                <EmptyState size="inline" description={t("iot.groups.noMembers")} />
-              ) : (
-                <ul className="divide-y rounded-lg border">{members.map(renderMemberRow)}</ul>
-              )}
+              <ul className="divide-y rounded-lg border">{members.map(renderMemberRow)}</ul>
 
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
