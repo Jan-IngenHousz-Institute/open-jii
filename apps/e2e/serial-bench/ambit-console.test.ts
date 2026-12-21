@@ -561,5 +561,30 @@ describe("AmbitConsole", () => {
       expect(arrivals[0]?.at).toBeGreaterThanOrEqual(278);
       expect(arrivals.map(({ chunk }) => chunk).join("")).toMatch(/^\d+\.\d{2}\r\n(\d+,){9}\d+\n$/);
     });
+
+    it("delivers cmd 35's frame byte for byte, in chunks, after its two exposures", async () => {
+      vi.useFakeTimers();
+      const { bench, unit } = unitOnBench();
+      bench.setLight(800);
+      const arrivals: { at: number; chunk: string }[] = [];
+      const serial = new SerialBench({
+        deliver: (_portId, chunk) => {
+          arrivals.push({ at: Date.now() - start, chunk });
+          return Promise.resolve();
+        },
+        unplug: () => Promise.resolve(),
+      });
+      serial.plug(unit);
+      const start = Date.now();
+
+      serial.write("ambit", GET_SPEC_RAW);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const reading = decodeSpecRaw(arrivals.map(({ chunk }) => chunk).join(""));
+
+      expect(arrivals.length).toBeGreaterThan(1);
+      expect(arrivals[0]?.at).toBeGreaterThanOrEqual(278);
+      expect(reading).toMatchObject({ format: 1, atime: 99, astep: 499 });
+      expect(serial.written("ambit")).toBe(GET_SPEC_RAW);
+    });
   });
 });
