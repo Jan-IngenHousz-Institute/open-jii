@@ -64,7 +64,10 @@ describe("familyHoldsCredentials", () => {
   it("holds for an Ambyte and a generic device only", () => {
     expect(familyHoldsCredentials("ambyte")).toBe(true);
     expect(familyHoldsCredentials("generic")).toBe(true);
-    const withoutCredentials: IotDevice["deviceType"][] = [...zBrokerlessDeviceType.options, "mobile"];
+    const withoutCredentials: IotDevice["deviceType"][] = [
+      ...zBrokerlessDeviceType.options,
+      "mobile",
+    ];
     for (const deviceType of withoutCredentials) {
       expect(familyHoldsCredentials(deviceType)).toBe(false);
     }
