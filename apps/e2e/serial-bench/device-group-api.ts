@@ -38,7 +38,9 @@ export class DeviceGroupApi {
 
   private async post(url: string, data: unknown): Promise<unknown> {
     const response = await this.request.post(url, { data });
-    if (!response.ok()) throw new Error(`POST ${url} answered ${response.status()}`);
+    if (!response.ok()) {
+      throw new Error(`POST ${url} answered ${response.status()}: ${await response.text()}`);
+    }
 
     return response.json();
   }
