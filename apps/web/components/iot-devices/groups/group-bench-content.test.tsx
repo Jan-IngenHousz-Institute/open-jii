@@ -1,6 +1,7 @@
 import type {
   BenchLink,
   BenchMembership,
+  BenchReconnectOptions,
   BenchUnit,
 } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import {
@@ -33,7 +34,8 @@ const bench = vi.hoisted(() => ({
   close: vi.fn(),
   reopen: vi.fn(),
   remove: vi.fn(),
-  reconnectKnown: vi.fn<(belongs: BenchMembership) => Promise<number>>(),
+  reconnectKnown:
+    vi.fn<(belongs: BenchMembership, options: BenchReconnectOptions) => Promise<number>>(),
 }));
 
 vi.mock("@/hooks/iot/useIotGroupConnections/useIotGroupConnections", () => ({
@@ -424,7 +426,8 @@ describe("GroupBenchContent", () => {
 
     await user.click(await screen.findByRole("button", { name: "iot.groups.bench.reconnect" }));
 
-    const [belongs] = bench.reconnectKnown.mock.calls[0];
+    const [belongs, options] = bench.reconnectKnown.mock.calls[0];
+    expect(options).toEqual({ opensBluetooth: true });
     expect(belongs("minipar", "a4cf126b3e01")).toBe(true);
     expect(belongs("minipar", "A4:CF:12:6B:3E:99")).toBe(false);
     expect(belongs("ambit", "A4:CF:12:6B:3E:01")).toBe(false);
@@ -451,6 +454,9 @@ describe("GroupBenchContent", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "iot.groups.bench.reconnectUnopened",
     );
+    expect(bench.reconnectKnown).toHaveBeenLastCalledWith(expect.any(Function), {
+      opensBluetooth: false,
+    });
   });
 
   it("sends someone who cannot manage the group back to its overview", async () => {

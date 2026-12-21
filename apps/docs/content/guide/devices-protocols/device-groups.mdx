@@ -103,6 +103,10 @@ ports would not open, the tab says how many, so you can close the program holdin
 or plug their units in again and reconnect. A unit whose port would not open earlier is
 tried again on its own row. A MultispeQ's four bytes still wait for **Confirm**.
 
+Every allowed USB port is opened, since units of different families can share the same
+USB ids. A paired Bluetooth port is opened only when the group has a MultispeQ, the one
+family here that pairs over Bluetooth Classic.
+
 A generic device over Bluetooth Low Energy is not reconnected this way: pick it from the
 Bluetooth list on every visit.
 

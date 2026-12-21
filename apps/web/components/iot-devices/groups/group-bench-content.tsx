@@ -65,6 +65,7 @@ export function GroupBenchContent() {
   const onComputerCount = roster.unitByMember.size;
   // No family but a generic device offers Bluetooth Low Energy.
   const hasGenericMembers = members.some((member) => member.deviceType === "generic");
+  const hasMultispeqMembers = members.some((member) => member.deviceType === "multispeq");
   const isBusy = bench.isPicking;
   const hasUnopenedPorts = unopenedCount > 0;
 
@@ -82,7 +83,7 @@ export function GroupBenchContent() {
 
   async function reconnect() {
     setUnopenedCount(0);
-    setUnopenedCount(await bench.reconnectKnown(belongs));
+    setUnopenedCount(await bench.reconnectKnown(belongs, { opensBluetooth: hasMultispeqMembers }));
   }
 
   function handleReconnect() {

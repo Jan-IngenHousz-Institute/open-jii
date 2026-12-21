@@ -53,6 +53,11 @@ export interface BenchUnit {
 /** Which allowed ports Reconnect keeps open: a family the group holds, with a member's serial. */
 export type BenchMembership = (family: SensorFamily, serial: string | undefined) => boolean;
 
+export interface BenchReconnectOptions {
+  /** Only a MultispeQ pairs over Bluetooth Classic, so a group without one skips paired ports. */
+  opensBluetooth: boolean;
+}
+
 const BLE_CONFIG = {
   serviceUUID: GENERIC_BLE_UUIDS.SERVICE,
   writeUUID: GENERIC_BLE_UUIDS.WRITE,
@@ -276,13 +281,24 @@ export function useIotGroupConnections() {
    * that failed is tried again on its own row. Resolves to how many of those ports would not open.
    */
   const reconnectKnown = useCallback(
-    async (belongs: BenchMembership): Promise<number> => {
+    async (
+      belongs: BenchMembership,
+      { opensBluetooth }: BenchReconnectOptions,
+    ): Promise<number> => {
       const held = new Set(
         unitsRef.current.flatMap((unit) =>
           unit.source.kind === "serial" ? [unit.source.port] : [],
         ),
       );
-      const ports = (await WebSerialAdapter.knownPorts()).filter((port) => !held.has(port));
+
+      // The families share USB ids, so a table of them could hide a member: every USB port opens.
+      function mayHoldMember(port: SerialPort) {
+        return opensBluetooth || linkOf({ kind: "serial", port }) === "usb";
+      }
+
+      const ports = (await WebSerialAdapter.knownPorts()).filter(
+        (port) => !held.has(port) && mayHoldMember(port),
+      );
       const added = ports.map(
         (port): BenchUnit => ({
           id: crypto.randomUUID(),

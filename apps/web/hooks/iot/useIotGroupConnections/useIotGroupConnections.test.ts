@@ -66,6 +66,9 @@ function plug(family: SensorFamily, serial?: string, info?: Record<string, unkno
 
 type Plugged = ReturnType<typeof plug>;
 
+// A group of MiniPARs, Ambits or generic devices, which none pairs over Bluetooth Classic.
+const USB_ONLY = { opensBluetooth: false };
+
 function wire(...units: Plugged[]) {
   mockSerialConnect.mockImplementation((port) => {
     const unit = units.find((candidate) => candidate.port === port);
@@ -303,7 +306,7 @@ describe("useIotGroupConnections", () => {
 
     const { result } = renderHook(() => useIotGroupConnections());
     act(() => {
-      void result.current.reconnectKnown(() => true);
+      void result.current.reconnectKnown(() => true, USB_ONLY);
     });
 
     await waitFor(() => {
@@ -325,6 +328,7 @@ describe("useIotGroupConnections", () => {
     await act(() =>
       result.current.reconnectKnown(
         (family, serial) => family === "minipar" && serial === "A4:CF:12:6B:3E:01",
+        USB_ONLY,
       ),
     );
 
@@ -351,6 +355,7 @@ describe("useIotGroupConnections", () => {
     await act(async () => {
       unopened = await result.current.reconnectKnown(
         (family, serial) => family === "minipar" && serial === "A4:CF:12:6B:3E:01",
+        USB_ONLY,
       );
     });
 
@@ -358,6 +363,31 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units.map((unit) => unit.source)).toEqual([
       { kind: "serial", port: member.port },
     ]);
+  });
+
+  it("never opens a paired Bluetooth port for a group without a MultispeQ", async () => {
+    const usb = plug("minipar", "A4:CF:12:6B:3E:01");
+    const paired = plug("multispeq", "a1b2c3d4", { bluetoothServiceClassId: 0x1101 });
+    wire(usb, paired);
+    mockKnownPorts.mockResolvedValueOnce([usb.port, paired.port]);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.reconnectKnown(() => true, USB_ONLY));
+
+    expect(mockSerialConnect).toHaveBeenCalledWith(usb.port);
+    expect(mockSerialConnect).not.toHaveBeenCalledWith(paired.port);
+  });
+
+  it("opens a paired Bluetooth port for a group with a MultispeQ", async () => {
+    const paired = plug("multispeq", "a1b2c3d4", { bluetoothServiceClassId: 0x1101 });
+    wire(paired);
+    mockKnownPorts.mockResolvedValueOnce([paired.port]);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.reconnectKnown(() => true, { opensBluetooth: true }));
+
+    expect(mockSerialConnect).toHaveBeenCalledWith(paired.port);
+    expect(result.current.units.map((unit) => unit.link)).toEqual(["bluetooth"]);
   });
 
   it("leaves alone the ports it already holds when it reconnects", async () => {
@@ -368,7 +398,7 @@ describe("useIotGroupConnections", () => {
 
     const { result } = renderHook(() => useIotGroupConnections());
     await act(() => result.current.connect("serial"));
-    await act(() => result.current.reconnectKnown(() => true));
+    await act(() => result.current.reconnectKnown(() => true, USB_ONLY));
 
     expect(result.current.units).toHaveLength(1);
     expect(mockSerialConnect).toHaveBeenCalledTimes(1);
@@ -384,7 +414,7 @@ describe("useIotGroupConnections", () => {
     const { result } = renderHook(() => useIotGroupConnections());
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id;
-    await act(() => result.current.reconnectKnown(() => false));
+    await act(() => result.current.reconnectKnown(() => false, USB_ONLY));
 
     expect(result.current.units).toHaveLength(1);
     expect(result.current.units[0]?.id).toBe(id);
