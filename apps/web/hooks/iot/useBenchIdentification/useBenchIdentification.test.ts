@@ -1,5 +1,5 @@
 import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
-import { act, renderHook } from "@/test/test-utils";
+import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BootloaderUnit } from "@repo/iot";
@@ -8,9 +8,13 @@ import type { SerialPort } from "@repo/iot/transport/web";
 import { useBenchIdentification } from "./useBenchIdentification";
 
 const bench = vi.hoisted(() => {
-  const sessions: FakeAmbitBootloader[] = [];
-  const unit: BootloaderUnit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
-  return { sessions, unit };
+  const state: {
+    sessions: FakeAmbitBootloader[];
+    unit: BootloaderUnit;
+    /** An answer the bootloader holds back, for as long as the test likes. */
+    pending?: Promise<BootloaderUnit>;
+  } = { sessions: [], unit: { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" } };
+  return state;
 });
 
 /** The unit's ROM bootloader, one fake session per connection. */
@@ -23,6 +27,11 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
         super(new Uint8Array());
         this.unit = { ...bench.unit };
         bench.sessions.push(this);
+      }
+
+      identify(): Promise<BootloaderUnit> {
+        const pending = bench.pending;
+        return pending === undefined ? super.identify() : super.identify().then(() => pending);
       }
     },
   };
@@ -49,6 +58,7 @@ function stubSerial(requestPort: () => Promise<unknown>, granted: SerialPort[] =
 beforeEach(() => {
   bench.sessions.length = 0;
   bench.unit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
+  bench.pending = undefined;
 });
 
 afterEach(() => {
@@ -94,5 +104,29 @@ describe("useBenchIdentification", () => {
       kind: "refused",
       refusal: { code: "WRONG_CHIP", values: { expected: "ESP32-C3", reported: "ESP32-S3" } },
     });
+  });
+
+  it("still resets the unit out and closes the port when it goes while the unit is asked", async () => {
+    let answer: (unit: BootloaderUnit) => void = () => undefined;
+    bench.pending = new Promise((resolve) => {
+      answer = resolve;
+    });
+    stubSerial(() => Promise.resolve(port));
+    const { result, unmount } = renderHook(() => useBenchIdentification("ambit"));
+
+    let identifying: Promise<void> = Promise.resolve();
+    act(() => {
+      identifying = result.current.identify();
+    });
+    await waitFor(() => expect(bench.sessions[0]?.calls).toEqual(["identify"]));
+
+    unmount();
+    answer(bench.unit);
+    await identifying;
+
+    expect(bench.sessions.map((session) => session.calls)).toEqual([
+      ["identify", "leave", "close"],
+    ]);
+    expect(bench.sessions[0]?.hasWritten).toBe(false);
   });
 });
