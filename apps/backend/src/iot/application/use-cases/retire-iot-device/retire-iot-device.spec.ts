@@ -11,6 +11,7 @@ import {
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { RetireIotDeviceUseCase } from "./retire-iot-device";
 
@@ -80,6 +81,23 @@ describe("RetireIotDeviceUseCase", () => {
     assertSuccess(result);
     expect(result.value.status).toBe("retired");
     expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it("retires a device whose thing was never created with no AWS call at all", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "ambit",
+      thingArn: null,
+    });
+
+    const result = await useCase.execute(device.id, userId);
+
+    assertSuccess(result);
+    expect(result.value.status).toBe("retired");
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
   it("cuts a phone off by detaching its identity, since it holds no certificate", async () => {

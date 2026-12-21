@@ -120,7 +120,6 @@ export enum ErrorCodes {
   // Location: src/iot/application/use-cases/
   IOT_DEVICE_DELETE_FAILED = "IOT_DEVICE_DELETE_FAILED", // Failed to delete device
   IOT_DEVICE_NOT_FOUND = "IOT_DEVICE_NOT_FOUND", // Device not found
-  IOT_DEVICE_ALREADY_EXISTS = "IOT_DEVICE_ALREADY_EXISTS", // Device serial number or thing name already registered
   IOT_DEVICE_OWNED_BY_ANOTHER_USER = "IOT_DEVICE_OWNED_BY_ANOTHER_USER", // Install id registered by a different user
   IOT_CREDENTIALS_INVALID_STATE = "IOT_CREDENTIALS_INVALID_STATE", // Credential op not allowed from the device's current status
   IOT_CREDENTIALS_ISSUE_FAILED = "IOT_CREDENTIALS_ISSUE_FAILED", // Failed to issue device certificate

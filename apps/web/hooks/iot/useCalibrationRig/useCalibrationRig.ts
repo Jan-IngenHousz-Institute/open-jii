@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { RecordedBenchInstrumentList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   BenchInstrument,
   CaptureProcedure,
@@ -24,8 +25,17 @@ import { openSerialPort } from "../useIotCommunication/useIotCommunication";
 export type RigRoleStatus =
   | { kind: "idle" }
   | { kind: "connecting" }
-  | { kind: "connected"; model: string; reply: string }
+  | {
+      kind: "connected";
+      model: string;
+      reply: string;
+      /** A unit of the right model that did not answer to the role's name. */
+      acceptedByOperator: boolean;
+      serial?: string;
+    }
   | { kind: "mismatch"; model: string; reply: string }
+  /** The declared model under another name, held open until the operator accepts or releases it. */
+  | { kind: "nameMismatch"; model: string; reply: string }
   | { kind: "unrecognised"; replies: string[] }
   | { kind: "failed"; message: string };
 
@@ -47,6 +57,11 @@ interface DeclaredRole {
 interface ConnectedInstrument {
   instrument: BenchInstrument;
   transport: ITransportAdapter;
+}
+
+interface HeldInstrument extends ConnectedInstrument {
+  reply: string;
+  serial: string | undefined;
 }
 
 const IDLE: RigRoleStatus = { kind: "idle" };
@@ -79,9 +94,13 @@ export function useCalibrationRig(
   roles: RigRole[];
   /** The rig as the interpreter takes it: the device under test plus every connected role. */
   bindings: Partial<Record<string, RigBinding>>;
+  /** Every declared role as the run records it, connected or not. */
+  instruments: RecordedBenchInstrumentList;
   hasEveryRequiredRole: boolean;
   isConnecting: boolean;
   connectRole(role: string): Promise<void>;
+  /** Bind a unit held under another name to its role; the bench never renames it. */
+  acceptRole(role: string): void;
   disconnectRole(role: string): Promise<void>;
   /** Return every connected instrument to a safe state, keeping the ports open for a retry. */
   rest(): Promise<void>;
@@ -95,6 +114,7 @@ export function useCalibrationRig(
   const [connected, setConnected] = useState<ReadonlyMap<string, ConnectedInstrument>>(new Map());
   const connectedRef = useRef(connected);
   connectedRef.current = connected;
+  const heldRef = useRef(new Map<string, HeldInstrument>());
   const releasingRef = useRef(new Set<string>());
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
@@ -148,6 +168,23 @@ export function useCalibrationRig(
     return rig;
   }, [connected, dut, dutSetpoint]);
 
+  const instruments = useMemo<RecordedBenchInstrumentList>(
+    () =>
+      roles.map(({ role, status }) =>
+        status.kind === "connected"
+          ? {
+              role,
+              connected: true,
+              model: status.model,
+              identityLine: status.reply,
+              acceptedByOperator: status.acceptedByOperator,
+              serial: status.serial,
+            }
+          : { role, connected: false },
+      ),
+    [roles],
+  );
+
   const isConnecting = roles.some((entry) => entry.status.kind === "connecting");
   const hasEveryRequiredRole = roles.every(
     (entry) => !entry.required || entry.status.kind === "connected",
@@ -168,7 +205,7 @@ export function useCalibrationRig(
 
   const disconnectRole = useCallback(
     async (role: string) => {
-      const entry = connectedRef.current.get(role);
+      const entry = connectedRef.current.get(role) ?? heldRef.current.get(role);
       // The ref only catches up on the next render, so an in-flight release is tracked here:
       // closing a port fires its own status callback, which asks for this again.
       if (!entry || releasingRef.current.has(role)) {
@@ -176,6 +213,7 @@ export function useCalibrationRig(
       }
 
       releasingRef.current.add(role);
+      heldRef.current.delete(role);
       dropRole(role);
 
       try {
@@ -218,15 +256,18 @@ export function useCalibrationRig(
           return;
         }
 
-        const { instrument, reply } = identification;
+        const { instrument, reply, serial } = identification;
         const answersToTheRole = handshakeMatches(reply, declared.handshake);
         // A handshake that names one unit of a model says nothing about the model, so a
         // supply answering to a name meant for a reference would otherwise be accepted.
         const isTheDeclaredModel =
           declared.model === undefined || declared.model === instrument.model;
+        // Without a declared model, the role's name is all that says what a unit is.
+        const canBeAcceptedByHand = !answersToTheRole && declared.model === instrument.model;
+        const isRefused = !isTheDeclaredModel || (!answersToTheRole && !canBeAcceptedByHand);
 
         // A port bound to the wrong role is worse than no port at all.
-        if (!answersToTheRole || !isTheDeclaredModel) {
+        if (isRefused) {
           await instrument.destroy();
           await releasePort(transport);
           report({ kind: "mismatch", model: instrument.model, reply });
@@ -249,8 +290,20 @@ export function useCalibrationRig(
           }
         });
 
+        if (canBeAcceptedByHand) {
+          heldRef.current.set(role, { instrument, transport: port, reply, serial });
+          report({ kind: "nameMismatch", model: instrument.model, reply });
+          return;
+        }
+
         setConnected((previous) => new Map(previous).set(role, { instrument, transport: port }));
-        report({ kind: "connected", model: instrument.model, reply });
+        report({
+          kind: "connected",
+          model: instrument.model,
+          reply,
+          acceptedByOperator: false,
+          serial,
+        });
       } catch (error) {
         await releasePort(transport);
         report({ kind: "failed", message: messageOf(error) });
@@ -258,6 +311,28 @@ export function useCalibrationRig(
     },
     [declaredRoles, disconnectRole],
   );
+
+  const acceptRole = useCallback((role: string) => {
+    const held = heldRef.current.get(role);
+    // A port pulled while the operator was deciding has already let the unit go.
+    if (!held) {
+      return;
+    }
+
+    heldRef.current.delete(role);
+
+    const { instrument, transport, reply, serial } = held;
+    setConnected((previous) => new Map(previous).set(role, { instrument, transport }));
+    setStatuses((previous) =>
+      new Map(previous).set(role, {
+        kind: "connected",
+        model: instrument.model,
+        reply,
+        acceptedByOperator: true,
+        serial,
+      }),
+    );
+  }, []);
 
   // Every instrument is attempted and every failure named: a lamp that would not go to
   // zero is exactly what the operator has to hear about.
@@ -292,8 +367,9 @@ export function useCalibrationRig(
       return shutdownRef.current;
     }
 
-    const entries = [...connectedRef.current.entries()];
+    const entries = [...connectedRef.current.entries(), ...heldRef.current.entries()];
     connectedRef.current = new Map();
+    heldRef.current = new Map();
     generationRef.current += 1;
 
     setConnected(new Map());
@@ -357,9 +433,11 @@ export function useCalibrationRig(
   return {
     roles,
     bindings,
+    instruments,
     hasEveryRequiredRole,
     isConnecting,
     connectRole,
+    acceptRole,
     disconnectRole,
     rest,
     shutdownAll,

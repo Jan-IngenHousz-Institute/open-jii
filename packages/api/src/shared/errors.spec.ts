@@ -3,13 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
+  zCalibrationNotReleasedDetails,
+  zCalibrationSupersededDetails,
+  zDeviceHasCalibrationRunsDetails,
+  zFamilyNeverConnectsDetails,
+  zFirmwareOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
   zNoDetails,
   zNoFirmwareForFamilyDetails,
   zReasonCode,
+  zReasonRefusal,
   zReleaseFileDetails,
   zRestartTimeoutDetails,
   zRestartVersionMismatchDetails,
+  zSerialInOtherOrganizationDetails,
+  zSerialAlreadyRegisteredDetails,
+  zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
   zWrongChipDetails,
 } from "./errors.ts";
@@ -18,6 +27,14 @@ describe("REASON_CODES", () => {
   it("lists every code with its values schema", () => {
     expect(Object.keys(REASON_CODES)).toEqual([
       "UNIT_MISMATCH",
+      "CALIBRATION_SUPERSEDED",
+      "TEST_RUN_NOT_APPROVABLE",
+      "FIRMWARE_OUT_OF_RANGE",
+      "CALIBRATION_NOT_RELEASED",
+      "FAMILY_NEVER_CONNECTS",
+      "DEVICE_HAS_CALIBRATION_RUNS",
+      "SERIAL_IN_OTHER_ORGANIZATION",
+      "SERIAL_ALREADY_REGISTERED",
       "NO_FIRMWARE_FOR_FAMILY",
       "FLASH_ALREADY_FINISHED",
       "RELEASE_DOWNLOAD_FAILED",
@@ -40,12 +57,126 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
     expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
   });
+
+  it("lists CALIBRATION_SUPERSEDED with its values schema", () => {
+    expect(REASON_CODES.CALIBRATION_SUPERSEDED).toBe(zCalibrationSupersededDetails);
+  });
+
+  it("lists TEST_RUN_NOT_APPROVABLE with its values schema", () => {
+    expect(REASON_CODES.TEST_RUN_NOT_APPROVABLE).toBe(zTestRunNotApprovableDetails);
+  });
+
+  it("lists FIRMWARE_OUT_OF_RANGE with its values schema", () => {
+    expect(REASON_CODES.FIRMWARE_OUT_OF_RANGE).toBe(zFirmwareOutOfRangeDetails);
+  });
+
+  it("lists CALIBRATION_NOT_RELEASED with its values schema", () => {
+    expect(REASON_CODES.CALIBRATION_NOT_RELEASED).toBe(zCalibrationNotReleasedDetails);
+  });
+
+  it("lists FAMILY_NEVER_CONNECTS with its values schema", () => {
+    expect(REASON_CODES.FAMILY_NEVER_CONNECTS).toBe(zFamilyNeverConnectsDetails);
+  });
+
+  it("lists DEVICE_HAS_CALIBRATION_RUNS with its values schema", () => {
+    expect(REASON_CODES.DEVICE_HAS_CALIBRATION_RUNS).toBe(zDeviceHasCalibrationRunsDetails);
+  });
+
+  it("lists SERIAL_IN_OTHER_ORGANIZATION with its values schema", () => {
+    expect(REASON_CODES.SERIAL_IN_OTHER_ORGANIZATION).toBe(zSerialInOtherOrganizationDetails);
+  });
+
+  it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
+    expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
+  });
 });
 
 describe("zReasonCode", () => {
   it("accepts exactly the listed codes", () => {
     expect(zReasonCode.options).toEqual(Object.keys(REASON_CODES));
     expect(zReasonCode.safeParse("BAD_REQUEST").success).toBe(false);
+  });
+});
+
+describe("zCalibrationSupersededDetails", () => {
+  it("keeps the time the calibration was superseded and drops any other field", () => {
+    const result = zCalibrationSupersededDetails.safeParse({
+      supersededAt: "2026-09-02T08:00:00.000Z",
+      calibrationId: "c-1",
+    });
+
+    expect(result.success && result.data).toEqual({ supersededAt: "2026-09-02T08:00:00.000Z" });
+  });
+
+  it("refuses values without a time", () => {
+    expect(zCalibrationSupersededDetails.safeParse({ supersededAt: "yesterday" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("zFirmwareOutOfRangeDetails", () => {
+  it("keeps the reported firmware and each released range, and drops any other field", () => {
+    const ranges = [
+      { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+      { version: 1, minFirmwareVersion: null, maxFirmwareVersion: "1.05" },
+    ];
+
+    const result = zFirmwareOutOfRangeDetails.safeParse({
+      firmwareVersion: "0.9",
+      ranges: ranges.map((range) => ({ ...range, script: "submit({})" })),
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({ firmwareVersion: "0.9", ranges });
+  });
+
+  it("refuses values without the reported firmware", () => {
+    expect(zFirmwareOutOfRangeDetails.safeParse({ ranges: [] }).success).toBe(false);
+  });
+});
+
+describe("zTestRunNotApprovableDetails", () => {
+  it("keeps the calibration's name and drops any other field", () => {
+    const result = zTestRunNotApprovableDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      runId: "r-1",
+    });
+
+    expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+  });
+});
+
+describe("zFamilyNeverConnectsDetails", () => {
+  it("keeps the product name and drops any other field", () => {
+    const values = { productName: "MiniPAR", deviceId: "d-1" };
+
+    expect(zFamilyNeverConnectsDetails.parse(values)).toEqual({ productName: "MiniPAR" });
+  });
+});
+
+describe("zDeviceHasCalibrationRunsDetails", () => {
+  it("refuses a run count of zero", () => {
+    expect(zDeviceHasCalibrationRunsDetails.safeParse({ runCount: 0 }).success).toBe(false);
+  });
+});
+
+describe("zSerialInOtherOrganizationDetails", () => {
+  it("drops any field that would name the owner", () => {
+    const result = zSerialInOtherOrganizationDetails.parse({
+      serialNumber: "A4:CF:12:AA:93:B0",
+      organizationId: "o-1",
+    });
+
+    expect(result).toEqual({ serialNumber: "A4:CF:12:AA:93:B0" });
+  });
+});
+
+describe("zReasonRefusal", () => {
+  it("carries a code and its values as data", () => {
+    const refusal = { code: "FAMILY_NEVER_CONNECTS", details: { productName: "Ambit" } };
+
+    expect(zReasonRefusal.parse(refusal)).toEqual(refusal);
   });
 });
 
@@ -73,6 +204,9 @@ describe("zUnitMismatchDetails", () => {
 describe("isReasonCode", () => {
   it("accepts a listed code", () => {
     expect(isReasonCode("UNIT_MISMATCH")).toBe(true);
+    expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
+    expect(isReasonCode("FIRMWARE_OUT_OF_RANGE")).toBe(true);
+    expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

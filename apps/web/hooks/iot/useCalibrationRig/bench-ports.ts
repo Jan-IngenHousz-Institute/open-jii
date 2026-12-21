@@ -7,7 +7,10 @@ import {
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MICROPYTHON_COMMANDS,
+  MINIPAR_COMMANDS,
+  MINIPAR_SERIAL_PROTOCOL,
   MicroPythonParReference,
+  MiniParReference,
 } from "@repo/iot";
 
 export interface FakePort {
@@ -26,6 +29,9 @@ const SUPPLY_IDENTITY = new KiprimDcSource().identityToken;
 const REFERENCE_BANNER = `${new MicroPythonParReference().identityToken}; CTRL-B to exit`;
 
 const PROMPT = ">>> ";
+
+/** What the board prints as it soft-reboots out of raw mode. */
+const REBOOT_BANNER = `MPY: soft reboot\r\nMicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico with RP2040\r\n${PROMPT}`;
 
 const SYNTAX_ERROR = `Traceback (most recent call last):\r\n  File "<stdin>", line 1\r\nSyntaxError: invalid syntax\r\n${PROMPT}`;
 
@@ -104,7 +110,7 @@ export function referencePort(values: number[]): FakePort {
     }
 
     if (payload === MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT) {
-      return undefined;
+      return REBOOT_BANNER;
     }
 
     if (payload === MICROPYTHON_COMMANDS.GET_PAR) {
@@ -120,4 +126,47 @@ export function referencePort(values: number[]): FakePort {
 /** One fixed line for anything written: a port on the bench belonging to neither instrument. */
 export function unknownPort(banner: string): FakePort {
   return scriptedPort(() => `${banner}\r\n`);
+}
+
+/** The serial a MiniPAR reference port reports unless a test names another. */
+export const REFERENCE_MAC = "A4:CF:12:6B:3E:02";
+
+/** The envelope the firmware answers a JSON `hello` with, its header carrying the eFuse MAC. */
+function serialEnvelope(mac: string): string {
+  return `{"device_name":"MiniPAR","device_version":"1.1","device_id":"${mac}","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1`;
+}
+
+/**
+ * A MiniPAR reference console: `hello` names the model and firmware, `get_name` the name
+ * stored on the unit, a JSON `hello` its MAC, and any other line is refused, as the firmware
+ * refuses an unknown command. A unit given no MAC refuses the JSON `hello` too.
+ */
+export function miniParReferencePort(
+  storedName: string,
+  mac: string | null = REFERENCE_MAC,
+): FakePort {
+  const hello = `${new MiniParReference().identityToken},1.1,1.05`;
+  const serialRequest = JSON.stringify(MINIPAR_SERIAL_PROTOCOL);
+  let pending = "";
+
+  function answer(line: string): string {
+    if (line === MINIPAR_COMMANDS.HELLO) return `${hello}\r\n`;
+    if (line === MINIPAR_COMMANDS.GET_NAME) return `${storedName}\r\n`;
+    if (line === serialRequest && mac !== null) return `${serialEnvelope(mac)}\n`;
+    return "error:unknown_command\r\n";
+  }
+
+  return scriptedPort((payload) => {
+    pending += payload;
+    const answers: string[] = [];
+
+    let newline = pending.indexOf("\n");
+    while (newline >= 0) {
+      answers.push(answer(pending.slice(0, newline).trim()));
+      pending = pending.slice(newline + 1);
+      newline = pending.indexOf("\n");
+    }
+
+    return answers.length > 0 ? answers.join("") : undefined;
+  });
 }

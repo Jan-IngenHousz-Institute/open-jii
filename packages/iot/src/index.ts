@@ -172,6 +172,7 @@ export type {
   CoefficientValue,
   CoefficientWriteResult,
   CoefficientWriter,
+  DeviceExchange,
   FamilyCalibrationWriters,
   WriteCalibrationOptions,
 } from "./calibration/write-back.ts";
@@ -230,6 +231,7 @@ export {
   AMBIT_BOOT_DUMP_MAX_LINES,
 } from "./driver/ambit/device-info.ts";
 export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info.ts";
+export type { AmbitDeviceState } from "./driver/ambit/device-state.ts";
 export type {
   AmbitParReading,
   AmbitTempReading,
@@ -240,7 +242,7 @@ export type {
 export { MiniParDriver } from "./driver/minipar/driver.ts";
 export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
 export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
-export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
+export { MINIPAR_COMMANDS, MINIPAR_SERIAL_PROTOCOL } from "./driver/minipar/commands.ts";
 export type {
   MiniParMeasurementEnvelope,
   MiniParStreamEvents,
@@ -250,7 +252,13 @@ export type {
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
 export { SENSOR_FAMILIES, isSensorFamily } from "./core/families.ts";
 export type { IdentifiedDevice, IdentifyDeviceOptions } from "./core/identify-device.ts";
-export { identifyDevice, createConnectorForFamily } from "./core/identify-device.ts";
+export {
+  identifyDevice,
+  createConnectorForFamily,
+  canReadSerialOverInfo,
+  readSerialOverInfo,
+  readsSerialOnIdentify,
+} from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
 export type { Logger } from "./utils/logger/logger.ts";

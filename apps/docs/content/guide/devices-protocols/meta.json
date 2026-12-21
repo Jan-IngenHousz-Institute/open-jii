@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "borrowing-instruments",
+    "devices",
     "multispeq",
     "calibration",
     "firmware",

@@ -23,6 +23,8 @@ interface CalibrationConnectStepProps {
   connection: IotDeviceConnection | undefined;
   /** Whether the unit that answered is the device this session is for. */
   unit: UnitIdentity | undefined;
+  /** A session opened only to write starts no run, so a wrong unit is refused in a write's words. */
+  isWriteOnly?: boolean;
   isConnecting: boolean;
   error: string | null;
   rig: CalibrationRig;
@@ -37,6 +39,7 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   connecting: "connecting",
   connected: "connected",
   mismatch: "failed",
+  nameMismatch: "idle",
   unrecognised: "failed",
   failed: "failed",
 };
@@ -46,6 +49,7 @@ export function CalibrationConnectStep({
   family,
   connection,
   unit,
+  isWriteOnly = false,
   isConnecting,
   error,
   rig,
@@ -123,10 +127,13 @@ export function CalibrationConnectStep({
       return null;
     }
     if (unit.kind === "mismatch") {
+      const wrongUnitKey = isWriteOnly
+        ? "iot.calibration.write.wrongUnit"
+        : "iot.calibration.connect.wrongUnit";
       return (
         <Alert variant="destructive">
           <AlertDescription>
-            {t("iot.calibration.connect.wrongUnit", {
+            {t(wrongUnitKey, {
               reported: unit.reported,
               expected: unit.expected,
             })}
@@ -138,6 +145,18 @@ export function CalibrationConnectStep({
       return (
         <Alert>
           <AlertDescription>{t("iot.calibration.connect.unnamedUnit")}</AlertDescription>
+        </Alert>
+      );
+    }
+    if (unit.kind === "uncomparable") {
+      return (
+        <Alert>
+          <AlertDescription>
+            {t("iot.calibration.connect.uncomparableUnit", {
+              reported: unit.serial,
+              expected: unit.expected,
+            })}
+          </AlertDescription>
         </Alert>
       );
     }
@@ -164,7 +183,7 @@ export function CalibrationConnectStep({
           note={
             unit?.kind === "match"
               ? t("iot.calibration.connect.unitConfirmed", { serial: unit.serial })
-              : unit?.kind === "reported"
+              : unit?.kind === "reported" || unit?.kind === "uncomparable"
                 ? t("iot.calibration.connect.unitNamed", { serial: unit.serial })
                 : undefined
           }
@@ -211,13 +230,43 @@ export function CalibrationConnectStep({
     );
   }
 
-  function renderRoleRefusal(role: RigRole) {
+  // The bench never writes a name onto a bench instrument, so the operator is the one who
+  // says that a unit answering to another name is the one meant for this role.
+  function renderRoleOutcome(role: RigRole) {
     const status = role.status;
     switch (status.kind) {
       case "idle":
       case "connecting":
-      case "connected":
         return null;
+      case "connected":
+        return status.acceptedByOperator ? (
+          <p className="text-muted-foreground text-xs">
+            {t("iot.calibration.connect.roleAccepted")}
+          </p>
+        ) : null;
+      case "nameMismatch":
+        return (
+          <Alert>
+            <AlertDescription className="space-y-2">
+              <span className="block">
+                {t("iot.calibration.connect.roleOtherName", {
+                  model: status.model,
+                  handshake: role.handshake,
+                })}
+              </span>
+              <span className="block font-mono text-xs">{status.reply}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPortActionBlocked}
+                onClick={() => rig.acceptRole(role.role)}
+              >
+                {t("iot.calibration.connect.roleAccept")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        );
       case "mismatch":
         return (
           <Alert variant="destructive">
@@ -252,6 +301,8 @@ export function CalibrationConnectStep({
   // still missing is named once, under the list, where it blocks the run.
   function renderRole(role: RigRole) {
     const status = role.status;
+    // A unit held for the operator's decision still has its port open.
+    const holdsPort = status.kind === "connected" || status.kind === "nameMismatch";
     const detail =
       status.kind === "connected"
         ? renderDetail(t("iot.calibration.connect.roleConnected"), status.model)
@@ -265,7 +316,7 @@ export function CalibrationConnectStep({
           detail={detail}
           note={role.required ? undefined : t("iot.calibration.connect.roleOptional")}
           action={
-            status.kind === "connected"
+            holdsPort
               ? renderReleaseButton(() => void rig.disconnectRole(role.role))
               : renderPortButton(
                   status.kind === "connecting"
@@ -276,7 +327,7 @@ export function CalibrationConnectStep({
                 )
           }
         >
-          {renderRoleRefusal(role)}
+          {renderRoleOutcome(role)}
         </CalibrationPortRow>
       </li>
     );

@@ -1,8 +1,9 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
+import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
-import type { ReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -67,24 +68,37 @@ export function parseApiError(
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 /** A sentence the app wrote for a reason code, or the server's own message. */
-export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
+export type ApiErrorText =
+  | { kind: "reason"; code: ReasonCode; text: string }
+  | { kind: "message"; text: string };
+
+const zIsoDateTime = z.string().datetime();
+
+/** A time among a reason's values reads the way the page prints every other time. */
+function localizeReasonValues(values: Record<string, unknown>, locale: string) {
+  return Object.fromEntries(
+    Object.entries(values).map(([field, value]) => {
+      const time = zIsoDateTime.safeParse(value);
+      return [field, time.success ? new Date(time.data).toLocaleString(locale) : value];
+    }),
+  );
+}
 
 /**
  * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
  * any page's `t` finds it. Anything else reads as the server's message.
  */
-export function describeApiError(
-  error: unknown,
-  t: ReturnType<typeof useTranslation>["t"],
-): ApiErrorText {
+export function describeApiError(error: unknown, t: Translate, locale: string): ApiErrorText {
   const parsed = parseApiError(error);
 
   if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const sentence = describeReason(parsed.code, parsed.details, t);
+    const sentence = describeReason(parsed.code, parsed.details, t, locale);
     if (sentence !== null) {
-      return { kind: "reason", text: sentence };
+      return { kind: "reason", code: parsed.code, text: sentence };
     }
   }
 
@@ -96,7 +110,8 @@ export function describeApiError(
 export function describeReason(
   code: ReasonCode,
   details: unknown,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: Translate,
+  locale: string,
 ): string | null {
   const values = REASON_CODES[code].safeParse(details);
   if (!values.success) {
@@ -104,5 +119,33 @@ export function describeReason(
   }
 
   const key: ReasonSentenceKey = `errors.reason.${code}`;
-  return t(key, values.data);
+  return t(key, localizeReasonValues(sentenceValues(values.data, t), locale));
+}
+
+/** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
+function sentenceValues(values: ReasonCodeDetails<ReasonCode>, t: Translate) {
+  if (!("ranges" in values)) {
+    return values;
+  }
+
+  const ranges = values.ranges
+    .toSorted((a, b) => a.version - b.version)
+    .map((range) => firmwareRangeInWords(range, t));
+  return { ...values, ranges: [...new Set(ranges)] };
+}
+
+export function firmwareRangeInWords(
+  { minFirmwareVersion: oldest, maxFirmwareVersion: newest }: FirmwareRange,
+  t: Translate,
+) {
+  if (oldest !== null && newest !== null) {
+    return t("errors.firmwareRange.between", { oldest, newest });
+  }
+  if (oldest !== null) {
+    return t("errors.firmwareRange.from", { oldest });
+  }
+  if (newest !== null) {
+    return t("errors.firmwareRange.upTo", { newest });
+  }
+  return t("errors.firmwareRange.any");
 }

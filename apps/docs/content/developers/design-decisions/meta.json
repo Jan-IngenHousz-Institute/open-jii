@@ -5,6 +5,7 @@
     "centrum-data-architecture-adr",
     "orpc-migration-adr",
     "workbook-versioning-adr",
+    "calibration-versioning-adr",
     "macro-sandbox-adr",
     "mobile-offline-outbox-adr",
     "fumadocs-migration-adr",

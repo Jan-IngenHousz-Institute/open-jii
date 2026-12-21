@@ -80,24 +80,70 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
     expect(updated.value.name).toBe("PAR bench calibration");
   });
 
-  // A run records the definition it ran, not a copy of it. Editing one that has been run
-  // would change what those runs appear to have done; versioning is what fixes that, and
-  // it is deferred.
-  it("refuses to edit a definition that has already been run", async () => {
+  // Test runs rely on nothing, so a draft stays open to edits however often it has run.
+  it("edits a draft after any number of test runs", async () => {
     const definitionId = await create();
-    const run = await runRepository.create({
-      definitionId,
-      deviceId,
-      requestedBy: userId,
-      inputSource: "bench_wizard",
-      status: "computed",
-    });
-    assertSuccess(run);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const run = await runRepository.create({
+        definitionId,
+        definitionVersionId: null,
+        deviceId,
+        requestedBy: userId,
+        inputSource: "bench_wizard",
+        status: "computed",
+      });
+      assertSuccess(run);
+    }
 
-    const updated = await useCase.execute(definitionId, { script: "submit({})" }, userId);
+    const updated = await useCase.execute(definitionId, { script: "submit({'par': {}})" }, userId);
+
+    assertSuccess(updated);
+    expect(updated.value.script).toBe("submit({'par': {}})");
+  });
+
+  // Runs from the release on rely on the version, so it never changes under them.
+  it("refuses to edit a released definition and keeps its release copy", async () => {
+    const definitionId = await create();
+    const released = await definitionRepository.release(definitionId, userId);
+    assertSuccess(released);
+
+    const updated = await useCase.execute(definitionId, { script: "submit({'par': {}})" }, userId);
 
     assertFailure(updated);
-    expect(updated.error.message).toContain("cannot be edited");
+    expect(updated.error.message).toBe(
+      "This calibration is released and cannot be edited; open a new version to change it",
+    );
+    const current = await definitionRepository.findById(definitionId);
+    assertSuccess(current);
+    expect(current.value?.script).toBe("submit({})");
+    expect(released.value?.script).toBe("submit({})");
+  });
+
+  // The contract sees one end of the range in the body; the other is stored.
+  it("refuses an edit that leaves the newest firmware below the stored oldest", async () => {
+    const definitionId = await create();
+    assertSuccess(await useCase.execute(definitionId, { minFirmwareVersion: "1.06" }, userId));
+
+    const lowered = await useCase.execute(definitionId, { maxFirmwareVersion: "1.05" }, userId);
+    const raised = await useCase.execute(definitionId, { maxFirmwareVersion: "1.06" }, userId);
+
+    assertFailure(lowered);
+    expect(lowered.error.statusCode).toBe(400);
+    expect(lowered.error.message).toBe(
+      "The newest firmware 1.05 must not be below the oldest 1.06",
+    );
+    assertSuccess(raised);
+    expect(raised.value).toMatchObject({ minFirmwareVersion: "1.06", maxFirmwareVersion: "1.06" });
+  });
+
+  it("refuses an edit that raises the oldest firmware above the stored newest", async () => {
+    const definitionId = await create();
+    assertSuccess(await useCase.execute(definitionId, { maxFirmwareVersion: "1.05" }, userId));
+
+    const result = await useCase.execute(definitionId, { minFirmwareVersion: "1.06" }, userId);
+
+    assertFailure(result);
+    expect(result.error.message).toBe("The newest firmware 1.05 must not be below the oldest 1.06");
   });
 
   it("allows a rename onto a name another definition holds", async () => {

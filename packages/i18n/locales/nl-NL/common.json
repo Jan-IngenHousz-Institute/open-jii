@@ -1148,6 +1148,14 @@
   "errors": {
     "reason": {
       "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "CALIBRATION_SUPERSEDED": "Een latere goedkeuring op dit apparaat heeft deze kalibratie op {{supersededAt}} vervangen, dus ze kan niet meer worden geschreven.",
+      "TEST_RUN_NOT_APPROVABLE": "Dit is een testrun van {{definitionName}}, een kalibratie die nog een concept is, dus de run kan niet worden goedgekeurd. Geef de kalibratie vrij en voer haar opnieuw uit om dit apparaat te kalibreren.",
+      "FIRMWARE_OUT_OF_RANGE": "Geen vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",
+      "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij.",
+      "FAMILY_NEVER_CONNECTS": "Een {{productName}} maakt zelf nooit verbinding met de broker en krijgt dus geen certificaat.",
+      "DEVICE_HAS_CALIBRATION_RUNS": "Op dit apparaat zijn kalibraties vastgelegd ({{runCount}}). Verwijderen zou ze ook wissen, dus stel het apparaat buiten gebruik.",
+      "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen.",
+      "SERIAL_ALREADY_REGISTERED": "Het exemplaar met serienummer {{serialNumber}} staat al geregistreerd in de organisatie die u koos. U vindt het onder Apparaten.",
       "NO_FIRMWARE_FOR_FAMILY": "JII publiceert geen firmware voor de familie {{family}}, dus dit apparaat kan niet worden geflasht.",
       "FLASH_ALREADY_FINISHED": "Deze flash heeft al een resultaat en kan niet nog eens worden afgerond.",
       "RELEASE_DOWNLOAD_FAILED": "{{file}} kon niet uit de release worden gedownload, dus er is niets geschreven.",
@@ -1160,6 +1168,12 @@
       "FLASH_VERIFY_MISMATCH": "{{file}} leest anders terug dan wat er is geschreven. Flash de release opnieuw voordat je het exemplaar gebruikt.",
       "RESTART_TIMEOUT": "Het exemplaar meldde zijn firmware niet binnen {{seconds}} seconden na het herstarten.",
       "RESTART_VERSION_MISMATCH": "Het herstarte exemplaar meldt firmware {{reported}}, niet {{expected}}."
+    },
+    "firmwareRange": {
+      "between": "{{oldest}} tot en met {{newest}}",
+      "from": "{{oldest}} of nieuwer",
+      "upTo": "tot en met {{newest}}",
+      "any": "elke firmware"
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",

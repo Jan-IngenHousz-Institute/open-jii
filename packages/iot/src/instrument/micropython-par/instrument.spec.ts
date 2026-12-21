@@ -12,13 +12,13 @@ const RAW_BANNER = "\r\nraw REPL; CTRL-B to exit\r\n>";
 const REBOOT_BANNER = ["MPY: soft reboot\r\n", "MicroPython v1.24.0 on 2024-10-25\r\n", ">>> "];
 
 /** A REPL: echoes `getPAR()`, then prints the value, then a prompt. */
-function repl(parValue: string): MockTransport {
+function repl(parValue: string, reboot: string[] = REBOOT_BANNER): MockTransport {
   const transport = createMockTransport();
   vi.mocked(transport.send).mockImplementation((sent: string) => {
     if (sent === "\x01") {
       setTimeout(() => transport.simulateData(RAW_BANNER), 0);
     } else if (sent === "\x02\x04") {
-      REBOOT_BANNER.forEach((burst, index) => {
+      reboot.forEach((burst, index) => {
         setTimeout(() => transport.simulateData(burst), 20 * (index + 1));
       });
     } else if (sent === "getPAR()\r") {
@@ -42,6 +42,34 @@ describe("MicroPythonParReference", () => {
     const reply = await instrument.identify();
 
     expect(reply).toContain("raw REPL");
+  });
+
+  // The raw prompt is the same on every board, so without the reboot's banner a run could
+  // not say which firmware its reference ran.
+  it("names the firmware its reboot banner reports", async () => {
+    const instrument = await connected(repl("0.69"));
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit | MicroPython v1.24.0 on 2024-10-25");
+  });
+
+  it("keeps a firmware banner that arrives in two pieces", async () => {
+    const instrument = await connected(
+      repl("0.69", ["MPY: soft reboot\r\nMicroPython v1.2", "4.0 on 2024-10-25; Pico\r\n>>> "]),
+    );
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit | MicroPython v1.24.0 on 2024-10-25; Pico");
+  });
+
+  it("answers with the raw-REPL banner alone when no firmware banner arrives", async () => {
+    const instrument = await connected(repl("0.69", []));
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit");
   });
 
   // The board's own script defines getPAR(); interrupting it to identify

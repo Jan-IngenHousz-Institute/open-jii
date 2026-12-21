@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { zReasonRefusal } from "../../shared/errors.ts";
 import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
+import type { SensorFamily } from "../protocol/protocol.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
 
 // --- Iot Credentials ---
@@ -47,10 +49,14 @@ export const zDeviceType = zSensorFamily;
 // contract, not in a use case.
 export const zRegisterableDeviceType = zDeviceType.exclude(["mobile"]);
 
+// Families that never connect to the broker themselves, so they hold no credentials.
+export const zBrokerlessDeviceType = zDeviceType.extract(["minipar", "ambit", "multispeq"]);
+
 export const zIotDevice = z.object({
   id: z.string().guid(),
   thingName: z.string(),
-  thingArn: z.string(),
+  // Null until credentials are first issued, which creates the thing under `thingName`.
+  thingArn: z.string().nullable(),
   serialNumber: z.string(),
   name: z.string().nullable(),
   deviceType: zDeviceType,
@@ -138,7 +144,49 @@ export const zDeviceSerialNumber = z
     message: "Only letters, numbers, and _ . , @ / : # = [ ] - are allowed",
   });
 
-export const zRegisterIotDeviceBody = z.object({
+/** A serial as the registry compares it: letters and digits only, case ignored. */
+export function normalizedSerial(serial: string): string {
+  return serial.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Six bytes, compared without separators or letter case, as serials are. */
+export function isMultispeqAddress(serial: string): boolean {
+  return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
+}
+
+/** Whether a family's devices may be registered under a serial its units cannot be held against. */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return family === "minipar";
+}
+
+/**
+ * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
+ * MAC, so one registered under a serial typed before it did is compared to nothing.
+ */
+export function isComparableSerial(registered: string, family: SensorFamily): boolean {
+  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
+}
+
+/** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
+export function isMultispeqAddressPart(serial: string): boolean {
+  return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+}
+
+/**
+ * Whether the four bytes a MultispeQ reports over USB are the first or the last four bytes of
+ * a full address. Its firmware does not say which end they come from.
+ */
+export function multispeqAddressHolds(address: string, reported: string): boolean {
+  const full = normalizedSerial(address);
+  const part = normalizedSerial(reported);
+  return isMultispeqAddressPart(reported) && (full.startsWith(part) || full.endsWith(part));
+}
+
+const MULTISPEQ_ADDRESS_MESSAGE =
+  "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5";
+
+/** The register body's fields, for a form that words the MultispeQ refusal itself. */
+export const zRegisterIotDeviceFields = z.object({
   serialNumber: zDeviceSerialNumber.describe("Physical device identifier, e.g. MAC address"),
   name: z.string().min(1).max(255).optional(),
   deviceType: zRegisterableDeviceType.describe(
@@ -149,34 +197,73 @@ export const zRegisterIotDeviceBody = z.object({
   organizationId: z.string().guid().optional(),
 });
 
+// A MultispeQ reports only four bytes of its address over USB, and four bytes are never a
+// registration key.
+export const zRegisterIotDeviceBody = zRegisterIotDeviceFields.superRefine((body, ctx) => {
+  if (body.deviceType === "multispeq" && !isMultispeqAddress(body.serialNumber)) {
+    ctx.addIssue({ code: "custom", path: ["serialNumber"], message: MULTISPEQ_ADDRESS_MESSAGE });
+  }
+});
+
 export const zRegisterIotDeviceResponse = zIotDevice;
+
+// A unit as it reports itself. Serials compare without separators or letter case, so one
+// without a letter or digit would match nothing.
+export const zLookupIotDeviceQuery = z.object({
+  deviceType: zDeviceType,
+  serialNumber: zDeviceSerialNumber.regex(/[a-zA-Z0-9]/, {
+    message: "A serial number needs at least one letter or number",
+  }),
+});
+
+/** The device with that family and serial when the caller can see it, otherwise null. */
+export const zLookupIotDeviceResponse = z.object({
+  device: zIotDevice.nullable(),
+});
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
-export const zBulkRegisterIotDevicesBody = z.object({
-  devices: z
-    .array(zRegisterIotDeviceBody.pick({ serialNumber: true, name: true }))
-    .min(1)
-    .max(100)
-    .refine(
-      (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
-      { message: "Serial numbers must be unique within the batch" },
-    ),
-  deviceType: zRegisterableDeviceType,
-  organizationId: z.string().guid().optional(),
-  group: z
-    .union([
-      z.object({ groupId: z.string().guid() }),
-      z.object({ name: z.string().trim().min(1).max(255) }),
-    ])
-    .optional(),
-});
+export const zBulkRegisterIotDevicesBody = z
+  .object({
+    devices: z
+      .array(zRegisterIotDeviceFields.pick({ serialNumber: true, name: true }))
+      .min(1)
+      .max(100)
+      .refine(
+        (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
+        { message: "Serial numbers must be unique within the batch" },
+      ),
+    deviceType: zRegisterableDeviceType,
+    organizationId: z.string().guid().optional(),
+    group: z
+      .union([
+        z.object({ groupId: z.string().guid() }),
+        z.object({ name: z.string().trim().min(1).max(255) }),
+      ])
+      .optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.deviceType !== "multispeq") {
+      return;
+    }
+    body.devices.forEach((device, index) => {
+      if (!isMultispeqAddress(device.serialNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["devices", index, "serialNumber"],
+          message: MULTISPEQ_ADDRESS_MESSAGE,
+        });
+      }
+    });
+  });
 
 /** Per-serial outcome; the batch itself succeeds even when single rows fail. */
 export const zBulkRegisteredIotDevice = z.object({
   serialNumber: z.string(),
   device: zIotDevice.nullable(),
   error: z.string().nullable(),
+  // Set when the row's error is a refusal under a listed reason code.
+  reason: zReasonRefusal.nullable(),
 });
 
 export const zBulkRegisterIotDevicesResult = z.object({
@@ -546,6 +633,8 @@ export type IotDeviceActivity = z.infer<typeof zIotDeviceActivity>;
 export type IotDeviceDetail = z.infer<typeof zIotDeviceDetail>;
 export type IotDeviceList = z.infer<typeof zIotDeviceList>;
 export type RegisterIotDeviceBody = z.infer<typeof zRegisterIotDeviceBody>;
+export type LookupIotDeviceQuery = z.infer<typeof zLookupIotDeviceQuery>;
+export type LookupIotDeviceResponse = z.infer<typeof zLookupIotDeviceResponse>;
 export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesBody>;
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;

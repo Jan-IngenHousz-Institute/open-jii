@@ -15,7 +15,7 @@ export async function seedDevices(user: SeedUser, personalOrganizationId: string
   });
 
   // A calibration session refuses to run on a unit whose reported identifier is not the
-  // device's registered serial, so a family that announces a MAC is seeded with one.
+  // device's registered serial, so a family that announces one is seeded with it in that form.
   const deviceSeeds: {
     slug: string;
     name: string;
@@ -40,6 +40,7 @@ export async function seedDevices(user: SeedUser, personalOrganizationId: string
       name: "[Seed] MultispeQ Handheld 01",
       deviceType: "multispeq",
       status: "active",
+      serialNumber: "0a:1b:2c:3d",
     },
     {
       slug: "ambit-01",
@@ -53,6 +54,7 @@ export async function seedDevices(user: SeedUser, personalOrganizationId: string
       name: "[Seed] MiniPAR Sensor 01",
       deviceType: "minipar",
       status: "active",
+      serialNumber: "A4:CF:12:6B:3E:01",
     },
     { slug: "retired-gw", name: "[Seed] Retired Gateway", deviceType: "ambyte", status: "retired" },
   ];

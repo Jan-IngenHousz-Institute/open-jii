@@ -66,6 +66,7 @@ export default function DeviceCalibrationContent() {
   const mayReject = allowsDeviceAction(device.capabilities, "rejectCalibration");
   const mayWrite = allowsDeviceAction(device.capabilities, "writeCalibration");
   const serialNumber = device.serialNumber;
+  const deviceName = device.name;
 
   function closeWizard() {
     setIsWizardOpen(false);
@@ -83,6 +84,7 @@ export default function DeviceCalibrationContent() {
         deviceId={deviceId}
         family={family}
         serialNumber={serialNumber}
+        deviceName={deviceName}
         writeSession={writeSession ?? undefined}
         onClose={closeWizard}
       />
@@ -94,6 +96,8 @@ export default function DeviceCalibrationContent() {
       <CalibrationRunDetail
         runId={runId}
         deviceId={deviceId}
+        deviceName={deviceName}
+        serialNumber={serialNumber}
         mayApprove={mayApprove}
         mayReject={mayReject}
         onBack={() => setSelectedRunId(null)}

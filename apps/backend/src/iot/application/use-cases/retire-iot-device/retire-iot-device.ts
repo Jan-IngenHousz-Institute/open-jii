@@ -49,25 +49,12 @@ export class RetireIotDeviceUseCase {
       );
     }
 
-    // Revoke first, as revoke does: a device that can still connect after we
-    // called it retired is the outcome that must not fail silently.
-    if (device.certificateId) {
-      const revoke = await this.awsPort.setCertificateStatus(device.certificateId, "REVOKED");
-      if (revoke.isFailure()) {
-        return failure(revoke.error);
-      }
-    }
-
-    // Every principal, not only the certificate: a phone authenticates through
-    // its Cognito identity, and retiring has to cut that off just the same.
-    const principalsResult = await this.awsPort.listThingPrincipals(device.thingName);
-    if (principalsResult.isFailure()) {
-      return failure(principalsResult.error);
-    }
-    for (const principal of principalsResult.value) {
-      const detach = await this.awsPort.detachThingPrincipal(device.thingName, principal);
-      if (detach.isFailure()) {
-        return failure(detach.error);
+    // A device whose thing was never created has no broker access to cut.
+    const hasThing = device.thingArn !== null;
+    if (hasThing) {
+      const cut = await this.cutBrokerAccess(device);
+      if (cut.isFailure()) {
+        return failure(cut.error);
       }
     }
 
@@ -97,5 +84,31 @@ export class RetireIotDeviceUseCase {
 
     this.outboxWorker.nudge();
     return success(updateResult.value);
+  }
+
+  private async cutBrokerAccess(device: IotDeviceDto): Promise<Result<void>> {
+    // Revoke first, as revoke does: a device that can still connect after we
+    // called it retired is the outcome that must not fail silently.
+    if (device.certificateId) {
+      const revoke = await this.awsPort.setCertificateStatus(device.certificateId, "REVOKED");
+      if (revoke.isFailure()) {
+        return failure(revoke.error);
+      }
+    }
+
+    // Every principal, not only the certificate: a phone authenticates through
+    // its Cognito identity, and retiring has to cut that off just the same.
+    const principalsResult = await this.awsPort.listThingPrincipals(device.thingName);
+    if (principalsResult.isFailure()) {
+      return failure(principalsResult.error);
+    }
+    for (const principal of principalsResult.value) {
+      const detach = await this.awsPort.detachThingPrincipal(device.thingName, principal);
+      if (detach.isFailure()) {
+        return failure(detach.error);
+      }
+    }
+
+    return success(undefined);
   }
 }

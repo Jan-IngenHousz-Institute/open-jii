@@ -1,12 +1,16 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** The route carries only the run id, so device-scoped calibration queries are invalidated by prefix. */
+/**
+ * The route carries only the run id, so device-scoped calibration queries are invalidated by
+ * prefix. Callers show a failure where it happened, so the app-wide toast stays quiet.
+ */
 export const useApproveCalibrationRun = () => {
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.iot.approveCalibrationRun.mutationOptions({
+      meta: { errorToast: false },
       onSettled: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: orpc.iot.getCalibrationRun.key() }),

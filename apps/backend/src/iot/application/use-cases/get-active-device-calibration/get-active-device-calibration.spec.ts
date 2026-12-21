@@ -24,6 +24,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -51,6 +52,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -66,6 +68,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
   ) => {
     const run = await runRepository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -114,5 +117,64 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     // The spectral numbers are still on the device, and still from the session that set them.
     expect(result.value?.blocks.spec.coefficients).toEqual({ channel_coefficients: [1, 2, 3] });
     expect(result.value?.blocks.spec.calibrationId).not.toBe(parOnly);
+  });
+
+  it("gives each block the time its own write was confirmed", async () => {
+    const calibrationId = await approveRun({
+      par: { coefficients: { slope: 0.96 } },
+      led: { coefficients: { act: 0.24 } },
+    });
+    const written = await runRepository.markWritten(calibrationId, {
+      writeId: crypto.randomUUID(),
+      reportedBy: userId,
+      // What is in force reads the verdicts only, whatever the exchanges hold.
+      exchanges: {
+        par: [{ command: "cal_par_slope,0.96", reply: "0.96" }],
+        led: [{ command: "set_act, 0.2400", reply: null, error: "Ambit refused set_act: range" }],
+      },
+      writeResults: {
+        par: { verified: true },
+        led: { verified: false, error: "readback disagreed" },
+      },
+    });
+    assertSuccess(written);
+
+    const result = await useCase.execute(deviceId);
+
+    assertSuccess(result);
+    expect(result.value?.blocks.par.writtenToDeviceAt).toEqual(written.value.writes[0].reportedAt);
+    expect(result.value?.blocks.par.writeResult).toEqual({ verified: true });
+    expect(result.value?.blocks.led.writtenToDeviceAt).toBeNull();
+    expect(result.value?.blocks.led.writeResult).toEqual({
+      verified: false,
+      error: "readback disagreed",
+    });
+  });
+
+  // A superseded calibration is never written again, so a block still in force from it
+  // must keep the write it had.
+  it("keeps the write of a block in force from a superseded calibration", async () => {
+    const older = await approveRun({
+      par: { coefficients: { slope: 0.96 } },
+      spec: { coefficients: { channel_coefficients: [1, 2, 3] } },
+    });
+    const written = await runRepository.markWritten(older, {
+      writeId: crypto.randomUUID(),
+      reportedBy: userId,
+      exchanges: {},
+      writeResults: { par: { verified: true }, spec: { verified: false } },
+    });
+    assertSuccess(written);
+    const specOnly = await approveRun({ spec: { coefficients: { channel_coefficients: [4, 5] } } });
+
+    const result = await useCase.execute(deviceId);
+
+    assertSuccess(result);
+    expect(result.value?.blocks.par.calibrationId).toBe(older);
+    expect(result.value?.blocks.par.writtenToDeviceAt).toEqual(written.value.writes[0].reportedAt);
+    expect(result.value?.blocks.par.writeResult).toEqual({ verified: true });
+    expect(result.value?.blocks.spec.calibrationId).toBe(specOnly);
+    expect(result.value?.blocks.spec.writtenToDeviceAt).toBeNull();
+    expect(result.value?.blocks.spec.writeResult).toBeNull();
   });
 });

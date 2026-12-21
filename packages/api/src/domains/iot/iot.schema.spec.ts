@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   zBulkRegisterIotDevicesBody,
+  zBulkRegisteredIotDevice,
   zIotCredentials,
   zIotDevice,
   zIotDeviceActivity,
@@ -16,6 +17,13 @@ import {
   zDeviceExperiment,
   zMonitoringRangeQuery,
   zEnsureMobileDeviceBody,
+  zBrokerlessDeviceType,
+  zLookupIotDeviceQuery,
+  isComparableSerial,
+  mayHoldUncomparableSerial,
+  isMultispeqAddress,
+  isMultispeqAddressPart,
+  multispeqAddressHolds,
 } from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
@@ -136,6 +144,89 @@ describe("Iot Schema", () => {
     });
   });
 
+  describe("a MultispeQ's serial", () => {
+    it("registers a MultispeQ under its full Bluetooth address, with or without separators", () => {
+      for (const serialNumber of ["A0:B1:C2:D3:E4:F5", "a0-b1-c2-d3-e4-f5", "a0b1c2d3e4f5"]) {
+        expect(
+          zRegisterIotDeviceBody.safeParse({ serialNumber, deviceType: "multispeq" }).success,
+        ).toBe(true);
+      }
+    });
+
+    it("refuses the four bytes a MultispeQ reports, or anything that is not six bytes", () => {
+      for (const serialNumber of ["aa:bb:cc:dd", "A0:B1:C2:D3:E4:F5:06", "MSQ-0001"]) {
+        const result = zRegisterIotDeviceBody.safeParse({ serialNumber, deviceType: "multispeq" });
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]?.path).toEqual(["serialNumber"]);
+      }
+    });
+
+    it("leaves every other family's serial alone", () => {
+      expect(
+        zRegisterIotDeviceBody.safeParse({ serialNumber: "aa:bb:cc:dd", deviceType: "minipar" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("refuses each bulk MultispeQ row that is not a full address, and names the row", () => {
+      const result = zBulkRegisterIotDevicesBody.safeParse({
+        deviceType: "multispeq",
+        devices: [{ serialNumber: "A0:B1:C2:D3:E4:F5" }, { serialNumber: "aa:bb:cc:dd" }],
+      });
+
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+        ["devices", 1, "serialNumber"],
+      ]);
+    });
+
+    it("tells a full address apart from four bytes", () => {
+      expect(isMultispeqAddress("A0:B1:C2:D3:E4:F5")).toBe(true);
+      expect(isMultispeqAddress("aa:bb:cc:dd")).toBe(false);
+      expect(isMultispeqAddress("G0:B1:C2:D3:E4:F5")).toBe(false);
+    });
+
+    it("tells the four reported bytes apart from any other serial", () => {
+      expect(isMultispeqAddressPart("aa:bb:cc:dd")).toBe(true);
+      expect(isMultispeqAddressPart("A0:B1:C2:D3:E4:F5")).toBe(false);
+      expect(isMultispeqAddressPart("SN-IN-HAND")).toBe(false);
+    });
+
+    it("finds the reported four bytes at either end of the address, and nowhere else", () => {
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "a0:b1:c2:d3")).toBe(true);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "C2:D3:E4:F5")).toBe(true);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "b1:c2:d3:e4")).toBe(false);
+      expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "a0:b1")).toBe(false);
+    });
+  });
+
+  describe("a registered serial a unit can be held against", () => {
+    it("holds a MiniPAR against the MAC it is registered under, however it was typed", () => {
+      expect(isComparableSerial("A4:CF:12:6B:3E:01", "minipar")).toBe(true);
+      expect(isComparableSerial("a4-cf-12-6b-3e-01", "minipar")).toBe(true);
+      expect(isComparableSerial("a4cf126b3e01", "minipar")).toBe(true);
+    });
+
+    // Typed before the platform read a MiniPAR's MAC, so nothing the unit reports can match it.
+    it("holds a MiniPAR registered under any other serial against nothing", () => {
+      expect(isComparableSerial("MP-07", "minipar")).toBe(false);
+      expect(isComparableSerial("SEED-SN-0005", "minipar")).toBe(false);
+      expect(isComparableSerial("A4:CF:12:6B:3E", "minipar")).toBe(false);
+    });
+
+    it("holds every other family against whatever it is registered under", () => {
+      expect(isComparableSerial("MP-07", "ambit")).toBe(true);
+      expect(isComparableSerial("MP-07", "multispeq")).toBe(true);
+      expect(isComparableSerial("MP-07", "generic")).toBe(true);
+    });
+
+    it("leaves only a MiniPAR's devices able to hold a serial no unit can be held against", () => {
+      expect(mayHoldUncomparableSerial("minipar")).toBe(true);
+      expect(mayHoldUncomparableSerial("ambit")).toBe(false);
+      expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
+    });
+  });
+
   describe("zBulkRegisterIotDevicesBody", () => {
     const base = { devices: [{ serialNumber: "S-1" }], deviceType: "ambyte" };
 
@@ -180,6 +271,26 @@ describe("Iot Schema", () => {
     });
   });
 
+  describe("zBulkRegisteredIotDevice", () => {
+    it("carries a refused row's reason code and its values", () => {
+      expect(
+        zBulkRegisteredIotDevice.safeParse({
+          serialNumber: "S-1",
+          device: null,
+          error: "A device with serial number S-1 is registered to another organization.",
+          reason: { code: "SERIAL_IN_OTHER_ORGANIZATION", details: { serialNumber: "S-1" } },
+        }).success,
+      ).toBe(true);
+    });
+
+    it("needs the reason, null when the row has none", () => {
+      expect(
+        zBulkRegisteredIotDevice.safeParse({ serialNumber: "S-1", device: null, error: "boom" })
+          .success,
+      ).toBe(false);
+    });
+  });
+
   describe("zIotDevice", () => {
     const validDevice = {
       id: "11111111-1111-4111-8111-111111111111",
@@ -204,6 +315,10 @@ describe("Iot Schema", () => {
 
     it("accepts a null name", () => {
       expect(zIotDevice.safeParse({ ...validDevice, name: null }).success).toBe(true);
+    });
+
+    it("accepts a registered device with no thing yet", () => {
+      expect(zIotDevice.safeParse({ ...validDevice, thingArn: null }).success).toBe(true);
     });
 
     it("accepts an active device with certificate fields", () => {
@@ -439,6 +554,38 @@ describe("Iot Schema", () => {
         addedAt: "yesterday",
       };
       expect(zDeviceExperiment.safeParse(binding).success).toBe(false);
+    });
+  });
+
+  describe("zLookupIotDeviceQuery", () => {
+    it("accepts a family and a serial in any notation", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "minipar", serialNumber: "a4cf12aa93b0" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("accepts a phone, which registers itself", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "mobile", serialNumber: "install-1" })
+          .success,
+      ).toBe(true);
+    });
+
+    it("rejects a serial with no letter or digit, which would match nothing", () => {
+      expect(
+        zLookupIotDeviceQuery.safeParse({ deviceType: "ambit", serialNumber: "::" }).success,
+      ).toBe(false);
+    });
+
+    it("rejects a lookup without a family", () => {
+      expect(zLookupIotDeviceQuery.safeParse({ serialNumber: "A4:CF" }).success).toBe(false);
+    });
+  });
+
+  describe("zBrokerlessDeviceType", () => {
+    it("lists the families that never connect to the broker", () => {
+      expect(zBrokerlessDeviceType.options).toEqual(["minipar", "ambit", "multispeq"]);
     });
   });
 

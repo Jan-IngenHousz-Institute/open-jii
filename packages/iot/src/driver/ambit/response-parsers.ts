@@ -59,6 +59,54 @@ export function parseBaselineReply(text: string): number[] | null {
   return null;
 }
 
+/** What `get_spec_cal` prints, keyed as printed: three channel vectors and two scalars. */
+export type AmbitSpectralCalibration = Record<string, number | number[]>;
+
+const SPEC_CAL_VECTORS = ["spec_offset", "spec_sens", "par_weight"];
+const SPEC_CAL_SCALARS = ["par_slope", "par_intercept"];
+
+/** A printed number, or undefined; an empty field is not zero. */
+function printedNumber(text: string): number | undefined {
+  const trimmed = text.trim();
+  const value = Number(trimmed);
+  return trimmed.length > 0 && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * `get_spec_cal`: one `key:value` line per entry, vectors comma-separated. Null unless every
+ * entry arrived as numbers, so a cut-off reply is never recorded as the unit's calibration.
+ */
+export function parseSpecCalReply(text: string): AmbitSpectralCalibration | null {
+  const printed = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const separator = line.indexOf(":");
+    if (separator > 0) {
+      printed.set(line.slice(0, separator).trim(), line.slice(separator + 1));
+    }
+  }
+
+  const calibration: AmbitSpectralCalibration = {};
+
+  for (const key of SPEC_CAL_VECTORS) {
+    const values = (printed.get(key) ?? "").split(",").map(printedNumber);
+    const numbers = values.filter((value) => value !== undefined);
+    if (numbers.length !== values.length) {
+      return null;
+    }
+    calibration[key] = numbers;
+  }
+
+  for (const key of SPEC_CAL_SCALARS) {
+    const value = printedNumber(printed.get(key) ?? "");
+    if (value === undefined) {
+      return null;
+    }
+    calibration[key] = value;
+  }
+
+  return calibration;
+}
+
 /** One `arrun2` channel buffer: `Data:<tag>,Length:N` TAB csv counts. */
 const ARRUN2_DATA_LINE = /^Data:([^,]+),Length:(\d+)\t(.*)$/;
 

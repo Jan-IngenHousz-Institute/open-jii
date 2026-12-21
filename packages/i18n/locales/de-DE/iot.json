@@ -35,7 +35,8 @@
       "connectToDeviceDescription": "Verbinden Sie sich mit einem Gerät und testen Sie Ihr Protokoll vor dem Speichern",
       "browserNotSupported": "Ihr Browser unterstützt weder Web Bluetooth noch Web Serial APIs.",
       "tryDifferentBrowser": "Versuchen Sie Chrome, Edge oder Opera auf dem Desktop.",
-      "registerDevice": "Dieses Gerät registrieren"
+      "registerDevice": "Dieses Gerät registrieren",
+      "registerUnnamed": "Noch nicht registriert? Dieses Gerät registrieren"
     },
     "deviceIdentity": {
       "unknown": "Unbekanntes Gerät",
@@ -257,6 +258,10 @@
         "description": "Versuchen Sie einen anderen Suchbegriff oder Statusfilter.",
         "clear": "Filter zurücksetzen"
       },
+      "unitLookup": {
+        "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
+        "retry": "Erneut fragen"
+      },
       "bulkDialog": {
         "open": "Sammelregistrierung",
         "title": "Geräte gesammelt registrieren",
@@ -264,6 +269,7 @@
         "serialsLabel": "Seriennummern",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, Nordtor",
         "serialsHint": "Ein Gerät pro Zeile: nur die Seriennummer, oder Seriennummer, Name.",
+        "multispeqHint": "Ein MultispeQ wird unter seiner vollständigen Bluetooth-Adresse registriert, sechs Bytes wie A0:B1:C2:D3:E4:F5, daher ist eine Zeile mit nur den vier Bytes, die es meldet, ungültig.",
         "overCap": "{{count}} Geräte; höchstens 100 pro Stapel",
         "registryError": "Das Geräteregister konnte nicht geladen werden, daher können eingefügte Seriennummern nicht geprüft werden.",
         "tooManyLines": "Nur die ersten {{max}} Zeilen werden gelesen; teilen Sie größere Stapel auf.",
@@ -314,7 +320,10 @@
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
         "createError": "Gerät konnte nicht registriert werden",
-        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren."
+        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren.",
+        "multispeqReported": "Dieses MultispeQ meldet nur {{reported}}, vier Bytes seiner Bluetooth-Adresse. Geben Sie die vollständige Adresse ein, die in den Bluetooth-Einstellungen eines damit gekoppelten Telefons oder Computers steht.",
+        "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "Diese Adresse beginnt und endet nicht mit {{reported}}, den Bytes, die dieses MultispeQ gemeldet hat. Prüfen Sie, ob es die Adresse dieser Einheit ist."
       },
       "remove": {
         "title": "Gerät löschen",
@@ -850,12 +859,13 @@
         "written": "Auf das Gerät geschrieben",
         "notWritten": "Noch nicht auf das Gerät geschrieben",
         "validFrom": "Seit {{date}}",
-        "unconfirmed": "Geschrieben, aber nicht bestätigt"
+        "unconfirmed": "Geschrieben, aber nicht verifiziert"
       },
       "runs": {
         "title": "Messbank-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testlauf"
       },
       "run": {
         "back": "Alle Sitzungen",
@@ -864,21 +874,61 @@
         "definitionUnknown": "Unbekanntes Verfahren",
         "started": "Begonnen",
         "finished": "Beendet",
-        "reviewed": "Geprüft",
+        "requestedBy": "Durchgeführt von",
+        "approved": "Freigegeben",
+        "rejected": "Abgelehnt",
+        "reviewedBy": "{{date}} von {{name}}",
         "firmware": "Firmware",
         "source": "Erfasst von",
         "sourceWizard": "Kalibrierassistent",
         "sourceExternal": "Externer Prüfstand",
         "readings": "Messwerte des Prüfstands",
+        "runSettings": "Sitzungseinstellungen",
+        "settingTrue": "wahr",
+        "settingFalse": "falsch",
+        "benchInstruments": "Instrumente am Messplatz",
+        "instrumentMissing": "Nicht verbunden",
+        "instrumentSerial": "Seriennummer {{serial}}",
+        "instrumentAccepted": "Von Hand für diese Rolle akzeptiert",
         "deviceState": "Gerätezustand",
         "infoBefore": "Vor der Sitzung",
         "infoAfter": "Nach dem Schreiben",
+        "ambitIncomplete": "Unvollständig: Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden.",
+        "ambitMac": "MAC",
+        "ambitFirmware": "Firmware-Build",
+        "ambitFirmwareBuilt": "{{version}}, erstellt {{date}}",
+        "ambitName": "Name",
+        "ambitCoefficients": "Gespeicherte Koeffizienten",
+        "ambitMlx": "MLX-Koeffizienten",
+        "ambitActinicCurve": "Aktinische Kurve",
+        "ambitBaseline": "Basislinie",
+        "ambitSpectral": "Spektralkalibrierung",
+        "ambitSpectralNotReported": "Von dieser Firmware nicht gemeldet",
+        "ambitSpectralUnread": "Konnte nicht gelesen werden",
+        "ambitNotPrinted": "Nicht ausgegeben",
         "writeTitle": "Auf das Gerät geschrieben",
         "writeNever": "Diese Koeffizienten wurden nur protokolliert und nie auf das Gerät geschrieben.",
-        "writtenAt": "Geschrieben am {{date}}",
+        "writtenAt": "Geschrieben am {{date}}, jeder Block verifiziert",
         "verificationTitle": "Prüfung mit den neuen Koeffizienten",
         "writeToDevice": "Auf das Gerät schreiben",
-        "skippedTitle": "Vom Messplatz übersprungene Schritte"
+        "export": "Exportieren",
+        "skippedTitle": "Vom Messplatz übersprungene Schritte",
+        "writtenSerial": "Das beschriebene Gerät meldete die Seriennummer <serial>{{serial}}</serial>.",
+        "writtenSerialNone": "Das beschriebene Gerät meldete keine Seriennummer.",
+        "writeIncomplete": "Nicht abgeschlossen: Noch nicht jeder Block ist auf dem Gerät verifiziert, daher gelten diese Koeffizienten noch nicht als geschrieben.",
+        "blockWritten": "verifiziert am {{date}}",
+        "blockUnwritten": "noch nicht verifiziert",
+        "reportsTitle": "Schreibberichte",
+        "reportedAt": "Gemeldet am {{date}}",
+        "reportedBy": "Gemeldet am {{date}} von {{name}}",
+        "reportSerial": "Seriennummer <serial>{{serial}}</serial>",
+        "reportSerialNone": "Keine Seriennummer gemeldet",
+        "exchangesTitle": "Befehle und Antworten für {{block}}",
+        "exchangesUnrecorded": "Die gesendeten Befehle und die Antworten wurden für diesen Schreibvorgang nicht aufgezeichnet.",
+        "exchangesNone": "Es wurde kein Befehl gesendet.",
+        "exchangeNoReply": "keine Antwort",
+        "exchangeCut": "gekürzt: nur der Anfang wurde behalten",
+        "superseded": "Eine spätere Freigabe auf diesem Gerät hat diese Koeffizienten am {{date}} ersetzt, daher können sie nicht mehr geschrieben werden."
       },
       "cta": {
         "calibrate": "Kalibrieren",
@@ -918,13 +968,24 @@
         "roleConnecting": "Wird verbunden…",
         "roleConnected": "Verbunden",
         "roleMismatch": "An diesem Anschluss meldete sich {{model}}, was diese Rolle nicht erwartet; er wurde wieder geschlossen.",
+        "roleOtherName": "An diesem Port meldete sich {{model}}, das Modell, das diese Rolle erwartet, aber nicht unter dem Namen {{handshake}}. Akzeptieren Sie es, wenn es das Gerät ist, das Sie für diese Rolle vorgesehen haben. Der Messplatz benennt es nie um.",
+        "roleAccept": "Für diese Rolle akzeptieren",
+        "roleAccepted": "Von Hand für diese Rolle akzeptiert. Der Lauf hält fest, mit welchem Namen es geantwortet hat.",
         "roleUnrecognised": "An diesem Port hat sich kein bekanntes Instrument gemeldet.",
         "roleFailed": "Dieser Port konnte nicht geöffnet werden.",
         "roleMissing": "Verbinden Sie die benötigten Instrumente, bevor Sie fortfahren.",
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
-        "unitNamed": "Meldet {{serial}}"
+        "uncomparableUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert wurde dieses Gerät aber als {{expected}}, bevor die Plattform seine Seriennummer lesen konnte, daher lassen sich die beiden nicht vergleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
+        "restartReading": "Dieser Ambit startet neu, damit seine gespeicherte Konfiguration festgehalten wird. Es kann bis zu 20 Sekunden dauern, bis er wieder antwortet.",
+        "restartRead": "Die gespeicherte Konfiguration des Ambit ist für diese Sitzung festgehalten.",
+        "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
+        "restartFailed": "Der Ambit hat nach dem Neustart nicht wieder geantwortet: {{message}}",
+        "restartRetry": "Neu starten und erneut lesen",
+        "unitNamed": "Meldet {{serial}}",
+        "runsVersion": "Diese Einheit verwendet Version {{version}}.",
+        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",
@@ -969,6 +1030,7 @@
         "reject": "Ablehnen",
         "approveFailed": "Dieser Lauf konnte nicht freigegeben werden.",
         "rejectFailed": "Dieser Lauf konnte nicht abgelehnt werden.",
+        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie zuerst die Kalibrierung fest.",
         "previousUnknown": "vorher nichts in Kraft",
         "previousLabel": "vorher",
         "unchanged": "unverändert",
@@ -991,12 +1053,12 @@
         "showReadings": "Messwerte des Messplatzes anzeigen, {{points}} Werte in {{series}} Serien"
       },
       "write": {
-        "hint": "Schreiben Sie die freigegebenen Koeffizienten auf das Gerät. Jeder Block wird durch Zurücklesen bestätigt.",
+        "hint": "Schreiben Sie die freigegebenen Koeffizienten auf das Gerät. Jeder Block wird durch Zurücklesen verifiziert.",
         "action": "Auf Gerät schreiben",
         "writing": "Wird geschrieben…",
-        "verified": "geschrieben und bestätigt",
-        "failed": "nicht bestätigt",
-        "partial": "Ein nicht bestätigter Block kann das Gerät teilweise erreicht haben. Führen Sie diese Kalibrierung erneut aus, bevor Sie dem Gerät vertrauen.",
+        "verified": "geschrieben und verifiziert",
+        "failed": "nicht verifiziert",
+        "partial": "Ein nicht verifizierter Block kann das Gerät teilweise erreicht haben. Führen Sie diese Kalibrierung erneut aus, bevor Sie dem Gerät vertrauen.",
         "unsupported": "Die Plattform kann für diese Gerätefamilie noch keine Koeffizienten schreiben. Die Kalibrierung ist nur im Datensatz freigegeben.",
         "skip": "Ohne Schreiben abschließen",
         "reportFailed": "Das Gerät wurde beschrieben, das Ergebnis konnte aber nicht gespeichert werden.",
@@ -1007,14 +1069,31 @@
         "retryReport": "Schreibvorgang erneut aufzeichnen",
         "finishUnrecorded": "Ohne Aufzeichnung beenden",
         "reconnect": "Gerät erneut verbinden",
-        "pending": "noch nicht geschrieben"
+        "pending": "noch nicht geschrieben",
+        "registeredAs": "Registriert als <serial>{{serial}}</serial>",
+        "unitReports": "Das Gerät am Port meldet die Seriennummer <serial>{{serial}}</serial>.",
+        "unitReportsNone": "Die Plattform kann die Seriennummer des Geräts am Port nicht lesen.",
+        "wrongUnit": "Das Gerät am Port meldet die Seriennummer {{reported}}, diese Koeffizienten gehören aber zu dem Gerät, das als {{expected}} registriert ist. Schließen Sie dieses Gerät an, um sie zu schreiben.",
+        "confirm": {
+          "title": "Auf {{name}} schreiben?",
+          "serial": "Seriennummer {{serial}}",
+          "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
+          "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
+          "action": "Schreiben",
+          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen.",
+          "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher kann die Plattform das Gerät am Port nicht prüfen."
+        },
+        "askingSerial": "Das Gerät am Port wird nach seiner Seriennummer gefragt…",
+        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
+        "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie.",
+        "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher lässt sich das Gerät am Port nicht damit abgleichen."
       },
       "done": {
         "close": "Schließen",
         "rejectedHint": "Der Lauf wurde abgelehnt. Seine Diagnose bleibt gespeichert; nichts wurde übernommen.",
-        "writtenHint": "Die Kalibrierung ist gültig und auf dem Gerät bestätigt.",
+        "writtenHint": "Die Kalibrierung ist gültig und auf dem Gerät verifiziert.",
         "notWrittenHint": "Die Kalibrierung ist im Datensatz gültig. Auf das Gerät wurde nichts geschrieben.",
-        "unconfirmedHint": "Die Kalibrierung ist im Datensatz gültig. Einige Blöcke wurden auf dem Gerät nicht bestätigt; prüfen Sie die Schreibergebnisse.",
+        "unconfirmedHint": "Die Kalibrierung ist im Datensatz gültig. Einige Blöcke wurden auf dem Gerät nicht verifiziert; prüfen Sie die Schreibergebnisse.",
         "recordOnlyHint": "Die Kalibrierung ist im Datensatz gültig. Die Plattform kann für diese Gerätefamilie keine Koeffizienten schreiben.",
         "notRecordedHint": "Die Koeffizienten sind auf dem Gerät, aber die Plattform konnte den Schreibvorgang nicht aufzeichnen. Öffnen Sie diese Sitzung aus der Liste und zeichnen Sie ihn auf.",
         "measured": "Gemessen",
@@ -1027,9 +1106,9 @@
         "appliedValue_one": "{{count}} Block im Datensatz übernommen",
         "appliedValue_other": "{{count}} Blöcke im Datensatz übernommen",
         "onDevice": "Auf dem Gerät",
-        "onDeviceValue_one": "{{confirmed}} von {{count}} Block bestätigt",
-        "onDeviceValue_other": "{{confirmed}} von {{count}} Blöcken bestätigt",
-        "onDeviceUnrecorded": "{{confirmed}} bestätigt, noch nicht aufgezeichnet",
+        "onDeviceValue_one": "{{confirmed}} von {{count}} Block verifiziert",
+        "onDeviceValue_other": "{{confirmed}} von {{count}} Blöcken verifiziert",
+        "onDeviceUnrecorded": "{{confirmed}} verifiziert, noch nicht aufgezeichnet",
         "keptOnDevice": "Dieser Lauf wird im Datensatz des Geräts aufbewahrt.",
         "openDevice": "Dessen Tab „Kalibrierung“ öffnen"
       },
@@ -1060,17 +1139,27 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "frozen_one": "Ein Lauf hat diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
-        "frozen_other": "{{count}} Läufe haben diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Wählen Sie Neue Version, um sie in einem Entwurf der nächsten Version zu ändern.",
+        "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können die Kalibrierung zwischen ihnen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
+        "draftBadge": "Entwurf",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Kein Lauf hat sie protokolliert, daher ist sonst nichts betroffen.",
         "deleteSuccess": "Kalibrierung gelöscht",
+        "release": "Festschreiben",
+        "releaseTitle": "Diese Kalibrierung festschreiben?",
+        "releaseHint_zero": "Sie hat keine Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_one": "Sie hat 1 Testlauf. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_other": "Sie hat {{count}} Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseSuccess": "Kalibrierung festgeschrieben",
         "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
         "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
-        "problemStep": "Schritt {{position}}"
+        "problemStep": "Schritt {{position}}",
+        "draftNext": "Version {{version}} ist ein Entwurf. Am Messplatz ausführen auf dieser Seite probiert Version {{version}} als Testlauf aus. Kalibrieren auf einem Gerät verwendet weiter Version {{released}}, bis Sie die neue Version festschreiben.",
+        "newVersion": "Neue Version",
+        "newVersionSuccess": "Version {{version}} ist als Entwurf geöffnet"
       },
       "rig": {
         "hint": "Jedes Instrument belegt am Messplatz einen eigenen seriellen Anschluss. Eine Rolle umzubenennen benennt sie in jedem Schritt um, der sie verwendet.",
@@ -1218,7 +1307,13 @@
       "trial": {
         "action": "Am Messplatz ausführen",
         "title": "Kalibrierung ausführen",
-        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben."
+        "noDevices": "Für Sie ist kein Gerät dieser Familie registriert. Registrieren Sie eines, um diese Prozedur am Messplatz zu erproben.",
+        "chooseTitle": "Was soll laufen?",
+        "chooseHint": "Version {{version}} ist ein Entwurf. Probieren Sie sie als Testlauf aus, oder kalibrieren Sie mit einer festgeschriebenen Version.",
+        "draftOption": "Der Entwurf, Version {{version}}",
+        "draftOptionHint": "Ein Testlauf. Seine Anpassung wird angezeigt, kann aber nicht freigegeben oder auf das Gerät geschrieben werden.",
+        "releasedOption": "Die festgeschriebene Version, die zur Einheit passt",
+        "releasedOptionHint": "Version {{version}} oder eine frühere, je nach Firmware der Einheit. Ihre Läufe können freigegeben und geschrieben werden."
       },
       "produces": {
         "hint": "Ein Block wird als Einheit auf ein Gerät geschrieben und als Einheit geprüft. Die Namen, die die Plattform schreiben kann, werden hier angeboten; Min und Max sind die Werte, gegen die eine Anpassung bei der Prüfung geprüft wird.",
@@ -1272,7 +1367,9 @@
         "saved": "Kalibrierung aktualisiert",
         "waiting": "Wartezeit pro Durchlauf",
         "waitingValue": "{{duration}}",
-        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners"
+        "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners",
+        "newestFirmware": "Neueste Firmware",
+        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Einheit speichern."
       },
       "seam": {
         "produces": "Die Aufnahme erfasst",
@@ -1316,7 +1413,12 @@
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
         "whichDevice": "Welches Gerät ist das?",
-        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden."
+        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDeviceUncomparableHint": "Wurde diese Einheit registriert, bevor die Plattform ihre Seriennummer lesen konnte, wählen Sie sie hier aus. Andernfalls registrieren Sie sie.",
+        "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
+        "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
+        "register": "Diese Einheit registrieren"
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",
@@ -1324,6 +1426,15 @@
         "numbers": "Zahlen durch Kommas getrennt, höchstens {{max}}.",
         "points": "Punkte durch Kommas getrennt, höchstens {{max}}.",
         "wholeNumber": "Muss eine ganze Zahl sein."
+      },
+      "versions": {
+        "title": "Versionen",
+        "released": "Am {{date}} von {{name}} festgeschrieben",
+        "appliesTo": "Gilt für {{range}}",
+        "ranges": "Kalibrieren auf einem Gerät verwendet die neueste festgeschriebene Version, die zur Firmware der Einheit passt: {{ranges, list(type: unit)}}.",
+        "rangeOf": "Version {{version}} für {{range}}",
+        "dialogTitle": "Version {{version}}",
+        "readOnly": "Eine festgeschriebene Version ist schreibgeschützt. Die Läufe, die sie aufgezeichnet haben, stützen sich weiter darauf."
       }
     },
     "workbookBar": {

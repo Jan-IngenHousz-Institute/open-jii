@@ -73,6 +73,8 @@ describe("CalibrationRunNotifier", () => {
     const created = await runRepository.create({
       definitionId: definition.value[0].id,
       deviceId: audience.deviceId,
+      definitionVersionId: null,
+
       requestedBy: audience.requester,
       inputSource: "external_bench",
       status: "computed",

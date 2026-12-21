@@ -13,7 +13,9 @@ describe("useIssueIotDeviceGroupCredentials", () => {
   it("posts the batch and returns per-device credential rows", async () => {
     const spy = server.mount(contract.iot.issueIotDeviceGroupCredentials, {
       body: {
-        devices: [{ deviceId: DEVICE_ID, thingName: null, credentials: null, error: "boom" }],
+        devices: [
+          { deviceId: DEVICE_ID, thingName: null, credentials: null, error: "boom", reason: null },
+        ],
       },
     });
 

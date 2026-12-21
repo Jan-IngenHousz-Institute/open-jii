@@ -6,10 +6,19 @@ import { GenericDeviceDriver } from "../driver/generic/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import { MultispeqDriver } from "../driver/multispeq/driver.ts";
 import type { ITransportAdapter } from "../transport/interface.ts";
-import { createConnectorForFamily, identifyDevice } from "./identify-device.ts";
+import {
+  createConnectorForFamily,
+  identifyDevice,
+  readSerialOverInfo,
+  readsSerialOnIdentify,
+} from "./identify-device.ts";
 
 const HELLO = "hello\r\n";
 const INFO = '{"command":"INFO"}\n';
+
+const MINIPAR_SERIAL_REQUEST = '[{"label":"hello"}]\n';
+const MINIPAR_SERIAL_REPLY =
+  '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:01","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
 
 const MULTISPEQ_DEVICE_INFO =
   '{"device_name":"MultispeQ","device_version":"2","device_id":"aa:bb:cc:dd","device_battery":87,"device_firmware":"2.311"}CAFEBABE\n';
@@ -147,6 +156,9 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply('{"device":"MiniPAR","version":"1.1"}');
       if (payload === "hello\n") reply("MiniPAR,1.1,1.04\n");
       if (payload === "get_name\n") reply("Bench PAR 2\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) {
+        reply(MINIPAR_SERIAL_REPLY.replace('"device_id":"A4:CF:12:6B:3E:01",', ""));
+      }
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -155,6 +167,7 @@ describe("identifyDevice", () => {
     expect(identified.connector).toBeInstanceOf(MiniParDriver);
     expect(identified.info.name).toBe("Bench PAR 2");
     expect(identified.info.firmwareVersion).toBe("1.04");
+    expect(identified.info.deviceId).toBeUndefined();
   });
 
   it("prefers the name key of a JSON hello and keeps it through enrichment", async () => {
@@ -163,6 +176,7 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply(jsonHello);
       if (payload === "hello\n") reply(jsonHello + "\n");
       if (payload === "get_name\n") reply("NoName\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) reply("error:unknown_command\r\n");
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -170,6 +184,7 @@ describe("identifyDevice", () => {
     expect(identified.family).toBe("minipar");
     expect(identified.info.name).toBe("Roof PAR");
     expect(identified.info.firmwareVersion).toBe("1.1");
+    expect(identified.info.deviceId).toBeUndefined();
   });
 
   it("classifies the miniPAR CSV hello as minipar with the firmware column", async () => {
@@ -177,6 +192,7 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply("MiniPAR,1.1,1.04");
       if (payload === "hello\n") reply("MiniPAR,1.1,1.04\n");
       if (payload === "get_name\n") reply("NoName\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) reply(MINIPAR_SERIAL_REPLY);
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -184,6 +200,8 @@ describe("identifyDevice", () => {
     expect(identified.family).toBe("minipar");
     expect(identified.info.name).toBe("MiniPAR");
     expect(identified.info.firmwareVersion).toBe("1.04");
+    expect(identified.info.deviceId).toBe("A4:CF:12:6B:3E:01");
+    expect(transport.sent).not.toContain("reboot\n");
   });
 
   it("classifies a miniPAR CSV hello that arrives in pieces", async () => {
@@ -416,5 +434,64 @@ describe("createConnectorForFamily", () => {
     for (const family of ["multispeq", "ambit", "minipar", "generic"] as const) {
       expect(createConnectorForFamily(family).family).toBe(family);
     }
+  });
+});
+
+describe("readSerialOverInfo", () => {
+  // What Ambit firmware 1.3.0 and later prints for INFO (`cmd_INFO` in src/frontend_json.cpp,
+  // routed by `handle_command` in lib/openjii_proto): one bare line, no frame token.
+  const AMBIT_INFO_REPLY =
+    '{"status":"success","data":{"device_name":"AmbitV003","device_type":"ambit","device_id":"34:85:18:AB:CD:EF","firmware_version":"1.3.0"}}\n';
+  // Before 1.3.0 the same line fell into the envelope writer: an empty set and the frame token.
+  const PRE_1_3_REPLY =
+    '{"device_name":"AmbitV003","device_version":"1","device_battery":0,"device_firmware":"1.2.0","sample":[{"protocol_id":"NaN","set":[]}]}7A1E3AA1\n';
+
+  async function ambitOnPort(infoReply: string) {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload.startsWith("hello")) reply("NEW AmbitV003 Ready\r\n");
+      if (payload.startsWith('{"command":"INFO"}')) reply(infoReply);
+    });
+    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    await driver.initialize(transport);
+    transport.sent.length = 0;
+    return { driver, transport };
+  }
+
+  it("asks an Ambit for its serial and reads INFO's device_id", async () => {
+    const { driver, transport } = await ambitOnPort(AMBIT_INFO_REPLY);
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBe("34:85:18:AB:CD:EF");
+    expect(transport.sent).toEqual(['{"command":"INFO"}\n']);
+  });
+
+  it("gets no serial from firmware older than 1.3.0, which answers with an empty envelope", async () => {
+    const { driver } = await ambitOnPort(PRE_1_3_REPLY);
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBeUndefined();
+  });
+
+  it("gets no serial from a unit that refuses INFO", async () => {
+    const { driver } = await ambitOnPort(
+      '{"status":"error","error":"unknown_command","command":"INFO"}\n',
+    );
+
+    await expect(readSerialOverInfo(driver, "ambit")).resolves.toBeUndefined();
+  });
+
+  it("does not ask a family that cannot answer INFO", async () => {
+    const { driver, transport } = await ambitOnPort(AMBIT_INFO_REPLY);
+
+    await expect(readSerialOverInfo(driver, "minipar")).resolves.toBeUndefined();
+    expect(transport.sent).toEqual([]);
+  });
+});
+
+describe("readsSerialOnIdentify", () => {
+  it("names the MiniPAR, whose driver reads its serial while identifying it", () => {
+    expect(readsSerialOnIdentify("minipar")).toBe(true);
+  });
+
+  it.each(["ambit", "multispeq", "generic"] as const)("leaves out %s", (family) => {
+    expect(readsSerialOnIdentify(family)).toBe(false);
   });
 });

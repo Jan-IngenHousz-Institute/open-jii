@@ -47,7 +47,7 @@ export class MiniParReference implements BenchInstrument {
   }
 
   initialize(transport: ITransportAdapter): Promise<void> {
-    const driver = new MiniParDriver(undefined, this.log);
+    const driver = new MiniParDriver({ serialTimeoutMs: this.identifyTimeoutMs }, this.log);
     driver.initialize(transport);
     this.driver = driver;
 
@@ -64,6 +64,11 @@ export class MiniParReference implements BenchInstrument {
     const name = await this.run(MINIPAR_COMMANDS.GET_NAME, this.identifyTimeoutMs);
 
     return `${hello}${MINIPAR_IDENTITY_SEPARATOR}${name}`;
+  }
+
+  /** Asked the way a MiniPAR under test is, so a run records which unit stood as its reference. */
+  readSerial(): Promise<string | undefined> {
+    return this.requireDriver().readSerial();
   }
 
   applySetpoint(name: string, _value: number): Promise<void> {

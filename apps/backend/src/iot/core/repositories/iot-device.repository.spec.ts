@@ -331,6 +331,27 @@ describe("IotDeviceRepository", () => {
     expect(result.value?.serialNumber).toBe(dto.serialNumber);
   });
 
+  it("finds the holder of a serial in another spelling and another family", async () => {
+    const created = await register(
+      repository,
+      buildDto({ serialNumber: "A4:CF:12:AA:93:B0", deviceType: "minipar" }),
+      userId,
+    );
+    assertSuccess(created);
+
+    const result = await repository.findHolderOfSerial("a4cf12aa93b0");
+
+    assertSuccess(result);
+    expect(result.value?.id).toBe(created.value.id);
+  });
+
+  it("finds no holder for a serial nobody registered", async () => {
+    const result = await repository.findHolderOfSerial("A4:CF:12:AA:93:B1");
+
+    assertSuccess(result);
+    expect(result.value).toBeNull();
+  });
+
   it("resolves thing names to registry rows across owners", async () => {
     const otherUser = await testApp.createTestUser({ name: "Other Owner" });
     const mine = buildDto();

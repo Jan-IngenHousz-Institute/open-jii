@@ -11,6 +11,7 @@ import {
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { RevokeIotCredentialsUseCase } from "./revoke-iot-credentials";
 
@@ -95,6 +96,23 @@ describe("RevokeIotCredentialsUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(400);
+  });
+
+  it("refuses a device whose thing was never created with no AWS call", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "ambyte",
+      thingArn: null,
+    });
+
+    const result = await useCase.execute(device.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("IOT_CREDENTIALS_INVALID_STATE");
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
   it("returns not found for an unknown device", async () => {

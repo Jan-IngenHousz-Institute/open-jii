@@ -2,9 +2,21 @@ import { renderHook, act, assertExists } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { CaptureProcedure, IDeviceDriver, ITransportAdapter } from "@repo/iot";
-import { KIPRIM_COMMANDS, KiprimDcSource, MicroPythonParReference } from "@repo/iot";
+import {
+  KIPRIM_COMMANDS,
+  KiprimDcSource,
+  MINIPAR_COMMANDS,
+  MicroPythonParReference,
+  MiniParReference,
+} from "@repo/iot";
 
-import { referencePort, supplyPort, unknownPort } from "./bench-ports";
+import {
+  REFERENCE_MAC,
+  miniParReferencePort,
+  referencePort,
+  supplyPort,
+  unknownPort,
+} from "./bench-ports";
 import type { RigRole, RigRoleStatus } from "./useCalibrationRig";
 import { useCalibrationRig } from "./useCalibrationRig";
 
@@ -50,7 +62,11 @@ function statusOf(rig: { roles: RigRole[] }, role: string): RigRoleStatus | unde
 }
 
 function replyOf(status: RigRoleStatus | undefined): string {
-  if (status?.kind !== "connected" && status?.kind !== "mismatch") {
+  if (
+    status?.kind !== "connected" &&
+    status?.kind !== "mismatch" &&
+    status?.kind !== "nameMismatch"
+  ) {
     throw new Error(`A ${status?.kind ?? "missing"} role carries no identity reply`);
   }
   return status.reply;
@@ -535,6 +551,171 @@ describe("useCalibrationRig", () => {
       expect(statusOf(result.current, "lamp")?.kind).toBe("idle");
       expect(result.current.hasEveryRequiredRole).toBe(false);
       expect(supply.transport.isConnected()).toBe(false);
+    });
+  });
+  // The bench never writes a name onto a bench instrument, so a lab whose references carry
+  // no such name binds each one by hand, and the run keeps what the unit itself answered.
+  describe("a reference named for its role", () => {
+    const REFERENCE_MODEL = new MiniParReference().model;
+    const NAMED_RIG: CaptureProcedure = {
+      instruments: [
+        { role: "dut" },
+        { role: "lamp", handshake: SUPPLY_HANDSHAKE, model: SUPPLY_MODEL },
+        { role: "par_ref", handshake: "Par_REF", model: REFERENCE_MODEL },
+      ],
+      steps: [
+        {
+          kind: "read",
+          series: "par",
+          read: [{ instrument: "par_ref", command: "par", as: "par_ref" }],
+        },
+      ],
+    };
+
+    function isRename(payload: string): boolean {
+      return payload.startsWith(MINIPAR_COMMANDS.SET_NAME);
+    }
+
+    it("binds a reference that answers to its role's name", async () => {
+      const port = miniParReferencePort("Par_REF");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toMatchObject({
+        kind: "connected",
+        acceptedByOperator: false,
+      });
+      expect(result.current.bindings.par_ref).toBeDefined();
+      expect(result.current.instruments).toContainEqual({
+        role: "par_ref",
+        connected: true,
+        model: REFERENCE_MODEL,
+        identityLine: "MiniPAR,1.1,1.05 | Par_REF",
+        acceptedByOperator: false,
+        serial: REFERENCE_MAC,
+      });
+    });
+
+    it("records no serial for a reference whose firmware does not report one", async () => {
+      const port = miniParReferencePort("Par_REF", null);
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toMatchObject({ kind: "connected" });
+      expect(result.current.instruments).toContainEqual({
+        role: "par_ref",
+        connected: true,
+        model: REFERENCE_MODEL,
+        identityLine: "MiniPAR,1.1,1.05 | Par_REF",
+        acceptedByOperator: false,
+        serial: undefined,
+      });
+    });
+
+    it("holds a reference of the right model under another name until the operator accepts it", async () => {
+      const port = miniParReferencePort("NoName");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      const held = statusOf(result.current, "par_ref");
+      expect(held).toMatchObject({ kind: "nameMismatch", model: REFERENCE_MODEL });
+      expect(replyOf(held)).toContain("NoName");
+      expect(result.current.bindings.par_ref).toBeUndefined();
+      expect(port.transport.isConnected()).toBe(true);
+
+      act(() => result.current.acceptRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toMatchObject({
+        kind: "connected",
+        acceptedByOperator: true,
+      });
+      expect(result.current.bindings.par_ref).toBeDefined();
+      expect(result.current.instruments).toContainEqual({
+        role: "par_ref",
+        connected: true,
+        model: REFERENCE_MODEL,
+        identityLine: "MiniPAR,1.1,1.05 | NoName",
+        acceptedByOperator: true,
+        serial: REFERENCE_MAC,
+      });
+      expect(port.sent.filter(isRename)).toEqual([]);
+    });
+
+    it("still refuses a unit of the wrong model, which nothing can accept", async () => {
+      const port = supplyPort();
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+      act(() => result.current.acceptRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toMatchObject({
+        kind: "mismatch",
+        model: SUPPLY_MODEL,
+      });
+      expect(result.current.bindings.par_ref).toBeUndefined();
+      expect(port.transport.isConnected()).toBe(false);
+    });
+
+    it("lets the operator release a held reference instead", async () => {
+      const port = miniParReferencePort("NoName");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+      await act(() => result.current.disconnectRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toEqual({ kind: "idle" });
+      expect(port.transport.isConnected()).toBe(false);
+    });
+
+    it("releases a held reference whose port is pulled before the operator accepts it", async () => {
+      const port = miniParReferencePort("NoName");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+
+      await act(async () => {
+        port.emitStatus(false);
+        await Promise.resolve();
+      });
+      act(() => result.current.acceptRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toEqual({ kind: "idle" });
+      expect(result.current.bindings.par_ref).toBeUndefined();
+      // The reference's driver closes its port and the rig hands it back too, as on any
+      // release of this model, so the count is not one.
+      expect(port.disconnects).toBeGreaterThan(0);
+    });
+
+    it("closes a held reference when the bench shuts down", async () => {
+      const port = miniParReferencePort("NoName");
+      mockOpenSerialPort.mockResolvedValue(port.transport);
+
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+      await act(() => result.current.connectRole("par_ref"));
+      await act(() => result.current.shutdownAll());
+      act(() => result.current.acceptRole("par_ref"));
+
+      expect(statusOf(result.current, "par_ref")).toEqual({ kind: "idle" });
+      expect(result.current.bindings.par_ref).toBeUndefined();
+      expect(port.transport.isConnected()).toBe(false);
+    });
+
+    it("records a role nothing was connected to as not connected", () => {
+      const { result } = renderHook(() => useCalibrationRig(NAMED_RIG, undefined));
+
+      expect(result.current.instruments).toEqual([
+        { role: "lamp", connected: false },
+        { role: "par_ref", connected: false },
+      ]);
     });
   });
 });

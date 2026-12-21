@@ -1,0 +1,137 @@
+---
+title: "ADR: Release calibrations as versions runs rely on"
+description: "Why a calibration stays an editable draft whose runs are test runs, how releasing freezes a numbered copy that approval and write-back rely on, and how the server picks the version a unit runs."
+---
+
+# ADR: Release calibrations as versions runs rely on
+
+**Date:** 2026-12-20  
+**Status:** Proposed
+
+## Context
+
+A calibration is a reusable definition of how to calibrate one device family at a
+bench: the instruments it needs, its capture steps, the script that fits the
+coefficients and the output schema the fit is checked against. A run records which
+calibration it ran, not a copy of it, so until now the first run froze the
+calibration for good. A mistake an author found at the bench could only be fixed in a
+duplicate, and a calibration that had only failed its first tries was already closed
+to edits and offered on every device of its family.
+
+Workbooks met the same tension between editing and reproducibility, and resolved it
+by keeping the workbook as the live draft while experiments pin immutable published
+versions. See [Pin experiments to workbook snapshots](/developers/design-decisions/workbook-versioning-adr).
+
+## Decision
+
+Separate the editable draft from the version runs rely on, as workbooks do.
+
+1. **A calibration is the live draft.** The `calibration_definitions` row stays
+   editable while it is a draft, after any number of runs.
+2. **Releasing copies the draft into an immutable version.**
+   `calibration_definition_versions` stores the capture procedure, script, output
+   schema and the oldest and newest firmware it applies to, with the version number
+   and who released it and when, unique on `(definition_id, version)`. Version rows
+   cascade with their calibration, as `workbook_versions` do.
+3. **Draft or released is derived, not stored.** A calibration is released when a
+   version row holds the number in its own `version` column, and a draft otherwise.
+   Raising that number makes it a draft again by the same rule.
+4. **The edit guard reads the versions table inside the update statement.** An edit
+   lands only while no version row has the calibration's number. The update and the
+   release both take the calibration's row lock first, so an edit and a release
+   cannot cross.
+5. **New version opens the next number as a draft.** On a released calibration it
+   raises `version` by one, which makes it a draft again by the same rule. The row
+   still holds the latest release, so the draft starts from that content. A
+   calibration has at most one draft, so on a draft New version changes nothing and
+   answers with it. It takes the row lock that edit and release take, so the three
+   cannot cross.
+6. **A version applies to a range of firmware.** Besides the oldest firmware, a
+   version states the newest, `max_firmware_version`, where null is open-ended. The
+   contract refuses a newest below the oldest, and an edit is refused when its values
+   and the stored ones together would leave them inverted. Versions compare as the
+   oldest always has: a missing patch is zero and a suffix is ignored.
+7. **The server picks the version a unit runs.** Nothing pins a version. A unit runs
+   the latest released version, by number, whose range holds the firmware it
+   reported, so where two ranges overlap the higher number wins. A unit that reported
+   no firmware runs the latest released version.
+   `GET /api/v1/calibration-definitions/{definitionId}/version` with a `firmware`
+   query answers with that version. When no released version holds the firmware, the
+   refusal carries the reason code `FIRMWARE_OUT_OF_RANGE` with the reported firmware
+   and every released version's range, so the operator can see which firmware would
+   fit. A calibration with no released version answers `CALIBRATION_NOT_RELEASED`.
+   Creating a run takes an optional version number: the version it names must be
+   released and its range must hold the firmware. Without a number, a released
+   calibration runs the version the same rule picks, and a draft runs as a test run.
+8. **A run records the version it relied on, and everything after it reads that
+   version.** `calibration_runs.definition_version_id` points at the released version
+   row, with a restricted delete. The capture check at creation, the script and
+   output schema the sandbox runs, approval's check and the verify series a write
+   report may carry all come from that row, and a run's `definitionVersion` is its
+   number. A run with none is a test run, which reads the draft.
+9. **The bench intake records the version the tool worked from.** It takes an
+   optional version number, which must be released. Without one it records the
+   latest released version, so opening a new version leaves a bench tool's runs
+   approvable, and a run is a test run only while nothing was ever released. The
+   firmware range does not apply: the tool drove the unit with its own drivers, and
+   a historical run predates any range.
+10. **A test run is never approved.** Approval refuses it with the reason code
+    `TEST_RUN_NOT_APPROVABLE`, and no approval notification is raised for it. It can
+    still be rejected. Runs of a released calibration are approved and written as
+    before.
+11. **Only calibrations with a released version are offered on a device.** A draft
+    runs from its own page, as a test run. While a new version is a draft, a device
+    still runs the released versions, and the calibration's own page asks which to
+    run.
+12. **Release is not Publish.** Publish changes who can see a calibration; Release
+    freezes it for runs. A draft can be private or public, and so can a released
+    calibration.
+
+Calibrations that existed before this change were released as version 1 when they
+had a run that produced coefficients: one that reached computed or approved, or a
+rejected run with a computed block. A rejected run alone is not enough, because a
+reviewer closes a failed run by rejecting it. Each was dated at its first run and
+released by its creator, with its runs pointed at that version. Every other
+calibration became a draft, and its earlier runs test runs.
+
+## Consequences
+
+### Benefits
+
+- An author can try a calibration at the bench and fix it between runs without
+  making a duplicate.
+- Only a calibration someone chose to release can change a device's coefficients.
+- A run names the exact procedure and script it relied on, through its version row.
+- A released calibration can be revised without a duplicate, and the runs of its
+  earlier versions keep what they relied on.
+- A unit on firmware no released version covers is refused instead of calibrated.
+
+### Trade-offs and risks
+
+- The procedure, script and output schema are stored twice once released: on the
+  calibration and on its version row.
+- A test run's fit is kept but never applied. A lab that calibrated units with a
+  draft has to release it and run them again.
+- Releasing needs no test run, so a calibration proven elsewhere can be released
+  untried on this platform.
+
+## Alternatives considered
+
+- **Freeze on the first run, as before.** Rejected: one failed run closed a
+  calibration and offered it on every device of its family.
+- **A flag on the calibration row.** Rejected: runs would still point at a row that
+  can change, so a released run could not name what it relied on once revising a
+  released calibration is designed.
+- **Count any run when backfilling.** Rejected: calibrations whose runs never
+  produced coefficients would have been released and offered on devices.
+
+## Follow-up
+
+- The phone does not yet ask the version route, so it sends no version number and
+  the server picks the version when the run is created.
+- A bench sitting started for a tray of units does not yet ask once which version to
+  run.
+- A device does not yet show that it needs recalibration when its firmware leaves
+  the range of the version it was calibrated with.
+
+See [Calibration](/guide/devices-protocols/calibration) for the researcher workflow.

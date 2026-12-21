@@ -92,6 +92,89 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     expect(result.value.finishedAt).not.toBeNull();
   });
 
+  // The Ambit bench tool uploads here, so a calibration never released takes test runs.
+  it("records a submission against a calibration never released as a test run", async () => {
+    const result = await submit();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBeNull();
+  });
+
+  it("records the released version a submission relied on", async () => {
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  // A bench tool drives the unit with its own drivers, so no version's range applies to it.
+  it("records a released version for firmware outside its range", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitionRepository.update(definitionId, { maxFirmwareVersion: "1.1.4" }));
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit({ firmwareVersion: "2.0.0" });
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+  });
+
+  // A bench tool works from released calibrations, so opening a new version leaves its runs
+  // approvable: with no number named, the run records the latest release and its checks.
+  it("records the latest released version while a new version is open", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    assertSuccess(
+      await definitionRepository.update(definitionId, {
+        outputSchema: { blocks: { par: { gain: { type: "number" } } } },
+      }),
+    );
+
+    const result = await submit();
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  // The range does not apply to a named version either: the tool's own drivers ran it.
+  it("records the version a submission names, checked against that version", async () => {
+    const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitionRepository.update(definitionId, { maxFirmwareVersion: "1.1.4" }));
+    const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+    assertSuccess(
+      await definitionRepository.update(definitionId, {
+        maxFirmwareVersion: null,
+        outputSchema: { blocks: { par: { gain: { type: "number" } } } },
+      }),
+    );
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+    const result = await submit({ definitionVersion: 1, firmwareVersion: "2.0.0" });
+
+    assertSuccess(result);
+    expect(result.value.definitionVersionId).toBe(versionId);
+    expect(result.value.definitionVersion).toBe(1);
+  });
+
+  it("refuses a version that is not released", async () => {
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    assertSuccess(
+      await testApp.module.get(IotCalibrationDefinitionRepository).openDraft(definitionId),
+    );
+
+    const result = await submit({ definitionVersion: 2 });
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.message).toBe("Version 2 of this calibration is not released");
+  });
+
   it("re-validates submitted blocks against the definition's bounds", async () => {
     const result = await submit({
       blocks: { par: { status: "computed", coefficients: { spec: 250 } } },
@@ -180,6 +263,7 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       );
       assertSuccess(definition);
       parSweepId = definition.value[0].id;
+      await testApp.releaseCalibrationDefinition(parSweepId, userId);
     });
 
     const submitAsRequester = (blocks: CalibrationBlocks) =>
@@ -208,6 +292,37 @@ describe("CreateExternalCalibrationRunUseCase", () => {
           type: "calibration_run_awaiting_approval",
           status: "pending",
         })),
+      );
+    });
+
+    // A test run cannot be approved, so nobody is asked to.
+    it("tells nobody about a submission against a calibration never released", async () => {
+      const draft = await testApp.module.get(IotCalibrationDefinitionRepository).create(
+        {
+          family: "minipar",
+          name: "PAR sweep draft",
+          description: null,
+          captureProcedure: PROCEDURE,
+          script: "submit({})",
+          outputSchema: OUTPUT_SCHEMA,
+          minFirmwareVersion: null,
+        },
+        userId,
+      );
+      assertSuccess(draft);
+
+      const result = await useCase.execute(
+        {
+          deviceId: audience.deviceId,
+          definitionId: draft.value[0].id,
+          blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+        },
+        audience.requester,
+      );
+
+      assertSuccess(result);
+      expect(await calibrationNotifications(testApp, audience)).toEqual(
+        heardBy(audience, [], () => null),
       );
     });
 

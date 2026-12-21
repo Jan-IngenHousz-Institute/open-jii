@@ -42,6 +42,12 @@ export interface BenchInstrument {
    */
   read?(name: string, timeoutMs?: number): Promise<number | string>;
 
+  /**
+   * The unit's own serial, for a run to record beside its identity line. Absent on instruments
+   * that report none; undefined from a unit that did not say.
+   */
+  readSerial?(): Promise<string | undefined>;
+
   /** Return to a state safe to walk away from: a lamp left at 6.6 A after an aborted sweep is a hazard. */
   shutdown(): Promise<void>;
 

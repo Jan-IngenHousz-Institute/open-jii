@@ -24,6 +24,7 @@ export function CalibrationDefinitionPicker({
 }: CalibrationDefinitionPickerProps) {
   const { t } = useTranslation("iot");
 
+  // A device runs a released version, so the open draft's number is not the one to name.
   function renderDefinition(definition: CalibrationDefinitionSummary) {
     const inputId = `calibration-definition-${definition.id}`;
     return (
@@ -40,7 +41,9 @@ export function CalibrationDefinitionPicker({
           <span className="text-sm font-medium">
             {definition.name}
             <span className="text-muted-foreground ml-2 text-xs font-normal">
-              {t("iot.calibration.runs.definition", { version: definition.version })}
+              {t("iot.calibration.runs.definition", {
+                version: definition.latestReleasedVersion,
+              })}
             </span>
           </span>
           {definition.description !== null && (

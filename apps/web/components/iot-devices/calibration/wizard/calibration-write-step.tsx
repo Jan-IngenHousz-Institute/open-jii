@@ -1,6 +1,8 @@
 "use client";
 
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
+import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
+import { reportedSerialOf } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { ApiErrorText } from "@/util/apiError";
 
 import type {
@@ -9,12 +11,18 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import { Trans } from "@repo/i18n/client";
 import type { ProcedureProgress } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import { CalibrationCaptureProgress } from "./calibration-capture-progress";
 import { CalibrationWriteBlock } from "./calibration-write-block";
+
+/** Where asking a unit for its serial stands, for a unit whose handshake named none. */
+export type SerialAsk = "asking" | "unanswered";
+
+type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.write.unitReports";
 
 interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
@@ -24,6 +32,13 @@ interface CalibrationWriteStepProps {
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
   isDisconnected: boolean;
+  /** The serial the calibration's device is registered as. */
+  registeredSerial: string | undefined;
+  /** The unit on the port, held against the registered serial. */
+  unit: UnitIdentity | undefined;
+  serialAsk?: SerialAsk;
+  /** The unit did not answer INFO, which its firmware does from a release on. */
+  namesSerialFirmware?: boolean;
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
@@ -38,6 +53,10 @@ export function CalibrationWriteStep({
   error,
   reportError,
   isDisconnected,
+  registeredSerial,
+  unit,
+  serialAsk,
+  namesSerialFirmware = false,
   verifyEvents,
   isVerifying,
   verification,
@@ -60,6 +79,65 @@ export function CalibrationWriteStep({
 
   function renderSeries([series, rows]: [string, CalibrationRunPayload[string]]) {
     return <CalibrationSeriesTable key={series} series={series} rows={rows} />;
+  }
+
+  function renderSerialLine(i18nKey: SerialLineKey, serial: string) {
+    return (
+      <p>
+        <Trans
+          t={t}
+          i18nKey={i18nKey}
+          values={{ serial }}
+          components={{ serial: <span className="font-mono">{serial}</span> }}
+        />
+      </p>
+    );
+  }
+
+  function describeMissingSerial() {
+    switch (serialAsk) {
+      case "asking":
+        return t("iot.calibration.write.askingSerial");
+      case "unanswered":
+        return t("iot.calibration.write.serialUnanswered");
+      default:
+        return t("iot.calibration.write.unitReportsNone");
+    }
+  }
+
+  // Coefficients go to whatever is on the port, so the step names both serials and refuses
+  // a unit that names another device.
+  function renderUnit() {
+    if (unit === undefined) return null;
+    const reported = reportedSerialOf(unit);
+
+    return (
+      <section className="space-y-2">
+        <div className="text-muted-foreground space-y-1 text-sm">
+          {registeredSerial !== undefined &&
+            renderSerialLine("iot.calibration.write.registeredAs", registeredSerial)}
+          {reported === undefined ? (
+            <p>{describeMissingSerial()}</p>
+          ) : (
+            renderSerialLine("iot.calibration.write.unitReports", reported)
+          )}
+          {reported === undefined && namesSerialFirmware && (
+            <p>{t("iot.calibration.write.ambitSerialFirmware")}</p>
+          )}
+          {unit.kind === "uncomparable" && <p>{t("iot.calibration.write.uncomparable")}</p>}
+        </div>
+        {unit.kind === "mismatch" && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t("iot.calibration.write.wrongUnit", {
+                reported: unit.reported,
+                expected: unit.expected,
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+      </section>
+    );
   }
 
   function renderCheck() {
@@ -107,6 +185,7 @@ export function CalibrationWriteStep({
           <AlertDescription>{t("iot.calibration.write.disconnected")}</AlertDescription>
         </Alert>
       )}
+      {results === null && renderUnit()}
       {reportError !== null && (
         <Alert variant="destructive">
           <AlertDescription>

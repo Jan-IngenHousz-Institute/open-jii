@@ -1,15 +1,18 @@
-import type { ProfileLink, SQL } from "@repo/database";
+import type { AnyColumn, ProfileLink, SQL } from "@repo/database";
 import { sql, organizationMembers, profiles, users } from "@repo/database";
+
+/** The name columns of `profiles` or of an alias, for a query that joins more than one person. */
+type ProfileNameColumns = Record<"firstName" | "lastName" | "activated", AnyColumn>;
 
 /**
  * Creates SQL CASE expressions to anonymize profile fields when activated = false
  * Returns the actual values when activated = true, and generic placeholders when activated = false
  */
-export const getAnonymizedFirstName = (): SQL<string> =>
-  sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.firstName} ELSE 'Unknown' END`;
+export const getAnonymizedFirstName = (profile: ProfileNameColumns = profiles): SQL<string> =>
+  sql`CASE WHEN ${profile.activated} = true THEN ${profile.firstName} ELSE 'Unknown' END`;
 
-export const getAnonymizedLastName = (): SQL<string> =>
-  sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.lastName} ELSE 'User' END`;
+export const getAnonymizedLastName = (profile: ProfileNameColumns = profiles): SQL<string> =>
+  sql`CASE WHEN ${profile.activated} = true THEN ${profile.lastName} ELSE 'User' END`;
 
 export const getAnonymizedBio = (): SQL<string | null> =>
   sql`CASE WHEN ${profiles.activated} = true THEN ${profiles.bio} ELSE NULL END`;

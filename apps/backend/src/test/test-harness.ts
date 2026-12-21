@@ -19,6 +19,7 @@ import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.sche
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
 import {
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   experimentMembers,
@@ -825,6 +826,8 @@ export class TestHarness {
     status?: "registered" | "active" | "revoked" | "retired";
     certificateId?: string;
     certificateArn?: string;
+    /** Explicit `null` seeds a device whose thing does not exist yet. */
+    thingArn?: string | null;
     visibility?: "private" | "public";
     organizationId?: string;
   }) {
@@ -839,7 +842,10 @@ export class TestHarness {
       .insert(iotDevices)
       .values({
         thingName,
-        thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`,
+        thingArn:
+          data.thingArn === undefined
+            ? `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`
+            : data.thingArn,
         serialNumber,
         name: data.name === undefined ? "Test device" : data.name,
         deviceType: data.deviceType ?? "generic",
@@ -920,6 +926,28 @@ export class TestHarness {
       })
       .returning();
     return definition;
+  }
+
+  /** Releases the definition's current version, as the release route does; returns the version row's id. */
+  public async releaseCalibrationDefinition(definitionId: string, releasedBy: string) {
+    const [definition] = await this.database
+      .select()
+      .from(calibrationDefinitions)
+      .where(eq(calibrationDefinitions.id, definitionId));
+    const [version] = await this.database
+      .insert(calibrationDefinitionVersions)
+      .values({
+        definitionId,
+        version: definition.version,
+        captureProcedure: definition.captureProcedure,
+        script: definition.script,
+        outputSchema: definition.outputSchema,
+        minFirmwareVersion: definition.minFirmwareVersion,
+        maxFirmwareVersion: definition.maxFirmwareVersion,
+        createdBy: releasedBy,
+      })
+      .returning();
+    return version.id;
   }
 
   public async createWorkbook(data: {

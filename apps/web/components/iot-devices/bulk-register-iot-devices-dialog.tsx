@@ -119,14 +119,16 @@ export function BulkRegisterIotDevicesDialog({
   });
   const groupMode = form.watch("groupMode");
   const serialsText = form.watch("serials");
+  const deviceType = form.watch("deviceType");
+  const isMultispeq = deviceType === "multispeq";
 
   const registeredSerials = useMemo(
     () => new Set((devices ?? []).map((device) => device.serialNumber)),
     [devices],
   );
   const batch = useMemo(
-    () => parseBulkBatch(serialsText, registeredSerials),
-    [serialsText, registeredSerials],
+    () => parseBulkBatch(serialsText, registeredSerials, deviceType),
+    [serialsText, registeredSerials, deviceType],
   );
   const overCap = batch.counts.ready > MAX_BATCH;
   // Pre-flight lies without the registry: a pending or failed device list
@@ -246,6 +248,11 @@ export function BulkRegisterIotDevicesDialog({
         <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
           {summaryText()}
         </p>
+        {isMultispeq && (
+          <p className="text-muted-foreground text-xs">
+            {t("iot.devices.bulkDialog.multispeqHint")}
+          </p>
+        )}
         {importError !== null && <p className="text-destructive text-xs">{importError}</p>}
         {isRegistryError && (
           <Button

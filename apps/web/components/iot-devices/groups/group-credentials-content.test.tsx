@@ -143,8 +143,20 @@ describe("GroupCredentialsContent", () => {
     server.mount(contract.iot.issueIotDeviceGroupCredentials, {
       body: {
         devices: [
-          { deviceId: waiting.deviceId, thingName: "ambyte_GW-1", credentials: CERT, error: null },
-          { deviceId: broken.deviceId, thingName: "ambyte_GW-2", credentials: null, error: "boom" },
+          {
+            deviceId: waiting.deviceId,
+            thingName: "ambyte_GW-1",
+            credentials: CERT,
+            error: null,
+            reason: null,
+          },
+          {
+            deviceId: broken.deviceId,
+            thingName: "ambyte_GW-2",
+            credentials: null,
+            error: "boom",
+            reason: null,
+          },
         ],
       },
     });
@@ -211,7 +223,13 @@ describe("GroupCredentialsContent", () => {
     server.mount(contract.iot.issueIotDeviceGroupCredentials, {
       body: {
         devices: [
-          { deviceId: waiting.deviceId, thingName: null, credentials: null, error: "boom" },
+          {
+            deviceId: waiting.deviceId,
+            thingName: null,
+            credentials: null,
+            error: "boom",
+            reason: null,
+          },
         ],
       },
     });

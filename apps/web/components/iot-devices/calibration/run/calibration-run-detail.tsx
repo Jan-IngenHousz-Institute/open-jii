@@ -1,15 +1,24 @@
 "use client";
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import { personName } from "@/components/people/person-name";
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationRun";
 import { useDeviceCalibrations } from "@/hooks/iot/useDeviceCalibrations/useDeviceCalibrations";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
+import type { ReactNode } from "react";
 
-import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  RecordedBenchInstrumentList,
+  SkippedSeriesList,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { zAmbitDeviceState } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -20,12 +29,19 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
+import { CalibrationAmbitSnapshot } from "./calibration-ambit-snapshot";
+import { CalibrationRunExportButton } from "./calibration-run-export-button";
+import { CalibrationRunInstruments } from "./calibration-run-instruments";
+import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
+import { CalibrationTestRunBadge } from "./calibration-test-run-badge";
 import { CalibrationWriteRecord } from "./calibration-write-record";
 
 interface CalibrationRunDetailProps {
   runId: string;
   deviceId: string;
+  deviceName: string | null;
+  serialNumber: string;
   mayApprove: boolean;
   mayReject: boolean;
   onBack: () => void;
@@ -56,12 +72,15 @@ function formatInfoValue(value: unknown): string {
 export function CalibrationRunDetail({
   runId,
   deviceId,
+  deviceName,
+  serialNumber,
   mayApprove,
   mayReject,
   onBack,
   onWriteToDevice,
 }: CalibrationRunDetailProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
 
   const { data: run, isLoading, isError } = useCalibrationRun(runId);
@@ -76,16 +95,31 @@ export function CalibrationRunDetail({
   const preInfo = Object.entries(run?.preInfo ?? {});
   const postInfo = Object.entries(run?.postInfo ?? {});
   const hasInfo = preInfo.length > 0 || postInfo.length > 0;
+  const settings = run?.params ?? {};
+  const hasSettings = Object.keys(settings).length > 0;
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
+  const instruments: RecordedBenchInstrumentList = run?.instruments ?? [];
+  const hasInstruments = instruments.length > 0;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
+  // A test run tried a draft; it can be rejected, but only a released calibration's run is approved.
+  const isTestRun = run?.definitionVersionId === null;
   const isUnwritten = applied?.writtenToDeviceAt === null;
+  const isSuperseded = applied !== undefined && applied.supersededAt !== null;
+  const definitionStatus = getOpenAPIError(definition.error)?.status;
+  const isCalibrationWithheld = definitionStatus === 403 || definitionStatus === 404;
+  // Any other gap in these reads would put a false claim in the file: nothing written, no name.
+  const isExportReady = calibrations.isSuccess && (definition.isSuccess || isCalibrationWithheld);
 
   async function approve() {
     try {
       await approveRun.mutateAsync({ runId });
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.approveFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t, locale)} />,
+        variant: "destructive",
+      });
     }
   }
 
@@ -99,10 +133,14 @@ export function CalibrationRunDetail({
 
   function writeToDevice() {
     if (applied === undefined || run === undefined) return;
-    onWriteToDevice?.({ calibration: applied, definitionId: run.definitionId });
+    onWriteToDevice?.({
+      calibration: applied,
+      definitionId: run.definitionId,
+      definitionVersion: run.definitionVersion,
+    });
   }
 
-  function renderFact([label, value]: [string, string]) {
+  function renderFact([label, value]: [string, ReactNode]) {
     return (
       <div key={label} className="contents">
         <dt className="text-muted-foreground">{label}</dt>
@@ -139,7 +177,13 @@ export function CalibrationRunDetail({
     );
   }
 
-  function renderInfoSection(title: string, entries: typeof preInfo) {
+  // An Ambit's record is its stored configuration, field by field; any other family's info
+  // is listed as the device reported it.
+  function renderInfoSection(title: string, info: unknown, entries: typeof preInfo) {
+    const ambit = zAmbitDeviceState.safeParse(info);
+    if (ambit.success) {
+      return <CalibrationAmbitSnapshot title={title} state={ambit.data} />;
+    }
     if (entries.length === 0) {
       return null;
     }
@@ -160,7 +204,7 @@ export function CalibrationRunDetail({
     }
 
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {mayReject && (
           <Button
             type="button"
@@ -173,23 +217,18 @@ export function CalibrationRunDetail({
             {t("iot.calibration.review.reject")}
           </Button>
         )}
-        {mayApprove && (
-          <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
-            {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-            {t("iot.calibration.review.approve")}
-          </Button>
-        )}
+        {mayApprove && renderApprove()}
       </div>
     );
   }
 
   // A run carries at most one invitation: decide it, or carry what was decided to the
   // hardware it never reached.
-  function renderRecordAction() {
+  function renderManageAction() {
     if (isUndecided) {
       return renderDecision();
     }
-    if (isUnwritten && onWriteToDevice !== undefined) {
+    if (isUnwritten && !isSuperseded && onWriteToDevice !== undefined) {
       return (
         <Button type="button" size="sm" onClick={writeToDevice}>
           {t("iot.calibration.run.writeToDevice")}
@@ -199,18 +238,61 @@ export function CalibrationRunDetail({
     return undefined;
   }
 
-  function factsOf(session: NonNullable<typeof run>): [string, string][] {
-    const facts: [string, string][] = [
-      [
-        t("iot.calibration.run.definition"),
-        `${definition.data?.name ?? t("iot.calibration.run.definitionUnknown")} v${String(session.definitionVersion)}`,
-      ],
+  function renderRecordAction(session: NonNullable<typeof run>) {
+    const source = {
+      run: session,
+      device: { name: deviceName, serialNumber },
+      calibrationName: definition.data?.name ?? null,
+      applied,
+    };
+
+    return (
+      <div className="flex flex-wrap gap-2">
+        <CalibrationRunExportButton source={source} disabled={!isExportReady} />
+        {renderManageAction()}
+      </div>
+    );
+  }
+
+  function renderApprove() {
+    if (isTestRun) {
+      return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
+    }
+    return (
+      <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
+        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {t("iot.calibration.review.approve")}
+      </Button>
+    );
+  }
+
+  function definitionLabel(session: NonNullable<typeof run>): ReactNode {
+    const name = definition.data?.name ?? t("iot.calibration.run.definitionUnknown");
+
+    if (isTestRun) {
+      return (
+        <>
+          {name}
+          <CalibrationTestRunBadge className="ml-2" />
+        </>
+      );
+    }
+    return `${name} v${String(session.definitionVersion)}`;
+  }
+
+  function factsOf(session: NonNullable<typeof run>): [string, ReactNode][] {
+    const facts: [string, ReactNode][] = [
+      [t("iot.calibration.run.definition"), definitionLabel(session)],
       [t("iot.calibration.run.started"), new Date(session.createdAt).toLocaleString(locale)],
       [
         t("iot.calibration.run.source"),
         session.inputSource === "bench_wizard"
           ? t("iot.calibration.run.sourceWizard")
           : t("iot.calibration.run.sourceExternal"),
+      ],
+      [
+        t("iot.calibration.run.requestedBy"),
+        personName({ displayName: session.requestedByName }, tCommon),
       ],
     ];
 
@@ -220,10 +302,15 @@ export function CalibrationRunDetail({
         new Date(session.finishedAt).toLocaleString(locale),
       ]);
     }
+    // A run still waiting for its review has no reviewer and no review time.
     if (session.reviewedAt !== null) {
+      const isApproved = session.status === "approved";
       facts.push([
-        t("iot.calibration.run.reviewed"),
-        new Date(session.reviewedAt).toLocaleString(locale),
+        isApproved ? t("iot.calibration.run.approved") : t("iot.calibration.run.rejected"),
+        t("iot.calibration.run.reviewedBy", {
+          date: new Date(session.reviewedAt).toLocaleString(locale),
+          name: personName({ displayName: session.reviewedByName }, tCommon),
+        }),
       ]);
     }
     if (session.firmwareVersion !== null) {
@@ -243,7 +330,7 @@ export function CalibrationRunDetail({
 
     return (
       <div className="space-y-6">
-        <PanelCard title={t("iot.calibration.run.title")} action={renderRecordAction()}>
+        <PanelCard title={t("iot.calibration.run.title")} action={renderRecordAction(run)}>
           <div className="space-y-4">
             <CalibrationRunStatusBadge status={run.status} />
             <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
@@ -251,6 +338,8 @@ export function CalibrationRunDetail({
             </dl>
           </div>
         </PanelCard>
+
+        {hasSettings && <CalibrationRunSettings settings={settings} />}
 
         {run.errorMessage !== null && (
           <Alert variant="destructive">
@@ -271,11 +360,13 @@ export function CalibrationRunDetail({
           </PanelCard>
         )}
 
+        {hasInstruments && <CalibrationRunInstruments instruments={instruments} />}
+
         {hasInfo && (
           <PanelCard title={t("iot.calibration.run.deviceState")}>
             <div className="grid gap-4 sm:grid-cols-2">
-              {renderInfoSection(t("iot.calibration.run.infoBefore"), preInfo)}
-              {renderInfoSection(t("iot.calibration.run.infoAfter"), postInfo)}
+              {renderInfoSection(t("iot.calibration.run.infoBefore"), run.preInfo, preInfo)}
+              {renderInfoSection(t("iot.calibration.run.infoAfter"), run.postInfo, postInfo)}
             </div>
           </PanelCard>
         )}

@@ -17,6 +17,7 @@ import { cn } from "../../lib/utils";
 import { useDrawTurn } from "./draw-queue";
 import { ChartFigureRegistration } from "./figure-export-context";
 import { renderChartFigure } from "./figure-renderer";
+import { MountedPlot } from "./mounted-plot";
 import { PlotlyErrorBoundary } from "./plotly-error-boundary";
 import { loadPlotlyRuntime, loadedPlotlyRuntime, pendingTraceTypes } from "./plotly-loader";
 import { PlotlyTraceGate } from "./plotly-trace-gate";
@@ -747,8 +748,9 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
           <PlotlyErrorBoundary onError={handleLoadError}>
             <Suspense fallback={<PlotLoadingComponent />}>
               <PlotlyTraceGate types={renderTypes}>
-                <Plot
+                <MountedPlot
                   key={plotKey}
+                  Plot={Plot}
                   data={renderData}
                   layout={safeLayout}
                   config={safeConfig}

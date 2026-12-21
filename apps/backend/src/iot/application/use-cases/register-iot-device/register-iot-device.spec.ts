@@ -1,17 +1,13 @@
 import { experimentDataOutbox } from "@repo/database";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
-import { AppError, assertFailure, assertSuccess, success } from "../../../../common/utils/fp-utils";
+import { AppError, assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { RegisterIotDeviceUseCase } from "./register-iot-device";
-
-const RETURNED_THING = {
-  thingName: "ambyte_E8:F6:0A:B1:1D:D4",
-  thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_E8:F6:0A:B1:1D:D4",
-};
 
 describe("RegisterIotDeviceUseCase", () => {
   const testApp = TestHarness.App;
@@ -39,6 +35,7 @@ describe("RegisterIotDeviceUseCase", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     testApp.afterEach();
   });
 
@@ -46,55 +43,120 @@ describe("RegisterIotDeviceUseCase", () => {
     await testApp.teardown();
   });
 
-  const mockCreateThing = () =>
-    vi.spyOn(awsAdapter, "createThing").mockResolvedValue(success(RETURNED_THING));
-
-  it("registers a device and stores the real thing details", async () => {
-    const spy = mockCreateThing();
+  it("stores the thing name the device will have, creates no thing and calls no AWS", async () => {
+    const awsCalls = makeAwsUnreachable(awsAdapter);
 
     const result = await useCase.execute(body, userId);
 
     assertSuccess(result);
-    expect(result.value.thingName).toBe(RETURNED_THING.thingName);
-    expect(result.value.thingArn).toBe(RETURNED_THING.thingArn);
+    expect(result.value.thingName).toBe("ambyte_E8:F6:0A:B1:1D:D4");
+    expect(result.value.thingArn).toBeNull();
     expect(result.value.serialNumber).toBe(body.serialNumber);
     expect(result.value.status).toBe("registered");
-    expect(spy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        attributes: { deviceType: "ambyte", serialNumber: body.serialNumber },
-      }),
-    );
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
-  it("returns 409 when the serial number is already registered", async () => {
-    mockCreateThing();
-    await useCase.execute(body, userId);
+  it("sanitises a serial into the thing name AWS will accept", async () => {
+    const result = await useCase.execute({ serialNumber: "GW/7.2", deviceType: "generic" }, userId);
+
+    assertSuccess(result);
+    expect(result.value.thingName).toBe("generic_GW-7-2");
+  });
+
+  it("is refused with SERIAL_ALREADY_REGISTERED when the same organization holds the serial", async () => {
+    assertSuccess(await useCase.execute(body, userId));
 
     const result = await useCase.execute(body, userId);
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(409);
+    expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
+    expect(result.error.details).toEqual({ serialNumber: body.serialNumber });
   });
 
-  it("rolls back the Thing when the DB insert fails", async () => {
-    const createSpy = mockCreateThing();
-    const deleteSpy = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
+  it("is refused with SERIAL_ALREADY_REGISTERED when the organization asked for holds the serial", async () => {
+    const organizationId = await testApp.createOrganization();
+    await testApp.addOrganizationMember(organizationId, userId, "owner");
+    assertSuccess(await useCase.execute(body, userId, organizationId));
+
+    const result = await useCase.execute(body, userId, organizationId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
+  });
+
+  describe("a serial held under another spelling", () => {
+    const respelled = { ...body, serialNumber: "e8f60ab11dd4" };
+
+    it("is refused in the same organization, whatever family it was registered as", async () => {
+      assertSuccess(await useCase.execute({ ...body, deviceType: "minipar" }, userId));
+
+      const result = await useCase.execute(respelled, userId);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(409);
+      expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
+    });
+
+    it("is refused with SERIAL_IN_OTHER_ORGANIZATION when another organization holds it", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({ createdBy: otherId, serialNumber: body.serialNumber });
+
+      const result = await useCase.execute(respelled, userId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("SERIAL_IN_OTHER_ORGANIZATION");
+      expect(result.error.details).toEqual({ serialNumber: respelled.serialNumber });
+    });
+  });
+
+  describe("a serial another organization holds", () => {
+    it("is refused with SERIAL_IN_OTHER_ORGANIZATION, naming nobody", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      const otherDevice = await testApp.createIotDevice({
+        createdBy: otherId,
+        serialNumber: body.serialNumber,
+      });
+
+      const result = await useCase.execute(body, userId);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(409);
+      expect(result.error.code).toBe("SERIAL_IN_OTHER_ORGANIZATION");
+      expect(result.error.details).toEqual({ serialNumber: body.serialNumber });
+      expect(result.error.message).toContain("another organization");
+      expect(result.error.message).not.toContain("Rival");
+      expect(result.error.message).not.toContain(otherId);
+      expect(result.error.message).not.toContain(String(otherDevice.organizationId));
+    });
+
+    it("is refused when the caller's own organization is not the one asked for", async () => {
+      const organizationId = await testApp.createOrganization();
+      await testApp.addOrganizationMember(organizationId, userId, "owner");
+      assertSuccess(await useCase.execute(body, userId));
+
+      const result = await useCase.execute(body, userId, organizationId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("SERIAL_IN_OTHER_ORGANIZATION");
+    });
+  });
+
+  it("keeps no device when the row cannot be written", async () => {
     vi.spyOn(repo, "create").mockRejectedValue(AppError.internal("DB error"));
 
     const result = await useCase.execute(body, userId);
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(500);
-    expect(createSpy).toHaveBeenCalled();
-    expect(deleteSpy).toHaveBeenCalledWith(RETURNED_THING.thingName);
-    vi.restoreAllMocks();
   });
 
   describe("the registry's lakehouse copy", () => {
     const owed = () => testApp.database.select().from(experimentDataOutbox);
 
     it("is owed a registered device in the same transaction, and the worker nudged", async () => {
-      mockCreateThing();
       const nudge = vi.spyOn(testApp.module.get(ExperimentDataOutboxWorker), "nudge");
 
       const result = await useCase.execute(body, userId);
@@ -109,12 +171,9 @@ describe("RegisterIotDeviceUseCase", () => {
         }),
       ]);
       expect(nudge).toHaveBeenCalledTimes(1);
-      vi.restoreAllMocks();
     });
 
-    it("keeps no device, and removes its Thing, when the copy it owes cannot be written", async () => {
-      mockCreateThing();
-      const deleteThing = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
+    it("keeps no device when the copy it owes cannot be written", async () => {
       vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "owe").mockRejectedValue(
         new Error("outbox unavailable"),
       );
@@ -125,9 +184,7 @@ describe("RegisterIotDeviceUseCase", () => {
       const stored = await repo.findBySerialNumber(body.serialNumber);
       assertSuccess(stored);
       expect(stored.value).toBeNull();
-      expect(deleteThing).toHaveBeenCalledWith(RETURNED_THING.thingName);
       expect(nudge).not.toHaveBeenCalled();
-      vi.restoreAllMocks();
     });
   });
 });

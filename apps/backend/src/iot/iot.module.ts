@@ -16,12 +16,14 @@ import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
+import { CalibrationVersionResolver } from "./application/services/calibration-version-resolver";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
 import { AddIotDeviceGroupMembersUseCase } from "./application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { ApproveCalibrationRunUseCase } from "./application/use-cases/approve-calibration-run/approve-calibration-run";
 import { BulkRegisterIotDevicesUseCase } from "./application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
 import { CreateCalibrationDefinitionUseCase } from "./application/use-cases/create-calibration-definition/create-calibration-definition";
+import { CreateCalibrationDraftUseCase } from "./application/use-cases/create-calibration-draft/create-calibration-draft";
 import { CreateCalibrationRunUseCase } from "./application/use-cases/create-calibration-run/create-calibration-run";
 import { CreateExternalCalibrationRunUseCase } from "./application/use-cases/create-external-calibration-run/create-external-calibration-run";
 import { CreateIotDeviceGroupUseCase } from "./application/use-cases/create-iot-device-group/create-iot-device-group";
@@ -32,8 +34,10 @@ import { DownloadIotFirmwareAssetUseCase } from "./application/use-cases/downloa
 import { EnsureMobileDeviceUseCase } from "./application/use-cases/ensure-mobile-device/ensure-mobile-device";
 import { FinishDeviceFlashUseCase } from "./application/use-cases/finish-device-flash/finish-device-flash";
 import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-active-device-calibration/get-active-device-calibration";
+import { GetCalibrationDefinitionVersionUseCase } from "./application/use-cases/get-calibration-definition-version/get-calibration-definition-version";
 import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
 import { GetCalibrationRunUseCase } from "./application/use-cases/get-calibration-run/get-calibration-run";
+import { GetCalibrationVersionForFirmwareUseCase } from "./application/use-cases/get-calibration-version-for-firmware/get-calibration-version-for-firmware";
 import { GetDeviceBatteryUseCase } from "./application/use-cases/get-device-battery/get-device-battery";
 import { GetDeviceFirmwareHistoryUseCase } from "./application/use-cases/get-device-firmware-history/get-device-firmware-history";
 import { GetDeviceMeasurementsUseCase } from "./application/use-cases/get-device-measurements/get-device-measurements";
@@ -53,6 +57,7 @@ import { GetIotFleetMonitoringUseCase } from "./application/use-cases/get-iot-fl
 import { GetIotUploadUrlUseCase } from "./application/use-cases/get-upload-url/get-upload-url";
 import { IssueIotCredentialsUseCase } from "./application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { IssueIotDeviceGroupCredentialsUseCase } from "./application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { ListCalibrationDefinitionVersionsUseCase } from "./application/use-cases/list-calibration-definition-versions/list-calibration-definition-versions";
 import { ListCalibrationDefinitionsUseCase } from "./application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { ListDeviceActionsUseCase } from "./application/use-cases/list-device-actions/list-device-actions";
 import { ListDeviceCalibrationRunsUseCase } from "./application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
@@ -63,11 +68,13 @@ import { ListIotDeviceGroupMembersUseCase } from "./application/use-cases/list-i
 import { ListIotDeviceGroupsUseCase } from "./application/use-cases/list-iot-device-groups/list-iot-device-groups";
 import { ListIotDevicesUseCase } from "./application/use-cases/list-iot-devices/list-iot-devices";
 import { ListIotFirmwareReleasesUseCase } from "./application/use-cases/list-iot-firmware-releases/list-iot-firmware-releases";
+import { LookupIotDeviceUseCase } from "./application/use-cases/lookup-iot-device/lookup-iot-device";
 import { OnboardDeviceUseCase } from "./application/use-cases/onboard-device/onboard-device";
 import { OnboardIotDeviceGroupUseCase } from "./application/use-cases/onboard-iot-device-group/onboard-iot-device-group";
 import { RegisterIotDeviceUseCase } from "./application/use-cases/register-iot-device/register-iot-device";
 import { ReinstateIotDeviceUseCase } from "./application/use-cases/reinstate-iot-device/reinstate-iot-device";
 import { RejectCalibrationRunUseCase } from "./application/use-cases/reject-calibration-run/reject-calibration-run";
+import { ReleaseCalibrationDefinitionUseCase } from "./application/use-cases/release-calibration-definition/release-calibration-definition";
 import { RemoveExperimentDeviceUseCase } from "./application/use-cases/remove-experiment-device/remove-experiment-device";
 import { RemoveIotDeviceGroupMemberUseCase } from "./application/use-cases/remove-iot-device-group-member/remove-iot-device-group-member";
 import { ReportDeviceCalibrationWriteUseCase } from "./application/use-cases/report-device-calibration-write/report-device-calibration-write";
@@ -138,6 +145,7 @@ import { IotController } from "./presentation/iot.controller";
     EnsureMobileDeviceUseCase,
     ListIotDevicesUseCase,
     GetIotDeviceUseCase,
+    LookupIotDeviceUseCase,
     GetIotDeviceActivityUseCase,
     GetDeviceMonitoringUseCase,
     GetIotFleetMonitoringUseCase,
@@ -180,6 +188,11 @@ import { IotController } from "./presentation/iot.controller";
     GetCalibrationDefinitionUseCase,
     DeleteCalibrationDefinitionUseCase,
     UpdateCalibrationDefinitionUseCase,
+    ReleaseCalibrationDefinitionUseCase,
+    CreateCalibrationDraftUseCase,
+    ListCalibrationDefinitionVersionsUseCase,
+    GetCalibrationDefinitionVersionUseCase,
+    GetCalibrationVersionForFirmwareUseCase,
     CreateCalibrationRunUseCase,
     CreateExternalCalibrationRunUseCase,
     ListDeviceCalibrationRunsUseCase,
@@ -193,6 +206,7 @@ import { IotController } from "./presentation/iot.controller";
     FinishDeviceFlashUseCase,
     ListDeviceActionsUseCase,
     CalibrationRunNotifier,
+    CalibrationVersionResolver,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
     IotDeviceRepository,

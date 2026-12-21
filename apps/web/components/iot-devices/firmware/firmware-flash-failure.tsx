@@ -2,6 +2,7 @@
 
 import { BENCH_FLASH_STEPS } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
+import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
 
 import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
@@ -13,10 +14,11 @@ const isNamedStep = (step: string): step is BenchFlashStep =>
 /** Where a flash stopped and why. A step this page has no name for shows as it was stored. */
 export function FirmwareFlashFailure({ failure }: { failure: DeviceActionFailure }) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
   const step = isNamedStep(failure.step)
     ? t(`iot.devices.firmware.flashes.step.${failure.step}`)
     : failure.step;
-  const sentence = describeReason(failure.code, failure.values, t) ?? failure.code;
+  const sentence = describeReason(failure.code, failure.values, t, locale) ?? failure.code;
 
   return (
     <div className="space-y-1.5">

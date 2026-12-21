@@ -11,6 +11,7 @@ import type {
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { CaptureProcedure, CapturePayload, ProcedureProgress } from "@repo/iot";
 import { ProcedureAborted, runCaptureProcedure, runVerificationProcedure } from "@repo/iot";
 
@@ -42,9 +43,15 @@ export type UnitIdentity =
   /** It said who it is, and there was no expectation to hold it against. */
   | { kind: "reported"; serial: string }
   | { kind: "match"; serial: string }
-  | { kind: "mismatch"; reported: string; expected: string };
+  | { kind: "mismatch"; reported: string; expected: string }
+  /** It said who it is, but its device was registered under a serial nothing it says can match. */
+  | { kind: "uncomparable"; serial: string; expected: string };
 
-function identifyUnit(reported: string | undefined, expected: string | null): UnitIdentity {
+export function identifyUnit(
+  reported: string | undefined,
+  expected: string | null,
+  family: CalibrationFamily,
+): UnitIdentity {
   if (reported === undefined || reported.trim() === "") {
     return { kind: "unnamed" };
   }
@@ -53,9 +60,26 @@ function identifyUnit(reported: string | undefined, expected: string | null): Un
   if (expected === null) {
     return { kind: "reported", serial: reported };
   }
-  return serialsMatch(reported, expected)
+  if (!isComparableSerial(expected, family)) {
+    return { kind: "uncomparable", serial: reported, expected };
+  }
+  return serialsMatch(reported, expected, family)
     ? { kind: "match", serial: reported }
     : { kind: "mismatch", reported, expected };
+}
+
+/** What the unit called itself, whether or not that matched; nothing for a unit that named none. */
+export function reportedSerialOf(unit: UnitIdentity | undefined): string | undefined {
+  switch (unit?.kind) {
+    case "reported":
+    case "match":
+    case "uncomparable":
+      return unit.serial;
+    case "mismatch":
+      return unit.reported;
+    default:
+      return undefined;
+  }
 }
 
 function messageOf(error: unknown): string {
@@ -105,7 +129,9 @@ export function useCalibrationCapture(
   const rig = useCalibrationRig(procedure, connection?.driver, { shutdownOnUnmount: false });
 
   const unit =
-    connection === undefined ? undefined : identifyUnit(connection.identity.deviceId, serialNumber);
+    connection === undefined
+      ? undefined
+      : identifyUnit(connection.identity.deviceId, serialNumber, family);
 
   // The rig object is new on every render; the callbacks below hold the ref instead.
   const rigRef = useRef(rig);
