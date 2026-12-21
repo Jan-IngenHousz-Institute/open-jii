@@ -113,6 +113,49 @@ describe("MultispeqDriver", () => {
       });
     },
   );
+  // The firmware ends the memory print on its brace, as it does device_info; a unit that adds
+  // a line ending must read the same.
+  it.each(["bare", "lf"])(
+    "completes a memory print that ends %s by its JSON, without waiting out a deadline",
+    async (variant) => {
+      driver.initialize(transport);
+      const memory =
+        '{"device_name":"MultispeQ","spad_scale":85.124,"spad_yint":-1.5,"par_tweak":1.000}';
+      vi.mocked(transport.send).mockImplementation((data) => {
+        if (data.startsWith("print_memory")) {
+          transport.simulateData(memory.slice(0, 40));
+          transport.simulateData(memory.slice(40) + (variant === "lf" ? "\r\n" : ""));
+        } else transport.simulateData('{"ok":1}ABCDEF01\n');
+        return Promise.resolve();
+      });
+
+      const startedAt = Date.now();
+      const result = await driver.execute("print_memory");
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { spad_scale: 85.124, spad_yint: -1.5 },
+      });
+      expect(Date.now() - startedAt).toBeLessThan(1_000);
+      expect(await driver.execute([{ label: "next" }])).toMatchObject({ data: { ok: 1 } });
+    },
+  );
+
+  it("bounds a memory print that never finishes its JSON to the brace-ended deadline", async () => {
+    vi.useFakeTimers();
+    driver.initialize(transport);
+    vi.mocked(transport.send).mockImplementation((data) => {
+      if (data.startsWith("print_memory")) transport.simulateData('{"spad_scale":85.124,');
+      return Promise.resolve();
+    });
+
+    const pending = driver.execute("print_memory");
+    await vi.advanceTimersByTimeAsync(MULTISPEQ_FRAMING.BRACE_ENDED_TIMEOUT);
+
+    expect(await pending).toMatchObject({ success: false, error: new Error("Command timeout") });
+    vi.useRealTimers();
+  });
+
   describe("initialize", () => {
     it("should set up data handler on transport", () => {
       driver.initialize(transport);

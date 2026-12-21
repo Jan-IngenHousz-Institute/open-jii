@@ -31,6 +31,16 @@ function settle(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** The firmware prints these replies as one JSON object and ends on its closing brace. */
+const BRACE_ENDED_COMMANDS: ReadonlySet<string> = new Set([
+  MULTISPEQ_COMMANDS.DEVICE_INFO,
+  MULTISPEQ_COMMANDS.PRINT_MEMORY,
+]);
+
+function endsOnBrace(command: string | object): boolean {
+  return typeof command === "string" && BRACE_ENDED_COMMANDS.has(command);
+}
+
 /**
  * MultispeQ device driver
  * Implements the MultispeQ device communication with checksums and JSON framing
@@ -39,7 +49,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
   override readonly family: SensorFamily = "multispeq";
 
   private dataBuffer: string[] = [];
-  private readingIdentity = false;
+  private readingBraceEnded = false;
   private optionalLineEnding = false;
   private bufferLength = 0;
 
@@ -86,7 +96,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
     }
 
     if (!data.endsWith("\n")) {
-      if (!this.readingIdentity || !data.trimEnd().endsWith("}")) return;
+      if (!this.readingBraceEnded || !data.trimEnd().endsWith("}")) return;
       const parsed = tryParseJson(this.dataBuffer.join(""));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
       this.optionalLineEnding = true;
@@ -126,7 +136,11 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
   ): Promise<CommandResult<T>> {
     this.ensureInitialized();
 
-    const timeoutMs = options?.timeoutMs ?? resolveCommandTimeoutMs(command, this.defaultTimeout);
+    const timeoutMs =
+      options?.timeoutMs ??
+      (endsOnBrace(command)
+        ? MULTISPEQ_FRAMING.BRACE_ENDED_TIMEOUT
+        : resolveCommandTimeoutMs(command, this.defaultTimeout));
 
     const commandWithEnding =
       typeof command === "string"
@@ -137,7 +151,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
       const startedAt = Date.now();
       try {
         // Send command
-        this.readingIdentity = command === MULTISPEQ_COMMANDS.DEVICE_INFO;
+        this.readingBraceEnded = endsOnBrace(command);
 
         if (!this.transport) {
           throw new Error("Transport not initialized");
@@ -276,7 +290,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
         clearTimeout(timeout);
         this.emitter.off("receivedReplyFromDevice", handler);
         this.pendingAbort = undefined;
-        this.readingIdentity = false;
+        this.readingBraceEnded = false;
       };
 
       const timeout = setTimeout(() => {
