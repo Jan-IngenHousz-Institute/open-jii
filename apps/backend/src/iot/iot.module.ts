@@ -55,6 +55,7 @@ import { GetIotFleetMonitoringUseCase } from "./application/use-cases/get-iot-fl
 import { GetIotUploadUrlUseCase } from "./application/use-cases/get-upload-url/get-upload-url";
 import { IssueIotCredentialsUseCase } from "./application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { IssueIotDeviceGroupCredentialsUseCase } from "./application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { ListCalibrationDefinitionRunsUseCase } from "./application/use-cases/list-calibration-definition-runs/list-calibration-definition-runs";
 import { ListCalibrationDefinitionVersionsUseCase } from "./application/use-cases/list-calibration-definition-versions/list-calibration-definition-versions";
 import { ListCalibrationDefinitionsUseCase } from "./application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { ListDeviceCalibrationRunsUseCase } from "./application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
@@ -186,6 +187,7 @@ import { IotController } from "./presentation/iot.controller";
     CreateCalibrationRunUseCase,
     CreateExternalCalibrationRunUseCase,
     ListDeviceCalibrationRunsUseCase,
+    ListCalibrationDefinitionRunsUseCase,
     GetCalibrationRunUseCase,
     ApproveCalibrationRunUseCase,
     RejectCalibrationRunUseCase,

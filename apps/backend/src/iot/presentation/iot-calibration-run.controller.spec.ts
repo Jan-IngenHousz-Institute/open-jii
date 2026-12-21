@@ -6,11 +6,13 @@ import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-cal
 import { BLOCK_REPLIES_MAX_CHARS } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CalibrationDefinition,
+  CalibrationDefinitionRun,
   CalibrationRun,
   CalibrationRunDetail,
   ActiveDeviceCalibration,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { calibrationDefinitions, eq } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
@@ -351,6 +353,67 @@ describe("IotCalibrationRunController", () => {
       expect(list.body[0]).not.toHaveProperty("payload");
     });
 
+    describe("across devices", () => {
+      const runsPath = (id: string) =>
+        testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, { definitionId: id });
+
+      it("lists the calibration's runs on the caller's devices, newest first, without the readings (200)", async () => {
+        const first = await createRun(definitionId);
+        const otherDevice = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "minipar",
+          name: null,
+          serialNumber: "MP-0002",
+        });
+        const second: SuperTestResponse<CalibrationRun> = await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.createCalibrationRun, {
+              deviceId: otherDevice.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ definitionId, payload: PAYLOAD })
+          .expect(StatusCodes.CREATED);
+
+        const response: SuperTestResponse<CalibrationDefinitionRun[]> = await testApp
+          .get(runsPath(definitionId))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+
+        expect(response.body).toMatchObject([
+          { id: second.body.id, deviceId: otherDevice.id, deviceName: "MP-0002" },
+          {
+            id: first.body.id,
+            deviceId,
+            deviceName: "Test device",
+            definitionVersion: 1,
+            status: "computed",
+            requestedByName: "Bench Operator",
+            blocks: { par: { status: "computed", coefficients: { spec: 1.19 }, r2: null } },
+            writtenToDeviceAt: null,
+          },
+        ]);
+        expect(response.body[0]).not.toHaveProperty("payload");
+        expect(response.body[0]).not.toHaveProperty("preInfo");
+      });
+
+      // As the calibration's other reads: a private one is refused to whoever cannot read it.
+      it("returns 403 to a caller who cannot read the calibration, and 404 for none", async () => {
+        await createRun(definitionId);
+        const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+        await testApp.database
+          .update(calibrationDefinitions)
+          .set({ visibility: "private" })
+          .where(eq(calibrationDefinitions.id, definitionId));
+
+        await testApp.get(runsPath(definitionId)).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
+        await testApp
+          .get(runsPath(crypto.randomUUID()))
+          .withAuth(userId)
+          .expect(StatusCodes.NOT_FOUND);
+      });
+    });
+
     // The fit script read these values, so a reviewer needs them beside the fit. Like the
     // readings, they stay off the list every device page reads.
     it("returns the run settings with the single run and leaves them off the list (200)", async () => {
@@ -676,6 +739,17 @@ describe("IotCalibrationRunController", () => {
           call: () =>
             testApp
               .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+              .withAuth(userId),
+        },
+        {
+          name: "listCalibrationDefinitionRuns",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, {
+                  definitionId,
+                }),
+              )
               .withAuth(userId),
         },
         {

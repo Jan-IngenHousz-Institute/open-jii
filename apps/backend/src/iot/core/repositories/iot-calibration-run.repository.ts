@@ -15,6 +15,7 @@ import {
 import type {
   AppliedCalibrationBlocks,
   CalibrationBlocks,
+  CalibrationRunBlockSummary,
   CalibrationRunParams,
   CalibrationRunPayload,
   CalibrationWriteExchanges,
@@ -48,6 +49,7 @@ import {
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
 import type {
+  CalibrationDefinitionRunDto,
   CalibrationRunDetailDto,
   CalibrationRunSummaryDto,
   CalibrationRunWithVersionDto,
@@ -223,6 +225,77 @@ export class IotCalibrationRunRepository {
         definitionVersion: row.definitionVersion,
         ...this.parseRunRecords(row.run),
       }));
+    });
+  }
+
+  /**
+   * One calibration's runs on the given devices, newest first, without the readings. Each block
+   * keeps only its coefficients and R², and the write state comes from the run's approval.
+   */
+  async listByDefinition(
+    definitionId: string,
+    deviceIds: string[],
+  ): Promise<Result<CalibrationDefinitionRunDto[]>> {
+    return tryCatch(async () => {
+      const requester = alias(profiles, "requester_profiles");
+      const reviewer = alias(profiles, "reviewer_profiles");
+
+      const rows = await this.database
+        .select({
+          id: calibrationRuns.id,
+          definitionId: calibrationRuns.definitionId,
+          definitionVersion: calibrationDefinitionVersions.version,
+          definitionVersionId: calibrationRuns.definitionVersionId,
+          deviceId: calibrationRuns.deviceId,
+          deviceName: sql<string>`COALESCE(${iotDevices.name}, ${iotDevices.serialNumber})`,
+          status: calibrationRuns.status,
+          requestedBy: calibrationRuns.requestedBy,
+          reviewedBy: calibrationRuns.reviewedBy,
+          reviewedAt: calibrationRuns.reviewedAt,
+          finishedAt: calibrationRuns.finishedAt,
+          createdAt: calibrationRuns.createdAt,
+          blocks: calibrationRuns.blocks,
+          instruments: calibrationRuns.instruments,
+          writtenToDeviceAt: deviceCalibrations.writtenToDeviceAt,
+          requesterFirstName: getAnonymizedFirstName(requester),
+          requesterLastName: getAnonymizedLastName(requester),
+          reviewerFirstName: getAnonymizedFirstName(reviewer),
+          reviewerLastName: getAnonymizedLastName(reviewer),
+        })
+        .from(calibrationRuns)
+        .innerJoin(iotDevices, eq(calibrationRuns.deviceId, iotDevices.id))
+        .leftJoin(
+          calibrationDefinitionVersions,
+          eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
+        )
+        .leftJoin(deviceCalibrations, eq(deviceCalibrations.runId, calibrationRuns.id))
+        .leftJoin(requester, eq(calibrationRuns.requestedBy, requester.userId))
+        .leftJoin(reviewer, eq(calibrationRuns.reviewedBy, reviewer.userId))
+        .where(
+          and(
+            eq(calibrationRuns.definitionId, definitionId),
+            inArray(calibrationRuns.deviceId, deviceIds),
+          ),
+        )
+        .orderBy(desc(calibrationRuns.createdAt));
+
+      return rows.map(
+        ({
+          requesterFirstName,
+          requesterLastName,
+          reviewerFirstName,
+          reviewerLastName,
+          blocks,
+          instruments,
+          ...run
+        }) => ({
+          ...run,
+          requestedByName: this.nameOf(run.requestedBy, requesterFirstName, requesterLastName),
+          reviewedByName: this.nameOf(run.reviewedBy, reviewerFirstName, reviewerLastName),
+          blocks: blocks == null ? null : this.summariseBlocks(zCalibrationBlocks.parse(blocks)),
+          instruments: instruments == null ? null : zRecordedBenchInstrumentList.parse(instruments),
+        }),
+      );
     });
   }
 
@@ -551,6 +624,20 @@ export class IotCalibrationRunRepository {
     "exchanges"
   >): DeviceCalibrationWriteSummaryDto {
     return { ...write, results: zCalibrationWriteResults.parse(write.results) };
+  }
+
+  /** A block's quality record is free-form; R² is read where the fit reported it as a number. */
+  private summariseBlocks(blocks: CalibrationBlocks): Record<string, CalibrationRunBlockSummary> {
+    return Object.fromEntries(
+      Object.entries(blocks).map(([name, block]) => [
+        name,
+        {
+          status: block.status,
+          coefficients: block.coefficients ?? null,
+          r2: typeof block.quality?.r2 === "number" ? block.quality.r2 : null,
+        },
+      ]),
+    );
   }
 
   /** Built as a creator's name is; nobody is named where no person was recorded. */

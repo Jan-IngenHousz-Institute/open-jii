@@ -2,7 +2,10 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
 import { zCaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import type { ActiveCalibrationBlock } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  ActiveCalibrationBlock,
+  CalibrationDefinitionRun,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   zAppliedCalibrationBlocks,
   zCalibrationBlocks,
@@ -128,6 +131,17 @@ export type CalibrationRunDetailDto = CalibrationRunWithVersionDto & {
 
 /** A run as a list shows it: the readings stay with the single run, which is the only place the wire carries them. */
 export type CalibrationRunSummaryDto = Omit<CalibrationRunWithVersionDto, "payload">;
+
+/** A run as runs of one calibration are compared across devices; `formatDates` makes the wire shape. */
+export type CalibrationDefinitionRunDto = Omit<
+  CalibrationDefinitionRun,
+  "reviewedAt" | "finishedAt" | "createdAt" | "writtenToDeviceAt"
+> & {
+  reviewedAt: Date | null;
+  finishedAt: Date | null;
+  createdAt: Date;
+  writtenToDeviceAt: Date | null;
+};
 
 /** The rows carry Dates; the controller's `formatDates` is what makes the wire shape. */
 export type ActiveCalibrationBlockDto = Omit<
