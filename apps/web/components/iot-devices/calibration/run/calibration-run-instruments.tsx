@@ -23,22 +23,23 @@ export function CalibrationRunInstruments({
       );
     }
 
+    // A declared instrument's model is an internal id, so the revision it ran names it instead.
+    const name =
+      instrument.declaration === undefined
+        ? instrument.model
+        : t("iot.calibration.run.instrumentRevision", {
+            revision: instrument.declaration.revision,
+          });
+
     return (
       <>
-        <span className="block">{instrument.model}</span>
+        <span className="block">{name}</span>
         <span className="block whitespace-pre-wrap break-all font-mono text-xs">
           {instrument.identityLine}
         </span>
         {instrument.serial !== undefined && (
           <span className="text-muted-foreground block text-xs">
             {t("iot.calibration.run.instrumentSerial", { serial: instrument.serial })}
-          </span>
-        )}
-        {instrument.declaration !== undefined && (
-          <span className="text-muted-foreground block text-xs">
-            {t("iot.calibration.run.instrumentRevision", {
-              revision: instrument.declaration.revision,
-            })}
           </span>
         )}
         {instrument.acceptedByOperator && (

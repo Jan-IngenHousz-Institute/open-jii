@@ -51,7 +51,7 @@ describe("CalibrationRunInstruments", () => {
     expect(screen.getByText("iot.calibration.run.instrumentSerial")).toBeInTheDocument();
   });
 
-  it("names the declared instrument revision whose commands the run sent", () => {
+  it("names the declared instrument revision whose commands the run sent, in place of its internal model", () => {
     render(
       <CalibrationRunInstruments
         instruments={[
@@ -66,6 +66,7 @@ describe("CalibrationRunInstruments", () => {
     );
 
     expect(screen.getByText("iot.calibration.run.instrumentRevision")).toBeInTheDocument();
+    expect(screen.queryByText("declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201")).toBeNull();
   });
 
   it("says which role the run went without", () => {
