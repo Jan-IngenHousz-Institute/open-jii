@@ -721,7 +721,8 @@ describe("IotProtocolRunner", () => {
       expect(mockDisconnect).not.toHaveBeenCalled();
     });
 
-    // A MiniPAR and an Ambit report no serial yet, so the operator types it.
+    // A MiniPAR and an Ambit report no serial yet, so the operator types it. Nothing says
+    // whether such a unit is registered, and the link does not claim it is not.
     it("offers registration with the serial to type for a unit that reports none", async () => {
       const user = userEvent.setup();
       mockIsConnected = true;
@@ -729,7 +730,10 @@ describe("IotProtocolRunner", () => {
       const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
 
       render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
-      await user.click(await screen.findByRole("button", REGISTER));
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+      await user.click(
+        await screen.findByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
+      );
 
       expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("");
       expect(lookup.called).toBe(false);

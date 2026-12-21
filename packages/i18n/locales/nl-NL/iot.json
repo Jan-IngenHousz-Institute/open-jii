@@ -35,7 +35,8 @@
       "connectToDeviceDescription": "Verbind met een apparaat en test uw protocol voordat u het opslaat",
       "browserNotSupported": "Uw browser ondersteunt geen Web Bluetooth of Web Serial APIs.",
       "tryDifferentBrowser": "Probeer Chrome, Edge of Opera op desktop.",
-      "registerDevice": "Dit apparaat registreren"
+      "registerDevice": "Dit apparaat registreren",
+      "registerUnnamed": "Nog niet geregistreerd? Registreer dit apparaat"
     },
     "deviceIdentity": {
       "unknown": "Onbekend apparaat",

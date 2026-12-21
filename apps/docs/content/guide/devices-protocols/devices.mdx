@@ -104,9 +104,10 @@ device you can see is never offered **Register this unit**. The dialog's **Ownin
 organization** starts on the calibration's organization when you belong to it, and on
 your personal workspace otherwise; you can choose another either way.
 
-A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up. The
-wizard asks **Which device is this?** and, under the list, offers to register it with
-the family filled in and the serial left for you to type.
+A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up, so it
+is always offered **Register this unit**, registered or not. The wizard asks **Which
+device is this?** and, under the list, offers to register it with the family filled in
+and the serial left for you to type.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
@@ -118,7 +119,11 @@ that neither starts nor ends with them.
 
 A protocol's **Connect & Test** panel does the same: a connected unit that matches no
 device you can see offers **Register this device**, and you stay on the protocol to keep
-testing.
+testing. A unit that reports no serial is always offered **Not registered yet? Register
+this device**, since the panel cannot tell whether it is registered.
+
+If the platform cannot be asked which device a unit is, the wizard and the panel say so
+and offer **Ask again**, and neither offers to register the unit until it answers.
 
 {/* MEDIA: SHOT (needs a unit nobody registered on a serial port and an account with calibration switched on) the calibration wizard's Connect step offering Register this unit, and the Register device dialog opened from it with the family and serial filled in. */}
 

@@ -84,7 +84,16 @@ export function IotProtocolRunner({
   const isUnitMatched = sensorFamily !== "mobile" && !mismatch;
   const isRegisterOffered = isUnitMatched && offersRegister(onPort);
   const isUnitLookupFailed = isUnitMatched && onPort.kind === "failed";
+  // A unit that reports no serial cannot be looked up, so the link may sit under a registered one.
+  const registerLabel =
+    onPort.kind === "unnamed"
+      ? t("iot.protocolRunner.registerUnnamed")
+      : t("iot.protocolRunner.registerDevice");
   const prefill = registerPrefill(onPort);
+
+  function openRegister() {
+    setRegisterOpen(true);
+  }
 
   function renderRegisterStitch() {
     if (isUnitLookupFailed) {
@@ -94,17 +103,9 @@ export function IotProtocolRunner({
       return undefined;
     }
     return (
-      <Button
-        type="button"
-        variant="link"
-        size="sm"
-        className="w-full"
-        onClick={() => {
-          setRegisterOpen(true);
-        }}
-      >
+      <Button type="button" variant="link" size="sm" className="w-full" onClick={openRegister}>
         <Plus className="size-4" aria-hidden />
-        {t("iot.protocolRunner.registerDevice")}
+        {registerLabel}
       </Button>
     );
   }
