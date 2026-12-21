@@ -377,7 +377,10 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dit apparaat heeft nog geen certificaat. Geef er een uit om het in te richten en verbinding met AWS IoT toe te staan.",
+        "registeredDescription": {
+          "ambyte": "Deze Ambyte heeft nog geen certificaat. Door inloggegevens uit te geven krijgt hij een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op de gateway zodat hij de metingen van zijn sensoren kan versturen.",
+          "generic": "Dit apparaat heeft nog geen certificaat. Door inloggegevens uit te geven krijgt het een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op het apparaat zodat het zijn data kan publiceren."
+        },
         "issue": "Certificaat uitgeven",
         "reissue": "Certificaat opnieuw uitgeven",
         "issueError": "Certificaat uitgeven mislukt",
@@ -512,7 +515,7 @@
       "loadError": "Kon de experimenten niet laden. Probeer het opnieuw.",
       "inactiveDevice": "Dit apparaat heeft geen actieve inloggegevens en kan daarom niet worden onboardet. Geef eerst inloggegevens uit.",
       "inlineProcedureNote": "Dit apparaat accepteert geen opgeslagen configuratie; het ontvangt zijn procedure per meting. Download de configuratie in plaats daarvan.",
-      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat tijdens het provisionen.",
+      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat wanneer u de uitgegeven inloggegevens installeert.",
       "includeWorkbook": "Workbook-procedures opnemen in de configuratie",
       "questionsTitle": "Antwoorden op meetvragen vooraf invullen",
       "questionsDescription": "Een apparaat kan vragen niet interactief beantwoorden; hier ingevulde antwoorden reizen mee in de configuratie en worden aan elke meting toegevoegd.",

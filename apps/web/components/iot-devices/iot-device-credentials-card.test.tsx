@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { IotDeviceCredentialsCard } from "./iot-device-credentials-card";
@@ -40,6 +41,19 @@ describe("IotDeviceCredentialsCard", () => {
       screen.getByRole("button", { name: "iot.devices.credentials.downloadAll" }),
     ).toBeInTheDocument();
   });
+
+  it.each(["ambyte", "generic"] satisfies IotDevice["deviceType"][])(
+    "explains what issuing credentials does for a registered %s",
+    (deviceType) => {
+      render(
+        <IotDeviceCredentialsCard device={createIotDevice({ status: "registered", deviceType })} />,
+      );
+
+      expect(
+        screen.getByText(`iot.devices.credentials.registeredDescription.${deviceType}`),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("offers rotate and revoke for an active device", () => {
     render(

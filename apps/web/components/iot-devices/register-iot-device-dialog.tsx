@@ -40,6 +40,7 @@ import {
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationPicker } from "../organizations/organization-picker";
+import { familyHoldsCredentials } from "./device-next-action";
 
 // Name stays optional without the contract's min(1) so an empty field is valid in the form;
 // it is stripped before submit.
@@ -82,11 +83,12 @@ export function RegisterIotDeviceDialog({
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
     // Success routes onward: the fresh detail page is where the next step
-    // (issuing a certificate) lives, and the toast names it.
+    // (issuing a certificate) lives, and the toast names it for a family that has one.
     onSuccess: (created) => {
+      const hasCredentialsStep = familyHoldsCredentials(created.deviceType);
       toast({
         title: t("iot.devices.dialog.createSuccess"),
-        description: t("iot.devices.dialog.createSuccessNext"),
+        description: hasCredentialsStep ? t("iot.devices.dialog.createSuccessNext") : undefined,
       });
       form.reset();
       onOpenChange(false);

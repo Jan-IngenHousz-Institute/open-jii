@@ -377,7 +377,10 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dieses Gerät hat noch kein Zertifikat. Stellen Sie eines aus, um es bereitzustellen und die Verbindung zu AWS IoT zu ermöglichen.",
+        "registeredDescription": {
+          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
+          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
+        },
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
         "issueError": "Zertifikat konnte nicht ausgestellt werden",
@@ -512,7 +515,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie bei der Bereitstellung auf das Gerät.",
+      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie auf das Gerät, wenn Sie die ausgestellten Anmeldedaten installieren.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",

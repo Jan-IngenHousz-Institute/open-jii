@@ -35,7 +35,32 @@ describe("RegisterIotDeviceDialog", () => {
     expect(spy.body).toMatchObject({ serialNumber: "AA:BB:CC", deviceType: "ambyte" });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "iot.devices.dialog.createSuccess" }),
+      expect.objectContaining({
+        title: "iot.devices.dialog.createSuccess",
+        description: "iot.devices.dialog.createSuccessNext",
+      }),
+    );
+  });
+
+  it("names no certificate step for a MiniPAR, which never connects to the broker", async () => {
+    server.mount(contract.iot.registerIotDevice, {
+      body: createIotDevice({ serialNumber: "AA:BB:CC", deviceType: "minipar" }),
+    });
+    const user = userEvent.setup();
+
+    render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} defaultDeviceType="minipar" />);
+
+    await user.type(
+      screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder"),
+      "AA:BB:CC",
+    );
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.dialog.createSuccess",
+        description: undefined,
+      }),
     );
   });
 

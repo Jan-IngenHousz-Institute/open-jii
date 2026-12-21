@@ -377,7 +377,10 @@
         }
       },
       "credentials": {
-        "registeredDescription": "This device has no certificate yet. Issue one to provision it and let it connect to AWS IoT.",
+        "registeredDescription": {
+          "ambyte": "This Ambyte has no certificate yet. Issuing credentials creates its identity on the broker under its device identifier. Install them on the gateway so it can send its sensors' readings.",
+          "generic": "This device has no certificate yet. Issuing credentials creates its identity on the broker under its device identifier. Install them on the device so it can publish its data."
+        },
         "issue": "Issue certificate",
         "reissue": "Re-issue certificate",
         "issueError": "Failed to issue certificate",
@@ -512,7 +515,7 @@
       "loadError": "Could not load experiments. Try again.",
       "inactiveDevice": "This device has no active credentials, so it cannot be onboarded. Issue credentials first.",
       "inlineProcedureNote": "This device does not accept a stored configuration; it receives its procedure per measurement. Download the configuration instead.",
-      "provisionNote": "This device cannot be configured over a direct connection. Download the configuration and load it onto the device when provisioning it.",
+      "provisionNote": "This device cannot be configured over a direct connection. Download the configuration and load it onto the device when you install the credentials you issued for it.",
       "includeWorkbook": "Include workbook procedures in the configuration",
       "questionsTitle": "Prefill measurement answers",
       "questionsDescription": "A device cannot answer questions interactively; answers set here travel inside the configuration and the device attaches them to every measurement.",
