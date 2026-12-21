@@ -31,6 +31,8 @@ export interface DeviceCommandExecutor {
   cancel(): Promise<void>;
   /** Best-effort identification; callers must tolerate rejection. */
   getIdentity(): Promise<DeviceIdentity>;
+  /** The serial a unit names only when asked over INFO; undefined for a family that cannot answer. */
+  readSerialOverInfo(): Promise<string | undefined>;
   onProgress(listener: DeviceCommandProgressListener): () => void;
   destroy(): Promise<void>;
 }

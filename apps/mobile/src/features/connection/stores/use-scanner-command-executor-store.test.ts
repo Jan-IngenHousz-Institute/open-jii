@@ -53,6 +53,9 @@ function createControllableExecutor(): ControllableExecutor {
     getIdentity() {
       return Promise.resolve({ family: "multispeq" as const, name: "MultispeQ", raw: {} });
     },
+    readSerialOverInfo() {
+      return Promise.resolve(undefined);
+    },
     onProgress(listener) {
       progressListener = listener;
       return () => {
