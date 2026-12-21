@@ -135,13 +135,25 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    // A public procedure, so the device is the only thing the outsider cannot reach.
     it("returns 403 for a run on another user's private device", async () => {
       const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+      const publicDefinitionId = (
+        await createDefinition({ ...DEFINITION_BODY, visibility: "public" })
+      ).body.id;
 
+      await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
+            definitionId: publicDefinitionId,
+          }),
+        )
+        .withAuth(outsider)
+        .expect(StatusCodes.OK);
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(outsider)
-        .send({ definitionId, payload: PAYLOAD })
+        .send({ definitionId: publicDefinitionId, payload: PAYLOAD })
         .expect(StatusCodes.FORBIDDEN);
     });
 
