@@ -303,7 +303,7 @@ run "desktop_authorization_code_exchange" {
           "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
         ]),
         join("&", [
-          "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%043d", 2)}",
+          "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%042d", 2)}%7E",
           "redirect_uri=http%3A%2F%2Flocalhost%3A43210%2Fcallback", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
           "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
         ]),
@@ -317,7 +317,9 @@ run "desktop_authorization_code_exchange" {
         for invalid in [
           replace(form, "authorization_code", "refresh_token"),
           replace(form, "0123456789abcdef", "short"),
-          replace(form, "/code_verifier=[0-9]+/", "code_verifier=short"),
+          replace(form, "/code_verifier=[^&]+/", "code_verifier=${format("%041d", 2)}%7E"),
+          replace(form, "/code_verifier=[^&]+/", "code_verifier=${format("%0128d", 2)}%7E"),
+          replace(form, "/code_verifier=[^&]+/", "code_verifier=${format("%042d", 2)}%2F"),
           replace(form, "redirect_uri=", "redirect_uri=other&redirect_uri="),
           replace(form, "/127\\.0\\.0\\.1|localhost/", "other.example"),
           replace(form, "43210", "65536"),

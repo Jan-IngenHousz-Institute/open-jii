@@ -70,7 +70,8 @@ locals {
   oauth_token_fields = [
     "grant_type=authorization_code",
     "code=[a-zA-Z0-9]{32}",
-    "code_verifier=[a-zA-Z0-9._~-]{43,128}",
+    # URLSearchParams serializes a tilde as %7E. It counts as one PKCE character.
+    "code_verifier=(?:[a-zA-Z0-9._~-]|%7E){43,128}",
     local.oauth_client,
     local.oauth_callback,
     local.oauth_resource,
