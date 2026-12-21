@@ -1,8 +1,12 @@
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
 import { QueryBuilderInputError } from "../../../databricks/services/query-builder/query-builder.types";
-import type { FilterCondition } from "../../../databricks/services/query-builder/query-builder.types";
+import type {
+  FilterCondition,
+  QueryOrdering,
+} from "../../../databricks/services/query-builder/query-builder.types";
 import { StoreQueryBuilder } from "./store-query-builder";
 import { MACRO_RESULTS_TABLE, MEASUREMENTS_TABLE, UPLOADS_TABLE } from "./store-tables";
+import type { StoreTable } from "./store-tables";
 
 describe("StoreQueryBuilder", () => {
   const measurements = () => new StoreQueryBuilder().read(MEASUREMENTS_TABLE, "e1");
@@ -779,6 +783,104 @@ describe("StoreQueryBuilder", () => {
         "ORDER BY timestamp DESC NULLS LAST",
       ].join("\n"),
     );
+  });
+
+  // Through the view the store sorts every row; the table's own FINAL reads them in its key's order.
+  describe("a page sorted up the key column its rows run along", () => {
+    it("finds and reads the page from the table, under the experiment the read sends", () => {
+      const builder = new StoreQueryBuilder()
+        .read(MACRO_RESULTS_TABLE, "e1", "m1")
+        .select(["id"])
+        .filter({ column: "device_id", operator: "equals", value: "d1" })
+        .orderBy({ column: "timestamp", rowId: "id" })
+        .limit(10)
+        .offset(20);
+
+      const key = MACRO_RESULTS_TABLE.key.join(", ");
+      const scope = "ifNull(macro_id, '') = 'm1' AND experiment_id = 'e1'";
+      expect(builder.build()).toBe(
+        [
+          "SELECT toString(id) AS `id`",
+          "FROM macro_results FINAL",
+          `WHERE ${scope} AND (${key}) IN (SELECT ${key}`,
+          "FROM macro_results FINAL",
+          "WHERE ifNull(macro_id, '') = 'm1' AND device_id = 'd1' AND experiment_id = 'e1'",
+          `ORDER BY timestamp ASC NULLS FIRST, id ASC, ${key}`,
+          "LIMIT 10",
+          "OFFSET 20)",
+          "ORDER BY timestamp ASC NULLS FIRST, id ASC",
+        ].join("\n"),
+      );
+      expect(builder.readsTables()).toBe(true);
+    });
+
+    it.each([
+      ["raw data by its capture time", MEASUREMENTS_TABLE, undefined, "timestamp"],
+      ["raw data by its UTC time", MEASUREMENTS_TABLE, undefined, "measurement_time_utc"],
+      ["a macro table by its UTC time", MACRO_RESULTS_TABLE, "m1", "measurement_time_utc"],
+      ["an upload table by its upload time", UPLOADS_TABLE, "t1", "uploaded_at"],
+    ])(
+      "reads a page of %s from the table, held to the read's experiment",
+      (_, table, identifier, column) => {
+        const builder = new StoreQueryBuilder()
+          .read(table, "e1", identifier)
+          .select(["id"])
+          .orderBy({ column, direction: "ASC" })
+          .limit(10);
+
+        const sql = builder.build();
+        expect(sql).toContain(`\nFROM ${table.table} FINAL\n`);
+        expect(sql.match(/experiment_id = 'e1'/g)).toHaveLength(2);
+        expect(builder.readsTables()).toBe(true);
+      },
+    );
+
+    // FINAL reads no key in reverse order, and a column the key does not lead with is sorted anyway.
+    it.each([
+      ["sorted down", { column: "timestamp", direction: "DESC" }, MACRO_RESULTS_TABLE, "m1", 10],
+      ["sorted by its date", { column: "date" }, MEASUREMENTS_TABLE, undefined, 10],
+      ["sorted by a later key column", { column: "id" }, MEASUREMENTS_TABLE, undefined, 10],
+      [
+        "of every macro sorted by time",
+        { column: "timestamp" },
+        MACRO_RESULTS_TABLE,
+        undefined,
+        10,
+      ],
+      [
+        "sorted by time as numbers",
+        { column: "timestamp", mode: { kind: "number" } },
+        MEASUREMENTS_TABLE,
+        undefined,
+        10,
+      ],
+      ["without a limit", { column: "timestamp" }, MEASUREMENTS_TABLE, undefined, undefined],
+    ] satisfies [string, QueryOrdering, StoreTable, string | undefined, number | undefined][])(
+      "keeps a page %s on the view",
+      (_, ordering, table, identifier, limit) => {
+        const builder = new StoreQueryBuilder()
+          .read(table, "e1", identifier)
+          .select(["id"])
+          .orderBy(ordering);
+        if (limit !== undefined) {
+          builder.limit(limit);
+        }
+
+        expect(builder.build()).not.toContain("FINAL");
+        expect(builder.readsTables()).toBe(false);
+      },
+    );
+
+    it("keeps the time's distinct values on the view", () => {
+      const builder = measurements()
+        .select(["timestamp"])
+        .distinct()
+        .orderBy({ column: "timestamp" })
+        .limit(201);
+
+      expect(builder.build()).not.toContain("FINAL");
+      expect(builder.readsTables()).toBe(false);
+    });
   });
 
   describe("custom metadata", () => {
