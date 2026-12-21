@@ -32,6 +32,11 @@ export function CalibrationRegisterUnit({
   }
 
   const prefill = registerPrefill(unit);
+
+  function openDialog() {
+    setIsOpen(true);
+  }
+
   const message =
     unit.kind === "unregistered"
       ? t("iot.calibration.sitting.unregistered", { serial: unit.serial })
@@ -40,7 +45,7 @@ export function CalibrationRegisterUnit({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
       <p className="text-sm">{message}</p>
-      <Button type="button" variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+      <Button type="button" variant="outline" size="sm" onClick={openDialog}>
         <Plus className="mr-2 size-4" aria-hidden />
         {t("iot.calibration.sitting.register")}
       </Button>

@@ -135,8 +135,8 @@ export function RegisterIotDeviceDialog({
   const isStayingOnPage = onRegistered !== undefined;
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
-    // From the Devices page, success routes onward: the fresh detail page is where the next
-    // step (issuing a certificate) lives, and the toast names it.
+    // Without onRegistered, success routes to the new device's page, where its next step
+    // (issuing a certificate) lives, and the toast names it.
     onSuccess: (created) => {
       form.reset();
       setSubmitError(null);
