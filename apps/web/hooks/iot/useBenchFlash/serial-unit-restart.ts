@@ -7,6 +7,8 @@ import type { SerialAccess, UnitReply } from "./web-serial-access";
 export type PortReturnRoute = "same-port" | "granted-port" | "choose-again";
 
 const RETRY_MS = 2000;
+/** A USB Serial/JTAG unit is off the bus for a moment after its reset. */
+const BOOT_WAIT_MS = 2000;
 
 /**
  * Gets the flashed unit's port back and asks the unit which firmware it runs, until it answers
@@ -30,6 +32,7 @@ export class SerialUnitRestart implements UnitRestart {
 
   async awaitReport(deadline: number): Promise<RestartReport> {
     let printed = "";
+    await this.access.pause(BOOT_WAIT_MS);
 
     while (this.access.now() < deadline) {
       const answer = await this.reopen();

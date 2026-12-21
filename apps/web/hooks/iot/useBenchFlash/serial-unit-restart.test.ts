@@ -19,17 +19,21 @@ const port = (usbProductId = 0x1001): SerialPort => ({
 
 interface FakeSerial {
   opens: Set<SerialPort>;
+  /** When the ports in `opens` are back on the bus. */
+  backAt?: number;
   granted: SerialPort[];
   replies: UnitReply[];
 }
 
 /** A clock that moves only when the restart check pauses. */
-function fakeAccess({ opens, granted, replies }: FakeSerial): SerialAccess {
+function fakeAccess({ opens, backAt = 0, granted, replies }: FakeSerial): SerialAccess {
   let clock = 0;
 
   return {
-    read: (candidate) =>
-      Promise.resolve(opens.has(candidate) ? (replies.shift() ?? { printed: "" }) : undefined),
+    read: (candidate) => {
+      const isBack = clock >= backAt && opens.has(candidate);
+      return Promise.resolve(isBack ? (replies.shift() ?? { printed: "" }) : undefined);
+    },
     grantedPorts: () => Promise.resolve(granted),
     pause: (ms) => {
       clock += ms;
@@ -99,13 +103,26 @@ describe("SerialUnitRestart", () => {
     const report = await restart.awaitReport(10_000);
 
     expect(report).toEqual({ printed: "waiting for download" });
-    expect(routes.length).toBe(5);
+    expect(routes.length).toBe(4);
   });
 
   it("keeps saying the port must be chosen again while none comes back", async () => {
     const { restart, routes } = check(port(), { opens: new Set(), granted: [], replies: [] });
 
-    expect(await restart.awaitReport(4_000)).toEqual({ printed: "" });
+    expect(await restart.awaitReport(6_000)).toEqual({ printed: "" });
     expect(routes).toEqual(["choose-again", "choose-again"]);
+  });
+
+  it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {
+    const flashed = port();
+    const { restart, routes } = check(flashed, {
+      opens: new Set([flashed]),
+      backAt: 2_000,
+      granted: [],
+      replies: [{ version: "1.4.0", printed: "Ready FW:1.4.0" }],
+    });
+
+    expect((await restart.awaitReport(60_000)).version).toBe("1.4.0");
+    expect(routes).toEqual(["same-port"]);
   });
 });
