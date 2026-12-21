@@ -16,7 +16,6 @@ import {
   eq,
   getTableColumns,
   notExists,
-  or,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
@@ -119,7 +118,7 @@ export class IotCalibrationDefinitionRepository {
       .from(calibrationDefinitions)
       .where(
         and(
-          or(eq(calibrationDefinitions.createdBy, userId), scope),
+          scope,
           family ? eq(calibrationDefinitions.family, family) : undefined,
           organizationId ? eq(calibrationDefinitions.organizationId, organizationId) : undefined,
           match,

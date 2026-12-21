@@ -1,4 +1,5 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { calibrationDefinitions, eq } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -33,6 +34,8 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   let useCase: ReportDeviceCalibrationWriteUseCase;
   let userId: string;
   let calibrationId: string;
+  let deviceId: string;
+  let definitionId: string;
   let deviceSerial: string;
 
   beforeAll(async () => {
@@ -49,6 +52,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
       deviceType: "minipar",
       serialNumber: "A4:CF:12:AA:93:B0",
     });
+    deviceId = device.id;
     deviceSerial = device.serialNumber;
     const definition = await testApp.module.get(IotCalibrationDefinitionRepository).create(
       {
@@ -63,11 +67,12 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    definitionId = definition.value[0].id;
 
     const runRepository = testApp.module.get(IotCalibrationRunRepository);
     const run = await runRepository.create({
-      definitionId: definition.value[0].id,
-      deviceId: device.id,
+      definitionId,
+      deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",
@@ -269,6 +274,66 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(403);
+  });
+
+  // A write is checked against the calibration's procedure, so recording one needs read on
+  // it as well as manage on the device, for the first report and the verification alike.
+  describe("from someone with Can edit on the device", () => {
+    let grantee: string;
+
+    beforeEach(async () => {
+      grantee = await testApp.createTestUser({ name: "Cora Colleague" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: deviceId,
+        granteeType: "user",
+        granteeId: grantee,
+        role: "admin",
+      });
+      await testApp.database
+        .update(calibrationDefinitions)
+        .set({ visibility: "private" })
+        .where(eq(calibrationDefinitions.id, definitionId));
+    });
+
+    it.each([
+      ["the write", {}],
+      ["the verification", { verification: { par_check: [{ par: 402.9, par_ref: 402.2 }] } }],
+    ])(
+      "refuses %s while they cannot read the private calibration, and leaves it unwritten",
+      async (_report, extra) => {
+        const result = await useCase.execute(
+          { calibrationId, writeResults: { par: { verified: true } }, ...extra },
+          grantee,
+        );
+
+        assertFailure(result);
+        expect(result.error.statusCode).toBe(403);
+        const stored = await testApp.module
+          .get(IotCalibrationRunRepository)
+          .findCalibrationById(calibrationId);
+        assertSuccess(stored);
+        expect(stored.value).toMatchObject({ writtenToDeviceAt: null, verification: null });
+      },
+    );
+
+    it("records the write once the calibration is shared with them", async () => {
+      await testApp.addResourceGrant({
+        resourceType: "calibration_definition",
+        resourceId: definitionId,
+        granteeType: "user",
+        granteeId: grantee,
+        role: "viewer",
+      });
+
+      const result = await useCase.execute(
+        { calibrationId, writeResults: { par: { verified: true } } },
+        grantee,
+      );
+
+      assertSuccess(result);
+      expect(result.value.writtenToDeviceAt).not.toBeNull();
+    });
   });
 
   it("reports a missing calibration rather than failing opaquely", async () => {

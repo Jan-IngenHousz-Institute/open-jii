@@ -989,7 +989,7 @@ export class NotificationsService {
   async sendCalibrationRunAwaitingApprovalNotification(input: {
     deviceId: string;
     deviceName: string;
-    definitionName: string;
+    definitionName?: string;
     actor: string;
     email: string;
     unsubscribe?: NotificationEmailUnsubscribe;
@@ -1023,7 +1023,9 @@ export class NotificationsService {
 
         await this.dispatch({
           to: email,
-          subject: `A ${definitionName} calibration of ${deviceName} is waiting for approval`,
+          subject: definitionName
+            ? `A ${definitionName} calibration of ${deviceName} is waiting for approval`
+            : `A calibration of ${deviceName} is waiting for approval`,
           html,
           text,
           unsubscribe,
