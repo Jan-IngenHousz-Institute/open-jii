@@ -6,9 +6,9 @@ import {
 import type { LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
-const REGISTERABLE_SENSORS = ["ambit", "minipar", "multispeq"] as const;
+export type RegisterableSensor = Extract<SensorFamily, "ambit" | "minipar" | "multispeq">;
 
-export type RegisterableSensor = (typeof REGISTERABLE_SENSORS)[number];
+const REGISTERABLE_SENSORS: readonly RegisterableSensor[] = ["ambit", "minipar", "multispeq"];
 
 export function isRegisterableSensor(family: SensorFamily): family is RegisterableSensor {
   return REGISTERABLE_SENSORS.some((sensor) => sensor === family);

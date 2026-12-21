@@ -177,7 +177,7 @@ The two flow stores are persisted at `measurement-flow-storage` (persist `versio
 
 ### Device ops
 
-`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor/address). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel` — no store mirror.
+`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor/address). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel`, with no store mirror.
 
 ### Composition root
 
