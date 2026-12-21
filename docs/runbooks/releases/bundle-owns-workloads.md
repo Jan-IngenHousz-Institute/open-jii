@@ -53,19 +53,20 @@ Work from the release ref in `apps/data`, signed in to the environment's workspa
    | `pipeline_hours`             | `Pipeline-Hours-DEV`, on dev only    |
 
 3. Run `databricks bundle plan -t <env>`. Each key shows `update` or `skip`, and none shows `create`, `delete` or `recreate`. Each key's `.permissions` shows one `create`, because a bind records the resource and not its permissions, and the permissions it sets are the ones the resource already has. The updates are the ones the move makes: notebook paths and wheels under the new root, the code version, the dropped `pipeline.*` keys and publishing-mode flag, and on dev the metrics pipeline leaving development mode and the macro pipeline dropping the start versions it never read.
-4. Merge the pull request on dev, or start the release on prod. On dev the foundation's apply runs first: approve it only if it sets the node principal's rule set and changes nothing else. Approve the OpenTofu apply only if its plan forgets the workloads' modules, ten of them and on dev an eleventh for `Pipeline-Hours-DEV`, replaces the backend's task definition, which loses the two job ids, on prod also sets the node principal's rule set, and destroys nothing else.
+4. Merge the pull request on dev, or start the release on prod. The foundation's apply runs first: approve it only if it sets the node principal's rule set and changes nothing else. Approve the OpenTofu apply only if its plan forgets the workloads' modules, ten of them and on dev an eleventh for `Pipeline-Hours-DEV`, replaces the backend's task definition, which loses the two job ids, and destroys nothing else.
 5. The Databricks deploy follows the apply. It uploads to the new root and updates the bound resources in place, and Centrum and macro each restart once. If the deploy does not finish green, run the environment's release workflow again at once with `deploy_infrastructure` unticked and `deploy_app=databricks`: between the apply and the deploy nothing manages the pipelines, and a rerun with the infrastructure ticked plans again. On prod both reruns wait for the prod approval, and the one with the infrastructure ticked also waits for the OpenTofu and foundation approvals.
 
 ## Verify
 
 1. `databricks bundle summary -t <env>` lists the ids written down in step 2, each under its own key.
-2. Centrum and macro are running a new update and the gold tables advance.
-3. A second deploy plans `skip` for every key.
-4. From the web app, an upload and an export both run.
-5. `Project-Transfer-Job-<ENV>` still has its table trigger, and the next heartbeat run reports costs.
-6. The new root's permissions show the CI principal and the node principal only.
-7. On dev, save a setting of one pipeline in the UI as yourself and set it back. The [store feed runbook](../store-feed-stalled.md) relies on that save when minutes matter. If Databricks refuses it, add the people who need it to the node principal's rule set before the prod release.
-8. A week after the release, delete the old `/Workspace/Shared/.bundle/open-jii/<env>` folder. Until then it holds the notebooks and wheels from before the move. It is also the only copy of the `data_hackathon_2026` notebooks that every workspace user can open, so copy them somewhere users can reach first if anyone still uses them.
+2. `databricks api get /api/2.0/pipelines/<pipeline-id> | jq '{effective_publishing_mode, schema: .spec.schema, target: .spec.target}'` shows `DEFAULT_PUBLISHING_MODE`, `schema` set and no `target` for all three pipelines.
+3. Centrum and macro are running a new update and the gold tables advance.
+4. A second deploy plans `skip` for every key.
+5. From the web app, an upload and an export both run.
+6. `Project-Transfer-Job-<ENV>` still has its table trigger, and the next heartbeat run reports costs.
+7. The new root's permissions show the CI principal and the node principal only.
+8. On dev, save a setting of one pipeline in the UI as yourself and set it back. The [store feed runbook](../store-feed-stalled.md) relies on that save when minutes matter. If Databricks refuses it, add the people who need it to the node principal's rule set before the prod release.
+9. A week after the release, delete the old `/Workspace/Shared/.bundle/open-jii/<env>` folder. Until then it holds the notebooks and wheels from before the move. It is also the only copy of the `data_hackathon_2026` notebooks that every workspace user can open, so copy them somewhere users can reach first if anyone still uses them.
 
 ## If something fails
 

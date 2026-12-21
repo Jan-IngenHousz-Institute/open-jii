@@ -17,7 +17,7 @@ The release that prepares the Databricks bundle to own the pipelines and jobs do
 
 ## Verify
 
-1. `databricks pipelines get <pipeline-id> -o json | jq '{effective_publishing_mode, schema: .spec.schema, target: .spec.target}'` shows `DEFAULT_PUBLISHING_MODE`, `schema` set and no `target` for all three pipelines.
+1. `databricks api get /api/2.0/pipelines/<pipeline-id> | jq '{effective_publishing_mode, target: .spec.target}'` shows `DEFAULT_PUBLISHING_MODE` for all three pipelines. `target` stays as it was: the migration changes the mode, and the [bundle move](bundle-owns-workloads.md) replaces `target` with `schema`.
 2. Centrum and macro run their flows, gold tables advance, and the metrics run completes.
 3. On dev, run `Serving-Store-Reload-DEV` for one experiment as the [reload procedure](../procedures/serving-store-reload.md#running-it) describes, once the feed has caught up after Centrum's restart. A run that gets past its imports proves its task installs the wheels.
 4. The Databricks deploy passes its plan check and uploads the four wheels to `artifacts/.internal`.
