@@ -1146,6 +1146,9 @@
     "reset": "Herstellen"
   },
   "errors": {
+    "reason": {
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+    },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",
     "somethingWentWrong": "Er is iets misgegaan",
