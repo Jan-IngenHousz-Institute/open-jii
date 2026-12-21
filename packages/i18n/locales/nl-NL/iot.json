@@ -880,7 +880,11 @@
         "roleDeclare": "Instrument declareren",
         "roleDeclaredIn": "Gedeclareerd in",
         "roleDeclarationUnanswered": "{{name}} is opgeslagen, maar het instrument op deze poort antwoordde niet zoals gedeclareerd.",
-        "roleDeclarationSilent": "Het stuurde niets terug."
+        "roleDeclarationSilent": "Het stuurde niets terug.",
+        "roleNamedLoading": "Revisie {{revision}} van het gedeclareerde instrument dat deze kalibratie noemt wordt gelezen…",
+        "roleNamedUnanswered": "Deze kalibratie noemt {{name}}, revisie {{revision}}, voor deze rol. Het instrument op deze poort antwoordde niet als die revisie.",
+        "roleNamedUnreadable": "Deze kalibratie noemt revisie {{revision}} van een gedeclareerd instrument voor deze rol, en die revisie kon niet worden gelezen.",
+        "roleRetry": "Opnieuw proberen"
       },
       "declare": {
         "title": "Instrument declareren",

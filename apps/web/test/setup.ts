@@ -227,7 +227,12 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key,
+                                  : key.startsWith("iot.calibration.connect.roleNamed") && options
+                                    ? [key, options.name, options.revision]
+                                        .filter((part) => part !== undefined)
+                                        .map(String)
+                                        .join(":")
+                                    : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

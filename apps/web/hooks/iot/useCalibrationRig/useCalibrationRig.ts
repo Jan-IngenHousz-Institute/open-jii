@@ -66,6 +66,24 @@ function isRevision(candidate: DeclaredCandidate, ref: RigDeclarationRef): boole
   return candidate.declarationId === ref.id && candidate.revision === ref.revision;
 }
 
+/** The declared revision a role names, as the Connect step tells the operator what to plug in. */
+export interface NamedRevision {
+  revision: number;
+  /** Absent until the revision is read through the calibration, and for one that cannot be. */
+  name?: string;
+  isLoading: boolean;
+}
+
+function namedRevisionOf(
+  ref: RigDeclarationRef,
+  loaded: readonly CalibrationRigDeclaration[],
+  isLoading: boolean,
+): NamedRevision {
+  const found = loaded.find((candidate) => isRevision(candidate, ref));
+
+  return { revision: ref.revision, name: found?.name, isLoading: found === undefined && isLoading };
+}
+
 export type RigRoleStatus =
   | { kind: "idle" }
   | { kind: "connecting" }
@@ -84,6 +102,8 @@ export type RigRoleStatus =
   | { kind: "unrecognised"; replies: string[] }
   /** A declaration saved for this port whose instrument did not answer as declared, kept to be edited. */
   | { kind: "declarationUnanswered"; declaration: BenchInstrumentDeclaration; replies: string[] }
+  /** A role naming a revision whose port did not answer as it; no other declaration can stand in. */
+  | { kind: "namedUnanswered"; replies: string[] }
   | { kind: "failed"; message: string };
 
 export interface RigRole {
@@ -92,6 +112,7 @@ export interface RigRole {
   /** A run aborts without it; an optional step's role is not one. */
   required: boolean;
   status: RigRoleStatus;
+  named?: NamedRevision;
 }
 
 interface DeclaredRole {
@@ -153,6 +174,8 @@ export interface CalibrationRigOptions {
 
   /** The revisions the rig's roles name, read through the calibration whoever's bench this is. */
   rigDeclarations?: readonly CalibrationRigDeclaration[];
+
+  isReadingRigDeclarations?: boolean;
 }
 
 export function useCalibrationRig(
@@ -172,6 +195,8 @@ export function useCalibrationRig(
   askRole(role: string, question: IdentityQuestion): Promise<string[]>;
   /** Bind a declaration just saved to the port it was declared from. */
   connectDeclaration(role: string, declaration: BenchInstrumentDeclaration): Promise<void>;
+  /** Ask a named role's port again for the revision it names, without asking for a port. */
+  retryRole(role: string): Promise<void>;
   /** Bind a unit held under another name to its role; the bench never renames it. */
   acceptRole(role: string): void;
   disconnectRole(role: string): Promise<void>;
@@ -185,8 +210,10 @@ export function useCalibrationRig(
   // Read at connect time, so a declaration saved a moment ago is already a candidate.
   const declarationsRef = useRef<readonly BenchInstrumentDeclaration[]>([]);
   declarationsRef.current = options?.declarations ?? [];
+  const rigDeclarations = options?.rigDeclarations;
+  const isReadingRigDeclarations = options?.isReadingRigDeclarations ?? false;
   const rigDeclarationsRef = useRef<readonly CalibrationRigDeclaration[]>([]);
-  rigDeclarationsRef.current = options?.rigDeclarations ?? [];
+  rigDeclarationsRef.current = rigDeclarations ?? [];
 
   const [statuses, setStatuses] = useState<ReadonlyMap<string, RigRoleStatus>>(new Map());
   const [connected, setConnected] = useState<ReadonlyMap<string, ConnectedInstrument>>(new Map());
@@ -230,8 +257,11 @@ export function useCalibrationRig(
       declaredRoles.map((declared) => ({
         ...declared,
         status: statuses.get(declared.role) ?? IDLE,
+        named:
+          declared.declaration &&
+          namedRevisionOf(declared.declaration, rigDeclarations ?? [], isReadingRigDeclarations),
       })),
-    [declaredRoles, statuses],
+    [declaredRoles, statuses, rigDeclarations, isReadingRigDeclarations],
   );
 
   // One binding per connected device, so resting it knows which setpoints the run drove.
@@ -461,13 +491,16 @@ export function useCalibrationRig(
           candidates.length === 1 && namedRef === undefined
             ? declarationsRef.current.find(({ id }) => id === candidates[0].declarationId)
             : undefined;
-        const status: RigRoleStatus = unanswered
-          ? {
-              kind: "declarationUnanswered",
-              declaration: unanswered,
-              replies: declaredIdentification.replies,
-            }
-          : { kind: "unrecognised", replies: identification.replies };
+        const status: RigRoleStatus =
+          namedRef !== undefined
+            ? { kind: "namedUnanswered", replies: declaredIdentification.replies }
+            : unanswered
+              ? {
+                  kind: "declarationUnanswered",
+                  declaration: unanswered,
+                  replies: declaredIdentification.replies,
+                }
+              : { kind: "unrecognised", replies: identification.replies };
 
         await holdUnrecognised(role, generation, transport, status);
       } catch (error) {
@@ -497,8 +530,13 @@ export function useCalibrationRig(
     }
   }, []);
 
-  const connectDeclaration = useCallback(
-    async (role: string, declaration: BenchInstrumentDeclaration) => {
+  // A port nothing recognised is asked again for these candidates, and no other port is.
+  const identifyHeld = useCallback(
+    async (
+      role: string,
+      candidates: DeclaredCandidate[],
+      unanswered: (replies: string[]) => RigRoleStatus,
+    ) => {
       const declared = declaredRoles.find((entry) => entry.role === role);
       const held = unrecognisedRef.current.get(role);
       if (!declared || !held) {
@@ -513,21 +551,11 @@ export function useCalibrationRig(
       let transport: IReopenableTransportAdapter | undefined = held;
 
       try {
-        // The same rule a later Connect applies, so a declaration that connects now connects again.
-        const candidates = declarationsForHandshake(
-          [declaration.latestRevision],
-          declared.handshake,
-        );
         const identification = await identifyDeclaredInstrument(transport, candidates);
         transport = identification.transport;
 
-        // Kept on the port it was declared from, so the operator edits it rather than declaring it twice.
         if (identification.kind === "unrecognised") {
-          await holdUnrecognised(role, generation, transport, {
-            kind: "declarationUnanswered",
-            declaration,
-            replies: identification.replies,
-          });
+          await holdUnrecognised(role, generation, transport, unanswered(identification.replies));
           return;
         }
 
@@ -535,10 +563,7 @@ export function useCalibrationRig(
           instrument: identification.instrument,
           reply: identification.reply,
           transport,
-          declaration: rigDeclarationOf({
-            ...declaration.latestRevision,
-            organizationId: declaration.organizationId,
-          }),
+          declaration: rigDeclarationOf(identification.declaration),
         });
       } catch (error) {
         await releasePort(transport);
@@ -546,6 +571,46 @@ export function useCalibrationRig(
       }
     },
     [bindFound, declaredRoles, holdUnrecognised, reporterFor],
+  );
+
+  const connectDeclaration = useCallback(
+    async (role: string, declaration: BenchInstrumentDeclaration) => {
+      const declared = declaredRoles.find((entry) => entry.role === role);
+      if (!declared) {
+        return;
+      }
+
+      // The same rule a later Connect applies, so a declaration that connects now connects again.
+      const candidates = declarationsForHandshake(
+        [{ ...declaration.latestRevision, organizationId: declaration.organizationId }],
+        declared.handshake,
+      );
+
+      // Kept on the port it was declared from, so the operator edits it rather than declaring it twice.
+      await identifyHeld(role, candidates, (replies) => ({
+        kind: "declarationUnanswered",
+        declaration,
+        replies,
+      }));
+    },
+    [declaredRoles, identifyHeld],
+  );
+
+  // Read at the time of asking, so a revision that has loaded since the first Connect is tried.
+  const retryRole = useCallback(
+    async (role: string) => {
+      const namedRef = declaredRoles.find((entry) => entry.role === role)?.declaration;
+      if (namedRef === undefined) {
+        return;
+      }
+
+      await identifyHeld(
+        role,
+        rigDeclarationsRef.current.filter((candidate) => isRevision(candidate, namedRef)),
+        (replies) => ({ kind: "namedUnanswered", replies }),
+      );
+    },
+    [declaredRoles, identifyHeld],
   );
 
   const acceptRole = useCallback((role: string) => {
@@ -679,6 +744,7 @@ export function useCalibrationRig(
     connectRole,
     askRole,
     connectDeclaration,
+    retryRole,
     acceptRole,
     disconnectRole,
     rest,

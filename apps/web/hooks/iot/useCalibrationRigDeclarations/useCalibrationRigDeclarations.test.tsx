@@ -20,10 +20,12 @@ describe("useCalibrationRigDeclarations", () => {
       useCalibrationRigDeclarations(DEFINITION_ID, [{ id: lamp.id, revision: 2 }]),
     );
 
+    expect(result.current.isLoading).toBe(true);
     await waitFor(() => {
-      expect(result.current).toHaveLength(1);
+      expect(result.current.declarations).toHaveLength(1);
     });
-    expect(result.current[0]).toMatchObject({ declarationId: lamp.id, revision: 2 });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.declarations[0]).toMatchObject({ declarationId: lamp.id, revision: 2 });
     expect(spy.calls[0].params).toEqual({
       definitionId: DEFINITION_ID,
       declarationId: lamp.id,
@@ -37,24 +39,25 @@ describe("useCalibrationRigDeclarations", () => {
       body: { message: "Bench instrument declaration not found" },
     });
 
-    const { result } = renderHook(() =>
-      useCalibrationRigDeclarations(DEFINITION_ID, [{ id: crypto.randomUUID(), revision: 1 }]),
-    );
+    const refs = [{ id: crypto.randomUUID(), revision: 1 }];
+
+    const { result } = renderHook(() => useCalibrationRigDeclarations(DEFINITION_ID, refs));
 
     await waitFor(() => {
-      expect(spy.called).toBe(true);
+      expect(result.current.isLoading).toBe(false);
     });
-    expect(result.current).toEqual([]);
+    expect(spy.called).toBe(true);
+    expect(result.current.declarations).toEqual([]);
   });
 
   it("asks nothing before the calibration is known", () => {
     const spy = server.mount(contract.iot.getCalibrationRigDeclaration, { body: {} });
 
-    const { result } = renderHook(() =>
-      useCalibrationRigDeclarations(null, [{ id: crypto.randomUUID(), revision: 1 }]),
-    );
+    const refs = [{ id: crypto.randomUUID(), revision: 1 }];
 
-    expect(result.current).toEqual([]);
+    const { result } = renderHook(() => useCalibrationRigDeclarations(null, refs));
+
+    expect(result.current).toEqual({ declarations: [], isLoading: false });
     expect(spy.called).toBe(false);
   });
 });

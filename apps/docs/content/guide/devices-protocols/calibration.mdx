@@ -149,7 +149,10 @@ the instrument again to move the role onto it.
 A role names either a model the bench knows or a declared instrument, never
 both. At the Connect step, a role that names a declared instrument connects only
 to an instrument that answers as that revision, and a role that names a model
-refuses a declared instrument. A procedure can only name instruments declared in
+refuses a declared instrument. When the instrument on the port does not answer as
+the named revision, the step names the instrument and revision the procedure
+expects and offers **Retry** rather than **Declare instrument**, since no other
+declaration can stand in for it. A procedure can only name instruments declared in
 its own organization; saving one that names another organization's instrument
 is refused. Only members of that organization can choose a declared instrument
 or revision for a role, so someone who can edit the procedure without belonging

@@ -130,7 +130,7 @@ export function CalibrationDefinitionDetail() {
         ),
     );
   const named = useCalibrationRigDeclarations(definitionId, unlistedRefs);
-  const declared = [...latestRevisions, ...named];
+  const declared = [...latestRevisions, ...named.declarations];
 
   const save = useCallback(
     async (value: DefinitionDraft | undefined) => {

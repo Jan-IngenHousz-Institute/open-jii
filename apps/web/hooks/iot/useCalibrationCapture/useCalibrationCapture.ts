@@ -114,7 +114,8 @@ export function useCalibrationCapture(
   const rig = useCalibrationRig(procedure, connection?.driver, {
     shutdownOnUnmount: false,
     declarations: declarations.data,
-    rigDeclarations,
+    rigDeclarations: rigDeclarations.declarations,
+    isReadingRigDeclarations: rigDeclarations.isLoading,
   });
 
   const unit =

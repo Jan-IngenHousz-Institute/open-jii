@@ -47,6 +47,7 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   nameMismatch: "idle",
   unrecognised: "failed",
   declarationUnanswered: "failed",
+  namedUnanswered: "failed",
   failed: "failed",
 };
 
@@ -93,13 +94,18 @@ export function CalibrationConnectStep({
 
   // Opening a port is the step's work, repeated once per instrument; the wizard's own
   // Continue is the only filled button on the page.
-  function renderPortButton(label: string, isOpening: boolean, onClick: () => void) {
+  function renderPortButton(
+    label: string,
+    isOpening: boolean,
+    onClick: () => void,
+    isWaiting = false,
+  ) {
     return (
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={isPortActionBlocked}
+        disabled={isPortActionBlocked || isWaiting}
         onClick={onClick}
       >
         {isOpening && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
@@ -240,12 +246,59 @@ export function CalibrationConnectStep({
     );
   }
 
+  function renderRetryButton(role: RigRole) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isPortActionBlocked}
+        onClick={() => void rig.retryRole(role.role)}
+      >
+        {t("iot.calibration.connect.roleRetry")}
+      </Button>
+    );
+  }
+
+  // Only the revision the calibration names can stand in this role, so declaring another
+  // instrument here could never satisfy it.
+  function renderNamedUnanswered(role: RigRole, replies: string[]) {
+    const named = role.named;
+    const expectation =
+      named?.name === undefined
+        ? t("iot.calibration.connect.roleNamedUnreadable", { revision: named?.revision })
+        : t("iot.calibration.connect.roleNamedUnanswered", {
+            name: named.name,
+            revision: named.revision,
+          });
+
+    return (
+      <Alert variant="destructive">
+        <AlertDescription className="space-y-2">
+          <span className="block">{expectation}</span>
+          {replies.length > 0 ? (
+            replies.map(renderReply)
+          ) : (
+            <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
+          )}
+          {renderRetryButton(role)}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   // The bench never writes a name onto a bench instrument, so the operator is the one who
   // says that a unit answering to another name is the one meant for this role.
   function renderRoleOutcome(role: RigRole) {
     const status = role.status;
     switch (status.kind) {
       case "idle":
+        return role.named?.isLoading ? (
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+            <Loader2 className="size-3 animate-spin" aria-hidden />
+            {t("iot.calibration.connect.roleNamedLoading", { revision: role.named.revision })}
+          </p>
+        ) : null;
       case "connecting":
         return null;
       case "connected":
@@ -317,6 +370,8 @@ export function CalibrationConnectStep({
             </AlertDescription>
           </Alert>
         );
+      case "namedUnanswered":
+        return renderNamedUnanswered(role, status.replies);
       case "failed":
         return (
           <Alert variant="destructive">
@@ -335,6 +390,8 @@ export function CalibrationConnectStep({
     const status = role.status;
     // A unit held for the operator's decision still has its port open.
     const holdsPort = status.kind === "connected" || status.kind === "nameMismatch";
+    // Nothing on a port can be checked against a revision that has not been read yet.
+    const isReadingNamed = role.named?.isLoading ?? false;
     // A declared instrument goes by the name its lab gave it, beside the lab that owns it.
     const detail =
       status.kind === "connected" ? (
@@ -372,6 +429,7 @@ export function CalibrationConnectStep({
                     : t("iot.calibration.connect.roleAction"),
                   status.kind === "connecting",
                   () => void rig.connectRole(role.role),
+                  isReadingNamed,
                 )
           }
         >

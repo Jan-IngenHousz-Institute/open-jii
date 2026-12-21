@@ -938,15 +938,60 @@ describe("useCalibrationRig", () => {
         expect(result.current.bindings.lamp).toBeUndefined();
       });
 
-      it("leaves the port unrecognised, offering nothing to edit, while the named revision has not loaded", async () => {
-        const port = declaredPort(LAMP);
+      it("refuses an instrument that does not answer as the named revision, and names that revision", async () => {
+        const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
         mockOpenSerialPort.mockResolvedValue(port.transport);
 
-        const { result } = renderNamedRig([LAMP_DECLARATION], []);
+        const { result } = renderNamedRig([LAMP_DECLARATION]);
         await act(() => result.current.connectRole("lamp"));
 
-        expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
-        expect(port.openings).toHaveLength(1);
+        const lamp = result.current.roles.find(({ role }) => role === "lamp");
+        expect(lamp?.status).toEqual({
+          kind: "namedUnanswered",
+          replies: ["KEYSIGHT TECHNOLOGIES,E36312A"],
+        });
+        expect(lamp?.named).toEqual({ revision: 1, name: LAMP.name, isLoading: false });
+      });
+
+      it("says the named revision is loading while it is read through the calibration", () => {
+        const { result } = renderHook(() =>
+          useCalibrationRig(NAMED_RIG, undefined, {
+            rigDeclarations: [],
+            isReadingRigDeclarations: true,
+          }),
+        );
+
+        expect(result.current.roles.find(({ role }) => role === "lamp")?.named).toEqual({
+          revision: 1,
+          name: undefined,
+          isLoading: true,
+        });
+      });
+
+      it("connects on Retry, on the same port, once the named revision has loaded", async () => {
+        const port = declaredPort(LAMP);
+        mockOpenSerialPort.mockResolvedValue(port.transport);
+        const notLoaded: (typeof REVISION_ONE)[] = [];
+
+        const { result, rerender } = renderHook(
+          ({ rigDeclarations }) =>
+            useCalibrationRig(NAMED_RIG, undefined, {
+              declarations: [LAMP_DECLARATION],
+              rigDeclarations,
+            }),
+          { initialProps: { rigDeclarations: notLoaded } },
+        );
+        await act(() => result.current.connectRole("lamp"));
+        expect(statusOf(result.current, "lamp")?.kind).toBe("namedUnanswered");
+
+        rerender({ rigDeclarations: [REVISION_ONE] });
+        await act(() => result.current.retryRole("lamp"));
+
+        expect(statusOf(result.current, "lamp")).toMatchObject({
+          kind: "connected",
+          declaration: { id: LAMP_DECLARATION.id, revision: 1 },
+        });
+        expect(mockOpenSerialPort).toHaveBeenCalledTimes(1);
       });
     });
 

@@ -880,7 +880,11 @@
         "roleDeclare": "Declare instrument",
         "roleDeclaredIn": "Declared in",
         "roleDeclarationUnanswered": "{{name}} is saved, but the instrument on this port did not answer as declared.",
-        "roleDeclarationSilent": "It sent nothing back."
+        "roleDeclarationSilent": "It sent nothing back.",
+        "roleNamedLoading": "Reading revision {{revision}} of the declared instrument this calibration names…",
+        "roleNamedUnanswered": "This calibration names {{name}}, revision {{revision}}, for this role. The instrument on this port did not answer as that revision.",
+        "roleNamedUnreadable": "This calibration names revision {{revision}} of a declared instrument for this role, and that revision could not be read.",
+        "roleRetry": "Retry"
       },
       "declare": {
         "title": "Declare instrument",

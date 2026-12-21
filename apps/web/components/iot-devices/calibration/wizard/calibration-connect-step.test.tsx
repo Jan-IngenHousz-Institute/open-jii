@@ -40,6 +40,7 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
     connectRole: vi.fn(() => Promise.resolve()),
     askRole: vi.fn(() => Promise.resolve([])),
     connectDeclaration: vi.fn(() => Promise.resolve()),
+    retryRole: vi.fn(() => Promise.resolve()),
     acceptRole: vi.fn(),
     disconnectRole: vi.fn(() => Promise.resolve()),
     rest: vi.fn(() => Promise.resolve()),
@@ -301,6 +302,72 @@ describe("CalibrationConnectStep", () => {
     expect(
       within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
     ).toHaveValue(saved.latestRevision.name);
+  });
+
+  describe("a role that names a declared revision", () => {
+    const NAMED = { revision: 2, name: "Rigol lamp supply", isLoading: false };
+
+    it("names the revision the calibration expects when the port does not answer as it, and offers Retry, not Declare instrument", async () => {
+      const rig = renderStep(
+        stubRig([
+          role({
+            handshake: "DP832",
+            named: NAMED,
+            status: { kind: "namedUnanswered", replies: ["KEYSIGHT TECHNOLOGIES,E36312A"] },
+          }),
+        ]),
+      );
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedUnanswered:Rigol lamp supply:2"),
+      ).toBeInTheDocument();
+      expect(within(row).getByText("KEYSIGHT TECHNOLOGIES,E36312A")).toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+      ).toBeNull();
+
+      await userEvent.click(
+        within(row).getByRole("button", { name: "iot.calibration.connect.roleRetry" }),
+      );
+
+      expect(rig.retryRole).toHaveBeenCalledWith("lamp");
+    });
+
+    it("says the named revision could not be read, still offering no Declare instrument", () => {
+      renderStep(
+        stubRig([
+          role({
+            handshake: "DP832",
+            named: { revision: 2, isLoading: false },
+            status: { kind: "namedUnanswered", replies: [] },
+          }),
+        ]),
+      );
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedUnreadable:2"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByText("iot.calibration.connect.roleDeclarationSilent"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+      ).toBeNull();
+    });
+
+    it("holds Connect while the revision is still being read through the calibration", () => {
+      renderStep(stubRig([role({ handshake: "DP832", named: { revision: 2, isLoading: true } })]));
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedLoading:2"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByRole("button", { name: "iot.calibration.connect.roleAction" }),
+      ).toBeDisabled();
+    });
   });
 
   it("says when a saved declaration's instrument sent nothing back at all", () => {

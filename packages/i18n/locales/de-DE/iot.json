@@ -880,7 +880,11 @@
         "roleDeclare": "Instrument deklarieren",
         "roleDeclaredIn": "Deklariert in",
         "roleDeclarationUnanswered": "{{name}} ist gespeichert, aber das Instrument an diesem Anschluss hat nicht wie deklariert geantwortet.",
-        "roleDeclarationSilent": "Es hat nichts zurückgesendet."
+        "roleDeclarationSilent": "Es hat nichts zurückgesendet.",
+        "roleNamedLoading": "Revision {{revision}} des deklarierten Instruments, das diese Kalibrierung nennt, wird gelesen…",
+        "roleNamedUnanswered": "Diese Kalibrierung nennt für diese Rolle {{name}}, Revision {{revision}}. Das Instrument an diesem Anschluss hat nicht als diese Revision geantwortet.",
+        "roleNamedUnreadable": "Diese Kalibrierung nennt für diese Rolle Revision {{revision}} eines deklarierten Instruments, und diese Revision konnte nicht gelesen werden.",
+        "roleRetry": "Erneut versuchen"
       },
       "declare": {
         "title": "Instrument deklarieren",
