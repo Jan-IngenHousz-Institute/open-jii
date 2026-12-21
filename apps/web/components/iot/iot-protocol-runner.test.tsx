@@ -739,6 +739,30 @@ describe("IotProtocolRunner", () => {
       expect(lookup.called).toBe(false);
     });
 
+    it("stays quiet for a MiniPAR whose MAC is registered in another spelling", async () => {
+      mockIsConnected = true;
+      mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
+      const lookup = server.mount(contract.iot.lookupIotDevice, {
+        body: {
+          device: createIotDevice({ deviceType: "minipar", serialNumber: "a4-cf-12-6b-3e-01" }),
+        },
+      });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
+
+      await waitFor(() => {
+        expect(lookup.calls.length).toBeGreaterThan(0);
+      });
+      expect(lookup.calls[0]?.query).toEqual({
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:6B:3E:01",
+      });
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
+      ).not.toBeInTheDocument();
+    });
+
     describe("a MultispeQ, which reports four bytes of its address", () => {
       it("asks for its full address when no device's address holds them", async () => {
         const user = userEvent.setup();
