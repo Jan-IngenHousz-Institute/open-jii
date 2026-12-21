@@ -1,0 +1,71 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
+import {
+  isRegisterableSensor,
+  sensorKey,
+  sensorRegistration,
+} from "~/features/connection/domain/sensor-registration";
+import type {
+  SensorKey,
+  SensorRegistration,
+} from "~/features/connection/domain/sensor-registration";
+import { connectedAddress } from "~/features/connection/services/device-connection-manager/device-connection";
+import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
+import { orpc } from "~/shared/api/orpc";
+import type { Device } from "~/shared/types/device";
+import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
+
+import type { DeviceIdentity } from "@repo/iot";
+import { canReadSerialOverInfo } from "@repo/iot";
+
+function lookupInput(key: SensorKey) {
+  return {
+    deviceType: key.family,
+    serialNumber: key.kind === "serial" ? key.serial : key.addressPart,
+  };
+}
+
+/**
+ * Whether a connected sensor is registered, asked of the lookup by family and serial; the phone
+ * never reads the device list. An Ambit that named no serial is asked over INFO, as Write to
+ * device asks it.
+ */
+export function useSensorRegistration(
+  device: Device,
+  identity: DeviceIdentity | undefined,
+): SensorRegistration {
+  const family =
+    identity !== undefined && isRegisterableSensor(identity.family) ? identity.family : undefined;
+  const reportedSerial = identity?.deviceId?.trim();
+  const hasReportedSerial = reportedSerial !== undefined && reportedSerial.length > 0;
+  const executor = useScannerCommandExecutorStore((s) => s.executors.get(device.id)?.executor);
+
+  const asksOverInfo = family !== undefined && !hasReportedSerial && canReadSerialOverInfo(family);
+  const infoExecutor = asksOverInfo ? executor : undefined;
+  const serialOverInfo = useQuery({
+    queryKey: ["sensor-serial-over-info", device.id],
+    queryFn:
+      infoExecutor === undefined
+        ? skipToken
+        : async () => (await infoExecutor.readSerialOverInfo()) ?? null,
+    networkMode: "always",
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const serial = hasReportedSerial ? reportedSerial : (serialOverInfo.data ?? undefined);
+  const key =
+    family === undefined ? undefined : sensorKey(family, serial, connectedAddress(device));
+  const { data: online } = useIsOnline();
+  const isOnline = online === true;
+  const lookup = useQuery(
+    orpc.iot.lookupIotDevice.queryOptions({
+      input: key === undefined ? skipToken : lookupInput(key),
+      enabled: isOnline,
+      retry: false,
+      meta: { suppressToast: true },
+    }),
+  );
+
+  return sensorRegistration(key, lookup.data, isOnline);
+}

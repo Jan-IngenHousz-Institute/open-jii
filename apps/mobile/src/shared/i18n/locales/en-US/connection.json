@@ -52,5 +52,29 @@
   "chip": {
     "connect": "Connect",
     "reconnect": "Reconnect"
+  },
+  "registerSensor": {
+    "notRegistered": "Not registered",
+    "register": "Register",
+    "title": "Register {{name}}",
+    "hint": "Register this sensor to one of your organizations, so its measurements and calibrations have a device to belong to.",
+    "nameLabel": "Name",
+    "namePlaceholder": "For example, Plot 4 MultispeQ",
+    "organizationLabel": "Organization",
+    "organizationPlaceholder": "Choose an organization",
+    "personalWorkspace": "Personal workspace",
+    "addressLabel": "Bluetooth address",
+    "addressHint": "Over the cable this MultispeQ reports only {{reported}}. Type its full Bluetooth address, as the Bluetooth settings of a phone or computer it is paired with list it.",
+    "addressPlaceholder": "A0:B1:C2:D3:E4:F5",
+    "addressOtherUnit": "This address does not start or end with {{reported}}, the bytes this MultispeQ reported. Check it for a typo.",
+    "submit": "Register",
+    "submitting": "Registering…",
+    "offlineHint": "You're offline. Reconnect to register this sensor.",
+    "unreachable": "openJII could not be reached, so nothing was registered. Check your connection and try again.",
+    "registered": "{{name}} is registered.",
+    "refusal": {
+      "SERIAL_IN_OTHER_ORGANIZATION": "The sensor with serial {{serialNumber}} is registered to another organization. Ask its owner to move it.",
+      "SERIAL_ALREADY_REGISTERED": "The sensor with serial {{serialNumber}} is already registered in the organization you chose."
+    }
   }
 }

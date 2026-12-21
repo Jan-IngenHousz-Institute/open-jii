@@ -1,0 +1,79 @@
+import {
+  isMultispeqAddress,
+  isMultispeqAddressPart,
+  multispeqAddressHolds,
+} from "@repo/api/domains/iot/iot.schema";
+import type { LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
+import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
+
+const REGISTERABLE_SENSORS = ["ambit", "minipar", "multispeq"] as const;
+
+export type RegisterableSensor = (typeof REGISTERABLE_SENSORS)[number];
+
+export function isRegisterableSensor(family: SensorFamily): family is RegisterableSensor {
+  return REGISTERABLE_SENSORS.some((sensor) => sensor === family);
+}
+
+/**
+ * What the phone asks the lookup with: a whole serial, or the four bytes a MultispeQ reports over
+ * USB, which only say which registered MultispeQs they fit.
+ */
+export type SensorKey =
+  | { kind: "serial"; family: RegisterableSensor; serial: string }
+  | { kind: "addressPart"; family: "multispeq"; addressPart: string };
+
+/**
+ * A MultispeQ is keyed by the full Bluetooth address the phone connected to, never by the four
+ * bytes it reports; without that address the four bytes only narrow the search.
+ */
+export function sensorKey(
+  family: RegisterableSensor,
+  reportedSerial: string | undefined,
+  connectedAddress: string | undefined,
+): SensorKey | undefined {
+  if (family !== "multispeq") {
+    return reportedSerial === undefined
+      ? undefined
+      : { kind: "serial", family, serial: reportedSerial };
+  }
+
+  if (connectedAddress !== undefined) {
+    return { kind: "serial", family, serial: connectedAddress };
+  }
+  if (reportedSerial !== undefined && isMultispeqAddressPart(reportedSerial)) {
+    return { kind: "addressPart", family, addressPart: reportedSerial };
+  }
+  if (reportedSerial !== undefined && isMultispeqAddress(reportedSerial)) {
+    return { kind: "serial", family, serial: reportedSerial };
+  }
+  return undefined;
+}
+
+export type SensorRegistration =
+  | { kind: "unknown" }
+  | { kind: "registered" }
+  | { kind: "unregistered"; key: SensorKey };
+
+/** Nothing is said about a sensor until the phone is online and the lookup has answered. */
+export function sensorRegistration(
+  key: SensorKey | undefined,
+  answer: LookupIotDeviceResponse | undefined,
+  isOnline: boolean,
+): SensorRegistration {
+  if (key === undefined || answer === undefined || !isOnline) {
+    return { kind: "unknown" };
+  }
+
+  const isHeld = key.kind === "serial" ? answer.device !== null : (answer.fits ?? []).length > 0;
+  return isHeld ? { kind: "registered" } : { kind: "unregistered", key };
+}
+
+export type TypedAddress = "incomplete" | "otherUnit" | "holds";
+
+/** A typed address counts once it is six bytes, and only when it holds the four bytes reported. */
+export function typedAddress(typed: string, addressPart: string): TypedAddress {
+  if (!isMultispeqAddress(typed)) {
+    return "incomplete";
+  }
+  return multispeqAddressHolds(typed, addressPart) ? "holds" : "otherUnit";
+}
