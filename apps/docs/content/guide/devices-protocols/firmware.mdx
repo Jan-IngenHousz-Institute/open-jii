@@ -3,7 +3,7 @@ title: "Firmware"
 description: "See which firmware a device runs, what JII has published for it, and flash a release onto an Ambit at the bench."
 ---
 
-{/* verified: code@1af9d37222 2026-12-21 */}
+{/* verified: code@ca9d471a70 2026-12-21 */}
 
 MiniPAR, Ambit and Ambyte devices have a **Firmware** tab. It shows the version
 the device last reported under **On this device**, the releases written onto it
@@ -64,6 +64,37 @@ application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
 partition at 0x9000, so the unit keeps its name, calibration and site metadata.
 A flash writes no rollout record either, so it never changes a version a
 rollout confirmed.
+
+### Flash a unit
+
+**Flash a unit**, beside **Register device** on the **Devices** page, flashes a
+unit plugged into the computer without opening its device first, and registers
+the unit on the way if nobody has. You need the same browser and cable as above.
+
+1. Select **Flash a unit**. Under **Family**, keep **Ambit**, the only family
+   offered so far. Units of different families can share a chip, so you name
+   the family rather than the page guessing it.
+2. Select **Choose the port** and choose the unit's port. The page reads the
+   chip and its MAC in the unit's bootloader, writes nothing, and resets the
+   unit so it boots the firmware it had. A blank unit is found this way too.
+   A unit whose chip is not the family's, or that does not answer in its
+   bootloader, is refused with the reason, and no flash is recorded.
+3. The page looks the MAC up among the devices you can see, ignoring case and
+   separators such as colons.
+   - When a device matches, the page names it and shows the **Flash at the
+     bench** panel for it, if you have **Can edit** on it. Without it, the page
+     says so and shows no panel. **Open the device in a new tab** opens the
+     device beside this page.
+   - When none matches, select **Register this unit**. The dialog opens with
+     the family and the MAC filled in, and once you register, the panel shows
+     for the new device.
+   - If the platform cannot be asked, the page says so and offers **Ask
+     again**.
+4. Carry on from step 2 of [Flash a release](#flash-a-release). The panel works
+   on the port you chose in step 2, so you do not choose it again, and it still
+   checks that the unit on the port is the device before it writes.
+
+Stay on the page until the flash ends: leaving it closes the port.
 
 ### When a flash stops
 
