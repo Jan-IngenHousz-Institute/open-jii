@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { MockTransportAdapter } from "~/lib/iot/mock-devices";
 
 import type { SensorFamily } from "@repo/iot";
@@ -77,13 +78,21 @@ function wire(...units: Plugged[]) {
 }
 
 describe("useIotGroupConnections", () => {
+  // A port that would not open logs the browser's words; the failing cases expect that.
+  let consoleError: MockInstance<typeof console.error>;
+
   beforeEach(() => {
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mockRequestPort.mockReset();
     mockKnownPorts.mockReset();
     mockSerialConnect.mockReset();
     mockIdentifyDevice.mockReset();
     mockReadSerialOverInfo.mockReset().mockResolvedValue(undefined);
     window.history.replaceState({}, "", "/");
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
   });
 
   it("connects one unit per pick and says Bluetooth only for a port with a service class", async () => {
@@ -145,19 +154,17 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).toMatchObject({ kind: "failed", reason: "portInUse" });
   });
 
-  it("keeps the browser's own words for any other failure to open", async () => {
+  it("shows any other failure to open as one that would not open, and logs the browser's words", async () => {
     const lost = plug("minipar", "A4:CF:12:6B:3E:01");
+    const error = new Error("The device has been lost.");
     mockRequestPort.mockResolvedValueOnce(lost.port);
-    mockSerialConnect.mockRejectedValueOnce(new Error("The device has been lost."));
+    mockSerialConnect.mockRejectedValueOnce(error);
 
     const { result } = renderHook(() => useIotGroupConnections());
     await act(() => result.current.connect("serial"));
 
-    expect(result.current.units[0]?.state).toEqual({
-      kind: "failed",
-      reason: "openFailed",
-      message: "The device has been lost.",
-    });
+    expect(result.current.units[0]?.state).toEqual({ kind: "failed", reason: "openFailed" });
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
   });
 
   it("opens a failed port again on its own row when it is picked again", async () => {

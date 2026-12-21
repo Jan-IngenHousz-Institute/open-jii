@@ -12,7 +12,7 @@ import type { SensorFamily } from "@repo/iot";
 /** Where a unit on this computer stands against the group's roster. */
 export type BenchUnitMatch =
   | { kind: "identifying" }
-  | { kind: "failed"; reason: BenchFailure; message: string }
+  | { kind: "failed"; reason: BenchFailure }
   | { kind: "noSerial" }
   // Another unit connected before it already reports this serial.
   | { kind: "duplicate"; serial: string }
@@ -79,7 +79,7 @@ export function benchRoster(
       return { kind: "identifying" };
     }
     if (state.kind === "failed") {
-      return { kind: "failed", reason: state.reason, message: state.message };
+      return { kind: "failed", reason: state.reason };
     }
 
     const serial = state.serial?.trim() ?? "";

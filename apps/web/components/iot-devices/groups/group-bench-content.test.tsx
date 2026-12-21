@@ -219,11 +219,11 @@ describe("GroupBenchContent", () => {
     mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
     const busy: BenchUnit = {
       ...unit("minipar", undefined),
-      state: { kind: "failed", reason: "portInUse", message: "in use" },
+      state: { kind: "failed", reason: "portInUse" },
     };
     const lost: BenchUnit = {
       ...unit("minipar", undefined),
-      state: { kind: "failed", reason: "openFailed", message: "The device has been lost." },
+      state: { kind: "failed", reason: "openFailed" },
     };
     bench.units = [busy, lost];
 
@@ -232,15 +232,14 @@ describe("GroupBenchContent", () => {
     await rowOf("PAR 1");
     const [busyRow, lostRow] = unitsCard().getAllByRole("alert");
     expect(busyRow).toHaveTextContent(/^iot\.groups\.bench\.unit\.failed\.portInUse$/);
-    expect(lostRow).toHaveTextContent("iot.groups.bench.unit.failed.openFailed");
-    expect(lostRow).toHaveTextContent("The device has been lost.");
+    expect(lostRow).toHaveTextContent(/^iot\.groups\.bench\.unit\.failed\.openFailed$/);
   });
 
   it("offers Try again and Remove on a failed unit's row", async () => {
     mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
     const busy: BenchUnit = {
       ...unit("minipar", undefined),
-      state: { kind: "failed", reason: "portInUse", message: "in use" },
+      state: { kind: "failed", reason: "portInUse" },
     };
     bench.units = [busy];
     const user = userEvent.setup();

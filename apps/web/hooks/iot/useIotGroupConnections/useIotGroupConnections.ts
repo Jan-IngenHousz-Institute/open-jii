@@ -30,8 +30,7 @@ export type BenchSource =
 
 export type BenchUnitState =
   | { kind: "identifying" }
-  // A refusal the transport names by its code, or the driver's or browser's own words.
-  | { kind: "failed"; reason: BenchFailure; message: string }
+  | { kind: "failed"; reason: BenchFailure }
   | {
       kind: "connected";
       family: SensorFamily;
@@ -162,11 +161,11 @@ export function useIotGroupConnections() {
         updateUnit(unit.id, state);
         return state;
       } catch (error) {
+        console.error("Bench unit failed to open:", error);
         await adapter?.disconnect().catch(() => undefined);
         const state: BenchUnitState = {
           kind: "failed",
           reason: error instanceof SerialPortInUseError ? "portInUse" : "openFailed",
-          message: error instanceof Error ? error.message : String(error),
         };
         updateUnit(unit.id, state);
         return state;

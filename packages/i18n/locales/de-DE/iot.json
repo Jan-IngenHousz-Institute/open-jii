@@ -815,7 +815,7 @@
           "identifying": "Das Exemplar an diesem Anschluss wird erkannt.",
           "failed": {
             "portInUse": "Ein anderes Programm verwendet diesen Anschluss. Schließen Sie einen seriellen Monitor und verbinden Sie das Exemplar erneut.",
-            "openFailed": "Dieser Anschluss konnte nicht geöffnet werden."
+            "openFailed": "Dieser Anschluss ließ sich nicht öffnen. Ziehen Sie das Exemplar ab, schließen Sie es wieder an und verbinden Sie es erneut."
           },
           "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet.",
           "duplicate": "Ein anderes Exemplar an diesem Computer meldet bereits {{serial}}, daher wird dieses nicht zugeordnet.",

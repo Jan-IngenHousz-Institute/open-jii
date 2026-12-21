@@ -815,7 +815,7 @@
           "identifying": "Het exemplaar op deze poort wordt herkend.",
           "failed": {
             "portInUse": "Een ander programma gebruikt deze poort. Sluit een eventuele seriële monitor en verbind het exemplaar opnieuw.",
-            "openFailed": "Deze poort kon niet worden geopend."
+            "openFailed": "Deze poort kon niet worden geopend. Koppel het exemplaar los, sluit het opnieuw aan en verbind het opnieuw."
           },
           "noSerial": "Dit exemplaar meldt geen serienummer en wordt dus aan geen lid gekoppeld.",
           "duplicate": "Een ander exemplaar op deze computer meldt al {{serial}}, dus dit exemplaar wordt niet gekoppeld.",

@@ -1,6 +1,5 @@
 "use client";
 
-import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { resolveDeviceLabel } from "@/util/device-presentation";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { Loader2, RotateCw } from "lucide-react";
@@ -83,9 +82,6 @@ export function GroupBenchUnitRow({
           <div className="space-y-2">
             <p role="alert" className="text-destructive text-sm">
               {t(`iot.groups.bench.unit.failed.${match.reason}`)}
-              {match.reason === "openFailed" && (
-                <ApiErrorDetail error={{ kind: "message", text: match.message }} />
-              )}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={handleRetry}>

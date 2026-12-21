@@ -815,7 +815,7 @@
           "identifying": "Identifying the unit on this port.",
           "failed": {
             "portInUse": "Another program is using this port. Close any serial monitor and connect the unit again.",
-            "openFailed": "This port could not be opened."
+            "openFailed": "This port would not open. Unplug the unit, plug it in again and connect it again."
           },
           "noSerial": "This unit reports no serial, so it is matched to no member.",
           "duplicate": "Another unit on this computer already reports {{serial}}, so this one is not matched.",
