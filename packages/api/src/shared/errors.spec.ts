@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
+  zAlreadyOnReleaseDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
   zDeviceHasCalibrationRunsDetails,
@@ -12,6 +13,7 @@ import {
   zFlashAlreadyFinishedDetails,
   zNoDetails,
   zNoFirmwareForFamilyDetails,
+  zNoReleasePickedDetails,
   zReasonCode,
   zReasonRefusal,
   zReleaseFileDetails,
@@ -49,6 +51,10 @@ describe("REASON_CODES", () => {
       "FLASH_VERIFY_MISMATCH",
       "RESTART_TIMEOUT",
       "RESTART_VERSION_MISMATCH",
+      "ALREADY_ON_RELEASE",
+      "NO_RELEASE_PICKED",
+      "FLASH_NOT_RECORDED",
+      "FLASH_RESULT_NOT_RECORDED",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
@@ -58,6 +64,9 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
     expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
+    expect(REASON_CODES.ALREADY_ON_RELEASE).toBe(zAlreadyOnReleaseDetails);
+    expect(REASON_CODES.NO_RELEASE_PICKED).toBe(zNoReleasePickedDetails);
+    expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
   });
 
   it("lists CALIBRATION_SUPERSEDED with its values schema", () => {
