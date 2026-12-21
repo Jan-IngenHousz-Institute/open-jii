@@ -9,6 +9,7 @@ import type { ExperimentVisualization } from "@repo/api/domains/experiment/visua
 import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { visualizationDetailOptions } from "../useExperimentVisualization/visualization-detail";
 import { useExperimentVisualizationCreate } from "../useExperimentVisualizationCreate/useExperimentVisualizationCreate";
 import { allExperimentVisualizationsOptions } from "../useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 
@@ -46,12 +47,9 @@ export function useExperimentVisualizationDuplicate(
     busy.current = true;
     setIsDuplicating(true);
     try {
-      const source = await queryClient.fetchQuery(
-        orpc.experiments.getExperimentVisualization.queryOptions({
-          input: { id: experimentId, visualizationId },
-          staleTime: 0,
-        }),
-      );
+      const detail = visualizationDetailOptions(experimentId, visualizationId);
+      const fetched = await queryClient.fetchQuery({ ...detail, staleTime: 0 });
+      const source = queryClient.getQueryData(detail.queryKey) ?? fetched;
       const charts = await queryClient.fetchQuery({
         ...allExperimentVisualizationsOptions(experimentId),
         staleTime: 0,

@@ -1,6 +1,7 @@
+import { orpc } from "@/lib/orpc";
 import { createVisualization } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor, act } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor, act } from "@/test/test-utils";
 import { describe, it, expect, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -88,6 +89,32 @@ describe("useExperimentVisualizationUpdate", () => {
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ id: "viz-1" }));
     });
+  });
+
+  it("keeps a newer cached chart when an earlier save resolves late", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(orpc.experiments.getExperimentVisualization.key(), {
+      gcTime: Infinity,
+    });
+    const saved = createVisualization();
+    const input = { id: saved.experimentId, visualizationId: saved.id };
+    const key = orpc.experiments.getExperimentVisualization.queryKey({ input });
+    const newer = { ...saved, name: "Latest", updatedAt: "2025-01-01T00:00:00Z" };
+    const save = Promise.withResolvers<void>();
+    const patch = server.mount(contract.experiments.updateExperimentVisualization, {
+      body: saved,
+      unblock: save.promise,
+    });
+    const { result } = renderHook(
+      () => useExperimentVisualizationUpdate({ experimentId: input.id }),
+      { queryClient },
+    );
+    act(() => result.current.mutate({ ...input, ...baseBody, name: saved.name }));
+    await waitFor(() => expect(patch.called).toBe(true));
+    queryClient.setQueryData(key, newer);
+    save.resolve();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData(key)).toEqual(newer);
   });
 
   it("handles error response", async () => {

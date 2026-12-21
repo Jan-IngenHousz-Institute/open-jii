@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
+import { cacheVisualization } from "../useExperimentVisualization/visualization-detail";
+
 interface ExperimentVisualizationUpdateProps {
   experimentId: string;
   onSuccess?: (visualization: ExperimentVisualization) => void;
@@ -18,12 +20,7 @@ export const useExperimentVisualizationUpdate = (props: ExperimentVisualizationU
         // back-and-forth navigation reads the just-saved state instead of the
         // stale snapshot from the layout's initial load. The autosave path
         // also rebases the form's defaults; this keeps both in sync.
-        queryClient.setQueryData(
-          orpc.experiments.getExperimentVisualization.queryKey({
-            input: { id: props.experimentId, visualizationId: data.id },
-          }),
-          data,
-        );
+        cacheVisualization(queryClient, props.experimentId, data, "save");
         props.onSuccess?.(data);
       },
       onSettled: async () => {

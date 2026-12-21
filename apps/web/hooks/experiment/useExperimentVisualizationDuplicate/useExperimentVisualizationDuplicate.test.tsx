@@ -4,10 +4,19 @@ import {
   AutosaveStatusProvider,
   useReportAutosaveStatus,
 } from "@/components/shared/autosave/autosave-status-context";
+import { orpc } from "@/lib/orpc";
 import { createVisualization } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { act, renderHook, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import {
+  act,
+  createTestQueryClient,
+  renderHook,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+} from "@/test/test-utils";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -60,6 +69,30 @@ describe("useExperimentVisualizationDuplicate", () => {
       config: source.config,
       dataConfig: source.dataConfig,
     });
+  });
+
+  it("duplicates the newer chart when the source read returns an older version", async () => {
+    mountSource();
+    const client = createTestQueryClient();
+    client.setQueryDefaults(orpc.experiments.getExperimentVisualization.key(), {
+      gcTime: Infinity,
+    });
+    const key = orpc.experiments.getExperimentVisualization.queryKey({
+      input: { id: source.experimentId, visualizationId: source.id },
+    });
+    const latest = { ...source, name: "Latest", updatedAt: "2025-01-01T00:00:00Z" };
+    const create = server.mount(contract.experiments.createExperimentVisualization, {
+      body: source,
+    });
+    const { result } = renderHook(
+      () => useExperimentVisualizationDuplicate(source.experimentId, source.id),
+      { queryClient: client },
+    );
+    client.setQueryData(key, latest);
+    await act(async () => {
+      await result.current.duplicate();
+    });
+    expect(create.body).toMatchObject({ name: "Latest (copy)" });
   });
 
   it("blocks a second click while the saved source is being fetched", async () => {

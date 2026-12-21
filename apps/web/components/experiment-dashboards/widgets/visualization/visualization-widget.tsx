@@ -1,18 +1,20 @@
 "use client";
 
+import { visualizationDetailKey } from "@/hooks/experiment/useExperimentVisualization/visualization-detail";
 import {
+  DashboardVisualizationIds,
   useExperimentVisualizationIndex,
-  visualizationDetailKey,
 } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3 } from "lucide-react";
+import { useContext } from "react";
 
 import type { ExperimentVisualizationWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import { useTranslation } from "@repo/i18n";
 
 import { WidgetEmptyState } from "../shell/widget-empty-state";
 import { WidgetLoading } from "../shell/widget-loading";
-import { LoadedVisualizationView } from "./loaded-visualization-view";
+import { LoadedVisualizationView, MissingVisualization } from "./loaded-visualization-view";
 
 interface VisualizationWidgetViewProps {
   widget: ExperimentVisualizationWidget;
@@ -28,6 +30,7 @@ export default function VisualizationWidgetView({
   // One list read serves every widget on the dashboard; the loaded view then
   // finds its row in the cache instead of making its own request.
   const visualizationId = widget.config.visualizationId;
+  const linked = useContext(DashboardVisualizationIds);
   const index = useExperimentVisualizationIndex(experimentId, !!visualizationId);
   if (!visualizationId) {
     return (
@@ -45,8 +48,18 @@ export default function VisualizationWidgetView({
   ) {
     return <WidgetLoading />;
   }
+  // Only a successful lookup by ID is exhaustive. A failed batch or a
+  // standalone widget's first list page can still need a detail read.
+  if (
+    index.isSuccess &&
+    linked?.includes(visualizationId) &&
+    !index.data.some((chart) => chart.id === visualizationId)
+  ) {
+    return <MissingVisualization />;
+  }
   return (
     <LoadedVisualizationView
+      key={`${experimentId}:${visualizationId}`}
       widget={widget}
       visualizationId={visualizationId}
       experimentId={experimentId}

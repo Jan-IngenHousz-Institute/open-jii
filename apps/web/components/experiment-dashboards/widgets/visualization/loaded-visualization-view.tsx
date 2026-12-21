@@ -24,12 +24,22 @@ export interface LoadedVisualizationViewProps {
   experimentId: string;
 }
 
+export function MissingVisualization() {
+  const { t } = useTranslation("experimentDashboards");
+  return (
+    <WidgetEmptyState
+      icon={AlertCircle}
+      title={t("widget.missingVisualization")}
+      description={t("widget.missingVisualizationDescription")}
+    />
+  );
+}
+
 export function LoadedVisualizationView({
   widget,
   visualizationId,
   experimentId,
 }: LoadedVisualizationViewProps) {
-  const { t } = useTranslation("experimentDashboards");
   const { data, isLoading, error } = useExperimentVisualization(visualizationId, experimentId);
   const live = useLiveViz();
 
@@ -63,13 +73,7 @@ export function LoadedVisualizationView({
   }
 
   if (error || !body) {
-    return (
-      <WidgetEmptyState
-        icon={AlertCircle}
-        title={t("widget.missingVisualization")}
-        description={t("widget.missingVisualizationDescription")}
-      />
-    );
+    return <MissingVisualization />;
   }
 
   const titleOverride = widget.config.title?.trim();

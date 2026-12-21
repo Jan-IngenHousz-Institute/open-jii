@@ -1,36 +1,58 @@
 import { orpc, orpcClient } from "@/lib/orpc";
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useMemo } from "react";
 
-import type {
-  ExperimentVisualization,
-  ExperimentVisualizationList,
-} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { ExperimentVisualizationList } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { collectSummaries, retrySummaryQuery } from "../list-summaries";
+import {
+  cacheVisualization,
+  visualizationDetailOptions,
+} from "../useExperimentVisualization/visualization-detail";
 
 const STALE_TIME = 2 * 60 * 1000;
 const VISUALIZATION_PAGE_SIZE = 100;
 
 export const DashboardVisualizationIds = createContext<string[] | undefined>(undefined);
 
-export function visualizationDetailKey(experimentId: string, visualizationId: string) {
-  return orpc.experiments.getExperimentVisualization.queryKey({
-    input: { id: experimentId, visualizationId },
-  });
+function linkedKey(experimentId: string) {
+  return [
+    ...orpc.experiments.listExperimentVisualizations.key({ input: { id: experimentId } }),
+    "linked",
+  ];
 }
 
-function latestChart(chart: ExperimentVisualization, detail: ExperimentVisualization | undefined) {
-  return detail && Date.parse(detail.updatedAt) >= Date.parse(chart.updatedAt) ? detail : chart;
+function removeMissingLinks(
+  client: QueryClient,
+  experimentId: string,
+  ids: string[],
+  charts: ExperimentVisualizationList,
+) {
+  const missing = new Set(ids);
+  for (const chart of charts) missing.delete(chart.id);
+  if (!missing.size) return;
+
+  // Going back to another cached dashboard must not resurrect a missing
+  // chart or extend the freshness of the other charts on that dashboard.
+  const batches = client.getQueryCache().findAll({ queryKey: linkedKey(experimentId) });
+  for (const { queryKey, state } of batches) {
+    client.setQueryData<ExperimentVisualizationList>(
+      queryKey,
+      (previous) => {
+        if (!previous?.some((chart) => missing.has(chart.id))) return undefined;
+        return previous.filter((chart) => !missing.has(chart.id));
+      },
+      { updatedAt: state.dataUpdatedAt },
+    );
+  }
 }
 
 export function experimentVisualizationIndexOptions(experimentId: string, ids?: string[]) {
   const input = { id: experimentId, limit: VISUALIZATION_PAGE_SIZE, offset: 0 };
   const list = orpc.experiments.listExperimentVisualizations;
   return queryOptions({
-    queryKey: ids
-      ? [...list.key({ input: { id: experimentId } }), "linked", ids]
-      : list.queryKey({ input }),
+    queryKey: ids ? [...linkedKey(experimentId), ids] : list.queryKey({ input }),
     staleTime: STALE_TIME,
     queryFn: async ({ signal, client }) => {
       if (!ids) return orpcClient.experiments.listExperimentVisualizations(input, { signal });
@@ -44,34 +66,49 @@ export function experimentVisualizationIndexOptions(experimentId: string, ids?: 
         charts.push(...page);
       }
       signal.throwIfAborted();
-      // Linked sets share a detail cache. A collaborator or a local save can
-      // change that detail while another dashboard's batch is in flight.
-      return charts.map((chart) => {
-        const key = visualizationDetailKey(experimentId, chart.id);
-        const detail = client.getQueryData(key);
-        const latest = latestChart(chart, detail);
-        if (detail && latest !== detail) client.setQueryData(key, latest);
-        return latest;
-      });
+      removeMissingLinks(client, experimentId, ids, charts);
+      // Include charts below the fold. A different dashboard can load a
+      // newer version before a widget mounts for the first time.
+      return charts.map((chart) => cacheVisualization(client, experimentId, chart, "batch"));
     },
   });
 }
 
-// Returning to a cached set can skip the fetch. Plan reads and freshness
-// from the same versions the widgets now show, without renewing the batch.
-export function useLinkedVisualizations(experimentId: string, ids: string[], enabled: boolean) {
-  const client = useQueryClient();
-  const { data } = useQuery({
+export function useLinkedVisualizations(
+  experimentId: string,
+  ids: string[],
+  purpose: "plan" | "freshness",
+) {
+  const { data, dataUpdatedAt } = useQuery({
     ...experimentVisualizationIndexOptions(experimentId, ids),
-    enabled,
+    enabled: purpose === "freshness" && ids.length > 0,
+    // Keep planning for unchanged widgets while the new links load. The
+    // widget observers still wait for the real result of the new batch.
+    placeholderData: (previous) => {
+      if (purpose !== "plan" || !previous) return undefined;
+      const current = new Set(ids);
+      const kept = previous.filter(
+        (chart) => chart.experimentId === experimentId && current.has(chart.id),
+      );
+      return kept.length ? kept : undefined;
+    },
   });
-  return useMemo(
+  // A widget can refresh its detail independently of the linked set.
+  // Subscribe without triggering individual reads for offscreen charts.
+  const queries = useMemo(
     () =>
-      data?.map((chart) =>
-        latestChart(chart, client.getQueryData(visualizationDetailKey(experimentId, chart.id))),
-      ),
-    [client, data, experimentId],
+      (data ?? []).map((chart) => ({
+        ...visualizationDetailOptions(experimentId, chart.id),
+        initialData: chart,
+        initialDataUpdatedAt: dataUpdatedAt,
+        enabled: false,
+      })),
+    [data, dataUpdatedAt, experimentId],
   );
+  return useQueries({
+    queries,
+    combine: (details) => data?.map((chart, index) => details[index]?.data ?? chart),
+  });
 }
 
 export function allExperimentVisualizationsOptions(experimentId: string) {

@@ -163,6 +163,47 @@ describe("dashboard shared reads", () => {
     ]);
   });
 
+  it("keeps the same shared rows while the editor replaces a third chart link", async () => {
+    const data = mountEndpoints();
+    const dashboard = buildDashboard();
+    const third = viz("c", [
+      ["x", "timestamp"],
+      ["y", "fm"],
+    ]);
+    const first = [vizes[0], vizes[1], third];
+    server.mount(contract.experiments.listExperimentVisualizations, { body: first });
+    const { rerender } = render(
+      <DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />,
+    );
+    await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(3), { timeout: 10000 });
+    const [a, b] = screen.getAllByTestId("chart");
+    const projections = () => data.calls.flatMap((call) => readOf(call).columns ?? []);
+    expect(projections()).toEqual(["f0,fm,timestamp"]);
+
+    const batch = Promise.withResolvers<void>();
+    const list = server.mount(contract.experiments.listExperimentVisualizations, {
+      body: [vizes[0], vizes[1], { ...third, id: "d" }],
+      unblock: batch.promise,
+    });
+    const widgets = dashboard.widgets.map((widget) =>
+      widget.type === "visualization" && widget.config.visualizationId === "c"
+        ? { ...widget, config: { ...widget.config, visualizationId: "d" } }
+        : widget,
+    );
+    rerender(
+      <DashboardRenderer dashboard={{ ...dashboard, widgets }} experimentId={EXPERIMENT_ID} />,
+    );
+    await waitFor(() => expect(list.calls[0]?.query.ids).toBe("a,b,d"));
+    expect(projections()).toEqual(["f0,fm,timestamp"]);
+    const unchanged = screen.getAllByTestId("chart");
+    expect(unchanged).toHaveLength(2);
+    expect(unchanged[0]).toBe(a);
+    expect(unchanged[1]).toBe(b);
+    batch.resolve();
+    await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(3));
+    expect(projections()).toEqual(["f0,fm,timestamp"]);
+  });
+
   it("shares relative chart reads while the table receives the same saved window", async () => {
     const dataSpy = mountEndpoints();
     const dashboard = buildDashboard();

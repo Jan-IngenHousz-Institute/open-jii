@@ -84,7 +84,7 @@ export function DashboardSharedReadsProvider({
   // Subscribe only: the first widget to come into view fetches the index, and
   // a dashboard nobody scrolls issues no request at all.
   const visualizationIds = useVisualizationIds(widgets);
-  const index = useLinkedVisualizations(experimentId, visualizationIds, false);
+  const index = useLinkedVisualizations(experimentId, visualizationIds, "plan");
   const filtersFor = useDashboardFilterResolver();
   const rowCountOf = useTableRowCounts(experimentId, index !== undefined);
 

@@ -8,7 +8,7 @@ import {
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { AllProviders, act, createTestQueryClient } from "@/test/test-utils";
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -144,6 +144,67 @@ describe("DashboardSharedReadsProvider", () => {
       orderBy: "timestamp",
     });
     expect(result.current.b).toBe(result.current.a);
+  });
+
+  it("replans the shared columns when a chart detail refreshes without a batch", async () => {
+    const a = viz("a", "macro", [["y", "f0"]]);
+    const b = viz("b", "macro", [["y", "fm"]]);
+    const { queryClient, wrapper } = setup([a, b], widgetsFor([a, b]));
+    const { result } = renderHook(() => useOwnSharedRead(a), { wrapper });
+    expect(result.current).toMatchObject({ columns: ["f0", "fm"] });
+    act(() => {
+      queryClient.setQueryData(
+        orpc.experiments.getExperimentVisualization.queryKey({
+          input: { id: EXPERIMENT_ID, visualizationId: b.id },
+        }),
+        { ...viz("b", "macro", [["y", "signal"]]), updatedAt: "2025-01-01T00:00:00Z" },
+      );
+    });
+    await waitFor(() => expect(result.current).toMatchObject({ columns: ["f0", "signal"] }));
+  });
+
+  it("replans pending links for current IDs and filters only within the same experiment", () => {
+    const a = viz("a", "macro", [["y", "f0"]]);
+    const b = viz("b", "macro", [["y", "fm"]]);
+    const c = viz("c", "macro", [["y", "signal"]]);
+    const widgets = widgetsFor([a, b, c]);
+    const { queryClient } = setup([a, b, c], widgets);
+    let experimentId = EXPERIMENT_ID;
+    function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <AllProviders queryClient={queryClient}>
+          <DashboardFiltersProvider widgets={widgets}>
+            <DashboardSharedReadsProvider experimentId={experimentId} widgets={widgets}>
+              {children}
+            </DashboardSharedReadsProvider>
+          </DashboardFiltersProvider>
+        </AllProviders>
+      );
+    }
+
+    const { result, rerender } = renderHook(() => useOwnSharedRead(a), { wrapper: Wrapper });
+    expect(result.current).toMatchObject({ columns: ["f0", "fm", "signal"] });
+    widgets.splice(
+      2,
+      1,
+      createFilterWidget({
+        config: {
+          tableName: "macro",
+          column: "device_id",
+          operator: "equals",
+          defaultValue: "dev-2",
+        },
+      }),
+    );
+    rerender();
+    expect(result.current).toMatchObject({
+      columns: ["f0", "fm"],
+      filters: [{ column: "device_id", operator: "equals", value: "dev-2" }],
+    });
+
+    experimentId = "exp-2";
+    rerender();
+    expect(result.current).toBeUndefined();
   });
 
   it("leaves a line drawn from buckets out of its group's read", () => {
