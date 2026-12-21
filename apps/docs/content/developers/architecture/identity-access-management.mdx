@@ -230,8 +230,9 @@ times from the raw data table, send these arguments to `read_experiment_rows`.
 #### MCP availability
 
 The `external-agent-access` feature flag controls the route and its resource
-metadata. It is on for the dev environment and off everywhere else. With the
-flag off, the route returns 403 and resource discovery returns 404.
+metadata. It is on in dev. In production, the backend must also report the
+`mcp-api-consent-v1` capability so the shared flag leaves older releases off.
+When access is off, the route returns 403 and resource discovery returns 404.
 Each running backend can keep a flag answer for up to 60 seconds. If a flag check
 fails, the backend uses the default and waits up to 10 seconds before trying again.
 
