@@ -50,6 +50,23 @@ describe("CalibrationRunsList", () => {
     expect(screen.getByText("iot.calibration.run.definitionUnknown")).toBeInTheDocument();
   });
 
+  // A long name is cut short on a phone; the version beside it must not be cut with it.
+  it("keeps the version label outside the name that truncates", () => {
+    render(
+      <CalibrationRunsList
+        runs={[createCalibrationRun({ definitionId: DEFINITION_ID, definitionVersion: 2 })]}
+        definitionNames={new Map([[DEFINITION_ID, "MiniPAR bench"]])}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("MiniPAR bench")).not.toContainElement(
+      screen.getByText("iot.calibration.runs.definition"),
+    );
+  });
+
   it("shows a failed session's error", () => {
     render(
       <CalibrationRunsList

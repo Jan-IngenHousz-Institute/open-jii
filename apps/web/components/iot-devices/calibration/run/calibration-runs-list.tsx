@@ -43,7 +43,8 @@ export function CalibrationRunsList({
           <span className="min-w-0 flex-1 basis-48">
             <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
               <span className="truncate">
-                {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
+                {definitionNames.get(run.definitionId) ??
+                  t("iot.calibration.run.definitionUnknown")}
               </span>
               <span className="text-muted-foreground shrink-0 text-xs font-normal">
                 {t("iot.calibration.runs.definition", { version: run.definitionVersion })}
@@ -53,10 +54,12 @@ export function CalibrationRunsList({
               <span className="text-destructive block truncate text-xs">{run.errorMessage}</span>
             )}
           </span>
-          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-            {new Date(run.createdAt).toLocaleString(locale)}
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+              {new Date(run.createdAt).toLocaleString(locale)}
+            </span>
+            <CalibrationRunStatusBadge status={run.status} />
           </span>
-          <CalibrationRunStatusBadge status={run.status} />
         </button>
       </li>
     );
