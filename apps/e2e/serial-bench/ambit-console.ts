@@ -887,7 +887,7 @@ export class AmbitConsole implements SimulatedUnit {
     }
 
     const isLit = actinic > LED_OFF_MAX_LEVEL;
-    this.ledLevel = persist === 1 && isLit ? actinic : 0;
+    this.ledLevel = persist !== 0 && isLit ? actinic : 0;
 
     // No leaf sits on the bench, so the reference is zero and the firmware plots S:0, R:1.
     const sample = `T:${LEAF_TEMPERATURE_C.toFixed(3)},F:0.0000,S:0,R:1,Sun:0,L:0\n`;

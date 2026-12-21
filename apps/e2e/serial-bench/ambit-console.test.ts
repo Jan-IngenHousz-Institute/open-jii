@@ -291,6 +291,15 @@ describe("AmbitConsole", () => {
     },
   );
 
+  it("keeps the LED lit after the run for any persist but zero, as the firmware's bool reads it", () => {
+    const { unit } = unitOnBench();
+
+    expect(answer(unit, "arrun1,1,2,2,0,0,1,0,1,90,1,\n,\n")).toContain("Done\r\n");
+    expect(unit.stored.ledLevel).toBe(90);
+    expect(answer(unit, "arrun1,1,0,2,0,0,1,0,1,90,1,\n,\n")).toContain("Done\r\n");
+    expect(unit.stored.ledLevel).toBe(0);
+  });
+
   it("refuses an array run with no lines as the firmware does", () => {
     const { unit } = unitOnBench();
 
