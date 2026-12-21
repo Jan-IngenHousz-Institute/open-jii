@@ -192,6 +192,16 @@ describe("GroupBenchContent", () => {
     expect(unitsCard().getByText(/a4cf126b3e01/)).toBeInTheDocument();
   });
 
+  it("says a group with no members has none yet, and still connects units", async () => {
+    mountGroup([]);
+    bench.units = [unit("generic", undefined)];
+
+    render(<GroupBenchContent />);
+
+    expect(await screen.findByText("iot.groups.bench.membersEmpty")).toBeInTheDocument();
+    expect(unitsCard().getByText("iot.groups.bench.unit.noSerial")).toBeInTheDocument();
+  });
+
   it("lists a unit that reports no serial as not matched", async () => {
     mountGroup([createDeviceGroupMember({ name: "Board", deviceType: "generic" })]);
     bench.units = [unit("generic", undefined)];

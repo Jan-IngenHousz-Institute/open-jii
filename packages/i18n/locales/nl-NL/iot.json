@@ -800,6 +800,7 @@
         "membersTitle": "Leden",
         "membersDescription": "Elk apparaat in de groep, en of zijn exemplaar met deze computer is verbonden.",
         "membersOnComputer": "{{count}} van {{total}} op deze computer",
+        "membersEmpty": "Deze groep heeft nog geen leden. Verbind een exemplaar en registreer het of voeg het aan de groep toe.",
         "onComputer": "Op deze computer",
         "notOnComputer": "Niet op deze computer",
         "link": {

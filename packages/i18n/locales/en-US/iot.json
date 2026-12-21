@@ -800,6 +800,7 @@
         "membersTitle": "Members",
         "membersDescription": "Every device in the group, and whether its unit is connected to this computer.",
         "membersOnComputer": "{{count}} of {{total}} on this computer",
+        "membersEmpty": "This group has no members yet. Connect a unit and register it or add it to the group.",
         "onComputer": "On this computer",
         "notOnComputer": "Not on this computer",
         "link": {

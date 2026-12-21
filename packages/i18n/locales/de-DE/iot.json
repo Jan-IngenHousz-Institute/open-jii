@@ -800,6 +800,7 @@
         "membersTitle": "Mitglieder",
         "membersDescription": "Jedes Gerät der Gruppe, und ob sein Exemplar mit diesem Computer verbunden ist.",
         "membersOnComputer": "{{count}} von {{total}} an diesem Computer",
+        "membersEmpty": "Diese Gruppe hat noch keine Mitglieder. Verbinden Sie ein Exemplar und registrieren Sie es oder fügen Sie es der Gruppe hinzu.",
         "onComputer": "An diesem Computer",
         "notOnComputer": "Nicht an diesem Computer",
         "link": {

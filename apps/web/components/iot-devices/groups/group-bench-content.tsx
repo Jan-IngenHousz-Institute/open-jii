@@ -60,6 +60,7 @@ export function GroupBenchContent() {
 
   const roster = benchRoster(bench.units, members, confirmed);
   const unmatched = roster.units.filter(isUnmatched);
+  const hasMembers = members.length > 0;
   const onComputerCount = roster.unitByMember.size;
   // No family but a generic device offers Bluetooth Low Energy.
   const hasGenericMembers = members.some((member) => member.deviceType === "generic");
@@ -170,12 +171,16 @@ export function GroupBenchContent() {
             </CardAction>
           </CardHeader>
           <CardContent>
-            <ul
-              aria-label={t("iot.groups.bench.membersTitle")}
-              className="divide-y rounded-lg border"
-            >
-              {members.map(renderMemberRow)}
-            </ul>
+            {hasMembers ? (
+              <ul
+                aria-label={t("iot.groups.bench.membersTitle")}
+                className="divide-y rounded-lg border"
+              >
+                {members.map(renderMemberRow)}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground text-xs">{t("iot.groups.bench.membersEmpty")}</p>
+            )}
           </CardContent>
         </Card>
 
