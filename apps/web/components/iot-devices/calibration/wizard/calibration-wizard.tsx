@@ -648,10 +648,7 @@ export function CalibrationWizard({
             onClick={() => setStep(isWriteOnly ? "write" : "capture")}
             disabled={
               isWriteOnly
-                ? connection === undefined ||
-                  !isProcedureReadable ||
-                  isAskingSerial ||
-                  isWrongUnit
+                ? connection === undefined || !isProcedureReadable || isAskingSerial || isWrongUnit
                 : !capture.canStart || runDeviceId === null
             }
           >
