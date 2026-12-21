@@ -7,7 +7,7 @@ interface RegisterIotDeviceProps {
   onSuccess?: (device: IotDevice) => void;
 }
 
-/** The dialog shows a refusal in its own words, so the app-wide toast stays quiet. */
+/** Callers show a failure where it happened, so the app-wide toast stays quiet. */
 export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {
   const queryClient = useQueryClient();
 

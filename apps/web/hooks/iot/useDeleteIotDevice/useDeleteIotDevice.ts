@@ -5,7 +5,7 @@ interface DeleteIotDeviceProps {
   onSuccess?: () => void;
 }
 
-/** The device header shows a refusal in its own words, so the app-wide toast stays quiet. */
+/** Callers show a failure where it happened, so the app-wide toast stays quiet. */
 export const useDeleteIotDevice = (props: DeleteIotDeviceProps = {}) => {
   const queryClient = useQueryClient();
 
