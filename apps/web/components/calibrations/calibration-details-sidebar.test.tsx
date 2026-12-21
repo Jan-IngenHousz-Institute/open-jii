@@ -28,6 +28,14 @@ describe("CalibrationDetailsSidebar", () => {
     expect(screen.getByRole("combobox", { name: "resourceVisibility.statusLabel" })).toBeEnabled();
   });
 
+  it("shows Private under Visibility for a private calibration", () => {
+    renderSidebar(createCalibrationDefinitionDetail({ visibility: "private" }));
+
+    expect(
+      screen.getByRole("combobox", { name: "resourceVisibility.statusLabel" }),
+    ).toHaveTextContent("resourceVisibility.privateStatus");
+  });
+
   it("locks publishing for someone who cannot manage it", () => {
     renderSidebar(createCalibrationDefinitionDetail({ capabilities: readOnlyCapabilities }));
 

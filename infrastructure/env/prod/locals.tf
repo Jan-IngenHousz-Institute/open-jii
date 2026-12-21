@@ -7,6 +7,14 @@ locals {
     "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/data_repair-0.1.0-py3-none-any.whl",
   ]
 
+  # The store reload's policy fixes these and its job sets them, so a job update passes the policy.
+  serving_store_reload_aws_attributes = {
+    availability           = "SPOT_WITH_FALLBACK"
+    first_on_demand        = 2
+    zone_id                = "auto"
+    spot_bid_price_percent = 100
+  }
+
   # Each consumer's webhook stays in state, because the resource that posts with it holds it. A
   # webhook per consumer keeps a leaked one to one consumer's channel (rotate-a-secret.md).
   slack_webhooks = {

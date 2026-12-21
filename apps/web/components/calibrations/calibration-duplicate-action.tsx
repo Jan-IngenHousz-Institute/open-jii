@@ -66,6 +66,7 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
         captureProcedure: definition.captureProcedure,
         script: definition.script,
         outputSchema: definition.outputSchema,
+        visibility: "private",
         ...(definition.description === null ? {} : { description: definition.description }),
         ...(definition.minFirmwareVersion === null
           ? {}

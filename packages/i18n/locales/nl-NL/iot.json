@@ -841,7 +841,7 @@
         "empty": "Voor deze apparaatfamilie is nog geen kalibratieprocedure gepubliceerd."
       },
       "connect": {
-        "hint": "Sluit het apparaat aan via USB en open de poort. Het platform bereikt de hardware nooit zelf; deze browser is de brug.",
+        "hint": "Sluit de unit aan met de USB-kabel en zorg dat hij aanstaat. Kies daarna Apparaat verbinden, dan toont de browser de poorten van deze computer. Selecteer in die lijst de poort van de unit en klik daarna op de knop Verbinden van de browser.",
         "action": "Apparaat verbinden",
         "connecting": "Verbinden…",
         "connected": "Verbonden met {{name}}",
@@ -945,6 +945,7 @@
         "verifying": "Het apparaat wordt uitgelezen met de nieuwe coëfficiënten…",
         "verificationStopped": "De controle is voortijdig gestopt: {{reason}}. De hierboven geschreven coëfficiënten blijven staan.",
         "disconnected": "Het apparaat is losgekoppeld. Verbind het opnieuw en schrijf nogmaals.",
+        "procedureUnreadable": "Er kan niets worden geschreven omdat u deze kalibratie niet kunt openen: vraag de auteur om haar met u of met de organisatie van het apparaat te delen.",
         "retryReport": "Het schrijven opnieuw vastleggen",
         "finishUnrecorded": "Afronden zonder vastleggen",
         "reconnect": "Apparaat opnieuw verbinden",

@@ -2252,19 +2252,19 @@ module "serving_store_reload_cluster_policy" {
     }
     "aws_attributes.availability" = {
       type  = "fixed"
-      value = "SPOT_WITH_FALLBACK"
+      value = local.serving_store_reload_aws_attributes.availability
     }
     "aws_attributes.first_on_demand" = {
       type  = "fixed"
-      value = 2
+      value = local.serving_store_reload_aws_attributes.first_on_demand
     }
     "aws_attributes.zone_id" = {
       type  = "fixed"
-      value = "auto"
+      value = local.serving_store_reload_aws_attributes.zone_id
     }
     "aws_attributes.spot_bid_price_percent" = {
       type  = "fixed"
-      value = 100
+      value = local.serving_store_reload_aws_attributes.spot_bid_price_percent
     }
   })
 
@@ -2319,6 +2319,7 @@ module "serving_store_reload_job" {
       data_security_mode  = "SINGLE_USER"
       single_user_name    = local.node_service_principal_application_id
       policy_id           = module.serving_store_reload_cluster_policy.policy_id
+      aws_attributes      = local.serving_store_reload_aws_attributes
       libraries           = local.pipeline_wheels
 
       parameters = {
