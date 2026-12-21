@@ -21342,6 +21342,62 @@
         }
       }
     },
+    "/api/v1/iot/firmware/{family}/releases/{version}/assets/{asset}": {
+      "get": {
+        "operationId": "iot.downloadIotFirmwareAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "family",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ambyte",
+                "minipar",
+                "ambit"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "version",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "description": "Release tag, e.g. v1.4.0"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "asset",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "description": "Asset name, e.g. manifest.json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "contentEncoding": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/calibration-definitions": {
       "get": {
         "operationId": "iot.listCalibrationDefinitions",

@@ -28,6 +28,7 @@ import { CreateIotDeviceGroupUseCase } from "./application/use-cases/create-iot-
 import { DeleteCalibrationDefinitionUseCase } from "./application/use-cases/delete-calibration-definition/delete-calibration-definition";
 import { DeleteIotDeviceGroupUseCase } from "./application/use-cases/delete-iot-device-group/delete-iot-device-group";
 import { DeleteIotDeviceUseCase } from "./application/use-cases/delete-iot-device/delete-iot-device";
+import { DownloadIotFirmwareAssetUseCase } from "./application/use-cases/download-iot-firmware-asset/download-iot-firmware-asset";
 import { EnsureMobileDeviceUseCase } from "./application/use-cases/ensure-mobile-device/ensure-mobile-device";
 import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-active-device-calibration/get-active-device-calibration";
 import { GetCalibrationDefinitionUseCase } from "./application/use-cases/get-calibration-definition/get-calibration-definition";
@@ -150,6 +151,7 @@ import { IotController } from "./presentation/iot.controller";
     OnboardDeviceUseCase,
     OnboardIotDeviceGroupUseCase,
     ListIotFirmwareReleasesUseCase,
+    DownloadIotFirmwareAssetUseCase,
     GetIotDeviceFirmwareHistoryUseCase,
     IssueIotDeviceGroupCredentialsUseCase,
     RotateIotDeviceGroupCredentialsUseCase,
