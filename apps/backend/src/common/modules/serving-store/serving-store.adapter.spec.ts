@@ -1774,6 +1774,58 @@ describe("ServingStoreAdapter against a store", () => {
     expect((await page(2)).rows).toEqual([["5", "oldest"]]);
   });
 
+  it("returns a page sorted up its capture time from the table, each row in its newest copy as the view has it", async () => {
+    const row = {
+      experiment_id: "e-up",
+      macro_id: "mac-up",
+      macro_error: "first",
+      questions_data: {},
+      annotations: [],
+      _commit_version: 1,
+      _commit_timestamp: "2026-10-01 08:00:01",
+    };
+    const rows = [
+      // Tied on time, with the key's raw_id against the id order, so storage order cannot pass.
+      { ...row, id: 32, raw_id: 1, timestamp: "2026-09-30 08:00:00" },
+      { ...row, id: 31, raw_id: 2, timestamp: "2026-09-30 08:00:00" },
+      { ...row, id: 33, raw_id: 3, timestamp: "2026-09-29 08:00:00" },
+      { ...row, id: 34, raw_id: 4, macro_id: "other", timestamp: "2026-09-28 08:00:00" },
+    ];
+    const copy = { ...rows[0], macro_error: "second", _commit_version: 2 };
+    // A separate insert puts the copy in its own part, so the read itself has to merge it.
+    await admin.insert({ table: "macro_results", values: rows, format: "JSONEachRow" });
+    await admin.insert({ table: "macro_results", values: [copy], format: "JSONEachRow" });
+
+    const read = (offset: number): StoreQueryParams => ({
+      tableName: "mac-up",
+      tableType: "macro",
+      experimentId: "e-up",
+      columns: ["id", "macro_error"],
+      ordering: { column: "timestamp", direction: "ASC", rowId: "id" },
+      limit: 1,
+      offset,
+    });
+    const query = adapter.buildExperimentQuery(read(0));
+    assertSuccess(query);
+    const pages: unknown[][] = [];
+    for (const offset of [0, 1, 2]) {
+      pages.push(...(await rowsOf(read(offset))).rows);
+    }
+    const viewed = await client.query(
+      "SELECT toString(id), macro_error FROM experiment_macro_results(experiment = 'e-up') WHERE ifNull(macro_id, '') = 'mac-up' ORDER BY timestamp, id",
+    );
+    assertSuccess(viewed);
+
+    expect(query.value.sql).toContain("\nFROM macro_results FINAL\n");
+    expect(query.value.experiment).toBe("e-up");
+    expect(pages).toEqual([
+      ["33", "first"],
+      ["31", "first"],
+      ["32", "second"],
+    ]);
+    expect(pages).toEqual(viewed.value.rows);
+  });
+
   it("pages through rows that share a sort value, each on exactly one page", async () => {
     const row = {
       experiment_id: "e3",
