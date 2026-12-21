@@ -1,12 +1,10 @@
 import { assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
-import { WorkbookVersionRepository } from "../../../core/repositories/workbook-version.repository";
 import { ListWorkbookVersionsUseCase } from "./list-workbook-versions";
 
 describe("ListWorkbookVersionsUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: ListWorkbookVersionsUseCase;
-  let versionRepo: WorkbookVersionRepository;
   let userId: string;
 
   beforeAll(async () => {
@@ -17,7 +15,6 @@ describe("ListWorkbookVersionsUseCase", () => {
     await testApp.beforeEach();
     userId = await testApp.createTestUser({});
     useCase = testApp.module.get(ListWorkbookVersionsUseCase);
-    versionRepo = testApp.module.get(WorkbookVersionRepository);
   });
 
   afterEach(() => {
@@ -38,7 +35,7 @@ describe("ListWorkbookVersionsUseCase", () => {
   it("returns versions ordered by version descending", async () => {
     const workbook = await testApp.createWorkbook({ name: "WB2", createdBy: userId });
 
-    await versionRepo.create({
+    await testApp.createWorkbookVersion({
       workbookId: workbook.id,
       version: 1,
       cells: [],
@@ -46,7 +43,7 @@ describe("ListWorkbookVersionsUseCase", () => {
       createdBy: userId,
     });
 
-    await versionRepo.create({
+    await testApp.createWorkbookVersion({
       workbookId: workbook.id,
       version: 2,
       cells: [{ id: "md1", type: "markdown", content: "v2", isCollapsed: false }],

@@ -5,6 +5,7 @@ import type { IncomingMessage } from "node:http";
 export interface BridgedRequest {
   request: IncomingMessage;
   reportedStatus?: number;
+  guardRefused?: true;
 }
 
 const agents = new AsyncLocalStorage<{ caller: AuthInfo; bridgedRequest?: BridgedRequest }>();
@@ -25,6 +26,12 @@ export function agentCaller(): AuthInfo | undefined {
 
 export function agentBridgedRequest(): BridgedRequest | undefined {
   return agents.getStore()?.bridgedRequest;
+}
+
+// Only the guard handling this exact loopback request can attest that no handler ran.
+export function markGuardRefusal(request: IncomingMessage): void {
+  const bridge = agentBridgedRequest();
+  if (bridge?.request === request) bridge.guardRefused = true;
 }
 
 export function isUuid(value: unknown): boolean {

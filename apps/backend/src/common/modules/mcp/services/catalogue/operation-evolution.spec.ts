@@ -85,10 +85,14 @@ it("tracks basic opt-in, schema changes, opt-out and route removal", async () =>
           throw new Error("Dispatch is stubbed here");
         }
       }
+      const { MCP_AGENT_WRITES } = await import("../dispatch/agent-write.port");
+      const { ApiGrantService } = await import("../auth/api-grant");
       const module = await Test.createTestingModule({
         controllers: version ? [ObservationController] : [],
         providers: [
           OperationTools,
+          { provide: MCP_AGENT_WRITES, useValue: {} },
+          { provide: ApiGrantService, useValue: {} },
           OperationCatalogue,
           readBindingsProvider,
           { provide: McpIdentity, useValue: caller },

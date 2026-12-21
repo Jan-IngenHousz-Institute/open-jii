@@ -42,6 +42,7 @@ vi.unmock("@/hooks/useLocale");
 
 const i18n = createInstance();
 const authUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/auth`;
+const historyUrl = `${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/disconnected`;
 const approvalsUrl = `${authUrl}/oauth2/get-consents`;
 const disconnectUrl = `${authUrl}/oauth2/delete-consent`;
 const notebook = "Research Notebook";
@@ -73,6 +74,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   const session = renderHook(() => useSession());
   await act(() => session.result.current.refetch());
@@ -187,20 +189,24 @@ it("keeps each app's permissions on its own row and uses plain copy when no perm
   expect(card.queryByText(unknown)).not.toBeInTheDocument();
 });
 
-it("uses the unnamed app label if one approval has no name and displays the other app", async () => {
-  const unavailable = createOAuthApproval();
-  const named = createOAuthApproval();
-  mountApps([unavailable, null], [named, notebook]);
-  showCard();
+it.each([null, "\u202e \u2069"])(
+  "uses the unnamed app label for a missing or control-only name %#",
+  async (name) => {
+    const unavailable = createOAuthApproval();
+    const named = createOAuthApproval();
+    mountApps([unavailable, name], [named, notebook]);
+    showCard();
 
-  expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
-  expect(screen.getByText(notebook)).toBeVisible();
-  expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
-});
+    expect(await screen.findByRole("button", { name: disconnectLabel("An app") })).toBeVisible();
+    expect(screen.getByText(notebook)).toBeVisible();
+    expect(screen.queryByText(unavailable.clientId)).not.toBeInTheDocument();
+  },
+);
 
 it("retries the session after a 503 without a cached principal before requesting approvals", async () => {
   const user = userEvent.setup();
   const session = renderHook(() => useSession());
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(null)));
   await act(() => session.result.current.refetch());
   const lookup = Promise.withResolvers<Response>();
@@ -221,6 +227,7 @@ it("retries the session after a 503 without a cached principal before requesting
   expect(screen.getByRole("alert")).toHaveTextContent("Could not load your connected apps.");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(list).not.toHaveBeenCalled();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(empty)).toBeVisible();
@@ -236,12 +243,14 @@ it("keeps denied approvals hidden across a pending and then failed session reche
   queryClient.setDefaultOptions({ queries: { staleTime: 30_000 } });
   showCard(i18n, queryClient);
   await openDisconnect(user);
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 
   const recheck = Promise.withResolvers<Response>();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   const pending = session.result.current.refetch();
   await waitFor(() => expect(session.result.current.isRefetching).toBe(true));
@@ -253,6 +262,7 @@ it("keeps denied approvals hidden across a pending and then failed session reche
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
   expect(list).toHaveBeenCalledOnce();
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(createSession())));
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(notebook)).toBeVisible();
@@ -282,9 +292,11 @@ it("keeps denied data hidden if the platform remounts during a session outage", 
   }
   const { rerender } = render(securityTab(true), { queryClient });
   expect(await screen.findByText(notebook)).toBeVisible();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 403 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => new HttpResponse(null, { status: 503 })));
   await act(() => session.result.current.refetch());
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
@@ -295,6 +307,7 @@ it("keeps denied data hidden if the platform remounts during a session outage", 
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
 
   const next = createSession({ user: { id: "user-2" }, session: { id: "session-2" } });
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => HttpResponse.json(next)));
   mountApps([createOAuthApproval({ userId: next.user.id }), fieldApp]);
   await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -356,7 +369,7 @@ it("lets the researcher cancel the confirmation without disconnecting the app", 
 
   const dialog = await openDisconnect(user);
   expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
-    /You connected Research Notebook on Jul 1, 2026/,
+    /You connected Research Notebook on Jul 1, 2026.*already sent may still finish.*check the item before trying again.*Basic read access ends within 15 minutes/,
   );
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -680,6 +693,7 @@ it.each([
     showCard();
     const dialog = await openDisconnect(user);
     const cancel = dialog.getByRole("button", { name: "Cancel" });
+    server.use(http.get(historyUrl, () => HttpResponse.json([])));
     server.use(http.get(`${authUrl}/get-session`, fail));
     await act(() => session.result.current.refetch());
 
@@ -703,6 +717,7 @@ it.each([
   showCard();
   await openDisconnect(user);
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, reply));
   await act(() => session.result.current.refetch());
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -730,6 +745,7 @@ it("keeps an in-flight disconnect unavailable across a same-account session rech
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(submitted).toHaveBeenCalledOnce());
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   act(() => {
     void session.result.current.refetch();
@@ -784,6 +800,7 @@ it("drops the old account's pending disconnect and its late failure when the acc
   await user.click(dialog.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(submitted).toHaveBeenCalledExactlyOnceWith({ id: aliceApproval.id }));
 
+  server.use(http.get(historyUrl, () => HttpResponse.json([])));
   server.use(http.get(`${authUrl}/get-session`, () => recheck.promise));
   act(() => {
     void session.result.current.refetch();
@@ -941,4 +958,162 @@ it("rejects foreign approvals and drops old data when another tab signs in", asy
   expect(screen.queryByText(notebook)).not.toBeInTheDocument();
   expect(queryClient.getQueryData(aliceKey) ?? null).toBeNull();
   expect(queryClient.getQueryData(bobKey)).toMatchObject([{ id: bobApproval.id }]);
+});
+
+it("loads changes on demand and shows the app, operation, time and outcome across pages", async () => {
+  const app = createOAuthApproval({
+    scopes: ["openjii:read", "openjii:api:read", "openjii:write", "openjii:api:write"],
+  });
+  mountApps([app, notebook]);
+  const user = userEvent.setup();
+  const entry = {
+    id: crypto.randomUUID(),
+    userId: app.userId,
+    clientId: app.clientId,
+    clientName: notebook,
+    operation: "workbooks.anotherEdit",
+    outcome: "succeeded",
+    createdAt: "2026-07-02T10:00:00.000Z",
+    requestId: crypto.randomUUID(),
+  };
+  const requests: string[] = [];
+  server.use(
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      requests.push(params.get("clientId") ?? "");
+      const page = Number(params.get("page"));
+      const items =
+        page === 1
+          ? [entry]
+          : ["pending", "partial", "failed"].map((outcome) => ({
+              ...entry,
+              id: crypto.randomUUID(),
+              outcome,
+            }));
+      return HttpResponse.json({ items, totalCount: 8, page, pageSize: 5, totalPages: 2 });
+    }),
+  );
+  showCard();
+  expect(await screen.findByText("Can write")).toBeVisible();
+  expect(requests).toEqual([]);
+  await user.click(screen.getByText("Recent changes"));
+  expect(await screen.findByText(entry.operation)).toBeVisible();
+  expect(screen.getByText("Research Notebook on your behalf")).toBeVisible();
+  expect(screen.getByText("Succeeded")).toBeVisible();
+  expect(document.querySelector("time")).toHaveAttribute("datetime", entry.createdAt);
+  await user.click(screen.getByRole("button", { name: "Older" }));
+  expect(await screen.findByText("Outcome unknown")).toBeVisible();
+  expect(screen.getByText("Partially completed")).toBeVisible();
+  expect(screen.getByText("Failed")).toBeVisible();
+  expect(screen.queryByText("Succeeded")).toBeNull();
+  expect(screen.getByRole("button", { name: "Older" })).toBeDisabled();
+  expect(requests).toEqual([app.clientId, app.clientId]);
+  await user.click(screen.getByRole("button", { name: "Newer" }));
+  expect(await screen.findByText("Succeeded")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Newer" })).toBeDisabled();
+});
+
+it.each(["userId", "clientId"] as const)(
+  "hides activity with a different %s and lets the researcher retry",
+  async (field) => {
+    const app = createOAuthApproval();
+    mountApps([app, notebook]);
+    const user = userEvent.setup();
+    const url = `${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`;
+    server.use(
+      http.get(url, () =>
+        HttpResponse.json({
+          items: [{ userId: app.userId, clientId: app.clientId, [field]: "other" }],
+        }),
+      ),
+    );
+    showCard();
+    expect(await screen.findByText("No write access")).toBeVisible();
+    await user.click(screen.getByText("Recent changes"));
+    expect(await screen.findByText("Could not load recent changes.")).toBeVisible();
+    server.use(http.get(url, () => HttpResponse.json({ items: [], totalPages: 0 })));
+    await user.click(screen.getByRole("button", { name: /retry|try again/i }));
+    expect(await screen.findByText("No changes in the past 90 days.")).toBeVisible();
+  },
+);
+
+it("hides disconnected apps from a different account and retries for the current one", async () => {
+  const { userId, clientId } = createOAuthApproval();
+  const client = { userId, clientId, clientName: notebook };
+  mountApps();
+  server.use(http.get(historyUrl, () => HttpResponse.json([{ ...client, userId: "other" }])));
+  showCard();
+  expect(await screen.findByText("Could not load recent changes.")).toBeVisible();
+  expect(screen.queryByText(notebook)).toBeNull();
+
+  server.use(http.get(historyUrl, () => HttpResponse.json([client])));
+  await userEvent.setup().click(screen.getByRole("button", { name: /retry|try again/i }));
+  expect(await screen.findByText(notebook)).toBeVisible();
+});
+
+it.each([
+  [`\u202e${notebook}\u2069`, notebook],
+  ["\u2066 \u200b\u202e", "An app"],
+])(
+  "shows the disconnected app and original operation without bidi controls %#",
+  async (clientName, label) => {
+    const app = createOAuthApproval();
+    mountApps();
+    server.use(
+      http.get(historyUrl, () =>
+        HttpResponse.json([{ userId: app.userId, clientId: app.clientId, clientName }]),
+      ),
+      http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/writes`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: crypto.randomUUID(),
+              userId: app.userId,
+              clientId: app.clientId,
+              clientName: "\u202e",
+              operation: "unknown.operation",
+              requestId: crypto.randomUUID(),
+              createdAt: "2026-07-02T10:00:00.000Z",
+              outcome: "succeeded",
+            },
+          ],
+          totalPages: 1,
+        }),
+      ),
+    );
+    showCard();
+    expect(await screen.findByText("Recently disconnected")).toBeVisible();
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Disconnect / })).toBeNull();
+    await userEvent.setup().click(screen.getByText("Recent changes"));
+    expect(await screen.findByText("unknown.operation")).toBeVisible();
+    expect(screen.getByText("An app on your behalf")).toBeVisible();
+  },
+);
+
+it("hides the badge while writes are disabled and keeps access to earlier activity", async () => {
+  const app = createOAuthApproval({ scopes: ["openjii:read"] });
+  server.use(
+    http.get(approvalsUrl, () =>
+      HttpResponse.json([{ ...app, appName: notebook, writesEnabled: false }]),
+    ),
+  );
+  showCard();
+  expect(await screen.findByText(notebook)).toBeVisible();
+  expect(screen.queryByText("Can write")).toBeNull();
+  expect(screen.queryByText("No write access")).toBeNull();
+  expect(screen.getByText("Recent changes")).toBeVisible();
+});
+
+it("distinguishes the original read approval from broader API reads and changes", async () => {
+  const narrow = createOAuthApproval({ scopes: ["openjii:read"] });
+  const api = createOAuthApproval({
+    scopes: ["openjii:read", "openjii:api:read", "openjii:write", "openjii:api:write"],
+  });
+  mountApps([narrow, notebook], [api, fieldApp]);
+  showCard();
+  expect(await screen.findByText("Can write")).toBeVisible();
+  expect(screen.getByText("No write access")).toBeVisible();
+  expect(screen.getAllByText(common.auth.consent.apiRead)).toHaveLength(1);
+  expect(screen.getAllByText(common.auth.consent.apiWrite)).toHaveLength(1);
 });

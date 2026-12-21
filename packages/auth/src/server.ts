@@ -46,6 +46,11 @@ const provider = mcp({
   loginPage: oauthLoginPage,
   consentPage: oauthConsentPage,
   scopes: oauthScopes,
+  customAccessTokenClaims: ({ referenceId }) => {
+    if (!referenceId) return {};
+    const [grantId, version] = referenceId.split(":");
+    return { openjii_grant_id: grantId, openjii_grant_version: Number(version) };
+  },
   grantTypes: ["authorization_code", "refresh_token"],
   accessTokenExpiresIn: 15 * 60,
   storeTokens: "hashed",
@@ -58,7 +63,9 @@ const provider = mcp({
   clientPrivileges: () => false,
   resourcePrivileges: () => false,
   clientRegistrationDefaultScopes: defaultOAuthScopes,
-  clientRegistrationAllowedScopes: oauthScopes,
+  // Better Auth stores this entire set for metadata document clients. API access
+  // requires explicit client and resource registration as well as user approval.
+  clientRegistrationAllowedScopes: [...defaultOAuthScopes, "profile"],
 });
 
 // WebAuthn rpID must be a registrable suffix of the WEB origin's hostname

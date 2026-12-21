@@ -29,6 +29,14 @@ const output = (id: string, producedBy: string): WorkbookCell => ({
 });
 
 describe("diffCells", () => {
+  it("ignores reference casing but still detects a case-only name edit", () => {
+    const cell = protocol("id");
+    if (cell.type !== "protocol") throw new Error("Missing protocol");
+    const upper = { ...cell, payload: { ...cell.payload, protocolId: "ID-PROT" } };
+    expect(diffCells([cell], [upper])).toEqual([]);
+    expect(diffCells([upper], [protocol("id", "p")])).toMatchObject([{ type: "changed" }]);
+  });
+
   it("returns no changes for identical designs", () => {
     const cells = [protocol("p1"), question("q1", "reading")];
     expect(diffCells(cells, cells)).toEqual([]);

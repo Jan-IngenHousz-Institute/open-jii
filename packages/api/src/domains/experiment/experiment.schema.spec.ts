@@ -484,6 +484,14 @@ describe("Experiment Schema", () => {
       expect(zUpdateExperimentBody.parse(body)).toEqual(body);
     });
 
+    it("rejects location changes on PATCH, including clearing all locations", () => {
+      for (const locations of [[], [{ name: "Site", latitude: 10, longitude: 10 }], null]) {
+        expect(() => zUpdateExperimentBody.parse({ name: "Changed", locations })).toThrow(
+          "PUT /api/v1/experiments/{id}/locations",
+        );
+      }
+    });
+
     it("zExperimentFilterQuery valid and optional", () => {
       // Test empty object (all fields optional)
       expect(zExperimentFilterQuery.parse({})).toEqual({});

@@ -6,6 +6,7 @@ import type {
   ProtocolCell,
   WorkbookCell,
 } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { snapshotFor } from "@repo/api/domains/workbook/workbook-reference";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
 
 /**
@@ -22,7 +23,7 @@ export function hydrateFlowNodes(
   return nodes.map((node) => {
     if (node.type === "measurement" && node.content?.protocolId) {
       const id = node.content.protocolId as string;
-      const snapshot = snapshots?.protocols[id];
+      const snapshot = snapshotFor(snapshots?.protocols, id);
       const cell = cells.find((c): c is ProtocolCell => c.type === "protocol" && c.id === node.id);
       return {
         ...node,
@@ -40,15 +41,16 @@ export function hydrateFlowNodes(
     if (node.type === "analysis" && node.content?.macroId) {
       const id = node.content.macroId as string;
       const cell = cells.find((c): c is MacroCell => c.type === "macro" && c.id === node.id);
-      const snapshot = snapshots?.macros[id];
+      const snapshot = snapshotFor(snapshots?.macros, id);
+      const filename = deriveMacroFilename(id);
       return {
         ...node,
         content: {
           ...node.content,
           macro: {
             id,
-            name: cell?.payload.name ?? deriveMacroFilename(id),
-            filename: deriveMacroFilename(id),
+            name: cell?.payload.name ?? filename,
+            filename,
             // Snapshot language wins over the cell payload copy, which goes
             // stale when the macro row's language is changed elsewhere.
             language: snapshot?.language ?? cell?.payload.language ?? "",

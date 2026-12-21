@@ -1,6 +1,7 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
+import { zExperimentLocationInput } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import type { experimentStatusEnum, experimentVisibilityEnum } from "@repo/database";
 import { experiments } from "@repo/database";
 
@@ -22,35 +23,14 @@ export const createExperimentSchema = createInsertSchema(experiments)
       .array(z.object({ userId: z.string() }))
       .min(1)
       .optional(),
-    locations: z
-      .array(
-        z.object({
-          name: z.string(),
-          latitude: z.number(),
-          longitude: z.number(),
-        }),
-      )
-      .optional(),
+    locations: z.array(zExperimentLocationInput).optional(),
   });
-export const updateExperimentSchema = createInsertSchema(experiments)
-  .partial()
-  .omit({
-    id: true,
-    createdAt: true,
-    updatedAt: true,
-    createdBy: true,
-  })
-  .extend({
-    locations: z
-      .array(
-        z.object({
-          name: z.string(),
-          latitude: z.number(),
-          longitude: z.number(),
-        }),
-      )
-      .optional(),
-  });
+export const updateExperimentSchema = createInsertSchema(experiments).partial().omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  createdBy: true,
+});
 export const selectExperimentSchema = createSelectSchema(experiments)
   .omit({ searchVector: true })
   .extend({

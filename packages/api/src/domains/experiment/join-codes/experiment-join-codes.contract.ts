@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../../shared/disclosure.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateJoinCodeBody,
@@ -19,13 +19,13 @@ import {
  * module import order, and the joiner holds a code, not an experiment id.
  */
 export const experimentJoinCodesContract = {
-  getJoinCode: oc
+  getJoinCode: nonDelegable
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiments/{id}/join-code", successStatus: 200 }),
     )
     .input(zExperimentIdPathParam)
     .output(zExperimentJoinCodeResponse),
-  createJoinCode: oc
+  createJoinCode: nonDelegable
     .meta(
       openapi({ method: "POST", path: "/api/v1/experiments/{id}/join-code", successStatus: 201 }),
     )
@@ -38,7 +38,7 @@ export const experimentJoinCodesContract = {
     )
     .input(zExperimentIdPathParam)
     .output(z.void()),
-  resolveJoinCode: firstPartyOnly("access-link")
+  resolveJoinCode: excludedFromBasicReads("access-link")
     .meta(
       openapi({ method: "GET", path: "/api/v1/experiment-join-codes/{code}", successStatus: 200 }),
     )

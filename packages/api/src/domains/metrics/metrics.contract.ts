@@ -1,7 +1,7 @@
 import { openapi } from "@orpc/openapi";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zPublicMetricsResponse,
   zResourceMetricsQuery,
@@ -11,7 +11,7 @@ import {
 } from "./metrics.schema.ts";
 
 export const metricsContract = {
-  getPublicMetrics: firstPartyOnly("infrastructure")
+  getPublicMetrics: excludedFromBasicReads("infrastructure")
     .meta(openapi({ method: "GET", path: "/api/v1/metrics/public", successStatus: 200 }))
     .output(zPublicMetricsResponse),
 
