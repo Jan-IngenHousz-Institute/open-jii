@@ -1,11 +1,8 @@
 "use client";
 
 import { rorPickerRow } from "@/components/organizations/organization-ror-card";
-import {
-  PickerDropdown,
-  PickerExtraRow,
-  pickerOptionId,
-} from "@/components/people/picking/picker-dropdown";
+import { PickerDropdown, pickerOptionId } from "@/components/people/picking/picker-dropdown";
+import { PickerExtraRow } from "@/components/people/picking/picker-extra-row";
 import { isAffiliationChanged } from "@/hooks/organization/ror-error";
 import { useRorSearch } from "@/hooks/organization/useRorSearch/useRorSearch";
 import { Pencil } from "lucide-react";
@@ -48,9 +45,11 @@ export function ProfileAffiliationSuggestions({
 }: ProfileAffiliationSuggestionsProps) {
   const { t } = useTranslation("account");
   const { t: tCommon } = useTranslation("common");
-  // Opening the editor on the stored text asks ROR nothing until the person types.
-  const search = useRorSearch(hasTyped ? text : "", SEARCH_PAUSE_MS);
   const typed = text.trim();
+  // Text longer than an affiliation holds cannot be saved, so nothing is offered for it.
+  const tooLong = typed.length > PROFILE_AFFILIATION_MAX_LENGTH;
+  // Opening the editor on the stored text asks ROR nothing until the person types.
+  const search = useRorSearch(hasTyped && !tooLong ? text : "", SEARCH_PAUSE_MS);
   const saved = stored?.trim() ? stored : null;
   // Mounted with the editor, so a pick is refused if the affiliation was saved elsewhere since.
   const [startedFrom, setStartedFrom] = useState({
@@ -119,6 +118,8 @@ export function ProfileAffiliationSuggestions({
     } else if (event.key === "Enter" && highlighted) {
       event.preventDefault();
       void pick(highlighted.value);
+    } else if (event.key === "Escape") {
+      highlightRow(null);
     }
   };
   // Read by the box at the time of a key, so the box itself changes only with what it shows.
@@ -153,11 +154,7 @@ export function ProfileAffiliationSuggestions({
         className="ph-no-capture"
         // A press on its text or a greyed row would otherwise take the box's focus.
         onMouseDown={(event) => event.preventDefault()}
-        // The list closes on Escape before the box hears it, so the list drops the highlight.
-        onEscapeKeyDown={(event) => {
-          setHighlightKey(null);
-          onEscapeKeyDown(event);
-        }}
+        onEscapeKeyDown={onEscapeKeyDown}
         aria-label={t("settings.ProfileInformationCard.affiliationSuggestions")}
         term={text}
         status={{
@@ -176,9 +173,11 @@ export function ProfileAffiliationSuggestions({
         }}
         highlightedKey={highlighted?.key ?? null}
       />
-      <p className="text-muted-foreground text-xs">
-        {t("settings.ProfileInformationCard.affiliationHelp")}
-      </p>
+      {tooLong ? null : (
+        <p className="text-muted-foreground text-xs">
+          {t("settings.ProfileInformationCard.affiliationHelp")}
+        </p>
+      )}
     </>
   );
 }

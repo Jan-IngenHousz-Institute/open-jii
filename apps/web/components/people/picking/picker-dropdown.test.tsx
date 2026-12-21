@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 
-import { PickerDropdown, PickerExtraRow, pickerOptionId } from "./picker-dropdown";
+import { PickerDropdown, pickerOptionId } from "./picker-dropdown";
+import { PickerExtraRow } from "./picker-extra-row";
 
 const idle = { isLoading: false, isError: false, onRetry: vi.fn() };
 
@@ -223,24 +224,5 @@ describe("<PickerDropdown />", () => {
 
       expect(inDropdown().getByText("Already invited")).toBeVisible();
     });
-  });
-});
-
-describe("<PickerExtraRow />", () => {
-  it("shows its title and second line, keeps the focus where it was, and can be turned off", async () => {
-    const onClick = vi.fn();
-    const { container, rerender } = render(extra(onClick));
-    const row = within(container).getByRole("button", { name: /new@uni\.edu/ });
-
-    expect(row).toHaveTextContent("Invite");
-    expect(row).toBeEnabled();
-    await userEvent.click(row);
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(row).not.toHaveFocus();
-
-    rerender(
-      <PickerExtraRow icon={Mail} title="new@uni.edu" detail="Invite" onClick={onClick} disabled />,
-    );
-    expect(within(container).getByRole("button", { name: /new@uni\.edu/ })).toBeDisabled();
   });
 });

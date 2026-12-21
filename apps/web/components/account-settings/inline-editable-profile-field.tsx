@@ -41,7 +41,7 @@ export interface FieldSuggestions {
   /** Whether the person has typed since the editor opened. */
   hasTyped: boolean;
   anchorRef: RefObject<HTMLInputElement | null>;
-  /** For the list's popover content, so an Escape that closes the list leaves the editor open. */
+  /** For the list's popover content: the box closes the list on Escape, so it does not close itself. */
   onEscapeKeyDown: (event: Event) => void;
   /** Saves the typed text, as Enter and the tick do. */
   save: () => void;
@@ -92,8 +92,6 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
   const openerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  // The Escape that closed an open list, which the box then leaves alone.
-  const listEscape = useRef<Event | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editedValue, setEditedValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -143,10 +141,16 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     closeEditor(true);
   };
 
+  // Text the field would refuse is offered no suggestions.
+  const isOverLimit = (text: string) =>
+    props.schema !== undefined && text.trim().length > props.maxLength;
+
   const saveValue = async () => {
     if (props.schema) {
       const parsed = props.schema.safeParse(editedValue);
       if (!parsed.success) {
+        // The message goes under the box, where an open list would hang over it.
+        setIsListOpen(false);
         setError(
           t("settings.ProfileInformationCard.tooLong", {
             max: props.maxLength,
@@ -182,22 +186,34 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     setEditedValue(event.target.value);
     setHasTyped(true);
     setError(null);
-    if (suggestions) setIsListOpen(event.target.value.length > 0);
-  };
-
-  const handleListEscape = (event: Event) => {
-    // A list already closing still hears Escape while it animates out.
-    if (isListOpen) listEscape.current = event;
+    if (suggestions) {
+      setIsListOpen(event.target.value.length > 0 && !isOverLimit(event.target.value));
+    }
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Enter and Escape while an input method is composing belong to it, not to the editor.
     if (event.nativeEvent.isComposing) return;
+    let taken = false;
     if (isListOpen && box) {
       box.onKeyDown(event);
-      if (event.defaultPrevented) return;
+      taken = event.defaultPrevented;
     }
-    if (suggestions && event.key === "ArrowDown" && !isListOpen && editedValue.length > 0) {
+    // The box decides both Escapes, whichever layer heard it first: the list, then the editor.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (isListOpen) setIsListOpen(false);
+      else closeEditor(true);
+      return;
+    }
+    if (taken) return;
+    if (
+      suggestions &&
+      event.key === "ArrowDown" &&
+      !isListOpen &&
+      editedValue.length > 0 &&
+      !isOverLimit(editedValue)
+    ) {
       event.preventDefault();
       setIsListOpen(true);
       return;
@@ -205,10 +221,6 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
     if (event.key === "Enter") {
       event.preventDefault();
       void saveValue();
-    }
-    if (event.key === "Escape" && event.nativeEvent !== listEscape.current) {
-      event.preventDefault();
-      closeEditor(true);
     }
   };
 
@@ -286,7 +298,7 @@ export function InlineEditableProfileField(props: InlineEditableProfileFieldProp
           text: editedValue,
           hasTyped,
           anchorRef: inputRef,
-          onEscapeKeyDown: handleListEscape,
+          onEscapeKeyDown: (event) => event.preventDefault(),
           save: () => void saveValue(),
           finish: () => closeEditor(true),
           isPending,

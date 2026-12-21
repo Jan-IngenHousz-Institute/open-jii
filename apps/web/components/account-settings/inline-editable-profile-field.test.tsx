@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/te
 import { BriefcaseBusiness } from "lucide-react";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { zProfilePosition } from "@repo/api/domains/user/user.schema";
-import { PopoverContent } from "@repo/ui/components/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@repo/ui/components/popover";
 
 import { InlineEditableProfileField } from "./inline-editable-profile-field";
 import type { FieldSuggestions } from "./inline-editable-profile-field";
@@ -637,6 +638,21 @@ describe("InlineEditableProfileField with suggestions", () => {
     });
   });
 
+  it("opens no list for text longer than it holds, and opens it again once the text fits", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Lab manager/ }));
+    await user.clear(box());
+
+    await user.paste("x".repeat(121));
+    expect(list()).toBeNull();
+    expect(box()).toHaveAttribute("aria-expanded", "false");
+    await user.keyboard("{ArrowDown}");
+    expect(list()).toBeNull();
+
+    await user.keyboard("{Backspace}");
+    expect(openList()).toBeVisible();
+  });
+
   it("has no list without the prop", async () => {
     const user = userEvent.setup();
     renderField({ value: "Loves plants" });
@@ -733,5 +749,99 @@ describe("InlineEditableProfileField line with an adornment", () => {
     expect(screen.getByRole("link", { name: "ROR" })).toBeVisible();
     expect(screen.getByRole("button")).toBe(opener);
     expect(opener).toHaveFocus();
+  });
+});
+
+describe("InlineEditableProfileField with suggestions, when a save is refused or a newer layer is on top", () => {
+  // Refuses an exclamation mark, which a list can be open for, unlike text over the limit.
+  const zNoShouting = z
+    .string()
+    .nullable()
+    .refine((text) => !text?.includes("!"));
+
+  /** A list, and in its place a later layer as a toast puts over the page. */
+  function Page({ notice = false }: { notice?: boolean }) {
+    return (
+      <>
+        <InlineEditableProfileField
+          label="Affiliation"
+          value="KNUST"
+          emptyValue="Add your affiliation"
+          schema={zNoShouting}
+          maxLength={200}
+          onSave={vi.fn().mockResolvedValue(undefined)}
+          suggestions={(editor) => (
+            <PopoverContent
+              onOpenAutoFocus={(event) => event.preventDefault()}
+              onEscapeKeyDown={editor.onEscapeKeyDown}
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              <button type="button" onClick={editor.save}>
+                keep
+              </button>
+            </PopoverContent>
+          )}
+        />
+        <Popover open={notice}>
+          <PopoverAnchor />
+          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+            notice
+          </PopoverContent>
+        </Popover>
+      </>
+    );
+  }
+
+  const box = () => screen.getByRole("combobox");
+
+  it.each([
+    ["Enter", true, (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Enter}")],
+    [
+      "the list's own save",
+      true,
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("button", { name: "keep" })),
+    ],
+    [
+      "the tick",
+      false,
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("button", { name: "settings.save" })),
+    ],
+  ])(
+    "closes the list when the field refuses a save through %s, keeping the text",
+    async (_, keepsFocus, saveWith) => {
+      const user = userEvent.setup();
+      render(<Page />);
+      await user.click(screen.getByRole("button", { name: /KNUST/ }));
+      await user.type(box(), "!");
+      expect(screen.getByRole("button", { name: "keep" })).toBeVisible();
+
+      await saveWith(user);
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "keep" })).toBeNull());
+      expect(box()).toHaveValue("KNUST!");
+      expect(box()).toHaveAttribute("aria-invalid", "true");
+      // A click on the tick takes the focus, as on any button.
+      if (keepsFocus) expect(box()).toHaveFocus();
+    },
+  );
+
+  it("closes the list on the first Escape and the editor on the second, with a newer layer on top", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Page />);
+    await user.click(screen.getByRole("button", { name: /KNUST/ }));
+    await user.type(box(), " Kumasi");
+    expect(screen.getByRole("button", { name: "keep" })).toBeVisible();
+    rerender(<Page notice />);
+    expect(screen.getByText("notice")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "keep" })).toBeNull());
+    expect(box()).toHaveValue("KNUST Kumasi");
+    expect(box()).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

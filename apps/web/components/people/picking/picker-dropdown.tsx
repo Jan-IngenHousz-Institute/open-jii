@@ -1,7 +1,6 @@
 "use client";
 
 import { Building2, Users } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useCallback } from "react";
 
@@ -12,6 +11,7 @@ import { PopoverContent } from "@repo/ui/components/popover";
 import { cn, cva } from "@repo/ui/lib/utils";
 
 import { NameLine, PersonIdentity } from "../person-identity";
+import { PickerIconCircle } from "./picker-icon-circle";
 import type { PickerRow } from "./picking-rule";
 import type { SearchStatus } from "./use-people-search";
 
@@ -195,38 +195,6 @@ export function PickerDropdown<V>({
   );
 }
 
-/** A row for something other than a search result, such as what was typed. */
-export function PickerExtraRow({
-  icon,
-  title,
-  detail,
-  onClick,
-  disabled,
-}: {
-  icon: LucideIcon;
-  title: string;
-  detail: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      disabled={disabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left"
-    >
-      <IconCircle icon={icon} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{title}</div>
-        <div className="text-muted-foreground text-xs">{detail}</div>
-      </div>
-    </Button>
-  );
-}
-
 function RowBody<V>({ row }: { row: PickerRow<V> }) {
   const badges =
     row.badges.length > 0 &&
@@ -249,7 +217,7 @@ function RowBody<V>({ row }: { row: PickerRow<V> }) {
 
   return (
     <>
-      <IconCircle icon={row.kind === "team" ? Users : Building2} />
+      <PickerIconCircle icon={row.kind === "team" ? Users : Building2} />
       <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
         <NameLine badges={badges}>
           <span className="min-w-0 break-words text-sm font-medium">{row.label}</span>
@@ -260,14 +228,6 @@ function RowBody<V>({ row }: { row: PickerRow<V> }) {
         {reason}
       </div>
     </>
-  );
-}
-
-function IconCircle({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full border">
-      <Icon className="text-muted-foreground h-4 w-4" />
-    </div>
   );
 }
 

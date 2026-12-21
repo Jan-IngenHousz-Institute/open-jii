@@ -10,7 +10,8 @@ import { Input } from "@repo/ui/components/input";
 import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 import { cn } from "@repo/ui/lib/utils";
 
-import { PickerDropdown, PickerExtraRow } from "./picker-dropdown";
+import { PickerDropdown } from "./picker-dropdown";
+import { PickerExtraRow } from "./picker-extra-row";
 import type { EmailInviteReason, PickerRow } from "./picking-rule";
 import type { SearchStatus } from "./use-people-search";
 

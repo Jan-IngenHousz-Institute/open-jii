@@ -420,6 +420,43 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     expect(rendered.profileSave.callCount).toBe(0);
   });
 
+  it("past the limit asks ROR nothing and claims nothing saves; Enter shows why with the list closed", async () => {
+    const searched = offer();
+    const rendered = await renderField();
+    await openAndType(rendered, "kwame nkr");
+    await within(dropdown()).findAllByRole("option", {}, FIND);
+    const before = searched.callCount;
+
+    await rendered.user.clear(box(rendered));
+    await rendered.user.paste("x".repeat(201));
+    await new Promise((resolve) => setTimeout(resolve, 700));
+
+    expect(searched.callCount).toBe(before);
+    expect(screen.queryByRole("dialog", { name: SUGGESTIONS })).toBeNull();
+    expect(rendered.field.queryByText(USE_TYPED, { exact: false })).toBeNull();
+    expect(rendered.field.queryByText(UNAVAILABLE)).toBeNull();
+    expect(
+      rendered.field.queryByText("settings.ProfileInformationCard.affiliationHelp"),
+    ).toBeNull();
+    expect(box(rendered)).toHaveAttribute("aria-expanded", "false");
+
+    await rendered.user.keyboard("{Enter}");
+
+    expect(rendered.field.getByText(/^settings\.ProfileInformationCard\.tooLong/)).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: SUGGESTIONS })).toBeNull();
+    expect(box(rendered)).toHaveAttribute("aria-invalid", "true");
+    expect(box(rendered)).toHaveFocus();
+    expect(rendered.profileSave.callCount).toBe(0);
+
+    await rendered.user.keyboard("{Backspace}");
+
+    await waitFor(() => expect(searched.callCount).toBe(before + 1));
+    expect(await within(dropdown()).findAllByRole("option", {}, FIND)).toHaveLength(2);
+    expect(
+      rendered.field.getByText("settings.ProfileInformationCard.affiliationHelp"),
+    ).toBeVisible();
+  });
+
   it("closes on unchanged text with no request, and offers no typed row for it", async () => {
     offer([KNUST]);
     const rendered = await renderField();
@@ -759,6 +796,7 @@ describe("<ProfileAffiliationSuggestions /> in the profile card", () => {
     });
 
     it("clears the highlight with Escape, and Arrow Down opens the list again with none", async () => {
+      // The suite mocks the toast, whose layer took this Escape in a browser; the field's test stands a layer in.
       const rendered = await typeWithKeys();
 
       await rendered.user.keyboard("{ArrowDown}{Escape}");
