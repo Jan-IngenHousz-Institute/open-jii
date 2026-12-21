@@ -1,8 +1,9 @@
 // Follows the MultispeQ firmware at ea1f8c5: the idle loop and command intake in src/loop.cpp,
 // Serial_Input_Chars() in src/serial.cpp, the console commands in src/do_command_DMK.h and
 // src/loop-switch-jz.h, and the identity in src/loop.cpp's get_set_device_info() with the
-// build's values in src/defines.h.
-import type { LedPanel } from "./bench-model.ts";
+// build's values in src/defines.h. The memory print is print_calibrations() and the SPAD
+// protocols are do_protocol(), perform_auto_blank() and perform_absorbance(), all in src/loop.cpp.
+import type { ChlorophyllCards, LedPanel } from "./bench-model.ts";
 import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";
 
 const DEVICE_NAME = "MultispeQ";
@@ -48,8 +49,55 @@ const COMMAND_MAX_CHARS = 49;
 const ARGUMENT_MAX_CHARS = 24;
 /** A command not ended by "+" ends once this long passes without a character other than CR or LF. */
 const COMMAND_TIMEOUT_MS = 500;
-/** ledDac reads the LED and the level, each up to a "+", and waits for them as long as it takes. */
-const LED_DAC_ARGUMENTS = 2;
+/** NUM_CALIBRATIONS: the slots setCalTime stamps and the memory print lists, before a closing 0. */
+const CALIBRATION_SLOTS = 7;
+
+/**
+ * What print_calibrations() prints of the EEPROM the bench does not model, in its order and
+ * number formats: placeholders for a configured unit, as the build's compile time is unknown.
+ */
+const MEMORY_BEFORE_CAL_TIMES = `"firmware":${DEVICE_FIRMWARE},"compiled":["Sep  7 2026","10:00:00"],`;
+const MEMORY_BEFORE_SPAD =
+  `"mag_address":14,"max_PAR":[${Array<number>(10).fill(2000).join(",")}],` +
+  '"light_slope_all":[1.000],"light_slope_r":[0.000],"light_slope_g":[0.000],' +
+  '"light_slope_b":[0.000],"light_yint":[0.000],"thickness_a":0.000,"thickness_b":0.000,' +
+  '"thickness_c":0.000,"mag_orientation":0.0,"open_position":0.000,"closed_position":0.000,';
+const MEMORY_AFTER_SPAD =
+  '"blink_mode":1,"pilot_blink":1,"status_blink":1,"shutdown_time (s)":300,"usb_on":1,' +
+  `"pix_pin":14,"par_map":[${Array<string>(10).fill("[0,0,0,0,0,0,0]").join(",")}],` +
+  '"detector_offsets":[0.0000,0.0000,0.0000,0.0000],"par_tweak":1.000';
+
+/**
+ * What the bench unit holds before a SPAD calibration, standing in for an earlier one. An erased
+ * EEPROM holds NaN, and the spad protocol then prints nan, which no JSON parser takes.
+ */
+const SPAD_BEFORE_CALIBRATION = { scale: 70, offset: 0, yint: 0 };
+
+/** The setters that store one SPAD coefficient each, silently. */
+const SPAD_SETTERS = new Map<string, keyof typeof SPAD_BEFORE_CALIBRATION>([
+  ["set_spad_scale", "scale"],
+  ["set_spad_offset", "offset"],
+  ["set_spad_yint", "yint"],
+]);
+
+/** lambda_names for DEVICE_TYPE 2 and DEVICE_VERSION_NUMBER 2, by LED number from 1. */
+const LAMBDA_NAMES = [530, 655, 590, 448, 950, 950, 655, 850, 730, 810];
+
+/** The auto_blank indexes the spad key measures absorbance at: the red and NIR clamp LEDs. */
+const SPAD_BLANK_INDEXES = [2, 6];
+const RED_LED = 2;
+const NIR_LED = 6;
+
+/** perform_auto_blank() steps the LED up by this, then by FINE_STEP once past the target. */
+const COARSE_STEP = 1.25;
+const FINE_STEP = 1.07;
+const MAX_STEPS = 60;
+const MAX_DAC = 4095;
+/** A blank read above this is taken again at nine tenths of the setting, up to ten times. */
+const BLANK_CEILING = 60_000;
+
+/** The keys a protocol in a set may carry here; anything else fails loudly. */
+const PROTOCOL_KEYS = new Set(["label", "auto_blank", "spad", "protocol_repeats"]);
 
 /** The numeric commands the firmware's switch knows besides 1000 (hello) and 1007 (device_info). */
 const KNOWN_CODES = new Set([1008, 1027, 1031, 1053, 1078, 2007, 4048]);
@@ -114,7 +162,6 @@ const KNOWN_COMMANDS = new Set([
   "par_tweak",
   "print_color_cal",
   "print_date",
-  "print_memory",
   "print_spad_cal",
   "print_thickness_standards",
   "pulse",
@@ -135,7 +182,6 @@ const KNOWN_COMMANDS = new Set([
   "scan_i2c",
   "send_radio",
   "setCalOK",
-  "setCalTime",
   "setOcpD",
   "set_blink_mode",
   "set_blink_status",
@@ -162,9 +208,6 @@ const KNOWN_COMMANDS = new Set([
   "set_qpar",
   "set_ref_trace",
   "set_shutdown_time",
-  "set_spad_offset",
-  "set_spad_scale",
-  "set_spad_yint",
   "set_thickness",
   "set_updated",
   "set_user_defined",
@@ -211,7 +254,25 @@ export interface MultispeqIdentity {
 type Intake =
   | { kind: "idle" }
   | { kind: "command"; text: string }
-  | { kind: "argument"; text: string; taken: string[] };
+  | {
+      kind: "argument";
+      text: string;
+      taken: string[];
+      wants: number;
+      then: (taken: string[]) => ReplySegment[];
+    }
+  | { kind: "protocol"; text: string };
+
+/** One `[index, light, detector, pulse size, target]` entry of an auto_blank list. */
+type AutoBlankEntry = [number, number, number, number, number];
+
+/** What auto_blank stores per index for the protocols after it, as the EEPROM keeps it. */
+interface Blank {
+  light: number;
+  detector: number;
+  gain: number;
+  amplitude: number;
+}
 
 /** `isprint()`: the printable ASCII range. */
 const isPrintable = (c: string): boolean => c >= " " && c <= "~";
@@ -223,14 +284,68 @@ function argumentInt(text: string): number {
   return Number.isNaN(parsed) ? 0 : Math.trunc(parsed);
 }
 
+/** Serial_Input_Double() stored in a float: an empty argument is NaN, other text is strtod's. */
+function argumentFloat(text: string): number {
+  if (text === "") {
+    return Number.NaN;
+  }
+  const parsed = Number.parseFloat(text);
+  return Math.fround(Number.isNaN(parsed) ? 0 : parsed);
+}
+
+/** Serial_Print(float, places): dtostrf, which prints NaN as nan. */
+function printFloat(value: number, places: number): string {
+  return Number.isNaN(value) ? "nan" : value.toFixed(places);
+}
+
+/** rn(): the memory print and the spad array show NaN as -1. */
+function printStored(value: number, places: number): string {
+  return printFloat(Number.isNaN(value) ? -1 : value, places);
+}
+
+/** perform_absorbance() prints a NaN reading as the integer -1. */
+function printReading(value: number, places: number): string {
+  return Number.isNaN(value) ? "-1" : value.toFixed(places);
+}
+
+/** crc32_byte() over every byte printed since the command started, in uppercase hex. */
+function crc32Hex(text: string): string {
+  let crc = 0xffffffff;
+  for (const byte of new TextEncoder().encode(text)) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (~crc >>> 0).toString(16).toUpperCase().padStart(8, "0");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isAutoBlankEntry(value: unknown): value is AutoBlankEntry {
+  return (
+    Array.isArray(value) &&
+    value.length === 5 &&
+    value.every((part) => typeof part === "number" && Number.isFinite(part))
+  );
+}
+
 /** A MultispeQ's console on USB, driving LEDs that shine on the bench. */
 export class MultispeqConsole implements SimulatedUnit {
   private intake: Intake = { kind: "idle" };
+  private readonly spad = { ...SPAD_BEFORE_CALIBRATION };
+  private readonly calTimes = Array<number>(CALIBRATION_SLOTS).fill(0);
+  private readonly blanks = new Map<number, Blank>();
+  private runIndex = 0;
 
+  /** `cards` is what sits in the clamp; a unit without them runs no protocol. */
   constructor(
     readonly id: string,
     private readonly leds: LedPanel,
     private readonly identity: MultispeqIdentity,
+    private readonly cards?: ChlorophyllCards,
   ) {}
 
   receive(text: string): ReplySegment[] {
@@ -254,13 +369,20 @@ export class MultispeqConsole implements SimulatedUnit {
 
   private take(c: string): ReplySegment[] {
     if (this.intake.kind === "idle") {
-      if (c === "[") {
-        throw new Error("The simulated MultispeQ does not run measurement protocols yet");
-      }
-      this.intake = { kind: "command", text: "" };
+      this.intake = c === "[" ? { kind: "protocol", text: "" } : { kind: "command", text: "" };
     }
 
     const isLineEnd = c === "\r" || c === "\n";
+    if (this.intake.kind === "protocol") {
+      if (!isLineEnd) {
+        this.intake.text += c;
+        return [];
+      }
+      const protocol = this.intake.text;
+      this.intake = { kind: "idle" };
+      return this.runProtocol(protocol);
+    }
+
     if (this.intake.kind === "command") {
       if (c === "+") {
         const command = this.intake.text;
@@ -289,11 +411,17 @@ export class MultispeqConsole implements SimulatedUnit {
       }
     }
 
-    if (this.intake.taken.length === LED_DAC_ARGUMENTS) {
-      const [led, level] = this.intake.taken;
+    if (this.intake.taken.length === this.intake.wants) {
+      const { taken, then } = this.intake;
       this.intake = { kind: "idle" };
-      this.leds.drive(argumentInt(led), argumentInt(level));
+      return then(taken);
     }
+    return [];
+  }
+
+  /** Reads `wants` arguments, each up to a "+", waiting for them as long as it takes. */
+  private readArguments(wants: number, then: (taken: string[]) => ReplySegment[]): ReplySegment[] {
+    this.intake = { kind: "argument", text: "", taken: [], wants, then };
     return [];
   }
 
@@ -315,8 +443,23 @@ export class MultispeqConsole implements SimulatedUnit {
       return this.print(this.deviceInfo());
     }
     if (choose === "ledDac") {
-      this.intake = { kind: "argument", text: "", taken: [] };
-      return [];
+      return this.readArguments(2, ([led = "", level = ""]) => {
+        this.leds.drive(argumentInt(led), argumentInt(level));
+        return [];
+      });
+    }
+    const spadKey = SPAD_SETTERS.get(choose);
+    if (spadKey !== undefined) {
+      return this.readArguments(1, ([value = ""]) => {
+        this.spad[spadKey] = argumentFloat(value);
+        return [];
+      });
+    }
+    if (choose === "setCalTime") {
+      return this.readArguments(1, ([slot = ""]) => this.setCalTime(argumentInt(slot)));
+    }
+    if (choose === "print_memory") {
+      return this.print(this.memory());
     }
 
     const isKnown = code === undefined ? KNOWN_COMMANDS.has(choose) : KNOWN_CODES.has(code);
@@ -332,12 +475,174 @@ export class MultispeqConsole implements SimulatedUnit {
 
   /** get_set_device_info(0): a unit whose update flag is not 10. It ends on the brace, with no newline. */
   private deviceInfo(): string {
+    return (
+      `${this.printId()}"device_battery":${this.identity.batteryPercent},"device_firmware":${DEVICE_FIRMWARE}` +
+      `,"configuration":${JSON.stringify(CONFIGURATION)},"settings":${SETTINGS_PLACEHOLDER}}`
+    );
+  }
+
+  /** print_id(): the JSON's opening, up to and including the comma after the id. */
+  private printId(): string {
     const id = (this.identity.deviceId >>> 0).toString(16).padStart(8, "0");
     const deviceId = [0, 2, 4, 6].map((start) => id.slice(start, start + 2)).join(":");
+    return `{"device_name":"${DEVICE_NAME}","device_version":"${DEVICE_VERSION}","device_id":"${deviceId}",`;
+  }
+
+  /** setCalTimes(): stamps a slot with the clock's seconds, and says error for a slot it lacks. */
+  private setCalTime(slot: number): ReplySegment[] {
+    const isSlot = slot >= 0 && slot < CALIBRATION_SLOTS;
+    if (!isSlot) {
+      return this.print("error");
+    }
+    this.calTimes[slot] = Math.floor(Date.now() / 1000);
+    return [];
+  }
+
+  /** print_calibrations(false): it ends on the brace, with no newline and no CRC. */
+  private memory(): string {
     return (
-      `{"device_name":"${DEVICE_NAME}","device_version":"${DEVICE_VERSION}","device_id":"${deviceId}",` +
-      `"device_battery":${this.identity.batteryPercent},"device_firmware":${DEVICE_FIRMWARE}` +
-      `,"configuration":${JSON.stringify(CONFIGURATION)},"settings":${SETTINGS_PLACEHOLDER}}`
+      `${this.printId()}${MEMORY_BEFORE_CAL_TIMES}"calTimes":[${this.calTimes.join(",")},0],` +
+      `${MEMORY_BEFORE_SPAD}"spad_scale":${printStored(this.spad.scale, 3)},` +
+      `"spad_offset":${printStored(this.spad.offset, 3)},"spad_yint":${printStored(this.spad.yint, 3)},` +
+      `${MEMORY_AFTER_SPAD}}`
+    );
+  }
+
+  /**
+   * do_protocol() for a list holding one protocol set, each protocol run in turn against the
+   * panel in the clamp. The reply closes on a CRC and a newline.
+   */
+  private runProtocol(received: string): ReplySegment[] {
+    const protocols = this.protocolSet(received);
+    this.runIndex += 1;
+
+    const set = protocols.map((protocol) => this.runOne(protocol)).join(",");
+    const reply =
+      `${this.printId()}"device_battery":${this.identity.batteryPercent},"device_firmware":${DEVICE_FIRMWARE},` +
+      `"sample":[{"ri":[${this.runIndex},0],"protocol_id":"","set": [${set}]}]}`;
+    return this.print(`${reply}${crc32Hex(reply)}\n`);
+  }
+
+  private protocolSet(received: string): Record<string, unknown>[] {
+    const parsed: unknown = JSON.parse(received);
+    const set: unknown = Array.isArray(parsed) && parsed.length === 1 ? parsed.at(0) : undefined;
+    const protocols = isRecord(set) ? set._protocol_set_ : undefined;
+    if (!Array.isArray(protocols) || !protocols.every(isRecord)) {
+      throw new Error(
+        `The simulated MultispeQ runs only a list of one protocol set, not ${received}`,
+      );
+    }
+    return protocols;
+  }
+
+  /** One protocol of the set: its label, then auto_blank or the spad measurement, then no raw data. */
+  private runOne(protocol: Record<string, unknown>): string {
+    const unknownKey = Object.keys(protocol).find((key) => !PROTOCOL_KEYS.has(key));
+    if (unknownKey !== undefined) {
+      throw new Error(`The simulated MultispeQ does not run a protocol with "${unknownKey}" yet`);
+    }
+
+    const label = typeof protocol.label === "string" ? `"label":"${protocol.label}",` : "";
+    const autoBlank = protocol.auto_blank === undefined ? "" : this.autoBlank(protocol.auto_blank);
+    const spad = protocol.spad === undefined ? "" : this.measureSpad();
+    return `{${label}${autoBlank}${spad}"data_raw":[]}`;
+  }
+
+  private clampedCards(): ChlorophyllCards {
+    if (this.cards === undefined) {
+      throw new Error("The simulated MultispeQ has no chlorophyll cards to measure");
+    }
+    return this.cards;
+  }
+
+  /** perform_auto_blank() with its blank flag set: finds each LED's setting and stores the blank. */
+  private autoBlank(entries: unknown): string {
+    if (!Array.isArray(entries) || !entries.every(isAutoBlankEntry)) {
+      throw new Error(
+        "The simulated MultispeQ takes auto_blank as [index, light, detector, pulse size, target] lists",
+      );
+    }
+
+    const cards = this.clampedCards();
+    // Declared once for the whole list and never reset, so every LED after the first starts fine.
+    let step = COARSE_STEP;
+    const printed = entries.map(([index, light, detector, pulseSize, target]) => {
+      const read = (setting: number) => cards.counts(light, Math.trunc(setting));
+
+      let setting = 1;
+      for (let attempt = 0; attempt < MAX_STEPS; attempt++) {
+        const previous = setting;
+        setting *= step;
+        if (setting <= previous + 2) {
+          setting += 3;
+        }
+        if (setting > MAX_DAC) {
+          setting = MAX_DAC;
+          break;
+        }
+        if (read(setting) > target) {
+          break;
+        }
+      }
+
+      setting /= step;
+      step = FINE_STEP;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        setting *= step;
+        if (read(setting) > target) {
+          break;
+        }
+      }
+
+      let gain = Math.trunc(-setting / step);
+      for (let attempt = 0; attempt < 10 && read(-gain) > BLANK_CEILING; attempt++) {
+        gain = Math.trunc(gain * 0.9);
+      }
+
+      const amplitude = Math.fround(read(-gain));
+      this.blanks.set(index, { light, detector, gain, amplitude });
+      return `[${index},${light},${detector},${pulseSize},${gain},${amplitude.toFixed(0)}]`;
+    });
+    return `"auto_blank":[${printed.join(",")}],`;
+  }
+
+  /** perform_absorbance() for the spad key: the red and NIR LEDs against their blanks, then SPAD. */
+  private measureSpad(): string {
+    const cards = this.clampedCards();
+    let red = 0;
+    let nir = 0;
+
+    const printed = SPAD_BLANK_INDEXES.map((index) => {
+      const blank = this.blanks.get(index);
+      if (blank === undefined) {
+        throw new Error(
+          `The simulated MultispeQ has no blank at index ${index}; run auto_blank first`,
+        );
+      }
+
+      const sample = Math.fround(cards.counts(blank.light, -blank.gain));
+      const offset = blank.light === RED_LED ? this.spad.offset : 0;
+      const isMeasurable = blank.amplitude - offset > 0 && sample - offset > 0;
+      const absorbance = isMeasurable
+        ? Math.fround(Math.log10(blank.amplitude - offset) - Math.log10(sample - offset))
+        : -9999;
+      if (blank.light === RED_LED) {
+        red = absorbance;
+      } else if (blank.light === NIR_LED) {
+        nir = absorbance;
+      }
+
+      const wavelength = LAMBDA_NAMES[blank.light - 1] ?? 0;
+      return (
+        `[${printReading(sample, 2)},${printReading(blank.amplitude, 2)},${printReading(offset, 2)},` +
+        `${printReading(absorbance, 6)},${blank.light},${blank.detector},${wavelength}]`
+      );
+    });
+
+    const spad = Math.fround((red - nir) * this.spad.scale + this.spad.yint);
+    return (
+      `"absorbance":[${printed.join(",")}],"spad":[${printFloat(spad, 3)},` +
+      `${printStored(this.spad.scale, 3)},${printStored(this.spad.offset, 3)},${printStored(this.spad.yint, 3)}],`
     );
   }
 }

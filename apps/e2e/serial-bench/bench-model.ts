@@ -66,6 +66,15 @@ export class BenchModel {
     return new LedPanel(truths, relativeNoise, () => this.gaussian());
   }
 
+  /** A set of SPAD cards to clamp in a MultispeQ, read through the unit's clamp LEDs. */
+  chlorophyllCards(
+    panels: ReadonlyMap<number, number>,
+    truth: SpadTruth,
+    relativeNoise = 1e-4,
+  ): ChlorophyllCards {
+    return new ChlorophyllCards(panels, truth, relativeNoise, () => this.gaussian());
+  }
+
   /** Basic counts per band for a sensor, before the chip quantises them. */
   basicCountsFor(truth: MiniParTruth, relativeNoise: number): number[] {
     const parRaw = (this.par - truth.intercept) / truth.slope;
@@ -150,5 +159,76 @@ export class LedPanel {
       }
     }
     return total;
+  }
+}
+
+/**
+ * How a MultispeQ reads chlorophyll cards, which a SPAD calibration has to recover: SPAD is
+ * `scale` times the 655 nm absorbance beyond the 950 nm one, measured from where the gain was set.
+ */
+export interface SpadTruth {
+  /** What the 655 nm detector reads in the dark, which the fit searches for as the offset. */
+  offset: number;
+  scale: number;
+}
+
+const NIR_ABSORBANCE_PER_SPAD = 0.002;
+
+/** One clamp LED through the cards: its counts per DAC step through a clear panel, its dark reading, and the absorbance each SPAD adds. */
+interface CardLed {
+  countsPerStep: number;
+  dark: (truth: SpadTruth) => number;
+  absorbancePerSpad: (truth: SpadTruth) => number;
+}
+
+/** The clamp LEDs the SPAD protocols light, by LED number. */
+const CARD_LEDS = new Map<number, CardLed>([
+  // 655 nm, which SPAD is read from.
+  [
+    2,
+    {
+      countsPerStep: 20,
+      dark: (truth) => truth.offset,
+      absorbancePerSpad: (truth) => 1 / truth.scale + NIR_ABSORBANCE_PER_SPAD,
+    },
+  ],
+  // 590 nm, which the gain step sets and no SPAD reading uses.
+  [3, { countsPerStep: 14, dark: () => 0, absorbancePerSpad: () => 0.004 }],
+  // 950 nm, the reference the red absorbance is taken beyond.
+  [6, { countsPerStep: 24, dark: () => 0, absorbancePerSpad: () => NIR_ABSORBANCE_PER_SPAD }],
+]);
+
+/** Printed cards whose panels each carry a known SPAD value; one panel at a time sits in the clamp. */
+export class ChlorophyllCards {
+  private clampedSpad: number | undefined;
+
+  constructor(
+    readonly panels: ReadonlyMap<number, number>,
+    readonly truth: SpadTruth,
+    private readonly relativeNoise: number,
+    private readonly gaussian: () => number,
+  ) {}
+
+  clamp(panel: number): void {
+    const spad = this.panels.get(panel);
+    if (spad === undefined) {
+      throw new Error(`The cards have no panel ${panel}`);
+    }
+    this.clampedSpad = spad;
+  }
+
+  /** What the detector reads of one clamp LED at a DAC step, through the panel in the clamp. */
+  counts(led: number, step: number): number {
+    const cardLed = CARD_LEDS.get(led);
+    if (cardLed === undefined) {
+      throw new Error(`The cards are not modelled under LED ${led}`);
+    }
+    if (this.clampedSpad === undefined) {
+      throw new Error("No card panel is in the clamp");
+    }
+
+    const transmitted = 10 ** -(this.clampedSpad * cardLed.absorbancePerSpad(this.truth));
+    const light = step * cardLed.countsPerStep * transmitted;
+    return cardLed.dark(this.truth) + light * (1 + this.relativeNoise * this.gaussian());
   }
 }
