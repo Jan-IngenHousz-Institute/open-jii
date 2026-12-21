@@ -75,6 +75,7 @@
         "overview": "Overzicht",
         "credentials": "Inloggegevens",
         "onboarding": "Onboarding",
+        "bench": "Werkbank",
         "collaborators": "Medewerkers",
         "lineage": "Herkomst",
         "monitoring": "Monitoring",
@@ -788,7 +789,45 @@
       "showAll": "Nog {{count}} groepen tonen",
       "showFewer": "Minder groepen tonen",
       "searchPlaceholder": "Groepen zoeken",
-      "searchNoMatches": "Geen groepen voldoen aan de zoekopdracht."
+      "searchNoMatches": "Geen groepen voldoen aan de zoekopdracht.",
+      "bench": {
+        "title": "Werkbank",
+        "description": "Verbind de apparaten van de groep een voor een met deze computer en koppel elk exemplaar aan zijn lid.",
+        "connect": "Apparaat verbinden",
+        "connectBle": "Verbinden via Bluetooth Low Energy",
+        "reconnect": "Bekende apparaten opnieuw verbinden",
+        "pickFailed": "De browser kon zijn lijst met apparaten niet openen.",
+        "membersTitle": "Leden",
+        "membersDescription": "Elk apparaat in de groep, en of zijn exemplaar met deze computer is verbonden.",
+        "membersOnComputer": "{{count}} van {{total}} op deze computer",
+        "onComputer": "Op deze computer",
+        "notOnComputer": "Niet op deze computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Niet gekoppelde exemplaren",
+        "unitsDescription": "Exemplaren op deze computer die nog bij geen enkel lid horen.",
+        "unitsEmpty": "Elk exemplaar op deze computer is aan een lid gekoppeld.",
+        "unit": {
+          "fromDevice": "Gemeld door het apparaat:",
+          "identifying": "Het exemplaar op deze poort wordt herkend.",
+          "failed": "Deze poort kon niet worden geopend.",
+          "noSerial": "Dit exemplaar meldt geen serienummer en wordt dus aan geen lid gekoppeld.",
+          "duplicate": "Een ander exemplaar op deze computer meldt al {{serial}}, dus dit exemplaar wordt niet gekoppeld.",
+          "fits_one": "De vier bytes {{reported}} passen bij dit apparaat. Bevestig dat het dit exemplaar is.",
+          "fits_other": "De vier bytes {{reported}} passen bij {{count}} apparaten. Kies welk apparaat dit exemplaar is.",
+          "confirm": "Bevestigen",
+          "outsideGroup": "Dit exemplaar is {{name}}, dat niet in deze groep zit.",
+          "addToGroup": "Aan groep toevoegen",
+          "addFailed": "Het apparaat kon niet aan de groep worden toegevoegd.",
+          "unregistered": "Niemand heeft een apparaat met serienummer {{serial}} geregistreerd.",
+          "unregisteredPart": "Geen apparaat dat u kunt zien past bij de vier bytes {{reported}}. Registreer het met zijn volledige Bluetooth-adres.",
+          "register": "Registreren in deze groep",
+          "uncomparable": "Er is geen apparaat geregistreerd als {{serial}}, maar dit exemplaar kan een MiniPAR zijn die onder een getypt serienummer is geregistreerd. Zoek hem op de pagina Apparaten voordat u hem opnieuw registreert.",
+          "checking": "Het platform wordt gevraagd welk apparaat dit is."
+        }
+      }
     },
     "calibration": {
       "title": "Kalibratie",

@@ -75,6 +75,7 @@
         "overview": "Übersicht",
         "credentials": "Anmeldedaten",
         "onboarding": "Einrichtung",
+        "bench": "Werkbank",
         "collaborators": "Mitwirkende",
         "lineage": "Herkunft",
         "monitoring": "Überwachung",
@@ -788,7 +789,45 @@
       "showAll": "{{count}} weitere Gruppen anzeigen",
       "showFewer": "Weniger Gruppen anzeigen",
       "searchPlaceholder": "Gruppen durchsuchen",
-      "searchNoMatches": "Keine Gruppen entsprechen der Suche."
+      "searchNoMatches": "Keine Gruppen entsprechen der Suche.",
+      "bench": {
+        "title": "Werkbank",
+        "description": "Verbinden Sie die Geräte der Gruppe nacheinander mit diesem Computer und ordnen Sie jedes Exemplar seinem Mitglied zu.",
+        "connect": "Gerät verbinden",
+        "connectBle": "Über Bluetooth Low Energy verbinden",
+        "reconnect": "Bekannte Geräte erneut verbinden",
+        "pickFailed": "Der Browser konnte seine Geräteliste nicht öffnen.",
+        "membersTitle": "Mitglieder",
+        "membersDescription": "Jedes Gerät der Gruppe, und ob sein Exemplar mit diesem Computer verbunden ist.",
+        "membersOnComputer": "{{count}} von {{total}} an diesem Computer",
+        "onComputer": "An diesem Computer",
+        "notOnComputer": "Nicht an diesem Computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Nicht zugeordnete Exemplare",
+        "unitsDescription": "Exemplare an diesem Computer, die noch keinem Mitglied entsprechen.",
+        "unitsEmpty": "Jedes Exemplar an diesem Computer ist einem Mitglied zugeordnet.",
+        "unit": {
+          "fromDevice": "Vom Gerät gemeldet:",
+          "identifying": "Das Exemplar an diesem Anschluss wird erkannt.",
+          "failed": "Dieser Anschluss konnte nicht geöffnet werden.",
+          "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet.",
+          "duplicate": "Ein anderes Exemplar an diesem Computer meldet bereits {{serial}}, daher wird dieses nicht zugeordnet.",
+          "fits_one": "Die vier Bytes {{reported}} passen zu diesem Gerät. Bestätigen Sie, dass es dieses Exemplar ist.",
+          "fits_other": "Die vier Bytes {{reported}} passen zu {{count}} Geräten. Wählen Sie das Gerät, das dieses Exemplar ist.",
+          "confirm": "Bestätigen",
+          "outsideGroup": "Dieses Exemplar ist {{name}}, das nicht in dieser Gruppe ist.",
+          "addToGroup": "Zur Gruppe hinzufügen",
+          "addFailed": "Das Gerät konnte nicht zur Gruppe hinzugefügt werden.",
+          "unregistered": "Niemand hat ein Gerät mit der Seriennummer {{serial}} registriert.",
+          "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
+          "register": "In dieser Gruppe registrieren",
+          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann ein MiniPAR sein, der unter einer eingetippten Seriennummer registriert ist. Suchen Sie ihn auf der Seite Geräte, bevor Sie ihn erneut registrieren.",
+          "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
+        }
+      }
     },
     "calibration": {
       "title": "Kalibrierung",

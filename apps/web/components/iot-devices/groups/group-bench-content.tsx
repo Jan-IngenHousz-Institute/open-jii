@@ -1,0 +1,205 @@
+"use client";
+
+import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
+import { useIotDeviceGroup } from "@/hooks/iot/useIotDeviceGroup/useIotDeviceGroup";
+import { useIotDeviceGroupMembers } from "@/hooks/iot/useIotDeviceGroupMembers/useIotDeviceGroupMembers";
+import { useIotGroupConnections } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
+import { useLocale } from "@/hooks/useLocale";
+import { mockDevicesEnabled } from "@/lib/iot/mock-devices";
+import { Bluetooth, Loader2, Plug, RotateCw } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import { useTranslation } from "@repo/i18n";
+import type { SensorFamily } from "@repo/iot";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import { Skeleton } from "@repo/ui/components/skeleton";
+
+import { GroupBenchMemberRow } from "./group-bench-member-row";
+import { belongsToRoster, benchRoster } from "./group-bench-roster";
+import type { BenchUnitStanding } from "./group-bench-roster";
+import { GroupBenchUnitRow } from "./group-bench-unit-row";
+import type { UnmatchedStanding } from "./group-bench-unit-row";
+
+function isUnmatched(standing: BenchUnitStanding): standing is UnmatchedStanding {
+  return standing.match.kind !== "member";
+}
+
+/** The group's members against the units on this computer, for a bench operator who manages it. */
+export function GroupBenchContent() {
+  const { t } = useTranslation("iot");
+  const params = useParams<{ groupId: string }>();
+  const groupId = params.groupId;
+  const router = useRouter();
+  const locale = useLocale();
+
+  const { data: group } = useIotDeviceGroup(groupId);
+  const { data: membersData, isLoading: isLoadingMembers } = useIotDeviceGroupMembers(groupId);
+  const members = membersData ?? [];
+  const bench = useIotGroupConnections();
+  // The member each MultispeQ's four bytes were confirmed as, by unit id.
+  const [confirmed, setConfirmed] = useState<ReadonlyMap<string, string>>(new Map());
+
+  // Gated like the credentials route: the tab strip hides the tab, this covers direct visits.
+  const overviewPath = `/${locale}/platform/devices/groups/${groupId}`;
+  const hasNoSurface = !!group && !group.capabilities.canManage;
+
+  useEffect(() => {
+    if (hasNoSurface) router.replace(overviewPath);
+  }, [hasNoSurface, overviewPath, router]);
+
+  const roster = benchRoster(bench.units, members, confirmed);
+  const unmatched = roster.units.filter(isUnmatched);
+  const onComputerCount = roster.unitByMember.size;
+  // No family but a generic device offers Bluetooth Low Energy.
+  const hasGenericMembers = members.some((member) => member.deviceType === "generic");
+  const isBusy = bench.isPicking;
+
+  function handleConnect() {
+    void bench.connect(mockDevicesEnabled() ? "mock" : "serial");
+  }
+
+  function handleConnectBle() {
+    void bench.connect("bluetooth");
+  }
+
+  function belongs(family: SensorFamily, serial: string | undefined) {
+    return belongsToRoster(members, family, serial);
+  }
+
+  function handleReconnect() {
+    void bench.reconnectKnown(belongs);
+  }
+
+  function matchUnit(unitId: string, deviceId: string) {
+    setConfirmed((previous) => new Map(previous).set(unitId, deviceId));
+  }
+
+  function renderMemberRow(member: IotDeviceGroupMember) {
+    return (
+      <GroupBenchMemberRow
+        key={member.deviceId}
+        member={member}
+        unit={roster.unitByMember.get(member.deviceId)}
+      />
+    );
+  }
+
+  function renderUnitRow(standing: UnmatchedStanding) {
+    return (
+      <GroupBenchUnitRow
+        key={standing.unit.id}
+        standing={standing}
+        groupId={groupId}
+        organizationId={group?.organizationId ?? undefined}
+        onMatched={matchUnit}
+      />
+    );
+  }
+
+  if (!group || hasNoSurface) {
+    return null;
+  }
+
+  if (isLoadingMembers) {
+    return (
+      <div className="max-w-3xl space-y-4">
+        <Skeleton className="h-48 w-full rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <TabBodyHeader
+        title={t("iot.groups.bench.title")}
+        description={t("iot.groups.bench.description")}
+      />
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={handleConnect} disabled={isBusy}>
+          {isBusy ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+          ) : (
+            <Plug className="mr-2 size-4" aria-hidden />
+          )}
+          {t("iot.groups.bench.connect")}
+        </Button>
+        {hasGenericMembers && (
+          <Button type="button" variant="outline" onClick={handleConnectBle} disabled={isBusy}>
+            <Bluetooth className="mr-2 size-4" aria-hidden />
+            {t("iot.groups.bench.connectBle")}
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={handleReconnect} disabled={isBusy}>
+          <RotateCw className="mr-2 size-4" aria-hidden />
+          {t("iot.groups.bench.reconnect")}
+        </Button>
+      </div>
+
+      {bench.pickError !== null && (
+        <p role="alert" className="text-destructive mb-4 text-sm">
+          {t("iot.groups.bench.pickFailed")}
+          <span className="mt-1 block font-mono text-xs">{bench.pickError}</span>
+        </p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Card className="shadow-none">
+          <CardHeader>
+            <CardTitle className="text-base">{t("iot.groups.bench.membersTitle")}</CardTitle>
+            <CardDescription>{t("iot.groups.bench.membersDescription")}</CardDescription>
+            <CardAction>
+              <Badge variant="secondary">
+                {t("iot.groups.bench.membersOnComputer", {
+                  count: onComputerCount,
+                  total: members.length,
+                })}
+              </Badge>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <ul
+              aria-label={t("iot.groups.bench.membersTitle")}
+              className="divide-y rounded-lg border"
+            >
+              {members.map(renderMemberRow)}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <div className="lg:sticky lg:top-20 lg:self-start">
+          <Card className="shadow-none">
+            <CardHeader>
+              <CardTitle className="text-base">{t("iot.groups.bench.unitsTitle")}</CardTitle>
+              <CardDescription>{t("iot.groups.bench.unitsDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {unmatched.length === 0 ? (
+                <p className="text-muted-foreground text-xs">{t("iot.groups.bench.unitsEmpty")}</p>
+              ) : (
+                <ul
+                  aria-label={t("iot.groups.bench.unitsTitle")}
+                  className="divide-y rounded-lg border"
+                >
+                  {unmatched.map(renderUnitRow)}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

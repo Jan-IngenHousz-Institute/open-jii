@@ -43,6 +43,27 @@ describe("DeviceGroupDetailTabs", () => {
     expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
   });
 
+  it("puts Bench right after Onboarding", () => {
+    renderTabs();
+
+    const labels = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(labels.indexOf("iot.devices.detailTabs.bench")).toBe(
+      labels.indexOf("iot.devices.detailTabs.onboarding") + 1,
+    );
+  });
+
+  it("shows Bench to someone who manages the group whatever its families", () => {
+    renderTabs({ holdsCredentials: false });
+
+    expect(screen.getByText("iot.devices.detailTabs.bench")).toBeInTheDocument();
+  });
+
+  it("hides Bench from someone who cannot manage the group", () => {
+    renderTabs({ canManage: false });
+
+    expect(screen.queryByText("iot.devices.detailTabs.bench")).not.toBeInTheDocument();
+  });
+
   it("hides credentials and onboarding when no member's family holds credentials", () => {
     renderTabs({ holdsCredentials: false });
 
