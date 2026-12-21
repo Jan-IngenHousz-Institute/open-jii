@@ -905,6 +905,45 @@
           "register": "In dieser Gruppe registrieren",
           "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann ein MiniPAR sein, der unter einer eingetippten Seriennummer registriert ist. Suchen Sie ihn auf der Seite Geräte, bevor Sie ihn erneut registrieren.",
           "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
+        },
+        "flash": {
+          "actionTitle": "Aktion",
+          "actionDescription": "Führen Sie eine Aktion für die Mitglieder an diesem Computer aus, ein Gerät nach dem anderen.",
+          "actionFlash": "Flashen",
+          "flashHint": "Schreibt das für jede Familie gewählte Release über das Kabel auf jedes Mitglied, startet es neu und prüft die Firmware, die es meldet.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Wählen Sie ein Release für jede Familie unter den Mitgliedern, die Flashen erreicht.",
+          "releasesEmpty": "Kein Mitglied an diesem Computer kann geflasht werden, daher gibt es kein Release zu wählen.",
+          "releaseLabel": "Release für {{productName}}",
+          "releaseNone": "Kein Release, diese Geräte überspringen",
+          "releaseUnflashable": "Kein Release von {{productName}} kann an der Werkbank geflasht werden, daher werden diese Geräte übersprungen.",
+          "releasesLoadError": "Die Releases von {{productName}} konnten nicht geladen werden.",
+          "devicesTitle": "Geräte an diesem Computer",
+          "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Flashen es erreicht.",
+          "devicesEmpty": "Noch kein Mitglied ist an diesem Computer. Verbinden Sie oben ein Gerät.",
+          "reaches": "Flashen erreicht es",
+          "ineligible": {
+            "twoStageUpdater": "Ein MultispeQ wartet auf den zweistufigen Updater seiner Firmware und wird daher hier nicht geflasht.",
+            "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",
+            "notSwitchedOn": "Das Flashen eines {{productName}} an der Werkbank ist noch nicht eingeschaltet.",
+            "readingAccess": "Ihr Zugriff auf dieses Gerät wird geprüft"
+          },
+          "start_one": "{{count}} Gerät flashen",
+          "start_other": "{{count}} Geräte flashen",
+          "stop": "Nach diesem Gerät anhalten",
+          "stopping": "Hält an, sobald dieses Gerät fertig ist",
+          "resultsTitle": "Ergebnisse",
+          "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Flashen läuft. Ohne Lauf sehen Sie den letzten Flash-Vorgang jedes Mitglieds.",
+          "row": {
+            "waiting": "Wartet",
+            "running": "Läuft",
+            "needsPerson": "Braucht eine Person",
+            "succeeded": "Erfolgreich",
+            "skipped": "Übersprungen",
+            "failed": "Fehlgeschlagen",
+            "runs": "Läuft mit {{version}}",
+            "lastFlash": "Letzter Flash-Vorgang von {{version}}, {{when}}"
+          }
         }
       }
     },

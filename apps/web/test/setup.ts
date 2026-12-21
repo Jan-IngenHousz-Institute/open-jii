@@ -230,6 +230,7 @@ vi.mock("@repo/i18n", () => ({
                                     ].join(":")
                                   : (key.startsWith("errors.reason.") ||
                                         key.startsWith("iot.devices.firmware.flashes.") ||
+                                        key.startsWith("iot.groups.bench.flash.") ||
                                         key.startsWith("iot.devices.firmware.flash.") ||
                                         key === "iot.devices.flashUnit.identified" ||
                                         key === "iot.devices.flashUnit.matched" ||

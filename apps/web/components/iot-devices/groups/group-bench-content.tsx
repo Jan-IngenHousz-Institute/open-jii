@@ -25,6 +25,7 @@ import {
 } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
+import { GroupBenchFlash } from "./group-bench-flash";
 import { GroupBenchMemberRow } from "./group-bench-member-row";
 import { belongsToRoster, benchRoster } from "./group-bench-roster";
 import type { BenchUnitStanding } from "./group-bench-roster";
@@ -229,6 +230,8 @@ export function GroupBenchContent() {
           </Card>
         </div>
       </div>
+
+      <GroupBenchFlash members={members} unitByMember={roster.unitByMember} bench={bench} />
     </div>
   );
 }

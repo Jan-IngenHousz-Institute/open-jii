@@ -905,6 +905,45 @@
           "register": "Registreren in deze groep",
           "uncomparable": "Er is geen apparaat geregistreerd als {{serial}}, maar dit exemplaar kan een MiniPAR zijn die onder een getypt serienummer is geregistreerd. Zoek hem op de pagina Apparaten voordat u hem opnieuw registreert.",
           "checking": "Het platform wordt gevraagd welk apparaat dit is."
+        },
+        "flash": {
+          "actionTitle": "Actie",
+          "actionDescription": "Voer één actie uit op de leden op deze computer, één apparaat tegelijk.",
+          "actionFlash": "Flashen",
+          "flashHint": "Schrijft de release die voor elke familie is gekozen via de kabel naar elk lid, herstart het en controleert de firmware die het meldt.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Kies één release voor elke familie onder de leden die Flashen bereikt.",
+          "releasesEmpty": "Geen lid op deze computer kan worden geflasht, dus er is geen release te kiezen.",
+          "releaseLabel": "Release voor {{productName}}",
+          "releaseNone": "Geen release, deze apparaten overslaan",
+          "releaseUnflashable": "Geen release van {{productName}} kan aan de werkbank worden geflasht, dus deze apparaten worden overgeslagen.",
+          "releasesLoadError": "De releases van {{productName}} konden niet worden geladen.",
+          "devicesTitle": "Apparaten op deze computer",
+          "devicesDescription": "Elk lid dat aan een exemplaar op deze computer is gekoppeld, en of Flashen het bereikt.",
+          "devicesEmpty": "Er staat nog geen lid op deze computer. Verbind hierboven een apparaat.",
+          "reaches": "Flashen bereikt het",
+          "ineligible": {
+            "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",
+            "noFirmware": "JII publiceert geen firmware voor dit apparaat.",
+            "notSwitchedOn": "Een {{productName}} flashen aan de werkbank is nog niet ingeschakeld.",
+            "readingAccess": "Je toegang tot dit apparaat wordt gecontroleerd"
+          },
+          "start_one": "{{count}} apparaat flashen",
+          "start_other": "{{count}} apparaten flashen",
+          "stop": "Stoppen na dit apparaat",
+          "stopping": "Stopt zodra dit apparaat klaar is",
+          "resultsTitle": "Resultaten",
+          "resultsEmpty": "De uitkomst van elk apparaat verschijnt hier zodra Flashen loopt. Zonder run zie je de laatste flash van elk lid.",
+          "row": {
+            "waiting": "Wacht",
+            "running": "Bezig",
+            "needsPerson": "Heeft iemand nodig",
+            "succeeded": "Gelukt",
+            "skipped": "Overgeslagen",
+            "failed": "Mislukt",
+            "runs": "Draait {{version}}",
+            "lastFlash": "Laatste flash van {{version}}, {{when}}"
+          }
         }
       }
     },
