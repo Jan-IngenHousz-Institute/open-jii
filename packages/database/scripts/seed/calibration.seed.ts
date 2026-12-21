@@ -1,4 +1,6 @@
 import { and } from "drizzle-orm";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 
 import { zCreateCalibrationDefinitionBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -316,6 +318,21 @@ submit(blocks)
     ),
   };
 
+  // The card panels after panel 9, which the gain is set on, in the order the phone takes them.
+  const spadCardPanels = [2, 3, 4, 6, 7, 8, 10, 11, 12];
+
+  // Kept as a file so the calibration sandbox's tests run the script stored here.
+  const multispeqSpadScript = readFileSync(
+    resolve(import.meta.dirname, "multispeq_spad_calibration.py"),
+    "utf-8",
+  );
+
+  const multispeqSpadOutputSchema = {
+    blocks: {
+      spad: { offset: { type: "number" }, scale: { type: "number" }, yint: { type: "number" } },
+    },
+  };
+
   const calibrationDefinitionSeeds = [
     {
       family: "minipar",
@@ -603,6 +620,76 @@ submit(blocks)
       },
       script: multispeqLedScript,
       outputSchema: multispeqLedOutputSchema,
+    },
+    {
+      family: "multispeq",
+      name: "[Seed] MultispeQ SPAD calibration, chlorophyll cards",
+      description:
+        "A set of printed chlorophyll cards with known SPAD values stands in for leaves. The gain is set on panel 9, then each other panel is measured beside the value printed on it, and the fit finds the offset, scale and y-intercept the MultispeQ turns its absorbance into SPAD with.",
+      captureProcedure: {
+        instruments: [{ role: "dut" }],
+        // The phone's SPAD protocols, as the firmware takes them: a list of protocol sets.
+        protocols: {
+          auto_blank: [
+            {
+              _protocol_set_: [
+                {
+                  label: "gain",
+                  auto_blank: [
+                    [2, 2, 3, 100, 10000],
+                    [6, 6, 1, 100, 10000],
+                    [3, 3, 3, 100, 10000],
+                  ],
+                },
+              ],
+            },
+          ],
+          spad: [
+            {
+              _protocol_set_: [{ label: "spad", spad: [[2, 3, 6], [-1]], protocol_repeats: 1 }],
+            },
+          ],
+        },
+        steps: [
+          {
+            kind: "read",
+            series: "card_envelope",
+            optional: true,
+            prompt:
+              "Have the cards' envelope at hand to record its serial. If there is no envelope, say you can't do this step.",
+            read: [
+              {
+                operator: "Enter the serial printed on the cards' envelope",
+                as: "serial",
+                type: "text",
+              },
+            ],
+          },
+          {
+            kind: "read",
+            series: "gain",
+            prompt:
+              "Clamp panel 9 of the cards in the MultispeQ, then continue to set its gain on it.",
+            read: [{ instrument: "dut", protocol: "auto_blank", as: "gain" }],
+          },
+          ...spadCardPanels.map((panel) => ({
+            kind: "read",
+            series: `panel_${panel}`,
+            prompt: `Clamp panel ${panel} of the cards in the MultispeQ.`,
+            // The value is typed first, so the panel is measured when the operator records it.
+            read: [
+              {
+                operator: `Enter the SPAD value printed on panel ${panel}`,
+                as: "spad_ref",
+                type: "number",
+              },
+              { instrument: "dut", protocol: "spad", as: "spad" },
+            ],
+          })),
+        ],
+      },
+      script: multispeqSpadScript,
+      outputSchema: multispeqSpadOutputSchema,
     },
   ];
 

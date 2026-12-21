@@ -40,7 +40,8 @@ export async function seedDevices(user: SeedUser, personalOrganizationId: string
       name: "[Seed] MultispeQ Handheld 01",
       deviceType: "multispeq",
       status: "active",
-      serialNumber: "0a:1b:2c:3d",
+      // A full Bluetooth address. The unit reports four of its bytes as device_id.
+      serialNumber: "0a:1b:2c:3d:4e:5f",
     },
     {
       slug: "ambit-01",
