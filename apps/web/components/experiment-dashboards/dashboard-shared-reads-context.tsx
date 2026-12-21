@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
 import type { ExperimentDashboardWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
@@ -84,14 +84,26 @@ export function DashboardSharedReadsProvider({
   // Subscribe only: the first widget to come into view fetches the index, and
   // a dashboard nobody scrolls issues no request at all.
   const visualizationIds = useVisualizationIds(widgets);
-  const index = useLinkedVisualizations(experimentId, visualizationIds, "plan");
-  const filtersFor = useDashboardFilterResolver();
-  const rowCountOf = useTableRowCounts(experimentId, index !== undefined);
-
-  const plans = useMemo(
-    () => (index ? planSharedReads(index, visualizationIds, filtersFor, rowCountOf) : NO_PLANS),
-    [index, visualizationIds, filtersFor, rowCountOf],
+  const { charts, isPlaceholderData } = useLinkedVisualizations(
+    experimentId,
+    visualizationIds,
+    "plan",
   );
+  const filtersFor = useDashboardFilterResolver();
+  const rowCountOf = useTableRowCounts(experimentId, charts !== undefined);
+
+  const last = useRef<{ experimentId: string; plans: Map<string, SharedReadPlan> } | null>(null);
+  const plans = useMemo(() => {
+    if (!charts) return NO_PLANS;
+    const previous =
+      isPlaceholderData && last.current?.experimentId === experimentId
+        ? last.current.plans
+        : undefined;
+    return planSharedReads(charts, visualizationIds, filtersFor, rowCountOf, previous);
+  }, [charts, visualizationIds, filtersFor, rowCountOf, experimentId, isPlaceholderData]);
+  useLayoutEffect(() => {
+    last.current = { experimentId, plans };
+  }, [experimentId, plans]);
 
   return (
     <DashboardSharedReadsContext.Provider value={plans}>
@@ -158,9 +170,11 @@ function planSharedReads(
   visualizationIds: string[],
   filtersFor: FilterResolver,
   rowCountOf: RowCounter,
+  previous?: Map<string, SharedReadPlan>,
 ): Map<string, SharedReadPlan> {
   const byId = new Map(index.map((visualization) => [visualization.id, visualization]));
   const groups = new Map<string, ReadGroup>();
+  const plans = new Map<string, SharedReadPlan>();
 
   for (const id of visualizationIds) {
     const visualization = byId.get(id);
@@ -180,6 +194,18 @@ function planSharedReads(
     if (!member) {
       continue;
     }
+    // Dropping a sibling's columns would start another read and unmount
+    // the chart, even when the incoming link needs exactly those columns.
+    const prior = previous?.get(id);
+    if (
+      bucketed === false &&
+      prior &&
+      prior !== SHARED_READ_PENDING &&
+      covers(prior, { ...member, aggregation: visualization.dataConfig.aggregation })
+    ) {
+      plans.set(id, prior);
+      continue;
+    }
     const key = `${member.tableName}\n${JSON.stringify(member.filters ?? [])}`;
     const group = groups.get(key) ?? {
       tableName: member.tableName,
@@ -192,7 +218,6 @@ function planSharedReads(
     groups.set(key, group);
   }
 
-  const plans = new Map<string, SharedReadPlan>();
   for (const group of groups.values()) {
     // A group of one gains nothing and would only change that chart's key.
     if (group.members.length < 2) {

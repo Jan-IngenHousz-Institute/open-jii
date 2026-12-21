@@ -14,7 +14,7 @@ export function useDashboardTableNames(
   widgets: ExperimentDashboardWidget[],
 ): string[] | undefined {
   const ids = dashboardVisualizationIds(widgets);
-  const charts = useLinkedVisualizations(experimentId, ids, "freshness") ?? [];
+  const { charts = [] } = useLinkedVisualizations(experimentId, ids, "freshness");
   const tableByVisualization = new Map(
     charts.map((visualization) => [
       visualization.id,

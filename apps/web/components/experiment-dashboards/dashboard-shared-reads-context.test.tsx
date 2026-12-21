@@ -163,6 +163,40 @@ describe("DashboardSharedReadsProvider", () => {
     await waitFor(() => expect(result.current).toMatchObject({ columns: ["f0", "signal"] }));
   });
 
+  it("keeps the last compatible read only for survivors until their replacement resolves", async () => {
+    const a = viz("a", "macro", [["y", "f0"]]);
+    const b = viz("b", "macro", [["y", "fm"]]);
+    const d = viz("d", "macro", [["y", "fm"]]);
+    const widgets = widgetsFor([a, b]);
+    const { queryClient, wrapper } = setup([a, b], widgets);
+    const { result, rerender } = renderHook(
+      () => ({
+        a: useOwnSharedRead(a),
+        otherColumns: useOwnSharedRead(a, ["signal"]),
+        otherTable: useOwnSharedRead(viz("a", "other", [["y", "f0"]])),
+        b: useOwnSharedRead(b),
+        d: useOwnSharedRead(d),
+      }),
+      { wrapper },
+    );
+    const original = result.current.a;
+    expect(original).toMatchObject({ columns: ["f0", "fm"] });
+    widgets.splice(1, 1, ...widgetsFor([d]));
+    rerender();
+    expect(result.current.a).toEqual(original);
+    expect(result.current.b).toBeUndefined();
+    expect(result.current.d).toBeUndefined();
+    expect(result.current.otherColumns).toBeUndefined();
+    expect(result.current.otherTable).toBeUndefined();
+    act(() => {
+      queryClient.setQueryData(
+        experimentVisualizationIndexOptions(EXPERIMENT_ID, ["a", "d"]).queryKey,
+        [a],
+      );
+    });
+    await waitFor(() => expect(result.current.a).toBeUndefined());
+  });
+
   it("replans pending links for current IDs and filters only within the same experiment", () => {
     const a = viz("a", "macro", [["y", "f0"]]);
     const b = viz("b", "macro", [["y", "fm"]]);

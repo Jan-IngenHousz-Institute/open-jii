@@ -4,6 +4,7 @@ import { visualizationDetailKey } from "@/hooks/experiment/useExperimentVisualiz
 import {
   DashboardVisualizationIds,
   useExperimentVisualizationIndex,
+  useMissingLink,
 } from "@/hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3 } from "lucide-react";
@@ -32,6 +33,7 @@ export default function VisualizationWidgetView({
   const visualizationId = widget.config.visualizationId;
   const linked = useContext(DashboardVisualizationIds);
   const index = useExperimentVisualizationIndex(experimentId, !!visualizationId);
+  const missing = useMissingLink(experimentId, visualizationId);
   if (!visualizationId) {
     return (
       <WidgetEmptyState
@@ -41,21 +43,20 @@ export default function VisualizationWidgetView({
       />
     );
   }
+  // A background error retains the last complete list. A new set of links
+  // can also include a chart already known to be missing on another dashboard.
+  if (
+    linked?.includes(visualizationId) &&
+    (missing || (index.data && !index.data.some((chart) => chart.id === visualizationId)))
+  ) {
+    return <MissingVisualization />;
+  }
   // Changing another link starts a new batch. Keep an existing chart mounted.
   if (
     index.isPending &&
     !client.getQueryData(visualizationDetailKey(experimentId, visualizationId))
   ) {
     return <WidgetLoading />;
-  }
-  // Only a successful lookup by ID is exhaustive. A failed batch or a
-  // standalone widget's first list page can still need a detail read.
-  if (
-    index.isSuccess &&
-    linked?.includes(visualizationId) &&
-    !index.data.some((chart) => chart.id === visualizationId)
-  ) {
-    return <MissingVisualization />;
   }
   return (
     <LoadedVisualizationView

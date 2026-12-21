@@ -163,46 +163,63 @@ describe("dashboard shared reads", () => {
     ]);
   });
 
-  it("keeps the same shared rows while the editor replaces a third chart link", async () => {
-    const data = mountEndpoints();
-    const dashboard = buildDashboard();
-    const third = viz("c", [
-      ["x", "timestamp"],
-      ["y", "fm"],
-    ]);
-    const first = [vizes[0], vizes[1], third];
-    server.mount(contract.experiments.listExperimentVisualizations, { body: first });
-    const { rerender } = render(
-      <DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />,
-    );
-    await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(3), { timeout: 10000 });
-    const [a, b] = screen.getAllByTestId("chart");
-    const projections = () => data.calls.flatMap((call) => readOf(call).columns ?? []);
-    expect(projections()).toEqual(["f0,fm,timestamp"]);
+  it.each([
+    { group: "pair", first: vizes.slice(0, 2), columns: "f0,fm,timestamp" },
+    { group: "trio with unique columns", first: vizes, columns: "channel,f0,fm,signal,timestamp" },
+    {
+      group: "trio with repeated columns",
+      first: [vizes[0], vizes[1], { ...vizes[1], id: "c" }],
+      columns: "f0,fm,timestamp",
+    },
+  ])(
+    "keeps the same rows while replacing one linked chart in a $group",
+    async ({ first, columns }) => {
+      const data = mountEndpoints();
+      const dashboard = buildDashboard();
+      const count = first.length;
+      const leaving = first[count - 1];
+      const next = [...first.slice(0, -1), { ...leaving, id: "d" }];
+      dashboard.widgets = dashboard.widgets.filter(
+        (widget) =>
+          widget.type !== "visualization" ||
+          first.some(({ id }) => id === widget.config.visualizationId),
+      );
+      server.mount(contract.experiments.listExperimentVisualizations, { body: first });
+      const { rerender } = render(
+        <DashboardRenderer dashboard={dashboard} experimentId={EXPERIMENT_ID} />,
+      );
+      await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(count), {
+        timeout: 10000,
+      });
+      const survivors = screen.getAllByTestId("chart").slice(0, -1);
+      const projections = () => data.calls.flatMap((call) => readOf(call).columns ?? []);
+      expect(projections()).toEqual([columns]);
 
-    const batch = Promise.withResolvers<void>();
-    const list = server.mount(contract.experiments.listExperimentVisualizations, {
-      body: [vizes[0], vizes[1], { ...third, id: "d" }],
-      unblock: batch.promise,
-    });
-    const widgets = dashboard.widgets.map((widget) =>
-      widget.type === "visualization" && widget.config.visualizationId === "c"
-        ? { ...widget, config: { ...widget.config, visualizationId: "d" } }
-        : widget,
-    );
-    rerender(
-      <DashboardRenderer dashboard={{ ...dashboard, widgets }} experimentId={EXPERIMENT_ID} />,
-    );
-    await waitFor(() => expect(list.calls[0]?.query.ids).toBe("a,b,d"));
-    expect(projections()).toEqual(["f0,fm,timestamp"]);
-    const unchanged = screen.getAllByTestId("chart");
-    expect(unchanged).toHaveLength(2);
-    expect(unchanged[0]).toBe(a);
-    expect(unchanged[1]).toBe(b);
-    batch.resolve();
-    await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(3));
-    expect(projections()).toEqual(["f0,fm,timestamp"]);
-  });
+      const batch = Promise.withResolvers<void>();
+      const list = server.mount(contract.experiments.listExperimentVisualizations, {
+        body: next,
+        unblock: batch.promise,
+      });
+      const widgets = dashboard.widgets.map((widget) =>
+        widget.type === "visualization" && widget.config.visualizationId === leaving.id
+          ? { ...widget, config: { ...widget.config, visualizationId: "d" } }
+          : widget,
+      );
+      rerender(
+        <DashboardRenderer dashboard={{ ...dashboard, widgets }} experimentId={EXPERIMENT_ID} />,
+      );
+      await waitFor(() =>
+        expect(list.calls[0]?.query.ids).toBe(next.map(({ id }) => id).join(",")),
+      );
+      expect(projections()).toEqual([columns]);
+      expect(screen.getAllByTestId("chart")).toHaveLength(count - 1);
+      for (const chart of survivors) expect(chart).toBeInTheDocument();
+      batch.resolve();
+      await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(count));
+      for (const chart of survivors) expect(chart).toBeInTheDocument();
+      expect(projections()).toEqual([columns]);
+    },
+  );
 
   it("shares relative chart reads while the table receives the same saved window", async () => {
     const dataSpy = mountEndpoints();

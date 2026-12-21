@@ -1,5 +1,6 @@
 "use client";
 
+import { isExperimentReadDenied } from "@/hooks/experiment/useExperimentAccess/experiment-access-query";
 import { useExperimentVisualization } from "@/hooks/experiment/useExperimentVisualization/useExperimentVisualization";
 import { AlertCircle } from "lucide-react";
 import { useMemo } from "react";
@@ -72,7 +73,8 @@ export function LoadedVisualizationView({
     return <WidgetLoading />;
   }
 
-  if (error || !body) {
+  // A late transient failure must not hide a newer chart from a linked read.
+  if (!body || isExperimentReadDenied(error)) {
     return <MissingVisualization />;
   }
 
