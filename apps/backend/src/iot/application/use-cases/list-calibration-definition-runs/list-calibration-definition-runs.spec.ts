@@ -105,7 +105,15 @@ describe("ListCalibrationDefinitionRunsUseCase", () => {
     });
     const sharedRun = await seedRun(sharedDeviceId);
 
-    expect(await listedIds(researcherId)).toEqual(expect.arrayContaining([labRun, sharedRun]));
+    expect(await listedIds(researcherId)).toEqual([sharedRun, labRun]);
+  });
+
+  it("leaves out a run on a device in another organization that is not shared with the caller", async () => {
+    const runOnA = await seedRun(await createDevice("MiniPAR 01", labId));
+    const otherLabId = await testApp.createOrganization();
+    await seedRun(await createDevice("MiniPAR 09", otherLabId));
+
+    expect(await listedIds(researcherId)).toEqual([runOnA]);
   });
 
   // The device is readable through the experiment, yet the Devices page does not list it.
