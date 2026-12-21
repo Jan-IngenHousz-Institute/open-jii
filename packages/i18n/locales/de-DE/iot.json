@@ -262,6 +262,21 @@
         "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
         "retry": "Erneut fragen"
       },
+      "flashUnit": {
+        "open": "Gerät flashen",
+        "title": "Ein Gerät flashen",
+        "description": "Erkennen Sie ein an diesen Computer angeschlossenes Gerät, registrieren Sie es, falls das noch niemand getan hat, und flashen Sie ein Release darauf.",
+        "family": "Familie",
+        "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie seinen Port. Das Gerät wird in seinem Bootloader gelesen, daher wird auch ein leeres Gerät gefunden, und es bleibt, wie es war.",
+        "identifying": "Chip und MAC-Adresse des Geräts werden in seinem Bootloader gelesen",
+        "identified": "Das Gerät am Port hat die MAC-Adresse {{mac}}.",
+        "lookingUp": "Das unter dieser MAC-Adresse registrierte Gerät wird gesucht",
+        "matched": "Dieses Gerät ist {{name}}.",
+        "openDevice": "Gerät in einem neuen Tab öffnen",
+        "mayNotFlash": "Sie können {{name}} nicht flashen: Zum Flashen braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
+        "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Gerät hier und flashen Sie es gleich.",
+        "register": "Dieses Gerät registrieren"
+      },
       "bulkDialog": {
         "open": "Sammelregistrierung",
         "title": "Geräte gesammelt registrieren",
