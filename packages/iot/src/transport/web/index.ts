@@ -5,3 +5,4 @@
 
 export { WebBluetoothAdapter } from "./bluetooth.ts";
 export { WebSerialAdapter } from "./serial.ts";
+export type { SerialOutputSignals, SerialPort, SerialPortInfo } from "./serial.ts";
