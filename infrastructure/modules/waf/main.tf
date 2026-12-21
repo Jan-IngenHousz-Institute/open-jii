@@ -16,6 +16,24 @@ locals {
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
   mcp_rate_header    = "authorization"
+
+  # Insert a block directly after the common rule set, preserving all other rule ordering.
+  oauth_guard    = var.oauth_loopback_api_domain == null ? [] : [1]
+  priority_shift = length(local.oauth_guard)
+
+  # AWS labels the whole query. Match all five patterns against the raw string so an
+  # extra argument cannot share the exception. The first four account for exactly six
+  # fields before scope. State can precede the PKCE fields or follow the callback.
+  # Each pattern fits WAF's 200-character limit. OAuth still validates client metadata,
+  # registered redirects, PKCE and consent.
+  loopback_port = "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])"
+  oauth_query_patterns = var.oauth_loopback_api_domain == null ? [] : [
+    "^response_type=code&client_id=https%3A%2F%2F(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(?:%2F[.a-zA-Z0-9_-]+)+&",
+    "&state=[a-zA-Z0-9_-]+&",
+    "&code_challenge=[a-zA-Z0-9_-]{43}&code_challenge_method=S256&",
+    "&redirect_uri=http%3A%2F%2F(?:127\\.0\\.0\\.1|localhost)%3A${local.loopback_port}%2Fcallback&",
+    "^(?:[^&]+&){6}scope=[a-zA-Z0-9_-]+(?:(?:\\+|%3A)[a-zA-Z0-9_-]+)*(?:&prompt=consent)?&resource=https%3A%2F%2F${replace(var.oauth_loopback_api_domain, ".", "\\.")}%2Fmcp\\z",
+  ]
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -130,6 +148,17 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
+        # BlockMetadataQuery restores this block for every other request before any allow.
+        dynamic "rule_action_override" {
+          for_each = local.oauth_guard
+          content {
+            name = "EC2MetaDataSSRF_QUERYARGUMENTS"
+            action_to_use {
+              count {}
+            }
+          }
+        }
+
         # BlockNoUserAgentRule decides on this rule's label instead
         dynamic "rule_action_override" {
           for_each = var.allow_page_regeneration ? [1] : []
@@ -200,12 +229,92 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
+  # Only the backend API accepts a desktop client's loopback redirect. Matching requests
+  # still run through the rest of the ACL and the OAuth provider.
+  dynamic "rule" {
+    for_each = local.oauth_guard
+    content {
+      name     = "BlockMetadataQuery"
+      priority = 2
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+            }
+          }
+          statement {
+            not_statement {
+              statement {
+                and_statement {
+                  statement {
+                    byte_match_statement {
+                      search_string         = "GET"
+                      positional_constraint = "EXACTLY"
+                      field_to_match {
+                        method {}
+                      }
+                      text_transformation {
+                        priority = 0
+                        type     = "NONE"
+                      }
+                    }
+                  }
+                  statement {
+                    byte_match_statement {
+                      search_string         = "/api/v1/auth/oauth2/authorize"
+                      positional_constraint = "EXACTLY"
+                      field_to_match {
+                        uri_path {}
+                      }
+                      text_transformation {
+                        priority = 0
+                        type     = "NONE"
+                      }
+                    }
+                  }
+                  dynamic "statement" {
+                    for_each = local.oauth_query_patterns
+                    content {
+                      regex_match_statement {
+                        regex_string = statement.value
+                        field_to_match {
+                          query_string {}
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "BlockMetadataQueryMetric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
   # AWS Managed Known Bad Inputs Rule Set - blocks requests with malicious patterns
   # Protects against known malicious inputs, exploit attempts, and vulnerability scanners
   # Complements the Core Rule Set with additional threat intelligence
   rule {
     name     = "AWSManagedRulesKnownBadInputsRuleSet"
-    priority = 2
+    priority = 2 + local.priority_shift
 
     override_action {
       none {}
@@ -282,7 +391,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.enable_bot_control ? [1] : []
     content {
       name     = "AWSManagedRulesBotControlRuleSet"
-      priority = 3 # After known bad inputs, before geo-blocking
+      priority = 3 + local.priority_shift # After known bad inputs, before geo-blocking
 
       override_action {
         count {} # Monitor bot traffic without blocking to start - adjust based on observed traffic and false positives
@@ -314,7 +423,7 @@ resource "aws_wafv2_web_acl" "main" {
   # client can send its own.
   rule {
     name     = "RateLimitRule"
-    priority = 4
+    priority = 4 + local.priority_shift
 
     action {
       dynamic "block" {
@@ -387,7 +496,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
       name     = "ReadRateLimitRule"
-      priority = 8
+      priority = 8 + local.priority_shift
 
       action {
         dynamic "block" {
@@ -449,12 +558,12 @@ resource "aws_wafv2_web_acl" "main" {
   dynamic "rule" {
     for_each = var.enable_mcp_rate_limit ? {
       McpIpRateLimitRule = {
-        priority           = 9
+        priority           = 9 + local.priority_shift
         limit              = var.mcp_ip_rate_limit
         aggregate_key_type = "IP"
       }
       McpRateLimitRule = {
-        priority           = 10
+        priority           = 10 + local.priority_shift
         limit              = var.mcp_rate_limit
         aggregate_key_type = "CUSTOM_KEYS"
       }
@@ -535,7 +644,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.blocked_countries) > 0 ? [1] : []
     content {
       name     = "GeoBlockRule"
-      priority = 5
+      priority = 5 + local.priority_shift
 
       action {
         block {}
@@ -563,7 +672,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.allow_page_regeneration ? [1] : []
     content {
       name     = "BlockNoUserAgentRule"
-      priority = 7
+      priority = 7 + local.priority_shift
 
       action {
         block {}
@@ -632,7 +741,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.large_body_bypass_routes) > 0 ? [1] : []
     content {
       name     = "AllowLargeBodyRule"
-      priority = 6 # Run after all security checks including geographic blocking
+      priority = 6 + local.priority_shift # Run after all security checks including geographic blocking
 
       action {
         allow {}

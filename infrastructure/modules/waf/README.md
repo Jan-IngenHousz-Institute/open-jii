@@ -59,6 +59,7 @@ module "backend_waf" {
 | `bot_control_inspection_level`     | `COMMON` or `TARGETED`                                                                                                                                         | `string`       | `COMMON` | no       |
 | `large_body_bypass_routes`         | Routes that bypass body size restrictions                                                                                                                      | `list(object)` | `[]`     | no       |
 | `count_generic_rfi_query_and_body` | On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252). | `bool`         | `false`  | no       |
+| `oauth_loopback_api_domain`        | API hostname for desktop OAuth loopback sign-in. Set only on the backend ACL.                                                                                  | `string`       | `null`   | no       |
 | `allow_page_regeneration`          | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent                                     | `bool`         | `false`  | no       |
 | `tags`                             | Tags to apply to resources                                                                                                                                     | `map(string)`  | `{}`     | no       |
 
@@ -113,6 +114,14 @@ fields httpRequest.clientIp as ip
 Set each limit above what it must allow, with headroom, and check the top addresses for our own servers. Counted by source address, server-to-server calls share one budget per AWS or Databricks egress address: the web app's server rendering calls the backend through the public API domain, the Databricks jobs call the backend's webhooks there, and OpenNext's revalidation requests pass the web ACL. Exempt those callers, with a scope-down or an IP set, and confirm the exemption covers each of them, or set the limit above their peak first, or a busy rendering instance is blocked and its pages fail for everyone it serves.
 
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
+
+## Desktop OAuth sign-in
+
+On the backend ACL, AWS can mistake the browser's return address for a metadata request. `BlockMetadataQuery` blocks the managed query label except on `GET /api/v1/auth/oauth2/authorize` with a matching desktop authorization query. All other rules and the OAuth provider's validation still apply.
+
+The two supported query layouts use a client metadata URL over HTTPS, S256 PKCE, a single HTTP callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the API's own `/mcp` resource. The state can precede the challenge or follow the callback. The examples in `tests/oauth-loopback.tftest.hcl` show the exact field order and encoding.
+
+For a new 403, check the backend ACL's terminating rule and the `BlockMetadataQueryMetric` count. If this rule blocked the sign-in, compare the field names, order and encoding with those examples using synthetic values. Keep authorization URLs and logs private. To restore the original managed action, remove `oauth_loopback_api_domain` from the backend module and reapply the environment.
 
 ## MCP request limit
 
