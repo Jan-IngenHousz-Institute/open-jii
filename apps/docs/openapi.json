@@ -33666,6 +33666,19 @@
             "allowEmptyValue": true,
             "allowReserved": true,
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Asks ROR instead of answering from a cached search; sent once after a pick ROR refused"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -40571,6 +40584,92 @@
                   "required": [
                     "importedAt",
                     "fields"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/affiliation": {
+      "put": {
+        "operationId": "users.setAffiliationFromRor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rorId": {
+                    "type": "string",
+                    "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                    "description": "Bare ROR identifier, such as 04qw24q55"
+                  },
+                  "shownName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different"
+                  },
+                  "expectedAffiliation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The affiliation this pick started from; refused with 409 when the stored affiliation is different"
+                  },
+                  "expectedAffiliationRor": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ROR identifier stored with the affiliation this pick started from; refused with 409 when the stored identifier is different"
+                  }
+                },
+                "required": [
+                  "rorId",
+                  "shownName",
+                  "expectedAffiliation",
+                  "expectedAffiliationRor"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "affiliation": {
+                      "type": "string",
+                      "description": "ROR's name for the record, as stored"
+                    },
+                    "affiliationRor": {
+                      "type": "string",
+                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                      "description": "Bare ROR identifier, such as 04qw24q55"
+                    }
+                  },
+                  "required": [
+                    "affiliation",
+                    "affiliationRor"
                   ],
                   "additionalProperties": false
                 }

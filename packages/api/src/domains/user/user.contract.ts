@@ -19,6 +19,8 @@ import {
   zListInvitationsQuery,
   zMarkWhatsNewSeenBody,
   zSearchUsersQuery,
+  zSetAffiliationFromRorBody,
+  zSetAffiliationFromRorResponse,
   zUser,
   zUserIdPathParam,
   zUserProfileResponse,
@@ -60,6 +62,16 @@ export const userContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/users/me/orcid-import", successStatus: 200 }))
     .input(zImportFromOrcidBody)
     .output(zImportFromOrcidResponse),
+  /**
+   * Sets the caller's affiliation to ROR's name for the record and its identifier, both from
+   * the backend's own read; `shownName` only refuses with 409 a name the caller did not see.
+   * 400 for a record that is not active or a name too long to store, 403 for a deactivated
+   * profile, 404 for a record ROR does not know or no profile, 503 when ROR cannot be reached.
+   */
+  setAffiliationFromRor: oc
+    .meta(openapi({ method: "PUT", path: "/api/v1/users/me/affiliation", successStatus: 200 }))
+    .input(zSetAffiliationFromRorBody)
+    .output(zSetAffiliationFromRorResponse),
   deleteUser: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 }))
     .input(zUserIdPathParam)
