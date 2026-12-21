@@ -67,7 +67,7 @@ drop the filter to see them.
 
 `event_log()` refuses on both environments, so read the pipeline events API, which gives the same
 events to anyone with access to the pipeline. It filters only by level and time, not by event type,
-and a continuous pipeline such as Centrum writes autoscale events all day, so start from the
+and a continuous pipeline such as Centrum writes progress events all day, so start from the
 updates:
 
 ```bash
