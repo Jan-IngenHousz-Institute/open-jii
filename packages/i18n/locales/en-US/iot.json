@@ -799,6 +799,32 @@
         "definition": "v{{version}}",
         "testRun": "Test run"
       },
+      "runsTab": {
+        "tab": "Runs",
+        "description": "Every run of this calibration on the devices in your Devices list, newest first. Select a run to open its Session record.",
+        "empty": "None of the devices in your Devices list has a run of this calibration yet.",
+        "onlyTestRuns": "Every run so far is a test run. Show test runs to see them.",
+        "showTestRuns_one": "Show {{count}} test run",
+        "showTestRuns_other": "Show {{count}} test runs",
+        "block": "Block",
+        "coefficient": "Coefficient",
+        "chartEmpty": "No run shown has a value for {{coefficient}}.",
+        "export": "Export",
+        "referenceByHand": "Reference meter, entered by hand",
+        "referenceInstrument": "{{model}} ({{identity}})",
+        "verified": "Verified",
+        "notVerified": "Not verified",
+        "columns": {
+          "device": "Device",
+          "date": "Date",
+          "version": "Version",
+          "outcome": "Outcome",
+          "operator": "Operator",
+          "reference": "Reference",
+          "r2": "R²",
+          "written": "Written"
+        }
+      },
       "run": {
         "back": "All sessions",
         "title": "Session record",
