@@ -8,8 +8,9 @@ import { AMBIT_BASELINE_SAVED, AMBIT_COMMANDS } from "../driver/ambit/commands.t
 import { parseAmbitBootDump } from "../driver/ambit/device-info.ts";
 import type { AmbitDeviceInfo } from "../driver/ambit/device-info.ts";
 import { BASELINE_CHANNELS, BASELINE_MAX_COUNT } from "../driver/ambit/response-parsers.ts";
-import type { CommandResult, IDeviceDriver } from "../driver/driver-base.ts";
+import type { CommandResult, ExecuteOptions, IDeviceDriver } from "../driver/driver-base.ts";
 import { MINIPAR_COMMANDS } from "../driver/minipar/commands.ts";
+import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands.ts";
 
 export type CoefficientValue = number | number[];
 
@@ -52,6 +53,8 @@ export type CoefficientWriter =
       kind: "scalar";
       command: (value: number) => string;
       verify: (reply: unknown, value: number) => boolean;
+      /** False for a setter the console answers nothing to, so the write does not wait for one. */
+      expectReply?: false;
     }
   | {
       kind: "array";
@@ -78,6 +81,12 @@ const DEFAULT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-5, absolute
 /** The four decimals Ambit's gains go on the wire with. */
 const AMBIT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-4, absolute: 5e-5 };
 
+/**
+ * A MultispeQ prints what it holds with three decimals, from the float it stored, so a value
+ * reads back within half the last printed digit plus the float's own rounding.
+ */
+const MULTISPEQ_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-7, absolute: 5e-4 };
+
 /** What the device reports holding, keyed like the block's coefficients. */
 export interface BlockReadback {
   command: string;
@@ -93,8 +102,16 @@ export interface BlockReadback {
   describeWritten?: (value: number) => string;
 }
 
+/** A command the block sends once every coefficient is written, before its readback. */
+export interface BlockFinish {
+  command: string;
+  /** False where the console answers nothing to it. */
+  expectReply?: false;
+}
+
 export interface BlockWriters {
   coefficients: Partial<Record<string, CoefficientWriter>>;
+  finish?: BlockFinish;
   readback?: BlockReadback;
 }
 
@@ -172,6 +189,11 @@ function verifyAcknowledged(reply: unknown): boolean {
   return isRecord(reply) && typeof reply.acknowledged === "string";
 }
 
+/** Nothing comes back to wait for; the memory print is what shows the value was stored. */
+function verifySent(): boolean {
+  return true;
+}
+
 /** `slope=0.960000,intercept=-1.080000` */
 function parseKeyValues(reply: unknown): Partial<Record<string, CoefficientValue>> | null {
   const pairs = replyText(reply)
@@ -215,6 +237,46 @@ function ambitGainWriter(command: string): CoefficientWriter {
     command: (value) => `${command}, ${ambitGainOnTheWire(value)}`,
     verify: verifyAcknowledged,
   };
+}
+
+/** The four decimals the SPAD coefficients go on the wire with, as the bench script rounds them. */
+const multispeqSpadOnTheWire = (value: number): string => Number(value.toFixed(4)).toString();
+
+/** `set_spad_scale+85.1235+`: read up to the "+" and stored without a word. */
+function multispeqSpadWriter(command: string): CoefficientWriter {
+  return {
+    kind: "scalar",
+    command: (value) => `${command}+${multispeqSpadOnTheWire(value)}+`,
+    verify: verifySent,
+    expectReply: false,
+  };
+}
+
+/** The calibration-time slot the SPAD calibration stamps once its coefficients are in. */
+const MULTISPEQ_SPAD_CAL_TIME_SLOT = 5;
+
+/** Where the memory print carries each SPAD coefficient. */
+const MULTISPEQ_SPAD_MEMORY_KEYS: Record<string, string> = {
+  scale: "spad_scale",
+  offset: "spad_offset",
+  yint: "spad_yint",
+};
+
+/** The memory print's JSON, read for the three SPAD values it carries. */
+function parseMultispeqSpad(reply: unknown): Partial<Record<string, CoefficientValue>> | null {
+  const memory = parseJsonRecord(reply);
+  if (!memory) {
+    return null;
+  }
+
+  const held: Partial<Record<string, CoefficientValue>> = {};
+  for (const [name, key] of Object.entries(MULTISPEQ_SPAD_MEMORY_KEYS)) {
+    const value = memory[key];
+    if (typeof value === "number") {
+      held[name] = value;
+    }
+  }
+  return held;
 }
 
 /**
@@ -301,6 +363,29 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
       },
     },
   },
+  multispeq: {
+    // The driver settles after every write it does not wait on, which already spaces the console.
+    pauseBetweenWritesMs: 0,
+    blocks: {
+      spad: {
+        coefficients: {
+          scale: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_SCALE),
+          offset: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_OFFSET),
+          yint: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_YINT),
+        },
+        finish: {
+          command: `${MULTISPEQ_COMMANDS.SET_CAL_TIME}+${MULTISPEQ_SPAD_CAL_TIME_SLOT}+`,
+          expectReply: false,
+        },
+        readback: {
+          command: MULTISPEQ_COMMANDS.PRINT_MEMORY,
+          parse: parseMultispeqSpad,
+          tolerance: MULTISPEQ_READBACK_TOLERANCE,
+          describeWritten: multispeqSpadOnTheWire,
+        },
+      },
+    },
+  },
 };
 
 /** The blocks this family can write in full; the rest are recorded but never sent. */
@@ -340,8 +425,8 @@ class RecordingDriver {
 
   constructor(private readonly driver: IDeviceDriver) {}
 
-  async execute(command: string): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command);
+  async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
+    const result = await this.driver.execute(command, options);
     this.record(command, result);
     return result;
   }
@@ -452,6 +537,13 @@ async function writeBlock(
     }
   }
 
+  if (writers.finish) {
+    const failure = await sendFinish(driver, writers.finish, block, pacer);
+    if (failure) {
+      return { verified: false, error: failure };
+    }
+  }
+
   const readback = writers.readback;
   if (readback?.shared) {
     // The shared reply is read once the whole session is written; it downgrades this there.
@@ -504,7 +596,22 @@ async function writeScalar(
     writer.command(value),
     (reply) => writer.verify(reply, value),
     label,
+    writer.expectReply === false ? { expectReply: false } : undefined,
   );
+}
+
+async function sendFinish(
+  driver: RecordingDriver,
+  finish: BlockFinish,
+  block: string,
+  pacer: WritePacer,
+): Promise<string | null> {
+  await pacer.next();
+  const result = await driver.execute(
+    finish.command,
+    finish.expectReply === false ? { expectReply: false } : undefined,
+  );
+  return result.success ? null : (result.error?.message ?? `Finishing "${block}" failed`);
 }
 
 async function writeArray(
@@ -575,8 +682,9 @@ async function sendAndVerify(
   command: string,
   verify: (reply: unknown) => boolean,
   label: string,
+  options?: ExecuteOptions,
 ): Promise<string | null> {
-  const result = await driver.execute(command);
+  const result = await driver.execute(command, options);
   if (!result.success) {
     return result.error?.message ?? `Writing "${label}" failed`;
   }

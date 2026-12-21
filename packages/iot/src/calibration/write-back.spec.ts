@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AmbitDriver } from "../driver/ambit/driver.ts";
 import type { CommandResult } from "../driver/driver-base.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
+import { MultispeqDriver } from "../driver/multispeq/driver.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import {
@@ -145,6 +146,75 @@ const SPECTRAL = [
   -0.000739113, 0,
 ];
 const SPECTRAL_BLOCKS = { spec: { coefficients: { channel_coefficients: SPECTRAL } } };
+const MULTISPEQ_SPAD_BLOCKS = {
+  spad: { coefficients: { offset: -40, scale: 85.1235, yint: -1.0729 } },
+};
+
+interface MultispeqMemory {
+  spad_scale: number;
+  spad_offset: number;
+  spad_yint: number;
+  calTimes: number[];
+}
+
+/**
+ * A MultispeQ console as firmware ea1f8c5 behaves: the SPAD setters and setCalTime store in
+ * silence, and print_memory prints the stored floats with three decimals and ends on its
+ * brace with no line ending. Nothing it does not know is answered.
+ */
+function multispeqConsole(overrides: Partial<Record<string, string>> = {}): MockTransport & {
+  sent: string[];
+  memory: MultispeqMemory;
+} {
+  const transport = createMockTransport();
+  const sent: string[] = [];
+  const memory: MultispeqMemory = {
+    spad_scale: 70,
+    spad_offset: 0,
+    spad_yint: 0,
+    calTimes: [0, 0, 0, 0, 0, 0, 0],
+  };
+  const stored = (text: string) => Math.fround(Number(text));
+  const three = (value: number) => value.toFixed(3);
+
+  function reply(line: string): string {
+    const [name, argument = ""] = line.split("+");
+    switch (name) {
+      case "set_spad_scale":
+        memory.spad_scale = stored(argument);
+        return "";
+      case "set_spad_offset":
+        memory.spad_offset = stored(argument);
+        return "";
+      case "set_spad_yint":
+        memory.spad_yint = stored(argument);
+        return "";
+      case "setCalTime":
+        memory.calTimes[Number(argument)] = 1766314800;
+        return "";
+      case "print_memory":
+        return (
+          `{"device_name":"MultispeQ","device_version":"2","device_id":"0a:1b:2c:3d","firmware":3.211,` +
+          `"calTimes":[${memory.calTimes.join(",")},0],"spad_scale":${three(memory.spad_scale)},` +
+          `"spad_offset":${three(memory.spad_offset)},"spad_yint":${three(memory.spad_yint)},"par_tweak":1.000}`
+        );
+      default:
+        return `bad command:${name}\n`;
+    }
+  }
+
+  vi.mocked(transport.send).mockImplementation((payload: string) => {
+    const line = payload.trim();
+    sent.push(line);
+    const [name = ""] = line.split("+");
+    const answer = overrides[name] ?? reply(line);
+    if (answer !== "") {
+      setTimeout(() => transport.simulateData(answer), 0);
+    }
+    return Promise.resolve();
+  });
+  return Object.assign(transport, { sent, memory });
+}
 
 /** The 18-channel readback line for the written coefficients, with one channel replaced. */
 function spectralReadback(replaceIndex: number, replacement: number): string {
@@ -175,8 +245,19 @@ describe("canWriteCalibration", () => {
     expect(canWriteCalibration("ambit", AMBIT_BLOCKS)).toBe(true);
   });
 
+  it("accepts the MultispeQ SPAD block", () => {
+    expect(canWriteCalibration("multispeq", MULTISPEQ_SPAD_BLOCKS)).toBe(true);
+  });
+
+  // The tool-board LED calibration stays on record: only SPAD reaches a MultispeQ.
+  it("keeps a MultispeQ's other calibrations on record only", () => {
+    const led = { led1: { coefficients: { slope: 0.12, intercept: -6 } } };
+
+    expect(canWriteCalibration("multispeq", led)).toBe(false);
+  });
+
   it("refuses a family with no writers", () => {
-    expect(canWriteCalibration("multispeq", MINIPAR_BLOCKS)).toBe(false);
+    expect(canWriteCalibration("generic", MINIPAR_BLOCKS)).toBe(false);
   });
 
   it("refuses a coefficient the family has no command for", () => {
@@ -193,7 +274,7 @@ describe("canWriteCalibration", () => {
   });
 
   it("names nothing writable for a family with no writers at all", () => {
-    expect(writableCalibrationBlocks("multispeq", MINIPAR_BLOCKS)).toEqual([]);
+    expect(writableCalibrationBlocks("generic", MINIPAR_BLOCKS)).toEqual([]);
   });
 });
 
@@ -558,10 +639,10 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "multispeq", MINIPAR_BLOCKS, noSleep);
+    const results = await writeCalibrationBlocks(driver, "generic", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(results.par.error).toMatch(/cannot write calibrations to a multispeq/);
+    expect(results.par.error).toMatch(/cannot write calibrations to a generic/);
     expect(transport.sent).toEqual([]);
   });
 });
@@ -858,5 +939,141 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
     expect(results.baseline.error).toMatch(/needs 6 values, not 3/);
     expect(transport.sent).toEqual([]);
+  });
+});
+
+describe("writeCalibrationBlocks to a MultispeQ", () => {
+  let driver: MultispeqDriver;
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    // The console default: a setter that waited for a reply would sit out a minute and cancel.
+    driver = new MultispeqDriver(undefined, { timeout: 60_000 });
+  });
+
+  it("sends the three setters and the calibration time, then verifies them in the memory print", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      MULTISPEQ_SPAD_BLOCKS,
+      noSleep,
+    );
+
+    expect(results.spad.verified).toBe(true);
+    expect(results.spad.error).toBeUndefined();
+    expect(transport.sent).toEqual([
+      "set_spad_offset+-40+",
+      "set_spad_scale+85.1235+",
+      "set_spad_yint+-1.0729+",
+      "setCalTime+5+",
+      "print_memory",
+    ]);
+    expect(transport.memory.calTimes[5]).toBe(1766314800);
+    expect(results.spad.exchanges.map((exchange) => exchange.command)).toEqual(transport.sent);
+  });
+
+  // The setters print nothing back, so a writer that waited would run to the deadline and
+  // put the cancel switch on the wire behind a write that worked.
+  it("waits for no setter's reply and sends no cancel", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+    const execute = vi.spyOn(driver, "execute");
+
+    const startedAt = Date.now();
+    await writeCalibrationBlocks(driver, "multispeq", MULTISPEQ_SPAD_BLOCKS, noSleep);
+
+    const silent = execute.mock.calls
+      .filter(([, options]) => options?.expectReply === false)
+      .map(([command]) => command);
+    expect(silent).toEqual([
+      "set_spad_offset+-40+",
+      "set_spad_scale+85.1235+",
+      "set_spad_yint+-1.0729+",
+      "setCalTime+5+",
+    ]);
+    expect(transport.sent).not.toContain("-1+");
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+  });
+
+  it("puts four decimals on the wire, as the bench script rounds them", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+
+    await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      { spad: { coefficients: { offset: -40, scale: 85.123456, yint: 2 } } },
+      noSleep,
+    );
+
+    expect(transport.sent.slice(0, 3)).toEqual([
+      "set_spad_offset+-40+",
+      "set_spad_scale+85.1235+",
+      "set_spad_yint+2+",
+    ]);
+  });
+
+  it("reports the block unverified with what the memory print holds when it differs", async () => {
+    const transport = multispeqConsole({
+      print_memory:
+        '{"device_name":"MultispeQ","spad_scale":70.000,"spad_offset":-40.000,"spad_yint":-1.073,"par_tweak":1.000}',
+    });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      MULTISPEQ_SPAD_BLOCKS,
+      noSleep,
+    );
+
+    expect(results.spad.verified).toBe(false);
+    expect(results.spad.error).toBe('Device holds 70 for "spad.scale" after writing 85.1235');
+  });
+
+  it("accepts a memory print one printed digit away from what was written", async () => {
+    const transport = multispeqConsole({
+      print_memory:
+        '{"spad_scale":85.123,"spad_offset":-40.000,"spad_yint":-1.073,"par_tweak":1.000}',
+    });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      MULTISPEQ_SPAD_BLOCKS,
+      noSleep,
+    );
+
+    expect(results.spad.verified).toBe(true);
+  });
+
+  it("reports the block unverified when the firmware's memory print carries no SPAD values", async () => {
+    const transport = multispeqConsole({
+      print_memory: '{"device_name":"MultispeQ","par_tweak":1.000}',
+    });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(
+      driver,
+      "multispeq",
+      MULTISPEQ_SPAD_BLOCKS,
+      noSleep,
+    );
+
+    expect(results.spad.verified).toBe(false);
+    expect(results.spad.error).toMatch(/does not report/);
+  });
+
+  it("never sends upgrade or a flashing command", async () => {
+    const transport = multispeqConsole();
+    driver.initialize(transport);
+
+    await writeCalibrationBlocks(driver, "multispeq", MULTISPEQ_SPAD_BLOCKS, noSleep);
+
+    expect(transport.sent.some((line) => /upgrade|1078/.test(line))).toBe(false);
   });
 });

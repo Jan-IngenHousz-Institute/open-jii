@@ -64,6 +64,11 @@ const MULTISPEQ_COMMANDS_BASE = {
   SET_THICKNESS:          "set_thickness",
   SET_THICKNESS_QUICK:    "set_thickness_quick",
   SET_USER_DEFINED:       "set_user_defined",       // set_user_defined+<location>+<value>
+  SET_SPAD_SCALE:         "set_spad_scale",         // set_spad_scale+<value>+, answers nothing
+  SET_SPAD_OFFSET:        "set_spad_offset",        // set_spad_offset+<value>+, answers nothing
+  SET_SPAD_YINT:          "set_spad_yint",          // set_spad_yint+<value>+, answers nothing
+  SET_CAL_TIME:           "setCalTime",             // setCalTime+<slot>+ stamps a calibration slot with the clock
+  GET_CAL_TIMES:          "getCalTimes",
 
   // LED / Light
   LIGHT:   "light",  // turn on 5 V light: light<number>
