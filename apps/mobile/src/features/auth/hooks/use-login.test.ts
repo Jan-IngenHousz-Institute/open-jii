@@ -10,6 +10,7 @@ const {
   emailOtp,
   getCookie,
   getSession,
+  claimOfflineData,
   prefetchOfflineData,
   ensureDeviceRegistered,
   toastError,
@@ -18,6 +19,7 @@ const {
   emailOtp: vi.fn(),
   getCookie: vi.fn(),
   getSession: vi.fn(),
+  claimOfflineData: vi.fn(),
   prefetchOfflineData: vi.fn(),
   ensureDeviceRegistered: vi.fn(),
   toastError: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock("~/features/auth/services/auth", () => ({
     getSession,
   }),
 }));
+vi.mock("~/shared/composition/claim-offline-data", () => ({ claimOfflineData }));
 vi.mock("~/shared/composition/prefetch-offline-data", () => ({ prefetchOfflineData }));
 vi.mock("~/shared/composition/ensure-device-registered", () => ({ ensureDeviceRegistered }));
 vi.mock("sonner-native", () => ({ toast: { error: toastError } }));
@@ -111,6 +114,8 @@ describe.each(["GitHub", "ORCID"] as const)("%s sign-in", (provider) => {
     });
 
     expect(getSession).toHaveBeenCalledTimes(1);
+    expect(claimOfflineData).toHaveBeenCalledExactlyOnceWith(queryClient, "user-1");
+    expect(claimOfflineData).toHaveBeenCalledBefore(prefetchOfflineData);
     expect(prefetchOfflineData).toHaveBeenCalledExactlyOnceWith(queryClient, "user-1");
     expect(ensureDeviceRegistered).toHaveBeenCalledTimes(1);
     expect(toastError).not.toHaveBeenCalled();

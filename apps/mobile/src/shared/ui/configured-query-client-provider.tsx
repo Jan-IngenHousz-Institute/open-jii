@@ -12,6 +12,7 @@ import { z } from "zod";
 import { isOnline } from "~/shared/device/is-online";
 import { i18n } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
+import { ownedPersister } from "~/shared/ui/offline-data-owner";
 import { shouldPersistQuery } from "~/shared/ui/persist-query-filter";
 import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
@@ -61,11 +62,13 @@ function startConnectivityWatcher() {
 // the importArray OOM). retry sheds the oldest query if a write fails.
 const OFFLINE_CACHE_KEY = "REACT_QUERY_OFFLINE_CACHE_v4";
 
-const asyncStoragePersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
-  key: OFFLINE_CACHE_KEY,
-  retry: removeOldestQuery,
-});
+const asyncStoragePersister = ownedPersister(
+  createAsyncStoragePersister({
+    storage: AsyncStorage,
+    key: OFFLINE_CACHE_KEY,
+    retry: removeOldestQuery,
+  }),
+);
 
 void AsyncStorage.removeItem("REACT_QUERY_OFFLINE_CACHE").catch((err) => {
   log.warn("failed to drop legacy query cache", { err: (err as Error)?.message });
