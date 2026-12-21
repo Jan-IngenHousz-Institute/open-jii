@@ -82,7 +82,7 @@ export class AwsIotService {
         }),
       );
 
-      return this.createdThing(response.thingName, response.thingArn, "CreateThing");
+      return this.createdThing(response.thingName, response.thingArn, "CreateThing", true);
     } catch (error) {
       if (!(error instanceof ResourceAlreadyExistsException)) {
         throw error;
@@ -91,7 +91,7 @@ export class AwsIotService {
       const existing = await this.iotClient.send(
         new DescribeThingCommand({ thingName: input.thingName }),
       );
-      return this.createdThing(existing.thingName, existing.thingArn, "DescribeThing");
+      return this.createdThing(existing.thingName, existing.thingArn, "DescribeThing", false);
     }
   }
 
@@ -99,6 +99,7 @@ export class AwsIotService {
     thingName: string | undefined,
     thingArn: string | undefined,
     command: string,
+    created: boolean,
   ): CreatedThing {
     if (!thingName || !thingArn) {
       throw AppError.internal(
@@ -107,7 +108,7 @@ export class AwsIotService {
       );
     }
 
-    return { thingName, thingArn };
+    return { thingName, thingArn, created };
   }
 
   async deleteThing(thingName: string): Promise<Result<void>> {

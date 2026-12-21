@@ -49,6 +49,7 @@ import { IotCalibrationRunRepository } from "../core/repositories/iot-calibratio
 const RETURNED_THING = {
   thingName: "ambyte_TEST-SERIAL",
   thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_TEST-SERIAL",
+  created: true,
 };
 
 describe("IotDeviceController", () => {
@@ -305,6 +306,7 @@ describe("IotDeviceController", () => {
           success({
             thingName: input.thingName,
             thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
+            created: true,
           }),
         ),
       );

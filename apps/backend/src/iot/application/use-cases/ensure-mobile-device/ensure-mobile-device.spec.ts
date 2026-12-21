@@ -22,6 +22,7 @@ const THING_NAME = `mobile_${INSTALL_ID}`;
 const RETURNED_THING = {
   thingName: THING_NAME,
   thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${THING_NAME}`,
+  created: true,
 };
 const IDENTITY_ID = "eu-central-1:cognito-identity-1";
 
@@ -229,6 +230,30 @@ describe("EnsureMobileDeviceUseCase", () => {
 
     assertFailure(result);
     expect(deleteThing).toHaveBeenCalledWith(THING_NAME);
+  });
+
+  it("leaves another phone's Thing alone when its install id sanitizes to the same name", async () => {
+    const otherUser = await testApp.createTestUser({ name: "Other" });
+    await testApp.createIotDevice({
+      createdBy: otherUser,
+      deviceType: "mobile",
+      serialNumber: "abc-def",
+      thingName: "mobile_abc-def",
+      status: "retired",
+    });
+    vi.spyOn(awsAdapter, "createThing").mockResolvedValue(
+      success({
+        thingName: "mobile_abc-def",
+        thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/mobile_abc-def",
+        created: false,
+      }),
+    );
+    const deleteThing = vi.spyOn(awsAdapter, "deleteThing").mockResolvedValue(success(undefined));
+
+    const result = await useCase.execute({ installId: "abc.def" }, userId);
+
+    assertFailure(result);
+    expect(deleteThing).not.toHaveBeenCalled();
   });
 
   it("resolves a create race to the winning row instead of rolling its Thing back", async () => {

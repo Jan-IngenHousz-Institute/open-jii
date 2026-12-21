@@ -269,6 +269,7 @@ describe("IssueIotCredentialsUseCase", () => {
     const THING = {
       thingName: THING_NAME,
       thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${THING_NAME}`,
+      created: true,
     };
 
     const createThinglessDevice = () =>

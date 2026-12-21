@@ -69,6 +69,7 @@ describe("AwsIotService", () => {
       expect(result.value).toEqual({
         thingName: input.thingName,
         thingArn: "arn:aws:iot:eu-central-1:123456789012:thing/AMBYTE_E8:F6:0A:B1:1D:D4",
+        created: true,
       });
 
       const createCall = iotMock.commandCalls(CreateThingCommand)[0].args[0].input;
@@ -99,7 +100,7 @@ describe("AwsIotService", () => {
       const result = await service.createThing(input);
 
       assertSuccess(result);
-      expect(result.value).toEqual({ thingName: input.thingName, thingArn });
+      expect(result.value).toEqual({ thingName: input.thingName, thingArn, created: false });
       expect(iotMock.commandCalls(DescribeThingCommand)[0].args[0].input).toEqual({
         thingName: input.thingName,
       });
