@@ -1,8 +1,21 @@
-import { MCP_SCOPES } from "@repo/mcp/tool-registry";
+import { API_READ, API_WRITE, MCP_SCOPES } from "@repo/mcp/tool-registry";
 
 import { sharedAuthOptions } from "./options.ts";
 
 export { MCP_SCOPES } from "@repo/mcp/tool-registry";
+
+export function validApiScopes(scopes: readonly string[]) {
+  const write = scopes.includes(MCP_SCOPES.write);
+  return (
+    write === scopes.includes(API_WRITE) &&
+    (!write || scopes.includes(API_READ)) &&
+    (!scopes.includes(API_READ) || scopes.includes(MCP_SCOPES.read))
+  );
+}
+
+export function withoutWrites(scopes: readonly string[]) {
+  return scopes.filter((scope) => scope !== MCP_SCOPES.write && scope !== API_WRITE);
+}
 
 // Trimmed the way Better Auth trims its baseURL, so the issuer matches the one it signs with.
 function withoutTrailingSlashes(url: string) {
@@ -32,11 +45,17 @@ export const oauthLoginPage = addresses.loginPage;
 
 export const oauthConsentPage = addresses.consentPage;
 
-export const mcpScopesSupported = [MCP_SCOPES.read];
+export const agentWritesEnabled = process.env.AGENT_WRITES_ENABLED === "true";
+
+export const mcpScopesSupported = agentWritesEnabled
+  ? [MCP_SCOPES.read, API_READ, MCP_SCOPES.write, API_WRITE]
+  : [MCP_SCOPES.read, API_READ];
 
 export const oauthScopes = ["openid", "profile", "offline_access", ...mcpScopesSupported];
 
 export const defaultOAuthScopes = ["openid", "offline_access", MCP_SCOPES.read];
+
+export const mcpDispatchTimeoutMs = 10_000;
 
 export const oauthConsentPageSize = 100;
 

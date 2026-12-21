@@ -2,27 +2,34 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
 import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { workbooks } from "@repo/database";
 
 export const createWorkbookSchema = createInsertSchema(workbooks).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
-export const updateWorkbookSchema = createInsertSchema(workbooks).partial().omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  createdBy: true,
-});
+export const updateWorkbookSchema = createInsertSchema(workbooks)
+  .partial()
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+    revision: true,
+    createdBy: true,
+  })
+  .extend({ expectedRevision: zRowRevision.optional() });
 
 export const selectWorkbookSchema = createSelectSchema(workbooks)
   .omit({ searchVector: true })
   .extend({
     cells: zWorkbookCellArray,
     metadata: z.record(z.string(), z.unknown()),
+    revision: zRowRevision.optional(),
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

@@ -16,7 +16,7 @@ export function readRecovery(status: number) {
 
 // Zod paths can contain caller-supplied record keys. Only name top-level fields
 // declared by the published object, including its intersection or union branches.
-function declared(schema: unknown, key: unknown): key is string {
+export function declared(schema: unknown, key: unknown): key is string {
   if (typeof key !== "string" || !/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/.test(key)) return false;
   if (!schema || typeof schema !== "object") return false;
   if (

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 
-import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
+import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import type { ExperimentDto } from "../../../core/models/experiment.model";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
 import { FlowRepository } from "../../../core/repositories/flow.repository";
@@ -27,19 +27,13 @@ export class DetachWorkbookUseCase {
       }
 
       // Clear workbookId but keep workbookVersionId for historical reference
-      const updateResult = await this.experimentRepository.update(experimentId, {
-        workbookId: null,
-      });
-
-      if (updateResult.isFailure()) {
-        return updateResult;
-      }
-
-      // Drop the materialised flow row so mobile stops seeing a graph for an experiment with no workbook.
-      const flowDeleteResult = await this.flowRepository.deleteByExperimentId(experimentId);
-      if (flowDeleteResult.isFailure()) {
-        return flowDeleteResult;
-      }
+      const updateResult = await this.experimentRepository.changeWorkbook(
+        experimentId,
+        experiment,
+        { workbookId: null },
+        (tx) => this.flowRepository.deleteByExperimentId(experimentId, tx),
+      );
+      if (updateResult.isFailure()) return updateResult;
 
       this.logger.log({
         msg: "Workbook detached from experiment",
@@ -49,12 +43,7 @@ export class DetachWorkbookUseCase {
         previousWorkbookId: experiment.workbookId,
       });
 
-      return updateResult.chain((experiments: ExperimentDto[]) => {
-        if (experiments.length === 0) {
-          return failure(AppError.internal("Failed to detach workbook"));
-        }
-        return success(experiments[0]);
-      });
+      return updateResult;
     });
   }
 }

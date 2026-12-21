@@ -2082,8 +2082,8 @@ describe("NotificationsService", () => {
         const [[message]] = sendMail.mock.calls;
         const profile = "Can see your name and, if you have one, your profile picture";
         for (const body of [message.html, message.text]) {
-          expect(body).toContain(
-            "Can read what you can open in openJII, including your name and email address",
+          expect(body).toMatch(
+            /Can read what you can open in openJII, including your name and\s+email address/,
           );
           expect(body).toContain("Stays connected after you sign out");
           expect(body).toContain(addedScopes ? `New permission: ${profile}` : profile);
@@ -2091,6 +2091,34 @@ describe("NotificationsService", () => {
         }
       },
     );
+
+    it("describes API approval once in both notification formats", async () => {
+      const sendMail = acceptingTransport();
+      assertSuccess(
+        await service.sendAppConnectionNotification({
+          ...app,
+          type: "app_connected",
+          connectedAt: "2026-12-02T09:30:00.000Z",
+          grantedScopes: "openjii:read openjii:api:read openjii:write openjii:api:write",
+          addedScopes: "openjii:write openjii:api:write",
+        }),
+      );
+      const [[message]] = sendMail.mock.calls;
+      for (const content of [message.html, message.text]) {
+        if (typeof content !== "string") throw new Error("Expected rendered email content");
+        const body = content.replace(/\s+/g, " ");
+        expect(body).toContain("The app can use published API queries to read private records");
+        expect(body).toContain("temporary cloud credentials for devices");
+        expect(body).toContain("until they expire, even after you disconnect the app");
+        expect(body).toContain("contact details, device information and access links");
+        expect(body).toContain("place and research organization lookups to third-party services");
+        expect(body).toContain(
+          "New permission: Depending on your permissions and enabled features, published API actions can include creating, sharing and deleting work",
+        );
+        expect(body).toContain("managing device credentials and deleting your own account");
+        expect(body).not.toContain("Can create and edit protocols");
+      }
+    });
 
     it("renders and sends the disconnected app's name and Security link", async () => {
       const sendMail = acceptingTransport();

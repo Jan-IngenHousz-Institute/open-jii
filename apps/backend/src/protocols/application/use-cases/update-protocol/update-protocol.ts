@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
+import { hasChanges, staleSource } from "../../../../common/utils/revision";
 import { ProtocolDto, UpdateProtocolDto } from "../../../core/models/protocol.model";
 import { ProtocolRepository } from "../../../core/repositories/protocol.repository";
 import { validateWrite } from "../../check-protocol";
@@ -44,6 +45,9 @@ export class UpdateProtocolUseCase {
       return failure(AppError.notFound(`Protocol not found`));
     }
 
+    if (!hasChanges(updateProtocolDto))
+      return failure(AppError.badRequest("Provide at least one change."));
+
     const family = updateProtocolDto.family ?? protocol.family;
     const code = updateProtocolDto.code === undefined ? protocol.code : updateProtocolDto.code;
     const codeChanged = !isDeepStrictEqual(protocol.code, code);
@@ -63,6 +67,7 @@ export class UpdateProtocolUseCase {
 
     const protocols = updateResult.value;
     if (protocols.length === 0) {
+      if (updateProtocolDto.expectedRevision !== undefined) return failure(staleSource());
       this.logger.error({
         msg: "Failed to update protocol",
         errorCode: ErrorCodes.PROTOCOL_UPDATE_FAILED,

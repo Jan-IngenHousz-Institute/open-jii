@@ -176,12 +176,13 @@ describe("PublishVersionUseCase", () => {
   });
 
   it("snapshots the current cells of the workbook", async () => {
+    const protocol = await testApp.createProtocol({ name: "Snapshot", createdBy: userId });
     const cells = [
       {
         id: "p1",
         type: "protocol",
         isCollapsed: false,
-        payload: { protocolId: "11111111-1111-1111-1111-111111111111", version: 1 },
+        payload: { protocolId: protocol.id, version: 1 },
       },
     ];
     const workbook = await testApp.createWorkbook({

@@ -284,13 +284,28 @@ describe("NotificationRow", () => {
     expect(link).toHaveAttribute("href", "/en-US/platform/account/security");
   });
 
+  it("marks only newly approved API changes as new", async () => {
+    await renderRow({
+      ...passkeyAdded({
+        appName: "Research Notebook",
+        grantedScopes: "openjii:read openjii:api:read openjii:write openjii:api:write",
+        addedScopes: "openjii:write openjii:api:write",
+      }),
+      type: "app_connected",
+    });
+    const link = screen.getByRole("link");
+    const added = common.auth.consent.newPermission;
+    expect(link).toHaveTextContent(added.replace("{{permission}}", common.auth.consent.apiWrite));
+    expect(link).not.toHaveTextContent(added.replace("{{permission}}", common.auth.consent.write));
+  });
+
   it.each([undefined, "offline_access"])(
     "uses the consent copy for current permissions, with additions %s",
     async (addedScopes) => {
       await renderRow({
         ...passkeyAdded({
           appName: "Research Notebook",
-          grantedScopes: "openid openjii:read offline_access",
+          grantedScopes: "openid openjii:read openjii:write offline_access",
           ...(addedScopes ? { addedScopes } : {}),
         }),
         type: "app_connected",
@@ -298,6 +313,7 @@ describe("NotificationRow", () => {
 
       const link = screen.getByRole("link");
       expect(link).toHaveTextContent(common.auth.consent.read);
+      expect(link).toHaveTextContent(common.auth.consent.write);
       expect(link).toHaveTextContent(common.auth.consent.signIn);
       const offline = common.auth.consent.offlineAccess;
       const newOffline = common.auth.consent.newPermission.replace("{{permission}}", offline);

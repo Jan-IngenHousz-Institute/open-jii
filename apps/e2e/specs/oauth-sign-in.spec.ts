@@ -39,12 +39,7 @@ test("returns a signed-out researcher to the same app request after email sign-i
     await expect(page).toHaveURL(new RegExp(`/${locale}/oauth/consent\\?`), { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: `Connect ${appName}` })).toBeVisible();
     await expect(
-      page.getByText(
-        "Can read what you can open in openJII, including your name and email address",
-        {
-          exact: true,
-        },
-      ),
+      page.getByText(`If you approve, ${appName} can read what you can open in openJII`),
     ).toBeVisible();
     const consent = new URL(page.url()).searchParams;
     expect(consent.get("client_id")).toBe(clientId);
@@ -100,7 +95,7 @@ test("keeps a German sign-in on the German app consent page", async ({ page, bas
     await expect(page).toHaveURL(returned.href);
     await expect(page.getByRole("heading", { name: `${appName} verbinden` })).toBeVisible();
     await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
-      "Darf lesen, was Sie in openJII öffnen können, einschließlich Ihres Namens und Ihrer E-Mail-Adresse",
+      /Wenn Sie zustimmen, kann Research Notebook .*Ergebnisse lesen.*Entwurf im Editor/,
       "Bleibt auch nach Ihrer Abmeldung verbunden",
     ]);
     await expect(page.getByRole("button", { name: "Switch language" })).toHaveCount(0);

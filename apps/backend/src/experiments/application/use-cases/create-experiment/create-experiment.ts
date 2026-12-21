@@ -5,7 +5,6 @@ import { Result, success, failure, AppError } from "../../../../common/utils/fp-
 import { CreateExperimentDto, ExperimentDto } from "../../../core/models/experiment.model";
 import { DATABRICKS_PORT } from "../../../core/ports/databricks.port";
 import type { DatabricksPort } from "../../../core/ports/databricks.port";
-import { LocationRepository } from "../../../core/repositories/experiment-location.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
 
 @Injectable()
@@ -14,7 +13,6 @@ export class CreateExperimentUseCase {
 
   constructor(
     private readonly experimentRepository: ExperimentRepository,
-    private readonly locationRepository: LocationRepository,
     @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
   ) {}
 
@@ -88,53 +86,26 @@ export class CreateExperimentUseCase {
         invitedCollaborators,
       );
 
-      return experimentResult.chain(async (experiments: ExperimentDto[]) => {
-        if (experiments.length === 0) {
-          this.logger.error({
-            msg: "Failed to create experiment in repository",
-            errorCode: ErrorCodes.EXPERIMENT_CREATE_FAILED,
-            operation: "createExperiment",
-            userId,
-          });
-          return failure(AppError.internal("Failed to create experiment"));
-        }
-
-        const experiment = experiments[0];
-
-        // Associate locations if provided
-        if (Array.isArray(data.locations) && data.locations.length > 0) {
-          const locationsWithExperimentId = data.locations.map((location) => ({
-            ...location,
-            experimentId: experiment.id,
-          }));
-
-          const addLocationsResult =
-            await this.locationRepository.createMany(locationsWithExperimentId);
-          if (addLocationsResult.isFailure()) {
-            this.logger.error({
-              msg: "Failed to associate locations with experiment",
-              errorCode: ErrorCodes.EXPERIMENT_CREATE_FAILED,
-              operation: "createExperiment",
-              experimentId: experiment.id,
-              error: addLocationsResult.error,
-            });
-            return failure(
-              AppError.badRequest(
-                `Failed to associate locations: ${addLocationsResult.error.message}`,
-              ),
-            );
-          }
-        }
-
-        this.logger.log({
-          msg: "Experiment created successfully",
+      if (experimentResult.isFailure()) return experimentResult;
+      const experiment = experimentResult.value.at(0);
+      if (!experiment) {
+        this.logger.error({
+          msg: "Failed to create experiment in repository",
+          errorCode: ErrorCodes.EXPERIMENT_CREATE_FAILED,
           operation: "createExperiment",
-          experimentId: experiment.id,
           userId,
-          status: "success",
         });
-        return success(experiment);
+        return failure(AppError.internal("Failed to create experiment"));
+      }
+
+      this.logger.log({
+        msg: "Experiment created successfully",
+        operation: "createExperiment",
+        experimentId: experiment.id,
+        userId,
+        status: "success",
       });
+      return success(experiment);
     });
   }
 }

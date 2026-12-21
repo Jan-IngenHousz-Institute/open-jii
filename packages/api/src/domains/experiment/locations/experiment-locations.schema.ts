@@ -36,10 +36,10 @@ export const zExperimentLocationInput = z.object({
     .number()
     .min(-180, "Longitude must be between -180 and 180")
     .max(180, "Longitude must be between -180 and 180"),
-  country: z.string().optional(),
-  region: z.string().optional(),
-  municipality: z.string().optional(),
-  postalCode: z.string().optional(),
+  country: z.string().max(100).optional(),
+  region: z.string().max(100).optional(),
+  municipality: z.string().max(100).optional(),
+  postalCode: z.string().max(20).optional(),
   addressLabel: z.string().optional(),
 });
 

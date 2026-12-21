@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -46,11 +47,12 @@ export const macroContract = {
     .output(zMacroDetail),
   createMacro: oc
     .meta(openapi({ method: "POST", path: "/api/v1/macros", successStatus: 201 }))
-    .input(zCreateMacroRequestBody)
+    .input(withoutUnsupportedWriteOptions(zCreateMacroRequestBody))
     .output(zMacro),
   updateMacro: oc
+    .errors(staleSourceError)
     .meta(openapi({ method: "PUT", path: "/api/v1/macros/{id}", successStatus: 200 }))
-    .input(zMacroIdPathParam.merge(zUpdateMacroRequestBody))
+    .input(withoutUnsupportedWriteOptions(zMacroIdPathParam.merge(zUpdateMacroRequestBody)))
     .output(zMacro),
   deleteMacro: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/macros/{id}", successStatus: 204 }))
@@ -86,7 +88,15 @@ export const macroContract = {
     .input(zMacroIdPathParam.merge(zMacroExecutionRequestBody))
     .output(zMacroExecutionResponse),
   executeMacroBatch: oc
-    .meta(openapi({ method: "POST", path: "/api/v1/macros/execute-batch", successStatus: 200 }))
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/macros/execute-batch",
+        successStatus: 200,
+        description:
+          "Batch macro execution requires an externally signed HMAC webhook request. An MCP grant alone is insufficient.",
+      }),
+    )
     .input(zMacroBatchExecutionRequestBody)
     .output(zMacroBatchExecutionResponse),
 };

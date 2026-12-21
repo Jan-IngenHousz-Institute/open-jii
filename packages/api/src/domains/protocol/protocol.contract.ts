@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleMacrosBody,
@@ -51,12 +52,12 @@ export const protocolContract = {
   createProtocol: oc
     .errors(validationErrors)
     .meta(openapi({ method: "POST", path: "/api/v1/protocols", successStatus: 201 }))
-    .input(zCreateProtocolRequestBody)
+    .input(withoutUnsupportedWriteOptions(zCreateProtocolRequestBody))
     .output(zProtocol),
   updateProtocol: oc
-    .errors(validationErrors)
+    .errors({ ...validationErrors, ...staleSourceError })
     .meta(openapi({ method: "PATCH", path: "/api/v1/protocols/{id}", successStatus: 200 }))
-    .input(zProtocolIdPathParam.merge(zUpdateProtocolRequestBody))
+    .input(withoutUnsupportedWriteOptions(zProtocolIdPathParam.merge(zUpdateProtocolRequestBody)))
     .output(zProtocol),
   deleteProtocol: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/protocols/{id}", successStatus: 204 }))

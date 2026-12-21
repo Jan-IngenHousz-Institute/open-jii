@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
 import { zJsonValue, zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { protocols } from "@repo/database";
 
 /**
@@ -20,6 +21,7 @@ export const createProtocolSchema = createInsertSchema(protocols, {
   id: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
   createdBy: true,
 });
 
@@ -31,14 +33,17 @@ export const updateProtocolSchema = createInsertSchema(protocols, {
     id: true,
     createdAt: true,
     updatedAt: true,
+    revision: true,
     createdBy: true,
-  });
+  })
+  .extend({ expectedRevision: zRowRevision.optional() });
 
 export const selectProtocolSchema = createSelectSchema(protocols, {
   code: protocolCodeSchema,
 })
   .omit({ searchVector: true })
   .extend({
+    revision: zRowRevision.optional(),
     createdByName: z.string().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

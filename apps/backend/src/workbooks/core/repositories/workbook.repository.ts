@@ -40,6 +40,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { expectedRevision } from "../../../common/utils/revision";
 import {
   listingOrder,
   listingScope,
@@ -421,13 +422,12 @@ export class WorkbookRepository {
   }
 
   async update(id: string, data: UpdateWorkbookDto): Promise<Result<WorkbookDto[]>> {
+    const { expectedRevision: expected, ...changes } = data;
     return tryCatch(async () => {
       const results = await this.database
         .update(workbooks)
-        .set({
-          ...data,
-        })
-        .where(eq(workbooks.id, id))
+        .set(changes)
+        .where(and(eq(workbooks.id, id), expectedRevision(workbooks.revision, expected)))
         .returning(workbookColumns);
 
       return results as unknown as WorkbookDto[];

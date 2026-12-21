@@ -1,7 +1,9 @@
+import { zCreateExperimentBody } from "@repo/api/domains/experiment/experiment.schema";
 import {
   and,
   ensurePersonalOrganization,
   eq,
+  experimentLocations,
   experiments,
   organizationMembers,
   organizations,
@@ -337,6 +339,66 @@ describe("CreateExperimentUseCase", () => {
     // Verify Databricks job was not triggered
   });
 
+  it("rolls back the experiment and collaborator grant when the location insert fails", async () => {
+    const userId = await testApp.createTestUser({ email: "collaborator@example.com" });
+    const input = {
+      name: "Location rollback",
+      members: [{ userId }],
+      locations: [{ name: "Plot", latitude: 10, longitude: 20, postalCode: "🌍".repeat(20) }],
+    };
+    expect(zCreateExperimentBody.parse(input)).toEqual(input);
+    let attemptedId = "";
+    let seeded: string[] = [];
+    const insert = locationRepository.createMany.bind(
+      locationRepository,
+    ) as LocationRepository["createMany"];
+    const spy = vi
+      .spyOn(locationRepository, "createMany")
+      .mockImplementationOnce(async (locations, tx) => {
+        if (!tx) throw new Error("Missing experiment transaction");
+        attemptedId = locations[0].experimentId;
+        const grants = await tx
+          .select()
+          .from(resourceGrants)
+          .where(eq(resourceGrants.resourceId, attemptedId));
+        seeded = grants.map((grant) => grant.granteeId);
+        // Force PostgreSQL's varchar constraint after the valid request and collaborator insert.
+        return insert([{ ...locations[0], postalCode: "1".repeat(21) }], tx);
+      });
+    try {
+      const result = await useCase.execute(input, testUserId);
+      assertFailure(result);
+      expect(result.error.message).toContain("Failed to associate locations");
+      expect(seeded).toEqual([userId]);
+      const db = testApp.database;
+      expect(await db.select().from(experiments).where(eq(experiments.id, attemptedId))).toEqual(
+        [],
+      );
+      expect(
+        await db
+          .select()
+          .from(experimentLocations)
+          .where(eq(experimentLocations.experimentId, attemptedId)),
+      ).toEqual([]);
+      expect(
+        await db.select().from(resourceGrants).where(eq(resourceGrants.resourceId, attemptedId)),
+      ).toEqual([]);
+      const retry = await useCase.execute(input, testUserId);
+      assertSuccess(retry);
+      expect(
+        await db
+          .select()
+          .from(experimentLocations)
+          .where(eq(experimentLocations.experimentId, retry.value.id)),
+      ).toMatchObject([{ postalCode: input.locations[0].postalCode }]);
+      expect(
+        await db.select().from(resourceGrants).where(eq(resourceGrants.resourceId, retry.value.id)),
+      ).toMatchObject([{ granteeId: userId, role: "viewer" }]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("should fail validation if locations creation fails", async () => {
     // Mock failure
     vi.spyOn(locationRepository, "createMany").mockResolvedValue(
@@ -358,5 +420,11 @@ describe("CreateExperimentUseCase", () => {
     const result = await useCase.execute(experimentData, testUserId);
     assertFailure(result);
     expect(result.error.message).toContain("Failed to associate locations");
+    expect(
+      await testApp.database
+        .select({ id: experiments.id })
+        .from(experiments)
+        .where(eq(experiments.name, experimentData.name)),
+    ).toEqual([]);
   });
 });
