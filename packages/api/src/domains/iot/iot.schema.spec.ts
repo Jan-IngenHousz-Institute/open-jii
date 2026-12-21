@@ -20,6 +20,7 @@ import {
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
   isComparableSerial,
+  mayHoldUncomparableSerial,
   isMultispeqAddress,
   isMultispeqAddressPart,
   multispeqAddressHolds,
@@ -217,6 +218,12 @@ describe("Iot Schema", () => {
       expect(isComparableSerial("MP-07", "ambit")).toBe(true);
       expect(isComparableSerial("MP-07", "multispeq")).toBe(true);
       expect(isComparableSerial("MP-07", "generic")).toBe(true);
+    });
+
+    it("leaves only a MiniPAR's devices able to hold a serial no unit can be held against", () => {
+      expect(mayHoldUncomparableSerial("minipar")).toBe(true);
+      expect(mayHoldUncomparableSerial("ambit")).toBe(false);
+      expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
     });
   });
 

@@ -154,12 +154,17 @@ export function isMultispeqAddress(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
 }
 
+/** Whether a family's devices may be registered under a serial its units cannot be held against. */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return family === "minipar";
+}
+
 /**
  * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
  * MAC, so one registered under a serial typed before it did is compared to nothing.
  */
 export function isComparableSerial(registered: string, family: SensorFamily): boolean {
-  return family !== "minipar" || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
+  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
 }
 
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
