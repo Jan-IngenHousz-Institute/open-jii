@@ -1,5 +1,6 @@
 "use client";
 
+import { useIotDeviceGroupMembers } from "@/hooks/iot/useIotDeviceGroupMembers/useIotDeviceGroupMembers";
 import { useLocale } from "@/hooks/useLocale";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import Link from "next/link";
 import type { IotDeviceGroupDetail } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 
+import { familyHoldsCredentials } from "../device-next-action";
 import { DeviceGroupDetailTabs } from "./device-group-detail-tabs";
 import { GroupHeaderActions } from "./group-header-actions";
 
@@ -24,6 +26,11 @@ export function DeviceGroupLayoutContent({
 }: DeviceGroupLayoutContentProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
+  const { data: members } = useIotDeviceGroupMembers(groupId);
+
+  const holdsCredentials = (members ?? []).some((member) =>
+    familyHoldsCredentials(member.deviceType),
+  );
 
   return (
     <div className="flex flex-1 flex-col">
@@ -54,6 +61,7 @@ export function DeviceGroupLayoutContent({
         canShare={group.capabilities.canShare}
         canLeave={group.capabilities.canLeave}
         canManage={group.capabilities.canManage}
+        holdsCredentials={holdsCredentials}
       >
         {children}
       </DeviceGroupDetailTabs>

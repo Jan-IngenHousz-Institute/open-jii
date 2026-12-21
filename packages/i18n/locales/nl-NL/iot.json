@@ -726,6 +726,7 @@
         "devicesDescription": "Alleen apparaten die voor de gekozen actie in aanmerking komen, zijn selecteerbaar.",
         "devicesSelected": "{{selected}} van {{total}}",
         "mobileIneligible": "Niet van toepassing op telefoons",
+        "familyIneligible": "Maakt nooit verbinding met de broker",
         "hasCredentialsIneligible": "Heeft al inloggegevens",
         "noCertificateIneligible": "Geen certificaat",
         "submitIssue_one": "{{count}} certificaat uitgeven",

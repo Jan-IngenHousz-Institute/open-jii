@@ -4,13 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DeviceGroupDetailTabs } from "./device-group-detail-tabs";
 
-function renderTabs(caps: { canShare?: boolean; canLeave?: boolean; canManage?: boolean } = {}) {
+function renderTabs(
+  caps: {
+    canShare?: boolean;
+    canLeave?: boolean;
+    canManage?: boolean;
+    holdsCredentials?: boolean;
+  } = {},
+) {
   render(
     <DeviceGroupDetailTabs
       groupId="g-1"
       canShare={caps.canShare ?? true}
       canLeave={caps.canLeave ?? false}
       canManage={caps.canManage ?? true}
+      holdsCredentials={caps.holdsCredentials ?? true}
     >
       <p>tab body</p>
     </DeviceGroupDetailTabs>,
@@ -33,6 +41,13 @@ describe("DeviceGroupDetailTabs", () => {
     expect(screen.queryByText("iot.devices.detailTabs.credentials")).not.toBeInTheDocument();
     expect(screen.queryByText("iot.devices.detailTabs.collaborators")).not.toBeInTheDocument();
     expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
+  });
+
+  it("hides credentials when no member's family holds any", () => {
+    renderTabs({ holdsCredentials: false });
+
+    expect(screen.queryByText("iot.devices.detailTabs.credentials")).not.toBeInTheDocument();
+    expect(screen.getByText("iot.devices.detailTabs.onboarding")).toBeInTheDocument();
   });
 
   it("highlights no tab when the active route is filtered out", () => {

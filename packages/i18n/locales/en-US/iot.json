@@ -726,6 +726,7 @@
         "devicesDescription": "Only devices eligible for the chosen action can be selected.",
         "devicesSelected": "{{selected}} of {{total}}",
         "mobileIneligible": "Not applicable to phones",
+        "familyIneligible": "Never connects to the broker",
         "hasCredentialsIneligible": "Already has credentials",
         "noCertificateIneligible": "No certificate",
         "submitIssue_one": "Issue {{count}} certificate",

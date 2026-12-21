@@ -726,6 +726,7 @@
         "devicesDescription": "Nur für die gewählte Aktion geeignete Geräte können ausgewählt werden.",
         "devicesSelected": "{{selected}} von {{total}}",
         "mobileIneligible": "Für Telefone nicht anwendbar",
+        "familyIneligible": "Verbindet sich nie mit dem Broker",
         "hasCredentialsIneligible": "Hat bereits Zugangsdaten",
         "noCertificateIneligible": "Kein Zertifikat",
         "submitIssue_one": "{{count}} Zertifikat ausstellen",
