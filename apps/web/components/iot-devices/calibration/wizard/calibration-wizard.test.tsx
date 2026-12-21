@@ -1350,7 +1350,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(createSpy.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
     });
 
-    it("leaves the serial out for a family whose firmware names no unit", async () => {
+    it("leaves the serial out for a unit that reports none", async () => {
       attachMiniPar([420, 150, 8.33]);
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
         status: 201,
