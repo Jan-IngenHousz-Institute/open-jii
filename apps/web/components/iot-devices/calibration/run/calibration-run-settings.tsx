@@ -18,10 +18,16 @@ export function CalibrationRunSettings({ settings }: { settings: CalibrationRunP
     return String(value);
   }
 
+  // An empty name, or one with a space at either end, would not read as such on the page.
+  function formatName(name: string) {
+    const isPadded = name === "" || name.trim() !== name;
+    return isPadded ? JSON.stringify(name) : name;
+  }
+
   function renderSetting([name, value]: (typeof entries)[number]) {
     return (
       <div key={name} className="contents">
-        <dt className="text-muted-foreground break-all">{name}</dt>
+        <dt className="text-muted-foreground whitespace-pre-wrap break-all">{formatName(name)}</dt>
         <dd className="whitespace-pre-wrap break-all font-mono text-xs">{formatSetting(value)}</dd>
       </div>
     );

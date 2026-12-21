@@ -28,4 +28,14 @@ describe("CalibrationRunSettings", () => {
     expect(screen.queryByText("true")).toBeNull();
     expect(screen.queryByText("false")).toBeNull();
   });
+
+  // Rows stored before names were capped can hold an empty name or one padded with spaces.
+  it("quotes a name that is empty or padded with spaces, so it reads apart from its neighbours", () => {
+    render(<CalibrationRunSettings settings={{ lamp: 1500, " lamp ": 1800, " ": 123, "": 7 }} />);
+
+    expect(screen.getByText("lamp")).toBeInTheDocument();
+    expect(screen.getByText('" lamp "')).toBeInTheDocument();
+    expect(screen.getByText('" "')).toBeInTheDocument();
+    expect(screen.getByText('""')).toBeInTheDocument();
+  });
 });
