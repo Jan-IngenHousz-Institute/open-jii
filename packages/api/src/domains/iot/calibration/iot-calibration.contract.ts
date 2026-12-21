@@ -11,6 +11,7 @@ import {
   zCalibrationDefinitionDetail,
   zCalibrationDefinitionList,
   zCalibrationDefinitionPathParam,
+  zCalibrationDefinitionRunList,
   zCalibrationDefinitionVersion,
   zCalibrationDefinitionVersionList,
   zCalibrationDefinitionVersionPathParam,
@@ -169,6 +170,18 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zCalibrationRunList),
+  // Every run of one calibration on the devices the caller's Devices page lists; a device
+  // readable only through an experiment it is bound to is not one of them.
+  listCalibrationDefinitionRuns: firstPartyOnly("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/runs",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationDefinitionPathParam)
+    .output(zCalibrationDefinitionRunList),
   getCalibrationRun: firstPartyOnly("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-runs/{runId}", successStatus: 200 }))
     .input(zCalibrationRunPathParam)

@@ -6,6 +6,7 @@ import {
   MAX_PAYLOAD_SERIES,
   MAX_SERIES_CELL_TEXT,
   zCalibrationBlocks,
+  zCalibrationDefinitionRun,
   zCalibrationOutputSchema,
   zCalibrationRunDetail,
   zCalibrationRunParams,
@@ -593,6 +594,53 @@ describe("zCalibrationRunDetail", () => {
     const { requestedByName: _requested, reviewedByName: _reviewed, ...withoutNames } = run;
 
     expect(zCalibrationRunDetail.safeParse(withoutNames).success).toBe(false);
+  });
+});
+
+describe("zCalibrationDefinitionRun", () => {
+  const run = {
+    id: "44444444-4444-4444-8444-444444444444",
+    definitionId: "22222222-2222-4222-8222-222222222222",
+    definitionVersion: 1,
+    definitionVersionId: "66666666-6666-4666-8666-666666666666",
+    deviceId: "11111111-1111-4111-8111-111111111111",
+    deviceName: "MiniPAR 01",
+    status: "approved",
+    requestedBy: "55555555-5555-4555-8555-555555555555",
+    requestedByName: "Ada Bench",
+    reviewedBy: "77777777-7777-4777-8777-777777777777",
+    reviewedByName: "Lin Reviewer",
+    reviewedAt: "2026-09-01T10:05:00.000Z",
+    finishedAt: "2026-09-01T10:00:05.000Z",
+    createdAt: "2026-09-01T10:00:00.000Z",
+    blocks: {
+      par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 }, r2: 0.9998 },
+      gain: { status: "skipped", coefficients: null, r2: null },
+    },
+    instruments: [{ role: "lamp", connected: false }],
+    writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+  };
+
+  it("carries each block's coefficients and R², and a block with neither", () => {
+    const result = zCalibrationDefinitionRun.safeParse(run);
+
+    expect(result.data?.blocks).toEqual(run.blocks);
+  });
+
+  it("carries a test run, which has no version", () => {
+    const result = zCalibrationDefinitionRun.safeParse({
+      ...run,
+      definitionVersion: null,
+      definitionVersionId: null,
+    });
+
+    expect(result.data?.definitionVersion).toBeNull();
+  });
+
+  it("drops readings sent with a run", () => {
+    const result = zCalibrationDefinitionRun.safeParse({ ...run, payload: { par_sweep: [] } });
+
+    expect(result.data).not.toHaveProperty("payload");
   });
 });
 
