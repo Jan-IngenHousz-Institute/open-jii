@@ -191,10 +191,13 @@ reports, the web host shows a **Different device identified** notice and uses th
 identified family.
 
 The web host connects local devices through the browser: **USB/serial** over Web
-Serial, and **Bluetooth Low Energy (BLE)** over Web Bluetooth. Browsers cannot
-reach Bluetooth Classic (BR/EDR), so a Bluetooth-Classic device such as a
-MultispeQ connects over USB/serial on the web rather than over the browser's
-Bluetooth.
+Serial, and **Bluetooth Low Energy (BLE)** over Web Bluetooth. Web Bluetooth
+cannot reach Bluetooth Classic (BR/EDR), but Chrome and Edge on a computer list a
+Bluetooth Classic device paired in the computer's Bluetooth settings, such as a
+MultispeQ, in the Web Serial list beside the units on a cable. So a MultispeQ
+connects over **USB/serial** on the web, on a cable or paired. A
+[device group's Bench tab](/guide/devices-protocols/device-groups#connect-a-group-at-the-bench)
+connects a group's units the same way.
 
 ### Connect a MiniPAR to the Android app
 

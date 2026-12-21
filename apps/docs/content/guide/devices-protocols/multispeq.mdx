@@ -41,8 +41,15 @@ when those values are available.
 The mobile app connects over Bluetooth and wired USB. A Bluetooth connection
 holds one device; a wired setup can accumulate several devices through a USB hub.
 
-On the web, a MultispeQ connects over USB/serial only. Its wireless link is
-Bluetooth Classic (BR/EDR), which the browser's Web Bluetooth API cannot reach.
+On the web, a MultispeQ connects through the browser's serial ports, on a cable
+or over Bluetooth. Its wireless link is Bluetooth Classic (BR/EDR), which the
+browser's Web Bluetooth cannot reach, but Chrome and Edge on a computer list a
+MultispeQ paired in the computer's Bluetooth settings in the same serial list as
+a cabled one. Pair it first, then choose USB/serial and pick it from that list.
+A [device group's Bench tab](/guide/devices-protocols/device-groups#connect-a-group-at-the-bench)
+connects it the same way.
+
+{/* NEEDS-LIVE-CHECK: a paired MultispeQ in the serial list of Chrome and Edge on Windows, macOS and Linux, with a real MultispeQ. */}
 
 ![The mobile Devices sheet before connecting a MultispeQ](/img/mobile/device-pairing.png)
 
