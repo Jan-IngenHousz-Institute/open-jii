@@ -66,6 +66,7 @@ describe("AddIotDeviceGroupMembersUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(403);
+    expect(result.error.code).toBe("DEVICE_NOT_MANAGED");
   });
 
   it("treats re-adding an existing member as a no-op", async () => {

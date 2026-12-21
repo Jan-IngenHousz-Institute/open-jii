@@ -295,7 +295,13 @@ describe("GroupBenchContent", () => {
     });
     server.mount(contract.iot.addIotDeviceGroupMembers, {
       status: 403,
-      body: { defined: false, code: "FORBIDDEN", status: 403, message: "Not yours" },
+      body: {
+        defined: false,
+        code: "FORBIDDEN",
+        status: 403,
+        message: "Only devices you manage can be added to a group",
+        data: { code: "DEVICE_NOT_MANAGED", details: {} },
+      },
     });
     bench.units = [unit("ambit", "98:3D:AE:09")];
     const user = userEvent.setup();
@@ -306,9 +312,10 @@ describe("GroupBenchContent", () => {
       await screen.findByRole("button", { name: "iot.groups.bench.unit.addToGroup" }),
     );
 
-    expect(await unitsCard().findByRole("alert")).toHaveTextContent(
-      "iot.groups.bench.unit.addFailed",
-    );
+    const refusal = await unitsCard().findByRole("alert");
+    expect(refusal).toHaveTextContent("iot.groups.bench.unit.addFailed");
+    expect(within(refusal).getByText("errors.reason.DEVICE_NOT_MANAGED")).toBeInTheDocument();
+    expect(refusal).not.toHaveTextContent("Only devices you manage");
     expect(toast).not.toHaveBeenCalled();
   });
 

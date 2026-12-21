@@ -1155,7 +1155,8 @@
       "FAMILY_NEVER_CONNECTS": "A {{productName}} never connects to the broker itself, so it has no credentials to issue.",
       "DEVICE_HAS_CALIBRATION_RUNS": "This device has recorded calibration runs ({{runCount}}), and deleting it would delete them too. Retire the device instead.",
       "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it.",
-      "SERIAL_ALREADY_REGISTERED": "The unit with serial {{serialNumber}} is already registered in the organization you chose. Find it under Devices."
+      "SERIAL_ALREADY_REGISTERED": "The unit with serial {{serialNumber}} is already registered in the organization you chose. Find it under Devices.",
+      "DEVICE_NOT_MANAGED": "Only someone who manages a device can add it to a group."
     },
     "firmwareRange": {
       "between": "{{oldest}} to {{newest}}",

@@ -63,6 +63,9 @@ export const zSerialAlreadyRegisteredDetails = z.object({
   serialNumber: z.string(),
 });
 
+/** The values of a `DEVICE_NOT_MANAGED` refusal: none, since its sentence names no device. */
+export const zDeviceNotManagedDetails = z.object({});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -80,6 +83,7 @@ export const REASON_CODES = {
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
   SERIAL_ALREADY_REGISTERED: zSerialAlreadyRegisteredDetails,
+  DEVICE_NOT_MANAGED: zDeviceNotManagedDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
@@ -51,7 +52,14 @@ export class AddIotDeviceGroupMembersUseCase {
         action: DEVICE_ACTION_ACCESS.addToGroup.access,
       });
       if (!decision.allow) {
-        return failure(AppError.forbidden("Only devices you manage can be added to a group"));
+        return failure(
+          AppError.reason(
+            "Only devices you manage can be added to a group",
+            "DEVICE_NOT_MANAGED",
+            {},
+            StatusCodes.FORBIDDEN,
+          ),
+        );
       }
     }
 
