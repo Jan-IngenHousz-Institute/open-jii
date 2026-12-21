@@ -14,6 +14,7 @@ import { server } from "@/test/msw/server";
 import { act, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -24,6 +25,7 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  serialsMatch,
   zAmbitDeviceState,
   zReportDeviceCalibrationWriteBody,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -2363,6 +2365,13 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
     beforeEach(() => {
       server.mount(contract.iot.listIotDevices, { body: [REGISTERED] });
+      server.mount(contract.iot.lookupIotDevice, {
+        body: (call: SpyCall) => ({
+          device: serialsMatch(call.query.serialNumber ?? "", REGISTERED.serialNumber)
+            ? REGISTERED
+            : null,
+        }),
+      });
       server.mount(contract.iot.createCalibrationRun, {
         status: 201,
         body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
@@ -2531,6 +2540,148 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(await screen.findByRole("radio", { name: /Bench MiniPAR/ }));
 
       expect(await screen.findByText("iot.calibration.sitting.alreadyDone")).toBeInTheDocument();
+    });
+
+    describe("a unit nobody registered", () => {
+      const NEW_DEVICE = createIotDevice({
+        deviceType: "minipar",
+        serialNumber: "FF:EE:DD:CC:BB:AA",
+        name: null,
+      });
+
+      async function openConnect() {
+        await userEvent.click(await screen.findByRole("radio"));
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await screen.findByText("iot.calibration.connect.connected");
+      }
+
+      function mountRegistration() {
+        let registered: typeof NEW_DEVICE | null = null;
+        server.mount(contract.iot.lookupIotDevice, {
+          body: (call: SpyCall) => ({
+            device:
+              registered !== null &&
+              serialsMatch(call.query.serialNumber ?? "", registered.serialNumber)
+                ? registered
+                : null,
+          }),
+        });
+        const register = server.mount(contract.iot.registerIotDevice, {
+          status: 201,
+          body: () => {
+            registered = NEW_DEVICE;
+            return NEW_DEVICE;
+          },
+        });
+        const createRun = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: NEW_DEVICE.id, definitionId: DEFINITION_ID }),
+        });
+        return { register, createRun };
+      }
+
+      it("offers Register with the family and serial filled in, and runs on the new device", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const { register, createRun } = mountRegistration();
+        renderSitting();
+        await openConnect();
+
+        expect(await screen.findByText("iot.calibration.sitting.unregistered")).toBeInTheDocument();
+        // A serial that matches nothing is never pinned on a device picked from a list.
+        expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.register" }),
+        );
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("ffeeddccbbaa");
+        expect(
+          screen.getByRole("combobox", { name: "iot.devices.dialog.typeLabel" }),
+        ).toHaveTextContent("MiniPAR");
+        await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+        await waitFor(() => {
+          expect(register.body).toMatchObject({
+            serialNumber: "ffeeddccbbaa",
+            deviceType: "minipar",
+          });
+        });
+        await waitFor(() => {
+          expect(screen.queryByText("iot.calibration.sitting.unregistered")).toBeNull();
+        });
+        expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+
+        // The unit stays on its port: the run goes ahead with no second Connect.
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await answerThreePoints();
+
+        await waitFor(() => {
+          expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
+        });
+      });
+
+      it("never offers Register for a unit a device the operator can see matches", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        renderSitting();
+        await openConnect();
+
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.sitting.register" }),
+        ).toBeNull();
+      });
+
+      // A MiniPAR and an Ambit report no serial yet, so the operator types it.
+      it("offers Register beside the choice for a unit that names no serial", async () => {
+        attachMiniPar([420, 150, 8.33]);
+        const { register, createRun } = mountRegistration();
+        renderSitting();
+        await openConnect();
+
+        expect(await screen.findByText("iot.calibration.sitting.whichDevice")).toBeInTheDocument();
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.register" }),
+        );
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("");
+        await userEvent.type(
+          screen.getByLabelText("iot.devices.dialog.serialLabel"),
+          "FF:EE:DD:CC:BB:AA",
+        );
+        await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+        await waitFor(() => {
+          expect(register.body).toMatchObject({
+            serialNumber: "FF:EE:DD:CC:BB:AA",
+            deviceType: "minipar",
+          });
+        });
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await answerThreePoints();
+
+        await waitFor(() => {
+          expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
+        });
+      });
+
+      it("offers no Register on a device's own page, where the device is known", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+        renderWizard();
+        await openConnect();
+
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.sitting.register" }),
+        ).toBeNull();
+        expect(lookup.called).toBe(false);
+      });
     });
   });
 });
