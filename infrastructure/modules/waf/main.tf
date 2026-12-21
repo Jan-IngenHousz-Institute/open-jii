@@ -134,11 +134,11 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
-        # BlockMetadataQuery restores this block for every other request before any allow.
+        # Matching label rules immediately restore the blocks outside desktop OAuth.
         dynamic "rule_action_override" {
-          for_each = local.oauth_guard
+          for_each = local.oauth_guards
           content {
-            name = "EC2MetaDataSSRF_QUERYARGUMENTS"
+            name = rule_action_override.value.managed
             action_to_use {
               count {}
             }
@@ -215,13 +215,14 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # The API and web ACLs have separate routes and query formats. Every matching
+  # The API and web ACLs have separate routes and payloads. Every matching
   # request still goes through the remaining managed rules and the OAuth provider.
   dynamic "rule" {
-    for_each = local.oauth_guard
+    for_each = local.oauth_guards
+    iterator = guard
     content {
-      name     = "BlockMetadataQuery"
-      priority = 2
+      name     = guard.key
+      priority = guard.value.priority
 
       action {
         block {}
@@ -232,11 +233,11 @@ resource "aws_wafv2_web_acl" "main" {
           statement {
             label_match_statement {
               scope = "LABEL"
-              key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+              key   = "awswaf:managed:aws:core-rule-set:${guard.value.label}"
             }
           }
           dynamic "statement" {
-            for_each = local.oauth_routes
+            for_each = guard.value.routes
             iterator = route
             content {
               not_statement {
@@ -244,7 +245,7 @@ resource "aws_wafv2_web_acl" "main" {
                   and_statement {
                     statement {
                       byte_match_statement {
-                        search_string         = route.key
+                        search_string         = route.value.method
                         positional_constraint = "EXACTLY"
                         field_to_match {
                           method {}
@@ -256,7 +257,7 @@ resource "aws_wafv2_web_acl" "main" {
                       }
                     }
                     dynamic "statement" {
-                      for_each = local.oauth_web ? [] : [route.value]
+                      for_each = local.oauth_web ? [] : [route.value.path]
                       content {
                         byte_match_statement {
                           search_string         = statement.value
@@ -272,7 +273,7 @@ resource "aws_wafv2_web_acl" "main" {
                       }
                     }
                     dynamic "statement" {
-                      for_each = local.oauth_web ? [route.value] : []
+                      for_each = local.oauth_web ? [route.value.path] : []
                       content {
                         regex_match_statement {
                           regex_string = statement.value
@@ -287,12 +288,55 @@ resource "aws_wafv2_web_acl" "main" {
                       }
                     }
                     dynamic "statement" {
-                      for_each = local.oauth_query_patterns
+                      for_each = guard.value.body ? [1] : []
+                      content {
+                        byte_match_statement {
+                          search_string         = "application/json"
+                          positional_constraint = "EXACTLY"
+                          field_to_match {
+                            single_header {
+                              name = "content-type"
+                            }
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = guard.value.body ? [1] : []
+                      content {
+                        size_constraint_statement {
+                          comparison_operator = "EQ"
+                          size                = 0
+                          field_to_match {
+                            query_string {}
+                          }
+                          text_transformation {
+                            priority = 0
+                            type     = "NONE"
+                          }
+                        }
+                      }
+                    }
+                    dynamic "statement" {
+                      for_each = route.value.patterns
                       content {
                         regex_match_statement {
                           regex_string = statement.value
                           field_to_match {
-                            query_string {}
+                            dynamic "query_string" {
+                              for_each = guard.value.body ? [] : [1]
+                              content {}
+                            }
+                            dynamic "body" {
+                              for_each = guard.value.body ? [1] : []
+                              content {
+                                oversize_handling = "NO_MATCH"
+                              }
+                            }
                           }
                           text_transformation {
                             priority = 0
@@ -311,7 +355,7 @@ resource "aws_wafv2_web_acl" "main" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "BlockMetadataQueryMetric"
+        metric_name                = "${guard.key}Metric"
         sampled_requests_enabled   = false
       }
     }

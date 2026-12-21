@@ -19,7 +19,7 @@ run "no_exception_by_default" {
   command = plan
 
   assert {
-    condition     = alltrue([for rule in aws_wafv2_web_acl.main.rule : rule.name != "BlockMetadataQuery"])
+    condition     = alltrue([for rule in aws_wafv2_web_acl.main.rule : !contains(["BlockMetadataQuery", "BlockMetadataBody"], rule.name)])
     error_message = "No desktop metadata rule should be installed by default."
   }
 }
@@ -45,14 +45,15 @@ run "restore_the_metadata_block_before_any_allow" {
       BlockSensitivePaths                  = 0
       AWSManagedRulesCommonRuleSet         = 1
       BlockMetadataQuery                   = 2
-      AWSManagedRulesKnownBadInputsRuleSet = 3
-      AWSManagedRulesBotControlRuleSet     = 4
-      RateLimitRule                        = 5
-      GeoBlockRule                         = 6
-      AllowLargeBodyRule                   = 7
-      ReadRateLimitRule                    = 9
-      McpIpRateLimitRule                   = 10
-      McpRateLimitRule                     = 11
+      BlockMetadataBody                    = 3
+      AWSManagedRulesKnownBadInputsRuleSet = 4
+      AWSManagedRulesBotControlRuleSet     = 5
+      RateLimitRule                        = 6
+      GeoBlockRule                         = 7
+      AllowLargeBodyRule                   = 8
+      ReadRateLimitRule                    = 10
+      McpIpRateLimitRule                   = 11
+      McpRateLimitRule                     = 12
     }
     error_message = "Check the managed label immediately, before the other managed groups, limits and upload allow."
   }
@@ -65,13 +66,14 @@ run "restore_the_metadata_block_before_any_allow" {
         override.name => [for action, config in one(override.action_to_use) : action if length(config) > 0]
         } == {
         EC2MetaDataSSRF_QUERYARGUMENTS = ["count"]
+        EC2MetaDataSSRF_BODY           = ["count"]
         GenericRFI_QUERYARGUMENTS      = ["count"]
         GenericRFI_BODY                = ["count"]
         SizeRestrictions_BODY          = ["count"]
       }
       if rule.name == "AWSManagedRulesCommonRuleSet"
     ])
-    error_message = "Only the metadata query rule should join the existing overrides."
+    error_message = "The backend must pair both managed metadata labels with their blocks."
   }
 
   assert {
@@ -105,6 +107,33 @@ run "restore_the_metadata_block_before_any_allow" {
       ]) if rule.name == "BlockMetadataQuery"
     ])
     error_message = "Apply every query check only to the exact authorization GET."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_wafv2_web_acl.main.rule :
+      length(rule.action[0].block) == 1 && length(rule.statement[0].and_statement[0].statement) == 3 &&
+      rule.statement[0].and_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body" &&
+      alltrue([
+        for i, path in ["/api/v1/auth/oauth2/consent", "/api/v1/auth/oauth2/public-client-prelogin"] : one([
+          for match in rule.statement[0].and_statement[0].statement[i + 1].not_statement[0].statement[0].and_statement :
+          match.statement[0].byte_match_statement[0].search_string == "POST" &&
+          length(match.statement[0].byte_match_statement[0].field_to_match[0].method) == 1 &&
+          match.statement[1].byte_match_statement[0].search_string == path &&
+          match.statement[1].byte_match_statement[0].positional_constraint == "EXACTLY" &&
+          length(match.statement[1].byte_match_statement[0].field_to_match[0].uri_path) == 1 &&
+          match.statement[2].byte_match_statement[0].field_to_match[0].single_header[0].name == "content-type" &&
+          match.statement[2].byte_match_statement[0].search_string == "application/json" &&
+          length(match.statement[3].size_constraint_statement[0].field_to_match[0].query_string) == 1 &&
+          match.statement[3].size_constraint_statement[0].comparison_operator == "EQ" &&
+          match.statement[3].size_constraint_statement[0].size == 0 &&
+          toset([for item in slice(match.statement, 4, length(match.statement)) : item.regex_match_statement[0].regex_string
+            if item.regex_match_statement[0].field_to_match[0].body[0].oversize_handling == "NO_MATCH"
+          ]) == toset(local.oauth_body_patterns[path])
+        ])
+      ]) if rule.name == "BlockMetadataBody"
+    ])
+    error_message = "Only the two exact JSON POSTs, with no URL query and a fully inspected body, can pass the body label."
   }
 
   assert {
@@ -156,6 +185,16 @@ run "web_continuation" {
   }
 
   assert {
+    condition = alltrue([for rule in aws_wafv2_web_acl.main.rule : rule.name != "BlockMetadataBody"]) && one([
+      for rule in aws_wafv2_web_acl.main.rule : alltrue([
+        for override in one(rule.statement[0].managed_rule_group_statement).rule_action_override :
+        override.name != "EC2MetaDataSSRF_BODY"
+      ]) if rule.name == "AWSManagedRulesCommonRuleSet"
+    ])
+    error_message = "The web ACL must retain the managed body rule unchanged."
+  }
+
+  assert {
     condition = one([
       for rule in aws_wafv2_web_acl.main.rule : rule.priority == 2 && length(rule.action[0].block) == 1 &&
       rule.statement[0].and_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments" &&
@@ -187,6 +226,13 @@ run "web_continuation" {
     ]))
     error_message = "Allow the locale redirect, the login and consent pages, and the localized consent action only."
   }
+}
+
+run "signed_message_formats" {
+  command = plan
+  variables {
+    oauth_loopback_api_domain = "api.dev.example.org"
+  }
 
   assert {
     condition = alltrue([
@@ -206,7 +252,24 @@ run "web_continuation" {
           "sig=%2B${format("%041d", 2)}%2F%3D"
         ]))
       ] :
-      alltrue([for pattern in local.oauth_query_patterns : length(pattern) <= 200 && can(regex(pattern, query))]) &&
+      alltrue([for pattern in local.oauth_continuation : length(pattern) <= 200 && can(regex(pattern, query))]) &&
+      alltrue(flatten([
+        for path, patterns in local.oauth_body_patterns : [
+          for field in ["\"client_id\":\"https://client.example/client.json\"", "\"accept\":true", "\"accept\":false"] :
+          alltrue([for pattern in patterns : length(pattern) <= 200]) &&
+          alltrue([for pattern in patterns : can(regex(pattern, "{${field},\"oauth_query\":\"${query}\"}"))]) ==
+          (endswith(path, "/consent") == startswith(field, "\"accept\""))
+        ]
+      ])) &&
+      alltrue([
+        for bad in [
+          "{\"accept\":true,\"oauth_query\":\"${query}\",\"scope\":\"other\"}",
+          "{\"accept\":true,\"oauth_query\":\"${replace(query, "sig=", "missing=")}\"}",
+          "{\"accept\":true,\"oauth_query\":\"${replace(query, "%2Fcallback", "%2Fother")}\"}",
+          "{\"accept\":true,\"oauth_query\":\"${replace(query, "api.dev.example.org", "api.example.org")}\"}",
+          "{\"client_id\":\"http://client.example/client.json\",\"oauth_query\":\"${query}\"}",
+        ] : !anytrue([for patterns in values(local.oauth_body_patterns) : alltrue([for pattern in patterns : can(regex(pattern, bad))])])
+      ]) &&
       alltrue([
         for invalid in [
           replace(query, "sig=", "other="),
@@ -218,9 +281,9 @@ run "web_continuation" {
           replace(query, "api.dev.example.org", "api.example.org"),
           replace(query, "S256", "plain"),
           "${query}&extra=value",
-        ] : !alltrue([for pattern in local.oauth_query_patterns : can(regex(pattern, invalid))])
+        ] : !alltrue([for pattern in local.oauth_continuation : can(regex(pattern, invalid))])
       ])
     ])
-    error_message = "Require the full provider query and its matching parameter names, with or without a consent prompt."
+    error_message = "Require the complete signed continuation in the web query and in each matching backend JSON envelope."
   }
 }

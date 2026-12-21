@@ -117,7 +117,7 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## Desktop OAuth sign-in
 
-A desktop client asks the browser to return to a local address. AWS can flag that address twice, first on the API authorization request and then on the web page that asks the user to sign in or approve access. Check both ACLs when investigating a 403.
+A desktop client asks the browser to return to a local address. The local callback travels through API authorization, the web sign-in and consent pages, and two requests from Next.js to the API. Check both ACLs when investigating a 403.
 
 On each configured ACL, the common managed rule group counts matches for `EC2MetaDataSSRF_QUERYARGUMENTS`. The next rule, `BlockMetadataQuery`, blocks that label unless the request matches the method, path and complete query for its service. All later controls still run.
 
@@ -126,7 +126,9 @@ On each configured ACL, the common managed rule group counts matches for `EC2Met
 
 Both checks require an HTTPS client metadata URL, S256 PKCE, a single local callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the environment's own MCP resource. The web check also requires the expiry, issue time, parameter list and signature format that Better Auth generates. Better Auth verifies the signature and expiry. A matching request grants no permissions.
 
-For a new 403, check the terminating rule and `BlockMetadataQueryMetric` on the affected service. Use synthetic values to compare field order and encoding with `tests/oauth-loopback.tftest.hcl`. Keep sign-in URLs and logs private. To restore the original managed action on either ACL, remove `oauth_loopback_api_domain` from that module and reapply the environment.
+On the backend only, the managed group also counts `EC2MetaDataSSRF_BODY` matches. `BlockMetadataBody` blocks that label except for two JSON POSTs with no URL query. Next.js sends the client ID to `/api/v1/auth/oauth2/public-client-prelogin` to load the app name and the user's decision to `/api/v1/auth/oauth2/consent`. Both messages end with the signed query. Each endpoint requires its own complete message format. Oversized bodies cannot match.
+
+If the page loads but the app name or decision fails, check `BlockMetadataBodyMetric` on the backend. For a blocked page, check the terminating rule and `BlockMetadataQueryMetric` on the affected service. Compare field order and encoding with the synthetic values in `tests/oauth-loopback.tftest.hcl`. Keep sign-in URLs and logs private. To restore the original managed actions on either ACL, remove `oauth_loopback_api_domain` from that module and reapply the environment.
 
 ## MCP request limit
 
