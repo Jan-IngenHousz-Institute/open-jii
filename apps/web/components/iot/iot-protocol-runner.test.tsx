@@ -796,9 +796,7 @@ describe("IotProtocolRunner", () => {
           expect(list.called).toBe(true);
         });
         // Register would follow the device list within a few ticks, so it gets the time to.
-        await expect(
-          screen.findByRole("button", REGISTER, undefined, { timeout: 200 }),
-        ).rejects.toThrow();
+        await expect(screen.findByRole("button", REGISTER, { timeout: 200 })).rejects.toThrow();
         expect(
           screen.queryByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
         ).not.toBeInTheDocument();
