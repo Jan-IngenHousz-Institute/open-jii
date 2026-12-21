@@ -59,11 +59,7 @@ describe("IotDeviceActionController", () => {
   }
 
   async function startFlash(release = RELEASE): Promise<SuperTestResponse<FlashAction>> {
-    return testApp
-      .post(startPath())
-      .withAuth(userId)
-      .send(release)
-      .expect(StatusCodes.CREATED);
+    return testApp.post(startPath()).withAuth(userId).send(release).expect(StatusCodes.CREATED);
   }
 
   describe("startDeviceFlash", () => {
