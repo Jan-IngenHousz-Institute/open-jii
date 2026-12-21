@@ -117,7 +117,7 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 ## Desktop OAuth sign-in
 
-A desktop client asks the browser to return to a local address. The local callback travels through API authorization, the web sign-in and consent pages, and two requests from Next.js to the API. Check both ACLs when investigating a 403.
+A desktop client asks the browser to return to a local address. The local callback travels through API authorization, the web sign-in and consent pages, two requests from Next.js to the API and the final token exchange from the desktop client. Check both ACLs when investigating a 403.
 
 On each configured ACL, the common managed rule group counts matches for `EC2MetaDataSSRF_QUERYARGUMENTS`. The next rule, `BlockMetadataQuery`, blocks that label unless the request matches the method, path and complete query for its service. All later controls still run.
 
@@ -126,9 +126,12 @@ On each configured ACL, the common managed rule group counts matches for `EC2Met
 
 Both checks require an HTTPS client metadata URL, S256 PKCE, a single local callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the environment's own MCP resource. The web check also requires the expiry, issue time, parameter list and signature format that Better Auth generates. Better Auth verifies the signature and expiry. A matching request grants no permissions.
 
-On the backend only, the managed group also counts `EC2MetaDataSSRF_BODY` matches. `BlockMetadataBody` blocks that label except for two JSON POSTs with no URL query. Next.js sends the client ID to `/api/v1/auth/oauth2/public-client-prelogin` to load the app name and the user's decision to `/api/v1/auth/oauth2/consent`. Both messages end with the signed query. Each endpoint requires its own complete message format. Oversized bodies cannot match.
+On the backend only, the managed group also counts `EC2MetaDataSSRF_BODY` matches. `BlockMetadataBody` checks three POST routes. Each requires an empty URL query, an exact content type and a complete body within the inspection limit. The rule blocks every other request with that label.
 
-If the page loads but the app name or decision fails, check `BlockMetadataBodyMetric` on the backend. For a blocked page, check the terminating rule and `BlockMetadataQueryMetric` on the affected service. Compare field order and encoding with the synthetic values in `tests/oauth-loopback.tftest.hcl`. Keep sign-in URLs and logs private. To restore the original managed actions on either ACL, remove `oauth_loopback_api_domain` from that module and reapply the environment.
+- Next.js sends the client ID to `/api/v1/auth/oauth2/public-client-prelogin` to load the app name and the user's decision to `/api/v1/auth/oauth2/consent`. Both JSON messages end with the signed query.
+- The desktop client sends a URL-encoded form to `/api/v1/auth/oauth2/token`. The form needs exactly six fields in any order. They identify the authorization code grant, the 32-character code issued by Better Auth, the PKCE verifier, the HTTPS client metadata URL, the local callback and this environment's MCP resource. The provider still verifies the code and its binding to the client, callback and verifier.
+
+If the page loads but the app lookup, decision or exchange fails, check `BlockMetadataBodyMetric` on the backend. For a blocked page, check the terminating rule and `BlockMetadataQueryMetric` on the affected service. Compare field order and encoding with the synthetic values in `tests/oauth-loopback.tftest.hcl`. Keep sign-in URLs and logs private. To restore the original managed actions on either ACL, remove `oauth_loopback_api_domain` from that module and reapply the environment.
 
 ## MCP request limit
 

@@ -291,7 +291,7 @@ resource "aws_wafv2_web_acl" "main" {
                       for_each = guard.value.body ? [1] : []
                       content {
                         byte_match_statement {
-                          search_string         = "application/json"
+                          search_string         = route.value.path == local.oauth_token_path ? "application/x-www-form-urlencoded" : "application/json"
                           positional_constraint = "EXACTLY"
                           field_to_match {
                             single_header {

@@ -55,13 +55,32 @@ locals {
     "/api/v1/auth/oauth2/public-client-prelogin" = "^\\{\"client_id\":\"https://${local.oauth_host}(?:/${local.oauth_segment})+\",\"oauth_query\":\"response_type=code&"
     "/api/v1/auth/oauth2/consent"                = "^\\{\"accept\":(?:true|false),\"oauth_query\":\"response_type=code&"
   }
-  oauth_body_patterns = {
+  oauth_json_patterns = {
     for path, prefix in local.oauth_body_prefixes : path => concat(
       [prefix, "^[^&]+&${local.oauth_callback}&"],
       local.oauth_signed_fields,
       ["${local.oauth_signature}\"\\}\\z"],
     )
   }
+
+  # Token requests repeat the local callback in a URL-encoded form.
+  # Clients order the fields differently. Six complete fields and six distinct
+  # required keys leave no room for extra or duplicate parameters.
+  oauth_token_path = "/api/v1/auth/oauth2/token"
+  oauth_token_fields = [
+    "grant_type=authorization_code",
+    "code=[a-zA-Z0-9]{32}",
+    "code_verifier=[a-zA-Z0-9._~-]{43,128}",
+    local.oauth_client,
+    local.oauth_callback,
+    local.oauth_resource,
+  ]
+  oauth_body_patterns = merge(local.oauth_json_patterns, {
+    (local.oauth_token_path) = concat(
+      ["^(?:[^&]+&){5}[^&]+\\z"],
+      [for field in local.oauth_token_fields : "(?:^|&)${field}(?:&|\\z)"],
+    )
+  })
 
   # Each override and its blocking rule come from the same entry. OpenNext
   # never changes the managed action for request bodies.

@@ -112,18 +112,18 @@ run "restore_the_metadata_block_before_any_allow" {
   assert {
     condition = one([
       for rule in aws_wafv2_web_acl.main.rule :
-      length(rule.action[0].block) == 1 && length(rule.statement[0].and_statement[0].statement) == 3 &&
+      length(rule.action[0].block) == 1 && length(rule.statement[0].and_statement[0].statement) == 4 &&
       rule.statement[0].and_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body" &&
       alltrue([
-        for i, path in ["/api/v1/auth/oauth2/consent", "/api/v1/auth/oauth2/public-client-prelogin"] : one([
+        for i, path in ["/api/v1/auth/oauth2/consent", "/api/v1/auth/oauth2/public-client-prelogin", "/api/v1/auth/oauth2/token"] : one([
           for match in rule.statement[0].and_statement[0].statement[i + 1].not_statement[0].statement[0].and_statement :
           match.statement[0].byte_match_statement[0].search_string == "POST" &&
           length(match.statement[0].byte_match_statement[0].field_to_match[0].method) == 1 &&
           match.statement[1].byte_match_statement[0].search_string == path &&
-          match.statement[1].byte_match_statement[0].positional_constraint == "EXACTLY" &&
           length(match.statement[1].byte_match_statement[0].field_to_match[0].uri_path) == 1 &&
           match.statement[2].byte_match_statement[0].field_to_match[0].single_header[0].name == "content-type" &&
-          match.statement[2].byte_match_statement[0].search_string == "application/json" &&
+          match.statement[2].byte_match_statement[0].search_string == (endswith(path, "/token") ? "application/x-www-form-urlencoded" : "application/json") &&
+          alltrue([for t in slice(match.statement, 0, 3) : t.byte_match_statement[0].positional_constraint == "EXACTLY"]) &&
           length(match.statement[3].size_constraint_statement[0].field_to_match[0].query_string) == 1 &&
           match.statement[3].size_constraint_statement[0].comparison_operator == "EQ" &&
           match.statement[3].size_constraint_statement[0].size == 0 &&
@@ -133,7 +133,7 @@ run "restore_the_metadata_block_before_any_allow" {
         ])
       ]) if rule.name == "BlockMetadataBody"
     ])
-    error_message = "Only the two exact JSON POSTs, with no URL query and a fully inspected body, can pass the body label."
+    error_message = "Require each exact POST path, content type, empty URL query and fully inspected request body."
   }
 
   assert {
@@ -254,7 +254,7 @@ run "signed_message_formats" {
       ] :
       alltrue([for pattern in local.oauth_continuation : length(pattern) <= 200 && can(regex(pattern, query))]) &&
       alltrue(flatten([
-        for path, patterns in local.oauth_body_patterns : [
+        for path, patterns in local.oauth_json_patterns : [
           for field in ["\"client_id\":\"https://client.example/client.json\"", "\"accept\":true", "\"accept\":false"] :
           alltrue([for pattern in patterns : length(pattern) <= 200]) &&
           alltrue([for pattern in patterns : can(regex(pattern, "{${field},\"oauth_query\":\"${query}\"}"))]) ==
@@ -285,5 +285,50 @@ run "signed_message_formats" {
       ])
     ])
     error_message = "Require the complete signed continuation in the web query and in each matching backend JSON envelope."
+  }
+}
+
+run "desktop_authorization_code_exchange" {
+  command = plan
+  variables {
+    oauth_loopback_api_domain = "api.dev.example.org"
+  }
+
+  assert {
+    condition = alltrue([
+      for form in [
+        join("&", [
+          "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%043d", 1)}",
+          "client_id=https%3A%2F%2Fclient.example%2Fclient.json", "redirect_uri=http%3A%2F%2F127.0.0.1%3A43210%2Fcallback",
+          "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
+        ]),
+        join("&", [
+          "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%043d", 2)}",
+          "redirect_uri=http%3A%2F%2Flocalhost%3A43210%2Fcallback", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
+          "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
+        ]),
+      ] :
+      contains(keys(local.oauth_body_patterns), "/api/v1/auth/oauth2/token") &&
+      alltrue([
+        for path, patterns in local.oauth_body_patterns :
+        alltrue([for pattern in patterns : length(pattern) <= 200 && can(regex(pattern, form))]) == (path == "/api/v1/auth/oauth2/token")
+      ]) &&
+      alltrue([
+        for invalid in [
+          replace(form, "authorization_code", "refresh_token"),
+          replace(form, "0123456789abcdef", "short"),
+          replace(form, "/code_verifier=[0-9]+/", "code_verifier=short"),
+          replace(form, "redirect_uri=", "redirect_uri=other&redirect_uri="),
+          replace(form, "/127\\.0\\.0\\.1|localhost/", "other.example"),
+          replace(form, "43210", "65536"),
+          replace(form, "%2Fcallback", "%2Fother"),
+          replace(form, "https%3A%2F%2Fclient.example", "http%3A%2F%2Fclient.example"),
+          replace(form, "api.dev.example.org", "api.example.org"),
+          replace(form, "resource=", "extra="),
+          "extra=1&${form}", "${form}&scope=openjii%3Aread", "${form}&",
+        ] : !anytrue([for patterns in values(local.oauth_body_patterns) : alltrue([for pattern in patterns : can(regex(pattern, invalid))])])
+      ])
+    ])
+    error_message = "Only a complete six-field desktop PKCE exchange for this MCP resource may match the token form."
   }
 }
