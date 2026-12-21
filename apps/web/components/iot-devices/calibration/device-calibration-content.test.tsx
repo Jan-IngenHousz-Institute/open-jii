@@ -102,11 +102,12 @@ describe("DeviceCalibrationContent", () => {
 
     render(<DeviceCalibrationContent />);
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "iot.calibration.cta.calibrate" }),
-    );
-
+    const calibrate = await screen.findByRole("button", {
+      name: "iot.calibration.cta.calibrate",
+    });
     expect(screen.queryByText("iot.calibration.editAccessNeeded")).toBeNull();
+    await userEvent.click(calibrate);
+
     expect(await screen.findByText("iot.calibration.choose.hint")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "iot.calibration.cta.calibrate" })).toBeNull();
   });
