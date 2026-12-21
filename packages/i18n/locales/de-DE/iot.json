@@ -319,7 +319,8 @@
       "remove": {
         "title": "Gerät löschen",
         "confirm": "Dies löscht {{name}} und seinen Gerätedatensatz endgültig.",
-        "success": "Gerät gelöscht"
+        "success": "Gerät gelöscht",
+        "error": "Das Gerät konnte nicht gelöscht werden"
       },
       "detail": {
         "back": "Zurück zu Geräten",

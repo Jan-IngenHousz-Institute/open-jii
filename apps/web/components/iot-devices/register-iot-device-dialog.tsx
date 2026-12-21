@@ -1,17 +1,22 @@
 "use client";
 
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useLocale } from "@/hooks/useLocale";
+import type { ApiErrorText } from "@/util/apiError";
+import { describeApiError } from "@/util/apiError";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { zRegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
+import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -71,6 +76,7 @@ export function RegisterIotDeviceDialog({
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
+  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
 
   const form = useForm<RegisterIotDeviceFormValues>({
     resolver: zodResolver(registerIotDeviceFormSchema),
@@ -97,6 +103,8 @@ export function RegisterIotDeviceDialog({
   });
 
   const onSubmit = (values: RegisterIotDeviceFormValues) => {
+    setSubmitError(null);
+
     const name = values.name?.trim();
     registerIotDevice(
       {
@@ -106,15 +114,20 @@ export function RegisterIotDeviceDialog({
         organizationId: values.organizationId,
       },
       {
-        onError: () => {
-          toast({ title: t("iot.devices.dialog.createError"), variant: "destructive" });
+        onError: (error) => {
+          setSubmitError(describeApiError(error, t));
         },
       },
     );
   };
 
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) setSubmitError(null);
+    onOpenChange(isOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("iot.devices.dialog.title")}</DialogTitle>
@@ -204,11 +217,20 @@ export function RegisterIotDeviceDialog({
               )}
             />
 
+            {submitError !== null && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t("iot.devices.dialog.createError")}
+                  <ApiErrorDetail error={submitError} />
+                </AlertDescription>
+              </Alert>
+            )}
+
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={isPending}
               >
                 {tCommon("common.cancel")}

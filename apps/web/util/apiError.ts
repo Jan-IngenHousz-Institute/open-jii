@@ -2,6 +2,7 @@ import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { ReasonRefusal } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -66,28 +67,48 @@ export function parseApiError(
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 /** A sentence the app wrote for a reason code, or the server's own message. */
 export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
+
+function reasonSentence(code: string | undefined, details: unknown, t: Translate): string | null {
+  if (code === undefined || !isReasonCode(code)) {
+    return null;
+  }
+
+  const values = REASON_CODES[code].safeParse(details);
+  if (!values.success) {
+    return null;
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return t(key, values.data);
+}
 
 /**
  * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
  * any page's `t` finds it. Anything else reads as the server's message.
  */
-export function describeApiError(
-  error: unknown,
-  t: ReturnType<typeof useTranslation>["t"],
-): ApiErrorText {
+export function describeApiError(error: unknown, t: Translate): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
-    if (values.success) {
-      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
-    }
+  const sentence = reasonSentence(parsed?.code, parsed?.details, t);
+  if (sentence !== null) {
+    return { kind: "reason", text: sentence };
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** A batch row's refusal reads like a thrown one: its reason's sentence, else the server's message. */
+export function describeRowError(
+  error: string,
+  reason: ReasonRefusal | null,
+  t: Translate,
+): ApiErrorText {
+  const sentence = reason === null ? null : reasonSentence(reason.code, reason.details, t);
+  return sentence === null ? { kind: "message", text: error } : { kind: "reason", text: sentence };
 }

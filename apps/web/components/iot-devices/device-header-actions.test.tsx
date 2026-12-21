@@ -32,6 +32,38 @@ describe("DeviceHeaderActions", () => {
     });
   });
 
+  it("says to retire a device whose delete was refused for its calibration runs", async () => {
+    server.mount(contract.iot.deleteIotDevice, {
+      status: 409,
+      body: {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "A device with recorded calibration runs cannot be deleted. Retire it instead.",
+        data: { code: "DEVICE_HAS_CALIBRATION_RUNS", details: { runCount: 2 } },
+      },
+    });
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({ id: DEVICE_ID, name: "Calibrated" });
+
+    const { router } = render(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    await user.click(await screen.findByText("iot.devices.remove.title"));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "iot.devices.actions.delete" }));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.remove.error",
+        description: "errors.reason.DEVICE_HAS_CALIBRATION_RUNS:2",
+        variant: "destructive",
+      });
+    });
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("retires through the overflow menu after a confirm, and stays on the page", async () => {
     const retireSpy = server.mount(contract.iot.retireIotDevice, {
       body: createIotDeviceDetail({ id: DEVICE_ID, status: "retired" }),

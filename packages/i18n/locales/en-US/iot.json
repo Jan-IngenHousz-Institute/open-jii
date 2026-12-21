@@ -319,7 +319,8 @@
       "remove": {
         "title": "Delete device",
         "confirm": "This permanently deletes {{name}} and its device record.",
-        "success": "Device deleted"
+        "success": "Device deleted",
+        "error": "Could not delete the device"
       },
       "detail": {
         "back": "Back to devices",

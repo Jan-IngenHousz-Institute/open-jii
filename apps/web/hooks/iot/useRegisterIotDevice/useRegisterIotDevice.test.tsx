@@ -1,10 +1,13 @@
 import { createIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useRegisterIotDevice } from "./useRegisterIotDevice";
 
@@ -56,5 +59,16 @@ describe("useRegisterIotDevice", () => {
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
     });
+  });
+
+  it("leaves a refusal to the dialog instead of the app-wide toast", async () => {
+    server.mount(contract.iot.registerIotDevice, { status: 409 });
+
+    const { result } = renderHookWithoutProviders(() => useRegisterIotDevice(), {
+      wrapper: QueryProvider,
+    });
+
+    await expect(result.current.mutateAsync(body)).rejects.toBeDefined();
+    expect(toast).not.toHaveBeenCalled();
   });
 });

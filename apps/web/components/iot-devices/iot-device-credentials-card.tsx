@@ -4,6 +4,7 @@ import { SettingsCard } from "@/components/shared/settings-card";
 import { useIssueIotCredentials } from "@/hooks/iot/useIssueIotCredentials/useIssueIotCredentials";
 import { useRevokeIotCredentials } from "@/hooks/iot/useRevokeIotCredentials/useRevokeIotCredentials";
 import { useRotateIotCredentials } from "@/hooks/iot/useRotateIotCredentials/useRotateIotCredentials";
+import { describeApiError } from "@/util/apiError";
 import { KeyRound, Loader2, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
 
@@ -45,8 +46,12 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
     },
   });
 
-  const onIssueError = () =>
-    toast({ title: t("iot.devices.credentials.issueError"), variant: "destructive" });
+  const onIssueError = (error: unknown) =>
+    toast({
+      title: t("iot.devices.credentials.issueError"),
+      description: describeApiError(error, t).text,
+      variant: "destructive",
+    });
 
   const handleIssue = () => issue({ deviceId: device.id }, { onError: onIssueError });
   const handleRotate = () => rotate({ deviceId: device.id }, { onError: onIssueError });

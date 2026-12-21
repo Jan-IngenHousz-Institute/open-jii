@@ -319,7 +319,8 @@
       "remove": {
         "title": "Apparaat verwijderen",
         "confirm": "Hiermee worden {{name}} en zijn apparaatrecord permanent verwijderd.",
-        "success": "Apparaat verwijderd"
+        "success": "Apparaat verwijderd",
+        "error": "Het apparaat kon niet worden verwijderd"
       },
       "detail": {
         "back": "Terug naar apparaten",

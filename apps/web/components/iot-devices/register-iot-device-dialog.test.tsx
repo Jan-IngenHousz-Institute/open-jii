@@ -64,6 +64,38 @@ describe("RegisterIotDeviceDialog", () => {
     );
   });
 
+  it("says in its own words that another organization holds the serial, with no toast", async () => {
+    server.mount(contract.iot.registerIotDevice, {
+      status: 409,
+      body: {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "A device with serial number AA:BB:CC is registered to another organization.",
+        data: { code: "SERIAL_IN_OTHER_ORGANIZATION", details: { serialNumber: "AA:BB:CC" } },
+      },
+    });
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <RegisterIotDeviceDialog open onOpenChange={onOpenChange} defaultDeviceType="minipar" />,
+    );
+
+    await user.type(
+      screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder"),
+      "AA:BB:CC",
+    );
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    expect(
+      await screen.findByText("errors.reason.SERIAL_IN_OTHER_ORGANIZATION:AA:BB:CC"),
+    ).not.toHaveClass("font-mono");
+    expect(screen.getByRole("alert")).toHaveTextContent("iot.devices.dialog.createError");
+    expect(toast).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it("does not offer the mobile family, phones register themselves via the app", async () => {
     const user = userEvent.setup();
 

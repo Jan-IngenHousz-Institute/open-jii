@@ -205,6 +205,32 @@ describe("IotDeviceCredentialsCard", () => {
     });
   });
 
+  it("says why issuing was refused, in the sentence written for its reason code", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.issueIotCredentials, {
+      status: 400,
+      body: {
+        defined: false,
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "A MiniPAR never connects to the broker",
+        data: { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+      },
+    });
+    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.credentials.issueError",
+        description: "errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR",
+        variant: "destructive",
+      });
+    });
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
   it("shows an error toast when revoking fails", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.revokeIotCredentials, { status: 500, body: { message: "Nope" } });

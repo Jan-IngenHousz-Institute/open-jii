@@ -8,7 +8,7 @@ import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 
-import { describeApiError, parseApiError } from "./apiError";
+import { describeApiError, describeRowError, parseApiError } from "./apiError";
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -144,6 +144,31 @@ describe("describeApiError", () => {
     expect(describeApiError(new Error("Port closed"), translate())).toEqual({
       kind: "message",
       text: "Port closed",
+    });
+  });
+});
+
+describe("describeRowError", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads a row's listed reason with values that parse as the code's sentence", () => {
+    const reason = { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } };
+
+    expect(describeRowError("Never connects", reason, translate())).toEqual({
+      kind: "reason",
+      text: "errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR",
+    });
+  });
+
+  it("reads a row without a reason, or with values that do not parse, as its message", () => {
+    const unparsed = { code: "FAMILY_NEVER_CONNECTS", details: {} };
+
+    expect(describeRowError("boom", null, translate())).toEqual({ kind: "message", text: "boom" });
+    expect(describeRowError("boom", unparsed, translate())).toEqual({
+      kind: "message",
+      text: "boom",
     });
   });
 });

@@ -4,6 +4,7 @@ import { useDeleteIotDevice } from "@/hooks/iot/useDeleteIotDevice/useDeleteIotD
 import { useReinstateIotDevice } from "@/hooks/iot/useReinstateIotDevice/useReinstateIotDevice";
 import { useRetireIotDevice } from "@/hooks/iot/useRetireIotDevice/useRetireIotDevice";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { resolveDeviceLabel } from "@/util/device-presentation";
 import { Archive, ArchiveRestore, Loader2, ChevronDown, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,18 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
 
   function confirmSelected() {
     if (confirming === "delete") {
-      deleteDevice({ deviceId: device.id });
+      deleteDevice(
+        { deviceId: device.id },
+        {
+          onError: (error) => {
+            toast({
+              title: t("iot.devices.remove.error"),
+              description: describeApiError(error, t).text,
+              variant: "destructive",
+            });
+          },
+        },
+      );
     } else if (confirming === "retire") {
       retireDevice(
         { deviceId: device.id },

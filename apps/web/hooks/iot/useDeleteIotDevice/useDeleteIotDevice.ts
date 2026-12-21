@@ -5,11 +5,13 @@ interface DeleteIotDeviceProps {
   onSuccess?: () => void;
 }
 
+/** The device header shows a refusal in its own words, so the app-wide toast stays quiet. */
 export const useDeleteIotDevice = (props: DeleteIotDeviceProps = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.iot.deleteIotDevice.mutationOptions({
+      meta: { errorToast: false },
       onSettled: async () => {
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
         await queryClient.invalidateQueries({ queryKey: orpc.iot.getIotDevice.key() });
