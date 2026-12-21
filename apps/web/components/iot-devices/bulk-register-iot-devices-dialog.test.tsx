@@ -51,6 +51,32 @@ describe("BulkRegisterIotDevicesDialog", () => {
     expect(await screen.findByText("iot.devices.bulkDialog.resultSummary")).toBeInTheDocument();
   });
 
+  it("asks for a MultispeQ's full address and keeps four bytes out of the submit", async () => {
+    const user = userEvent.setup();
+    mountBase();
+    const bulk = server.mount(contract.iot.bulkRegisterIotDevices, {
+      body: { devices: [successRow("A0:B1:C2:D3:E4:F5")], groupId: null, groupError: null },
+    });
+
+    render(<BulkRegisterIotDevicesDialog open onOpenChange={vi.fn()} />);
+
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(await screen.findByRole("option", { name: "MultispeQ" }));
+    await user.type(serialsInput(), "A0:B1:C2:D3:E4:F5{enter}aa:bb:cc:dd");
+
+    expect(screen.getByText("iot.devices.bulkDialog.multispeqHint")).toBeInTheDocument();
+    expect(await screen.findByText("iot.devices.bulkDialog.status.invalid")).toBeInTheDocument();
+    await user.click(submitButton());
+
+    await vi.waitFor(() => {
+      expect(bulk.calls).toHaveLength(1);
+    });
+    expect(bulk.calls[0].body).toMatchObject({
+      deviceType: "multispeq",
+      devices: [{ serialNumber: "A0:B1:C2:D3:E4:F5" }],
+    });
+  });
+
   it("classifies registry collisions up front and keeps them out of the submit", async () => {
     const user = userEvent.setup();
     mountBase([createIotDevice({ serialNumber: "S-1" })]);

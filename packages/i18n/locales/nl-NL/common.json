@@ -1154,7 +1154,8 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij.",
       "FAMILY_NEVER_CONNECTS": "Een {{productName}} maakt zelf nooit verbinding met de broker en krijgt dus geen certificaat.",
       "DEVICE_HAS_CALIBRATION_RUNS": "Op dit apparaat zijn kalibraties vastgelegd ({{runCount}}). Verwijderen zou ze ook wissen, dus stel het apparaat buiten gebruik.",
-      "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen."
+      "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen.",
+      "SERIAL_ALREADY_REGISTERED": "Het exemplaar met serienummer {{serialNumber}} staat al geregistreerd in de organisatie die u koos. U vindt het onder Apparaten."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

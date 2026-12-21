@@ -56,7 +56,10 @@ describe("BulkRegisterIotDevicesUseCase", () => {
     assertSuccess(result);
     expect(result.value.devices[0].device).toBeNull();
     expect(result.value.devices[0].error).toContain("already registered");
-    expect(result.value.devices[0].reason).toBeNull();
+    expect(result.value.devices[0].reason).toEqual({
+      code: "SERIAL_ALREADY_REGISTERED",
+      details: { serialNumber: duplicate },
+    });
     expect(result.value.devices[1].device?.serialNumber).toBe(fresh);
     expect(result.value.devices[1].error).toBeNull();
   });
@@ -104,6 +107,34 @@ describe("BulkRegisterIotDevicesUseCase", () => {
       details: { serialNumber: held },
     });
     expect(result.value.devices[1].reason).toBeNull();
+  });
+
+  it("refuses another spelling of a held serial, in the same organization or another", async () => {
+    await registerDevice.execute(
+      { serialNumber: "AD:00:00:00:00:01", deviceType: "ambyte" },
+      userId,
+    );
+    const otherId = await testApp.createTestUser({ name: "Other Lab Owner" });
+    await testApp.createIotDevice({ createdBy: otherId, serialNumber: "AD:00:00:00:00:02" });
+
+    const result = await useCase.execute(
+      {
+        devices: [{ serialNumber: "ad0000000001" }, { serialNumber: "ad-00-00-00-00-02" }],
+        deviceType: "ambyte",
+      },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value.devices.map((row) => row.device)).toEqual([null, null]);
+    expect(result.value.devices[0].reason).toEqual({
+      code: "SERIAL_ALREADY_REGISTERED",
+      details: { serialNumber: "ad0000000001" },
+    });
+    expect(result.value.devices[1].reason).toEqual({
+      code: "SERIAL_IN_OTHER_ORGANIZATION",
+      details: { serialNumber: "ad-00-00-00-00-02" },
+    });
   });
 
   it("creates a group around the batch when given a group name", async () => {

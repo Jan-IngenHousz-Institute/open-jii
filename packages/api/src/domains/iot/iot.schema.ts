@@ -143,7 +143,36 @@ export const zDeviceSerialNumber = z
     message: "Only letters, numbers, and _ . , @ / : # = [ ] - are allowed",
   });
 
-export const zRegisterIotDeviceBody = z.object({
+/** A serial as the registry compares it: letters and digits only, case ignored. */
+export function normalizedSerial(serial: string): string {
+  return serial.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Six bytes, compared without separators or letter case, as serials are. */
+export function isMultispeqAddress(serial: string): boolean {
+  return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
+}
+
+/** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
+export function isMultispeqAddressPart(serial: string): boolean {
+  return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+}
+
+/**
+ * Whether the four bytes a MultispeQ reports over USB are the first or the last four bytes of
+ * a full address. Its firmware does not say which end they come from.
+ */
+export function multispeqAddressHolds(address: string, reported: string): boolean {
+  const full = normalizedSerial(address);
+  const part = normalizedSerial(reported);
+  return isMultispeqAddressPart(reported) && (full.startsWith(part) || full.endsWith(part));
+}
+
+const MULTISPEQ_ADDRESS_MESSAGE =
+  "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5";
+
+/** The register body's fields, for a form that words the MultispeQ refusal itself. */
+export const zRegisterIotDeviceFields = z.object({
   serialNumber: zDeviceSerialNumber.describe("Physical device identifier, e.g. MAC address"),
   name: z.string().min(1).max(255).optional(),
   deviceType: zRegisterableDeviceType.describe(
@@ -152,6 +181,14 @@ export const zRegisterIotDeviceBody = z.object({
   // Optional target organization to register the device into; defaults to the
   // creator's personal org. The caller must be a member of the given organization.
   organizationId: z.string().guid().optional(),
+});
+
+// A MultispeQ reports only four bytes of its address over USB, and four bytes are never a
+// registration key.
+export const zRegisterIotDeviceBody = zRegisterIotDeviceFields.superRefine((body, ctx) => {
+  if (body.deviceType === "multispeq" && !isMultispeqAddress(body.serialNumber)) {
+    ctx.addIssue({ code: "custom", path: ["serialNumber"], message: MULTISPEQ_ADDRESS_MESSAGE });
+  }
 });
 
 export const zRegisterIotDeviceResponse = zIotDevice;
@@ -172,24 +209,39 @@ export const zLookupIotDeviceResponse = z.object({
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
-export const zBulkRegisterIotDevicesBody = z.object({
-  devices: z
-    .array(zRegisterIotDeviceBody.pick({ serialNumber: true, name: true }))
-    .min(1)
-    .max(100)
-    .refine(
-      (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
-      { message: "Serial numbers must be unique within the batch" },
-    ),
-  deviceType: zRegisterableDeviceType,
-  organizationId: z.string().guid().optional(),
-  group: z
-    .union([
-      z.object({ groupId: z.string().guid() }),
-      z.object({ name: z.string().trim().min(1).max(255) }),
-    ])
-    .optional(),
-});
+export const zBulkRegisterIotDevicesBody = z
+  .object({
+    devices: z
+      .array(zRegisterIotDeviceFields.pick({ serialNumber: true, name: true }))
+      .min(1)
+      .max(100)
+      .refine(
+        (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
+        { message: "Serial numbers must be unique within the batch" },
+      ),
+    deviceType: zRegisterableDeviceType,
+    organizationId: z.string().guid().optional(),
+    group: z
+      .union([
+        z.object({ groupId: z.string().guid() }),
+        z.object({ name: z.string().trim().min(1).max(255) }),
+      ])
+      .optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.deviceType !== "multispeq") {
+      return;
+    }
+    body.devices.forEach((device, index) => {
+      if (!isMultispeqAddress(device.serialNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["devices", index, "serialNumber"],
+          message: MULTISPEQ_ADDRESS_MESSAGE,
+        });
+      }
+    });
+  });
 
 /** Per-serial outcome; the batch itself succeeds even when single rows fail. */
 export const zBulkRegisteredIotDevice = z.object({

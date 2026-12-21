@@ -3,7 +3,6 @@ import { StatusCodes } from "http-status-codes";
 
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
 
-import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
@@ -36,7 +35,7 @@ export class RegisterIotDeviceUseCase {
       serialNumber: body.serialNumber,
     });
 
-    const existing = await this.deviceRepository.findBySerialNumber(body.serialNumber);
+    const existing = await this.deviceRepository.findHolderOfSerial(body.serialNumber);
     if (existing.isFailure()) {
       return failure(existing.error);
     }
@@ -104,9 +103,11 @@ export class RegisterIotDeviceUseCase {
     }
 
     return failure(
-      AppError.conflict(
-        `A device with serial number ${serialNumber} is already registered`,
-        ErrorCodes.IOT_DEVICE_ALREADY_EXISTS,
+      AppError.reason(
+        `A device with serial number ${serialNumber} is already registered in this organization`,
+        "SERIAL_ALREADY_REGISTERED",
+        { serialNumber },
+        StatusCodes.CONFLICT,
       ),
     );
   }

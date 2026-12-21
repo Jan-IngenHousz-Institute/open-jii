@@ -1154,7 +1154,8 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest.",
       "FAMILY_NEVER_CONNECTS": "Ein {{productName}} verbindet sich nie selbst mit dem Broker und erhält deshalb keine Zugangsdaten.",
       "DEVICE_HAS_CALIBRATION_RUNS": "Für dieses Gerät sind Kalibrierläufe aufgezeichnet ({{runCount}}). Beim Löschen gingen sie verloren, nehmen Sie das Gerät stattdessen außer Betrieb.",
-      "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben."
+      "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben.",
+      "SERIAL_ALREADY_REGISTERED": "Das Gerät mit der Seriennummer {{serialNumber}} ist in der gewählten Organisation bereits registriert. Sie finden es unter Geräte."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",

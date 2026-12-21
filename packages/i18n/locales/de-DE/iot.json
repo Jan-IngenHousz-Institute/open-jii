@@ -35,7 +35,8 @@
       "connectToDeviceDescription": "Verbinden Sie sich mit einem Gerät und testen Sie Ihr Protokoll vor dem Speichern",
       "browserNotSupported": "Ihr Browser unterstützt weder Web Bluetooth noch Web Serial APIs.",
       "tryDifferentBrowser": "Versuchen Sie Chrome, Edge oder Opera auf dem Desktop.",
-      "registerDevice": "Dieses Gerät registrieren"
+      "registerDevice": "Dieses Gerät registrieren",
+      "registerUnnamed": "Noch nicht registriert? Dieses Gerät registrieren"
     },
     "deviceIdentity": {
       "unknown": "Unbekanntes Gerät",
@@ -257,6 +258,10 @@
         "description": "Versuchen Sie einen anderen Suchbegriff oder Statusfilter.",
         "clear": "Filter zurücksetzen"
       },
+      "unitLookup": {
+        "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
+        "retry": "Erneut fragen"
+      },
       "bulkDialog": {
         "open": "Sammelregistrierung",
         "title": "Geräte gesammelt registrieren",
@@ -264,6 +269,7 @@
         "serialsLabel": "Seriennummern",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, Nordtor",
         "serialsHint": "Ein Gerät pro Zeile: nur die Seriennummer, oder Seriennummer, Name.",
+        "multispeqHint": "Ein MultispeQ wird unter seiner vollständigen Bluetooth-Adresse registriert, sechs Bytes wie A0:B1:C2:D3:E4:F5, daher ist eine Zeile mit nur den vier Bytes, die es meldet, ungültig.",
         "overCap": "{{count}} Geräte; höchstens 100 pro Stapel",
         "registryError": "Das Geräteregister konnte nicht geladen werden, daher können eingefügte Seriennummern nicht geprüft werden.",
         "tooManyLines": "Nur die ersten {{max}} Zeilen werden gelesen; teilen Sie größere Stapel auf.",
@@ -314,7 +320,10 @@
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
         "createError": "Gerät konnte nicht registriert werden",
-        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren."
+        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren.",
+        "multispeqReported": "Dieses MultispeQ meldet nur {{reported}}, vier Bytes seiner Bluetooth-Adresse. Geben Sie die vollständige Adresse ein, die in den Bluetooth-Einstellungen eines damit gekoppelten Telefons oder Computers steht.",
+        "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "Diese Adresse beginnt und endet nicht mit {{reported}}, den Bytes, die dieses MultispeQ gemeldet hat. Prüfen Sie, ob es die Adresse dieser Einheit ist."
       },
       "remove": {
         "title": "Gerät löschen",
@@ -1343,7 +1352,11 @@
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
         "whichDevice": "Welches Gerät ist das?",
-        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden."
+        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
+        "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
+        "register": "Diese Einheit registrieren"
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",

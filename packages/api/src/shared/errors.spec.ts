@@ -10,6 +10,7 @@ import {
   zFirmwareOutOfRangeDetails,
   zReasonRefusal,
   zSerialInOtherOrganizationDetails,
+  zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
@@ -45,6 +46,10 @@ describe("REASON_CODES", () => {
 
   it("lists SERIAL_IN_OTHER_ORGANIZATION with its values schema", () => {
     expect(REASON_CODES.SERIAL_IN_OTHER_ORGANIZATION).toBe(zSerialInOtherOrganizationDetails);
+  });
+
+  it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
+    expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
   });
 });
 
