@@ -60,7 +60,10 @@ export class CreateExperimentUseCase {
           userId,
         });
         return failure(
-          AppError.badRequest(`An experiment with the name "${data.name}" already exists`),
+          AppError.badRequest(
+            `An experiment with the name "${data.name}" already exists`,
+            "EXPERIMENT_NAME_TAKEN",
+          ),
         );
       }
 

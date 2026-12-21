@@ -120,21 +120,21 @@ Some apps ask for extra API permissions. Leave the boxes unchecked to grant
 only the basic permissions listed on the page. Select **Allow API reads**
 before you can select **Allow API changes**.
 
-- **Allow API reads** lets the app query the published API as you, including
-  private records, contact details, device information and access links you
-  can view. Where permitted, the app can also obtain temporary cloud credentials
-  for devices. These may work until they expire, even after you disconnect the
-  app. openJII may send searches for places and research organizations to
-  third-party services.
+- **Allow API reads** lets the app use approved API queries to read private
+  records, contact details, device information and access links you can view.
+  The app cannot request temporary cloud credentials or signed links to upload
+  files or download exports through this connection. openJII may send searches
+  for places and research organizations to third-party services.
 - **Allow API changes** lets the app act on your behalf. Depending on your
   permissions and enabled features, it can create, share or delete work, run
-  analyses, change device settings, issue, rotate or revoke device credentials,
-  and even delete your own account. The usual account deletion checks apply.
+  analyses, manage join codes, change device settings, revoke device or group
+  credentials and even delete your own account. It cannot issue or rotate
+  device or group credentials. The usual account deletion checks apply.
   API defaults apply. For example, a workbook created without a visibility
   setting is public.
 
-These permissions cover new API operations as they become available. Only grant
-them to an app you trust. You won't see an openJII approval prompt for each action.
+New operations can become available to the app after review. Only grant these
+permissions to an app you trust. openJII won't ask you to approve each action.
 
 Select **Approve** to grant the permissions shown. If you're reconnecting, select
 each optional permission you want to keep. Approving with an option unchecked

@@ -2,7 +2,7 @@ import type { Macro } from "../domains/macro/macro.schema.ts";
 import type { Protocol } from "../domains/protocol/protocol.schema.ts";
 import type { WorkbookCell } from "../domains/workbook/workbook-cells.schema.ts";
 
-export function agentChangeFixture(createdBy: string) {
+export function agentWriteFixture(createdBy: string) {
   const createdAt = "2026-01-01T10:00:00.000Z";
   const common = {
     createdBy,

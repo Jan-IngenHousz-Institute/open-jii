@@ -4,6 +4,23 @@ import { zMacroLanguage } from "../macro/macro.schema.ts";
 import { zProtocolFamily } from "../protocol/protocol.schema.ts";
 import { zWorkbookCellArray } from "./workbook-cells.schema.ts";
 
+export const zMissingWorkbookSource = z.strictObject({
+  kind: z.enum(["protocol", "macro"]),
+  referenceId: z.string().guid(),
+  cellNumber: z
+    .number()
+    .int()
+    .positive()
+    .describe("One-based position in the workbook sidebar, excluding output cells"),
+});
+export type MissingWorkbookSource = z.infer<typeof zMissingWorkbookSource>;
+export const missingWorkbookSourceError = {
+  missing_workbook_source: {
+    message: "Replace or remove the cell that references the missing protocol or macro.",
+    data: zMissingWorkbookSource,
+  },
+};
+
 // `family` and macro `language` are captured at publish so the pinned snapshot
 // runs without the live row; the cell payload's language can go stale when the
 // macro row is edited elsewhere. Optional for versions published before that.

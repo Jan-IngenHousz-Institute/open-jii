@@ -30,3 +30,10 @@ export type ReasonCodeDetails<C extends ReasonCode> = z.infer<(typeof REASON_COD
 export function isReasonCode(code: string): code is ReasonCode {
   return Object.keys(REASON_CODES).includes(code);
 }
+
+export const nameConflict = {
+  CONFLICT: {
+    message: "Check whether the name is taken. Choose a different name if needed.",
+    data: z.object({ code: z.literal("REPOSITORY_DUPLICATE") }),
+  },
+};

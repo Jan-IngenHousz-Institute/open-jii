@@ -4,14 +4,7 @@ import { z } from "zod";
 import { and, db, eq, getTableColumns, gt, oauthClients, oauthConsents } from "@repo/database";
 import { API_POLICY, API_READ } from "@repo/mcp/tool-registry";
 
-import {
-  agentWritesEnabled,
-  validApiScopes,
-  withoutWrites,
-  mcpResource,
-  MCP_SCOPES,
-  oauthConsentPageSize,
-} from "./mcp.ts";
+import { agentWritesEnabled, apiPermissions, withoutWrites, oauthConsentPageSize } from "./mcp.ts";
 
 export const getOAuthConsents = createAuthEndpoint(
   "/oauth2/get-consents",
@@ -46,14 +39,11 @@ export const getOAuthConsents = createAuthEndpoint(
     ctx.setHeader("x-openjii-write-policy", String(API_POLICY));
     return ctx.json(
       approvals.map(({ disabled, writePolicyVersion, ...approval }) => {
-        const api =
-          !disabled &&
-          writePolicyVersion === API_POLICY &&
-          validApiScopes(approval.scopes) &&
-          approval.scopes.includes(API_READ) &&
-          approval.resources?.includes(mcpResource) === true;
-        const hasWriteGrant = api && approval.scopes.includes(MCP_SCOPES.write);
-        const writable = agentWritesEnabled && hasWriteGrant;
+        const {
+          read: api,
+          hasWriteGrant,
+          write: writable,
+        } = apiPermissions({ ...approval, disabled, writePolicyVersion });
         return {
           ...approval,
           writesEnabled: agentWritesEnabled,

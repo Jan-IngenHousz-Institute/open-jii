@@ -2,7 +2,6 @@ import { Injectable, Logger } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, success, failure, AppError } from "../../../../common/utils/fp-utils";
-import { hasChanges, staleSource } from "../../../../common/utils/revision";
 import { UpdateMacroDto, MacroDto } from "../../../core/models/macro.model";
 import { MacroRepository } from "../../../core/repositories/macro.repository";
 
@@ -38,8 +37,6 @@ export class UpdateMacroUseCase {
       return failure(AppError.notFound(`Macro with ID ${id} not found`));
     }
 
-    if (!hasChanges(data)) return failure(AppError.badRequest("Provide at least one change."));
-
     // Authorization (owner/admin/grant) is enforced upstream by the
     // `@CanAccess({ resource: "macro", action: "update" })` route guard.
     const updateResult = await this.macroRepository.update(id, data);
@@ -50,7 +47,7 @@ export class UpdateMacroUseCase {
 
     const macros = updateResult.value;
     if (macros.length === 0) {
-      if (data.expectedRevision !== undefined) return failure(staleSource());
+      if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
       this.logger.error({
         msg: "Failed to update macro",
         errorCode: ErrorCodes.MACRO_UPDATE_FAILED,

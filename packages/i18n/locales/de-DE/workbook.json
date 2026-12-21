@@ -23,6 +23,8 @@
     "publishVersionUpToDate": "Die neueste Version entspricht bereits dem Entwurf.",
     "versionPublished": "Version {{version}} veröffentlicht. Experimente mit einer älteren Version können jetzt auf die neue Version umgestellt werden.",
     "unsavedProtocols": "Speichern oder korrigieren Sie die Protokolländerungen vor der Veröffentlichung.",
+    "missingMacro": "Das Makro in Zelle {{cell}} fehlt. Ersetzen oder entfernen Sie die Zelle im Arbeitsmappenentwurf vor der Veröffentlichung.",
+    "missingProtocol": "Das Protokoll in Zelle {{cell}} fehlt. Ersetzen oder entfernen Sie die Zelle im Arbeitsmappenentwurf vor der Veröffentlichung.",
     "publishVersionFailed": "Version konnte nicht veröffentlicht werden",
     "publishVersionConfirmTitle": "Version {{version}} veröffentlichen?",
     "publishVersionConfirmBody": "Damit speichern Sie den aktuellen Entwurf als Version {{version}}. Jedes Experiment behält seine bisherige Version. Administratoren von Experimenten mit einer älteren Version können eine Benachrichtigung erhalten, wenn sie Zugriff auf diese Arbeitsmappe haben.",

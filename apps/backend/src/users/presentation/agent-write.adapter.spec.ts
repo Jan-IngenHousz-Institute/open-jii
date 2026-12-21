@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import {
@@ -12,20 +12,25 @@ import {
 } from "@repo/database";
 import { API_READ, API_WRITE, API_POLICY } from "@repo/mcp/tool-registry";
 
-import { AgentChangeStore } from "../agent-changes/agent-change-store.service";
-import { OperationCatalogue } from "../common/modules/mcp/services/catalogue/operation-catalogue";
-import { digest } from "../common/modules/mcp/services/dispatch/digest";
-import { MCP_CHANGE_STORE } from "../common/modules/mcp/services/dispatch/operation-tools";
-import { TestHarness } from "./test-harness";
+import { ApiGrantService } from "../../common/modules/mcp/services/auth/api-grant";
+import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
+import { MCP_AGENT_WRITES } from "../../common/modules/mcp/services/dispatch/agent-write.port";
+import { digest } from "../../common/modules/mcp/services/dispatch/digest";
+import { TestHarness } from "../../test/test-harness";
+import { AgentWriteRetentionService } from "../application/services/agent-write-retention";
+import { BeginAgentWriteUseCase } from "../application/use-cases/begin-agent-write/begin-agent-write";
+import { FinishAgentWriteUseCase } from "../application/use-cases/finish-agent-write/finish-agent-write";
+import { AgentWriteRepository } from "../core/repositories/agent-write.repository";
+import { AgentWriteAdapter } from "./agent-write.adapter";
 
 const app = TestHarness.App;
-let store: AgentChangeStore;
+let store: AgentWriteAdapter;
 let userId: string;
 let workbookId: string;
 beforeAll(async () => {
   await app.setup({ useProductionBodyParser: true });
-  store = app.module.get(AgentChangeStore);
-  expect(app.module.get(MCP_CHANGE_STORE)).toBe(store);
+  store = app.module.get(AgentWriteAdapter);
+  expect(app.module.get(MCP_AGENT_WRITES)).toBe(store);
 });
 beforeEach(async () => {
   await app.beforeEach();
@@ -65,30 +70,13 @@ async function write(actor = userId, writePolicyVersion = API_POLICY) {
   };
 }
 
-it("hashes nested keys in UTF-16 order and keeps array order significant", () => {
-  const value = [{ "2": "two", "10": "ten", note: undefined }, "🌱"];
-  expect(digest(value)).toBe(
-    createHash("sha256").update('[{"10":"ten","2":"two"},"🌱"]').digest("hex"),
-  );
-  expect(digest([...value].reverse())).not.toBe(digest(value));
-});
-
-it.each([Number.NaN, Infinity, -Infinity, "\udc00"])(
-  "rejects invalid nested values without revealing their contents",
-  (value) => {
-    expect(() => digest({ cells: [{ private: value }] })).toThrow(
-      "Invalid input at cells. Use valid Unicode and finite numbers.",
-    );
-  },
-);
-
 it("reserves one pending write, withholds a finished result and rejects changed input", async () => {
   const request = await write();
   const attempts = await Promise.allSettled([store.begin(request), store.begin(request)]);
   expect(attempts.filter((r) => r.status === "rejected")).toMatchObject([
     { reason: { code: "idempotency_conflict" } },
   ]);
-  const list = () => store.listForClient(userId, request.clientId);
+  const list = () => app.module.get(AgentWriteRepository).listForClient(userId, request.clientId);
   const {
     items: [pending],
     totalCount,
@@ -143,10 +131,16 @@ it("reserves one pending write, withholds a finished result and rejects changed 
     outcome: "succeeded",
     createdAt: new Date(pending.createdAt),
   });
-  expect((await store.listForClient(userId, randomUUID())).totalCount).toBe(0);
-  expect((await store.listForClient(await app.createTestUser(), request.clientId)).totalCount).toBe(
-    0,
-  );
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, randomUUID())).totalCount,
+  ).toBe(0);
+  expect(
+    (
+      await app.module
+        .get(AgentWriteRepository)
+        .listForClient(await app.createTestUser(), request.clientId)
+    ).totalCount,
+  ).toBe(0);
   await app.database.delete(workbooks).where(eq(workbooks.id, workbookId));
   await expect(store.begin(request)).rejects.toMatchObject({ code: "idempotency_conflict" });
 });
@@ -157,7 +151,7 @@ it.each(["failed", "partial"] as const)(
     const request = await write();
     const first = await store.begin(request);
     await store.finish(first.writeId, { outcome });
-    const page = await store.listForClient(userId, request.clientId);
+    const page = await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId);
     expect(page.items[0]).toMatchObject({ outcome });
     await expect(store.begin(request)).rejects.toMatchObject({
       code: "idempotency_conflict",
@@ -175,12 +169,16 @@ it("keeps a committed create pending when its receipt is lost, even after a rest
     visibility: "public",
   });
   // The route committed, then the process stopped before finish. An empty receipt proves nothing.
-  const recovered = new AgentChangeStore(app.database, app.module.get(OperationCatalogue));
+  const repository = new AgentWriteRepository(app.database, app.module.get(ApiGrantService));
+  const recovered = new AgentWriteAdapter(
+    new BeginAgentWriteUseCase(repository, app.module.get(OperationCatalogue)),
+    new FinishAgentWriteUseCase(repository),
+  );
   await expect(recovered.begin({ ...request, requestId: "retry" })).rejects.toMatchObject({
     code: "idempotency_conflict",
     message: "The original request's outcome is unknown. Check the target before retrying.",
   });
-  const page = await recovered.listForClient(userId, request.clientId);
+  const page = await repository.listForClient(userId, request.clientId);
   expect(page.totalCount).toBe(1);
   expect(page.items[0]).toMatchObject({ id: first.writeId, outcome: "pending" });
   // A known receipt may arrive later. Recover it without dispatching the create again.
@@ -197,19 +195,25 @@ it("rejects a repeated create without returning the original reply", async () =>
     outcome: "succeeded",
   });
   await expect(store.begin(request)).rejects.toMatchObject({ code: "idempotency_conflict" });
-  expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(1);
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId)).totalCount,
+  ).toBe(1);
 });
 
-it.each(["workbooks.getWorkbook", "unknown.create", "agentChanges.listAgentWrites"])(
-  "declines an unpublished mutation or read %s before recording activity",
-  async (operation) => {
-    const request = await write();
-    await expect(store.begin({ ...request, operation })).rejects.toMatchObject({
-      code: "access_lost",
-    });
-    expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(0);
-  },
-);
+it.each([
+  "iot.issueIotCredentials",
+  "workbooks.getWorkbook",
+  "unknown.create",
+  "agentWrites.listAgentWrites",
+])("declines an unpublished mutation or read %s before recording activity", async (operation) => {
+  const request = await write();
+  await expect(store.begin({ ...request, operation })).rejects.toMatchObject({
+    code: "access_lost",
+  });
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId)).totalCount,
+  ).toBe(0);
+});
 
 it("checks the live consent again on replay and keeps history after disconnection", async () => {
   const request = await write();
@@ -229,7 +233,9 @@ it("checks the live consent again on replay and keeps history after disconnectio
   await expect(store.begin({ ...request, grantVersion: 2 })).rejects.toMatchObject({
     code: "access_lost",
   });
-  const history = await store.listForClient(userId, request.clientId);
+  const history = await app.module
+    .get(AgentWriteRepository)
+    .listForClient(userId, request.clientId);
   expect(history.items).toMatchObject([{ operation: request.operation }]);
 });
 
@@ -249,7 +255,9 @@ it.each([
     return { pending };
   });
   await expect(attempt.pending).resolves.toMatchObject({ code: "access_lost" });
-  expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(0);
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId)).totalCount,
+  ).toBe(0);
 });
 
 it("requires the same app, grant, account and enabled client", async () => {
@@ -268,7 +276,9 @@ it("requires the same app, grant, account and enabled client", async () => {
     .set({ disabled: true })
     .where(eq(oauthClients.clientId, request.clientId));
   await expect(store.begin(request)).rejects.toMatchObject({ code: "access_lost" });
-  expect((await store.listForClient(userId, request.clientId)).totalCount).toBe(0);
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId)).totalCount,
+  ).toBe(0);
 });
 
 it("cancels a waiting reservation before it can create an activity row", async () => {
@@ -309,11 +319,15 @@ it("allows retry after a pre-dispatch failure and expires activity with its repl
     code: "CONFLICT",
   });
   expect((await store.begin(request)).writeId).toBeTruthy();
-  const page = await store.listForClient(userId, request.clientId, { pageSize: 1, page: 2 });
+  const page = await app.module
+    .get(AgentWriteRepository)
+    .listForClient(userId, request.clientId, { pageSize: 1, page: 2 });
   expect(page).toMatchObject({ totalCount: 2, totalPages: 2, items: [{ outcome: "failed" }] });
   await app.database.update(agentWrites).set({ createdAt: sql`now() - interval '91 days'` });
-  expect((await store.listForClient(userId, request.clientId)).items).toEqual([]);
-  await store.purge();
+  expect(
+    (await app.module.get(AgentWriteRepository).listForClient(userId, request.clientId)).items,
+  ).toEqual([]);
+  await app.module.get(AgentWriteRetentionService).purge();
   expect(await app.database.select().from(agentWrites)).toHaveLength(0);
   expect(await app.database.select().from(agentCreateRequests)).toHaveLength(0);
 });

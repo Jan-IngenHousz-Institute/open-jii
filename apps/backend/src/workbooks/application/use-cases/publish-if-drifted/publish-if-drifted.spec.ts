@@ -1,4 +1,5 @@
-import { eq, macros, protocols, sql, workbookVersions } from "@repo/database";
+import { contract } from "@repo/api/contract";
+import { eq, experiments, macros, protocols, sql, workbookVersions } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { AttachWorkbookUseCase } from "../../../../experiments/application/use-cases/attach-workbook/attach-workbook";
@@ -236,12 +237,149 @@ describe("PublishIfDriftedUseCase", () => {
       expect(await versionsOf(workbookId)).toEqual([1]);
     });
 
+    it.each(["legacy", "edited", "legacy edited"] as const)(
+      "identifies a missing source without creating or attaching a version (%s)",
+      async (mode) => {
+        const { experiment } = await testApp.createExperiment({ userId, name: "Pinned" });
+        const { experiment: other } = await testApp.createExperiment({ userId, name: "Empty" });
+        const attached = await testApp.module
+          .get(AttachWorkbookUseCase)
+          .execute(experiment.id, workbookId, userId);
+        assertSuccess(attached);
+        const get = async () => {
+          const result = await workbookRepo.findById(workbookId);
+          assertSuccess(result);
+          if (!result.value) throw new Error("Missing workbook");
+          return result.value;
+        };
+        const observer = await testApp.createTestUser({});
+        await testApp.addResourceGrant({
+          resourceType: "workbook",
+          resourceId: workbookId,
+          granteeType: "user",
+          granteeId: observer,
+          role: "viewer",
+        });
+        const { experiment: watching } = await testApp.createExperiment({
+          userId: observer,
+          name: "Watching",
+        });
+        assertSuccess(
+          await testApp.module
+            .get(AttachWorkbookUseCase)
+            .execute(watching.id, workbookId, observer),
+        );
+        if (mode !== "edited") {
+          await testApp.database
+            .update(workbookVersions)
+            .set({ entitySnapshots: { protocols: {}, macros: {} } })
+            .where(eq(workbookVersions.id, attached.value.workbookVersionId));
+          expect(await upgradable()).toBe(true);
+        }
+        await removeSource();
+        if (mode !== "legacy") {
+          const { cells } = await get();
+          assertSuccess(
+            await workbookRepo.update(workbookId, {
+              cells: [
+                { id: "note", type: "markdown", content: "Local edit", isCollapsed: false },
+                { id: "output", type: "output", producedBy: "note", isCollapsed: false },
+                ...cells.map((cell) => {
+                  if (cell.type === "macro")
+                    return { ...cell, payload: { ...cell.payload, macroId: id.toUpperCase() } };
+                  if (cell.type === "protocol")
+                    return { ...cell, payload: { ...cell.payload, protocolId: id.toUpperCase() } };
+                  return cell;
+                }),
+              ],
+            }),
+          );
+        }
+        expect(await upgradable()).toBe(mode !== "legacy");
+        const draft = await get();
+        const publish = testApp.resolveOrpcPath(contract.workbooks.publishWorkbookVersion, {
+          id: workbookId,
+        });
+        const attach = testApp.resolveOrpcPath(contract.experiments.attachWorkbook, {
+          id: other.id,
+        });
+        const upgrade = testApp.resolveOrpcPath(contract.experiments.upgradeWorkbookVersion, {
+          id: experiment.id,
+        });
+        for (const [path, body] of [
+          [publish, {}],
+          [publish, { expectedRevision: draft.revision }],
+          [attach, { workbookId }],
+          [upgrade, {}],
+        ] as const) {
+          const reply = await testApp.post(path).withAuth(userId).send(body).expect(409);
+          expect(reply.body).toMatchObject({
+            defined: true,
+            status: 409,
+            code: "missing_workbook_source",
+            message: expect.stringContaining(id) as unknown,
+          });
+          expect(reply.body).toHaveProperty("data", {
+            kind,
+            referenceId: id,
+            cellNumber: mode === "legacy" ? 1 : 2,
+          });
+        }
+        const stranger = await testApp.createTestUser({});
+        const denied = await testApp.post(publish).withAuth(stranger).send({});
+        expect([403, 404]).toContain(denied.status);
+        expect(JSON.stringify(denied.body)).not.toContain(id);
+        expect(await upgradable()).toBe(mode !== "legacy");
+        expect(await versionsOf(workbookId)).toEqual([1]);
+        expect(await notificationsFor(testApp, observer)).toEqual([]);
+        for (const [experimentId, versionId] of [
+          [experiment.id, attached.value.workbookVersionId],
+          [other.id, null],
+        ] as const) {
+          const [current] = await testApp.database
+            .select({ version: experiments.workbookVersionId })
+            .from(experiments)
+            .where(eq(experiments.id, experimentId));
+          expect(current.version).toBe(versionId);
+        }
+      },
+    );
+
+    it("does not mistake malformed pinned code for an absent legacy key", async () => {
+      await testApp.database
+        .update(workbookVersions)
+        .set({
+          entitySnapshots: sql`${workbookVersions.entitySnapshots} #- ARRAY[${kind + "s"},${id},'code']::text[]`,
+        })
+        .where(eq(workbookVersions.workbookId, workbookId));
+      await removeSource();
+      expect(await upgradable()).toBe(true);
+      const result = await useCase.execute(workbookId, userId);
+      assertFailure(result);
+      expect(result.error.code).toBe("missing_workbook_source");
+      expect(await versionsOf(workbookId)).toEqual([1]);
+    });
+
+    it("keeps a disappearing source during publish distinct from an already missing one", async () => {
+      assertSuccess(await workbookRepo.update(workbookId, { metadata: { changed: true } }));
+      const spy = vi.spyOn(versionRepo, "create");
+      spy.mockImplementationOnce(async (...args) => {
+        spy.mockRestore();
+        await removeSource();
+        return versionRepo.create(...args);
+      });
+      const result = await useCase.execute(workbookId, userId);
+      assertFailure(result);
+      expect(result.error.code).toBe("stale_source");
+      expect(await versionsOf(workbookId)).toEqual([1]);
+    });
+
     it("rejects incomplete snapshots but permits intentional reference removal", async () => {
       await removeSource();
       assertSuccess(await workbookRepo.update(workbookId, { metadata: { changed: true } }));
       const broken = await useCase.execute(workbookId, userId);
       assertFailure(broken);
-      expect(broken.error.code).toBe("stale_source");
+      expect(broken.error.code).toBe("missing_workbook_source");
       await drift("removed");
       const clean = await useCase.execute(workbookId, userId);
       assertSuccess(clean);

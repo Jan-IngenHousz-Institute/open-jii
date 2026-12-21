@@ -1,14 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
-import { ORPCError } from "@orpc/server";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { zAgentWrite } from "@repo/api/domains/agent-change/write.schema";
-import type { AgentWrite } from "@repo/api/domains/agent-change/write.schema";
+import { zAgentWrite } from "@repo/api/domains/agent-write/write.schema";
+import type { AgentWrite } from "@repo/api/domains/agent-write/write.schema";
 import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
 import type { PaginatedList, PaginationQuery } from "@repo/api/shared/listing";
 import { idempotencyError } from "@repo/api/shared/revision";
-import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
 import {
   agentCreateRequests,
   agentWrites,
@@ -18,31 +15,26 @@ import {
   eq,
   gt,
   lte,
-  oauthClients,
+  isNull,
   oauthConsents,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance, Transaction } from "@repo/database";
-import { API_POLICY, API_READ, API_WRITE } from "@repo/mcp/tool-registry";
 
-import { OperationCatalogue } from "../common/modules/mcp/services/catalogue/operation-catalogue";
-import { digest } from "../common/modules/mcp/services/dispatch/digest";
-import type { McpChangeStore } from "../common/modules/mcp/services/dispatch/operation-tools";
-
-type StartWrite = Parameters<McpChangeStore["begin"]>[0];
-type FinishWrite = Parameters<McpChangeStore["finish"]>[1];
+import { ApiGrantService } from "../../../common/modules/mcp/services/auth/api-grant";
+import type {
+  StartWrite,
+  FinishWrite,
+} from "../../../common/modules/mcp/services/dispatch/agent-write.port";
+import { AppError } from "../../../common/utils/fp-utils";
 
 const retentionStart = sql`statement_timestamp() - interval '90 days'`;
 
 function conflict(message?: string): never {
-  throw new ORPCError("idempotency_conflict", {
-    ...idempotencyError.idempotency_conflict,
-    ...(message && { message }),
-  });
-}
-
-function denied(): never {
-  throw new ORPCError("access_lost");
+  throw AppError.conflict(
+    message ?? idempotencyError.idempotency_conflict.message,
+    "idempotency_conflict",
+  );
 }
 
 async function lockRequest(tx: Transaction, key: string[], signal?: AbortSignal) {
@@ -62,51 +54,11 @@ async function lockRequest(tx: Transaction, key: string[], signal?: AbortSignal)
   }
 }
 
-// A reservation can wait behind a concurrent retry. Recheck the live grant after waiting
-// and hold it through reservation or replay. The route checks it again before dispatch.
-async function assertWriteGrant(
-  tx: Transaction,
-  request: StartWrite,
-  catalogue: OperationCatalogue,
-) {
-  const { clientId, userId, grantId, grantVersion, writePolicyVersion, operation } = request;
-  if (writePolicyVersion !== API_POLICY || !catalogue.published(operation)?.mutation) denied();
-  const grants = await tx
-    .select({
-      disabled: oauthClients.disabled,
-      scopes: oauthConsents.scopes,
-      resources: oauthConsents.resources,
-    })
-    .from(oauthConsents)
-    .innerJoin(oauthClients, eq(oauthConsents.clientId, oauthClients.clientId))
-    .where(
-      and(
-        eq(oauthConsents.userId, userId),
-        eq(oauthConsents.clientId, clientId),
-        eq(oauthConsents.id, grantId),
-        eq(oauthConsents.writeGrantVersion, grantVersion),
-        eq(oauthConsents.writePolicyVersion, writePolicyVersion),
-      ),
-    )
-    .for("share");
-  const grant = grants.at(0);
-  if (
-    !grant ||
-    grant.disabled ||
-    !grant.scopes.includes(API_READ) ||
-    !grant.scopes.includes(API_WRITE) ||
-    !grant.resources?.includes(mcpResource) ||
-    !grant.scopes.includes(MCP_SCOPES.read) ||
-    !grant.scopes.includes(MCP_SCOPES.write)
-  )
-    denied();
-}
-
 @Injectable()
-export class AgentChangeStore implements McpChangeStore {
+export class AgentWriteRepository {
   constructor(
     @Inject("DATABASE") private readonly db: DatabaseInstance,
-    private readonly catalogue: OperationCatalogue,
+    private readonly grants: ApiGrantService,
   ) {}
 
   async begin(request: StartWrite, signal?: AbortSignal) {
@@ -118,16 +70,11 @@ export class AgentChangeStore implements McpChangeStore {
         clientId,
         operation,
         idempotencyKey,
-        // A reconnected client cannot reclaim a receipt from an earlier grant.
-        requestHash: digest([
-          requestHash,
-          request.grantId,
-          request.grantVersion,
-          request.writePolicyVersion,
-        ]),
+        requestHash,
       };
       if (key) await lockRequest(tx, [userId, clientId, operation, idempotencyKey], signal);
-      await assertWriteGrant(tx, request, this.catalogue);
+      if (!(await this.grants.lockWrite(tx, request)))
+        throw AppError.forbidden("Access lost.", "access_lost");
       signal?.throwIfAborted();
       if (key) {
         const originals = await tx
@@ -191,10 +138,10 @@ export class AgentChangeStore implements McpChangeStore {
         .where(and(eq(agentWrites.id, writeId), eq(agentWrites.outcome, "pending")))
         .returning({ operation: agentWrites.operation });
       if (!updated.length) {
-        if (result.outcome === "failed") throw new ORPCError("CONFLICT");
+        if (result.outcome === "failed") throw AppError.conflict();
         const rows = await tx.select().from(agentWrites).where(eq(agentWrites.id, writeId));
         if (rows.at(0)?.outcome === result.outcome) return;
-        throw new ORPCError("CONFLICT");
+        throw AppError.conflict();
       }
       const key = eq(agentCreateRequests.writeId, writeId);
       if (result.outcome === "failed" && result.notSent)
@@ -234,7 +181,31 @@ export class AgentChangeStore implements McpChangeStore {
     };
   }
 
-  @Cron("0 * * * *")
+  async listDisconnected(userId: string) {
+    return this.db
+      .selectDistinctOn([agentWrites.clientId], {
+        userId: agentWrites.userId,
+        clientId: agentWrites.clientId,
+        clientName: agentWrites.clientName,
+      })
+      .from(agentWrites)
+      .leftJoin(
+        oauthConsents,
+        and(
+          eq(oauthConsents.clientId, agentWrites.clientId),
+          eq(oauthConsents.userId, agentWrites.userId),
+        ),
+      )
+      .where(
+        and(
+          eq(agentWrites.userId, userId),
+          isNull(oauthConsents.id),
+          gt(agentWrites.createdAt, retentionStart),
+        ),
+      )
+      .orderBy(agentWrites.clientId, desc(agentWrites.createdAt), desc(agentWrites.id));
+  }
+
   async purge() {
     await this.db.delete(agentWrites).where(lte(agentWrites.createdAt, retentionStart));
   }

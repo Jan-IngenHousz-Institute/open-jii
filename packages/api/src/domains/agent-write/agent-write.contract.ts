@@ -9,7 +9,7 @@ const interactive = excludedFromBasicReads("account").meta({
   name: "openjii/interactive",
   init: (meta) => ({ ...meta, published: false }),
 });
-export const agentChangeContract = {
+export const agentWriteContract = {
   listDisconnectedApps: interactive
     .errors({ access_lost: {} })
     .meta(

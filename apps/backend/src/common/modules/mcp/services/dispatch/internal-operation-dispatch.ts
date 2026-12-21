@@ -100,7 +100,9 @@ interface PendingOperation extends OperationCall {
 
 const LOOPBACK_HOST = "127.0.0.1";
 const DISPATCH_HEADER = "x-openjii-operation-dispatch";
+type DeclaredErrors = ReadonlyMap<string, { status: number; message?: string; data?: z.ZodType }>;
 const errorBody = z.object({
+  defined: z.boolean().optional(),
   message: z.string().min(1),
   code: z.string().optional(),
   data: z.unknown().optional(),
@@ -111,8 +113,9 @@ export class DeclaredRefusal extends HttpException {
   constructor(
     readonly code: string,
     status: number,
+    guidance?: string,
   ) {
-    super(code, status);
+    super(guidance ? code + ": " + guidance : code, status);
   }
 }
 
@@ -197,7 +200,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       path: string;
       body?: string;
       noContent?: boolean;
-      errors?: ReadonlyMap<string, number>;
+      errors?: DeclaredErrors;
     },
     principal: OperationPrincipal,
     caller: OperationCall,
@@ -353,7 +356,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     bridge: BridgedRequest | undefined,
     method: string,
     access: "read" | "write",
-    errors?: ReadonlyMap<string, number>,
+    errors?: DeclaredErrors,
   ): Promise<unknown> {
     const status = response.statusCode ?? 500;
     if (
@@ -379,7 +382,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
     bridge: BridgedRequest | undefined,
     method: string,
     access: "read" | "write",
-    errors?: ReadonlyMap<string, number>,
+    errors?: DeclaredErrors,
   ): Promise<unknown> {
     const status = response.statusCode ?? 500;
     const tooLarge = () => {
@@ -420,7 +423,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
         access === "write" &&
         status === 409 &&
         refusal.data.code &&
-        errors?.get(refusal.data.code) === status &&
+        errors?.get(refusal.data.code)?.status === status &&
         (refusal.data.code === "stale_source" || refusal.data.code === "idempotency_conflict")
       )
         throw new WriteConflict(refusal.data.code, refusal.data.data ?? refusal.data);
@@ -428,7 +431,33 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
       // HTTP status. Neither arbitrary exception text nor provider data is safe.
       if (errors) {
         const { code } = refusal.data;
-        if (code && errors.get(code) === status) throw new DeclaredRefusal(code, status);
+        const declared = code ? errors.get(code) : undefined;
+        if (code && declared?.status === status && refusal.data.defined === true) {
+          const details = declared.data?.safeParse(refusal.data.data);
+          if (!details || details.success) {
+            let guidance = declared.message;
+            if (code === "missing_workbook_source") {
+              const source = z
+                .object({
+                  kind: z.enum(["protocol", "macro"]),
+                  cellNumber: z.number().int().positive(),
+                  referenceId: z.guid(),
+                })
+                .safeParse(details?.data);
+              if (source.success)
+                guidance =
+                  "Missing " +
+                  source.data.kind +
+                  " " +
+                  source.data.referenceId +
+                  " in cell " +
+                  source.data.cellNumber +
+                  ". " +
+                  (guidance ?? "");
+            }
+            throw new DeclaredRefusal(code, status, guidance);
+          }
+        }
         if (access === "write") throw new UnconfirmedWrite(status);
         throw new HttpException(STATUS_CODES[status] ?? "Request refused", status);
       }

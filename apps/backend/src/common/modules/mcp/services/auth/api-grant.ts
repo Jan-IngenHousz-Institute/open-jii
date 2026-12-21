@@ -1,10 +1,11 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { agentWritesEnabled, MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
-import { and, db, eq, oauthClients, oauthConsents } from "@repo/database";
-import { API_READ, API_WRITE, API_POLICY } from "@repo/mcp/tool-registry";
+import { apiPermissions, MCP_SCOPES } from "@repo/auth/mcp";
+import type { DatabaseInstance, Transaction } from "@repo/database";
+import { and, eq, oauthClients, oauthConsents } from "@repo/database";
+import { API_READ, API_POLICY } from "@repo/mcp/tool-registry";
 
 const identity = z.object({
   userId: z.guid(),
@@ -12,65 +13,65 @@ const identity = z.object({
   grantVersion: z.number().int().positive(),
 });
 
-async function liveGrant(authInfo: AuthInfo, signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  const { clientId, scopes, extra } = authInfo;
-  const actor = identity.safeParse(extra).data;
-  if (!actor || !scopes.includes(MCP_SCOPES.read)) {
-    throw new ForbiddenException("This operation requires a live API grant.");
-  }
+type GrantIdentity = z.infer<typeof identity> & { clientId: string };
 
-  // Access tokens outlive a disconnect. Read the original consent on every API call.
-  const grants = await db
-    .select({
-      scopes: oauthConsents.scopes,
-      resources: oauthConsents.resources,
-      name: oauthClients.name,
-      disabled: oauthClients.disabled,
-      writePolicyVersion: oauthConsents.writePolicyVersion,
-    })
-    .from(oauthConsents)
-    .innerJoin(oauthClients, eq(oauthClients.clientId, oauthConsents.clientId))
-    .where(
-      and(
-        eq(oauthConsents.id, actor.grantId),
-        eq(oauthConsents.writeGrantVersion, actor.grantVersion),
-        eq(oauthConsents.userId, actor.userId),
-        eq(oauthConsents.clientId, clientId),
-      ),
-    );
-  signal?.throwIfAborted();
-  const grant = grants.at(0);
-  if (
-    !grant ||
-    grant.disabled ||
-    !grant.resources?.includes(mcpResource) ||
-    !grant.scopes.includes(MCP_SCOPES.read)
+@Injectable()
+export class ApiGrantService {
+  constructor(@Inject("DATABASE") private readonly db: DatabaseInstance) {}
+
+  private async lookup(
+    { userId, clientId, grantId, grantVersion }: GrantIdentity,
+    tx?: Transaction,
   ) {
-    throw new ForbiddenException("This app no longer has API access.");
-  }
-  const name = grant.name?.trim();
-  return {
-    scopes: grant.scopes,
-    userId: actor.userId,
-    grantId: actor.grantId,
-    grantVersion: actor.grantVersion,
-    writePolicyVersion: grant.writePolicyVersion,
-    clientId,
-    clientName: name?.length ? name : clientId,
-  };
-}
+    const query = (tx ?? this.db)
+      .select({
+        scopes: oauthConsents.scopes,
+        resources: oauthConsents.resources,
+        name: oauthClients.name,
+        disabled: oauthClients.disabled,
+        writePolicyVersion: oauthConsents.writePolicyVersion,
+      })
+      .from(oauthConsents)
+      .innerJoin(oauthClients, eq(oauthClients.clientId, oauthConsents.clientId))
+      .where(
+        and(
+          eq(oauthConsents.id, grantId),
+          eq(oauthConsents.writeGrantVersion, grantVersion),
+          eq(oauthConsents.userId, userId),
+          eq(oauthConsents.clientId, clientId),
+        ),
+      );
 
-export async function apiGrant(auth: AuthInfo, signal?: AbortSignal) {
-  if (!auth.scopes.includes(API_READ) || !auth.scopes.includes(MCP_SCOPES.read))
-    throw new ForbiddenException();
-  const { scopes, ...grant } = await liveGrant(auth, signal);
-  if (grant.writePolicyVersion !== API_POLICY || !scopes.includes(API_READ))
-    throw new ForbiddenException();
-  const write =
-    agentWritesEnabled &&
-    [API_WRITE, MCP_SCOPES.write].every(
-      (scope) => scopes.includes(scope) && auth.scopes.includes(scope),
-    );
-  return { ...grant, write };
+    const rows = await (tx ? query.for("share") : query);
+    return rows.at(0);
+  }
+
+  // Wait for earlier reservations before checking consent, then hold the grant through commit.
+  async lockWrite(tx: Transaction, request: GrantIdentity & { writePolicyVersion: number }) {
+    if (request.writePolicyVersion !== API_POLICY) return false;
+    const grant = await this.lookup(request, tx);
+    return !!grant && apiPermissions(grant).hasWriteGrant;
+  }
+
+  async require(auth: AuthInfo, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    const { clientId, scopes, extra } = auth;
+    const actor = identity.safeParse(extra).data;
+    if (!actor || !scopes.includes(API_READ) || !scopes.includes(MCP_SCOPES.read))
+      throw new ForbiddenException();
+    const grant = await this.lookup({ ...actor, clientId });
+    signal?.throwIfAborted();
+    if (!grant) throw new ForbiddenException();
+    const { read, write } = apiPermissions(grant, scopes);
+    if (!read) throw new ForbiddenException();
+    const name = grant.name?.trim();
+    return {
+      ...actor,
+      clientId,
+      clientName: name?.length ? name : clientId,
+      writePolicyVersion: API_POLICY,
+      write,
+    };
+  }
 }
+export type ApiGrant = Awaited<ReturnType<ApiGrantService["require"]>>;

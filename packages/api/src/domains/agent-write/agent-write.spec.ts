@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { contract } from "../../contract.ts";
-import { agentChangeFixture } from "../../fixtures/agent-change.ts";
+import { agentWriteFixture } from "../../fixtures/agent-write.ts";
 import { openAPIErrorStatuses } from "../../shared/openapi-status.ts";
 import { zAgentWrite } from "./write.schema.ts";
 
@@ -12,9 +12,9 @@ function schemaOf(value: unknown) {
   return value;
 }
 
-const routes = contract.agentChanges;
+const routes = contract.agentWrites;
 const userId = randomUUID();
-const { protocol, macro, draft, workbookId } = agentChangeFixture(userId);
+const { protocol, macro, draft, workbookId } = agentWriteFixture(userId);
 
 describe("direct agent writes", () => {
   it("supports conditional edits without requiring a revision from older web clients", () => {
@@ -25,12 +25,14 @@ describe("direct agent writes", () => {
       contract.workbooks.publishWorkbookVersion,
     ]) {
       const schema = schemaOf(route["~orpc"].inputSchemas?.[0]);
-      expect(schema.safeParse({ id: macro.id }).success).toBe(true);
-      expect(schema.safeParse({ id: macro.id, expectedRevision: "9007199254740993" }).success).toBe(
-        true,
-      );
+      const id = macro.id;
+      const publish = route === contract.workbooks.publishWorkbookVersion;
+      const changes = publish ? { id } : { id, description: "" };
+      expect(schema.parse(changes)).toEqual(changes);
+      const edit = { ...changes, expectedRevision: "9007199254740993" };
+      expect(schema.parse(edit)).toEqual(edit);
       for (const expectedRevision of ["0", "01", 1, macro.updatedAt]) {
-        expect(schema.safeParse({ id: macro.id, expectedRevision }).success).toBe(false);
+        expect(schema.safeParse({ ...changes, expectedRevision }).success).toBe(false);
       }
       expect(route["~orpc"].errorMap.stale_source).toBeDefined();
       expect(openAPIErrorStatuses.stale_source).toBe(409);
@@ -39,6 +41,20 @@ describe("direct agent writes", () => {
     expect(
       schemaOf(contract.experiments.setWorkbookVersion["~orpc"].inputSchemas?.[0]).parse(pin),
     ).toEqual(pin);
+  });
+
+  it.each([
+    [contract.macros.updateMacro, { code: "" }],
+    [contract.protocols.updateProtocol, { code: null }],
+    [contract.workbooks.updateWorkbook, { cells: [] }],
+  ] as const)("requires a declared edit beside the revision", (route, change) => {
+    const schema = schemaOf(route["~orpc"].inputSchemas?.[0]);
+    const id = macro.id;
+    for (const extra of [{}, { expectedRevision: "1" }, { extra: true }, { name: undefined }]) {
+      expect(schema.safeParse({ id, ...extra }).success).toBe(false);
+    }
+    const input = { id, ...change };
+    expect(schema.parse(input)).toEqual(input);
   });
 
   it("rejects unsupported REST preconditions before a write reaches the handler", () => {
@@ -52,9 +68,9 @@ describe("direct agent writes", () => {
         { name: protocol.name, family: protocol.family, code: protocol.code },
       ],
       [contract.workbooks.createWorkbook, { name: "Light", cells: draft.cells }],
-      [contract.macros.updateMacro, { id: macro.id }],
-      [contract.protocols.updateProtocol, { id: protocol.id }],
-      [contract.workbooks.updateWorkbook, { id: workbookId }],
+      [contract.macros.updateMacro, { id: macro.id, description: "" }],
+      [contract.protocols.updateProtocol, { id: protocol.id, description: "" }],
+      [contract.workbooks.updateWorkbook, { id: workbookId, description: "" }],
       [contract.workbooks.publishWorkbookVersion, { id: workbookId }],
       [contract.experiments.setWorkbookVersion, { id: randomUUID(), versionId: randomUUID() }],
     ] as const) {

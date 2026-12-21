@@ -358,7 +358,7 @@
     "activityEmpty": "Keine Änderungen in den letzten 90 Tagen.",
     "newer": "Neuere",
     "older": "Ältere",
-    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Sobald Sie die Verbindung trennen, kann die App keine neuen Änderungen mehr starten. Eine bereits gesendete Änderung kann noch abgeschlossen werden. Wenn unter „Letzte Änderungen“ das Ergebnis unbekannt ist, prüfen Sie den Eintrag vor einem erneuten Versuch. Bisherige Änderungen bleiben bestehen. Der grundlegende Lesezugriff endet innerhalb von 15 Minuten. Bereits ausgestellte Cloud-Zugangsdaten für Geräte können bis zum Ablauf gültig bleiben.",
+    "disconnectConfirm": "Sie haben <app/> am {{date}} verbunden. Sobald Sie die Verbindung trennen, kann die App keine neuen Änderungen mehr starten. Eine bereits gesendete Änderung kann noch abgeschlossen werden. Wenn unter „Letzte Änderungen“ das Ergebnis unbekannt ist, prüfen Sie den Eintrag vor einem erneuten Versuch. Bisherige Änderungen bleiben bestehen. Der grundlegende Lesezugriff endet innerhalb von 15 Minuten.",
     "outcomes": {
       "pending": "Ergebnis unbekannt",
       "partial": "Teilweise abgeschlossen",

@@ -17,3 +17,9 @@ export function excludedFromBasicReads(reason: BasicReadExclusion) {
     init: (meta) => ({ ...meta, excludedFromBasicReads: reason }),
   });
 }
+
+// Native callers may request a credential. Never hand a bearer capability to a delegated app.
+export const nonDelegable = oc.meta({
+  name: "openjii/non-delegable",
+  init: (meta) => ({ ...meta, nonDelegable: true }),
+});

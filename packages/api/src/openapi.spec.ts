@@ -1,6 +1,7 @@
 import { getProcedureContractOrThrow, minifyRouterContract } from "@orpc/contract";
 import { getOpenAPIMeta } from "@orpc/openapi";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { contract } from "./contract.ts";
 import { generateOpenApiDocument } from "./openapi.ts";
@@ -18,7 +19,7 @@ it("keeps every browser route, operation id and success status aligned with the 
       if (!route?.path || !route.method) throw new Error(`Missing HTTP route for ${id}`);
       const method = route.method.toLowerCase();
       const item = document.paths?.[route.path];
-      if (group === contract.agentChanges) {
+      if (group === contract.agentWrites) {
         expect(item ?? {}, id).not.toHaveProperty(method);
         continue;
       }
@@ -34,32 +35,70 @@ it("documents protocol validation issues for both creating and editing", async (
   const { paths, components } = await generateOpenApiDocument();
   const create = paths?.["/api/v1/protocols"]?.post;
   const update = paths?.["/api/v1/protocols/{id}"]?.patch;
+  // Multiple contracts describe different 400 responses. Resolve the component
+  // used by this operation instead of depending on generated suffixes.
+  const variants = z.object({
+    content: z.object({
+      "application/json": z.object({
+        schema: z.object({ oneOf: z.array(z.object({ $ref: z.string() })) }),
+      }),
+    }),
+  });
   for (const operation of [create, update]) {
-    expect(operation?.responses?.["400"]).toHaveProperty(
-      ["content", "application/json", "schema", "oneOf"],
-      expect.arrayContaining([
-        { $ref: "#/components/schemas/BadRequest" },
-        { $ref: "#/components/schemas/UndefinedError" },
-      ]),
+    const response = variants.parse(operation?.responses?.["400"]);
+    const models = response.content["application/json"].schema.oneOf.map(
+      ({ $ref }) => components?.schemas?.[$ref.replace("#/components/schemas/", "")],
+    );
+    expect(models).toContain(components?.schemas?.UndefinedError);
+    const badRequest = models.find((model) => model !== components?.schemas?.UndefinedError);
+    expect(badRequest).toHaveProperty("properties.code.const", "BAD_REQUEST");
+    expect(badRequest).toHaveProperty("properties.status.const", 400);
+    expect(badRequest).toHaveProperty("required", expect.arrayContaining(["status"]));
+    const data = z
+      .object({ properties: z.object({ data: z.record(z.string(), z.unknown()) }) })
+      .parse(badRequest).properties.data;
+    const validate = z.fromJSONSchema(data);
+    expect(validate.safeParse({ code: "BAD_REQUEST" }).success).toBe(false);
+    expect(validate.safeParse({ code: "PROTOCOL_CODE_REQUIRED" }).success).toBe(true);
+    expect(
+      validate.safeParse({ code: "BAD_REQUEST", issues: [{ rule: "range", path: "sensor" }] })
+        .success,
+    ).toBe(true);
+    expect(validate.safeParse({ code: "BAD_REQUEST", issues: [{ rule: "range" }] }).success).toBe(
+      false,
     );
   }
-  for (const [name, status] of [
-    ["BadRequest", { const: 400 }],
-    ["UndefinedError", { type: "number" }],
-  ] as const) {
-    const schema = components?.schemas?.[name];
-    expect(schema).toHaveProperty("properties.status", status);
-    expect(schema).toHaveProperty("required", expect.arrayContaining(["status"]));
-  }
-  expect(components?.schemas?.BadRequest).toHaveProperty(
-    "properties.data.properties.issues.items.required",
-    ["rule", "path"],
+  expect(components?.schemas?.UndefinedError).toHaveProperty("properties.status.type", "number");
+  expect(components?.schemas?.UndefinedError).toHaveProperty(
+    "required",
+    expect.arrayContaining(["status"]),
   );
   expect(update?.responses?.["409"]).toHaveProperty(
     ["content", "application/json", "schema", "oneOf"],
     expect.arrayContaining([{ $ref: "#/components/schemas/StaleSource" }]),
   );
   expect(components?.schemas?.StaleSource).toHaveProperty("properties.code.const", "stale_source");
+});
+
+it("requires a real edit on versioned updates and permits a revision alone on publish", async () => {
+  const { paths } = await generateOpenApiDocument();
+  for (const [operation, fields] of [
+    [paths?.["/api/v1/workbooks/{id}"]?.patch, ["name", "description", "cells", "metadata"]],
+    [paths?.["/api/v1/macros/{id}"]?.put, ["name", "description", "language", "code"]],
+    [paths?.["/api/v1/protocols/{id}"]?.patch, ["name", "description", "code", "family"]],
+  ] as const) {
+    expect(operation?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": { schema: { anyOf: fields.map((field) => ({ required: [field] })) } },
+      },
+    });
+    expect(operation?.responses?.["400"]).toBeDefined();
+  }
+  expect(paths?.["/api/v1/workbooks/{id}/versions"]?.post?.requestBody).not.toHaveProperty(
+    "required",
+    true,
+  );
 });
 
 describe("OpenAPI tables listing", () => {
@@ -187,7 +226,7 @@ describe("OpenAPI resource search", () => {
 describe("agent change OpenAPI visibility", () => {
   it("keeps browser-only procedures out of the public reference", async () => {
     const { paths } = await generateOpenApiDocument();
-    for (const procedure of Object.values(contract.agentChanges)) {
+    for (const procedure of Object.values(contract.agentWrites)) {
       const { method, path } = getOpenAPIMeta(procedure) ?? {};
       if (!method || !path) throw new Error("Missing agent change route");
       const operations = paths?.[path] ?? {};
@@ -202,4 +241,28 @@ it("documents conditional edits and keeps create keys exclusive to MCP", async (
     expect(spec.includes(JSON.stringify(key)), key).toBe(true);
   for (const key of ["idempotencyKey", "idempotency_conflict"])
     expect(spec.includes(JSON.stringify(key)), key).toBe(false);
+});
+
+it("declares actionable missing sources separately from concurrent workbook changes", async () => {
+  const { paths, components } = await generateOpenApiDocument();
+  for (const path of [
+    "/api/v1/workbooks/{id}/versions",
+    "/api/v1/experiments/{id}/workbook/attach",
+    "/api/v1/experiments/{id}/workbook/upgrade",
+  ] as const) {
+    expect(paths?.[path]?.post?.responses?.["409"]).toHaveProperty(
+      ["content", "application/json", "schema", "oneOf"],
+      expect.arrayContaining([
+        { $ref: "#/components/schemas/StaleSource" },
+        { $ref: "#/components/schemas/MissingWorkbookSource" },
+      ]),
+    );
+  }
+  expect(components?.schemas?.MissingWorkbookSource).toMatchObject({
+    properties: {
+      code: { const: "missing_workbook_source" },
+      status: { const: 409 },
+      data: { required: ["kind", "referenceId", "cellNumber"], additionalProperties: false },
+    },
+  });
 });

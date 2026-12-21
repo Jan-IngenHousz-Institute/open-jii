@@ -9,7 +9,6 @@ import { ORPCError } from "@orpc/server";
 import { RethrowHandlerPlugin } from "@orpc/server/plugins";
 import { LoggerModule } from "nestjs-pino";
 
-import { AgentChangeStoreModule } from "./agent-changes/agent-change-store.module";
 import { AuthorizationModule } from "./authorization/authorization.module";
 import analyticsConfig from "./common/config/analytics.config";
 import apiConfig from "./common/config/api.config";
@@ -46,6 +45,7 @@ import { OrganizationModule } from "./organizations/organization.module";
 import { ProtocolModule } from "./protocols/protocol.module";
 import { SearchModule } from "./search/search.module";
 import { SharingModule } from "./sharing/sharing.module";
+import { AgentWritesModule } from "./users/agent-writes.module";
 import { UserToolsModule } from "./users/user-tools.module";
 import { UserModule } from "./users/user.module";
 import { VisibilityModule } from "./visibility/visibility.module";
@@ -87,7 +87,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     }),
     AnalyticsModule,
     AuthorizationModule,
-    AgentChangeStoreModule,
+    AgentWritesModule,
     VisibilityModule,
     DatabaseModule,
     ExperimentModule,

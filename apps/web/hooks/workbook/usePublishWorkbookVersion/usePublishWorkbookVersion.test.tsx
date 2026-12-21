@@ -51,6 +51,30 @@ describe("usePublishWorkbookVersion", () => {
     expect(toast).toHaveBeenCalledWith({ description: "workbooks.versionPublished:3" });
   });
 
+  it.each(["macro", "protocol"])(
+    "explains the affected %s cell on a missing reference",
+    async (kind) => {
+      server.mount(contract.workbooks.publishWorkbookVersion, {
+        status: 409,
+        body: {
+          defined: true,
+          status: 409,
+          code: "missing_workbook_source",
+          message: "Do not display server text",
+          data: { kind, referenceId: crypto.randomUUID(), cellNumber: 3 },
+        },
+      });
+      const { result } = renderHook(() => usePublishWorkbookVersion());
+      act(() => result.current.mutate({ id: "wb-1" }));
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith({
+          description: kind === "macro" ? "workbooks.missingMacro" : "workbooks.missingProtocol",
+          variant: "destructive",
+        }),
+      );
+    },
+  );
+
   it("toasts the failure and invokes onError when the API returns an error", async () => {
     server.mount(contract.workbooks.publishWorkbookVersion, { status: 403 });
     const onError = vi.fn();

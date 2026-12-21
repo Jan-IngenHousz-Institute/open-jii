@@ -5,7 +5,6 @@ import { checkProtocol } from "@repo/api/domains/protocol/protocol-validator";
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
-import { staleSource } from "../../../../common/utils/revision";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
 import { SharingRepository } from "../../../../sharing/core/repositories/sharing.repository";
 import { workbookReferences } from "../../../core/models/workbook-version.model";
@@ -74,9 +73,7 @@ export class PublishVersionUseCase {
       options?.expectedRevision !== undefined &&
       workbookResult.value.revision !== options.expectedRevision
     )
-      return failure(staleSource());
-
-    if (!workbook.revision) return failure(staleSource());
+      return failure(AppError.staleSource());
 
     const { protocols: protocolIds, macros: macroIds } = workbookReferences(workbook.cells);
 

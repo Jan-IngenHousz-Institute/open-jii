@@ -2,9 +2,8 @@
 
 import { usePrincipal } from "@/components/auth/principal-context";
 import { connectedAppsOptions } from "@/hooks/auth/useConnectedApps/useConnectedApps";
+import { disconnectedAppsKey } from "@/hooks/auth/useDisconnectedApps/useDisconnectedApps";
 import { onlineManager, useMutation, useQueryClient } from "@tanstack/react-query";
-import { withPrincipal } from "~/hooks/principal-query-key";
-import { orpc } from "~/lib/orpc";
 
 import { authClient } from "@repo/auth/client";
 
@@ -56,10 +55,7 @@ export function useDeleteConnectedApp(id: string) {
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, (apps) => apps?.filter((app) => app.id !== id));
       void client.invalidateQueries({
-        queryKey: withPrincipal(
-          orpc.agentChanges.listDisconnectedApps.queryKey({ input: {} }),
-          userId,
-        ),
+        queryKey: disconnectedAppsKey(userId),
       });
     },
   });

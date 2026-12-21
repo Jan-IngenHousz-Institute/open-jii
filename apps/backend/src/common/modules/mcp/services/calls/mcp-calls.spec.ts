@@ -342,7 +342,7 @@ describe("McpCalls at boot", () => {
   it("stops the boot when the factory's create hook is no longer callable", async () => {
     await expect(
       new McpCalls(registry, serving(null), catalogue()).install(
-        { catalogue: [], call: vi.fn() },
+        { grants: { require: vi.fn() }, catalogue: [], call: vi.fn() },
         vi.fn(),
       ),
     ).rejects.toThrow(/server factory has no create method; written for/);
@@ -365,7 +365,7 @@ describe("McpCalls at boot", () => {
         registry,
         serving(() => server),
         catalogue(),
-      ).install({ catalogue: reads, call: vi.fn() }, vi.fn()),
+      ).install({ grants: { require: vi.fn() }, catalogue: reads, call: vi.fn() }, vi.fn()),
     ).rejects.toThrow("Cannot register generated definition");
   });
 
@@ -377,7 +377,7 @@ describe("McpCalls at boot", () => {
         registry,
         serving(() => server),
         catalogue(),
-      ).install({ catalogue: [], call: vi.fn() }, vi.fn()),
+      ).install({ grants: { require: vi.fn() }, catalogue: [], call: vi.fn() }, vi.fn()),
     ).rejects.toThrow(/has no validateToolInput, validateToolOutput; written for/);
   });
 
@@ -398,7 +398,7 @@ describe("McpCalls at boot", () => {
         registry,
         serving(() => server),
         catalogue(),
-      ).install({ catalogue: reads, call: vi.fn() }, vi.fn()),
+      ).install({ grants: { require: vi.fn() }, catalogue: reads, call: vi.fn() }, vi.fn()),
     ).rejects.toThrow("Cannot register generated definition");
   });
 
@@ -406,7 +406,7 @@ describe("McpCalls at boot", () => {
     const build = () => new McpServer({ name: "probe", version: "0" });
     await expect(
       new McpCalls(registry, serving(build), catalogue()).install(
-        { catalogue: [], call: vi.fn() },
+        { grants: { require: vi.fn() }, catalogue: [], call: vi.fn() },
         vi.fn(),
       ),
     ).rejects.toThrow(/has no tools\/list handler/);
@@ -419,7 +419,7 @@ describe("McpCalls at boot", () => {
     };
     await expect(
       new McpCalls(registry, serving(withToolsOnly), catalogue()).install(
-        { catalogue: [], call: vi.fn() },
+        { grants: { require: vi.fn() }, catalogue: [], call: vi.fn() },
         vi.fn(),
       ),
     ).rejects.toThrow(
@@ -432,7 +432,7 @@ describe("McpCalls at boot", () => {
       Object.assign(new McpServer({ name: "probe", version: "0" }), { server: {} });
     await expect(
       new McpCalls(registry, serving(withoutTable), catalogue()).install(
-        { catalogue: [], call: vi.fn() },
+        { grants: { require: vi.fn() }, catalogue: [], call: vi.fn() },
         vi.fn(),
       ),
     ).rejects.toThrow(/has no _getRequestHandler, _requestHandlers; written for/);

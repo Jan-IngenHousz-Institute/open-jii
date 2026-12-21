@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import { nameConflict } from "../../shared/errors.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zCreateExperimentBody,
@@ -18,6 +19,13 @@ import {
 
 export const experimentContract = {
   createExperiment: oc
+    .errors({
+      ...nameConflict,
+      BAD_REQUEST: {
+        message: "The experiment name is taken. Choose a different name.",
+        data: z.object({ code: z.literal("EXPERIMENT_NAME_TAKEN") }),
+      },
+    })
     .meta(openapi({ method: "POST", path: "/api/v1/experiments", successStatus: 201 }))
     .input(zCreateExperimentBody)
     .output(zExperiment),
@@ -53,6 +61,7 @@ export const experimentContract = {
     .input(zExperimentIdPathParam)
     .output(zExperimentAccess),
   updateExperiment: oc
+    .errors(nameConflict)
     .meta(
       openapi({
         method: "PATCH",

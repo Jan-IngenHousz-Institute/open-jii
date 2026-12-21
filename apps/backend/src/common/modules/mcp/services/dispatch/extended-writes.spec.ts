@@ -36,14 +36,15 @@ import { WorkbookController } from "../../../../../workbooks/presentation/workbo
 import { SessionGuard } from "../../../../guards/session.guard";
 import { AppError, failure, success } from "../../../../utils/fp-utils";
 import { legacyOpenAPI } from "../../../../utils/openapi-compat";
-import * as grants from "../auth/api-grant";
+import { ApiGrantService } from "../auth/api-grant";
 import { McpIdentity } from "../auth/mcp-tokens";
 import { McpCalls } from "../calls/mcp-calls";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { publishedOperations } from "../catalogue/published-api";
+import { MCP_AGENT_WRITES } from "./agent-write.port";
+import type { AgentWritePort } from "./agent-write.port";
 import { InternalOperationDispatch } from "./internal-operation-dispatch";
-import { MCP_CHANGE_STORE, OperationTools } from "./operation-tools";
-import type { McpChangeStore } from "./operation-tools";
+import { OperationTools } from "./operation-tools";
 
 const apiOperations = publishedOperations();
 
@@ -321,8 +322,8 @@ describe("web and MCP access parity on the actual controllers", () => {
     writePolicyVersion: API_POLICY,
     write: true,
   };
-  const begin = vi.fn<McpChangeStore["begin"]>();
-  const finish = vi.fn<McpChangeStore["finish"]>();
+  const begin = vi.fn<AgentWritePort["begin"]>();
+  const finish = vi.fn<AgentWritePort["finish"]>();
   const writeId = crypto.randomUUID();
   const context = {
     name: "call_operation",
@@ -384,7 +385,8 @@ describe("web and MCP access parity on the actual controllers", () => {
           useValue: { resolve: () => Promise.resolve(user) },
         },
         { provide: McpCalls, useValue: { nameOperation: vi.fn() } },
-        { provide: MCP_CHANGE_STORE, useValue: { begin, finish } },
+        { provide: ApiGrantService, useValue: ApiGrantService.prototype },
+        { provide: MCP_AGENT_WRITES, useValue: { begin, finish } },
         { provide: AuthorizationService, useValue: { can, isOrgMember } },
       ],
     })
@@ -401,7 +403,7 @@ describe("web and MCP access parity on the actual controllers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     execute.mockReset();
-    vi.spyOn(grants, "apiGrant").mockResolvedValue(grant);
+    vi.spyOn(ApiGrantService.prototype, "require").mockResolvedValue(grant);
     begin.mockResolvedValue({ writeId });
     can.mockResolvedValue({ allow: false });
     isOrgMember.mockResolvedValue(false);

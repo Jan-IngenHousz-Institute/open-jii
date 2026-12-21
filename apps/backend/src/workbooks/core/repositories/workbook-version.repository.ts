@@ -3,6 +3,7 @@ import { Injectable, Inject } from "@nestjs/common";
 import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
 import {
   and,
+  sql,
   desc,
   eq,
   inArray,
@@ -13,8 +14,12 @@ import {
 } from "@repo/database";
 import type { DatabaseInstance, Transaction } from "@repo/database";
 
-import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
-import { expectedRevision, staleSource } from "../../../common/utils/revision";
+import {
+  AppError,
+  MissingWorkbookSourceError,
+  Result,
+  tryCatch,
+} from "../../../common/utils/fp-utils";
 import {
   sameWorkbookDesign,
   workbookReferences,
@@ -98,7 +103,7 @@ export class WorkbookVersionRepository {
   async matchesLiveSources(latest: WorkbookVersionDto): Promise<Result<boolean>> {
     return tryCatch(async () => {
       const refs = workbookReferences(latest.cells);
-      return matchesSnapshot(refs, await this.sources(refs), latest.entitySnapshots);
+      return matchesSnapshot(refs, await this.sources(refs), latest.entitySnapshots, "drift");
     });
   }
 
@@ -149,11 +154,11 @@ export class WorkbookVersionRepository {
           .where(
             and(
               eq(workbooks.id, data.workbookId),
-              expectedRevision(workbooks.revision, options.revision),
+              sql`${workbooks.revision}::text = ${options.revision}`,
             ),
           )
           .for("update");
-        if (!draft.length) throw staleSource();
+        if (!draft.length) throw AppError.staleSource();
 
         const refs = workbookReferences(data.cells);
         const entitySnapshots = await this.sources(refs, tx);
@@ -166,7 +171,7 @@ export class WorkbookVersionRepository {
             ),
           )
         )
-          throw staleSource();
+          throw AppError.staleSource();
         const [row] = await tx
           .select()
           .from(workbookVersions)
@@ -178,7 +183,7 @@ export class WorkbookVersionRepository {
           options.reuseLatest &&
           latest &&
           sameWorkbookDesign(data, latest) &&
-          matchesSnapshot(refs, entitySnapshots, latest.entitySnapshots)
+          matchesSnapshot(refs, entitySnapshots, latest.entitySnapshots, "reuse")
         ) {
           return { version: latest, created: false };
         }
@@ -188,11 +193,30 @@ export class WorkbookVersionRepository {
           throw AppError.forbidden(
             `Cannot publish: no read access to referenced ${options.denied.kind} ${options.denied.id}`,
           );
+        // The authorization result and locked lookup agree the reference is missing.
+        // Expose only its position and ID from the caller's readable draft.
+        const missing = options.notFound.at(0);
+        if (missing) {
+          // The workbook sidebar numbers design cells, skipping output rows.
+          const index = data.cells
+            .filter((cell) => cell.type !== "output")
+            .findIndex((cell) => {
+              if (cell.type !== missing.kind) return false;
+              const id = cell.type === "protocol" ? cell.payload.protocolId : cell.payload.macroId;
+              return id.toLowerCase() === missing.id;
+            });
+          if (index === -1) throw AppError.staleSource();
+          throw new MissingWorkbookSourceError({
+            kind: missing.kind,
+            referenceId: missing.id,
+            cellNumber: index + 1,
+          });
+        }
         if (
           refs.protocols.length !== Object.keys(entitySnapshots.protocols).length ||
           refs.macros.length !== Object.keys(entitySnapshots.macros).length
         )
-          throw staleSource();
+          throw AppError.staleSource();
         const [created] = await tx
           .insert(workbookVersions)
           .values({ ...data, entitySnapshots, version: (latest?.version ?? 0) + 1 })

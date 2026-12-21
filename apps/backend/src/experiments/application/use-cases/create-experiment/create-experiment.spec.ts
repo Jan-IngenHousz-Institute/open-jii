@@ -331,7 +331,7 @@ describe("CreateExperimentUseCase", () => {
     // Verify error is returned
     expect(result.isSuccess()).toBe(false);
     assertFailure(result);
-    expect(result.error.code).toBe("BAD_REQUEST");
+    expect(result.error.code).toBe("EXPERIMENT_NAME_TAKEN");
     expect(result.error.message).toContain(
       `An experiment with the name "${existingName}" already exists`,
     );

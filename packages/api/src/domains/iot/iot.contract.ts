@@ -3,7 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { excludedFromBasicReads } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../shared/disclosure.ts";
 import {
   zDeviceExperimentList,
   zDeviceFirmwareHistory,
@@ -33,10 +33,10 @@ import {
 } from "./iot.schema.ts";
 
 export const iotContract = {
-  getCredentials: oc
+  getCredentials: nonDelegable
     .meta(openapi({ method: "GET", path: "/api/v1/iot/credentials", successStatus: 200 }))
     .output(zIotCredentials),
-  getUploadUrl: oc
+  getUploadUrl: nonDelegable
     .meta(openapi({ method: "POST", path: "/api/v1/iot/upload-url", successStatus: 200 }))
     .input(zIotUploadUrlRequest)
     .output(zIotUploadUrl),
@@ -119,7 +119,7 @@ export const iotContract = {
     .meta(openapi({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 }))
     .input(zIotDevicePathParam)
     .output(z.void()),
-  issueIotCredentials: oc
+  issueIotCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",
@@ -129,7 +129,7 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam)
     .output(zIssueIotCredentialsResponse),
-  rotateIotCredentials: oc
+  rotateIotCredentials: nonDelegable
     .meta(
       openapi({
         method: "POST",

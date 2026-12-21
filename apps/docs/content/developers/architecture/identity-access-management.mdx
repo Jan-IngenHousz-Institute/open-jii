@@ -149,12 +149,17 @@ grant against current consent, then runs the API's own access checks and
 feature flags for that researcher. Disconnecting prevents renewal and new
 delegated calls. The token can still allow basic reads for up to 15 minutes.
 
-The API contract marks queries excluded from basic reads with
-`excludedFromBasicReads`. With explicit API access, the app can query all
-published data you can access, including contact details, device information
-and access links. openJII can send searches for places and research
-organizations to third-party services. Routes marked `published: false` stay out of both the OpenAPI
-document and the delegated API.
+A basic grant covers only the 37 reads marked with `basicRead`. The
+contract uses `excludedFromBasicReads` for queries that require separate API
+approval, such as searches that send a place or research organization name to
+a third party. An app with API access may also see contact details, device
+information and sharing links within the researcher's permissions.
+
+Seven operations have a `nonDelegable` marker. They issue temporary credentials,
+issue or rotate device credentials individually or by group, or sign upload
+or export download URLs. They remain in OpenAPI for native clients. Neither
+basic nor API approval makes them available to connected apps. Routes marked
+`published: false` stay out of both OpenAPI and the delegated API.
 
 Use `tools/list` for the current connection. The API operation
 `workbooks.listWorkbookVersions` appears as `workbooks_listWorkbookVersions`.
@@ -236,10 +241,13 @@ arguments. The answer is under `result`, including when the read returns an
 array. Clients using `find_operation` and `call_operation` keep the dotted ID
 `workbooks.listWorkbookVersions` and pass the same arguments under `input`.
 
-Basic access includes only reads explicitly marked with `basicRead` in the API
-contract. Tests compare that set with a separately reviewed list. With separate
-API approval, newly published operations become available automatically within
-the approved scopes.
+The catalogue derives tools from the contract within each approved scope.
+CI compares basic reads and the 197 delegable operations against separate
+reviewed lists. The latter covers 89 queries, 107 changes and one watch.
+A new published route fails the inventory test until reviewers decide
+whether apps may use it. These lists live in the backend tests and do not
+register tools at runtime.
+
 Each call checks your current access. Search for a read first to see
 its exact inputs and the fields it can return. Examples include the following.
 
