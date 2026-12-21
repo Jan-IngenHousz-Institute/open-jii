@@ -48,6 +48,19 @@ Running one protocol on all connected devices in parallel (`Promise.allSettled` 
 
 At any time the app holds up to N USB devices OR exactly one Bluetooth Classic device, never a mix. Connecting on one transport disconnects the other.
 
+### Registering a sensor
+
+A field operator registers a connected Ambit, MiniPAR or MultispeQ to one of their organizations from its row on the Devices sheet (`connection/components/device-sheet/sensor-registration-action.tsx`). The row asks the lookup by family and serial (`GET /api/v1/devices/lookup`) whether anyone the operator can see holds the sensor, and shows **Not registered** and **Register** only when the answer is no. The phone never reads the device list. Offline, or before the lookup has answered, the row shows neither. Each sensor on a USB hub has its own row and its own lookup.
+
+The serial the row asks with (`connection/domain/sensor-registration.ts`):
+
+- MiniPAR: the MAC its identity carries.
+- Ambit: the serial its identity carries, otherwise the one it answers over INFO (`readSerialOverInfo` in `@repo/iot`), as Write to device asks it.
+- MultispeQ over Bluetooth: the full address the phone connected to (the Device ops `address`), never the four bytes it reports.
+- MultispeQ over USB: only the four bytes it reports, which are never a registration key. The lookup answers which registered MultispeQs they fit; with no fit, Register asks for the full Bluetooth address, which must hold the four bytes at one end (`multispeqAddressHolds`).
+
+Register calls `POST /api/v1/devices` and never waits for a connection: offline it says so and registers nothing. A refusal arrives with a reason code and its values, and the phone words it itself. Registering creates no AWS thing and issues no credentials. The phone's own registration (`shared/composition/ensure-device-registered.ts`) is a separate act.
+
 ---
 
 ## Upload pipeline
@@ -164,7 +177,7 @@ The two flow stores are persisted at `measurement-flow-storage` (persist `versio
 
 ### Device ops
 
-`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel` — no store mirror.
+`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor/address). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel` — no store mirror.
 
 ### Composition root
 
@@ -207,3 +220,4 @@ Provides the AsyncQueuer (concurrency + reactive state) and AsyncRetryer (per-it
 - A "burst upload" = many Measurements enqueued at once after offline → online transition.
 - Don't say "settle bridge useEffect on the Recent screen" — the **Outbox bridge** is mounted once at the app root.
 - Say "Request to join", not "apply" or "subscribe". The pending tag reads "Requested".
+- An unregistered sensor's tag reads **Not registered** and its action **Register**. Never say "registry" for a sensor's record: the **Device registry** is the map of open USB ports.
