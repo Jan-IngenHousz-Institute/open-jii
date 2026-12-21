@@ -138,10 +138,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device answers as the family the procedure is for and every required
    instrument is connected. Started from a device, the wizard also checks the
    serial number the unit reports against that device's record, and a different
-   serial stops the run; a unit that reports no serial cannot be checked, so make
-   sure the right one is on the port. Started from a procedure's page, the
-   wizard looks the serial the unit reports up among the devices you can see,
-   or asks **Which device is this?** when the firmware does not report one.
+   serial stops the run; a unit that reports no serial, or a MiniPAR registered
+   before it reported its MAC, cannot be checked, so make sure the right one is
+   on the port. Started from a procedure's page, the wizard looks the serial
+   the unit reports up among the devices you can see, or asks **Which device is
+   this?** when the firmware does not report one.
    Serials are compared without separators or letter case, so a device
    registered as `aa-bb-cc-dd-ee-ff` is the unit that reports
    `AA:BB:CC:DD:EE:FF`. A MultispeQ reports four bytes of its Bluetooth
