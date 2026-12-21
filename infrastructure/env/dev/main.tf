@@ -418,11 +418,12 @@ module "databricks_workspace" {
 }
 
 # Workers keep 8 GB per core: Python UDF workers run outside Spark's heap and cannot
-# spill, and the end state has not yet run on long-lived clusters. r6id is the newest
-# r generation the disk cache runs on, and spot rarely reclaims it. The driver runs no
-# tasks, so it skips local NVMe, but it needs four cores: on two, the Spark driver often
-# misses its 300-second startup timeout. It needs 32 GB too: on 16 it ran in swap, and its
-# full garbage collections paused every flow for seconds.
+# spill, and the end state has not yet run on long-lived clusters. r7gd is the Graviton
+# counterpart of production's r6id: the same local NVMe and disk cache, and spot rarely
+# reclaims either. The driver runs no tasks, so it skips local NVMe, but it needs four
+# cores: on two, the Spark driver often misses its 300-second startup timeout. It needs
+# 32 GB too: on 16 it ran in swap, and its full garbage collections paused every flow
+# for seconds.
 module "node_cluster_policy" {
   source = "../../modules/databricks/cluster-policy"
 
@@ -436,11 +437,11 @@ module "node_cluster_policy" {
     }
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = "r7gd.large"
     }
     driver_node_type_id = {
       type  = "fixed"
-      value = "r7i.xlarge"
+      value = "r7g.xlarge"
     }
     # Ranges above what the pipelines run, so workers can be added without a policy edit.
     num_workers = {
@@ -941,8 +942,10 @@ module "centrum_pipeline" {
   development_mode = false
   serverless       = false
 
-  node_type_id        = "r6id.large"
-  driver_node_type_id = "r7i.xlarge"
+  # Graviton with the same cores, memory and local disk as r6id.large and r7i.xlarge.
+  # Databricks does not mix Graviton and x86 in one cluster, so the driver moves too.
+  node_type_id        = "r7gd.large"
+  driver_node_type_id = "r7g.xlarge"
   num_workers         = 1
   policy_id           = module.node_cluster_policy.policy_id
 
